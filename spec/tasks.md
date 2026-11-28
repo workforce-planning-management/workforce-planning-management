@@ -7228,7 +7228,7 @@ the entry records only the evidence it needs.
         entries for words that are the same as English in that language (`tests/unit/untranslated.allow.json`); the locale count in
         `tests/unit/data-table.test.ts`.
       - Done: `da-001` (Danish; Lily has a `da-001` label pack and the CMS ships `da`) `it-001` (Italian; three plural forms,
-        `one`, `many`, `other`, as CLDR gives it) `nl-001` (Dutch) and `sv-001` (Swedish) `sw-001` (Swahili; the CMS ships no Swahili, so it falls back to `en-US`) `ja-001` (Japanese; one plural form, `other`) and `ko-001` (Korean; one plural form) and `vi-001` (Vietnamese; one plural form). All eight are done. The locale list and count (25) are updated in
+        `one`, `many`, `other`, as CLDR gives it) `nl-001` (Dutch) and `sv-001` (Swedish) `sw-001` (Swahili; the CMS ships no Swahili, so it falls back to `en-US`) `ja-001` (Japanese; one plural form, `other`) and `ko-001` (Korean; one plural form) and `vi-001` (Vietnamese; updated for CLDR 49 under WPM-T664). All eight are done. The locale list and count (25) are updated in
         `AGENTS/localization.md`, the UI's `README.md`, the root `README.md` and `llms.json`; the brand names match the docs site's catalogues.
       - Verified for `da-001`, `it-001`, `nl-001`, all eight: 47 unit-test files, 417 tests pass; `pnpm check` has 0 errors; the Playwright `locale-and-chrome` spec passes (5 tests) (key parity, no English left over, label pack, review register,
         CMS config). **Not verified:** the pages read in a browser in the eight new languages; any native-speaker review (the eight are "unreviewed" in `content/locales/REVIEW.md`); the older prose that says "17 locales" in the translated `locales/*` documents.
@@ -7524,3 +7524,13 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       and returned HTTP 401 for an unsigned workers request. The same image in production mode passed
       `scripts/check-mcp-flow.mjs` with a synthetic key and its packaged reference policy, including a signed-in read.
       **Not run locally:** the hosted CI workflow and its ZAP scan.
+
+## Vietnamese count messages
+
+- [x] WPM-T664 (2026-11-28) **Supply both Vietnamese plural forms.** *(WPM-R214, WPM-D143)*
+      Each of the nine Vietnamese count messages supplies `one` and `other` with its original placeholders.
+      Chromium checks the requirement count at 0, 1, and 2 on the Vietnamese CPD page.
+      **Verified:** the plural suite first reported nine missing forms on Node 26.13.1 (ICU 79.1, CLDR 49).
+      After the fix, all 417 UI unit tests passed, as did the 14 CPD requirement and locale-switch browser tests on the
+      production build. Svelte check reported zero diagnostics, and lint passed. Professional review of the wording
+      remains open under WPM-T155. The full browser suite and hosted CI were not run.

@@ -277,6 +277,8 @@ worked cases, not the design.** This file is the rule that stops them becoming t
   fill a count ("{n} people", "{days} calendar days" and about 30 more) still have one form; only the count that chooses the form is
   agreed in a string with two counts. **Not tested:** decimal counts (the "other" form of ru, the "few" of some languages for
   fractions); a native speaker has not read any form.
+  **Vietnamese (WPM-T664, 2026-11-28):** CLDR 49 selects `one` for counts 0 and 1 and `other` for 2.
+  The nine Vietnamese plural groups use the same wording in both forms and keep their placeholders.
 - [x] (2026-10-30) WPM-T375 **Dates and numbers through the page's locale.** *(WPM-R214, WPM-D143; rows 10, 11, 24)* One date, date-time, number and
   percent helper on `Intl` with `i18n.locale`, used for raw ISO dates, `toFixed`, hand-made percentages, `toLocale*([])` and the numbers
   `tf`/`tp` put into strings; the English "now" in `CareerHistory.svelte` becomes a key.
