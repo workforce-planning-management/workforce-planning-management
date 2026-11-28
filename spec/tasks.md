@@ -7512,3 +7512,15 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       `Settings::refuse` (0.23.1), because WPM-D221 rejects refusing to start for an old setting name: it is honoured with a warning. **Verified:** clippy with every target and `-D warnings`; `cargo deny check`; 220 service unit tests;
       the 16 checks; every database suite in one serial `cargo nextest run --run-ignored all` (342 passed);
       `scripts/verify-db-roles.sh` (278 passed as `wpm_app`, 2 tamper tests refused). **Not checked:** the keycloak build; CI.
+
+## Release image verification
+
+- [x] WPM-T663 (2026-11-28) **Build and exercise the API image before release.** *(WPM-R77, WPM-R87)*
+      Copy the SQLx migrations and declared Cargo benchmark into the builder and exclude local Cargo output
+      from the Podman context. Run the existing CI baseline scan against the built image after it has migrated
+      a scratch database, answered the readiness probe, and refused an unsigned workers request.
+      **Verified locally:** Podman built the locked release binary and the final image. Its default command in demo mode
+      applied all 139 migrations to an empty PostgreSQL 18 database, answered ready, reported sign-in enforced,
+      and returned HTTP 401 for an unsigned workers request. The same image in production mode passed
+      `scripts/check-mcp-flow.mjs` with a synthetic key and its packaged reference policy, including a signed-in read.
+      **Not run locally:** the hosted CI workflow and its ZAP scan.
