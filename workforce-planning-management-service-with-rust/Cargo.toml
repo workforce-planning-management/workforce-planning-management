@@ -73,7 +73,6 @@ sqlx = { version = "0.9", default-features = false, features = [
 jiff = { version = "1.0.2", features = ["serde"] }
 jiff-sqlx = { version = "1.0.0", features = ["postgres"] }
 uuid = { version = "1.29.2", features = ["v4", "serde"] }
-mimalloc = { version = "0.1.52" }
 prometheus = { version = "0.14.0" }
 # Upstream display-name lookups (`http` client mode only; stub is the
 # default). Same minimal reqwest configuration as the verifier's fetch.
@@ -114,6 +113,10 @@ ring = { version = "0.17", optional = true }
 name = "workforce-planning-management"
 path = "src/bin/main.rs"
 required-features = []
+
+# The musl release build links `mimalloc` as its allocator (src/bin/main.rs); other targets use the system one.
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = { version = "0.1.52" }
 
 [dev-dependencies]
 axa = { workspace = true }
