@@ -7228,7 +7228,7 @@ the entry records only the evidence it needs.
         entries for words that are the same as English in that language (`tests/unit/untranslated.allow.json`); the locale count in
         `tests/unit/data-table.test.ts`.
       - Done: `da-001` (Danish; Lily has a `da-001` label pack and the CMS ships `da`) `it-001` (Italian; three plural forms,
-        `one`, `many`, `other`, as CLDR gives it) `nl-001` (Dutch) and `sv-001` (Swedish) `sw-001` (Swahili; the CMS ships no Swahili, so it falls back to `en-US`) `ja-001` (Japanese; one plural form, `other`) and `ko-001` (Korean; one plural form) and `vi-001` (Vietnamese; one plural form). All eight are done. The locale list and count (25) are updated in
+        `one`, `many`, `other`, as CLDR gives it) `nl-001` (Dutch) and `sv-001` (Swedish) `sw-001` (Swahili; the CMS ships no Swahili, so it falls back to `en-US`) `ja-001` (Japanese; one plural form, `other`) and `ko-001` (Korean; one plural form) and `vi-001` (Vietnamese; updated for CLDR 49 under WPM-T664). All eight are done. The locale list and count (25) are updated in
         `AGENTS/localization.md`, the UI's `README.md`, the root `README.md` and `llms.json`; the brand names match the docs site's catalogues.
       - Verified for `da-001`, `it-001`, `nl-001`, all eight: 47 unit-test files, 417 tests pass; `pnpm check` has 0 errors; the Playwright `locale-and-chrome` spec passes (5 tests) (key parity, no English left over, label pack, review register,
         CMS config). **Not verified:** the pages read in a browser in the eight new languages; any native-speaker review (the eight are "unreviewed" in `content/locales/REVIEW.md`); the older prose that says "17 locales" in the translated `locales/*` documents.
@@ -7512,3 +7512,83 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       `Settings::refuse` (0.23.1), because WPM-D221 rejects refusing to start for an old setting name: it is honoured with a warning. **Verified:** clippy with every target and `-D warnings`; `cargo deny check`; 220 service unit tests;
       the 16 checks; every database suite in one serial `cargo nextest run --run-ignored all` (342 passed);
       `scripts/verify-db-roles.sh` (278 passed as `wpm_app`, 2 tamper tests refused). **Not checked:** the keycloak build; CI.
+
+## Release image verification
+
+- [x] WPM-T663 (2026-11-28) **Build and exercise the API image before release.** *(WPM-R77, WPM-R87)*
+      Copy the SQLx migrations and declared Cargo benchmark into the builder and exclude local Cargo output
+      from the Podman context. Run the existing CI baseline scan against the built image after it has migrated
+      a scratch database, answered the readiness probe, and refused an unsigned workers request.
+      **Verified locally:** Podman built the locked release binary and the final image. Its default command in demo mode
+      applied all 139 migrations to an empty PostgreSQL 18 database, answered ready, reported sign-in enforced,
+      and returned HTTP 401 for an unsigned workers request. The same image in production mode passed
+      `scripts/check-mcp-flow.mjs` with a synthetic key and its packaged reference policy, including a signed-in read.
+      **Not run locally:** the hosted CI workflow and its ZAP scan.
+
+## Vietnamese count messages
+
+- [x] WPM-T664 (2026-11-28) **Supply both Vietnamese plural forms.** *(WPM-R214, WPM-D143)*
+      Each of the nine Vietnamese count messages supplies `one` and `other` with its original placeholders.
+      Chromium checks the requirement count at 0, 1, and 2 on the Vietnamese CPD page.
+      **Verified:** the plural suite first reported nine missing forms on Node 26.13.1 (ICU 79.1, CLDR 49).
+      After the fix, all 417 UI unit tests passed, as did the 14 CPD requirement and locale-switch browser tests on the
+      production build. Svelte check reported zero diagnostics, and lint passed. Professional review of the wording
+      remains open under WPM-T155. The full browser suite and hosted CI were not run.
+
+## Retry a failed archive restore
+
+- [x] WPM-T665 (2026-11-29) **Roll back an incomplete archive import.** *(WPM-R89, WPM-D63)*
+      `scripts/restore.sh` uses one PostgreSQL transaction for the archive and checks a supplied ledger is readable
+      before import. Replay follows commit. If replay fails, the script exits with the task's error status and directs
+      the operator to resume replay offline. The CI restore drill creates a conflict during index creation, checks
+      that zero public tables remain, removes the conflict, and retries on the same database.
+      **Verified locally:** before the change a failed primary-key restore left the previously loaded row in place.
+      After the change the encrypted PostgreSQL 18 drill passed, including the missing ledger check, all 189 table
+      checksums, 139 migrations, the audit-chain head, and the restored service returning 404 for the erased worker.
+      A separate restore with a malformed ledger exited with the replay error after import, kept all 139 migrations,
+      and completed replay after the ledger was corrected. ShellCheck passed on both scripts.
+      Hosted CI and recovery on a deployment-sized database were not run.
+
+## Production-readiness audit of 2026-11-25 ([audit](../docs/audits/production-readiness-2026-11-25.md)), open items
+
+Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven below remain open. Items 2 and 3 share one run-loading convention
+(WPM-T666 first); items 4 and 5 share one data model (WPM-T668 first). The independent review source is not named.
+
+- [ ] WPM-T666 (2026-11-29) **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker. The payroll list filters by the caller's
+      organizations, but run detail loads by id alone, and create, calculate and the lifecycle transitions lack the check the two statutory-check handlers
+      have. Use the existing organization-scope helper for the submitted organization on create and for the owning organization on every run-specific read
+      and write; state any deployment-wide service authority explicitly; keep payslip masking and self-service. **Acceptance:** an enforcement test with two
+      unrelated organizations, inherited membership, an authorized reader and an authorized writer: list and detail agree, an out-of-scope operation returns
+      the specified 404, and a refused write changes no run, payslip, audit entry or event. Settle any ambiguity in `spec/auth.md` in the same change.
+- [ ] WPM-T667 (2026-11-29) **Serialize payroll calculation, approval and reopening.** *(WPM-R13)* Builds on WPM-T666. `calculate_run` and `run_transition`
+      validate the state before the write transaction and update by run id alone, so two operators can approve and reopen the same calculated run and both
+      commit. Lock the scoped run row first (or use a conditional transition that rolls back every dependent write); keep transition, slips, audit and outbox
+      in one transaction. **Acceptance:** with two connections and distinct idempotency keys, competing approve and reopen give one legal transition, one
+      audit entry and one event; overlapping calculations cannot replace approved slips.
+- [ ] WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
+      response is stored; if storing fails, the claim is deleted and a retry repeats the action. Takeover (after 300 seconds) reads and deletes in separate
+      statements, and completion names the claim only by caller and key. Start with one non-repeatable command (opening a payroll run): persist a durable
+      command receipt in the same transaction as the mutation, give claim owners a generation (conditional ownership), then list the other keyed mutations
+      and state which have the same guarantee. **Acceptance:** drop the response after commit and overlap two recoveries: a retry resolves to the same
+      resource with one mutation and one event; clash, in-progress and pre-commit-failure behaviour unchanged. The 256 KiB response limit stays a documented
+      exception.
+- [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
+      keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
+      enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline
+      and document it for downtime and after restore. **Acceptance:** the maintenance entry point removes expired synthetic rows with no keyed request in
+      between (rows checked directly), fresh receipts survive, and cleanup lag is exposed without identities or response data.
+- [ ] WPM-T670 (2026-11-29) **The pay period matches the calculation.** *(WPM-R13)* Creation accepts any ordered dates; overtime follows the interval but base
+      pay is a monthly amount, so a seven-day run gets a full month. Owner decision needed on the supported calendar; the smallest change accepts complete
+      calendar months only and says so in the API and UI. Other frequencies need explicit proration and deduction rules. **Acceptance:** tests for February in
+      a leap year, a full month, a partial month and a period crossing month end; stored nonmonthly runs handled, finalized records untouched; the
+      illustrative tax source stays visible in every supported flow.
+- [ ] WPM-T671 (2026-11-29) **A signed-in browser journey in release verification.** *(WPM-R87, WPM-R77)* After WPM-T663. Neither the default Playwright suite
+      nor the live suite shows the browser through the deployed SvelteKit server, token exchange, API authorization and database with enforcement on.
+      Add a short journey on the deployable UI and API with the selected identity integration and synthetic data: sign in, read one's own record, one
+      authorized write, confirm the audit event, sign out; include one organization-scoped refusal and one expired-session recovery. **Acceptance:** the
+      job fails if it skips, uses demo authentication or stubs the API; redacted results are kept against the tested commit and image digest.
+- [ ] WPM-T672 (2026-11-29) **Measure planning memory against workforce size.** *(WPM-R142)* `people_by_department` expands each SQL count into one `Person`
+      per worker (a single group can be 200,000 entries) while the module comment says memory follows distinct groups. Measure first; keep counts in the
+      projection if the numbers justify it, and prove the weighted calculation equals the current one across contract types, FTEs, end dates, unknowns and
+      overflow. **Acceptance:** same seed and hardware, peak resident memory, p95, errors and concurrency recorded for both versions in `BENCHMARKS.md`; the
+      public path-to-production page, which still says a 10,000-worker planning ceiling, states the measured workload and date.

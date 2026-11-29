@@ -4,6 +4,10 @@ State as of 2026-10-07 (WPM-T97).
 
 ## Service edition (`workforce-planning-management-service-with-rust`)
 
+- **Release image** (WPM-T663). The ZAP job builds the service Containerfile with Podman from the service directory.
+  The image's default command starts the API and applies the embedded migrations in demo mode. CI checks readiness,
+  the reported sign-in setting, and the unsigned workers response before it runs the existing scan.
+
 - **Pure-core unit tests** (DB-free, `cargo test --lib` — **317**): every
   lifecycle's legal/illegal transition matrix; leave-balance, overtime, shift
   and payslip arithmetic; org-chart cycle refusal; working-time boundaries;

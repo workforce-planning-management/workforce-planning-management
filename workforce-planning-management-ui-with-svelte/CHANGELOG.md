@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — Vietnamese count messages (WPM-T664, 2026-11-28)
+
+All nine Vietnamese count messages now supply both CLDR 49 forms, `one` and `other`.
+Both forms use the existing Vietnamese wording and keep the count placeholders.
+
 ### Added — positions by band, vacancy age, critical posts and one seat's holders (WPM-T558, WPM-T648, WPM-T649, WPM-T660, 2026-11-27)
 
 - `/positions`: the establishment grouped by cost centre, band or band and pay point; the vacancy age by cost centre, band or the

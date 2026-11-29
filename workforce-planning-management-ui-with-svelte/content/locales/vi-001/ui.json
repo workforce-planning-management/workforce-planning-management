@@ -906,6 +906,7 @@
       "this_role_lists_no_skills": "Vai trò này không liệt kê kỹ năng nào.",
       "add_another_esco_skill": "Thêm một kỹ năng ESCO khác",
       "save_my_skills_change": {
+        "one": "Lưu kỹ năng của tôi ({changes} thay đổi)",
         "other": "Lưu kỹ năng của tôi ({changes} thay đổi)"
       },
       "other": "Khác",
@@ -970,6 +971,7 @@
     "teamAspirations": {
       "my_team_s_aspirations": "Nguyện vọng của nhóm tôi",
       "direct_report_s_indirect_only_what": {
+        "one": "{direct} cấp dưới trực tiếp, {direct2} gián tiếp. Chỉ gồm những gì mỗi người chọn chia sẻ với quản lý của họ.",
         "other": "{direct} cấp dưới trực tiếp, {direct2} gián tiếp. Chỉ gồm những gì mỗi người chọn chia sẻ với quản lý của họ."
       },
       "nothing_shared": "chưa chia sẻ gì",
@@ -1043,6 +1045,7 @@
       "to": "Đến",
       "add": "Thêm",
       "requirement_s_defined": {
+        "one": "Đã xác định {requirements} yêu cầu.",
         "other": "Đã xác định {requirements} yêu cầu."
       },
       "a_worker_s_cpd": "Phát triển chuyên môn liên tục của một nhân viên",
@@ -1110,6 +1113,7 @@
       "level_1": "Cấp 1",
       "nothing_to_show_yet": "Chưa có gì để hiển thị.",
       "skill_s_withheld_too_few_people_to": {
+        "one": "{withheld_below_floor} kỹ năng bị ẩn: quá ít người nên không thể hiển thị mà không chỉ ra ai đó.",
         "other": "{withheld_below_floor} kỹ năng bị ẩn: quá ít người nên không thể hiển thị mà không chỉ ra ai đó."
       },
       "kind_practice": "cộng đồng thực hành",
@@ -1235,6 +1239,7 @@
       "annual_cost": "Chi phí hằng năm",
       "total_annual_incl_on_cost": "Tổng (hằng năm, gồm {on_cost_bp}% chi phí đi kèm): {currency}",
       "line_group_s_could_not_be_costed": {
+        "one": "· {uncosted_groups} nhóm dòng không thể tính chi phí",
         "other": "· {uncosted_groups} nhóm dòng không thể tính chi phí"
       },
       "budget": "· ngân sách {currency} ·",
@@ -1325,6 +1330,7 @@
       "no_required_skills_yet": "Chưa có kỹ năng bắt buộc nào.",
       "next_level_up": "Cấp cao hơn kế tiếp",
       "new_skill_s_raised_unchanged": {
+        "one": ": {added} kỹ năng mới, {raised} được nâng, {unchanged} không đổi",
         "other": ": {added} kỹ năng mới, {raised} được nâng, {unchanged} không đổi"
       },
       "new_needs": "Mới: {skill} (cần {min_proficiency})",
@@ -1363,6 +1369,7 @@
       "skills": "{skills} kỹ năng ·",
       "suggested_categories": "Các loại được đề xuất",
       "skill_s_have_no_suggestion": {
+        "one": "{derivation}. {unsuggested} kỹ năng chưa có đề xuất.",
         "other": "{derivation}. {unsuggested} kỹ năng chưa có đề xuất."
       },
       "apply_all": "Áp dụng tất cả {suggestions}",
@@ -2076,6 +2083,7 @@
     "programmes": "Chương trình",
     "programmesHint": "FTE được từng chương trình tài trợ, theo từng tháng.",
     "programmesWithheld": {
+      "one": "{count} chương trình nhỏ hơn không được hiển thị.",
       "other": "{count} chương trình nhỏ hơn không được hiển thị."
     },
     "noProgrammes": "Không có chương trình.",
@@ -2660,6 +2668,7 @@
     "all_known": "Mọi người đã biết lương biến đổi",
     "recipients_only": "Chỉ những người đã nhận một khoản",
     "reporting": {
+      "one": "Báo cáo đến hạn mỗi {years} năm: lần đầu {first}, lần tiếp theo {next}",
       "other": "Báo cáo đến hạn mỗi {years} năm: lần đầu {first}, lần tiếp theo {next}"
     },
     "no_reporting": "Dưới số nhân sự phải báo cáo",

@@ -24,8 +24,11 @@ works, because CI restores one every time.*
   restore time it actually took.
 - **Scripts**: `scripts/backup.sh` (a custom-format `pg_dump`, written with a
   timestamp, owner-only permissions, and a checksum file), `scripts/restore.sh`
-  (restore into a named, empty database, then replay erasures — below), and
+  (restore the archive into a named, empty database in one transaction, then replay erasures — below), and
   `scripts/restore-drill.sh` (the whole loop, against a scratch database).
+- A failed archive import rolls back its schema and data so the operator can correct the cause and retry
+  on the same target. A supplied erasure ledger must be readable before import. If replay fails after
+  the archive commits, keep the service offline and rerun the idempotent replay task.
 - **The drill** seeds a database, dumps it, restores into a second database, and
   checks: every migration is recorded as applied, every table's row count and a
   per-table checksum match, and the **real service started against the restored

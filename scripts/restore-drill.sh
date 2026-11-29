@@ -118,8 +118,20 @@ stop_service
 DATABASE_URL="$SRC_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null
 grep -q "$victim" "$work/ledger.csv" || fail "the erasure is not in the exported ledger"
 
-step "4. restore into an empty database ($dst)"
+step "4. refuse a missing ledger, roll back a failed import, and retry on the same target ($dst)"
 psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $dst"
+if "$here/restore.sh" "$dump" "$DST_URL" "$work/missing-ledger.csv"; then
+  fail "restore accepted a missing erasure ledger"
+fi
+# This sequence passes the empty-table check but conflicts with an index created after loading table data.
+psql "$DST_URL" -qc 'CREATE SEQUENCE groups_name_live'
+if "$here/restore.sh" --skip-replay "$dump" "$DST_URL" > "$work/failed-restore.log" 2>&1; then
+  fail "restore accepted a conflicting index name"
+fi
+grep -q 'groups_name_live' "$work/failed-restore.log" || { cat "$work/failed-restore.log" >&2; fail "restore failed before index creation"; }
+remaining="$(psql "$DST_URL" -Atc "select count(*) from information_schema.tables where table_schema = 'public'")"
+[ "$remaining" = "0" ] || fail "the failed import left $remaining tables in the target"
+psql "$DST_URL" -qc 'DROP SEQUENCE groups_name_live'
 t0="$(date +%s)"
 "$here/restore.sh" --skip-replay "$dump" "$DST_URL" 2>&1 | sed 's/^/   /' >&2
 restore_secs=$(( $(date +%s) - t0 ))

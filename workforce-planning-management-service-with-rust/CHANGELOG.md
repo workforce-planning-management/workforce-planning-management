@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — release image build (WPM-T663, 2026-11-28)
+
+The builder now includes the SQLx migrations and the benchmark target declared in the Cargo manifest.
+CI builds this image and checks readiness and sign-in against a disposable database before the ZAP scan.
+
 ### Changed — `axa` 0.24.1 (WPM-T662, 2026-11-27)
 
 `axa` 0.23.0 to 0.24.1 and `axa-test` 0.14.0 to 0.15.1, at the owner's request inside the minimum publish age. `App::run` uses

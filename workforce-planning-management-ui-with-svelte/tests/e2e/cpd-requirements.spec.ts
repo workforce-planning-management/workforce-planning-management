@@ -140,6 +140,9 @@ test.describe("the requirement count's plural form", () => {
     ["ru-001", 3, "Задано 3 требования."],
     ["ru-001", 5, "Задано 5 требований."],
     ["ar-001", 2, "تم تحديد متطلبَين"],
+    ["vi-001", 0, "Đã xác định 0 yêu cầu."],
+    ["vi-001", 1, "Đã xác định 1 yêu cầu."],
+    ["vi-001", 2, "Đã xác định 2 yêu cầu."],
   ] as const) {
     test(`${count} in ${locale}`, async ({ page }) => {
       await stubCount(page, count);

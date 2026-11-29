@@ -22,9 +22,13 @@ dump="${1:?usage: restore.sh [--skip-replay] DUMP TARGET_DATABASE_URL [LEDGER_FI
 target="${2:?usage: restore.sh [--skip-replay] DUMP TARGET_DATABASE_URL [LEDGER_FILE]}"
 ledger="${3:-}"
 
-# Decide about the replay first, so a missing binary stops us before anything is restored.
+# Check the replay inputs before importing the archive.
 if [ "$skip" != "1" ]; then
   : "${WORKFORCE_PLANNING_MANAGEMENT_BIN:?set WORKFORCE_PLANNING_MANAGEMENT_BIN to the service binary so erasures can be replayed (or pass --skip-replay)}"
+  if [ -n "$ledger" ] && { [ ! -f "$ledger" ] || [ ! -r "$ledger" ]; }; then
+    echo "refusing: cannot read erasure ledger $ledger" >&2
+    exit 2
+  fi
 fi
 
 if [ -f "$dump.sha256" ]; then
@@ -71,7 +75,7 @@ if [ "$tables" != "0" ]; then
 fi
 
 start="$(date +%s)"
-pg_restore --no-owner --no-privileges --exit-on-error --dbname "$target" "$restore_from"
+pg_restore --no-owner --no-privileges --single-transaction --dbname "$target" "$restore_from"
 echo "restored in $(( $(date +%s) - start )) seconds" >&2
 
 if [ "$skip" = "1" ]; then
@@ -81,5 +85,9 @@ if [ "$skip" = "1" ]; then
 fi
 args=()
 [ -n "$ledger" ] && args+=("file:$ledger")
-DATABASE_URL="$target" APP_ENV="${APP_ENV:-demo}" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"}
+DATABASE_URL="$target" APP_ENV="${APP_ENV:-demo}" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"} || {
+  status=$?
+  echo "Archive restored. Keep the service offline. Correct the error and rerun task replay_erasures with the original replay arguments." >&2
+  exit "$status"
+}
 echo "erasures replayed" >&2

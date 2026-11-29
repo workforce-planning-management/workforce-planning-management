@@ -21,7 +21,8 @@ COPY Cargo.toml Cargo.lock sqlx.toml ./
 COPY .cargo ./.cargo
 COPY .sqlx ./.sqlx
 COPY crates ./crates
-COPY migration ./migration
+COPY migrations ./migrations
+COPY benches ./benches
 COPY src ./src
 RUN cargo build --release --locked --bin workforce-planning-management
 

@@ -107,6 +107,8 @@ create a GitHub release with generated notes and the bill of materials attached.
 **Signed and attested (WPM-T195):** the image is signed by its digest with cosign (keyless: the signature names the release workflow run, and
 there is no key to keep or lose), carries SLSA build provenance (a GitHub attestation pushed to the registry), and the workflow verifies
 both before it creates the release. The `Containerfile`'s two base images are pinned by digest.
+Before tagging, CI builds the same recipe and starts the image against an empty PostgreSQL database in demo mode.
+The baseline scan proceeds once the API is ready and an unsigned workers request receives HTTP 401 (WPM-T663).
 To check an image yourself:
 
 ```sh

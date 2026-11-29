@@ -100,6 +100,9 @@ describe("plural selection", () => {
   });
 });
 
+/** Forms CLDR 49 added to a language that older ICU (Node 26.8 and earlier) still reports without them (WPM-T664). */
+const CLDR_49_ADDED: Record<string, string[]> = { "vi-001": ["one"] };
+
 describe("every plural group has the forms its locale needs", () => {
   it("finds the plural groups", () => {
     expect(PLURAL_KEYS.length).toBeGreaterThanOrEqual(9);
@@ -108,7 +111,13 @@ describe("every plural group has the forms its locale needs", () => {
   for (const locale of LOCALES.filter((l) => l.endsWith("-001"))) {
     it(`${locale} holds exactly ${pluralCategories(locale).join(", ")}`, () => {
       const table = STRINGS_BY_LOCALE[locale];
-      const need = pluralCategories(locale);
+      // CLDR 49 gave Vietnamese a `one` form; Node with CLDR 48 or older reports only `other`. The catalogue holds
+      // the CLDR 49 forms either way, so a runtime that knows fewer is not a reason to drop one.
+      const need = PLURAL_CATEGORIES.filter(
+        (c) =>
+          pluralCategories(locale).includes(c) ||
+          (CLDR_49_ADDED[locale] ?? []).includes(c),
+      );
       const problems: string[] = [];
       for (const base of PLURAL_KEYS) {
         const have = PLURAL_CATEGORIES.filter(
