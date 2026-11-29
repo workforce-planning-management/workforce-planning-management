@@ -7548,3 +7548,47 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       A separate restore with a malformed ledger exited with the replay error after import, kept all 139 migrations,
       and completed replay after the ledger was corrected. ShellCheck passed on both scripts.
       Hosted CI and recovery on a deployment-sized database were not run.
+
+## Production-readiness audit of 2026-11-25 ([audit](../docs/audits/production-readiness-2026-11-25.md)), open items
+
+Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven below remain open. Items 2 and 3 share one run-loading convention
+(WPM-T666 first); items 4 and 5 share one data model (WPM-T668 first). The independent review source is not named.
+
+- [ ] WPM-T666 (2026-11-29) **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker. The payroll list filters by the caller's
+      organizations, but run detail loads by id alone, and create, calculate and the lifecycle transitions lack the check the two statutory-check handlers
+      have. Use the existing organization-scope helper for the submitted organization on create and for the owning organization on every run-specific read
+      and write; state any deployment-wide service authority explicitly; keep payslip masking and self-service. **Acceptance:** an enforcement test with two
+      unrelated organizations, inherited membership, an authorized reader and an authorized writer: list and detail agree, an out-of-scope operation returns
+      the specified 404, and a refused write changes no run, payslip, audit entry or event. Settle any ambiguity in `spec/auth.md` in the same change.
+- [ ] WPM-T667 (2026-11-29) **Serialize payroll calculation, approval and reopening.** *(WPM-R13)* Builds on WPM-T666. `calculate_run` and `run_transition`
+      validate the state before the write transaction and update by run id alone, so two operators can approve and reopen the same calculated run and both
+      commit. Lock the scoped run row first (or use a conditional transition that rolls back every dependent write); keep transition, slips, audit and outbox
+      in one transaction. **Acceptance:** with two connections and distinct idempotency keys, competing approve and reopen give one legal transition, one
+      audit entry and one event; overlapping calculations cannot replace approved slips.
+- [ ] WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
+      response is stored; if storing fails, the claim is deleted and a retry repeats the action. Takeover (after 300 seconds) reads and deletes in separate
+      statements, and completion names the claim only by caller and key. Start with one non-repeatable command (opening a payroll run): persist a durable
+      command receipt in the same transaction as the mutation, give claim owners a generation (conditional ownership), then list the other keyed mutations
+      and state which have the same guarantee. **Acceptance:** drop the response after commit and overlap two recoveries: a retry resolves to the same
+      resource with one mutation and one event; clash, in-progress and pre-commit-failure behaviour unchanged. The 256 KiB response limit stays a documented
+      exception.
+- [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
+      keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
+      enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline
+      and document it for downtime and after restore. **Acceptance:** the maintenance entry point removes expired synthetic rows with no keyed request in
+      between (rows checked directly), fresh receipts survive, and cleanup lag is exposed without identities or response data.
+- [ ] WPM-T670 (2026-11-29) **The pay period matches the calculation.** *(WPM-R13)* Creation accepts any ordered dates; overtime follows the interval but base
+      pay is a monthly amount, so a seven-day run gets a full month. Owner decision needed on the supported calendar; the smallest change accepts complete
+      calendar months only and says so in the API and UI. Other frequencies need explicit proration and deduction rules. **Acceptance:** tests for February in
+      a leap year, a full month, a partial month and a period crossing month end; stored nonmonthly runs handled, finalized records untouched; the
+      illustrative tax source stays visible in every supported flow.
+- [ ] WPM-T671 (2026-11-29) **A signed-in browser journey in release verification.** *(WPM-R87, WPM-R77)* After WPM-T663. Neither the default Playwright suite
+      nor the live suite shows the browser through the deployed SvelteKit server, token exchange, API authorization and database with enforcement on.
+      Add a short journey on the deployable UI and API with the selected identity integration and synthetic data: sign in, read one's own record, one
+      authorized write, confirm the audit event, sign out; include one organization-scoped refusal and one expired-session recovery. **Acceptance:** the
+      job fails if it skips, uses demo authentication or stubs the API; redacted results are kept against the tested commit and image digest.
+- [ ] WPM-T672 (2026-11-29) **Measure planning memory against workforce size.** *(WPM-R142)* `people_by_department` expands each SQL count into one `Person`
+      per worker (a single group can be 200,000 entries) while the module comment says memory follows distinct groups. Measure first; keep counts in the
+      projection if the numbers justify it, and prove the weighted calculation equals the current one across contract types, FTEs, end dates, unknowns and
+      overflow. **Acceptance:** same seed and hardware, peak resident memory, p95, errors and concurrency recorded for both versions in `BENCHMARKS.md`; the
+      public path-to-production page, which still says a 10,000-worker planning ceiling, states the measured workload and date.
