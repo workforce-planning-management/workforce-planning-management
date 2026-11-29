@@ -129,7 +129,7 @@ test-benchmarks:
 	bin/test-benchmarks
 
 ##
-# make test-coverage: Line coverage with cargo-tarpaulin, held at 95% (bin/test-coverage).
+# make test-coverage: Line coverage with cargo-llvm-cov, held at 95% (bin/test-coverage).
 ##
 .PHONY: test-coverage
 test-coverage:

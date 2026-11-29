@@ -138,10 +138,10 @@ jobs:
       # Each Criterion benchmark once (WPM-T495).
       - run: cargo test --locked --bench matching
 
-  # WPM-T539/T544: coverage with cargo-tarpaulin (llvm engine, as on macOS). The service includes its database-backed suites,
+  # WPM-T539/T544: coverage with cargo-llvm-cov. The service includes its database-backed suites,
   # because controller coverage from unit tests alone is not meaningful. The alternate keycloak build is measured separately.
   coverage:
-    name: coverage · service, domain and matcher ≥95% (tarpaulin)
+    name: coverage · service, domain and matcher ≥95% (llvm-cov)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -179,21 +179,21 @@ jobs:
             workforce-planning-management-matcher-with-rust
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
-          tool: cargo-tarpaulin@0.37.6
+          tool: cargo-llvm-cov
       - name: the domain crate, held at 95%
         working-directory: workforce-planning-management-service-with-rust
-        # Only the domain's own files: a `-p` run still lists the service's, uncovered, and would count them.
-        run: cargo tarpaulin --locked --engine llvm -p workforce-planning-management-domain --lib --include-files 'crates/workforce-planning-management-domain/src/*' --fail-under 95
+        # `-p` limits the report to the domain's own files.
+        run: cargo llvm-cov --locked -p workforce-planning-management-domain --lib --summary-only --fail-under-lines 95
       - name: the whole service, held at 95%
         working-directory: workforce-planning-management-service-with-rust
-        # `--timeout` bounds how long one test binary may go without answering; instrumented, `main` runs past 300 s (WPM-T607).
-        run: cargo tarpaulin --locked --engine llvm --workspace --lib --tests --ignored --timeout 1200 --fail-under 95 -- --test-threads=1
+        # cargo-llvm-cov has no per-binary test timeout; the job's `timeout-minutes` bounds the run.
+        run: cargo llvm-cov --locked --workspace --lib --tests --summary-only --fail-under-lines 95 -- --include-ignored --test-threads=1
       - name: the alternate keycloak build, reported
         working-directory: workforce-planning-management-service-with-rust
-        run: cargo tarpaulin --locked --engine llvm --workspace --lib --no-default-features --features keycloak
+        run: cargo llvm-cov --locked --workspace --lib --no-default-features --features keycloak --summary-only
       - name: the matcher, held at 95%
         working-directory: workforce-planning-management-matcher-with-rust
-        run: cargo tarpaulin --locked --engine llvm --fail-under 95
+        run: cargo llvm-cov --locked --summary-only --fail-under-lines 95
 
   # WPM-T526: cargo-mutants on the lines this push or pull request changed, in the service's pure rules and the matcher.
   # A mutant no test catches fails the job. More than a crate's cap (15 for the service, 40 for the matcher) are sampled,

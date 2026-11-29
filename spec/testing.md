@@ -117,9 +117,9 @@ binaries, each in its own process. Sign-in enforcement is **on by default**
 
 **Benchmarks** (Criterion, WPM-D195): `cargo bench -p workforce-planning-management-domain --bench rules` (the domain crate, from the service's directory; WPM-T538) and `cargo bench --bench matching` in the matcher measure the pure functions a view runs once per worker, at 1,000, 10,000 and 50,000; `cargo bench --bench requests` (WPM-T527) measures what a request pays apart from the database: the read classification, the directory search and its JSON, the CSV import and export, and a link token's hash. `scripts/bench-compare.py` reads Criterion's change estimates after `--baseline <name>` and exits 1 when the whole 95% interval of a benchmark's change is above a threshold (10% by default), for a comparison on one quiet machine; CI does not run it. CI runs each once with `cargo test --bench`, so a benchmark that panics or stops building fails; the timings are in [`BENCHMARKS.md`](../BENCHMARKS.md).
 
-**Coverage** (`cargo-tarpaulin` 0.37.6, `--engine llvm`, WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
+**Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
 crate, the matcher and the complete default-feature service at 95% of lines or more. The service command includes every
-database-backed suite (`--workspace --lib --tests --ignored --timeout 300 -- --test-threads=1`) against PostgreSQL 18 and Redis
+database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1`) against PostgreSQL 18 and Redis
 8; the five-minute per-test limit accommodates the deliberate service disruption in the chaos suite. **Measured on 2026-11-19:**
 the complete service is **95.71%** (35,770 of 37,374 lines), and **98.23%** (37,408 of 38,081) on 2026-11-21, with Redis (WPM-T602, run locally with `--timeout 1200`). Tests for the former low points moved `scheduler.rs` from 25.5% to
 67.21% (41/61), `tasks/seed.rs` from 34.0% to 68.00% (34/50), `auth/paseto.rs` from 64.9% to 72.62% (61/84), `compat.rs` from
