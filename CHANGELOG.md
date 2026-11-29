@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — retrying a database restore (WPM-T665, 2026-11-29)
+
+A failed archive import now rolls back its schema and data. The restore script checks a supplied erasure
+ledger before import and reports how to resume if replay fails after the import commits.
+
 ### Decided — OpenID Connect only, no SAML until a customer needs it (WPM-D222, 2026-11-21)
 
 Sign-in stays OpenID Connect only. SAML is added when a customer needs it, as its own requirement; a provider that speaks only

@@ -58,11 +58,19 @@ WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key WORKFORCE_PLAN
   role), owner-only permissions, a `.sha256` file, and **backups older than
   `BACKUP_RETENTION_DAYS` (default 35 calendar days) are deleted**, so that a person's
   erased data does not live on in old backups indefinitely.
-- `restore.sh`: for a `.enc` file needs `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE`, **checks the `.hmac` tag before decrypting** (a wrong
-  key, a damaged file or an altered one is refused with exit code 4 and named), decrypts into a private temporary
-  directory removed on exit, and then verifies the checksum, refuses a target that already has tables,
-  restores, then **replays erasures** (it requires `WORKFORCE_PLANNING_MANAGEMENT_BIN` for that, or an explicit
-  `--skip-replay`, which prints a loud warning).
+- `restore.sh` checks the checksum when supplied. For an encrypted archive it also checks the `.hmac` tag
+  with `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE` before decrypting into a private temporary directory
+  that is removed on exit. A tag mismatch reports a wrong key or a damaged or altered file and exits with code 4.
+  It refuses a target that already has public tables. The archive import runs in one database transaction.
+  If it fails, correct the cause and retry on the same target.
+- Erasure replay follows a successful import and requires `WORKFORCE_PLANNING_MANAGEMENT_BIN`. A supplied ledger
+  must be a readable file before the import starts. An explicit `--skip-replay` prints a warning.
+  If replay fails after import, keep the service offline, correct the error, and rerun the replay on the restored
+  database. Use the same ledger file, or omit the file argument if replaying only the database ledger:
+
+  ```sh
+  DATABASE_URL=postgres://…/new_database "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures file:/path/off-host/erasure-ledger.csv
+  ```
 - `restore-drill.sh`: the whole loop on scratch databases; see below.
 
 ## Why erasures need replaying (WPM-D63)
@@ -92,7 +100,8 @@ least as long as the longest-kept backup.
 2. backs it up and records a row checksum for **every table**;
 3. starts the service, then terminates and **erases a worker after the backup**, and
    exports the ledger as the cron job would;
-4. restores the backup into an empty database;
+4. checks a missing ledger is refused, introduces an index name conflict after the archive was made,
+   checks the failed import left no public tables, removes the conflict, and retries on the same database;
 5. checks every restored table's checksum equals the backup's, that all migrations are
    recorded, and that the erased person is back (the problem being solved);
 6. replays the exported ledger and checks the person is erased again;

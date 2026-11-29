@@ -7534,3 +7534,17 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       After the fix, all 417 UI unit tests passed, as did the 14 CPD requirement and locale-switch browser tests on the
       production build. Svelte check reported zero diagnostics, and lint passed. Professional review of the wording
       remains open under WPM-T155. The full browser suite and hosted CI were not run.
+
+## Retry a failed archive restore
+
+- [x] WPM-T665 (2026-11-29) **Roll back an incomplete archive import.** *(WPM-R89, WPM-D63)*
+      `scripts/restore.sh` uses one PostgreSQL transaction for the archive and checks a supplied ledger is readable
+      before import. Replay follows commit. If replay fails, the script exits with the task's error status and directs
+      the operator to resume replay offline. The CI restore drill creates a conflict during index creation, checks
+      that zero public tables remain, removes the conflict, and retries on the same database.
+      **Verified locally:** before the change a failed primary-key restore left the previously loaded row in place.
+      After the change the encrypted PostgreSQL 18 drill passed, including the missing ledger check, all 189 table
+      checksums, 139 migrations, the audit-chain head, and the restored service returning 404 for the erased worker.
+      A separate restore with a malformed ledger exited with the replay error after import, kept all 139 migrations,
+      and completed replay after the ledger was corrected. ShellCheck passed on both scripts.
+      Hosted CI and recovery on a deployment-sized database were not run.
