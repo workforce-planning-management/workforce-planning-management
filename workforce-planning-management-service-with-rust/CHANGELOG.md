@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-29
+
+### Changed — `mimalloc` is a musl-only dependency
+
+The allocator is linked only on musl targets (`src/bin/main.rs`), so it is now a target-specific dependency; Rust 1.100 no longer warns of an unused dependency.
+
 ### Fixed — release image build (WPM-T663, 2026-11-28)
 
 The builder now includes the SQLx migrations and the benchmark target declared in the Cargo manifest.
