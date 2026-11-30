@@ -458,5 +458,114 @@ mod tests {
             compute_digest(b"", ThumbprintHash::SHA256).expect("a digest"),
             ring::digest::digest(&ring::digest::SHA256, b"").as_ref()
         );
+        assert_eq!(
+            compute_digest(b"abc", ThumbprintHash::SHA384).expect("sha384"),
+            ring::digest::digest(&ring::digest::SHA384, b"abc").as_ref()
+        );
+        assert_eq!(
+            compute_digest(b"abc", ThumbprintHash::SHA512).expect("sha512"),
+            ring::digest::digest(&ring::digest::SHA512, b"abc").as_ref()
+        );
+    }
+
+    #[test]
+    fn es384_eddsa_hmac_and_rsa_helpers_cover_signing_verification_and_errors() {
+        install();
+        let b64 = |b: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b);
+
+        // ES384 round trip + component extraction + error cases.
+        let es384_der = sig::EcdsaKeyPair::generate_pkcs8(
+            &sig::ECDSA_P384_SHA384_FIXED_SIGNING,
+            &SystemRandom::new(),
+        )
+        .expect("es384")
+        .as_ref()
+        .to_vec();
+        let (curve, x, y) =
+            ec_components_from_private_key(&es384_der, Algorithm::ES384).expect("es384 comps");
+        assert_eq!(curve, EllipticCurve::P384);
+        let es384_public_key = DecodingKey::from_ec_components(&b64(&x), &b64(&y)).expect("ec dec");
+        let es384_tok = encode(
+            &Header::new(Algorithm::ES384),
+            &claims(),
+            &EncodingKey::from_ec_der(&es384_der),
+        )
+        .expect("es384 sign");
+        assert_eq!(
+            decode::<Claims>(
+                &es384_tok,
+                &es384_public_key,
+                &Validation::new(Algorithm::ES384)
+            )
+            .expect("es384 verify")
+            .claims,
+            claims()
+        );
+        assert!(ec_components_from_private_key(&es384_der, Algorithm::RS256).is_err());
+        assert!(ec_components_from_private_key(b"bad-der", Algorithm::ES256).is_err());
+        assert!(
+            EcdsaSigner::new(Algorithm::ES256, &EncodingKey::from_secret(b"x").unwrap()).is_err()
+        );
+        assert!(EcdsaSigner::new(Algorithm::ES256, &EncodingKey::from_ec_der(b"bad")).is_err());
+
+        // EdDSA round trip + component extraction + error cases.
+        let ed_der = sig::Ed25519KeyPair::generate_pkcs8(&SystemRandom::new())
+            .expect("ed25519")
+            .as_ref()
+            .to_vec();
+        let ed_pub =
+            ed_component_from_private_key(&ed_der, &EllipticCurve::Ed25519).expect("ed pub");
+        let ed_tok = encode(
+            &Header::new(Algorithm::EdDSA),
+            &claims(),
+            &EncodingKey::from_ed_der(&ed_der),
+        )
+        .expect("ed sign");
+        let ed_public_key = DecodingKey::from_ed_components(&b64(&ed_pub)).expect("ed dec");
+        assert_eq!(
+            decode::<Claims>(&ed_tok, &ed_public_key, &Validation::new(Algorithm::EdDSA))
+                .expect("ed verify")
+                .claims,
+            claims()
+        );
+        assert!(ed_component_from_private_key(&ed_der, &EllipticCurve::P256).is_err());
+        assert!(ed_component_from_private_key(b"bad", &EllipticCurve::Ed25519).is_err());
+        assert!(EdDsaSigner::new(&EncodingKey::from_secret(b"x").unwrap()).is_err());
+        assert!(EdDsaSigner::new(&EncodingKey::from_ed_der(b"bad")).is_err());
+
+        // HMAC HS384 / HS512 signing + wrong family refusal.
+        for alg in [Algorithm::HS384, Algorithm::HS512] {
+            let tok = encode(
+                &Header::new(alg),
+                &claims(),
+                &EncodingKey::from_secret(b"secret").unwrap(),
+            )
+            .expect("hmac sign");
+            assert_ne!(tok, "");
+        }
+        assert!(HmacSigner::new(Algorithm::HS256, &EncodingKey::from_ed_der(&ed_der)).is_err());
+
+        // RSA algorithm mapping, public-key verification error paths, and key utils error paths.
+        for alg in [
+            Algorithm::RS256,
+            Algorithm::RS384,
+            Algorithm::RS512,
+            Algorithm::PS256,
+            Algorithm::PS384,
+            Algorithm::PS512,
+        ] {
+            let _ = rsa_signing(alg);
+            let _ = rsa_verification(alg);
+            let comp_key = DecodingKey::from_rsa_components("AQAB", "AQAB").expect("rsa comp");
+            let v = new_verifier(&alg, &comp_key).expect("rsa verifier");
+            assert_eq!(v.algorithm(), alg);
+            assert!(v.verify(b"msg", &vec![0_u8; 32]).is_err());
+        }
+        let der_key = DecodingKey::from_rsa_der(b"not-a-valid-rsa-der");
+        let v_der = new_verifier(&Algorithm::RS256, &der_key).expect("der verifier");
+        assert!(v_der.verify(b"msg", &vec![0_u8; 32]).is_err());
+        assert!(RsaSigner::new(Algorithm::RS256, &EncodingKey::from_rsa_der(b"bad")).is_err());
+        assert!(rsa_components_from_private_key(b"bad").is_err());
+        assert!(rsa_components_from_public_key(b"anything").is_err());
     }
 }
