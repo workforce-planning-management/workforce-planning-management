@@ -816,7 +816,14 @@ test.describe("requisitions by basis and programme", () => {
     await page.getByTestId("req-basis").selectOption("fixed_term");
     await expect(page.getByTestId("req-months")).toBeVisible();
     await page.getByTestId("req-create").click();
-    await page.waitForTimeout(300);
+    // The browser's own validation stopped the submit: the field is invalid, so nothing was sent.
+    await expect
+      .poll(() =>
+        page
+          .getByTestId("req-months")
+          .evaluate((el) => !(el as HTMLInputElement).validity.valid),
+      )
+      .toBe(true);
     expect(
       made,
       "the browser refuses a fixed-term post with no duration",

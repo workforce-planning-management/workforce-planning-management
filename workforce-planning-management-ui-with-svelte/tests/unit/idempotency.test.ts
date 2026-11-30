@@ -139,7 +139,10 @@ describe("the proxy handler", () => {
       seen = new Headers(init?.headers);
       return new Response("{}", { status: 200 });
     }) as typeof fetch;
-    const headers = new Headers({ "content-type": "application/json" });
+    const headers = new Headers({
+      "content-type": "application/json",
+      "sec-fetch-site": "same-origin",
+    });
     if (key !== null) headers.set("idempotency-key", key);
     await POST({
       request: new Request("http://ui.test/api/proxy/workers", {

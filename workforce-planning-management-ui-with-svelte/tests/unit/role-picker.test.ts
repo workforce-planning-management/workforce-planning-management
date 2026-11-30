@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 // The role picker asks for a framework's role profiles once. It once asked again after every answer when
 // the answer was empty (it read the list's length in its own effect), which on a service with no profiles
 // for the framework sent hundreds of requests a second.
@@ -24,8 +25,8 @@ describe("RolePicker", () => {
     );
     render(RolePicker, { framework: "uk-gdad-pcf", onpick: () => {} });
     await waitFor(() => expect(asked).toBeGreaterThan(0));
-    // Time enough for a loop to show: dozens of answers would have come back by now.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // A loop would show as more asks: let the component settle many times over, by turns, not by a clock.
+    for (let turn = 0; turn < 50; turn += 1) await tick();
     expect(asked).toBe(1);
   });
 });

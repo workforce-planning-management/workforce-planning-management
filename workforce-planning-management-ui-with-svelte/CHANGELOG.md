@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the API proxy proves a state-changing request is its own (WPM-R299, WPM-T673, part done, 2026-11-29)
+
+A `POST`, `PUT`, `PATCH` or `DELETE` to `/api/proxy/…` is served only with `Sec-Fetch-Site: same-origin`, or, with no Fetch Metadata,
+an `Origin` equal to the site's own; otherwise `403` (`not_same_origin`). A body that is not JSON is `415`. `GET` and `HEAD` are
+unchanged. `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` is **required when `APP_ENV=production`**: the build and the server refuse to start without it, so a build that runs with `APP_ENV=production` needs it too. A value that is not an http or https address is refused in every environment. A script that is not a browser calls the API with a bearer token.
+
 ### Fixed — Vietnamese count messages (WPM-T664, 2026-11-28)
 
 All nine Vietnamese count messages now supply both CLDR 49 forms, `one` and `other`.

@@ -30,6 +30,37 @@ export default ts.config(
     languageOptions: { parserOptions: { parser: ts.parser } },
   },
   {
+    // WPM-D240: tests wait on state, not on a clock. Poll a condition (`expect.poll`, `waitFor`) instead; a deliberate
+    // exception carries an `eslint-disable-next-line` with its reason beside it.
+    files: ["tests/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='waitForTimeout']",
+          message:
+            "Wait on state (expect.poll, a response, a sentinel), not a fixed pause (WPM-D240).",
+        },
+        {
+          selector: "CallExpression[callee.name='setTimeout']",
+          message: "Wait on state, not a timer (WPM-D240).",
+        },
+        {
+          selector: "CallExpression[callee.property.name='setTimeout']",
+          message: "Wait on state, not a timer (WPM-D240).",
+        },
+        {
+          selector: "CallExpression[callee.name='setInterval']",
+          message: "Wait on state, not an interval timer (WPM-D240).",
+        },
+        {
+          selector: "CallExpression[callee.property.name='setInterval']",
+          message: "Wait on state, not an interval timer (WPM-D240).",
+        },
+      ],
+    },
+  },
+  {
     // SvelteKit's own template declares these empty on purpose.
     files: ["src/app.d.ts"],
     rules: { "@typescript-eslint/no-empty-object-type": "off" },

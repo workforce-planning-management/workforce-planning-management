@@ -85,6 +85,8 @@ test.describe("page shots (WPM-T267)", () => {
         if (spec.ready) await page.getByTestId(spec.ready).waitFor();
         else await page.getByRole("heading", { level: 1 }).waitFor();
         await page.waitForLoadState("networkidle");
+        // Named exception (WPM-D240): a screenshot waits for animations to settle, and no state says they have.
+        // eslint-disable-next-line no-restricted-syntax
         await page.waitForTimeout(500);
         const stem = `${spec.name}-${view.name}`;
         await page.screenshot({

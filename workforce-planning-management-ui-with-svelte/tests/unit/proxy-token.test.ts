@@ -32,9 +32,10 @@ function upstream(apiStatus = 200) {
 }
 
 function call(fetchStub: typeof fetch, sid: string, path = "workers") {
+  const [routePath] = path.split("?");
   return GET({
     request: new Request(`http://app/api/proxy/${path}`),
-    params: { path },
+    params: { path: routePath },
     url: new URL(`http://app/api/proxy/${path}`),
     locals: { sessionId: sid },
     fetch: fetchStub,
@@ -74,6 +75,10 @@ describe("the proxy and the token cache", () => {
     expect(tokens.size).toBeGreaterThan(0);
     const cookies = { delete() {}, set() {}, get: () => undefined };
     await signOut({
+      request: new Request("http://app/signout", {
+        method: "POST",
+        headers: { "sec-fetch-site": "same-origin" },
+      }),
       locals: { sessionId: "sid-1" },
       cookies,
       fetch: fetchStub,

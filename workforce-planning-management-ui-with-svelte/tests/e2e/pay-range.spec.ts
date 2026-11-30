@@ -145,11 +145,15 @@ test.describe("Pay position: the rest of the page", () => {
       "audit log",
     );
     await page.getByTestId("pay-range-currency").fill("us");
-    await page.waitForTimeout(300);
-    expect(urls.some((u) => u.includes("currency="))).toBe(false); // two letters is still being typed
     await page.getByTestId("pay-range-currency").fill("usd");
     await expect
       .poll(() => urls.some((u) => u.includes("currency=USD")))
       .toBe(true);
+    // Two letters was still being typed: no request carried a currency until the third (no fixed pause needed).
+    expect(
+      urls
+        .filter((u) => u.includes("currency="))
+        .every((u) => u.includes("currency=USD")),
+    ).toBe(true);
   });
 });

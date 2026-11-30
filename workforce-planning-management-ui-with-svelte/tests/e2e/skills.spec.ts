@@ -165,13 +165,15 @@ test.describe("Skills catalogue", () => {
   test("declining the confirmation deletes nothing", async ({ page }) => {
     const writes: string[] = [];
     await stubSkills(page, writes);
-    page.on("dialog", (dialog) => void dialog.dismiss());
+    const dismissed = page
+      .waitForEvent("dialog")
+      .then((dialog) => dialog.dismiss());
     await page.goto("/skills");
     await page
       .getByRole("row", { name: /Coaching/ })
       .getByRole("button", { name: "Delete" })
       .click();
-    await page.waitForTimeout(300);
+    await dismissed; // the confirmation was shown and declined: only then is "nothing sent" meaningful
     expect(writes).toEqual([]);
   });
 

@@ -1,7 +1,12 @@
 // What the API proxy passes on (WPM-T248): an allow-list of headers, and no path that leaves `/api/`.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forwardHeaders, isSafeApiPath } from "../../src/lib/server/proxy";
+import {
+  forwardHeaders,
+  isSafeApiPath,
+  redactProxyPath,
+  safeUpstreamUrl,
+} from "../../src/lib/server/proxy";
 
 describe("the headers the proxy forwards", () => {
   const browser = new Headers({
@@ -59,7 +64,7 @@ describe("the paths the proxy accepts", () => {
     expect(isSafeApiPath("me/organizations/scope")).toBe(true);
   });
 
-  it("refuses a path that could leave /api/", () => {
+  it("refuses a path that could leave /api/ or inject query/fragment/encoded segments", () => {
     for (const path of [
       "..",
       "../_posture",
@@ -69,9 +74,22 @@ describe("the paths the proxy accepts", () => {
       "",
       "workers//x",
       "a\\..\\b",
+      "workers?status=terminated",
+      "workers#fragment",
+      "workers/%2e%2e/mcp",
+      "workers/a\nb",
     ]) {
       expect(isSafeApiPath(path), path).toBe(false);
+      expect(safeUpstreamUrl("http://real.test", path, ""), path).toBeNull();
     }
+    expect(safeUpstreamUrl("http://real.test/", "workers/1", "?a=1")).toBe(
+      "http://real.test/api/workers/1?a=1",
+    );
+    expect(
+      redactProxyPath(
+        "/api/proxy/workers/7b1c2f0e-5d3a-4c1b-9e8f-0a1b2c3d4e5f",
+      ),
+    ).toBe("/api/proxy/workers/{}");
   });
 });
 
