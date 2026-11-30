@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — lessons from DHCW's roadmaps repository (WPM-R299–R301, WPM-D238–D241, WPM-T673–T680, 2026-11-29)
+
+In progress (WPM-T673–T676 and WPM-T678 partially built; WPM-T677 open). An assessment of a public Digital Health and Care Wales repository against WPM identified three
+hardening items (same-origin proof on state-changing interface proxy requests, bounded key refetch on unknown key ids, and removing fixed pauses in tests) and two documentation updates (covering browser session handling in the threat model, and automating the "next free ids" check). See [the lessons](spec/lessons/20261129/index.md).
+
 ### Fixed — retrying a database restore (WPM-T665, 2026-11-29)
 
 A failed archive import now rolls back its schema and data. The restore script checks a supplied erasure

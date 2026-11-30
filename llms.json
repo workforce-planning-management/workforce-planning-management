@@ -14,10 +14,10 @@
     "api": "Rust, Axum, axa, sqlx, PostgreSQL 18",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1539,
+      "service_unit_declared": 1552,
       "service_request_declared": 282,
-      "ui_unit_declared": 311,
-      "ui_e2e_declared": 345,
+      "ui_unit_declared": 334,
+      "ui_e2e_declared": 347,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
     "migrations": 139,
@@ -507,6 +507,16 @@
         "description": "Proposed WPM-R288–R298, WPM-D231–D235 and WPM-T648–T659 (2026-11-24, from the lessons of an independent review): the state and holder history of a position, vacancy age, a freeze with a reason and review date, temporary cover with its whole length, requisition approval steps (a setting, off), a reorganization clock, answered pulse themes, sustained not only done, authority beside accountability, a minimum offer for managers, a directory of routes for raising a concern; no score for trust or leadership"
       },
       {
+        "title": "spec/browser-session-and-key-hardening.md",
+        "path": "spec/browser-session-and-key-hardening.md",
+        "description": "Proposed WPM-R299–R300, WPM-D238–D240 and WPM-T673–T678 (2026-11-29, from the lessons of DHCW's roadmaps repository): a same-origin proof for the interface's API proxy, a bounded shared key refetch on an unknown key id, tests that wait on state and never on a time, the threat model's session rows, Entra guidance, and ids a script counts"
+      },
+      {
+        "title": "spec/lessons/20261129/index.md",
+        "path": "spec/lessons/20261129/index.md",
+        "description": "Proposed 2026-11-29: an assessment of a public DHCW repository's sign-in, session, key, test and guide practice against WPM, row by row, with three real gaps, two wrong records and what was deliberately not taken"
+      },
+      {
         "title": "spec/supplier-assurance.md",
         "path": "spec/supplier-assurance.md",
         "description": "Proposed WPM-R267–R274, WPM-R277, WPM-D214–D220, WPM-T574–T595 and WPM-T603 (2026-11-20): supplier assurance for a health buyer, NHS Wales as the worked example: buyer-approved support access, tenant pin, one deployment per database, MFA requirement, column encryption, audit anchoring, declared residency, organization export and destruction record, shared responsibility"
@@ -651,6 +661,16 @@
         "title": "UI AGENTS.md",
         "path": "workforce-planning-management-ui-with-svelte/AGENTS.md",
         "description": "Front-end stack-level agreements"
+      },
+      {
+        "title": "skills/workforce-planning-management-skill/SKILL.md",
+        "path": "skills/workforce-planning-management-skill/SKILL.md",
+        "description": "agent skill for a user of WPM: what it is and is not, the guided demo, where answers live, the privacy rules, how to report"
+      },
+      {
+        "title": "skills/workforce-planning-management-maintainer-skill/SKILL.md",
+        "path": "skills/workforce-planning-management-maintainer-skill/SKILL.md",
+        "description": "agent skill for a maintainer: the spec-first loop, pure core, verification and reporting, CI checks, git, push and release rules"
       }
     ]
   },

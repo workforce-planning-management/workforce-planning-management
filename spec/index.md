@@ -145,11 +145,11 @@ A change starts in `requirements.md`, is shaped in `design.md`, is
 queued in `tasks.md`, and only then lands as code in a subproject.
 **No code lands without the spec describing it.**
 
-**Status (2026-10-07):** tasks WPM-T1–T97 delivered (no open deferral;
-expense claims, the last, is WPM-T97 in [tasks.md](tasks.md)); requirements WPM-R1–R55,
-design decisions WPM-D1–D42. Current verification: 317 unit tests, 62 database-backed request
-tests, the auth enforcement and Keycloak suites, 80 front-end unit tests and
-45 Playwright specs — see [testing.md](testing.md).
+**Current status (updated 2026-11-30):** live task, controller, migration, OpenAPI,
+test, and locale counts (25 UI locales; 53 brief locales under `locales/`) are generated
+from the repository into [implementation-status.md](implementation-status.md) by
+`scripts/status.py`. See [tasks.md](tasks.md) for active and proposed work and
+[testing.md](testing.md) for suite structure.
 
 The load-bearing design thread (decisions WPM-D17–D25, extended by
 WPM-D29–D36): **what must

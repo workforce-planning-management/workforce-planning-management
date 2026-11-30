@@ -1,7 +1,7 @@
 # Workforce Planning Management (WPM)
 
 > An open-source, spec-driven, all-in-one HR platform demo: hiring to retirement,
-> in Rust (Axum, axa, sqlx, PostgreSQL) and SvelteKit (Svelte 5 runes), in 17
+> in Rust (Axum, axa, sqlx, PostgreSQL) and SvelteKit (Svelte 5 runes), in 25
 > locales. **Demo software, not yet ready for production use; synthetic data
 > only** (locales/en-001/path-to-production/index.md). WPM owns the
 > employment relationship and references identities (person, worker,
@@ -111,6 +111,8 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [spec/positions.md](spec/positions.md): WPM-R152, WPM-R153 and WPM-D104: positions as budgeted seats, vacancy and over-establishment, and the current-versus-target organization diff
 - [spec/workforce-planning-and-scenarios.md](spec/workforce-planning-and-scenarios.md): Proposed WPM-R254–R266, WPM-R275, WPM-D207–D213, WPM-T553–T573 and WPM-T596–T600 (2026-11-20, customer feedback): configurable pay scales, a post's grade, combined analysis, organizational units, services and floors, allocation signals, per-person allocation (WPM-R275, WPM-D211, decided by the owner), planned versus actual, versioned scenarios and their impact, finance export and import, forecast accuracy
 - [spec/leadership-continuity-and-reorganization.md](spec/leadership-continuity-and-reorganization.md): Proposed WPM-R288–R298, WPM-D231–D235 and WPM-T648–T659 (2026-11-24, from the lessons of an independent review): the state and holder history of a position, vacancy age, a freeze with a reason and review date, temporary cover with its whole length, requisition approval steps (a setting, off), a reorganization clock, answered pulse themes, sustained not only done, authority beside accountability, a minimum offer for managers, a directory of routes for raising a concern; no score for trust or leadership
+- [spec/browser-session-and-key-hardening.md](spec/browser-session-and-key-hardening.md): Proposed WPM-R299–R300, WPM-D238–D240 and WPM-T673–T678 (2026-11-29, from the lessons of DHCW's roadmaps repository): a same-origin proof for the interface's API proxy, a bounded shared key refetch on an unknown key id, tests that wait on state and never on a time, the threat model's session rows, Entra guidance, and ids a script counts
+- [spec/lessons/20261129/index.md](spec/lessons/20261129/index.md): Proposed 2026-11-29: an assessment of a public DHCW repository's sign-in, session, key, test and guide practice against WPM, row by row, with three real gaps, two wrong records and what was deliberately not taken
 - [spec/supplier-assurance.md](spec/supplier-assurance.md): Proposed WPM-R267–R274, WPM-R277, WPM-D214–D220, WPM-T574–T595 and WPM-T603 (2026-11-20): supplier assurance for a health buyer, NHS Wales as the worked example: buyer-approved support access, tenant pin, one deployment per database, MFA requirement, column encryption, audit anchoring, declared residency, organization export and destruction record, shared responsibility
 - [spec/worker-matching.md](spec/worker-matching.md): WPM-R134 and WPM-D85: matching worker records, unknown is never zero, a score proposes and never merges
 
@@ -136,6 +138,8 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [AGENTS/docs-and-agent-files.md](AGENTS/docs-and-agent-files.md): Editing documentation; these files and their size limit; the llms files
 - [workforce-planning-management-service-with-rust/AGENTS.md](workforce-planning-management-service-with-rust/AGENTS.md): Service stack-level agreements
 - [workforce-planning-management-ui-with-svelte/AGENTS.md](workforce-planning-management-ui-with-svelte/AGENTS.md): Front-end stack-level agreements
+- [skills/workforce-planning-management-skill/SKILL.md](skills/workforce-planning-management-skill/SKILL.md): agent skill for a user of WPM: what it is and is not, the guided demo, where answers live, the privacy rules, how to report
+- [skills/workforce-planning-management-maintainer-skill/SKILL.md](skills/workforce-planning-management-maintainer-skill/SKILL.md): agent skill for a maintainer: the spec-first loop, pure core, verification and reporting, CI checks, git, push and release rules
 
 ## Operate
 

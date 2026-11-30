@@ -65,6 +65,11 @@ The key set is fetched at boot and refreshed every hour (`WORKFORCE_PLANNING_MAN
 `0` disables); Entra rotates its keys, so keep the refresh on. Only RS256 and ES256 are
 accepted, whatever the token's header claims.
 
+A token signed by a key the service does not hold yet (a rollover) makes the service fetch the key set again, **at most once per
+cooldown** (`WORKFORCE_PLANNING_MANAGEMENT_KEY_REFETCH_COOLDOWN_SECS`, default 60, `0` turns it off), shared by every request
+waiting, with a 5-second timeout (WPM-R300, WPM-D239). A failed or empty fetch keeps the keys already held. The same applies to the
+PASETO key URL.
+
 ## Brokered through Keycloak
 
 Configure Entra as an OpenID Connect identity provider in the Keycloak realm, map the Entra
