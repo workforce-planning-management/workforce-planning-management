@@ -167,7 +167,9 @@ async fn concurrent_writers_make_one_chain() {
                 .await
                 .unwrap();
                 // Hold the transaction open so the writers genuinely overlap.
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                #[expect(clippy::disallowed_methods, reason = "WPM-D240 named exception: the hold is the test, it makes the writers overlap")]
+                let nap = tokio::time::sleep(std::time::Duration::from_millis(20));
+                nap.await;
                 db::audit(
                     &mut tx,
                     "probe",

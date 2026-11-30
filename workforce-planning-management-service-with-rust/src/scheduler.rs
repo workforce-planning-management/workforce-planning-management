@@ -232,12 +232,36 @@ pub async fn run(arguments: &[String]) -> axa::Result<()> {
         let Some(soonest) = upcoming.iter().map(|(at, _)| *at).min() else {
             return Ok(());
         };
-        let wait = std::time::Duration::try_from(soonest.duration_since(now)).unwrap_or_default();
-        tokio::select! {
-            () = tokio::time::sleep(wait) => {}
-            _ = tokio::signal::ctrl_c() => return Ok(()),
+        loop {
+            let current = Timestamp::now();
+            if current >= soonest {
+                break;
+            }
+            let wait =
+                std::time::Duration::try_from(soonest.duration_since(current)).unwrap_or_default();
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "WPM-D240: the schedule's own wait until the next run, not a test wait"
+            )]
+            let nap = tokio::time::sleep(wait);
+            tokio::select! {
+                () = nap => {}
+                _ = tokio::signal::ctrl_c() => return Ok(()),
+            }
         }
-        running.retain(|_, child| matches!(child.try_wait(), Ok(None)));
+        running.retain(|name, child| match child.try_wait() {
+            Ok(None) => true,
+            Ok(Some(status)) => {
+                if !status.success() {
+                    tracing::error!(job = *name, %status, "scheduled job exited with failure");
+                }
+                false
+            }
+            Err(cause) => {
+                tracing::error!(job = *name, %cause, "could not check scheduled job status");
+                false
+            }
+        });
         let (starts, overlaps) = due_jobs(&upcoming, soonest, |name| running.contains_key(name));
         for job in overlaps {
             tracing::warn!(job = job.name, "still running, so this turn is skipped");
@@ -288,6 +312,11 @@ mod tests {
                 .unwrap_err()
                 .starts_with("first:")
         );
+        let at: Timestamp = "2026-11-19T12:00:00Z".parse().unwrap();
+        let next = next_after(&FIRST, at).unwrap().expect("next minute");
+        assert_eq!(next, "2026-11-19T12:01:00Z".parse::<Timestamp>().unwrap());
+        assert!(tagged("wpm").len() >= 10);
+        assert_eq!(tagged("scim").len(), 1);
     }
 
     #[tokio::test]

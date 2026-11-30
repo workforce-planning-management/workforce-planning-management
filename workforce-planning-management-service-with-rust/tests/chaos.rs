@@ -72,7 +72,12 @@ async fn start_proxy(upstream: String) -> (Arc<Chaos>, u16) {
                     }
                     mode => {
                         if mode == SLOW {
-                            tokio::time::sleep(Duration::from_millis(300)).await;
+                            #[allow(
+                                clippy::disallowed_methods,
+                                reason = "WPM-D240: the injected fault is latency"
+                            )]
+                            let nap = tokio::time::sleep(Duration::from_millis(300));
+                            nap.await;
                         }
                         if let Ok(mut server) = TcpStream::connect(&upstream).await {
                             tokio::select! {
@@ -315,6 +320,11 @@ async fn heal(request: &axa_test::TestServer, db: &sqlx::PgPool) {
             response.text(),
             sqlx::query("SELECT 1").execute(db).await.map(|_| ())
         );
-        tokio::time::sleep(Duration::from_millis(250)).await;
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "WPM-D240: the pause between polls of a state, under a 15 s deadline"
+        )]
+        let nap = tokio::time::sleep(Duration::from_millis(250));
+        nap.await;
     }
 }
