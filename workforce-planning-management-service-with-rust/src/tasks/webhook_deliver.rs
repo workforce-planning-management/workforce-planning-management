@@ -17,6 +17,9 @@ use crate::sql_time::SqlTimestamp;
 
 /// The most deliveries one run sends.
 const BATCH: i64 = 200;
+/// How long a claimed pending delivery stays leased to this worker before another
+/// runner may pick it up after a crash (5 minutes).
+const CLAIM_LEASE_SECS: i64 = 300;
 
 /// What one run did.
 #[derive(Debug, Default, Clone, Serialize, PartialEq, Eq)]
@@ -35,24 +38,38 @@ pub struct Summary {
 ///
 /// A database error. A subscriber's failure is recorded and counted, not returned.
 pub async fn run(ctx: &AppContext, now: Timestamp) -> Result<Summary> {
-    let due = sqlx::query_as!(
-        webhook_deliveries::Model,
-        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, subscription_pid, event_id,
-                  kind, subject, data, occurred_at AS "occurred_at: _", status, attempts, last_status, last_error,
-                  next_attempt_at AS "next_attempt_at: _", delivered_at AS "delivered_at: _"
-             FROM webhook_deliveries WHERE status = 'pending' AND next_attempt_at <= $1 ORDER BY id LIMIT $2"#,
-        SqlTimestamp(now),
-        BATCH,
+    let lease_until = retry_time(now, CLAIM_LEASE_SECS)?;
+    // Atomically claim a batch of due rows with `FOR UPDATE SKIP LOCKED` and advance
+    // `next_attempt_at` to a short lease so concurrent workers cannot double-deliver while
+    // a crashed worker's rows become due again once the lease expires.
+    let mut tx = crate::db::pool(ctx).begin().await?;
+    let due: Vec<webhook_deliveries::Model> = sqlx::query_as(
+        "SELECT created_at, updated_at, id, pid, subscription_pid, event_id,
+                kind, subject, data, occurred_at, status, attempts, last_status, last_error,
+                next_attempt_at, delivered_at
+           FROM webhook_deliveries
+          WHERE status = 'pending' AND next_attempt_at <= $1
+          ORDER BY id
+          LIMIT $2
+            FOR UPDATE SKIP LOCKED",
     )
-    .fetch_all(crate::db::pool(ctx))
+    .bind(SqlTimestamp(now))
+    .bind(BATCH)
+    .fetch_all(&mut *tx)
     .await?;
+    if !due.is_empty() {
+        let ids: Vec<i32> = due.iter().map(|d| d.id).collect();
+        sqlx::query("UPDATE webhook_deliveries SET next_attempt_at = $2 WHERE id = ANY($1)")
+            .bind(&ids)
+            .bind(SqlTimestamp(lease_until))
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     // reqwest has no rustls provider of its own: choose `ring` before building a client, whatever ran first (idempotent).
     crate::shared_cache::install_tls_provider();
-    let http = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| super::super::controllers::internal(&e.to_string()))?;
+    let allow_local =
+        !ctx.environment.is_production_like() || ctx.environment.to_string() == "demo";
     let mut summary = Summary::default();
     for delivery in due {
         let subscription = sqlx::query_as!(
@@ -67,7 +84,7 @@ pub async fn run(ctx: &AppContext, now: Timestamp) -> Result<Summary> {
         let attempts = next_attempt(delivery.attempts)?;
         let (status, reason) = match subscription.filter(|s| s.active) {
             None => (None, Some("subscription off".to_string())),
-            Some(s) => send(&http, &s, &delivery, now).await,
+            Some(s) => send(allow_local, &s, &delivery, now).await,
         };
         let next = if reason.as_deref() == Some("subscription off")
             || reason.as_deref() == Some("secret not set") && attempts >= rules::MAX_ATTEMPTS
@@ -141,9 +158,11 @@ fn retry_time(now: Timestamp, wait: i64) -> Result<Timestamp> {
         .map_err(|e| Error::string(&format!("the retry time leaves the calendar: {e}")))
 }
 
-/// Post one delivery. Returns the HTTP status, or `None` and a short reason when the request did not complete.
+/// Post one delivery. Resolves DNS first, refuses internal addresses (preventing DNS rebinding),
+/// and pins the validated addresses on the request client. Returns the HTTP status, or `None` and a
+/// short reason when the request did not complete.
 async fn send(
-    http: &reqwest::Client,
+    allow_local: bool,
     subscription: &webhook_subscriptions::Model,
     delivery: &webhook_deliveries::Model,
     now: Timestamp,
@@ -151,6 +170,41 @@ async fn send(
     let Some(secret) = crate::compat::env_var(&subscription.secret_ref).filter(|s| !s.is_empty())
     else {
         return (None, Some("secret not set".to_string()));
+    };
+    let Ok(parsed) = reqwest::Url::parse(&subscription.url) else {
+        return (None, Some("invalid endpoint url".to_string()));
+    };
+    if parsed.scheme() != "https" && !allow_local {
+        return (None, Some("endpoint must be https".to_string()));
+    }
+    let Some(host) = parsed.host_str() else {
+        return (None, Some("endpoint has no host".to_string()));
+    };
+    let Some(port) = parsed.port_or_known_default() else {
+        return (None, Some("endpoint has no port".to_string()));
+    };
+    let literal_local = matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]");
+    let Ok(resolved) = tokio::net::lookup_host((host, port)).await else {
+        return (None, Some("dns lookup failed".to_string()));
+    };
+    let addrs: Vec<std::net::SocketAddr> = resolved.collect();
+    if addrs.is_empty() {
+        return (None, Some("dns lookup returned no addresses".to_string()));
+    }
+    if !(allow_local && literal_local) && addrs.iter().any(|addr| rules::is_internal_ip(addr.ip()))
+    {
+        return (
+            None,
+            Some("endpoint resolved to an internal address".to_string()),
+        );
+    }
+    let Ok(http) = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .resolve_to_addrs(host, &addrs)
+        .build()
+    else {
+        return (None, Some("client build failed".to_string()));
     };
     let body = rules::payload(
         &delivery.event_id.to_string(),

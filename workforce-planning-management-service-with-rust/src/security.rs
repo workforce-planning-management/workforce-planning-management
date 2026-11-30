@@ -69,9 +69,10 @@ pub fn lockout_from(value: Option<&str>) -> std::result::Result<Option<Limiter>,
 /// The content security policy for JSON responses: nothing may load, and
 /// nothing may frame the response.
 const API_CSP: &str = "default-src 'none'; frame-ancestors 'none'";
-/// The policy for the Swagger UI, which needs its own scripts and styles.
-const DOCS_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; \
-                        style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+/// The policy for the Swagger UI (development/demo or explicit opt-in), which loads swagger-ui-dist
+/// from unpkg and initializes inline; framing stays forbidden.
+const DOCS_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; \
+                        style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data:; \
                         frame-ancestors 'none'";
 
 /// Whether a path is the interactive docs, which need a looser policy.
@@ -155,6 +156,7 @@ pub async fn security_headers_mw(req: Request, next: Next) -> Response {
 /// limit.
 #[must_use]
 pub fn is_sensitive(method: &axum::http::Method, path: &str) -> bool {
+    let path = path.trim_end_matches('/');
     if *method == axum::http::Method::GET {
         return path.ends_with("/export") || path.contains("/subject-access");
     }
@@ -526,5 +528,67 @@ mod tests {
             "private, max-age=60"
         );
         assert_eq!(cached.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    }
+
+    #[tokio::test]
+    async fn rate_limit_middleware_and_posture_route_behave_as_configured() {
+        use tower::ServiceExt as _;
+
+        let from_env = RateLimits::from_env(Vec::new()).expect("default env limits");
+        assert!(from_env.class(false).is_some());
+        assert!(from_env.class(true).is_some());
+
+        let state = Arc::new(RateLimits::new(1, 0, Vec::new()));
+        let app = axum::Router::new()
+            .route("/_posture", axum::routing::get(posture))
+            .route("/api/workers", axum::routing::get(|| async { "ok" }))
+            .route(
+                "/api/workers/1/erase",
+                axum::routing::post(|| async { "erased" }),
+            )
+            .layer(axum::middleware::from_fn_with_state(state, rate_limit_mw));
+
+        let peer = ConnectInfo(SocketAddr::from(([203, 0, 113, 7], 4321)));
+        let req = |method: Method, uri: &str| {
+            let mut r = axum::http::Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(axum::body::Body::empty())
+                .unwrap();
+            r.extensions_mut().insert(peer);
+            r
+        };
+
+        // Exempt posture route is never limited and returns auth_enforced JSON.
+        let p = app
+            .clone()
+            .oneshot(req(Method::GET, "/_posture"))
+            .await
+            .unwrap();
+        assert_eq!(p.status(), StatusCode::OK);
+        let p_bytes = axum::body::to_bytes(p.into_body(), 1024).await.unwrap();
+        let p_json: serde_json::Value = serde_json::from_slice(&p_bytes).unwrap();
+        assert!(p_json.get("auth_enforced").is_some());
+
+        // Disabled sensitive class (limit 0) passes through without rate-limit headers.
+        let sensitive = app
+            .clone()
+            .oneshot(req(Method::POST, "/api/workers/1/erase"))
+            .await
+            .unwrap();
+        assert_eq!(sensitive.status(), StatusCode::OK);
+
+        // First ordinary request is allowed and stamped; second is refused with 429.
+        let first = app
+            .clone()
+            .oneshot(req(Method::GET, "/api/workers"))
+            .await
+            .unwrap();
+        assert_eq!(first.status(), StatusCode::OK);
+        let second = app.oneshot(req(Method::GET, "/api/workers")).await.unwrap();
+        assert_eq!(second.status(), StatusCode::TOO_MANY_REQUESTS);
+
+        // `routes()` registers the posture route without panicking.
+        let _ = routes();
     }
 }

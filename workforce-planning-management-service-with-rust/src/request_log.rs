@@ -130,4 +130,58 @@ mod tests {
         }
         assert!(uuid::Uuid::parse_str(&request_id_from(None)).is_ok());
     }
+
+    #[tokio::test]
+    async fn middleware_propagates_or_generates_request_id() {
+        use axum::{Router, body::Body, http::HeaderMap, routing::get};
+        use tower::ServiceExt as _;
+
+        let app = Router::new()
+            .route(
+                "/api/workers/123",
+                get(|headers: HeaderMap| async move {
+                    headers
+                        .get(&X_REQUEST_ID)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_string()
+                }),
+            )
+            .layer(axum::middleware::from_fn(request_log_mw));
+
+        let kept = {
+            use tracing::instrument::WithSubscriber as _;
+            let subscriber = tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::TRACE)
+                .with_writer(std::io::sink)
+                .finish();
+            app.clone()
+                .oneshot(
+                    Request::builder()
+                        .uri("/api/workers/123")
+                        .header(&X_REQUEST_ID, "req-42_ok@edge")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .with_subscriber(subscriber)
+                .await
+                .unwrap()
+        };
+        assert_eq!(kept.headers()[&X_REQUEST_ID], "req-42_ok@edge");
+        let body = axum::body::to_bytes(kept.into_body(), 1024).await.unwrap();
+        assert_eq!(&body[..], b"req-42_ok@edge");
+
+        let generated = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/workers/123")
+                    .header(&X_REQUEST_ID, "bad id with space")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let id = generated.headers()[&X_REQUEST_ID].to_str().unwrap();
+        assert!(uuid::Uuid::parse_str(id).is_ok(), "{id}");
+    }
 }

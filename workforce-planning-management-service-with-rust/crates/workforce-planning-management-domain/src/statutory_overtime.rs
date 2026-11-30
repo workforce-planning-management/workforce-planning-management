@@ -965,5 +965,8 @@ mod tests {
             minutes_at: BTreeMap::from([(REGULAR_BP, 60)]),
         };
         assert_eq!(regular.premium_minor(i64::MAX, 60), Some(0));
+        assert!(parse_premiums(&["week:40:notnum".to_string()]).is_err());
+        assert_eq!(week_beginning(Date::MIN, 7), None);
+        assert_eq!(week_beginning(Date::MAX, i64::MIN), None);
     }
 }

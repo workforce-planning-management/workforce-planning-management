@@ -595,4 +595,43 @@ mod tests {
         assert_eq!(key["x"], "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo");
         assert!(key.get("d").is_none(), "the private half never leaves");
     }
+
+    #[test]
+    fn gunzip_stored_rejects_non_stored_blocks_and_wrong_length_trailer() {
+        let mut non_stored = gzip_stored(b"abc");
+        // Set deflate block type bits (bits 1..=2) to fixed Huffman (0b010) instead of stored (0b000).
+        non_stored[10] |= 0b010;
+        assert_eq!(
+            gunzip_stored(&non_stored).unwrap_err(),
+            "only stored blocks are read here"
+        );
+
+        let mut wrong_len = gzip_stored(b"abc");
+        let last = wrong_len.len() - 1;
+        wrong_len[last] ^= 1;
+        assert_eq!(
+            gunzip_stored(&wrong_len).unwrap_err(),
+            "the uncompressed length does not match"
+        );
+
+        // Truncated gzip blocks at each stage (header, length, complement, body, tail).
+        let valid = gzip_stored(b"hello");
+        assert!(gunzip_stored(&valid[..11]).is_err());
+        assert!(gunzip_stored(&valid[..12]).is_err());
+        assert!(gunzip_stored(&valid[..14]).is_err());
+        assert!(gunzip_stored(&valid[..16]).is_err());
+        assert!(gunzip_stored(&valid[..valid.len() - 4]).is_err());
+        assert!(is_revoked("no-prefix", 0).is_err());
+        assert!(is_revoked("u!!!", 0).is_err());
+
+        // JWS verification malformed base64 header, signature, and non-JSON payload.
+        let seed = parse_seed(SEED).unwrap();
+        let pub_bytes = SigningKey::from_bytes(&seed).verifying_key().to_bytes();
+        assert!(verify(&pub_bytes, "!!!.e30.e30").is_err());
+        let h = b64(br#"{"alg":"EdDSA"}"#);
+        let p = b64(b"not-json");
+        assert!(verify(&pub_bytes, &format!("{h}.{p}.!!!")).is_err());
+        let bad_sig = SigningKey::from_bytes(&seed).sign(format!("{h}.{p}").as_bytes());
+        assert!(verify(&pub_bytes, &format!("{h}.{p}.{}", b64(&bad_sig.to_bytes()))).is_err());
+    }
 }

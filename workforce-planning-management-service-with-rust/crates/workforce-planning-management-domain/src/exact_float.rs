@@ -65,4 +65,13 @@ mod tests {
         assert_eq!(from_i64(i64::MAX), None);
         assert_eq!(from_usize(usize::MAX), None);
     }
+
+    #[test]
+    fn quotient_returns_none_for_non_finite_results() {
+        assert_eq!(quotient(10.0, 4.0), Some(2.5));
+        assert_eq!(quotient(-9.0, 3.0), Some(-3.0));
+        assert_eq!(quotient(1.0, 0.0), None);
+        assert_eq!(quotient(0.0, 0.0), None);
+        assert_eq!(quotient(f64::MAX, 0.5), None);
+    }
 }

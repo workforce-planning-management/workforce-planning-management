@@ -1194,5 +1194,20 @@ mod tests {
         let biggest = usize::try_from(i64::MAX).unwrap();
         assert_eq!(basis_points(biggest, 1), Err(Reason::OutOfRange));
         assert_eq!(basis_points(1, biggest), Err(Reason::OutOfRange));
+        // Overflow guards in WageRun::payslips, median, and mean return None.
+        let run = |below, near, ok, none_by_law, unknown| WageRun {
+            below,
+            near,
+            ok,
+            none_by_law,
+            unknown,
+        };
+        assert_eq!(run(usize::MAX, 1, 0, 0, 0).payslips(), None);
+        assert_eq!(run(0, usize::MAX, 1, 0, 0).payslips(), None);
+        assert_eq!(run(0, 0, usize::MAX, 1, 0).payslips(), None);
+        assert_eq!(run(0, 0, 0, usize::MAX, 1).payslips(), None);
+        assert_eq!(median(&[i64::MAX, 1]), None);
+        assert_eq!(median(&[i64::MAX, 0]), None);
+        assert_eq!(mean(&[i64::MAX / 2, 0]), None);
     }
 }

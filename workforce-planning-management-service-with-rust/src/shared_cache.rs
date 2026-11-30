@@ -500,4 +500,73 @@ mod tests {
         invalidate(Namespace::CourseName).await;
         assert_eq!(get(Namespace::CourseName, "k").await, None);
     }
+
+    #[tokio::test]
+    async fn get_in_put_in_invalidate_in_and_bounded_cover_cache_lifecycle() {
+        install_tls_provider();
+        assert!(Cache::redis("redis://127.0.0.1:6379").is_ok());
+        assert!(Cache::redis("not a redis url").is_err());
+        assert!(Cache::from_env().is_ok());
+
+        let cache = Cache::memory(MEMORY_CAPACITY);
+        assert_eq!(
+            get_in(&cache, Namespace::OrganizationName, "org:1").await,
+            None
+        );
+        put_in(&cache, Namespace::OrganizationName, "org:1", "North Trust").await;
+        assert_eq!(
+            get_in(&cache, Namespace::OrganizationName, "org:1")
+                .await
+                .as_deref(),
+            Some("North Trust")
+        );
+
+        // Oversized values past MAX_VALUE_BYTES are silently ignored.
+        put_in(
+            &cache,
+            Namespace::OrganizationName,
+            "org:huge",
+            &"x".repeat(MAX_VALUE_BYTES + 1),
+        )
+        .await;
+        assert_eq!(
+            get_in(&cache, Namespace::OrganizationName, "org:huge").await,
+            None
+        );
+
+        // Invalidation advances the generation and orphans prior keys.
+        invalidate_in(&cache, Namespace::OrganizationName).await;
+        assert_eq!(
+            get_in(&cache, Namespace::OrganizationName, "org:1").await,
+            None
+        );
+        put_in(&cache, Namespace::OrganizationName, "org:1", "South Trust").await;
+        assert_eq!(
+            get_in(&cache, Namespace::OrganizationName, "org:1")
+                .await
+                .as_deref(),
+            Some("South Trust")
+        );
+
+        // Spent generation counter stops invalidation without wrapping.
+        cache
+            .put(&generation_key(Namespace::EscoOccupations), &u64::MAX, None)
+            .await
+            .unwrap();
+        invalidate_in(&cache, Namespace::EscoOccupations).await;
+        assert_eq!(
+            generation(&cache, Namespace::EscoOccupations).await,
+            u64::MAX
+        );
+
+        // `bounded` maps both errors and timeouts to `None`.
+        assert_eq!(
+            bounded::<u32>("err", async { Err("boom".to_string()) }).await,
+            None
+        );
+        assert_eq!(
+            bounded::<u32>("timeout", std::future::pending()).await,
+            None
+        );
+    }
 }

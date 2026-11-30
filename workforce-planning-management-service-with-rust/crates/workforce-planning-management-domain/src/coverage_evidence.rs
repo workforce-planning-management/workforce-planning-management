@@ -286,5 +286,21 @@ mod tests {
             standing(None, Some(last), last, 60),
             Standing::EndingSoon(0)
         );
+        assert_eq!(
+            [
+                Standing::NotYetValid.as_str(),
+                Standing::InForce.as_str(),
+                Standing::EndingSoon(5).as_str(),
+                Standing::Expired.as_str(),
+                Standing::NoEndDate.as_str(),
+            ],
+            [
+                "not_yet_valid",
+                "in_force",
+                "ending_soon",
+                "expired",
+                "no_end_date"
+            ]
+        );
     }
 }

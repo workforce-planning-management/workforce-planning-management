@@ -108,6 +108,23 @@ async fn release(ctx: &AppContext, actor: &str, key: &str) -> Result<(), sqlx::E
     Ok(())
 }
 
+/// Atomically release only an unfinished, stale claim so a racing takeover can
+/// never delete a freshly stored replay response or another caller's fresh claim (WPM-T668).
+async fn release_stale(ctx: &AppContext, actor: &str, key: &str) -> Result<(), sqlx::Error> {
+    let stale_secs = i32::try_from(rules::IN_PROGRESS_SECONDS).unwrap_or(300_i32);
+    sqlx::query(
+        "DELETE FROM idempotency_keys
+          WHERE actor = $1 AND idem_key = $2 AND status_code IS NULL
+            AND created_at < now() - make_interval(secs => $3)",
+    )
+    .bind(actor)
+    .bind(key)
+    .bind(stale_secs)
+    .execute(crate::db::pool(ctx))
+    .await?;
+    Ok(())
+}
+
 async fn finish(
     ctx: &AppContext,
     actor: &str,
@@ -206,7 +223,7 @@ async fn claim_or_answer(
                 )));
             }
             Decision::TakeOver if attempt == 0_i32 => {
-                release(ctx, actor, key)
+                release_stale(ctx, actor, key)
                     .await
                     .map_err(|e| Box::new(unavailable(&e)))?;
             }
@@ -282,8 +299,9 @@ pub async fn idempotency_mw(
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok());
         if let Err(error) = finish(&ctx, &actor, &key, status, content_type, &buffered).await {
+            // The mutation already committed: leave the in-progress claim in place rather than
+            // releasing it, so an immediate retry receives 409 instead of double-executing (WPM-T668).
             tracing::error!(%error, "idempotency: could not keep the response");
-            let _ = release(&ctx, &actor, &key).await;
         }
     } else if let Err(error) = release(&ctx, &actor, &key).await {
         tracing::error!(%error, "idempotency: could not release the key");

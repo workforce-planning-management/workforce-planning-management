@@ -1345,5 +1345,24 @@ mod tests {
         ];
         let v = assess(&flows, 0);
         assert_eq!((v.npv_minor, v.absent), (None, Some(Absent::OutOfRange)));
+        // Negative present value rounding and payback that never recovers.
+        assert_eq!(present_value(-10_000, 1, 1_000), Some(-9_091));
+        assert_eq!(
+            payback_of(
+                &[
+                    Flow {
+                        period: 0,
+                        amount_minor: -1_000,
+                    },
+                    Flow {
+                        period: 1,
+                        amount_minor: 500,
+                    },
+                ],
+                0,
+                0
+            ),
+            None
+        );
     }
 }

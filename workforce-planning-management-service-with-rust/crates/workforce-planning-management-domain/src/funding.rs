@@ -758,6 +758,22 @@ mod tests {
             )
             .is_none()
         );
+        // Fixed-term overflow and inexact FTE (> 2^53) return None.
+        assert!(
+            contingent_share_counted(
+                &[
+                    ("A".into(), "fixed_term".into(), 2, huge / 2),
+                    ("A".into(), "fixed_term".into(), 2, huge / 2),
+                    ("A".into(), "fixed_term".into(), 2, huge / 2),
+                ],
+                1
+            )
+            .is_none()
+        );
+        assert!(
+            contingent_share_counted(&[("A".into(), "permanent".into(), 100, 1_usize << 53)], 1)
+                .is_none()
+        );
         let row = |as_of: Date, headcount: i64, fte: i64| SplitRow {
             as_of,
             headcount,

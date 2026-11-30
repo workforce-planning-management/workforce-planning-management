@@ -27,7 +27,7 @@ services:
     ports:
       # Override to run two databases side by side:
       #   TEST_DB_PORT=5433 podman compose -f compose.test.yaml up -d
-      - "${TEST_DB_PORT:-5432}:5432"
+      - "127.0.0.1:${TEST_DB_PORT:-5432}:5432"
     volumes:
       # Enables the extensions in template1, so every database created
       # later inherits them.
@@ -55,7 +55,7 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
       # TEST_REDIS_PORT=6380 podman compose -f compose.test.yaml up -d
-      - "${TEST_REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${TEST_REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s

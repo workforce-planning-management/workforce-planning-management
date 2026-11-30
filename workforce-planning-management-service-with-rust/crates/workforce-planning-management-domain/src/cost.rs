@@ -314,5 +314,11 @@ mod tests {
             ),
             ("benchmark", "department_average")
         );
+        assert_eq!(annual_cost(1, i64::MAX, 5_000), None);
+        assert_eq!(annual_cost(usize::MAX, 1, 0), None);
+        assert_eq!(
+            weighted_unit_cost(&[(i64::MAX, 1), (i64::MAX, 1)]),
+            Some(i64::MAX)
+        );
     }
 }

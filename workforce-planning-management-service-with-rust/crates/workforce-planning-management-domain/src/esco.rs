@@ -310,4 +310,37 @@ http://data.europa.eu/esco/occupation/o1,mystery,skill/competence,http://data.eu
             ("essential", "optional")
         );
     }
+
+    #[test]
+    fn malformed_empty_or_incomplete_csv_rows_are_rejected_or_skipped() {
+        assert!(parse_skills("").is_err());
+        assert!(parse_skills("\"unclosed").is_err());
+        assert!(parse_skills("conceptUri\nhttp://x").is_err());
+        assert!(parse_skills("preferredLabel\nSkill").is_err());
+        assert_eq!(
+            parse_skills("conceptUri,preferredLabel\n,missing\nhttp://x,\n").unwrap(),
+            Vec::<EscoSkill>::new()
+        );
+
+        assert!(parse_occupations("").is_err());
+        assert!(parse_occupations("\"unclosed").is_err());
+        assert!(parse_occupations("conceptUri\nhttp://x").is_err());
+        assert!(parse_occupations("preferredLabel\nNurse").is_err());
+        assert_eq!(
+            parse_occupations("conceptUri,preferredLabel\n,missing\nhttp://x,\n").unwrap(),
+            Vec::<EscoOccupation>::new()
+        );
+
+        assert!(parse_relations("").is_err());
+        assert!(parse_relations("\"unclosed").is_err());
+        assert!(parse_relations("occupationUri\nhttp://o").is_err());
+        assert!(parse_relations("occupationUri,relationType\nhttp://o,essential").is_err());
+        assert_eq!(
+            parse_relations(
+                "occupationUri,relationType,skillUri\n,essential,http://s\nhttp://o,,http://s\nhttp://o,essential,\n"
+            )
+            .unwrap(),
+            Vec::<EscoRelation>::new()
+        );
+    }
 }

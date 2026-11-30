@@ -9,7 +9,7 @@ use crate::sql_time::SqlTimestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Model {
     pub created_at: SqlTimestamp,
     pub updated_at: SqlTimestamp,

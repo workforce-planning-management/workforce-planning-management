@@ -590,4 +590,21 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn every_entity_type_service_display_and_edge_inverse_is_defined() {
+        for t in EntityType::ALL {
+            let service = t.service();
+            assert!(service.ends_with("-service"), "{t}: {service}");
+            assert_eq!(t.to_string(), t.as_str());
+            let r = EntityRef::new(t, a_uuid());
+            assert_eq!(r.service(), service);
+        }
+        assert_eq!(EdgeKind::WorksAt.inverse(), Some("has_member"));
+        assert_eq!(EdgeKind::MemberOf.inverse(), Some("has_member"));
+        assert_eq!(EdgeKind::SubjectOf.inverse(), Some("is_subject_of"));
+        for k in EdgeKind::ALL {
+            assert_eq!(k.to_string(), k.as_str());
+        }
+    }
 }

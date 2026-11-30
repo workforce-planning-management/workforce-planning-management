@@ -563,5 +563,28 @@ mod tests {
     #[test]
     fn turnover_over_headcounts_that_do_not_add_up_is_absent() {
         assert_eq!(turnover_rate(1, usize::MAX, 1), None);
+        assert_eq!(fill_time_summary(&[i64::MAX, 1]), None);
+        assert_eq!(fill_time_summary(&[1_i64 << 54]), None);
+        assert_eq!(fill_time_summary(&[1, 1_i64 << 54]), None);
+        assert_eq!(fill_time_summary(&[1_i64 << 54, 1]), None);
+        assert_eq!(span_of_control(&[usize::MAX, 1]), None);
+        assert_eq!(span_of_control(&[1_usize << 54]), None);
+        // `since = None` leaves starters and leavers as None even when workers started or left.
+        let as_of = jiff::civil::date(2026, 6, 15);
+        let rows = snapshot_rows(
+            as_of,
+            None,
+            &[WorkerFacts {
+                organization_ref: "organization:1".into(),
+                department: "eng".into(),
+                employment_type: "permanent".into(),
+                fte_percent: 100,
+                hired_on: jiff::civil::date(2026, 6, 1),
+                terminated_on: None,
+            }],
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].starters, rows[0].leavers), (None, None));
     }
 }

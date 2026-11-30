@@ -165,4 +165,74 @@ mod tests {
         assert!(!is_versioned_path("/swagger-ui"));
         assert!(!is_versioned_path("/metrics.prom"));
     }
+
+    #[tokio::test]
+    async fn middleware_negotiates_api_versions_and_skips_non_api_paths() {
+        use axum::{Router, body::Body, routing::get};
+        use tower::ServiceExt as _;
+
+        let app = Router::new()
+            .route("/_health", get(|| async { "ok" }))
+            .route("/api/workers", get(|| async { "ok" }))
+            .layer(axum::middleware::from_fn(require_version_mw));
+
+        let non_api = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/_health")
+                    .header(VERSION_HEADER, "99.0")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(non_api.status(), StatusCode::OK);
+        assert!(!non_api.headers().contains_key(VERSION_HEADER));
+
+        let default_v = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/workers")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(default_v.status(), StatusCode::OK);
+        assert_eq!(default_v.headers()[VERSION_HEADER], CURRENT_API_VERSION);
+
+        let major_alias = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/workers")
+                    .header(VERSION_HEADER, "1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(major_alias.status(), StatusCode::OK);
+        assert_eq!(major_alias.headers()[VERSION_HEADER], "1.0");
+
+        let unsupported = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/workers")
+                    .header(VERSION_HEADER, "9.0")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unsupported.status(), StatusCode::NOT_ACCEPTABLE);
+        let bytes = axum::body::to_bytes(unsupported.into_body(), 4096)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["error"], "unsupported_api_version");
+        assert_eq!(json["requested"], "9.0");
+    }
 }

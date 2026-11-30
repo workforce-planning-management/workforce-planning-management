@@ -979,4 +979,55 @@ mod tests {
             ("E", When::Easter { offset: -2 }, Weekend::Stays)
         );
     }
+
+    #[test]
+    fn overflow_and_out_of_range_dates_return_none_or_empty() {
+        // hijri_jdn overflow branches
+        assert_eq!(hijri_jdn(1, i64::MIN, 1), None);
+        assert_eq!(hijri_jdn(1, i64::MAX, 1), None);
+        assert_eq!(hijri_jdn(i64::MIN, 1, 1), None);
+        assert_eq!(hijri_jdn(i64::MAX, 1, 1), None);
+        assert_eq!(hijri_jdn(i64::MAX / 354, 1, 1), None);
+        assert_eq!(hijri_jdn(1, 1, i64::MAX), None);
+        assert_eq!(hijri_jdn(1, 1, i64::MAX - 1_948_438), None);
+        assert_eq!(hijri_jdn(2, 2, i64::MAX - 500), None);
+        // hijri_leap overflow branches
+        assert_eq!(hijri_leap(i64::MAX), None);
+        assert_eq!(hijri_leap((i64::MAX - 13) / 11 + 1), None);
+        // hijri_dates extreme years & invalid month/day
+        assert_eq!(hijri_dates(0, 1, 2026), Vec::<Date>::new());
+        assert_eq!(hijri_dates(1, 0, 2026), Vec::<Date>::new());
+        assert_eq!(hijri_dates(1, 1, i32::MAX), Vec::<Date>::new());
+        assert_eq!(hijri_dates(1, 1, i32::MIN), Vec::<Date>::new());
+        assert_eq!(hijri_dates(1, 1, 500), Vec::<Date>::new());
+        // easter extreme years
+        assert_eq!(easter(i32::MAX), None);
+        assert_eq!(easter(i32::MIN), None);
+        assert_eq!(easter(100_000), None);
+        // nth / last weekday extreme arguments
+        assert_eq!(nth_weekday(9999, 1, Weekday::Monday, 200), None);
+        assert_eq!(nth_weekday(2026, 13, Weekday::Monday, 1), None);
+        assert_eq!(last_weekday(i32::MAX, 12, Weekday::Monday), None);
+        assert_eq!(last_weekday(2026, u32::MAX, Weekday::Monday), None);
+        assert_eq!(last_weekday(9999, 12, Weekday::Monday), None);
+        // Easter offset and weekend-shift edge cases
+        assert_eq!(
+            natural_dates(When::Easter { offset: i64::MAX }, 2026),
+            Vec::<Date>::new()
+        );
+        assert_eq!(
+            next_free_weekday(Date::MAX, &BTreeSet::new(), SATURDAY_SUNDAY),
+            None
+        );
+        assert_eq!(nearest_working_day(Date::MIN, SATURDAY_SUNDAY), None);
+        assert_eq!(
+            nearest_working_day(Date::MAX, &[Weekday::Thursday, Weekday::Friday]),
+            Some(jiff::civil::date(9999, 12, 29))
+        );
+        let every_day = weekend_from_iso(&[1, 2, 3, 4, 5, 6, 7]).unwrap();
+        assert_eq!(
+            nearest_working_day(jiff::civil::date(2026, 1, 1), &every_day),
+            None
+        );
+    }
 }

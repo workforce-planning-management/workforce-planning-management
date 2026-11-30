@@ -561,5 +561,16 @@ The baseline for Inline variant at this level is 2 — prose, not the marker.
         .map(|r| r.token())
         .collect();
         assert_eq!(tokens, ["open", "internal_only", "unknown"]);
+        // Slug without dash and overflowing linear scale bounds return None.
+        assert_eq!(parse_slug("a/b/nodash"), None);
+        assert_eq!(
+            map_level(LevelMapping::Linear, i32::MAX, i32::MAX, i32::MAX),
+            None
+        );
+        assert_eq!(map_level(LevelMapping::Linear, 2, i32::MAX, 2), None);
+        assert_eq!(
+            map_level(LevelMapping::Linear, 2, 1_000_000, 1_073_741_824),
+            None
+        );
     }
 }

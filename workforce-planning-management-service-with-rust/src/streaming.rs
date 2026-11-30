@@ -297,5 +297,17 @@ mod tests {
         assert_eq!(view.kind, "worker_hired");
         assert_eq!(view.pid, "pid-1");
         assert_eq!(view.seq, a.seq);
+
+        assert_eq!(transport(), EventTransport::Memory);
+        {
+            let mut events = publisher()
+                .events
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            events.push(a.clone());
+            events.push(b.clone());
+        }
+        assert!(recent(2).len() <= 2);
+        assert!(recent_envelopes(2).len() <= 2);
     }
 }

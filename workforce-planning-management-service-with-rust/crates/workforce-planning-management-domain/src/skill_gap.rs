@@ -451,10 +451,67 @@ mod tests {
         rank(&mut gaps);
         assert_eq!(gaps[0].shortfall, Some(i32::MAX));
         assert_eq!(gaps[2].shortfall, Some(1));
+        let mut rev = vec![huge, small];
+        rank(&mut rev);
+        assert_eq!(rev[0].shortfall, Some(i32::MAX));
+        assert_eq!(rev[1].shortfall, Some(1));
         let wide = merge(
             &[need(1, i32::MAX, "useful", Source::Role)],
             &have(&[(1, -1)]),
         );
         assert_eq!(wide[0].shortfall, None, "the difference does not fit");
+    }
+
+    #[test]
+    fn rollup_counted_overflows_return_none() {
+        let row = |s: u128, dept: &str, status: Status, shortfall: Option<i32>, imp: &str| Row {
+            skill: id(s),
+            department: dept.into(),
+            importance: imp.into(),
+            status,
+            shortfall,
+        };
+        assert!(
+            rollup_counted(&[
+                (row(1, "eng", Status::Met, None, "useful"), usize::MAX),
+                (row(1, "eng", Status::Met, None, "useful"), 1),
+            ])
+            .is_none()
+        );
+        assert!(
+            rollup_counted(&[
+                (
+                    row(1, "eng", Status::Undeclared, None, "useful"),
+                    usize::MAX
+                ),
+                (row(1, "eng", Status::Undeclared, None, "useful"), 1),
+            ])
+            .is_none()
+        );
+        assert!(
+            rollup_counted(&[(row(1, "eng", Status::Below, Some(1), "useful"), usize::MAX)])
+                .is_none()
+        );
+        assert!(
+            rollup_counted(&[(row(1, "eng", Status::Below, Some(i32::MAX), "critical"), 1)])
+                .is_none()
+        );
+        assert!(
+            rollup_counted(&[(row(1, "eng", Status::Below, Some(i32::MAX), "useful"), 2)])
+                .is_none()
+        );
+        assert!(
+            rollup_counted(&[
+                (
+                    row(1, "eng", Status::Below, Some(1_000_000_000), "critical"),
+                    1
+                ),
+                (
+                    row(1, "eng", Status::Below, Some(1_000_000_000), "critical"),
+                    1
+                ),
+            ])
+            .is_none()
+        );
     }
 }

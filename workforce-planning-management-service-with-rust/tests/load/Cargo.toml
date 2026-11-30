@@ -33,7 +33,7 @@ metrics = "0.24.6"
 metrics-exporter-prometheus = { version = "0.18.3", optional = true }
 
 # UUID
-uuid = { version = "1.29.2", features = ["v4", "serde"] }
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 # For distributed coordination
 tokio-stream = "0.1"

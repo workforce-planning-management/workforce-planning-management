@@ -661,5 +661,13 @@ mod tests {
                 .iter()
                 .any(|p| p.contains("loop"))
         );
+        // Checked helper overflow and zero-denominator guards return None.
+        assert_eq!(mean_hundredths(i64::MAX, 1), None);
+        assert_eq!(mean_hundredths(1, i64::MAX), None);
+        assert_eq!(mean_hundredths(1, 0), None);
+        assert_eq!(ceil_div(i64::MAX, 1), None);
+        assert_eq!(ceil_div(0, 0), None);
+        assert_eq!(ceil_div(i64::MIN, 0), None);
+        assert_eq!(super::diff(&[], &[], usize::MAX), None);
     }
 }

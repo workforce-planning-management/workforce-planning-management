@@ -360,10 +360,31 @@ mod tests {
             json!({ "rules": [] }),
             json!({ "rules": [{}] }),
             json!({ "rules": [{ "when": "not-an-object" }] }),
+            json!({ "rules": [{ "when": {} }] }),
             json!({ "rules": [{ "when": { "entity": 7 } }] }),
             json!(null),
         ] {
             assert!(!migrate_policy_entity(&mut value));
         }
+    }
+
+    #[test]
+    fn env_var_reads_unset_process_variable_as_none() {
+        assert_eq!(
+            env_var("WORKFORCE_PLANNING_MANAGEMENT_COMPAT_TEST_NEVER_SET_999"),
+            None
+        );
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            warn_once(
+                "HCM_COMPAT_TRACE_TEST_ONLY",
+                "WORKFORCE_PLANNING_MANAGEMENT_COMPAT_TRACE_TEST_ONLY",
+            );
+            let mut policy = json!({ "rules": [{ "when": { "entity": "hcm" } }] });
+            assert!(migrate_policy_entity(&mut policy));
+        });
     }
 }

@@ -754,5 +754,20 @@ mod tests {
             location: None,
         };
         assert_eq!(analyse(&[one], 5, 2_000).overall, Figure::Withheld);
+        // Arithmetic edge cases return None rather than overflowing.
+        assert_eq!(div_round(1, 0), None);
+        assert_eq!(div_round(i128::MAX, 1), None);
+        assert_eq!(div_round(1, i128::MAX), None);
+        assert_eq!(compa_bp(i64::MAX, Range { min: 0, max: 1 }), None);
+        assert_eq!(penetration_bp(i64::MAX, Range { min: 0, max: 1 }), None);
+        let empty: &[i64] = &[];
+        assert_eq!(mean(empty.iter().copied()), None);
+        assert_eq!(mean([1_i64, 3_i64].iter().copied()), Some(2));
+        assert_eq!(
+            stat(&[], 1),
+            Figure::Unknown {
+                reason: Reason::NoPay
+            }
+        );
     }
 }

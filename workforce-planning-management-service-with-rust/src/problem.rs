@@ -260,4 +260,67 @@ mod tests {
             .unwrap();
         assert_eq!(&bytes[..], b"fine");
     }
+
+    #[tokio::test]
+    async fn middleware_leaves_unrecognised_errors_and_truncates_oversized_bodies() {
+        use axum::{Router, routing::get};
+        use tower::ServiceExt as _;
+
+        let app = Router::new()
+            .route(
+                "/html-error",
+                get(|| async {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        [(header::CONTENT_TYPE, "text/html")],
+                        "<p>nope</p>",
+                    )
+                }),
+            )
+            .route(
+                "/huge-error",
+                get(|| async {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        [(header::CONTENT_TYPE, "text/plain")],
+                        vec![b'x'; MAX_ERROR_BODY + 1],
+                    )
+                }),
+            )
+            .layer(axum::middleware::from_fn(problem_mw));
+
+        let html = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/html-error")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(html.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(html.headers()[header::CONTENT_TYPE], "text/html");
+        assert_eq!(
+            &to_bytes(html.into_body(), MAX_ERROR_BODY).await.unwrap()[..],
+            b"<p>nope</p>"
+        );
+
+        let huge = app
+            .oneshot(
+                Request::builder()
+                    .uri("/huge-error")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(huge.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(huge.headers()[header::CONTENT_TYPE], PROBLEM_JSON);
+        let body: Value =
+            serde_json::from_slice(&to_bytes(huge.into_body(), MAX_ERROR_BODY).await.unwrap())
+                .unwrap();
+        assert_eq!(body["status"], 400);
+        assert!(body.get("detail").is_none());
+    }
 }

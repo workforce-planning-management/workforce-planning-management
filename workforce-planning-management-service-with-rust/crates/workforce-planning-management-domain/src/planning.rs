@@ -1180,5 +1180,48 @@ mod tests {
             validate_requisition_basis("gig", None),
             Err("basis must be permanent, fixed_term, contractor or intern".to_string())
         );
+        // Overflow in attrition projection returns None rather than wrapping or saturating.
+        assert_eq!(project_supply(usize::MAX, 100, 365), None);
+        assert_eq!(attrit(i64::MAX, i32::MAX, i64::MAX), None);
+        assert_eq!(end_from_duration(Date::MAX, 1), None);
+        assert_eq!(
+            end_from_duration(jiff::civil::date(2026, 1, 1), i32::MAX),
+            None
+        );
+        assert_eq!(
+            observed_attrition_bp(&[
+                Snap {
+                    as_of: jiff::civil::date(2026, 1, 1),
+                    headcount: i64::MAX,
+                    leavers: None,
+                },
+                Snap {
+                    as_of: jiff::civil::date(2026, 6, 1),
+                    headcount: 1,
+                    leavers: Some(1),
+                },
+            ]),
+            None
+        );
+        assert_eq!(
+            observed_attrition_bp(&[
+                Snap {
+                    as_of: jiff::civil::date(2026, 1, 1),
+                    headcount: 10,
+                    leavers: None,
+                },
+                Snap {
+                    as_of: jiff::civil::date(2026, 6, 1),
+                    headcount: 10,
+                    leavers: Some(i64::MAX),
+                },
+                Snap {
+                    as_of: jiff::civil::date(2026, 7, 1),
+                    headcount: 10,
+                    leavers: Some(1),
+                },
+            ]),
+            None
+        );
     }
 }

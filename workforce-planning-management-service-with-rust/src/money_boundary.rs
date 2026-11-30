@@ -261,7 +261,119 @@ mod tests {
             .uri("/api/exact")
             .body(Body::empty())
             .unwrap();
-        let response = app.oneshot(request).await.unwrap();
+        let response = {
+            use tracing::instrument::WithSubscriber as _;
+            let subscriber = tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::TRACE)
+                .with_writer(std::io::sink)
+                .finish();
+            app.oneshot(request)
+                .with_subscriber(subscriber)
+                .await
+                .unwrap()
+        };
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn middleware_covers_nulls_arrays_queries_non_api_valid_json_and_oversized_bodies() {
+        assert_eq!(invalid_minor(&json!({ "amount_minor": null })), None);
+        assert_eq!(
+            invalid_response_minor(
+                &json!([{ "amount_minor": null }, { "nested": { "items": [1, 2] } }])
+            ),
+            None
+        );
+        assert_eq!(
+            invalid_response_minor(&json!({ "bands_minor": [1, 9_007_199_254_740_992_i64] })),
+            Some("bands_minor")
+        );
+        assert_eq!(invalid_response_minor(&json!("plain")), None);
+
+        let app = Router::new()
+            .route("/health", axum::routing::get(|| async { "ok" }))
+            .route(
+                "/api/exact",
+                axum::routing::get(|| async {
+                    (
+                        [(header::CONTENT_TYPE, "application/json")],
+                        r#"{"amount_minor":1234}"#,
+                    )
+                })
+                .post(|| async {
+                    (
+                        [(header::CONTENT_TYPE, "application/json")],
+                        r#"{"amount_minor":5678}"#,
+                    )
+                }),
+            )
+            .route(
+                "/api/plain",
+                axum::routing::get(|| async { (StatusCode::OK, "plain text") }),
+            )
+            .layer(axum::middleware::from_fn(exact_minor_mw));
+
+        let non_api = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(non_api.status(), StatusCode::OK);
+
+        let bad_query = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/exact?salary_minor=9007199254740992")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_query.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let valid_post = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/exact")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"amount_minor":42}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(valid_post.status(), StatusCode::OK);
+
+        let plain_get = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/plain")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(plain_get.status(), StatusCode::OK);
+
+        let huge_post = app
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/exact")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(vec![b'a'; MAX_BODY + 1]))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(huge_post.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 }

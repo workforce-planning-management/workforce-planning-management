@@ -164,6 +164,10 @@ mod tests {
             "2026-11-17T09:30:00Z",
             "cut off, not rounded"
         );
+        assert_eq!(utc(2026, 2, 29, 0, 0, 0), None);
+        assert_eq!(utc(2026, 11, 17, 24, 0, 0), None);
+        assert_eq!(utc(2026, 11, 17, 12, 60, 0), None);
+        assert_eq!(utc(2026, 11, 17, 12, 0, 60), None);
     }
 
     #[test]

@@ -306,5 +306,64 @@ mod tests {
             (l.senior_tenth_hours_per_month, l.all_tenth_hours_per_month),
             (0, 0)
         );
+        // Overflow in role sums or monthly conversion returns None.
+        let huge = c("a", true, "weekly", i32::MAX, i32::MAX);
+        assert_eq!(super::minutes_per_year(&huge), None);
+        // One role is ~5.2e18 mins/year (fits i64, fails tenth_hours_per_month); two overflow senior_total and all_total.
+        let half_max = c("a", true, "weekly", 100_000_000, 1_000_000_000);
+        assert_eq!(super::load(std::slice::from_ref(&half_max)), None);
+        assert_eq!(
+            super::load(&[
+                half_max.clone(),
+                Commitment {
+                    role: "b".into(),
+                    ..half_max.clone()
+                },
+            ]),
+            None
+        );
+        // Two non-senior roles overflow all_total.
+        let half_ns = Commitment {
+            senior: false,
+            ..half_max
+        };
+        assert_eq!(
+            super::load(&[
+                half_ns.clone(),
+                Commitment {
+                    role: "b".into(),
+                    ..half_ns
+                },
+            ]),
+            None
+        );
+        // Individual role fits in tenth_hours_per_month (~5.2e17), but two senior roles (~1.04e18) overflow senior_total * 10.
+        let tenth_max = c("s1", true, "weekly", 10_000_000, 1_000_000_000);
+        assert_eq!(
+            super::load(&[
+                tenth_max.clone(),
+                Commitment {
+                    role: "s2".into(),
+                    ..tenth_max.clone()
+                },
+            ]),
+            None
+        );
+        // Same for non-senior all_total * 10.
+        let tenth_ns = Commitment {
+            senior: false,
+            ..tenth_max
+        };
+        assert_eq!(
+            super::load(&[
+                tenth_ns.clone(),
+                Commitment {
+                    role: "s2".into(),
+                    ..tenth_ns
+                },
+            ]),
+            None
+        );
+        assert_eq!(super::tenth_hours_per_month(i64::MAX), None);
     }
 }

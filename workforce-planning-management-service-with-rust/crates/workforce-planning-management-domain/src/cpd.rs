@@ -461,5 +461,15 @@ mod tests {
         let day = d(5, 5);
         assert_eq!(pace(0, 100, day, day, day).status, PaceStatus::Behind);
         assert_eq!(pace(100, 100, day, day, day).status, PaceStatus::Met);
+        // Overflow in expected or needed pace returns None rather than wrapping.
+        assert_eq!(super::pace(0, i64::MAX, d(1, 1), d(12, 31), d(6, 1)), None);
+        assert_eq!(
+            super::pace(0, i64::MAX / 30, d(1, 1), d(1, 20), d(1, 1)),
+            None
+        );
+        assert_eq!(
+            super::pace(-1, i64::MAX / 30, d(1, 1), d(1, 2), d(1, 1)),
+            None
+        );
     }
 }

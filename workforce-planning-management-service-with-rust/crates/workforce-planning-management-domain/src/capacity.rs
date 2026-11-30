@@ -2605,5 +2605,23 @@ mod tests {
         // A change of exactly the limit is still named a problem only beyond it.
         let problems = change_problems(&wi_pool(0, &[], &[]), &wi_six(), &[wi_change(1, i64::MIN)]);
         assert_eq!(problems.len(), 1);
+        // Supply overflow, missing pool, and out-of-range shift month edges.
+        assert_eq!(supply_from_weighted(i64::MAX, 0, jan), None);
+        assert_eq!(supply_from_weighted(i64::MAX / 2, 0, jan), None);
+        assert_eq!(supply_from_weighted(i64::MAX / 20_000, 0, jan), None);
+        let missing = Change {
+            pool: "missing".to_string(),
+            month: jan,
+            fte_centi: 100,
+        };
+        assert_eq!(what_if(&views, &wi_none(), &[missing]).answer, Answer::Fits);
+        let far = Change {
+            pool: "nurses".to_string(),
+            month: Date::MAX,
+            fte_centi: 100,
+        };
+        assert!(apply(&views, &wi_none(), &[far], 1).is_none());
+        assert!(super::months(Date::MAX, 2).is_err());
+        assert_eq!(shift_month(jan, u32::MAX), None);
     }
 }

@@ -335,6 +335,20 @@ mod tests {
             slip(day(2026, 6, 30), "GBP", 1, &[], 0),
         ];
         assert!(year_to_date(&slips, (1, 1)).is_err());
+        let net_overflow = [
+            slip(day(2026, 6, 30), "GBP", 0, &[], i64::MAX),
+            slip(day(2026, 6, 30), "GBP", 0, &[], 1),
+        ];
+        assert!(year_to_date(&net_overflow, (1, 1)).is_err());
+        let ded_overflow = [
+            slip(day(2026, 6, 30), "GBP", 0, &[("tax", i64::MAX)], 0),
+            slip(day(2026, 6, 30), "GBP", 0, &[("tax", 1)], 0),
+        ];
+        assert!(year_to_date(&ded_overflow, (1, 1)).is_err());
+        assert_eq!(tax_year_start(-100), None);
+        assert_eq!(tax_year_start(-1), None);
+        assert_eq!(tax_year_of(Date::MIN, (4, 6)), None);
+        assert_eq!(tax_year_of(Date::MAX, (1, 1)), None);
     }
 
     #[test]

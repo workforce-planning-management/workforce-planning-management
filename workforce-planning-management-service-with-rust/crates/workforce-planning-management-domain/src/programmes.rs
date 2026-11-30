@@ -311,5 +311,11 @@ mod tests {
         );
         assert_eq!(m[2].funded_fte, Some(0.0));
         assert_eq!(m[1].funding_ending, Some(10));
+
+        // Out-of-range calendar months and inexact floats (> 2^53) return None.
+        assert_eq!(first_of_month(i64::MAX), None);
+        assert_eq!(percent(1_i64 << 54, 100), None);
+        assert_eq!(percent(10, 1_i64 << 54), None);
+        assert!(super::rollup(&crowd(1, None), Date::MAX, 2, 1).is_none());
     }
 }

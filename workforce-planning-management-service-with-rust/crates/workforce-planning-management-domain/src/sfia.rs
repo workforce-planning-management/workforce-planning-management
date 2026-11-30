@@ -505,5 +505,19 @@ mod tests {
             err.starts_with("row 2: expected 6 columns, found 3"),
             "{err}"
         );
+
+        // Malformed CSV, empty input, and blank required cells across skills, levels, and resources.
+        assert!(parse_skills("\"unclosed").is_err());
+        assert!(parse_skills(&format!("{}\n,N,C,S,D,1,LD,\n", COLUMNS.join(","))).is_err());
+        assert!(parse_skills(&format!("{}\nA,,C,S,D,1,LD,\n", COLUMNS.join(","))).is_err());
+        assert!(parse_skills(&format!("{}\nA,N,,S,D,1,LD,\n", COLUMNS.join(","))).is_err());
+        assert!(parse_skills(&format!("{}\nA,N,C,,D,1,LD,\n", COLUMNS.join(","))).is_err());
+        assert!(parse_skills(&format!("{}\nA,N,C,S,,1,LD,\n", COLUMNS.join(","))).is_err());
+        assert!(parse_levels("\"unclosed").is_err());
+        assert!(parse_levels("").is_err());
+        assert!(parse_resources("\"unclosed").is_err());
+        assert!(parse_resources("").is_err());
+        assert!(parse_resources(&format!("{RHEAD},2,training,t,,\n")).is_err());
+        assert!(parse_resources(&format!("{RHEAD}A,2,,t,,\n")).is_err());
     }
 }

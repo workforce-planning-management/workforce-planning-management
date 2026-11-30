@@ -201,7 +201,7 @@ async fn reqwest_get_json(url: &str) -> Option<serde_json::Value> {
     match client.get(url).send().await {
         Ok(response) => response.json().await.ok(),
         Err(error) => {
-            tracing::debug!(%url, %error, "upstream lookup failed; degrading to URN");
+            tracing::debug!(%error, "upstream lookup failed; degrading to URN");
             None
         }
     }

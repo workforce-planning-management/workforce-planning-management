@@ -256,5 +256,39 @@ mod tests {
         let mut p = Problems::new();
         p.cap_list("alerts", &[String::new()]);
         assert_eq!(p.into_vec().len(), 1);
+        let mut p = Problems::new();
+        let too_many = vec!["ok".to_string(); MAX_ARRAY_LEN + 1];
+        p.cap_list("alerts", &too_many);
+        p.cap_list("alerts", &["x".repeat(MAX_ITEM_LEN + 1)]);
+        let errs = p.into_vec();
+        assert_eq!(errs.len(), 2);
+        assert!(errs[0].contains("entries"));
+        assert!(errs[1].contains("characters"));
+    }
+
+    #[test]
+    fn optional_helpers_validate_when_present_and_skip_when_absent() {
+        let mut p = Problems::new();
+        p.cap_opt("note", None);
+        p.cap_opt("note", Some("ok"));
+        p.token_opt(
+            "status",
+            crate::rules::tokens::WORKER_STATUSES,
+            Some("active"),
+        );
+        let good_person = format!("person:{}", uuid::Uuid::new_v4());
+        p.ref_opt("person_ref", EntityType::Person, None);
+        p.ref_opt("person_ref", EntityType::Person, Some(&good_person));
+        assert_eq!(p.into_vec(), Vec::<String>::new());
+
+        let mut p = Problems::new();
+        p.cap_opt("note", Some(&"x".repeat(MAX_TEXT_LEN + 1)));
+        p.token_opt(
+            "status",
+            crate::rules::tokens::WORKER_STATUSES,
+            Some("bogus"),
+        );
+        p.ref_opt("person_ref", EntityType::Person, Some("not-a-urn"));
+        assert_eq!(p.into_vec().len(), 3);
     }
 }

@@ -149,8 +149,56 @@ mod tests {
     fn they_compare_with_the_jiff_value_both_ways() {
         let day = jiff::civil::date(2026, 11, 17);
         let later = jiff::civil::date(2026, 11, 18);
-        assert!(SqlDate(day) < later);
-        assert!(later > SqlDate(day));
-        assert_eq!(SqlDate(day).year(), 2026);
+        let sql_day = SqlDate::from(day);
+        assert_eq!(sql_day.get(), day);
+        assert_eq!(jiff::civil::Date::from(sql_day), day);
+        assert_eq!(format!("{sql_day}"), "2026-11-17");
+        assert_eq!(day, sql_day);
+        assert!(sql_day < later);
+        assert!(later > sql_day);
+        assert_eq!(sql_day.year(), 2026);
+
+        let at: jiff::Timestamp = "2026-11-17T09:30:00Z".parse().expect("an instant");
+        let after: jiff::Timestamp = "2026-11-17T10:30:00Z".parse().expect("an instant");
+        let sql_ts = SqlTimestamp::from(at);
+        assert_eq!(sql_ts.get(), at);
+        assert_eq!(jiff::Timestamp::from(sql_ts), at);
+        assert_eq!(format!("{sql_ts}"), "2026-11-17T09:30:00Z");
+        assert_eq!(sql_ts, at);
+        assert_eq!(at, sql_ts);
+        assert!(sql_ts < after);
+        assert!(after > sql_ts);
+        assert_eq!(sql_ts.as_second(), at.as_second());
+    }
+
+    #[test]
+    fn sqlx_type_metadata_and_encoding_delegate_to_jiff_sqlx() {
+        let day_info = <SqlDate as Type<Postgres>>::type_info();
+        assert!(<SqlDate as Type<Postgres>>::compatible(&day_info));
+        assert_eq!(
+            <SqlDate as PgHasArrayType>::array_type_info(),
+            <jiff_sqlx::Date as PgHasArrayType>::array_type_info()
+        );
+        let mut day_buf = PgArgumentBuffer::default();
+        assert!(matches!(
+            Encode::<Postgres>::encode_by_ref(
+                &SqlDate(jiff::civil::date(2026, 11, 17)),
+                &mut day_buf
+            ),
+            Ok(IsNull::No)
+        ));
+
+        let ts_info = <SqlTimestamp as Type<Postgres>>::type_info();
+        assert!(<SqlTimestamp as Type<Postgres>>::compatible(&ts_info));
+        assert_eq!(
+            <SqlTimestamp as PgHasArrayType>::array_type_info(),
+            <jiff_sqlx::Timestamp as PgHasArrayType>::array_type_info()
+        );
+        let mut ts_buf = PgArgumentBuffer::default();
+        let at: jiff::Timestamp = "2026-11-17T09:30:00Z".parse().expect("an instant");
+        assert!(matches!(
+            Encode::<Postgres>::encode_by_ref(&SqlTimestamp(at), &mut ts_buf),
+            Ok(IsNull::No)
+        ));
     }
 }

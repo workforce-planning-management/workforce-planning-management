@@ -174,5 +174,6 @@ mod tests {
             Value::Object(kept),
             json!({ "person_ref": "person:x", "pid": "p" })
         );
+        assert!(parse_fields(Some(" , , ")).is_err());
     }
 }

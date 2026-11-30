@@ -67,9 +67,10 @@ fn is_local(host: &str, params: &[(String, String)]) -> bool {
 #[must_use]
 pub fn transport(url: &str) -> Transport {
     let (host, params) = parts(url);
+    // In libpq/PostgreSQL query strings the last repeated parameter wins.
     let mode = params
         .iter()
-        .find(|(k, _)| k == "sslmode" || k == "ssl-mode")
+        .rfind(|(k, _)| k == "sslmode" || k == "ssl-mode")
         .map(|(_, v)| v.to_ascii_lowercase());
     match mode.as_deref() {
         Some("verify-full") => Transport::EncryptedAndVerified,
@@ -136,7 +137,10 @@ pub fn redis_check(
     url: &str,
     allow_plaintext: bool,
 ) -> Result<Option<String>, String> {
-    if url.starts_with("rediss://") {
+    let insecure_fragment = url
+        .split_once('#')
+        .is_some_and(|(_, frag)| frag.trim().eq_ignore_ascii_case("insecure"));
+    if url.starts_with("rediss://") && !insecure_fragment {
         return Ok(None);
     }
     let host = redis_host(url);
@@ -149,6 +153,13 @@ pub fn redis_check(
             "the Redis connection is NOT encrypted and WORKFORCE_PLANNING_MANAGEMENT_ALLOW_PLAINTEXT_REDIS accepts that"
                 .to_string(),
         ));
+    }
+    if insecure_fragment {
+        return Err(
+            "refusing to start: REDIS_URL disables TLS certificate verification with `#insecure`. \
+             Remove `#insecure`, or set WORKFORCE_PLANNING_MANAGEMENT_ALLOW_PLAINTEXT_REDIS=1 if you accept the risk"
+                .to_string(),
+        );
     }
     Err("refusing to start: the Redis connection is not encrypted. Use a `rediss://` REDIS_URL, or set \
          WORKFORCE_PLANNING_MANAGEMENT_ALLOW_PLAINTEXT_REDIS=1 if the network path is protected another way and you accept the risk"
@@ -202,9 +213,16 @@ mod tests {
                 Encrypted,
             ),
             ("postgres://u@db.internal.example/wpm?host=/tmp", LocalPlain),
+            // Duplicate sslmode: the last parameter wins, matching libpq.
+            (
+                "postgres://u:p@db.internal/wpm?sslmode=verify-full&sslmode=disable",
+                Plain,
+            ),
         ] {
             assert_eq!(transport(url), expected, "{url}");
         }
+        assert!(redis_check(true, "rediss://cache.internal:6379/#insecure", false).is_err());
+        assert!(redis_check(true, "rediss://cache.internal:6379", false).is_ok());
     }
 
     #[test]

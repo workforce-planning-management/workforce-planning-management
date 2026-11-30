@@ -1351,5 +1351,15 @@ mod tests {
             Date::MAX,
         );
         assert!(due <= Date::MAX);
+        assert_eq!(mean_minor(&[]), None);
+        assert_eq!(round_div(1, 0), None);
+        assert_eq!(round_div(i128::MAX, 2), None);
+        assert_eq!(round_div(1, i128::MAX), Some(0));
+        assert_eq!(round_div(i128::MIN, 1), None);
+        assert_eq!(quarter_figure(usize::MAX, 1, 1), None);
+        assert_eq!(
+            gap_figure(&[i64::MAX], &[1], 1, Statistic::Mean),
+            Figure::Unknown(Reason::NoBase)
+        );
     }
 }

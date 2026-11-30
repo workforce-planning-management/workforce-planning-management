@@ -222,25 +222,38 @@ pub fn after_attempt(status: Option<u16>, attempts: i32) -> Next {
     }
 }
 
-/// Whether a host is an address literal that points inside a network: loopback, private, link-local, unspecified, unique-local.
-fn internal_literal(host: &str) -> bool {
-    let bare = host.trim_start_matches('[').trim_end_matches(']');
-    match bare.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(a)) => {
-            a.is_loopback()
-                || a.is_private()
-                || a.is_link_local()
-                || a.is_unspecified()
-                || a.is_broadcast()
-        }
-        Ok(std::net::IpAddr::V6(a)) => {
+/// Whether an IPv4 address points inside a private, loopback, link-local, CGNAT, unspecified, or broadcast range.
+fn internal_v4(a: std::net::Ipv4Addr) -> bool {
+    let [first, second, ..] = a.octets();
+    let is_cgnat = first == 100 && (64..=127).contains(&second);
+    a.is_loopback()
+        || a.is_private()
+        || a.is_link_local()
+        || a.is_unspecified()
+        || a.is_broadcast()
+        || is_cgnat
+}
+
+/// Whether an IP address points inside a private, loopback, link-local, CGNAT, unspecified, unique-local,
+/// broadcast, or IPv4-mapped internal range.
+#[must_use]
+pub fn is_internal_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(a) => internal_v4(a),
+        std::net::IpAddr::V6(a) => {
             a.is_loopback()
                 || a.is_unspecified()
                 || (a.segments()[0] & 0xfe00) == 0xfc00
                 || (a.segments()[0] & 0xffc0) == 0xfe80
+                || a.to_ipv4_mapped().is_some_and(internal_v4)
         }
-        Err(_) => false,
     }
+}
+
+/// Whether a host is an address literal that points inside a network: loopback, private, link-local, CGNAT, unspecified, unique-local, or IPv4-mapped IPv6 of any of those.
+fn internal_literal(host: &str) -> bool {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    bare.parse::<std::net::IpAddr>().is_ok_and(is_internal_ip)
 }
 
 /// Check an endpoint: `https` to a host that is not an internal address literal, or `http` to this machine (a test or a local
@@ -614,6 +627,11 @@ mod tests {
     fn broadcast_and_link_local_literals_are_internal() {
         assert!(internal_literal("255.255.255.255"));
         assert!(internal_literal("fe80::1"));
+        assert!(internal_literal("100.64.0.1"));
+        assert!(internal_literal("::ffff:127.0.0.1"));
+        assert!(internal_literal("::ffff:169.254.169.254"));
+        assert!(internal_literal("::ffff:10.0.0.1"));
+        assert!(check_url("https://[::ffff:169.254.169.254]/latest").is_err());
         assert!(!internal_literal("93.184.216.34"));
     }
 
