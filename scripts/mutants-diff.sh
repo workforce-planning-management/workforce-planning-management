@@ -27,12 +27,20 @@ if [ -z "$base" ] || ! git -C "$root" cat-file -e "${base}^{commit}" 2>/dev/null
 fi
 
 status=0
+diffs=()
+cleanup() {
+  if [ "${#diffs[@]}" -gt 0 ]; then
+    rm -f "${diffs[@]}"
+  fi
+}
+trap cleanup EXIT
 for crate in ${MUTANTS_CRATES:-workforce-planning-management-service-with-rust workforce-planning-management-matcher-with-rust}; do
   case "$crate" in
     *service*) cap="${MUTANTS_CAP_SERVICE:-15}" ;;
     *) cap="${MUTANTS_CAP_MATCHER:-40}" ;;
   esac
   diff=$(mktemp)
+  diffs+=("$diff")
   # Paths relative to the crate, as cargo-mutants reads them; the working tree, so uncommitted changes count locally.
   git -C "$root" diff --relative="$crate/" "$base" -- "$crate" >"$diff"
   cd "$root/$crate"

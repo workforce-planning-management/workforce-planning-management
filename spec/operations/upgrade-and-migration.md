@@ -19,15 +19,21 @@
    now needs a token; `GET /api/retention` returns `horizons` per record kind in place of
    `horizon_days`; the pay scale id became `national-2026-27`. In the 2026-11 changes:
    **behind a proxy, `TRUSTED_PROXIES` must be set before you upgrade**, or every caller
-   shares the proxy's rate-limit bucket. `WORKFORCE_PLANNING_MANAGEMENT_TRUST_FORWARDED` does nothing now, so remove
-   it (WPM-R239).
+   shares the proxy's rate-limit bucket, and `WORKFORCE_PLANNING_MANAGEMENT_TRUST_FORWARDED`
+   does nothing now (remove it, WPM-R239); health probes moved to `/_health/live`,
+   `/_health/ready`, and `/_health/startup` (`axa` 0.11); list pagination uses signed
+   cursors (`?offset=` is refused with `422`); and the UI requires
+   `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` when `APP_ENV=production` (WPM-R299).
 2. Take and verify a backup: `scripts/backup.sh` (the `.sha256` file is checked on
    restore). Start the next restore drill on a copy if you can.
 3. Stop traffic (or put the proxy in maintenance) if the release says migrations lock
    tables. None of the migrations so far take long on a database of this size, but test
    yours.
-4. Deploy the new binary or image **without** starting traffic, then
-   `workforce-planning-management db migrate`.
+4. Deploy the new binary or image **without** starting traffic, then run
+   `workforce-planning-management db migrate` as `wpm_migrator`. When running with
+   least-privilege roles (`postgres-roles/roles.sql`, WPM-R123), **re-run `roles.sql`
+   after migrations** so `wpm_app` receives grants on any newly added tables (see
+   [deployment.md](deployment.md)).
 5. Start it. Check `GET /_health/ready`, `GET /_posture` (`auth_enforced: true`), and a read.
 6. Watch the logs for `WARN` lines: the service warns when sign-in is off, when it is
    on with no key source, and when `WORKFORCE_PLANNING_MANAGEMENT_TRUST_FORWARDED` is still set.

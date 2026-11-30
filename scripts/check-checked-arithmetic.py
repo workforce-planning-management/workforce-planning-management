@@ -14,13 +14,40 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "workforce-planning-management-service-with-rust"
-DIRS = [SERVICE / "src", SERVICE / "crates" / "workforce-planning-management-domain" / "src"]
+MATCHER = ROOT / "workforce-planning-management-matcher-with-rust"
+DIRS = [
+    SERVICE / "src",
+    SERVICE / "crates" / "workforce-planning-management-domain" / "src",
+    SERVICE / "crates" / "entity-ref" / "src",
+    MATCHER / "src",
+]
 
 BANNED = re.compile(r"\b(saturating|wrapping|overflowing)_\w+")
 UNWRAPPED = re.compile(r"checked_\w+\([^;]*?\)\s*\.(unwrap|expect|unwrap_unchecked|unwrap_or_default)\b", re.S)
 PARSE = re.compile(r"\.parse(::<[^>]+>)?\(\)[^;]*?\.(ok\(\)|unwrap_or|unwrap_or_default|unwrap_or_else)\b", re.S)
 LOOKUP = re.compile(r"(env::var|var_os|get|get_param|query)\([^;]*?\.ok\(\)[^;]*?\.(unwrap_or|unwrap_or_default|unwrap_or_else)\b", re.S)
 MARK = "RCA-IN-3: absent only"
+
+
+def strip_line_comment(line: str) -> str:
+    """Return `line` up to the first `//` outside double-quoted string literals."""
+    in_str = False
+    escaped = False
+    for i, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if in_str:
+            if ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "/" and i + 1 < len(line) and line[i + 1] == "/":
+            return line[:i]
+    return line
 
 
 def production(path: Path) -> str:
@@ -41,7 +68,7 @@ def main() -> int:
             lines = text.split("\n")
             rel = path.relative_to(ROOT)
             for number, line in enumerate(lines, 1):
-                code = line.split("//")[0]
+                code = strip_line_comment(line)
                 if BANNED.search(code):
                     problems.append(f"{rel}:{number}: RCA-INT-4/5: {line.strip()}")
             for pattern, why in ((UNWRAPPED, "RCA-NONE-1: a checked result is unwrapped"),):

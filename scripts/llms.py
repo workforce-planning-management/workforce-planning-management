@@ -58,11 +58,19 @@ def with_counts(data: dict) -> dict:
     return data
 
 
+def ui_locale_count() -> int:
+    locales_dir = ROOT / "workforce-planning-management-ui-with-svelte" / "content" / "locales"
+    if not locales_dir.is_dir():
+        return 0
+    return sum(1 for entry in locales_dir.iterdir() if entry.is_dir() and (entry / "ui.json").is_file())
+
+
 def render(data: dict) -> str:
+    locale_count = ui_locale_count()
     out = [f"# {data['name']} (WPM)", ""]
     out += [
         "> An open-source, spec-driven, all-in-one HR platform demo: hiring to retirement,",
-        "> in Rust (Axum, axa, sqlx, PostgreSQL) and SvelteKit (Svelte 5 runes), in 17",
+        f"> in Rust (Axum, axa, sqlx, PostgreSQL) and SvelteKit (Svelte 5 runes), in {locale_count}",
         "> locales. **Demo software, not yet ready for production use; synthetic data",
         "> only** (locales/en-001/path-to-production/index.md). WPM owns the",
         "> employment relationship and references identities (person, worker,",

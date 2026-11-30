@@ -85,3 +85,23 @@ updates:
     groups:
       routine:
         update-types: ["minor", "patch"]
+  - package-ecosystem: "cargo"
+    directory: "/workforce-planning-management-service-with-rust/tests/load"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "rust"]
+    groups:
+      routine:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "github-actions"
+    directory: "/workforce-planning-management.github.io"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "ci"]

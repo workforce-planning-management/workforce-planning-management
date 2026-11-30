@@ -46,8 +46,15 @@ def missing(path: Path) -> list[str]:
 
 def main() -> int:
     problems = []
-    for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
-        problems += [f"{path.relative_to(ROOT)}: job `{job}` has no timeout-minutes" for job in missing(path)]
+    workflow_dirs = [
+        ROOT / ".github" / "workflows",
+        ROOT / "workforce-planning-management.github.io" / ".github" / "workflows",
+    ]
+    for wdir in workflow_dirs:
+        if not wdir.is_dir():
+            continue
+        for path in sorted(wdir.glob("*.y*ml")):
+            problems += [f"{path.relative_to(ROOT)}: job `{job}` has no timeout-minutes" for job in missing(path)]
     for problem in problems:
         print(problem)
     if problems:

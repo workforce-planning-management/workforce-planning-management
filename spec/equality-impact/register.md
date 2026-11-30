@@ -27,7 +27,7 @@ because the demo has none. A deployer must replace "not yet measurable" with the
 | S8 | Workforce insight flags (turnover, span of control, time to fill) | thresholds | rules | leadership attention | leaders, as aggregates | `rules::insights` |
 | S9 | **Risk of loss** (flight risk) | not built | | | | |
 | S10 | Stated skill level counted on WPM's 1–5 (SFIA's seven levels, a PCF level) | mapping | rules (`linear`, pinned) | gap, plan and requirement views | the worker, their line managers and HR | `rules::sfia::to_wpm`, `rules::framework::map_level` |
-| S11 | Allocation signals (`over_allocated`, `available`, `leave_clash`), proposed (WPM-R275) | screening: **not a score** | rules (pinned) | resource planning only; never reviews, appraisals, pay or selection (WPM-D211) | the person, their line managers, HR, the source's owner | `rules::allocation::person_month` |
+| S11 | Allocation signals (`over_allocated`, `available`, `leave_clash`) (WPM-R275, WPM-T598) | screening: **not a score** | rules (pinned) | resource planning only; never reviews, appraisals, pay, or selection (WPM-D211) | the person, their line managers, HR, and resource managers (WPM-R276) | `rules::allocation::person_month` |
 
 **The statutory pay checks score no one** (WPM-T424). The minimum-wage check (WPM-R218), the overtime check (WPM-R219) and
 the exempt salary check compare pay with a figure the law or an agreement sets and say, for each payslip, whether the pay meets it
@@ -127,6 +127,39 @@ alternative is to measure *why* people leave (exit data, pulse) in aggregate.
   stated in the payload. Aggregate only.
 - **Risks.** A high-turnover flag can be read as a verdict on a manager or a group; it states its
   threshold and says it is a prompt to look. **Not approved by anyone.**
+
+## S10 Stated skill level mapping (SFIA and PCF)
+
+- **Purpose.** Maps declared or role-required skill levels from SFIA (seven levels) or UK GDAD PCF
+  (four levels) onto WPM's five-point scale so skill gaps, capacity views, and training plans can
+  compare across frameworks without discarding the source level.
+- **Inputs and method.** Pure deterministic lookup (`rules::sfia::to_wpm`, `rules::framework::map_level`);
+  no personal attributes, absence, or working pattern are inputs. Both the original framework level
+  and the mapped WPM level are shown alongside each other.
+- **Risks.** Compressing a seven-point scale to five points can group adjacent levels together,
+  potentially masking progression at boundaries if read without the original framework level.
+  Mitigation: display the source framework level beside the mapped number, and treat mapped levels
+  as planning aids rather than pay or promotion verdicts.
+- **Decision (draft).** *Approve with conditions*: keep the source level visible and never use the
+  mapped number alone for pay or selection. **Not approved by anyone.**
+
+## S11 Allocation signals
+
+- **Purpose.** Computes whether a worker's confirmed allocations in a calendar month exceed
+  contracted FTE (`over_allocated`), leave spare capacity (`available`), or coincide with approved
+  leave (`leave_clash`) for resource planning only (WPM-R275, WPM-D211). Screening concluded this
+  is **not a score**: it describes scheduled demand against contracted hours, not merit or
+  performance.
+- **Inputs and method.** Confirmed allocations, contracted FTE, employment dates, and approved
+  leave windows (`rules::allocation::person_month`). Part-time schedules are measured against their
+  own contracted FTE, never a full-time baseline. Leave kind is never exposed.
+- **Risks.** If misused as a utilisation league table, allocation signals could disadvantage
+  part-time workers, disabled workers with adjusted schedules, or people taking leave. Mitigation:
+  named allocation reads are restricted to the person, their line managers, HR, and resource
+  managers (WPM-R276), every read of another person is audited, and WPM-D211 prohibits use in
+  reviews, appraisals, pay, or selection.
+- **Decision (draft).** *Approve with conditions*: enforce WPM-D211 in deployer policy and audit
+  named reads. **Not approved by anyone.**
 
 ## What every assessment still needs from the deployer
 

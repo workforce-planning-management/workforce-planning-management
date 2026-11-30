@@ -21,8 +21,10 @@ Sign-in is on by default and a request without a valid token is refused, includi
 person who was working an hour ago. Check, in order: the key source is reachable (the key
 set is fetched at boot and refreshed every hour; a failed refresh keeps the old keys);
 the clock on the service and on the identity provider agree (tokens have an expiry); the
-issuer and audience settings equal the token's `iss` and `aud`; and the provider did not
-rotate keys faster than the refresh (restart to force a fetch).
+issuer and audience settings equal the token's `iss` and `aud`; and if the provider rotated
+signing keys, the service performs a bounded on-demand refetch on an unknown `kid`
+(controlled by `WORKFORCE_PLANNING_MANAGEMENT_KEY_REFETCH_COOLDOWN_SECS`, default 60 seconds;
+WPM-R300), so check logs for key-fetch errors before restarting as a fallback.
 
 ## Some callers get `429`
 

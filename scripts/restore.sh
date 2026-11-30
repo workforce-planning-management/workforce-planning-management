@@ -42,6 +42,13 @@ else
   echo "warning: no $dump.sha256; the dump's integrity is not checked" >&2
 fi
 
+# Refuse a non-empty target before decrypting any personal data to disk.
+tables="$(psql "$target" -Atc "select count(*) from information_schema.tables where table_schema = 'public'")"
+if [ "$tables" != "0" ]; then
+  echo "refusing: the target database already has $tables tables; restore into an empty database" >&2
+  exit 3
+fi
+
 # An encrypted backup: check the tag, then decrypt to a private temporary file.
 work=""
 cleanup() { if [ -n "$work" ]; then rm -rf "$work"; fi; return 0; }
@@ -52,11 +59,32 @@ case "$dump" in
     : "${WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE:?this backup is encrypted: set WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE to its key file}"
     [ -r "$WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE" ] || { echo "WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE is not a readable file" >&2; exit 2; }
     [ -f "$dump.hmac" ] || { echo "refusing: $dump.hmac is missing, so the file cannot be checked before it is decrypted" >&2; exit 4; }
-    pass="$(head -n1 "$WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE")"
-    mac_key="$(printf 'wpm-backup-mac:%s' "$pass" | openssl dgst -sha256 -r | cut -d' ' -f1)"
-    expected="$(cat "$dump.hmac")"
-    actual="$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:$mac_key" -r "$dump" | cut -d' ' -f1)"
-    if [ "$expected" != "$actual" ]; then
+    if ! python3 - "$WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE" "$dump" "$dump.hmac" <<'PY'
+import hashlib, hmac, sys
+
+key_path, enc_path, hmac_path = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(key_path, "rb") as kf:
+    passphrase = kf.readline().rstrip(b"\r\n")
+with open(hmac_path, "r", encoding="utf-8") as hf:
+    expected = hf.read().strip()
+with open(enc_path, "rb") as ef:
+    header = ef.read(16)
+    if len(header) < 16 or header[:8] != b"Salted__":
+        sys.exit(4)
+    salt = header[8:16]
+    mac_key = hashlib.pbkdf2_hmac(
+        "sha256", b"wpm-backup-mac:" + passphrase, salt, 600_000, dklen=32
+    )
+    mac = hmac.new(mac_key, header, hashlib.sha256)
+    while True:
+        chunk = ef.read(65536)
+        if not chunk:
+            break
+        mac.update(chunk)
+if not hmac.compare_digest(expected, mac.hexdigest()):
+    sys.exit(4)
+PY
+    then
       echo "refusing: the tag does not match. Either this is not the key for this backup, or the file was damaged or altered" >&2
       exit 4
     fi
@@ -67,12 +95,6 @@ case "$dump" in
     ;;
   *) echo "warning: restoring an unencrypted backup" >&2 ;;
 esac
-
-tables="$(psql "$target" -Atc "select count(*) from information_schema.tables where table_schema = 'public'")"
-if [ "$tables" != "0" ]; then
-  echo "refusing: the target database already has $tables tables; restore into an empty database" >&2
-  exit 3
-fi
 
 start="$(date +%s)"
 pg_restore --no-owner --no-privileges --single-transaction --dbname "$target" "$restore_from"
@@ -85,7 +107,7 @@ if [ "$skip" = "1" ]; then
 fi
 args=()
 [ -n "$ledger" ] && args+=("file:$ledger")
-DATABASE_URL="$target" APP_ENV="${APP_ENV:-demo}" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"} || {
+DATABASE_URL="$target" APP_ENV="${APP_ENV:-production}" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"} || {
   status=$?
   echo "Archive restored. Keep the service offline. Correct the error and rerun task replay_erasures with the original replay arguments." >&2
   exit "$status"

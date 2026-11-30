@@ -37,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install rumdl
-        run: cargo install rumdl
+        run: cargo install rumdl --version 0.3.0 --locked
       - name: Markdown lint (rumdl)
         run: rumdl check --config .rumdl.toml .
       - name: Markdown links resolve
@@ -85,8 +85,8 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
-          tool: zizmor
-      - run: zizmor --offline .github
+          tool: zizmor@1.31.1
+      - run: zizmor --offline .github workforce-planning-management.github.io/.github
 
   api-lint:
     name: api · fmt, clippy, unit tests
@@ -105,7 +105,7 @@ jobs:
           workspaces: workforce-planning-management-service-with-rust
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
-          tool: cargo-nextest
+          tool: cargo-nextest@0.9.149
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       # The service, the domain crate (the pure rules, WPM-D203) and entity-ref.
@@ -241,15 +241,18 @@ jobs:
           read_msrv() { sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$1" | head -1; }
           matcher=$(read_msrv workforce-planning-management-matcher-with-rust/Cargo.toml)
           entity_ref=$(read_msrv workforce-planning-management-service-with-rust/crates/entity-ref/Cargo.toml)
-          test -n "$matcher" && test -n "$entity_ref" || { echo "a crate declares no rust-version"; exit 1; }
+          domain=$(read_msrv workforce-planning-management-service-with-rust/crates/workforce-planning-management-domain/Cargo.toml)
+          test -n "$matcher" && test -n "$entity_ref" && test -n "$domain" || { echo "a crate declares no rust-version"; exit 1; }
           echo "matcher=$matcher" >> "$GITHUB_OUTPUT"
           echo "entity_ref=$entity_ref" >> "$GITHUB_OUTPUT"
-          echo "matcher $matcher, entity-ref $entity_ref"
+          echo "domain=$domain" >> "$GITHUB_OUTPUT"
+          echo "matcher $matcher, entity-ref $entity_ref, domain $domain"
       - name: install those toolchains
         env:
           MATCHER_MSRV: ${{ steps.msrv.outputs.matcher }}
           ENTITY_REF_MSRV: ${{ steps.msrv.outputs.entity_ref }}
-        run: rustup toolchain install "$MATCHER_MSRV" "$ENTITY_REF_MSRV" --profile minimal
+          DOMAIN_MSRV: ${{ steps.msrv.outputs.domain }}
+        run: rustup toolchain install "$MATCHER_MSRV" "$ENTITY_REF_MSRV" "$DOMAIN_MSRV" --profile minimal
       - name: matcher
         working-directory: workforce-planning-management-matcher-with-rust
         env:
@@ -260,6 +263,11 @@ jobs:
         env:
           MSRV: ${{ steps.msrv.outputs.entity_ref }}
         run: cargo "+$MSRV" check --locked -p entity-ref
+      - name: domain
+        working-directory: workforce-planning-management-service-with-rust
+        env:
+          MSRV: ${{ steps.msrv.outputs.domain }}
+        run: cargo "+$MSRV" check --locked -p workforce-planning-management-domain --lib
 
   api-db:
     name: api · database, enforcement and security suites
@@ -302,7 +310,7 @@ jobs:
           key: db
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
-          tool: cargo-nextest
+          tool: cargo-nextest@0.9.149
       # The request suite turns sign-in and rate limits off explicitly; each
       # of the other binaries runs in its own process because the flags are
       # read once.
@@ -558,7 +566,7 @@ jobs:
         with:
           workspaces: workforce-planning-management-service-with-rust
           key: deny
-      - run: cargo install cargo-deny --locked
+      - run: cargo install cargo-deny --version 0.20.2 --locked
       - run: cargo deny check
       - name: cargo deny (the matcher crate)
         working-directory: workforce-planning-management-matcher-with-rust

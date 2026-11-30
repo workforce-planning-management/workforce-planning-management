@@ -35,7 +35,7 @@ are assessed in [supplier-assurance.md](../supplier-assurance.md); some answers 
 | # | Question | Answer | Evidence or gap |
 | --- | --- | --- | --- |
 | 2.1 | Is the product intended for clinical use? | Met (answered) | No. It is an HR and workforce planning tool with synthetic data only (`spec/regulatory.md`). It has no clinical safety case and must not be used as a clinical system |
-| 2.2 | Are there functions that could cause harm if wrong? | Partly met | Working-time guardrails and the on-call rota are advisory (WPM-D19); cutover readiness is planned, not built. A deployer should hold a hazard log for any use where staffing affects safety |
+| 2.2 | Are there functions that could cause harm if wrong? | Partly met | Working-time guardrails and the on-call rota are advisory (WPM-D19); cutover readiness checklists are built (`controllers::cutover`). A deployer should hold a hazard log for any use where staffing affects safety |
 | 2.3 | Is there a named safety officer and a hazard log? | Deployer to answer | None is provided |
 | 2.4 | Do automated outputs make decisions about people? | Met | No. Forecasts and gap analyses state their assumptions; the levers they list are suggestions and a person decides (WPM-D27, D28, D50). Nothing ranks or selects individuals |
 
@@ -67,8 +67,8 @@ are assessed in [supplier-assurance.md](../supplier-assurance.md); some answers 
 | 4.4 | Are security headers and a content security policy set? | Met | API and UI (WPM-R73, T127); a test asserts them. `style-src` allows inline styles; the content manager loads an unpinned script from a public CDN (a known gap) |
 | 4.5 | Is there protection against brute force and abuse? | Partly met | Per-address rate limiting with a stricter class (WPM-R74, T128), tested. Per instance only; behind a proxy it needs `TRUSTED_PROXIES` (WPM-R239), or every caller shares the proxy's bucket |
 | 4.6 | Is data encrypted in transit and at rest? | Deployer to answer | TLS is terminated by the deployer's proxy (HSTS is sent); encryption at rest is the database and backup storage's |
-| 4.7 | Is there an independent penetration test? | Not met | None. A ZAP baseline scan is written for CI but has not run (T124) |
-| 4.8 | Are vulnerabilities in dependencies found and fixed? | Partly met | `cargo deny check` (passes locally), Dependabot and an advisory `pnpm audit`, all written for CI; CI has not run on the hosting platform (T124) |
+| 4.7 | Is there an independent penetration test? | Not met | None. A blocking OWASP ZAP baseline scan against the built demo API image is configured in `.github/workflows/ci.yml` (T124), not an independent penetration test |
+| 4.8 | Are vulnerabilities in dependencies found and fixed? | Partly met | `cargo deny check`, Dependabot, `zizmor`, SHA-pinned actions (`check-actions-pinned.py`), and an advisory `pnpm audit` are configured in `.github/workflows/ci.yml` (T124); branch protection and live hosted runs remain repository settings |
 | 4.9 | Is there a software bill of materials? | Partly met | A CycloneDX bill is generated on release (T144, written, not yet run); generated locally once |
 | 4.10 | Are secrets kept out of the repository? | Partly met | Production secrets are environment-only. The repository holds a test-only key and a placeholder development secret, labelled as such |
 | 4.11 | Is there backup, restore and disaster recovery? | Partly met | Scripts, targets and a CI-run [restore drill](../operations/backup-and-restore.md) (WPM-R89). WAL archiving and point-in-time recovery are documented, not tested; times are measured on a small database only |
@@ -91,8 +91,8 @@ are assessed in [supplier-assurance.md](../supplier-assurance.md); some answers 
 | # | Question | Answer | Evidence or gap |
 | --- | --- | --- | --- |
 | 6.1 | Is there an accessibility statement against WCAG 2.2 AA? | Partly met | [One is provided](accessibility-statement.md), and it says the software has **not** been audited |
-| 6.2 | Does it meet WCAG 2.2 AA? | Not met (not verified) | No audit, no automated accessibility test in the suite, no skip link. See the statement for what is and is not known |
-| 6.3 | Is the interface available in the users' languages? | Partly met | 13 languages, with right-to-left support; machine-written and unreviewed until a person records a review ([statement](official-language-statement.md), WPM-R94) |
+| 6.2 | Does it meet WCAG 2.2 AA? | Partly met | Automated Playwright + axe WCAG 2.2 AA checks cover every UI route in light and dark themes (`tests/unit/axe-covers-every-route.test.ts`), and pages expose semantic `<nav>` and `<main id="main">` landmarks; no independent human or assistive-technology audit has been performed. See the statement for what is and is not known |
+| 6.3 | Is the interface available in the users' languages? | Partly met | 25 UI locales (and 53 brief locales under `locales/`), with right-to-left support and CLDR plural tests; machine-written and unreviewed until a person records a review ([statement](official-language-statement.md), WPM-R94) |
 | 6.4 | Has it been tested with real users? | Not met | No user research has been done |
 | 6.5 | Can users adapt text size and appearance? | Met | A text-size picker and a choice of themes including accessible variants (`spec/index.md`) |
 

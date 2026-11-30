@@ -25,6 +25,7 @@
 # older ones matching wpm-*.dump* in OUTPUT_DIR are deleted, so erased data does
 # not live on in backups indefinitely (WPM-D63).
 set -euo pipefail
+umask 077
 
 : "${DATABASE_URL:?set DATABASE_URL to the database to back up}"
 out="${1:-./backups}"
@@ -36,7 +37,8 @@ if [ -n "$key" ]; then
   [ -r "$key" ] || { echo "WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE $key is not a readable file" >&2; exit 2; }
   pass="$(head -n1 "$key")"
   [ "${#pass}" -ge 32 ] || { echo "the first line of the key file must be at least 32 characters (use: openssl rand -base64 48)" >&2; exit 2; }
-  if [ -n "$(find "$key" -maxdepth 0 -perm +077 2>/dev/null)" ]; then
+  unset pass
+  if [ -n "$(find "$key" -maxdepth 0 -perm /077 2>/dev/null || find "$key" -maxdepth 0 -perm +077 2>/dev/null)" ]; then
     echo "warning: $key is readable by group or others; chmod 600 it" >&2
   fi
 elif [ "${WORKFORCE_PLANNING_MANAGEMENT_BACKUP_ALLOW_PLAINTEXT:-}" = "1" ]; then
@@ -48,28 +50,67 @@ else
 fi
 
 mkdir -p "$out"
-umask 077
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 name="$(psql "$DATABASE_URL" -Atc 'select current_database()')"
 file="$out/wpm-${name}-${stamp}.dump"
 
+tmp_file=""
+tmp_hmac=""
+tmp_sha=""
+cleanup() {
+  rm -f ${tmp_file:+"$tmp_file"} ${tmp_hmac:+"$tmp_hmac"} ${tmp_sha:+"$tmp_sha"}
+}
+trap cleanup EXIT
+
 if [ -n "$key" ]; then
   file="$file.enc"
+  tmp_file="$(mktemp "$out/.wpm-backup.XXXXXX")"
+  tmp_hmac="$(mktemp "$out/.wpm-hmac.XXXXXX")"
   pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" \
-    | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$key" -out "$file"
-  mac_key="$(printf 'wpm-backup-mac:%s' "$pass" | openssl dgst -sha256 -r | cut -d' ' -f1)"
-  openssl dgst -sha256 -mac HMAC -macopt "hexkey:$mac_key" -r "$file" | cut -d' ' -f1 > "$file.hmac"
-  chmod 600 "$file.hmac"
+    | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$key" -out "$tmp_file"
+  python3 - "$key" "$tmp_file" <<'PY' > "$tmp_hmac"
+import hashlib, hmac, sys
+
+key_path, enc_path = sys.argv[1], sys.argv[2]
+with open(key_path, "rb") as kf:
+    passphrase = kf.readline().rstrip(b"\r\n")
+with open(enc_path, "rb") as ef:
+    header = ef.read(16)
+    if len(header) < 16 or header[:8] != b"Salted__":
+        sys.exit("encrypted archive is missing the OpenSSL Salted__ header")
+    salt = header[8:16]
+    mac_key = hashlib.pbkdf2_hmac(
+        "sha256", b"wpm-backup-mac:" + passphrase, salt, 600_000, dklen=32
+    )
+    mac = hmac.new(mac_key, header, hashlib.sha256)
+    while True:
+        chunk = ef.read(65536)
+        if not chunk:
+            break
+        mac.update(chunk)
+print(mac.hexdigest())
+PY
+  chmod 600 "$tmp_hmac" "$tmp_file"
+  mv "$tmp_hmac" "$file.hmac"
+  tmp_hmac=""
+  mv "$tmp_file" "$file"
+  tmp_file=""
 else
-  pg_dump --format=custom --no-owner --no-privileges --file "$file" "$DATABASE_URL"
+  tmp_file="$(mktemp "$out/.wpm-backup.XXXXXX")"
+  pg_dump --format=custom --no-owner --no-privileges --file "$tmp_file" "$DATABASE_URL"
+  chmod 600 "$tmp_file"
+  mv "$tmp_file" "$file"
+  tmp_file=""
 fi
-chmod 600 "$file"
+tmp_sha="$(mktemp "$out/.wpm-sha256.XXXXXX")"
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd "$out" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256")
+  (cd "$out" && sha256sum "$(basename "$file")") > "$tmp_sha"
 else
-  (cd "$out" && shasum -a 256 "$(basename "$file")" > "$(basename "$file").sha256")
+  (cd "$out" && shasum -a 256 "$(basename "$file")") > "$tmp_sha"
 fi
-chmod 600 "$file.sha256"
+chmod 600 "$tmp_sha"
+mv "$tmp_sha" "$file.sha256"
+tmp_sha=""
 
 # Prune: only files this script names, and only older than the retention.
 find "$out" -maxdepth 1 -type f \( -name 'wpm-*.dump' -o -name 'wpm-*.dump.sha256' -o -name 'wpm-*.dump.enc' -o -name 'wpm-*.dump.enc.sha256' -o -name 'wpm-*.dump.enc.hmac' \) \

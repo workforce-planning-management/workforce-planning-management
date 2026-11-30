@@ -70,16 +70,23 @@ def unpinned_images() -> list[str]:
 
 def main() -> int:
     bad = []
-    for path in sorted((ROOT / ".github").rglob("*.y*ml")):
-        for number, line in enumerate(path.read_text().splitlines(), 1):
-            m = USES.match(line)
-            if not m:
-                continue
-            ref = m.group(1)
-            if ref.startswith("./") or re.search(r"^docker://.+@sha256:[0-9a-f]{64}$", ref):
-                continue
-            if not PINNED.match(ref):
-                bad.append(f"{path.relative_to(ROOT)}:{number}: {ref} is not pinned to a commit SHA")
+    workflow_roots = [
+        ROOT / ".github",
+        ROOT / "workforce-planning-management.github.io" / ".github",
+    ]
+    for root in workflow_roots:
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*.y*ml")):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                m = USES.match(line)
+                if not m:
+                    continue
+                ref = m.group(1)
+                if ref.startswith("./") or re.search(r"^docker://.+@sha256:[0-9a-f]{64}$", ref):
+                    continue
+                if not PINNED.match(ref):
+                    bad.append(f"{path.relative_to(ROOT)}:{number}: {ref} is not pinned to a commit SHA")
     actions_only = "--actions-only" in sys.argv[1:]
     if not actions_only:
         bad += unpinned_images()

@@ -332,3 +332,4 @@ call("POST", f"/early-warnings/sweep?organization={ORG}")
 
 print(f"\nDone. {len(failures)} step(s) failed (a failure is one line above).")
 print("Organizations:", ORG, *region_orgs, "parent:", PARENT)
+sys.exit(1 if failures else 0)

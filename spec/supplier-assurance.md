@@ -37,7 +37,7 @@ The owner's notes are a secondary summary. They were checked on 2026-11-20 as fa
 | BPSS or DBS vetting and UK-based support for HR data | Not found for NHS Wales | **Unverified**; plausible contract terms |
 | CHECK or CREST IT Health Check, yearly | Not found for NHS Wales | **Unverified**; a common buyer requirement |
 | NHS Wales Records Management Code of Practice for retention | Not checked | **Unverified**: which code applies in Wales, and which version |
-| NADEX as the NHS Wales directory, federated through Entra ID | Not checked | **Unverified**; WPM already signs in through Entra over OIDC ([entra-sign-in](operations/entra-sign-in.md)) |
+| NADEX as the NHS Wales directory, federated through Entra ID | A DHCW repository's accepted design record (ADR-018 of `roadmaps`, read 2026-11-29) says NHS Wales runs **one Entra directory for every organisation** (over 125,000 accounts), so a token's `tid` does not say which organisation a person belongs to; it keys a person on `oid`, never on email; it accepts only a single-tenant issuer; it refuses guest accounts. NADEX itself is **not named** there | **Secondary evidence only**: one DHCW project's own design, not an NHS Wales publication. WPM already signs in through Entra over OIDC and keys on `oid` ([entra-sign-in](operations/entra-sign-in.md)); the guide does not yet say the rest (WPM-T677). [Lessons](lessons/20261129/index.md) |
 
 WPM-T574 reads each primary source and corrects this table.
 

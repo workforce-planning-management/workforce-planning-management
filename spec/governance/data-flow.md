@@ -48,6 +48,10 @@ flowchart LR
 | Database to backups | A full copy | Custom-format dump, owner-only, checksummed; deleted after 35 calendar days by default | Where it is stored, encryption, who can read it |
 | Database to exported ledger | A pid and a time per erasure | Holds no personal data once the person is erased | Where the file is kept |
 | API to metrics scraper | Counts and timings, no personal data | Needs a bearer token | Who scrapes |
+| API to webhook subscribers | Event id, kind, URN reference, timestamp, and hire/ending handoff references (WPM-R151) | HTTPS in production, DNS-pinned internal-IP refusal, HMAC-SHA256 signature, no redirects | Subscriber endpoints and secrets |
+| API to SCIM target | Worker number, active state, department, manager reference (WPM-R150) | Opt-in via `WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL`; no contact details or health data | Target identity directory |
+| MCP client to API (`/mcp`) | Read-only tool calls over `GET` routes (WPM-R149) | Bearer token audience-checked for MCP; executes under caller's own policy | Which agent clients receive MCP tokens |
+| Sibling bridges (CRM / PPM) | Counts, overlap booleans, pool claims, and URN references (WPM-D135) | Aggregates and references only; never copies identity or personal records | Bridge tokens and deployment topology |
 
 ## What does **not** flow
 
@@ -56,7 +60,7 @@ flowchart LR
 - **Diagnoses, symptoms and health cohorts** have no column (WPM-D17, D24, D25).
 - **Trade-union membership and representative status** have no column, field, export, audit entry, label or kind of time (WPM-D68); a test fails the build if one appears. A deployer's check-off and any per-person facility time stay in the deployer's own payroll and HR process, outside WPM.
 - **Aggregates** name no one and withhold counts below a floor (WPM-D32).
-- **No analytics, advertising or third-party scripts** are loaded by the UI (its content security policy would block them).
+- **No analytics or advertising scripts** are loaded by the application UI (its content security policy blocks third-party scripts). Two opt-in/operator surfaces load external assets: `/admin` loads the Sveltia CMS editor bundle, and `/swagger-ui` (disabled by default in production) loads Swagger UI assets.
 
 ## Where data leaves the deployer's control
 

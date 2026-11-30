@@ -35,18 +35,22 @@ SITE = "workforce-planning-management.github.io"
 
 
 def manifests():
-    with open(os.path.join(ROOT, API, "Cargo.toml"), encoding="utf-8") as handle:
-        cargo = re.search(r'^license\s*=\s*"([^"]+)"', handle.read(), re.M).group(1)
+    def read_cargo(rel_path):
+        with open(os.path.join(ROOT, rel_path), encoding="utf-8") as handle:
+            return re.search(r'^license\s*=\s*"([^"]+)"', handle.read(), re.M).group(1)
+
     with open(os.path.join(ROOT, UI, "package.json"), encoding="utf-8") as handle:
         package = json.load(handle)["license"]
-    with open(os.path.join(ROOT, MATCHER, "Cargo.toml"), encoding="utf-8") as handle:
-        matcher = re.search(r'^license\s*=\s*"([^"]+)"', handle.read(), re.M).group(1)
     with open(os.path.join(ROOT, SITE, "package.json"), encoding="utf-8") as handle:
         site = json.load(handle)["license"]
     return {
-        f"{API}/Cargo.toml": cargo,
+        f"{API}/Cargo.toml": read_cargo(f"{API}/Cargo.toml"),
+        f"{API}/crates/workforce-planning-management-domain/Cargo.toml": read_cargo(
+            f"{API}/crates/workforce-planning-management-domain/Cargo.toml"
+        ),
+        f"{API}/crates/entity-ref/Cargo.toml": read_cargo(f"{API}/crates/entity-ref/Cargo.toml"),
         f"{UI}/package.json": package,
-        f"{MATCHER}/Cargo.toml": matcher,
+        f"{MATCHER}/Cargo.toml": read_cargo(f"{MATCHER}/Cargo.toml"),
         f"{SITE}/package.json": site,
     }
 
@@ -83,7 +87,7 @@ def main():
     if os.path.exists(os.path.join(ROOT, "LICENSE")):
         problems.append("LICENSE/ must not exist: texts live in LICENSES/<id>/index.md")
     for manifest, expression in manifests().items():
-        if summary and expression not in summary:
+        if summary and f"`{expression}`" not in summary:
             problems.append(f"LICENSE.md does not state `{expression}` ({manifest})")
         for option in (part.strip() for part in expression.split(" OR ")):
             if option not in KNOWN:

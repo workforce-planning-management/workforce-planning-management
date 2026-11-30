@@ -17,18 +17,28 @@ SERVICE="$HERE/workforce-planning-management-service-with-rust"
 TEMPLATE=wpm_roles_template
 RUN_DB=wpm_roles_run
 
-# host:port from the admin URL, for the role URLs
-HOSTPORT="$(printf '%s' "$ADMIN_URL" | sed -E 's#^[a-z]+://[^@]*@([^/]+)/.*#\1#')"
+# host:port and optional query string from the admin URL, for the role URLs
+QUERY=""
+case "$ADMIN_URL" in
+  *\?*) QUERY="?${ADMIN_URL#*\?}" ;;
+esac
+BASE_URL="${ADMIN_URL%%\?*}"
+HOSTPORT="$(printf '%s' "$BASE_URL" | sed -E 's#^[a-z]+://[^@]*@([^/]+)/.*#\1#')"
 admin() { psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -qAt "$@"; }
-in_db() { local db="$1"; shift; psql "${ADMIN_URL%/*}/$db" -v ON_ERROR_STOP=1 -qAt "$@"; }
-as() { local role="$1" pw="$2" db="$3"; shift 3; psql "postgres://$role:$pw@$HOSTPORT/$db" -v ON_ERROR_STOP=1 -qAt "$@"; }
+in_db() { local db="$1"; shift; psql "${BASE_URL%/*}/$db$QUERY" -v ON_ERROR_STOP=1 -qAt "$@"; }
+as() { local role="$1" pw="$2" db="$3"; shift 3; psql "postgres://$role:$pw@$HOSTPORT/$db$QUERY" -v ON_ERROR_STOP=1 -qAt "$@"; }
 roles_sql() { in_db "$1" -v migrator_password="$MIGRATOR_PW" -v runtime_password="$APP_PW" -f "$SERVICE/postgres-roles/roles.sql" >/dev/null; }
+
+cleanup() {
+  admin -c "DROP DATABASE IF EXISTS $RUN_DB WITH (FORCE)" -c "DROP DATABASE IF EXISTS $TEMPLATE WITH (FORCE)" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 echo "== template: roles, migrations as wpm_migrator, grants"
 admin -c "DROP DATABASE IF EXISTS $TEMPLATE WITH (FORCE)" -c "DROP DATABASE IF EXISTS $RUN_DB WITH (FORCE)" -c "CREATE DATABASE $TEMPLATE"
 roles_sql "$TEMPLATE"
 (cd "$SERVICE" && APP_ENV=test WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false \
-  DATABASE_URL="postgres://wpm_migrator:$MIGRATOR_PW@$HOSTPORT/$TEMPLATE" cargo run -q -- db migrate >/dev/null 2>&1)
+  DATABASE_URL="postgres://wpm_migrator:$MIGRATOR_PW@$HOSTPORT/$TEMPLATE$QUERY" cargo run -q -- db migrate >/dev/null 2>&1)
 roles_sql "$TEMPLATE"
 echo "   $(in_db "$TEMPLATE" -c 'select count(*) from _sqlx_migrations') migrations applied"
 
@@ -56,6 +66,10 @@ cd "$SERVICE"
 cargo test --test main --no-run -q 2>/dev/null
 # The request suites only (WPM-T534): `main` also holds `checks::migration_adoption`, which makes its own database.
 TESTS="$(cargo test --test main -- --ignored --list 2>/dev/null | sed -n 's/^\(requests::.*\): test$/\1/p')"
+if [ -z "$TESTS" ]; then
+  echo "FAILED: no request tests were discovered by cargo test --list" >&2
+  exit 1
+fi
 # These two deliberately tamper with the audit trail through SQL. Run as wpm_app they must be refused by the database.
 TAMPER="requests::audit_chain::removing_an_entry_from_the_middle_is_found_and_the_tail_is_not requests::audit_chain::the_audit_trail_cannot_be_changed_and_a_tamper_is_found"
 passed=0; refused_ok=0; bad=0
@@ -65,8 +79,8 @@ for t in $TESTS; do
   # WORKFORCE_PLANNING_MANAGEMENT_TEST_DDL_URL, the schema owner's connection to this same clone; the service under test still runs as wpm_app. WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL, if
   # you set it, passes through on its own; it is not set to an empty string here, which the Redis test would take as a (broken) URL.
   out="$(APP_ENV=test DB_CONNECT_TIMEOUT=10000 WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false \
-    WORKFORCE_PLANNING_MANAGEMENT_TEST_DDL_URL="postgres://wpm_migrator:$MIGRATOR_PW@$HOSTPORT/$RUN_DB" \
-    DATABASE_URL="postgres://wpm_app:$APP_PW@$HOSTPORT/$RUN_DB" \
+    WORKFORCE_PLANNING_MANAGEMENT_TEST_DDL_URL="postgres://wpm_migrator:$MIGRATOR_PW@$HOSTPORT/$RUN_DB$QUERY" \
+    DATABASE_URL="postgres://wpm_app:$APP_PW@$HOSTPORT/$RUN_DB$QUERY" \
     cargo test --test main -q -- --ignored --exact "$t" --test-threads=1 2>&1)" && rc=0 || rc=$?
   if [[ " $TAMPER " == *" $t "* ]]; then
     if [ "$rc" != 0 ] && grep -qE "must be owner of table audit_logs|permission denied for table audit_logs|append-only" <<<"$out"; then
@@ -75,6 +89,5 @@ for t in $TESTS; do
   elif [ "$rc" = 0 ]; then passed=$((passed+1))
   else bad=$((bad+1)); echo "   FAILED as wpm_app: $t"; echo "$out" | grep -E "panicked|42501|permission denied|must be owner" | head -3; fi
 done
-admin -c "DROP DATABASE IF EXISTS $RUN_DB WITH (FORCE)" -c "DROP DATABASE IF EXISTS $TEMPLATE WITH (FORCE)"
 echo "== $passed passed, $refused_ok tamper tests refused by the database, $bad unexpected"
-[ "$bad" = 0 ]
+[ "$bad" = 0 ] && [ "$passed" -gt 0 ]

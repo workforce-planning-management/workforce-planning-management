@@ -72,7 +72,7 @@ lint: lint-markdown
 ##
 .PHONY: lint-markdown
 lint-markdown:
-	@bash scripts/lint-markdown.sh check --quiet
+	rumdl check --config .rumdl.toml .
 
 ##
 # make publish-github-pages: Publish the website subproject to its own sibling repository.
@@ -112,7 +112,7 @@ test: test-service test-ui test-github-discussions test-demo
 ##
 .PHONY: test-service
 test-service:
-	cd $(SERVICE) && make test
+	cd $(SERVICE) && cargo test --locked --workspace --lib
 
 ##
 # make ci-minimum-supported-rust-version: Check and test on the minimum supported Rust version (N-2) and N-1.
@@ -140,7 +140,7 @@ test-coverage:
 ##
 .PHONY: test-ui
 test-ui:
-	cd $(UI) && make test
+	cd $(UI) && pnpm exec vitest run
 
 ##
 # make test-demo: Test the demo.

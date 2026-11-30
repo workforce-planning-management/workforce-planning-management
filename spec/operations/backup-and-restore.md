@@ -25,8 +25,8 @@ ones.
 
 The whole PostgreSQL database: every record, the audit log, the erasure ledger and the
 migration history. Nothing else holds state: the service keeps no files, and the UI
-holds no data. **Secrets are not in the dump** (the token keys, `JWT_SECRET`, SMTP
-credentials are environment): keep them in the deployer's own secret store.
+holds no data. **Secrets are not in the dump** (the token keys, `WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY`,
+and SMTP credentials are environment): keep them in the deployer's own secret store.
 
 ## The scripts
 
@@ -123,9 +123,10 @@ on it; this repository does not.
 ## After a restore
 
 1. Replay erasures (above), before traffic.
-2. Check `GET /_posture` says `auth_enforced: true` in production.
-3. Check `GET /_health/ready`, then a read of a known record.
-4. Run the scheduled tasks' next cycle (`snapshot_headcount` cannot be backfilled: a
+2. Verify the audit hash chain (`workforce-planning-management task verify_audit_chain`) and confirm its head hash matches the head hash recorded for the backup (WPM-R115).
+3. Check `GET /_posture` says `auth_enforced: true` in production.
+4. Check `GET /_health/ready`, then a read of a known record.
+5. Run the scheduled tasks' next cycle (`snapshot_headcount` cannot be backfilled: a
    missed day is a gap in the headcount history, which the forecast reports as
    `insufficient_history` rather than guessing).
-5. Record the incident and the time taken in the runbook's log.
+6. Record the incident and the time taken in the runbook's log.

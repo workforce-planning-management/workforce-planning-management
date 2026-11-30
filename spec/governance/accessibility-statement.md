@@ -5,8 +5,7 @@
 > A deployer must publish their own statement for their own deployment, after testing it.
 
 **Target standard**: Web Content Accessibility Guidelines 2.2, level AA.
-**Status against the target**: **not verified.** No audit, no assistive-technology testing
-and no automated accessibility test (such as axe) has been run on this software.
+**Status against the target**: **partially checked automatically; not independently audited.** Automated axe checks run in CI on every UI page in light and dark themes, but no manual accessibility audit, keyboard-only walkthrough, or assistive-technology testing has been run on this software.
 
 ## What is built in
 
@@ -25,12 +24,11 @@ and no automated accessibility test (such as axe) has been run on this software.
 
 ## What is known to be missing
 
-- **No skip-to-content link.**
-- **No automated accessibility check** in the test suite, so regressions would not be caught.
+- **No skip-to-content link** on the application UI (the static documentation site has one).
 - **No screen-reader, keyboard-only or voice-control test** has been done on any page.
 - **Contrast** is checked by axe's automated rules in light and dark only; in any other theme
   it may fail, by design (WPM-R247).
-- **Translations are unreviewed.** Every page's text is in the catalogue in 13 languages, but all
+- **Translations are unreviewed.** Every page's text is in the catalogue in 25 locales, but all
   of it except the English was written by an AI assistant and no person has reviewed it
   ([official-language statement](official-language-statement.md)). Messages the server sends are
   in English.

@@ -76,15 +76,15 @@ defensible method exists for measuring one.
 | Tests and the conformance catalogue                           | ai-generated | held to the same authority as the code they test: expectations cite the specification, and the attribution rules below govern failures |
 | Documentation and this statement                              | ai-generated | held to the repository's own prose rules                                                                                               |
 | Specification adjudications, owner rulings, release decisions | none         | decided by the maintainer and recorded in the spec                                                                                     |
-| Contribution and review verdicts on others' work              | none         | not in yes                                                                                                                             |
+| Contribution and review verdicts on others' work              | none         | decided by a human maintainer                                                                                                          |
 
 ## 6. Human oversight
 
-The maintainer directs the work. AI is enabled to merge change.
+The maintainer directs, reviews, and merges the work. AI tools are not permitted to merge changes.
 
-Where the tools run sessions, the session's significantion decisions with
+Where the tools run sessions, significant decisions with
 consequences — what a specification silence means, what ships in a release — are
-directed to be recorded in the specifications. A decision that exists only
+recorded in the specifications. A decision that exists only
 inside a tool session is not a decision this project made.
 
 ## 7. Quality controls
@@ -118,16 +118,15 @@ that do not restrict the output's use in licensed software.
 
 ## 9. Data
 
-No patient data, no personally identifiable health information, and no
+No real personal data, no protected health information, and no
 customer data exists anywhere in this project — not in the repository, not
 in test fixtures, not in telemetry, and therefore not in any prompt. Test
-data is synthetic or comes from the published openEHR corpora and CKM
-clinical models, which are modelling artifacts, not records about people.
+data is synthetic and contains no records about real people.
 This is a structural property a reader can check against the tree, not a
 promise about tool behaviour. Vendor-side data handling is governed by the
 tool vendor's terms; this document deliberately makes no claim on the
 vendor's behalf, because such claims go stale silently. The served
-software's own telemetry excludes clinical payload content by reviewed
+software's own telemetry excludes personal payload content by reviewed
 design.
 
 ## 10. Rules for contributors
@@ -203,15 +202,13 @@ answered on the tracker, and never silently absorbed.
 ## 15. References
 
 **Normative for this project** (the documents that bind the practice
-described here): the [MIT licence](LICENSE); the vendored openEHR
-specifications (`docs/specs/openehr/`); the repository's rule set
-(`.claude/rules/`, in particular `reliability.md`, `cnf-triage.md`,
-`ai-code-review.md`, `writing-style.md`); [GOVERNANCE.md](GOVERNANCE.md),
-[MAINTAINERS.md](MAINTAINERS.md), [CONTRIBUTING.md](CONTRIBUTING.md),
-[SECURITY.md](SECURITY.md).
+described here): [LICENSE.md](../../LICENSE.md); the repository specifications (`spec/`);
+the repository's working agreements (`AGENTS.md` and `AGENTS/`);
+[GOVERNANCE.md](../../GOVERNANCE.md), [MAINTAINERS.md](../../MAINTAINERS.md),
+[CONTRIBUTING.md](../../CONTRIBUTING.md), [SECURITY.md](../../SECURITY.md).
 
 **Informative** (the sources this document's structure and positions draw
-on, surveyed 2026-08-24 with the full record on tracker issue #2625):
+on):
 the W3C AI Content Disclosure vocabulary; the ISO/IEC Directives Part 2
 document conventions and verbal forms; RFC 7322's required-considerations
 discipline; ICMJE's AI-authorship position; the Apache Software

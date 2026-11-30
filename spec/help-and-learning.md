@@ -1,6 +1,6 @@
 # Help, learning to use WPM, and what is required of me
 
-WPM-R243–R245, WPM-D191–D192; tasks WPM-T484–WPM-T487 (WPM-D193 unused). The maintainer asked on 2026-11-10, in these words: "emphasize how to
+WPM-R243–R245, WPM-D191–D192; tasks WPM-T484–WPM-T487. The maintainer asked on 2026-11-10, in these words: "emphasize how to
 get help for bugs, confusion, workflows" (in the UI's help page and header link, the README and the documentation site, and in-context
 hints: "for any error, show the user how to get help or suggestions"), "make it easy to upload appraisals", "create much better
 e-learning" (chosen: learning to use WPM), and "make it simpler to have an employee find mandatory training and mandatory
