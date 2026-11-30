@@ -123,9 +123,40 @@ def build():
     return "\n".join(lines)
 
 
+GUIDE = ("AGENTS", "spec-driven-delivery.md")
+
+
+def next_free():
+    """The next free WPM-R, WPM-D and WPM-T: one above the highest id named anywhere under spec/."""
+    highest = {"R": 0, "D": 0, "T": 0}
+    for path in paths("spec/**/*.md"):
+        with open(path, encoding="utf-8") as handle:
+            for kind, number in re.findall(r"WPM-([RDT])(\d+)", handle.read()):
+                highest[kind] = max(highest[kind], int(number))
+    return {kind: number + 1 for kind, number in highest.items()}
+
+
+def guide_ids_current():
+    """True when the guide's "Next free ids" line names what next_free() computes."""
+    free = next_free()
+    match = re.search(
+        r"Next free\s+ids[^:]*?:\s*\*\*WPM-R(\d+)\*\*,\s*\*\*WPM-D(\d+)\*\*,\s*\*\*WPM-T(\d+)\*\*",
+        read(*GUIDE),
+    )
+    named = tuple(int(n) for n in match.groups()) if match else None
+    return named == (free["R"], free["D"], free["T"]), free
+
+
 def main():
     text = build()
     if "--check" in sys.argv:
+        ok, free = guide_ids_current()
+        if not ok:
+            print(
+                f"{os.path.join(*GUIDE)} names the wrong next free ids; "
+                f"they are WPM-R{free['R']}, WPM-D{free['D']}, WPM-T{free['T']}"
+            )
+            return 1
         current = read("spec", "implementation-status.md") if os.path.exists(OUT) else ""
         if current != text:
             print("spec/implementation-status.md is stale; run: python3 scripts/status.py")

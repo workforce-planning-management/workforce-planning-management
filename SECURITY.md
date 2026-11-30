@@ -1,6 +1,6 @@
 # Security policy
 
-Version 2.1.0, status is active.
+Version 2.2.0, status is active.
 
 Canonical location is `SECURITY.md` at the repository root. A machine-readable
 pointer to it is at <https://workforce-planning-management.github.io/.well-known/security.txt>
@@ -152,6 +152,16 @@ This project uses coordinated disclosure, following ISO/IEC 29147.
 - The reporter is credited by name, or by a handle, in the advisory and the
   changelog, unless they ask not to be.
 
+### Findings the maintainer or an agent makes
+
+From 2026-11-30 the rule for a reporter binds the project's own contributors too. A newly found gap in accepted or
+deployed code that someone could exploit is **reported to the maintainer privately first** (§4's routes). It **shall not**
+be written in a commit message, pull request, review thread, issue, changelog entry, the threat model or a lessons file
+until a fix is released. The public threat model then lists controls and the tests that keep them, with no severity
+scores and no description of an open exploit path. A defence-in-depth hardening that closes no known exploit may be
+described openly. This replaces the earlier practice of listing gaps openly while the software was demo-only (owner's
+decision, 2026-11-30); a gap found before that date and already public stays described as it was.
+
 ## 7. Safe harbour
 
 The maintainer shall not pursue or support legal action against a researcher who
@@ -276,6 +286,7 @@ disclose.io safe-harbour wording; the ISO/IEC Directives Part 2 verbal forms.
 | 1.0.0 | 2026-09-28 | First issue: the reporting address, the scope, what deployers must know, the protections in place, publishing. |
 | 2.0.0 | 2026-11-17 | Made formal (WPM-T525): terms; scope that covers the matcher crate, the site and the release, with what is out of scope; supported versions; what a report contains; target times and severity; coordinated disclosure, advisories, CVE ids and credit; safe harbour; the build and release protections; review; references; `security.txt`. Corrected "no CI-driven publish step": the release workflow publishes the container image, using only `GITHUB_TOKEN`. |
 | 2.1.0 | 2026-11-17 | GitHub's private vulnerability reporting is on, beside email (WPM-T537): §4, Annex B and `security.txt`. |
+| 2.2.0 | 2026-11-30 | Private-first reporting binds the maintainer and agents too: a newly found exploitable gap is not written in a commit, pull request, changelog, threat model or lessons file until fixed (§6, owner's decision). |
 
 ## Annex B. Machine-readable summary
 
@@ -283,8 +294,9 @@ The prose above is authoritative where the two could ever disagree.
 
 ```yaml
 security-policy:
-  version: 2.1.0
-  last-updated: 2026-11-17
+  version: 2.2.0
+  last-updated: 2026-11-30
+  own-findings: private-first
   contact: mailto:joel@joelparkerhenderson.com
   subject-prefix: "Security:"
   private-vulnerability-reporting: true
