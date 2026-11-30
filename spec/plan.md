@@ -1244,3 +1244,29 @@ say so.
   an existing deployment.
 - ~~Is a directory of routes plus counts enough for speaking up (R298)?~~ **Decided 2026-11-24: yes, for now.**
 - Who may read the span measure, every signed-in caller or HR and the line (T659)?
+
+## AA. Lessons from DHCW's roadmaps repository (proposed 2026-11-29)
+
+[lessons/20261129/index.md](lessons/20261129/index.md) assesses what the public repository of Digital Health and Care Wales's roadmap
+editor (the worked-example buyer of section Y) does for sign-in, sessions, keys, tests and guides, and checks each point against
+WPM by reading. The requirements **WPM-R299–R301**, decisions **WPM-D238–D241** and tasks **WPM-T673–T680** are in
+[browser-session-and-key-hardening.md](browser-session-and-key-hardening.md). T673–T676 and T678 are in progress; T677 and the remaining open decisions below are the owner's.
+
+**Assessment.** Most of it WPM already matches: algorithm allow-list, issuer, audience and lifetime checks, `oid` as the person
+key, `no-store` and the security headers, query redaction in the request log. The architecture that does not fit (forced
+row-level security per tenant, server-side sessions, identity linking, invitations) is left out on purpose, since WPM is one
+deployment and one database and identity belongs to the provider. Three faults are real, and two records are wrong.
+
+**Advised order.**
+
+1. The interface's proxy proves a state-changing request is its own (T673). The model's T14 says "not assessed".
+2. A provider's key rollover stops sign-in until the next hourly refresh; bound a refetch on an unknown key id (T674).
+3. The threat model covers the session it leaves out, with a test cited for every row it calls mitigated (T675).
+4. Entra guidance and the supplier-assurance row, with the primary-source reading already queued as T574 (T677).
+5. No fixed pauses in tests (T676); ids a script counts, and guides that are a rulebook (T678).
+6. One full-stack test with sign-in on, since the proxy and the key refetch are unit-tested only (T679).
+7. A tab knows whose session it holds; an ended session is not a failure (T680, R301).
+
+**Decided 2026-11-30:** the private-first rule for an exploitable gap applies now, to the maintainer and agents too ([SECURITY.md](../SECURITY.md) §6).
+
+**Open questions (section AA).** `Lax` or `Strict` on the session cookie? Adopt the rulebook test for `AGENTS/`? The advice on each is in the lessons file.

@@ -33,6 +33,10 @@ project-portfolio-management (WPM-D55).
 first), and Phase 23, regulatory reporting, integration and planning depth (WPM-T268–T285,
 WPM-R144–R158, WPM-D99–D106). See [plan.md](plan.md) sections N and O.
 
+**In progress (2026-11-29):** WPM-T673–T680 (T673–T676 and T678 partly built; T677 open; T679–T680 proposed), from [the lessons of DHCW's roadmaps repository](lessons/20261129/index.md): a same-origin proof for the
+interface's proxy, a bounded key refetch, the threat model's session rows, no fixed pauses in tests, Entra guidance, and ids a script counts. See
+[browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) and [plan.md](plan.md) section AA.
+
 ## Phase 0 — specification
 
 - [x] WPM-T0 Cross-cutting spec round: topic files + SDD trio, both
@@ -7592,3 +7596,63 @@ Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven bel
       projection if the numbers justify it, and prove the weighted calculation equals the current one across contract types, FTEs, end dates, unknowns and
       overflow. **Acceptance:** same seed and hardware, peak resident memory, p95, errors and concurrency recorded for both versions in `BENCHMARKS.md`; the
       public path-to-production page, which still says a 10,000-worker planning ceiling, states the measured workload and date.
+
+## Lessons from DHCW's roadmaps repository (proposed 2026-11-29, [lessons](lessons/20261129/index.md))
+
+Requirements WPM-R299–R301 and decisions WPM-D238–D241 are in [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md).
+T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and the remaining open decisions are the owner's.
+
+- [~] WPM-T673 (2026-11-29) **The interface proves a state-changing request is its own.** *(WPM-R299, WPM-D238)* **Part done (2026-11-29):** pure core
+      `src/lib/server/same-origin.ts` (`checkSameOrigin`, `checkBodyType`); the API proxy calls it first, the demo path included, reads a body once and
+      refuses a type other than JSON with `415` before any token exchange, and logs the method and path only. `Sec-Fetch-Site` wins over `Origin`; both
+      missing is refused; `GET` and `HEAD` pass. The own origin is `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL`, which is **required when `APP_ENV=production`**
+      (owner's decision, 2026-11-29; `publicUrl` in `src/env.ts`, checked at build and at start, and any non-http(s) value refused everywhere), else the
+      request URL's origin. SvelteKit 3.4.1's own origin check covers form content types only, so `/signout` and the sign-in form have
+      it and the proxy did not. **Verified:** 21 new unit tests (the public URL's four cases; the method by site matrix, `Origin` alone, look-alike hosts, the body type, the proxy
+      refusing with the cookie present and forwarding nothing, the demo session); three idempotency tests now send `Sec-Fetch-Site: same-origin`, as a
+      browser does; mutation check: with the guard disabled 10 of the 17 fail; 438 unit tests, ESLint and svelte-check (0 errors) pass; a build and a start with `APP_ENV=production` and no URL are refused, and with it set the build passes; two Playwright specs
+      that write (skills, pay-range) pass. **Route table (2026-11-30):** `tests/unit/get-changes-nothing.test.ts` (5 tests) is a static walk of `src/routes` and `hooks.server.ts`: calls that start, finish or end a session appear only in the sign-in form action, `/signout` (POST only) and the two sign-in return loads (`/verify`, `/verify/sso`, the one named GET exception); no other route sets a cookie but the language choice. Mutation check: a session call added to a GET route fails it. It is a source check, not a run: it does not prove the API's own GET routes change nothing. **Browser test (2026-11-30):** `tests/e2e/same-origin-proxy.spec.ts` (3 tests, real Chromium, the real proxy route, nothing stubbed): a form on another port of `localhost` (same site, different origin) and on `127.0.0.1` (another site) posts to `/api/proxy/workers` with the session cookie set and gets `403`; a same-origin JSON POST is not refused for its origin. **Finding:** the `403` there is SvelteKit's own check (a form body is a type it covers; plain-text "Cross-site POST form submissions are forbidden"), which answers before the proxy's guard. A browser cannot send another origin's JSON without a preflight the proxy never grants, so no browser test can reach WPM's own guard; the unit tests do. The proxy's guard is therefore defence in depth for old browsers, `Origin`-less clients and a framework change, and the browser test pins the outcome, not the layer. **Not done:** where the
+      single-use sign-in return is bound (the sibling authentication service); trying `SameSite=Strict`; the threat model's T14 reassessed with the test cited (WPM-T675). **Not tested:** a deployment behind a proxy that rewrites `Origin`.
+- [~] WPM-T674 (2026-11-29) **A key rollover does not stop sign-in.** *(WPM-R300, WPM-D239)* Pure core first: a refetch policy (cooldown, shared flight, keep
+      on failure) with an injected clock and key source, used by the OIDC backend and the PASETO key URL. Measure how long a real rollover leaves the old
+      key published before choosing the cooldown and timeout, and make both settings, documented in [auth.md](auth.md) and the runbook. **Acceptance:** the
+      five cases in WPM-R300, none using a fixed pause; the existing `unknown_kid_is_401` test still refuses a `kid` no refetch finds.
+      **Part done (2026-11-29):** the gate (`src/auth/key_refetch.rs`), both backends, the middleware and extractors, and the setting `..._KEY_REFETCH_COOLDOWN_SECS` (default 60; 0 off) are built. Verified: 51 auth unit tests (PASETO build) and 52 (Keycloak build) pass; clippy clean on both; a mutation check (cooldown test removed) fails 6 of the gate's tests. **Not done:** the 60 s cooldown and 5 s timeout are WPM's starting values, not measured against a real Entra or Keycloak rollover; no test drives the HTTP middleware end to end with a rolled key; the PASETO fetch's own internal timeout is unmeasured.
+- [~] WPM-T675 (2026-11-29) **The threat model covers the browser session.** *(WPM-R121)* Builds on WPM-T673. Section 5 of
+      [threat-model.md](governance/threat-model.md) leaves "the interface's session handling" out and T14 says "not assessed". Add rows for the sign-in return,
+      the session cookie, the token exchange and cache (WPM-T264), the proxy and the demo path; give each row one of five dispositions
+      (mitigated and the test that keeps it so, mitigated by design and its task, accepted risk, pending, under review); change `Control as built` rows
+      that cite no test to cite one or to say none. The public-gaps question is answered (owner, 2026-11-30: private-first now) and recorded in `SECURITY.md` 2.2.0 §6 and the model's header; the rows still to write must follow it. **Acceptance:** every `mitigated` row names a test that exists (a check script reads the names); no row says "not assessed".
+      **Part done (2026-11-30):** T14 reassessed with its tests cited; rows T25 (sign-in return), T26 (session cookie), T27 (token exchange and cache), T28 (proxy), T29 (demo path) added; the session handling is out of section 5's list; T2 now cites the key refetch; the private-first rule is recorded in `SECURITY.md` 2.2.0 §6 and `security.txt`. Dispositions are in the Gap column's wording, not yet a column of their own, and rows T1 to T13 and T15 to T24 are not yet given one. **Not done:** the check script that reads the test names; a standing check that each cited test file exists.
+- [~] WPM-T676 (2026-11-29) **Tests wait on state.** *(WPM-D240)* Replace the fixed pauses: `tests/chaos.rs` (two sleeps), `tests/requests/audit_chain.rs` (a
+      hold, kept as a named exception with its reason), and the UI's `skills.spec.ts` and `pay-range.spec.ts` (`waitForTimeout(300)`, both asserting that
+      nothing was sent: wait on the next response or a sentinel), `tests/unit/role-picker.test.ts` (a 300 ms timer). Add the lint rules: clippy
+      `disallowed_methods` for the sleep functions in test targets, and an ESLint restriction for `waitForTimeout` and timers in test files, each with the
+      exceptions in the rule. A bounded poll that checks a state is allowed. **Acceptance:** the suites pass ten times in a row under CPU throttling with
+      no retry; the rules fail on a sleep added to a test; the exceptions are listed in one place.
+      **Part done (2026-11-30), the UI:** `role-picker.test.ts` settles by turns of `tick()`, not a timer; `skills.spec.ts` waits for the dialog it dismisses; `pay-range.spec.ts` asserts after the third letter that no request carried a shorter currency; `contingent.spec.ts` polls the field's validity; ESLint (`no-restricted-syntax` on `waitForTimeout` and `setTimeout` in `tests/`) fails a sleep added to a test (checked with a planted one). The one exception, `page-shots.spec.ts` (animations settle, no state says so), carries its reason in an `eslint-disable-next-line`. Verified: lint clean; skills, pay-range and contingent specs pass (9 and 18). **Part done (2026-11-30), the Rust side:** `clippy.toml` disallows `tokio::time::sleep` (WPM-D240); the six uses carry `#[expect(clippy::disallowed_methods, reason = ...)]`: the schedule's wait, the auth-off reminder, a bounded poll in `paseto.rs`, the injected latency and the poll in `chaos.rs`, and the named hold in `audit_chain.rs`. Verified: clippy on all targets clean (it warned on exactly those six before the attributes); 235 library tests pass. **Not done:** the ten runs under CPU throttling; the full integration suites were not run. **Re-read (2026-11-30):** the two `chaos.rs` sleeps are the injected fault and a bounded poll under a 15 s deadline, both allowed by WPM-D240 and already carrying their reasons; no pause is left to replace. What remains is only the ten throttled runs.
+- [ ] WPM-T677 (2026-11-29) **Entra guidance a DHCW reviewer would ask for, and the supplier-assurance row.** *(WPM-R269, WPM-D222)* Builds on WPM-T574. In
+      [entra-sign-in.md](operations/entra-sign-in.md) say that email is never a key (the person is `oid`), that a token's `tid` names the directory and not
+      an organization (membership comes from WPM's own organization data), that only the deployer's single-tenant issuer is accepted and never `common`
+      or `organizations`, and what to do about guest accounts. **Find first** which claim, if any, tells a guest from a member on an access token; do not
+      assume one. Update the "NADEX" row in [supplier-assurance.md](supplier-assurance.md) when the primary source is read. **Acceptance:** each statement
+      is covered by a test or marked "the provider's"; the guide says what was not tested.
+- [~] WPM-T678 (2026-11-29) **Ids a script counts, and guides that are a rulebook.** Extend `scripts/status.py` (or a sibling) to compute the next free
+      WPM-R, WPM-D and WPM-T from `spec/` and to fail `--check` when [`AGENTS/spec-driven-delivery.md`](../AGENTS/spec-driven-delivery.md) names different
+      ones; replace the hand-edited paragraph of taken ranges with a pointer to the topic files, since each topic file already lists its own. Add to
+      [docs-and-agent-files.md](../AGENTS/docs-and-agent-files.md) the test "could a competent agent arrive at this by reading the code and docs the task
+      already takes them through?" if the owner agrees (lessons, question 3). **Acceptance:** `status.py --check` fails on a deliberately stale line; the
+      guide's id paragraph is shorter than it was; no link breaks (`check-links.py`). **Found today:** the guide named WPM-T666 as next free; tasks run to
+      WPM-T672. **Part done (2026-11-30):** `scripts/status.py` computes the next free ids (highest id under `spec/`, plus one) and `--check` fails when the guide names others; verified by a deliberately stale line (exit 1, names the right ids) and the real line (exit 0); the guide's id paragraph went from nine lines to four; `check-links.py` 0 dead links. **Not done:** the "could a competent agent arrive at this" test in docs-and-agent-files.md (waits on the owner, lessons question 3); `ci.yml` already runs `status.py --check`, so the id check is in CI. What remains is the owner's answer on the rulebook test.
+- [ ] WPM-T679 (2026-11-30) **One full-stack test runs with sign-in on.** *(WPM-R299, WPM-R300, WPM-D240)* CI runs the UI's stubbed Playwright suite and the service's
+      tests; `playwright.live.config.ts` runs against a real service but with `REQUIRE_AUTH=0`, and no workflow runs it. So the path from the session cookie
+      through the token exchange to an enforced API call is never run end to end, and WPM-R299 and WPM-R300 are unit-tested only. Size first: what identity
+      source CI can start (a throwaway PASETO key set served locally, or the Keycloak container the service's suite already uses), then a job that builds
+      the UI, starts the service on a fresh database with enforcement on, signs in, and checks a read, a write, a refused cross-origin write and a request
+      signed by a key published after start (WPM-R300). **Acceptance:** a CI job fails if the exchange, the proxy or the enforcement breaks; it waits on
+      states, not times. The source repository did this in its CHO-061 (read through commit messages, not run). Proposed.
+- [ ] WPM-T680 (2026-11-30) **The page knows whose session it is, and an ended session is not a failure.** *(WPM-R301, WPM-D241)* Pure core first: the pid check
+      (match, mismatch, absent) with the proxy refusing `409`; the layout tells the page the pid; a write sends it; on focus the tab compares and drops held
+      input on a change; a `401` after a good exchange says the session has ended. Owner to decide the "stay signed in" part (the provider's refresh).
+      **Acceptance:** WPM-R301's. Proposed.
+

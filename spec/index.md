@@ -176,6 +176,7 @@ announcement read receipts are counts, never names (WPM-D35).
   authorization-attributes,
   security
 - **Local-first CI/CD (proposed):** [local-ci-cd.md](local-ci-cd.md).
+- **Browser session and signing-key hardening (proposed):** [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) (WPM-R299–R301), from [lessons/20261129/index.md](lessons/20261129/index.md).
 - **Leadership continuity, cover and reorganization (proposed):** [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md) (WPM-R288–R298), from [lessons/20261124/index.md](lessons/20261124/index.md).
 - **Lessons from a Rust rewrite (proposed):** [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md).
 - **Learning, upskilling and economic viability:** [learning-economics.md](learning-economics.md).

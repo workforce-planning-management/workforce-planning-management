@@ -487,6 +487,10 @@ The repository holds templates and the supplier holds its pack (WPM-D214); a hea
 (WPM-D215); residency is declared, not detected (WPM-D216); encrypt what is never computed on (WPM-D217); the audit trail
 holds no IP address (WPM-D218); a backup is erased when it expires (WPM-D219); a database knows whose it is (WPM-D220). See [supplier-assurance.md](supplier-assurance.md).
 
+## WPM-D238–D241 — Browser session and signing-key hardening (proposed 2026-11-29)
+
+The same-origin proof is the control and the cookie's `SameSite` is the second layer (WPM-D238); an unknown `kid` is attacker-controlled, so a key refetch is bounded, shared and fails closed (WPM-D239); a test waits on a state and never on a time, with named exceptions (WPM-D240). See [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md). Each decision is the owner's.
+
 ## WPM-D231–D237 — Leadership continuity, cover and reorganization (proposed 2026-11-24)
 
 No score for trust, culture, morale or leadership, and no ranking of units (WPM-D231); WPM holds no concerns (WPM-D232);
