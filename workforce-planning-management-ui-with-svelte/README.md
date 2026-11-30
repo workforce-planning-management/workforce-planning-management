@@ -34,7 +34,7 @@ See `.env.example`.
 | --- | --- | --- |
 | `WORKFORCE_PLANNING_MANAGEMENT_API_URL` | `http://localhost:1241` | workforce-planning-management root URL (no `/api`); the proxy forwards `/api/proxy/x` to `<root>/api/x` |
 | `AUTH_API_URL` | `http://localhost:1241` | authentication-service base URL — magic-link login + session→PASETO exchange |
-| `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` | _(blank)_ | public address of this site for `/sitemap.xml` and `/robots.txt`; blank = the request origin (set it behind a proxy) |
+| `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` | _(blank)_ | public address of this site for `/sitemap.xml` and `/robots.txt`; blank = the request origin (set it behind a proxy). It is also the origin a state-changing proxy request must come from (WPM-R299). **Required when `APP_ENV=production`**: the build and the server refuse to start without it, so set it where the build runs too |
 
 Both default to the same port because every family service defaults
 to `:1241`; point them at distinct ports/hosts when running the
