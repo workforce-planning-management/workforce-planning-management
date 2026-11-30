@@ -29,10 +29,58 @@ export function forwardHeaders(
   return headers;
 }
 
-/** Whether a proxied path stays under `/api/`: no empty, `.` or `..` segment, and no backslash. */
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/** Whether a proxied path stays under `/api/`: no empty, `.` or `..` segment, no backslash, and no `?`, `#`, `%`, or control characters. */
 export function isSafeApiPath(path: string): boolean {
-  if (path.includes("\\")) return false;
+  if (/[\\?#%]/.test(path) || hasControlChar(path)) return false;
   return path
     .split("/")
     .every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/**
+ * Build the upstream API URL for a validated `path`, re-encoding each segment and
+ * verifying the resolved URL remains under `<base>/api/`. Returns `null` if unsafe.
+ */
+export function safeUpstreamUrl(
+  base: string,
+  path: string,
+  search: string,
+): string | null {
+  if (!isSafeApiPath(path)) return null;
+  try {
+    const root = new URL(base.trim().replace(/\/+$/, "") + "/api/");
+    const encoded = path
+      .split("/")
+      .map((s) => encodeURIComponent(s))
+      .join("/");
+    const resolved = new URL(encoded + search, root);
+    if (
+      resolved.origin !== root.origin ||
+      !resolved.pathname.startsWith(root.pathname)
+    ) {
+      return null;
+    }
+    return resolved.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Redact non-plain-word path segments (UUIDs, numbers, URNs) before logging (WPM-R122, WPM-R299). */
+export function redactProxyPath(pathname: string): string {
+  const plain = (segment: string) =>
+    segment.length <= 40 && /^[a-z][a-z-]*$/.test(segment);
+  const parts = pathname
+    .split("/")
+    .filter((s) => s.length > 0)
+    .map((s) => (plain(s) ? s : "{}"));
+  return `/${parts.join("/")}`;
 }

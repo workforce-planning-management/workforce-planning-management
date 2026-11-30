@@ -56,8 +56,23 @@ export function sessionIdFromResponse(response: Response): string | null {
 /** The session cookie used on plain http on this machine. */
 export const SESSION_COOKIE_LOCAL = "mxi_session";
 
-/** Whether `url` is plain http on this machine (never a deployed address). */
-export function isLocalHttp(url: URL): boolean {
+/** Whether `url` is plain http on this machine (never a deployed address or production/HTTPS deployment). */
+export function isLocalHttp(
+  url: URL,
+  options?: { appEnv?: string; publicUrl?: string },
+): boolean {
+  const appEnv = (options?.appEnv ?? globalThis.process?.env?.APP_ENV ?? "")
+    .trim()
+    .toLowerCase();
+  if (appEnv === "production") return false;
+  const publicUrl = (
+    options?.publicUrl ??
+    globalThis.process?.env?.WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL ??
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  if (publicUrl.startsWith("https://")) return false;
   return (
     url.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)

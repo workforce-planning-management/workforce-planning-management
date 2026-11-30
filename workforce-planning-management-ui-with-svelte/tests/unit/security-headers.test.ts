@@ -44,9 +44,30 @@ describe("securityHeaders", () => {
     ).toBe("same-origin");
   });
 
-  it("never caches the BFF proxy, and leaves pages alone", () => {
+  it("never caches the BFF proxy or auth routes, sandboxes /api/, and leaves ordinary pages alone", () => {
+    const api = securityHeaders(
+      new URL("http://localhost/api/proxy/workers"),
+      null,
+    );
+    expect(api["cache-control"]).toBe("no-store");
+    expect(api["content-security-policy"]).toContain("default-src 'none'");
+    expect(api["content-security-policy"]).toContain("sandbox");
+    for (const authPath of [
+      "/en-001/signin",
+      "/en-001/verify",
+      "/en-001/verify/sso",
+      "/signout",
+      "/en-001/workers/__data.json",
+    ]) {
+      expect(
+        securityHeaders(new URL(`http://localhost${authPath}`), null)[
+          "cache-control"
+        ],
+        authPath,
+      ).toBe("no-store");
+    }
     expect(
-      securityHeaders(new URL("http://localhost/api/proxy/workers"), null)[
+      securityHeaders(new URL("http://localhost/en-001/"), null, true)[
         "cache-control"
       ],
     ).toBe("no-store");

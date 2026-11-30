@@ -98,7 +98,15 @@ async function send<T>(
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   const text = await response.text();
-  const parsed: unknown = text ? JSON.parse(text) : null;
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      if (!response.ok) throw new ApiError(response.status, null);
+      throw new SyntaxError("API returned non-JSON response");
+    }
+  }
   if (!response.ok) throw new ApiError(response.status, parsed);
   assertExactMinorUnits(parsed);
   return { parsed: parsed as T, response };

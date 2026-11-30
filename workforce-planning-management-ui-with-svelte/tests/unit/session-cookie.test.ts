@@ -41,12 +41,22 @@ const cookies = (j: ReturnType<typeof jar>) => ({
 });
 
 describe("which addresses are local plain http", () => {
-  it("only http on this machine", () => {
+  it("only http on this machine, and never in production or behind an https public URL", () => {
     expect(isLocalHttp(new URL("http://localhost:4520/x"))).toBe(true);
     expect(isLocalHttp(new URL("http://127.0.0.1:4520/x"))).toBe(true);
     expect(isLocalHttp(new URL("https://localhost/x"))).toBe(false);
     expect(isLocalHttp(new URL("http://wpm.example.org/x"))).toBe(false);
     expect(isLocalHttp(new URL("http://localhost.example.org/x"))).toBe(false);
+    expect(
+      isLocalHttp(new URL("http://127.0.0.1:3000/x"), {
+        appEnv: "production",
+      }),
+    ).toBe(false);
+    expect(
+      isLocalHttp(new URL("http://127.0.0.1:3000/x"), {
+        publicUrl: "https://wpm.example.org",
+      }),
+    ).toBe(false);
   });
 });
 

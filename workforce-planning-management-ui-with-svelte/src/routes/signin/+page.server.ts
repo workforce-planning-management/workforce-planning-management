@@ -9,6 +9,7 @@ import { redirect } from "@sveltejs/kit";
 import { localePath, splitLocale } from "#lib/locales.js";
 import { pageTitle } from "#lib/title.js";
 import { requestMagicLink } from "#lib/server/auth.js";
+import { WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL } from "#lib/server/config.js";
 import {
   demoAvailable,
   isDemoEmail,
@@ -41,7 +42,11 @@ export const actions: Actions = {
         localePath(splitLocale(url.pathname).locale ?? "en-001", "/demo"),
       );
     }
-    const ok = await requestMagicLink(fetch, email, url.origin);
+    const ok = await requestMagicLink(
+      fetch,
+      email,
+      WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL || url.origin,
+    );
     return ok ? { sent: true, error: null } : { sent: false, error: "failed" };
   },
 };

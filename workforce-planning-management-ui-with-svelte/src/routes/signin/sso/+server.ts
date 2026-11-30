@@ -8,11 +8,16 @@
 
 import type { RequestHandler } from "./$types";
 import { ssoStartUrl } from "#lib/server/auth.js";
+import { WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL } from "#lib/server/config.js";
 
 // SvelteKit's `redirect()` refuses an external address (the authentication service is another origin),
 // so the 303 is returned as a plain response.
-export const GET: RequestHandler = ({ url }) =>
-  new Response(null, {
+export const GET: RequestHandler = ({ url }) => {
+  const origin = (
+    WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL || url.origin
+  ).replace(/\/+$/, "");
+  return new Response(null, {
     status: 303,
-    headers: { location: ssoStartUrl(`${url.origin}/verify/sso`) },
+    headers: { location: ssoStartUrl(`${origin}/verify/sso`) },
   });
+};

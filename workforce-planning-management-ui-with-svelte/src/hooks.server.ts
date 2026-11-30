@@ -1,4 +1,3 @@
-import { redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 
 // BFF entry point: read the httpOnly session cookie on every request
@@ -21,7 +20,14 @@ const LOCALE_COOKIE = "wpm-locale";
 
 /** Paths that are never locale-prefixed: the BFF proxy, build assets, the
  *  CMS, and the server-only endpoints the identity flow redirects through. */
-const UNPREFIXED = ["/api/", "/_app/", "/assets/", "/signin/sso", "/signout"];
+const UNPREFIXED = [
+  "/api/",
+  "/_app/",
+  "/assets/",
+  "/signin/sso",
+  "/signout",
+  "/verify",
+];
 
 function isUnprefixed(pathname: string): boolean {
   return (
@@ -46,7 +52,19 @@ export const handle: Handle = async ({ event, resolve }) => {
   const browserDecides = pathname === "/" && remembered === null;
   if (!locale && pageRequest && !isUnprefixed(pathname) && !browserDecides) {
     const preferred = remembered ?? negotiateLocale(acceptLanguage);
-    redirect(302, `${localePath(preferred, pathname)}${search}`);
+    // Collapse repeated leading slashes so `//evil.example` stays a same-origin path.
+    const safePath = pathname.replace(/^\/+/, "/");
+    return withSecurityHeaders(
+      new Response(null, {
+        status: 302,
+        headers: { location: `${localePath(preferred, safePath)}${search}` },
+      }),
+      securityHeaders(
+        event.url,
+        event.request.headers.get("x-forwarded-proto"),
+        Boolean(event.locals.sessionId),
+      ),
+    );
   }
   if (locale) {
     event.cookies.set(LOCALE_COOKIE, locale, {
@@ -74,7 +92,11 @@ export const handle: Handle = async ({ event, resolve }) => {
   });
   return withSecurityHeaders(
     response,
-    securityHeaders(event.url, event.request.headers.get("x-forwarded-proto")),
+    securityHeaders(
+      event.url,
+      event.request.headers.get("x-forwarded-proto"),
+      Boolean(event.locals.sessionId),
+    ),
   );
 };
 
