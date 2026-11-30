@@ -9,9 +9,6 @@
 
 <svelte:head>
   <title>{data.title} · {ui(data.locale).brand}</title>
-  {#each Object.entries(data.alternates) as [l, route] (l)}
-    <link rel="alternate" hreflang={l} href={href(route)} />
-  {/each}
 </svelte:head>
 
 <p class="up"><a href={href(`/${data.locale}/for/`)} data-testid="up">{data.listTitle}</a></p>

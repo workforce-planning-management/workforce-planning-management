@@ -117,14 +117,17 @@ mod tests {
 
     #[test]
     fn custom_classes_are_folded() {
-        let t = NicknameTable::empty().with_class(["Siân", "Shan"]);
+        let t = NicknameTable::empty().with_class(&["Siân", "Shan"][..]);
+        let copy = t.clone();
+        assert_eq!(t, copy);
+        assert!(format!("{copy:?}").contains("sian"));
         assert!(t.related("sian", "shan"));
     }
 
     #[test]
     fn one_name_is_not_a_class() {
         assert_eq!(
-            NicknameTable::empty().with_class(["Solo"]),
+            NicknameTable::empty().with_class(&["Solo"][..]),
             NicknameTable::empty()
         );
     }

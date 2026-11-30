@@ -15,6 +15,7 @@
     REPO_URL,
     ROOT_HOME_LOCALE,
     SITE_LOCALE,
+    SITE_URL,
     hasHome,
     isBriefLocale,
     localeLanding,
@@ -156,7 +157,20 @@
   const SITE_DIRECTORY = `${String.fromCodePoint(0x2066)}workforce-planning-management.github.io/${String.fromCodePoint(0x2069)}`;
 
   const themesUrl = $derived(`${href("/")}assets/themes/`.replace(/\/{2,}assets/, "/assets"));
+  const canonicalPath = $derived(page.url.pathname === "/" ? `/${ROOT_HOME_LOCALE}/` : page.url.pathname);
 </script>
+
+<svelte:head>
+  <link rel="canonical" href={`${SITE_URL}${canonicalPath}`} />
+  {#each Object.entries(alternates) as [l, route] (l)}
+    {#if route}
+      <link rel="alternate" hreflang={l} href={`${SITE_URL}${route}`} />
+    {/if}
+  {/each}
+  {#if alternates[ROOT_HOME_LOCALE]}
+    <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${alternates[ROOT_HOME_LOCALE]}`} />
+  {/if}
+</svelte:head>
 
 <a class="skip" href="#main" lang={s.locale}>{s.skip}</a>
 <header class="site-header" lang={s.locale} {dir}>

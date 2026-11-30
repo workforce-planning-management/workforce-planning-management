@@ -32,7 +32,9 @@ const CATALOGUES: Record<string, Ui> = { ar, bn, cy, da, de, en, es, fr, hi, id,
 /** The catalogue for a page's locale: its own where it has one (`zh-tw`), else by language, so `cy-gb` reads `cy-001`, and English where there is none yet. */
 export function ui(locale: string | null | undefined): Ui {
   const key = locale?.toLowerCase() ?? "en";
-  return CATALOGUES[key] ?? CATALOGUES[key.split("-")[0] ?? "en"] ?? en;
+  const dash = key.indexOf("-");
+  const lang = dash < 0 ? key : key.slice(0, dash);
+  return CATALOGUES[key] ?? CATALOGUES[lang] ?? en;
 }
 
 /** Every catalogue, for the parity test. */

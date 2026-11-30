@@ -243,6 +243,11 @@ export function localeLanding(locale: BriefLocale): string {
   return hasHome(locale) ? `/${locale}/` : `/${locale}/for/`;
 }
 
+/** The tutorial page of `locale`, or its landing page where it has none yet. */
+export function startRoute(locale: BriefLocale): string {
+  return hasHome(locale) ? `/${locale}/start/` : localeLanding(locale);
+}
+
 /** The search page in each locale, for the language picker. */
 export function searchAlternates(): Partial<Record<BriefLocale, string>> {
   return Object.fromEntries(BRIEF_LOCALES.map((l) => [l, `/${l}/search/`]));
@@ -257,7 +262,8 @@ const RTL_LANGUAGES = ["ar", "ur"];
 
 /** Whether `locale` is written right to left (`ar-001`, `ur-001`). */
 export function isRtl(locale: string): boolean {
-  return RTL_LANGUAGES.includes(locale.split(/[-_]/)[0]?.toLowerCase() ?? "");
+  const primary = locale.replace(/[-_].*/, "").toLowerCase();
+  return RTL_LANGUAGES.includes(primary);
 }
 
 /** The locale named by a site pathname's first segment, if it is one. */

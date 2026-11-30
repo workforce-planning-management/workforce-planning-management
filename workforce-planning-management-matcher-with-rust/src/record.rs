@@ -166,6 +166,21 @@ mod tests {
                 .with_date_of_birth(2023, 2, 31)
                 .is_none()
         );
+        assert!(
+            WorkerRecord::new()
+                .with_date_of_birth(100_000, 1, 1)
+                .is_none()
+        );
+        assert!(
+            WorkerRecord::new()
+                .with_date_of_birth(1990, 200, 1)
+                .is_none()
+        );
+        assert!(
+            WorkerRecord::new()
+                .with_date_of_birth(1990, 1, 200)
+                .is_none()
+        );
     }
 
     #[test]

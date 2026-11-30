@@ -22,8 +22,8 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 | Route | Document |
 | --- | --- |
 | `/` | the landing page, [`locales/en-001/index.md`](../locales/en-001/index.md) |
-| `/<locale>/` | a locale's landing page, `locales/<locale>/index.md` (11 locales) |
-| `/<locale>/start/` | the guided tutorial, `locales/<locale>/start/index.md` (11 locales) |
+| `/<locale>/` | a locale's landing page, `locales/<locale>/index.md` (53 locales) |
+| `/<locale>/start/` | the guided tutorial, `locales/<locale>/start/index.md` |
 | `/compare/`, `/compare/<slug>/` | [`docs/compare/`](../docs/compare/index.md) (11 products, English) |
 | `/docs/` | [`index.md`](../index.md) |
 | `/readme/` | [`README.md`](../README.md) |
@@ -31,8 +31,8 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 | `/family-bridges/` | [`docs/tutorials/family-bridges.md`](../docs/tutorials/family-bridges.md) |
 | `/spec/` | [`spec/index.md`](../spec/index.md) |
 | `/worldwide/` | [`spec/worldwide.md`](../spec/worldwide.md) |
-| `/<locale>/privacy/` | the privacy notice, `locales/<locale>/privacy/index.md` (21 locales), linked from every page's footer and from the application's |
-| `/<locale>/for/` | a locale's list of role briefs (21 locales) |
+| `/<locale>/privacy/` | the privacy notice, `locales/<locale>/privacy/index.md` (53 locales), linked from every page's footer and from the application's |
+| `/<locale>/for/` | a locale's list of role briefs (53 locales) |
 | `/<locale>/for/<role>/` | a role brief (11 roles in each locale; the directory name is translated) |
 | `/search/`, `/<locale>/search/` | search, in the browser, over the static `/search-index.json` |
 | `/sitemap.xml`, `/<locale>/sitemap.xml` | the whole site, and one locale |

@@ -5,7 +5,7 @@
 
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
-/// Letters that do not decompose under NFKD but have a plain-letter spelling.
+/// Letters that do not decompose under NFD but have a plain-letter spelling.
 fn fold_special(c: char) -> Option<&'static str> {
     Some(match c {
         'ß' => "ss",
@@ -16,32 +16,92 @@ fn fold_special(c: char) -> Option<&'static str> {
         'ł' => "l",
         'þ' => "th",
         'ı' => "i",
+        'ς' => "σ",
         _ => return None,
     })
 }
 
-/// Lowercase, strip diacritics, turn punctuation into single spaces.
+/// Scripts whose combining marks are diacritics often omitted in typing (Latin, Greek, Cyrillic).
+fn folds_its_marks(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        0x0041..=0x024f
+            | 0x1e00..=0x1eff
+            | 0x2c60..=0x2c7f
+            | 0xa720..=0xa7ff
+            | 0xab30..=0xab6f
+            | 0x0370..=0x03ff
+            | 0x1f00..=0x1fff
+            | 0x0400..=0x052f
+            | 0x1c80..=0x1c8f
+            | 0x2de0..=0x2dff
+            | 0xa640..=0xa69f
+    )
+}
+
+/// Optional vowel/joining marks dropped across scripts (Arabic short vowels, Hebrew points, ZWJ/ZWNJ).
+fn is_optional_mark(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        0x064b..=0x065f
+            | 0x0670
+            | 0x0640
+            | 0x0591..=0x05bd
+            | 0x05bf
+            | 0x05c1..=0x05c2
+            | 0x05c4..=0x05c5
+            | 0x05c7
+            | 0x200c..=0x200d
+    )
+}
+
+fn push_folded(c: char, out: &mut String) {
+    for lower in c.to_lowercase() {
+        if let Some(plain) = fold_special(lower) {
+            out.push_str(plain);
+        } else {
+            out.push(lower);
+        }
+    }
+}
+
+/// Lowercase, strip Latin/Greek/Cyrillic diacritics (preserving non-Latin combining marks such as
+/// Devanagari vowel signs), turn punctuation into single spaces.
 ///
 /// `"Siân O'Brien-Smith"` becomes `"sian o brien smith"`. Returns `None` when
 /// nothing alphanumeric is left, so an empty or punctuation-only name is
 /// unknown rather than a name that matches every other empty name.
+#[must_use]
 pub fn fold(text: &str) -> Option<String> {
     let mut out = String::with_capacity(text.len());
     let mut gap = true;
-    for c in text
-        .nfkd()
-        .filter(|c| !is_combining_mark(*c))
-        .flat_map(char::to_lowercase)
-    {
-        if let Some(plain) = fold_special(c) {
-            out.push_str(plain);
+    let mut base_folds = false;
+    for c in text.nfkc() {
+        if is_optional_mark(c) {
+            continue;
+        }
+        if is_combining_mark(c) {
+            if !base_folds && !gap {
+                out.push(c);
+            }
+            continue;
+        }
+        if c.is_alphanumeric() {
+            base_folds = folds_its_marks(c);
+            if base_folds {
+                for d in c.nfd().filter(|d| !is_combining_mark(*d)) {
+                    push_folded(d, &mut out);
+                }
+            } else {
+                push_folded(c, &mut out);
+            }
             gap = false;
-        } else if c.is_alphanumeric() {
-            out.push(c);
-            gap = false;
-        } else if !gap {
-            out.push(' ');
-            gap = true;
+        } else {
+            base_folds = false;
+            if !gap {
+                out.push(' ');
+                gap = true;
+            }
         }
     }
     let out = out.trim_end().to_string();
@@ -71,20 +131,31 @@ pub fn email(text: &str, fold_gmail: bool) -> Option<String> {
 
 /// Phone number in `+<digits>` form, or `None`.
 ///
-/// `+44 20 7946 0958` and `0044 20 7946 0958` are international. A number with
-/// a leading `0` is national and needs `default_country_code` (digits, no `+`);
-/// without one it is unknown, because guessing a country would match strangers.
-/// Anything outside 8 to 15 digits is not a phone number.
+/// `+44 20 7946 0958`, `+44 (0) 20 7946 0958` and `0044 20 7946 0958` are international. A number
+/// with a leading `0` (or a 10-digit NANP number when `default_country_code` is `"1"`) is national
+/// and needs `default_country_code` (digits, no `+`); without one it is unknown, because guessing a
+/// country would match strangers. Anything outside 8 to 15 digits is not a phone number.
 pub fn phone(text: &str, default_country_code: Option<&str>) -> Option<String> {
     let trimmed = text.trim();
-    let digits: String = trimmed.chars().filter(char::is_ascii_digit).collect();
+    // International forms often write the national trunk prefix in parentheses, e.g. "+44 (0) 20…".
+    let without_trunk = if trimmed.starts_with('+') || trimmed.starts_with("00") {
+        trimmed.replacen("(0)", "", 1)
+    } else {
+        trimmed.to_string()
+    };
+    let digits: String = without_trunk.chars().filter(char::is_ascii_digit).collect();
     let international = if trimmed.starts_with('+') {
         digits
     } else if let Some(rest) = digits.strip_prefix("00") {
         rest.to_string()
-    } else {
-        let rest = digits.strip_prefix('0')?;
+    } else if let Some(rest) = digits.strip_prefix('0') {
         format!("{}{rest}", default_country_code?)
+    } else if default_country_code == Some("1") && digits.len() == 10 && !digits.starts_with('1') {
+        format!("1{digits}")
+    } else if default_country_code == Some("1") && digits.len() == 11 && digits.starts_with('1') {
+        digits
+    } else {
+        return None;
     };
     (8..=15)
         .contains(&international.len())
@@ -233,6 +304,7 @@ mod tests {
         assert_eq!(fold("Guðrún").as_deref(), Some("gudrun"));
         assert_eq!(fold("Þór").as_deref(), Some("thor"));
         assert_eq!(fold("Işık").as_deref(), Some("isik"));
+        assert_eq!(fold("Νίκος").as_deref(), Some("νικοσ"));
     }
 
     // Mutation-checked (WPM-T526): the codes for l (4) and for m and n (5).
@@ -241,5 +313,33 @@ mod tests {
         assert_eq!(soundex("miller").as_deref(), Some("M460"));
         assert_eq!(soundex("lennon").as_deref(), Some("L550"));
         assert_eq!(soundex("amy").as_deref(), Some("A500"));
+    }
+
+    #[test]
+    fn fold_preserves_non_latin_combining_marks() {
+        assert_ne!(fold("राम"), fold("रम"));
+        // Arabic short vowel marks are optional and stripped; Devanagari combining marks stay.
+        assert_eq!(fold("مُحَمَّد"), fold("محمد"));
+        assert_eq!(fold("क\u{094d}ष"), Some("क\u{094d}ष".to_string()));
+        // A combining mark on a Latin base that does not compose under NFKC is stripped, as is a leading mark.
+        assert_eq!(fold("k\u{0301}"), Some("k".to_string()));
+        assert_eq!(fold("\u{0301}a"), Some("a".to_string()));
+    }
+
+    #[test]
+    fn phone_handles_international_trunk_prefix_and_nanp() {
+        assert_eq!(
+            phone("+44 (0) 20 7946 0958", None).as_deref(),
+            Some("+442079460958")
+        );
+        assert_eq!(
+            phone("(415) 555-0199", Some("1")).as_deref(),
+            Some("+14155550199")
+        );
+        assert_eq!(
+            phone("1-415-555-0199", Some("1")).as_deref(),
+            Some("+14155550199")
+        );
+        assert_eq!(phone("(415) 555-0199", None), None);
     }
 }

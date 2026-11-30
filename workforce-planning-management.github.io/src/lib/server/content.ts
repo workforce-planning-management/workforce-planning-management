@@ -13,6 +13,7 @@ import {
   isBriefLocale,
   localeLanding,
   routeOfRepoPath,
+  startRoute,
   type BriefLocale,
   type ReadinessItem,
   type Segment,
@@ -76,11 +77,10 @@ export function findBrief(locale: BriefLocale, slug: string): Brief | undefined 
  * id is not): locale → route. For a locale's list, `slug` is null.
  */
 export function alternates(locale: BriefLocale, slug: string | null): Partial<Record<BriefLocale, string>> {
-  const out: Partial<Record<BriefLocale, string>> = {};
   if (slug === null) {
-    for (const l of LISTS) if (isBriefLocale(l.locale)) out[l.locale] = briefRoute(l.locale, null);
-    return out;
+    return Object.fromEntries(BRIEF_LOCALES.map((l) => [l, briefRoute(l, null)]));
   }
+  const out: Partial<Record<BriefLocale, string>> = {};
   const peer = findBrief(locale, slug)?.peer;
   for (const l of BRIEF_LOCALES) {
     const match = peer ? BRIEFS.find((b) => b.locale === l && b.peer === peer) : undefined;
@@ -97,7 +97,7 @@ export function homeAlternates(): Partial<Record<BriefLocale, string>> {
 
 /** The tutorial in every locale: its own, or the locale's landing page where it has none yet. */
 export function startAlternates(): Partial<Record<BriefLocale, string>> {
-  return Object.fromEntries(BRIEF_LOCALES.map((l) => [l, hasHome(l) ? `/${l}/start/` : localeLanding(l)]));
+  return Object.fromEntries(BRIEF_LOCALES.map((l) => [l, startRoute(l)]));
 }
 
 function escapeHtml(s: string): string {
@@ -132,7 +132,12 @@ export function joinRepoPath(from: string, href: string): string | null {
  * `route` turns a site route ("/install/") into an href that honours the base path.
  */
 export function rewriteHref(from: string, href: string, route: (r: string) => string): string {
-  if (href.startsWith("#") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith("//")) return href;
+  if (href.startsWith("#") || href.startsWith("//")) return href;
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(href);
+  if (scheme) {
+    const lower = scheme[1]!.toLowerCase();
+    return lower === "http" || lower === "https" || lower === "mailto" ? href : "#";
+  }
   const [rawPath = "", frag] = href.split("#", 2);
   let decoded = rawPath;
   try {
@@ -165,9 +170,10 @@ const DATES = new RegExp(
 export function localiseDates(text: string, locale: string): string {
   let out = "";
   let at = 0;
-  for (const m of text.matchAll(DATES)) {
+  const re = new RegExp(DATES.source, "g");
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const [whole, start = "", , end] = m;
-    const i = m.index ?? 0;
+    const i = m.index;
     if (!isCivilDate(start) || (end !== undefined && !isCivilDate(end))) continue;
     out += escapeHtml(text.slice(at, i));
     if (end !== undefined && start <= end) {
@@ -215,7 +221,13 @@ export function render(
   const md = new Marked({
     gfm: true,
     walkTokens(token) {
-      if (token.type === "link") (token as Tokens.Link).href = rewriteHref(path, (token as Tokens.Link).href, route);
+      if (token.type === "link" || token.type === "image") {
+        (token as Tokens.Link | Tokens.Image).href = rewriteHref(
+          path,
+          (token as Tokens.Link | Tokens.Image).href,
+          route,
+        );
+      }
     },
     renderer: {
       html(token) {
@@ -248,10 +260,10 @@ export function render(
         const items: ReadinessItem[] = [];
         for (const item of token.items) {
           const first = item.tokens[0];
-          const inline = first && "tokens" in first ? (first.tokens ?? []) : [];
-          const mark = inline[0];
+          const inline = first && "tokens" in first ? first.tokens : undefined;
+          const mark = inline?.[0];
           const m = mark?.type === "strong" ? ESTIMATE.exec((mark as Tokens.Strong).text) : null;
-          if (!m) return false;
+          if (!m || !inline) return false;
           const estimate = Number(m[1]);
           if (estimate > 100) throw new Error(`${path}: an estimate of ${estimate}% is above 100%`);
           inline.shift();
@@ -276,7 +288,7 @@ export function render(
       },
       code(token) {
         // tabindex: a block that scrolls sideways must be reachable from the keyboard (axe scrollable-region-focusable).
-        const lang = token.lang ? ` class="language-${escapeHtml(token.lang.split(/\s/)[0] ?? "")}"` : "";
+        const lang = token.lang ? ` class="language-${escapeHtml(token.lang.replace(/\s.*/, ""))}"` : "";
         return `<pre tabindex="0"><code${lang}>${escapeHtml(token.text)}</code></pre>\n`;
       },
       table(token) {
@@ -303,7 +315,7 @@ export function renderSegments(path: string, route: (r: string) => string, local
   const segments: Segment[] = [];
   const parts = html.split(SEGMENT);
   parts.forEach((part, i) => {
-    if (i % 2 === 1) segments.push({ kind: "readiness", items: lists[Number(part)] ?? [] });
+    if (i % 2 === 1) segments.push({ kind: "readiness", items: lists[Number(part)]! });
     else if (part.trim()) segments.push({ kind: "html", html: part });
   });
   if (lists.length === 0) throw new Error(`${path}: no readiness list (every item of one begins **NN%** **Name.**)`);
@@ -320,7 +332,7 @@ export function privacyAlternates(): Partial<Record<BriefLocale, string>> {
   return Object.fromEntries(BRIEF_LOCALES.map((l) => [l, `/${l}/privacy/`]));
 }
 
-const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" } as const;
 
 /** The index /search/ reads: every page's title and plain text, as a reader sees them, documents first. */
 export function searchDocs(): SearchDoc[] {
@@ -328,7 +340,7 @@ export function searchDocs(): SearchDoc[] {
     const { title, html } = render(path, (r) => r, shown);
     const text = html
       .replace(/<[^>]+>/g, " ")
-      .replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e] ?? e)
+      .replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e as keyof typeof ENTITIES])
       .replace(/\s+/g, " ")
       .trim();
     return { route, title, locale, text };

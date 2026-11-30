@@ -14,6 +14,7 @@ import {
   pickerLocales,
   routeOfRepoPath,
   searchAlternates,
+  startRoute,
 } from "../../src/lib/site.js";
 
 const never = () => false;
@@ -51,6 +52,9 @@ describe("isBriefLocale, isRtl, hasHome, localeLanding", () => {
   it("lands on the home when there is one, else on the briefs", () => {
     expect(hasHome("it-001")).toBe(true);
     expect(localeLanding("it-001")).toBe("/it-001/");
+    expect(localeLanding("xx" as (typeof BRIEF_LOCALES)[number])).toBe("/xx/for/");
+    expect(startRoute("it-001")).toBe("/it-001/start/");
+    expect(startRoute("xx" as (typeof BRIEF_LOCALES)[number])).toBe("/xx/for/");
     if (homeless) expect(localeLanding(homeless)).toBe(`/${homeless}/for/`);
   });
 });

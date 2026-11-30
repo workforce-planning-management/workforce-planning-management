@@ -135,6 +135,13 @@ impl MatchConfig {
                 return Err(MatchError::BadWeight { field, value });
             }
         }
+        let total: f64 = all.iter().map(|(_, v)| v).sum();
+        if !total.is_finite() {
+            return Err(MatchError::BadWeight {
+                field: "total",
+                value: total,
+            });
+        }
         if all.iter().all(|(_, v)| *v == 0.0) {
             return Err(MatchError::NoWeights);
         }
@@ -297,9 +304,14 @@ impl MatchingEngine {
             .collect();
         let fields_compared = compared.len();
 
+        let stable_fact_disagrees = breakdown.date_of_birth == Some(0.0) || numbers == Some(false);
         if numbers == Some(true) && self.config.worker_number_is_deterministic {
             return MatchResult {
-                decision: Decision::Match,
+                decision: if stable_fact_disagrees {
+                    Decision::Review
+                } else {
+                    Decision::Match
+                },
                 basis: Basis::WorkerNumber,
                 score: Some(1.0),
                 breakdown,
@@ -324,7 +336,6 @@ impl MatchingEngine {
         } else {
             Decision::NoMatch
         };
-        let stable_fact_disagrees = breakdown.date_of_birth == Some(0.0) || numbers == Some(false);
         if decision == Decision::Match && stable_fact_disagrees {
             decision = Decision::Review;
         }
@@ -449,17 +460,42 @@ impl MatchingEngine {
                 .collect()
         };
         let (x, y) = (key(a), key(b));
-        if x.intersection(&y).next().is_some() {
-            return Some(true);
-        }
         let orgs = |s: &BTreeSet<(String, String)>| -> BTreeSet<String> {
             s.iter().map(|(o, _)| o.clone()).collect()
         };
-        if orgs(&x).intersection(&orgs(&y)).next().is_some() {
-            return Some(false);
+        let shared_orgs: Vec<String> = orgs(&x).intersection(&orgs(&y)).cloned().collect();
+        if shared_orgs.is_empty() {
+            return None;
         }
-        None
+        for org in &shared_orgs {
+            let x_nums: BTreeSet<&str> = x
+                .iter()
+                .filter(|(o, _)| o == org)
+                .map(|(_, n)| n.as_str())
+                .collect();
+            let y_nums: BTreeSet<&str> = y
+                .iter()
+                .filter(|(o, _)| o == org)
+                .map(|(_, n)| n.as_str())
+                .collect();
+            if x_nums.intersection(&y_nums).next().is_none() {
+                return Some(false);
+            }
+        }
+        Some(true)
     }
+}
+
+/// Common surname prefixes/particles that carry no identifying surname root on their own.
+const SURNAME_PARTICLES: &[&str] = &[
+    "al", "ben", "bin", "da", "de", "del", "della", "den", "der", "di", "du", "el", "ibn", "la",
+    "le", "van", "von",
+];
+
+fn has_substantive_surname_token(tokens: &BTreeSet<&str>) -> bool {
+    tokens
+        .iter()
+        .any(|token| !SURNAME_PARTICLES.contains(token))
 }
 
 fn family_name(a: &WorkerRecord, b: &WorkerRecord) -> Option<f64> {
@@ -470,11 +506,42 @@ fn family_name(a: &WorkerRecord, b: &WorkerRecord) -> Option<f64> {
     }
     let (tx, ty): (BTreeSet<&str>, BTreeSet<&str>) =
         (x.split(' ').collect(), y.split(' ').collect());
-    // "van der Berg" against "Berg", or "Smith-Jones" against "Jones"
-    if tx.is_subset(&ty) || ty.is_subset(&tx) {
+    // "van der Berg" against "Berg", or "Smith-Jones" against "Jones" —
+    // never a particle-only subset such as "van" or "van der" against "van der Berg".
+    if (tx.is_subset(&ty) && has_substantive_surname_token(&tx))
+        || (ty.is_subset(&tx) && has_substantive_surname_token(&ty))
+    {
         return Some(0.9);
     }
     Some(combined_similarity(&x, &y))
+}
+
+/// Whether two fixed-width decimal components differ by a single-digit typo,
+/// an adjacent-digit transposition, or an off-by-one carry.
+fn is_single_date_typo(a: i32, b: i32, width: usize) -> bool {
+    if a.abs_diff(b) == 1 {
+        return true;
+    }
+    let sa = format!("{a:0width$}");
+    let sb = format!("{b:0width$}");
+    if sa.len() != sb.len() {
+        return false;
+    }
+    let diffs: Vec<usize> = sa
+        .bytes()
+        .zip(sb.bytes())
+        .enumerate()
+        .filter_map(|(i, (x, y))| (x != y).then_some(i))
+        .collect();
+    match diffs.as_slice() {
+        [_] => true,
+        [i, j] if *j == *i + 1 => {
+            let ba = sa.as_bytes();
+            let bb = sb.as_bytes();
+            ba[*i] == bb[*j] && ba[*j] == bb[*i]
+        }
+        _ => false,
+    }
 }
 
 /// 1 for the same day; 0.6 for day and month swapped; 0.5 for a single typo
@@ -491,16 +558,19 @@ fn date_of_birth(a: Date, b: Date) -> f64 {
     {
         return 0.6;
     }
-    let shared = [
-        a.year() == b.year(),
-        a.month() == b.month(),
-        a.day() == b.day(),
-    ];
-    if shared.iter().filter(|s| **s).count() == 2 {
-        0.5
-    } else {
-        0.0
-    }
+    let same_year = a.year() == b.year();
+    let same_month = a.month() == b.month();
+    let same_day = a.day() == b.day();
+    let single_typo = (same_month
+        && same_day
+        && is_single_date_typo(i32::from(a.year()), i32::from(b.year()), 4))
+        || (same_year
+            && same_day
+            && is_single_date_typo(i32::from(a.month()), i32::from(b.month()), 2))
+        || (same_year
+            && same_month
+            && is_single_date_typo(i32::from(a.day()), i32::from(b.day()), 2));
+    if single_typo { 0.5 } else { 0.0 }
 }
 
 #[cfg(test)]
@@ -927,5 +997,213 @@ mod tests {
     fn the_engine_reports_the_configuration_it_was_given() {
         let engine = MatchingEngine::new(MatchConfig::strict()).expect("a valid configuration");
         assert_eq!(engine.config(), &MatchConfig::strict());
+    }
+
+    #[test]
+    fn weight_sum_overflow_is_refused() {
+        let mut cfg = MatchConfig::default();
+        cfg.weights.given_name = f64::MAX;
+        cfg.weights.family_name = f64::MAX;
+        assert!(matches!(
+            cfg.validate().unwrap_err(),
+            MatchError::BadWeight { field: "total", .. }
+        ));
+    }
+
+    #[test]
+    fn deterministic_worker_number_does_not_bypass_birth_date_disagreement() {
+        let a = alice().with_worker_number("org:a", "1042");
+        let b = dob(
+            WorkerRecord::new()
+                .with_given_name("Alice")
+                .with_family_name("Williams"),
+            1950,
+            1,
+            1,
+        )
+        .with_worker_number("org:a", "1042");
+        let r = MatchingEngine::default().match_workers(&a, &b);
+        assert_eq!(r.basis, Basis::WorkerNumber);
+        assert_eq!(r.decision, Decision::Review);
+    }
+
+    #[test]
+    fn conflicting_number_in_a_second_shared_org_caps_at_review() {
+        let a = alice()
+            .with_worker_number("org:a", "1042")
+            .with_worker_number("org:b", "10");
+        let b = alice()
+            .with_worker_number("org:a", "1042")
+            .with_worker_number("org:b", "20");
+        let r = MatchingEngine::default().match_workers(&a, &b);
+        assert_eq!(r.breakdown.worker_number, Some(false));
+        assert_eq!(r.decision, Decision::Review);
+    }
+
+    #[test]
+    fn wildly_different_birth_years_score_zero_not_half() {
+        let a = Date::new(1950, 1, 1).unwrap();
+        let b = Date::new(2005, 1, 1).unwrap();
+        assert_eq!(date_of_birth(a, b), 0.0);
+        // Single-digit typo or adjacent transposition in year still scores 0.5.
+        assert_eq!(
+            date_of_birth(
+                Date::new(1980, 1, 1).unwrap(),
+                Date::new(1989, 1, 1).unwrap()
+            ),
+            0.5
+        );
+        assert_eq!(
+            date_of_birth(
+                Date::new(1987, 1, 1).unwrap(),
+                Date::new(1978, 1, 1).unwrap()
+            ),
+            0.5
+        );
+    }
+
+    #[test]
+    fn particle_only_surname_subset_does_not_score_as_full_subset_match() {
+        let van_der_berg = WorkerRecord::new().with_family_name("van der Berg");
+        let van_only = WorkerRecord::new().with_family_name("van");
+        let van_der = WorkerRecord::new().with_family_name("van der");
+        let berg = WorkerRecord::new().with_family_name("Berg");
+        let jones = WorkerRecord::new().with_family_name("Jones");
+        let smith_jones = WorkerRecord::new().with_family_name("Smith-Jones");
+
+        assert!(family_name(&van_only, &van_der_berg).unwrap() < 0.9);
+        assert!(family_name(&van_der, &van_der_berg).unwrap() < 0.9);
+        assert_eq!(family_name(&berg, &van_der_berg), Some(0.9));
+        assert_eq!(family_name(&jones, &smith_jones), Some(0.9));
+    }
+
+    #[test]
+    fn covers_review_band_disagreements_ranking_ties_and_month_typos() {
+        // Weighted score landing cleanly in the review band (no stable fact disagreement).
+        let engine = MatchingEngine::default();
+        let a = dob(
+            WorkerRecord::new()
+                .with_given_name("Alice")
+                .with_family_name("Williams")
+                .with_email("alice@example.org"),
+            1984,
+            5,
+            12,
+        );
+        let b = dob(
+            WorkerRecord::new()
+                .with_given_name("Alice")
+                .with_family_name("Williams")
+                .with_email("bob@other.net"),
+            1984,
+            5,
+            12,
+        );
+        let r = engine.match_workers(&a, &b);
+        assert_eq!(r.breakdown.email, Some(0.0));
+        assert_eq!(r.decision, Decision::Review);
+
+        // Phone disagreement scores 0.0.
+        let p_a = a.clone().with_phone("+447700900111");
+        let p_b = b.clone().with_phone("+447700900222");
+        assert_eq!(engine.match_workers(&p_a, &p_b).breakdown.phone, Some(0.0));
+
+        // Two unscored candidates preserve input order in rank_one_to_many.
+        let ranked = engine.rank_one_to_many(
+            &WorkerRecord::new(),
+            &[WorkerRecord::new(), WorkerRecord::new()],
+        );
+        assert_eq!(ranked[0].index, 0);
+        assert_eq!(ranked[1].index, 1);
+
+        // Single-digit month typo scores 0.5; non-adjacent two-digit year diff scores 0.0.
+        assert_eq!(
+            date_of_birth(
+                Date::new(1984, 5, 12).unwrap(),
+                Date::new(1984, 6, 12).unwrap()
+            ),
+            0.5
+        );
+        assert_eq!(
+            date_of_birth(
+                Date::new(1980, 5, 12).unwrap(),
+                Date::new(1961, 5, 12).unwrap()
+            ),
+            0.0
+        );
+        assert!(!is_single_date_typo(99, 1000, 2));
+    }
+
+    #[test]
+    fn covers_nicknames_override_punctuation_folding_and_invalid_new() {
+        let engine = MatchingEngine::default();
+        // with_nicknames is ignored when use_nicknames is false.
+        let cfg = MatchConfig {
+            use_nicknames: false,
+            ..Default::default()
+        };
+        let no_nick = MatchingEngine::new(cfg)
+            .unwrap()
+            .with_nicknames(NicknameTable::english());
+        let mike = dob(
+            WorkerRecord::new()
+                .with_given_name("Mike")
+                .with_family_name("Williams"),
+            1984,
+            5,
+            12,
+        );
+        let michael = dob(
+            WorkerRecord::new()
+                .with_given_name("Michael")
+                .with_family_name("Williams"),
+            1984,
+            5,
+            12,
+        );
+        assert!(
+            no_nick
+                .match_workers(&mike, &michael)
+                .breakdown
+                .given_name
+                .unwrap()
+                < 0.95
+        );
+
+        // Punctuation-only given_name, family_name, and worker_number fold to None on either side.
+        let punct = WorkerRecord::new()
+            .with_given_name("!!!")
+            .with_family_name("---")
+            .with_worker_number("org", "---");
+        let plain = WorkerRecord::new()
+            .with_given_name("Ada")
+            .with_family_name("Lovelace")
+            .with_worker_number("org", "E-1");
+        let r1 = engine.match_workers(&punct, &plain);
+        assert_eq!(r1.breakdown.given_name, None);
+        assert_eq!(r1.breakdown.family_name, None);
+        assert_eq!(r1.breakdown.worker_number, None);
+        let r2 = engine.match_workers(&plain, &punct);
+        assert_eq!(r2.breakdown.given_name, None);
+        assert_eq!(r2.breakdown.family_name, None);
+        assert_eq!(r2.breakdown.worker_number, None);
+
+        // `MatchingEngine::new` surfaces invalid config errors; `with_nicknames` applies when enabled.
+        assert!(
+            MatchingEngine::new(MatchConfig {
+                match_threshold: 2.0,
+                ..Default::default()
+            })
+            .is_err()
+        );
+        let custom = MatchingEngine::default().with_nicknames(NicknameTable::empty());
+        assert!(
+            custom
+                .match_workers(&mike, &michael)
+                .breakdown
+                .given_name
+                .unwrap()
+                < 0.95
+        );
     }
 }

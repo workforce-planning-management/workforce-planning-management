@@ -95,8 +95,13 @@ describe("joinRepoPath, rewriteHref", () => {
     expect(joinRepoPath("a/b/c.md", "/x/y.md")).toBe("x/y.md");
     expect(joinRepoPath("c.md", "../x")).toBeNull();
   });
-  it("keeps anchors and external links", () => {
-    for (const h of ["#top", "https://example.com/x", "mailto:a@b.c", "//cdn.example/x"]) expect(rewriteHref("README.md", h, route)).toBe(h);
+  it("keeps anchors and safe external links, and neutralizes unsafe URI schemes", () => {
+    for (const h of ["#top", "http://example.com/x", "https://example.com/x", "mailto:a@b.c", "//cdn.example/x"]) {
+      expect(rewriteHref("README.md", h, route)).toBe(h);
+    }
+    for (const bad of ["javascript:alert(1)", "JAVASCRIPT:void(0)", "data:text/html,<script>alert(1)</script>"]) {
+      expect(rewriteHref("README.md", bad, route)).toBe("#");
+    }
   });
   it("sends a document the site shows to its page, with the fragment", () => {
     expect(rewriteHref("README.md", "INSTALL.md#step", route)).toBe("/base/install/#step");
@@ -155,11 +160,15 @@ describe("render", () => {
     FILES["t/nohead.md"] = "just text";
     expect(render("t/nohead.md", same, "en").title).toBe("t/nohead.md");
   });
-  it("marks a row of links as actions, and rewrites links through route", () => {
-    FILES["zz-a.md"] = "[one](INSTALL.md) [two](README.md)\n\n[solo](INSTALL.md) text";
+  it("marks a row of links as actions, and rewrites links and images through route", () => {
+    FILES["zz-a.md"] =
+      "[one](INSTALL.md) [two](README.md)\n\n[solo](INSTALL.md) text ![bad](javascript:alert(1)) ![ok](https://example.test/a.png)";
     const { html } = render("zz-a.md", route, "en");
     expect(html).toContain('<p class="actions">');
     expect(html).toContain('href="/base/install/"');
+    expect(html).toContain('src="#"');
+    expect(html).toContain('src="https://example.test/a.png"');
+    expect(html).not.toContain("javascript:");
     expect(html.match(/class="actions"/g)?.length).toBe(1);
   });
   it("renders task boxes, code blocks and tables the way the site needs", () => {
@@ -179,6 +188,10 @@ describe("render", () => {
     const lists: never[][] = [];
     expect(render("t/l.md", same, "en", lists).html).toContain("<ul>");
     expect(lists.length).toBe(0);
+    FILES["t/l-empty.md"] = "-\n";
+    expect(render("t/l-empty.md", same, "en", lists).html).toContain("<ul>");
+    FILES["t/l-code.md"] = "- ```\n  code\n  ```\n";
+    expect(render("t/l-code.md", same, "en", lists).html).toContain("<ul>");
   });
 });
 
@@ -193,14 +206,23 @@ describe("renderSegments", () => {
       [75, "First item"],
       [0, "Second"],
     ]);
+    // A page containing only a readiness list (no surrounding prose) omits empty HTML segments,
+    // and an item whose bold name immediately follows the estimate handles the no-space token path.
+    FILES["t/p-only.md"] = "- **50%**__Adjacent.__\n";
+    const only = renderSegments("t/p-only.md", same, "en");
+    expect(only.segments.map((s) => s.kind)).toEqual(["readiness"]);
+    const onlyList = only.segments[0];
+    expect(onlyList?.kind === "readiness" && onlyList.items[0]?.title).toBe("Adjacent");
   });
   it("refuses an estimate above 100%, a missing name, and a page with no list", () => {
     FILES["t/q1.md"] = "- **101%** **Too high.**\n";
     FILES["t/q2.md"] = "- **50%** nameless\n";
     FILES["t/q3.md"] = "# nothing\n\ntext\n";
+    FILES["t/q4.md"] = "- **50%** extra **After text.**\n";
     expect(() => renderSegments("t/q1.md", same, "en")).toThrow(/above 100%/);
     expect(() => renderSegments("t/q2.md", same, "en")).toThrow(/no name in bold/);
     expect(() => renderSegments("t/q3.md", same, "en")).toThrow(/no readiness list/);
+    expect(() => renderSegments("t/q4.md", same, "en")).toThrow(/no name in bold/);
   });
   it("renders the real path-to-production pages", () => {
     const first = docs.productions[0]!;
