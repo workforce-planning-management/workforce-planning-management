@@ -122,7 +122,11 @@
           <td data-testid="escalation-{d.dimension}">
             {#if d.escalation}
               <span class="chip">{t("pages.planning.level")} {d.escalation.level_number}: {tv(d.escalation.level)}</span>
-              <span class="muted">{tf("pages.planning.days_open_calendar", { days: d.escalation.days_open ?? 0 })}</span>
+              <span class="muted"
+                >{d.escalation.days_open == null
+                  ? tv("unknown")
+                  : tf("pages.planning.days_open_calendar", { days: d.escalation.days_open })}</span
+              >
               {#if d.escalation.level_number < 3}
                 <button type="button" onclick={() => void run(() => raiseEscalationLevel(d.escalation!.pid))}>{t("pages.planning.raise_level")}</button>
               {/if}

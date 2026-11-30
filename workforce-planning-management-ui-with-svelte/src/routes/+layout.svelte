@@ -208,7 +208,7 @@
   });
 </script>
 
-<nav class="top">
+<nav class="top" aria-label={t("brand.name")}>
   <button
     bind:this={hamburgerButton}
     type="button"
@@ -367,7 +367,7 @@
   </nav>
 </Drawer>
 
-<main>
+<main id="main">
   {@render children()}
 </main>
 

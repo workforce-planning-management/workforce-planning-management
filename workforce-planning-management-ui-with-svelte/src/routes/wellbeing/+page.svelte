@@ -40,10 +40,18 @@
   let doses = $state("1");
 
   const loader = createLoader(async () => {
-    const [rules, uptake] = await Promise.all([listWellbeingEntitlements(), wellbeingUptake()]);
-    const surveys = await listPulseSurveys();
-    const pulse = await Promise.all(surveys.map((survey) => pulseResults(survey.pid)));
-    return { rules: rules as WellbeingEntitlement[], uptake: uptake as Uptake, pulse: pulse as PulseResult[] };
+    const [rules, uptake, surveys] = await Promise.all([
+      listWellbeingEntitlements(),
+      wellbeingUptake(),
+      listPulseSurveys(),
+    ]);
+    const settled = await Promise.allSettled(
+      surveys.map((survey) => pulseResults(survey.pid)),
+    );
+    const pulse = settled
+      .filter((r): r is PromiseFulfilledResult<PulseResult> => r.status === "fulfilled")
+      .map((r) => r.value);
+    return { rules: rules as WellbeingEntitlement[], uptake: uptake as Uptake, pulse };
   });
   const rules = $derived(loader.data?.rules ?? []);
   const uptake = $derived(loader.data?.uptake ?? null);

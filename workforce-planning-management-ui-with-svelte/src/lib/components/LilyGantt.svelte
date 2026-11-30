@@ -7,6 +7,7 @@
 <script lang="ts">
   import GanttChart from "@lilydesignsystem/svelte-gantt-chart";
   import type { GanttTask, GanttTimeUnit } from "@lilydesignsystem/svelte-gantt-chart";
+  import { formatDate, formatMonth } from "#lib/locale-format.js";
 
   let {
     label,
@@ -34,7 +35,8 @@
     {today}
     {timeUnit}
     labels={{
-      columnLabel: (start) => start.slice(0, timeUnit === "month" ? 7 : 10),
+      columnLabel: (start) =>
+        timeUnit === "month" ? formatMonth(start) : formatDate(start, "short"),
       collapseButton: (task, collapsed) =>
         collapsed ? `Expand ${task.label}` : `Collapse ${task.label}`,
       dependencySummary: (predecessors) => `Depends on: ${predecessors.join(", ")}`,

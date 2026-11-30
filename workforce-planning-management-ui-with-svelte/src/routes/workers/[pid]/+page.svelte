@@ -56,7 +56,7 @@
     type WellbeingPrompt,
   } from "#lib/api/wpm.js";
   import { latestOnly, messageOf, settleEach, type Settled } from "#lib/loader.svelte.js";
-  import { i18n, t, tf, tv } from "#lib/i18n.svelte.js";
+  import { i18n, l, t, tf, tv } from "#lib/i18n.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import ReviewGoals from "#lib/components/ReviewGoals.svelte";
   import type {
@@ -299,7 +299,7 @@
             if (window.confirm(t("emp.erase") + "?")) {
               void act(async () => {
                 await eraseWorker(pid);
-                window.location.assign("/workers");
+                window.location.assign(l("/workers"));
               });
             }
           }}

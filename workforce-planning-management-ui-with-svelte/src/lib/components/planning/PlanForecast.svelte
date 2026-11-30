@@ -94,7 +94,7 @@
               {@const demand = row.demand_by_basis.find((d) => d.basis === b)}
               {#if supply?.headcount || demand}
                 <span class="chip">
-                  {tv(b)}: {demand?.headcount ?? 0} {arrow()} {supply?.headcount ?? "—"}
+                  {tv(b)}: {demand?.headcount ?? "—"} {arrow()} {supply?.headcount ?? "—"}
                   {#if demand?.fte != null || supply?.fte != null}
                     ({demand?.fte ?? "—"} {arrow()} {supply?.fte ?? "—"} {t("contingent.fte")})
                   {/if}

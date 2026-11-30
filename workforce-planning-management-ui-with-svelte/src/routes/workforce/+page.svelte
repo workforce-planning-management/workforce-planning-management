@@ -22,18 +22,42 @@
   let actionError = $state<string | null>(null);
 
   const loader = createLoader(async () => {
-    const workers = await listWorkers();
+    // Load the workers, shift board, working-time signals and ergonomic issues in parallel.
+    const [workersResult, shiftsResult, signalsResult, ergResult] =
+      await Promise.allSettled([
+        listWorkers(),
+        listShifts(),
+        workingTime(),
+        ergonomicIssues(),
+      ]);
+    // The reads run in parallel, but one that failed is the page's error: nothing is drawn as empty for it
+    // (an unknown is never a zero).
+    const settled = [workersResult, shiftsResult, signalsResult, ergResult];
+    for (const result of settled) {
+      if (result.status === "rejected") throw result.reason;
+    }
+    if (
+      workersResult.status !== "fulfilled" ||
+      shiftsResult.status !== "fulfilled" ||
+      signalsResult.status !== "fulfilled" ||
+      ergResult.status !== "fulfilled"
+    ) {
+      throw new Error("a read did not finish");
+    }
+    const workers = workersResult.value;
     const byPid = new Map(workers.map((e) => [e.pid, e]));
-    const requestLists = await Promise.all(workers.map((e) => listLeaveRequests(e.pid)));
+    const requestLists = await Promise.all(
+      workers.map((e) => listLeaveRequests(e.pid)),
+    );
     const pending: (LeaveRequest & { worker?: Worker })[] = requestLists
       .flat()
       .filter((r) => r.status === "requested")
       .map((r) => ({ ...r, worker: byPid.get(r.worker_pid) }));
     return {
       pending,
-      shifts: (await listShifts()) as ShiftRow[],
-      signals: (await workingTime()) as WorkingTimeSignals,
-      ergIssues: await ergonomicIssues(),
+      shifts: shiftsResult.value as ShiftRow[],
+      signals: signalsResult.value as WorkingTimeSignals,
+      ergIssues: ergResult.value,
     };
   });
   const pending = $derived(loader.data?.pending ?? null);
@@ -151,7 +175,9 @@
   {@const ceiling = flag.limits.max_average_weekly_minutes}
   {#if flag.over_average && flag.average_weekly && ceiling.state === "resolved" && typeof ceiling.value === "number"}
     <span class="chip">{tf("wf.overAverage", { limit: Math.round(ceiling.value / 60), from: ceiling.from[0]?.code ?? "" })}</span>
-    {tf("pages.workforce.h_wk", { value_minutes_per_week: Math.round((flag.average_weekly.value_minutes_per_week ?? 0) / 60) })}
+    {#if flag.average_weekly.value_minutes_per_week != null}
+      {tf("pages.workforce.h_wk", { value_minutes_per_week: Math.round(flag.average_weekly.value_minutes_per_week / 60) })}
+    {/if}
   {/if}
 {/snippet}
 

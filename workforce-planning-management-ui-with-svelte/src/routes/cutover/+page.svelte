@@ -46,7 +46,15 @@
     void (async () => {
       try {
         const list = await listCutovers(chosen);
-        const loaded = await Promise.all(list.map((c) => cutoverReadiness(c.pid)));
+        const settled = await Promise.allSettled(
+          list.map((c) => cutoverReadiness(c.pid)),
+        );
+        const loaded = settled
+          .filter(
+            (r): r is PromiseFulfilledResult<CutoverReadiness> =>
+              r.status === "fulfilled",
+          )
+          .map((r) => r.value);
         if (!current) return;
         cutovers = list;
         readiness = Object.fromEntries(loaded.map((r) => [r.cutover.pid, r]));

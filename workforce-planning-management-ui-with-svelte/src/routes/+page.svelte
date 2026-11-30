@@ -116,11 +116,11 @@
         <span>{t("dash.activeWorkers")}</span>
       </a>
       <a class="tile" href={l("/requisitions")} data-testid="tile-open">
-        <strong>{formatNumber(open?.length ?? 0)}</strong>
+        <strong>{formatNumber(open?.length ?? null)}</strong>
         <span>{t("dash.openRequisitions")}</span>
       </a>
       <a class="tile" href={l("/development")} data-testid="tile-gaps">
-        <strong>{formatNumber(gapCount ?? 0)}</strong>
+        <strong>{formatNumber(gapCount)}</strong>
         <span>{t("dash.successionGaps")}</span>
       </a>
       <a class="tile" href={l("/resilience")} data-testid="tile-single-points">

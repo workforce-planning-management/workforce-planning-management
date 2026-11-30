@@ -157,7 +157,15 @@
   const readPlans = guardedLoad(
     async () => {
       const found = await listWorkforcePlans();
-      const full = await Promise.all(found.map((p) => getWorkforcePlan(p.pid)));
+      const settled = await Promise.allSettled(
+        found.map((p) => getWorkforcePlan(p.pid)),
+      );
+      const full = settled
+        .filter(
+          (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof getWorkforcePlan>>> =>
+            r.status === "fulfilled",
+        )
+        .map((r) => r.value);
       return { found, full };
     },
     ({ found, full }) => {

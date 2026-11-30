@@ -7,7 +7,7 @@
   page defines, so it follows light / dark.
 -->
 <script lang="ts">
-  import { formatDate, formatNumber } from "#lib/locale-format.js";
+  import { formatDate, formatInteger, formatNumber } from "#lib/locale-format.js";
   import { paddedRange, type TrendPoint } from "#lib/ceo.js";
   import { i18n } from "#lib/i18n.svelte.js";
 
@@ -24,7 +24,11 @@
   const y = (v: number) =>
     PAD.t + ((range[1] - v) / (range[1] - range[0])) * (H - PAD.t - PAD.b);
   const path = $derived(points.map((p, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(p.value)}`).join(" "));
-  const ticks = $derived([range[0], (range[0] + range[1]) / 2, range[1]].map((v) => Math.round(v)));
+  const ticks = $derived([
+    ...new Set(
+      [range[0], (range[0] + range[1]) / 2, range[1]].map((v) => Math.round(v)),
+    ),
+  ]);
   const month = (iso: string) =>
     new Intl.DateTimeFormat(i18n.locale, { month: "short", timeZone: "UTC" }).format(
       new Date(`${iso}T00:00:00Z`),
@@ -53,7 +57,7 @@
   >
     {#each ticks as tick (tick)}
       <line class="grid" x1={PAD.l} x2={W - PAD.r} y1={y(tick)} y2={y(tick)} />
-      <text class="tick" x={PAD.l - 6} y={y(tick) + 3} text-anchor="end">{tick}</text>
+      <text class="tick" x={PAD.l - 6} y={y(tick) + 3} text-anchor="end">{formatNumber(tick)}</text>
     {/each}
     {#each points as p, i (p.date)}
       {#if i % 2 === 0 || i === points.length - 1}
@@ -64,7 +68,7 @@
     {#if points.at(-1)}
       {@const last = points.at(-1)!}
       <circle class="end" cx={x(points.length - 1)} cy={y(last.value)} r="4.5" />
-      <text class="value" x={x(points.length - 1) + 9} y={y(last.value) + 4}>{last.value}</text>
+      <text class="value" x={x(points.length - 1) + 9} y={y(last.value) + 4}>{formatNumber(last.value)}</text>
     {/if}
     {#if hover !== null && points[hover]}
       {@const p = points[hover]!}
@@ -72,8 +76,8 @@
       <circle class="end" cx={x(hover)} cy={y(p.value)} r="4.5" />
       <g transform={`translate(${Math.min(x(hover) + 8, W - 92)},${PAD.t})`}>
         <rect class="tipbox" width="84" height="30" rx="4" />
-        <text class="tiptext" x="8" y="13">{month(p.date)} {p.date.slice(8)}</text>
-        <text class="tiptext strong" x="8" y="25">{p.value}</text>
+        <text class="tiptext" x="8" y="13">{month(p.date)} {formatInteger(Number(p.date.slice(8)))}</text>
+        <text class="tiptext strong" x="8" y="25">{formatNumber(p.value)}</text>
       </g>
     {/if}
   </svg>

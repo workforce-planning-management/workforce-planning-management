@@ -13,7 +13,7 @@
     CalendarViewMode,
   } from "@lilydesignsystem/svelte-calendar";
   import { i18n, t, tf } from "#lib/i18n.svelte.js";
-  import { formatDateRange } from "#lib/locale-format.js";
+  import { formatDateRange, formatInteger } from "#lib/locale-format.js";
   import { browserLanguages, calendarLocale, todayIso, weekInfo } from "#lib/reader-calendar.js";
 
   let {
@@ -105,7 +105,7 @@
     {labels}
   >
     {#snippet day({ date, visibleEvents, hiddenCount, ranges: dayRanges })}
-      {#if view !== "agenda"}<span class="cx-calendar-date">{Number(date.slice(8))}</span>{/if}
+      {#if view !== "agenda"}<span class="cx-calendar-date">{formatInteger(Number(date.slice(8)))}</span>{/if}
       {#each dayRanges as range (range.label ?? range.kind)}
         {#if range.label}
           <span class="cx-calendar-range">{range.label}</span>

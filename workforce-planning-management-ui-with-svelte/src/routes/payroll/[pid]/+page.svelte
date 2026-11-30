@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatDateRange } from "#lib/locale-format.js";
+  import { formatDateRange, formatInteger } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
@@ -139,13 +139,15 @@
       header: t("pay.gross"),
       sortable: true,
       align: "end",
-      format: (v, r) => money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
+      format: (v, r) =>
+        v == null ? "—" : money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
     },
     {
       id: "statutory_overtime_minor",
       header: t("pay.statutoryOvertime"),
       align: "end",
-      format: (v, r) => money(Number(v ?? 0), (r as unknown as Payslip).currency, i18n.locale),
+      format: (v, r) =>
+        v == null ? "—" : money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
     },
     { id: "deductions", header: t("pay.deductions"), cell: deductionsCell },
     { id: "employer_costs", header: t("pay.employerCost"), cell: employerCostCell },
@@ -154,7 +156,8 @@
       header: t("pay.net"),
       sortable: true,
       align: "end",
-      format: (v, r) => money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
+      format: (v, r) =>
+        v == null ? "—" : money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
     },
   ]);
 </script>
@@ -177,7 +180,9 @@
     <span class="chip"
       >{line.name}: {line.unresolved
         ? t("pay.employerUnresolved")
-        : money(line.amount_minor ?? 0, slip.currency, i18n.locale)}</span
+        : line.amount_minor == null
+          ? "—"
+          : money(line.amount_minor, slip.currency, i18n.locale)}</span
     >
   {/each}
 {/snippet}
@@ -239,7 +244,7 @@
         <p>
           {#each Object.entries(wage.counts) as [outcome, count] (outcome)}
             <span class="chip" data-testid={`min-wage-count-${outcome}`}
-              >{t(`minWage.${outcome}` as "minWage.ok")}: {count}</span
+              >{t(`minWage.${outcome}` as "minWage.ok")}: {formatInteger(count)}</span
             >
           {/each}
         </p>
