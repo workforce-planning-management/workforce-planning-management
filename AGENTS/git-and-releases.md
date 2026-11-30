@@ -14,6 +14,8 @@
   per §7 — never without a maintainer-decided *what* behind it. A contribution
   with AI-generated content says so in the pull-request description.
 
+- **A newly found, exploitable gap** is reported to the maintainer privately first; never in a commit, PR, changelog, threat model or lessons file until fixed ([SECURITY.md](../SECURITY.md) §6).
+
 ## What has actually happened in sessions so far
 
 Sessions have worked **on `main`**, one commit per task, at the maintainer's
