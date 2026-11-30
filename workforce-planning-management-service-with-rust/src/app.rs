@@ -27,15 +27,15 @@ use crate::{auth, controllers, rules, tasks};
 /// is required (`401`) and its `attrs` must satisfy the ABAC policy
 /// for the derived action (`403`)). On by default — see `auth.rs` and
 /// `spec/auth.md`.
-async fn require_auth_mw(req: Request, next: Next) -> Response {
+async fn require_auth_mw(mut req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
     let method = req.method().clone();
     // The MCP endpoint (WPM-R149): the caller must be signed in, and each tool call is then decided by the API's own policy,
     // under the same token, so the endpoint adds no access (WPM-D101).
     if auth::require_auth() && method == axum::http::Method::POST && path == "/mcp" {
-        let verifier = auth::verifier().current();
-        return match auth::bearer_claims(req.headers(), &verifier) {
+        return match auth::bearer_claims_refetching(req.headers()).await {
             Ok(claims) if controllers::mcp::token_is_for_this_resource(&claims.aud) => {
+                req.extensions_mut().insert(auth::CachedClaims(claims));
                 next.run(req).await
             }
             Ok(_) => (
@@ -46,38 +46,39 @@ async fn require_auth_mw(req: Request, next: Next) -> Response {
             Err((status, msg)) => (status, msg).into_response(),
         };
     }
-    let policy = auth::policy().current();
-    let verifier = auth::verifier().current();
+    if !auth::require_auth() || auth::is_public_path(&path) {
+        return next.run(req).await;
+    }
+    // Verify once (with shared key-rollover refetch on unknown `kid`, WPM-R300) and cache the
+    // verified claims on the request so downstream middleware and extractors never re-verify.
+    let claims = match auth::bearer_claims_refetching(req.headers()).await {
+        Ok(claims) => claims,
+        Err((status, msg)) => return (status, msg).into_response(),
+    };
     // A self-service write (WPM-R130, WPM-D76) skips the policy's action check, which lets only HR
     // write; it still needs a valid token, and its handler resolves the person from that token.
-    if auth::require_auth() && rules::self_service::is_write(method.as_str(), &path) {
-        return match auth::bearer_claims(req.headers(), &verifier) {
-            Ok(_) => next.run(req).await,
-            Err((status, msg)) => (status, msg).into_response(),
-        };
+    if rules::self_service::is_write(method.as_str(), &path) {
+        req.extensions_mut().insert(auth::CachedClaims(claims));
+        return next.run(req).await;
     }
     // An attribute-scoped write (an occupational-health role recording a status): the policy cannot
     // name that role, so the token's own attribute lets it past the action check. The handler
     // checks the attribute again; a caller without it is judged by the ordinary policy.
-    if auth::require_auth()
-        && let Some(attribute) = rules::self_service::attribute_for_write(method.as_str(), &path)
-        && let Ok(claims) = auth::bearer_claims(req.headers(), &verifier)
+    if let Some(attribute) = rules::self_service::attribute_for_write(method.as_str(), &path)
         && claims
             .attrs
             .get(attribute)
             .is_some_and(|values| values.iter().any(|v| v == "true"))
     {
+        req.extensions_mut().insert(auth::CachedClaims(claims));
         return next.run(req).await;
     }
-    match auth::enforce(
-        auth::require_auth(),
-        &method,
-        &path,
-        req.headers(),
-        &verifier,
-        &policy,
-    ) {
-        Ok(()) => next.run(req).await,
+    let policy = auth::policy().current();
+    match auth::authorize_request(&claims, &method, &path, &policy) {
+        Ok(()) => {
+            req.extensions_mut().insert(auth::CachedClaims(claims));
+            next.run(req).await
+        }
         Err((status, msg)) => (status, msg).into_response(),
     }
 }
@@ -318,19 +319,36 @@ fn request_timeout_seconds(milliseconds: Option<&str>) -> Result<u64> {
         .map_err(|_| Error::string("WORKFORCE_PLANNING_MANAGEMENT_REQUEST_TIMEOUT_MS must be a whole number of milliseconds"))
 }
 
-/// The one browser origin that may call the API directly. Production requires it and never takes `*`, so a forgotten setting stops
-/// the service and does not open it to every origin.
+/// The browser origin(s) that may call the API directly. Production requires at least one and never
+/// takes `*`, so a forgotten setting stops the service and does not open it to every origin.
 fn cors_origins(origin: Option<&str>, required: bool) -> Result<Vec<String>> {
-    match origin.map(str::trim).filter(|o| !o.is_empty()) {
-        Some("*") => Err(Error::string(
+    let entries: Vec<String> = origin
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|o| !o.is_empty())
+        .map(str::to_string)
+        .collect();
+    if entries.iter().any(|o| o == "*") {
+        return Err(Error::string(
             "WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN is one origin, never `*`",
-        )),
-        Some(origin) => Ok(vec![origin.to_string()]),
-        None if required => Err(Error::string(
-            "environment variable `WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN` not found",
-        )),
-        None => Ok(Vec::new()),
+        ));
     }
+    if entries.is_empty() {
+        if required {
+            return Err(Error::string(
+                "environment variable `WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN` not found",
+            ));
+        }
+        return Ok(Vec::new());
+    }
+    Ok(entries)
+}
+
+/// Whether `environment` carries production boot guards: `production` and any custom staging/pre-prod
+/// environment (`is_production_like()`), excluding the deliberate local `demo` container profile.
+fn is_hardened_env(environment: &Environment) -> bool {
+    environment.is_production_like() && environment.to_string() != "demo"
 }
 
 /// The settings for `environment`. A process that serves reads every setting. One that does not (`db`, `task`) leaves out the settings only
@@ -347,17 +365,17 @@ fn config_from(
     } else {
         Config::for_task_from_lookup(environment, &defaults(), lookup)?
     };
-    if *environment == Environment::Production {
+    if is_hardened_env(environment) {
         config.http.timeout_seconds = request_timeout_seconds(
             crate::compat::env_var_from("WORKFORCE_PLANNING_MANAGEMENT_REQUEST_TIMEOUT_MS", get)
                 .as_deref(),
         )?;
         config.http.compression = true;
-        config.http.cors_origins = cors_origins(
+        let cors_raw =
             crate::compat::env_var_from("WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN", get)
-                .as_deref(),
-            serves,
-        )?;
+                .filter(|v| !v.trim().is_empty())
+                .or_else(|| get("CORS_ALLOWED_ORIGINS"));
+        config.http.cors_origins = cors_origins(cors_raw.as_deref(), serves)?;
     } else {
         // Only production lets a browser call the API directly: the UI calls it through its own server.
         config.http.cors_origins = Vec::new();
@@ -547,7 +565,7 @@ impl App {
         // Seed the active backend's verifier (boot-time key/JWKS fetch;
         // env fallback — the service always boots), then keep keys +
         // policy fresh.
-        let production = ctx.environment == Environment::Production;
+        let production = is_hardened_env(&ctx.environment);
         // The shared cache: Redis in production, non-personal lookups only (WPM-D78).
         let cache =
             crate::shared_cache::Cache::from_env().map_err(|cause| Error::string(&cause))?;
@@ -574,6 +592,8 @@ impl App {
             auth::key_source_configured(),
         )
         .map_err(|message| Error::string(&message))?;
+        auth::validate_policy_setting(production).map_err(|message| Error::string(&message))?;
+        auth::validate_keycloak_setting(production).map_err(|message| Error::string(&message))?;
         if auth::require_auth() {
             if !auth::key_source_configured() {
                 tracing::warn!(
@@ -584,7 +604,12 @@ impl App {
             warn_auth_off();
             tokio::spawn(async {
                 loop {
-                    tokio::time::sleep(std::time::Duration::from_secs(600)).await;
+                    #[expect(
+                        clippy::disallowed_methods,
+                        reason = "WPM-D240: a production reminder interval, not a test wait"
+                    )]
+                    let nap = tokio::time::sleep(std::time::Duration::from_secs(600));
+                    nap.await;
                     warn_auth_off();
                 }
             });
@@ -661,6 +686,7 @@ impl App {
         }
         auth::init().await;
         auth::spawn_key_refresh().map_err(|message| Error::string(&message))?;
+        auth::init_key_refetch().map_err(|message| Error::string(&message))?;
         auth::spawn_policy_watcher();
         // Later layers are outer: headers wrap everything (so a 401 or 429
         // carries them), the rate limit runs before the token is checked.
@@ -903,6 +929,31 @@ mod tests {
             (name == "DB_URL").then(|| "postgres://example/wpm?sslmode=require".to_string())
         };
         assert!(config_from(&Environment::Production, true, database_only).is_err());
+        assert!(
+            config_from(
+                &Environment::Other("staging".to_string()),
+                true,
+                database_only
+            )
+            .is_err()
+        );
+        let staging = config_from(&Environment::Other("staging".to_string()), true, |name| {
+            [
+                ("DB_URL", "postgres://example/wpm?sslmode=require"),
+                (
+                    "CORS_ALLOWED_ORIGINS",
+                    "https://staging.example, https://admin.example",
+                ),
+            ]
+            .into_iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| value.to_string())
+        })
+        .unwrap();
+        assert_eq!(
+            staging.http.cors_origins,
+            ["https://staging.example", "https://admin.example"]
+        );
         let task = config_from(&Environment::Production, false, database_only).unwrap();
         assert_eq!(task.http.cors_origins, Vec::<String>::new());
 

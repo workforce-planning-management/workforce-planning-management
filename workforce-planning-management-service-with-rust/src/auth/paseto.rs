@@ -80,6 +80,39 @@ pub async fn init() {
     }
 }
 
+/// Whether a `401` message says the token's `kid` is not held, so a refetch may find it (WPM-R300).
+#[must_use]
+pub fn is_unknown_key(message: &str) -> bool {
+    message.starts_with("no verification key for kid")
+}
+
+/// Fetch the key set once, now, and keep what is held if the fetch fails or comes back empty (WPM-R300). The gate decides
+/// whether this runs.
+pub async fn refetch_keys() {
+    let Some(url) = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_URL")
+        .map(|u| u.trim().to_string())
+        .filter(|u| !u.is_empty())
+    else {
+        return;
+    };
+    crate::shared_cache::install_tls_provider();
+    let issuer = env_or("WORKFORCE_PLANNING_MANAGEMENT_TOKEN_ISSUER", DEFAULT_ISSUER);
+    let audience = env_or(
+        "WORKFORCE_PLANNING_MANAGEMENT_TOKEN_AUDIENCE",
+        DEFAULT_AUDIENCE,
+    );
+    match Verifier::from_paseto_keys_url(&url, &issuer, &audience).await {
+        Ok(fetched) if fetched.key_count() > 0 => {
+            tracing::info!(
+                keys = fetched.key_count(),
+                "refetched PASETO key set for an unknown kid"
+            );
+            verifier().store(fetched);
+        }
+        _ => tracing::warn!("PASETO key-set refetch failed or was empty; keeping current keys"),
+    }
+}
+
 /// Default key-set refresh interval (seconds) when
 /// `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_REFRESH_SECS` is unset. One hour — key rotation is
 /// infrequent, so a slow poll suffices.
@@ -145,9 +178,12 @@ fn spawn_refresh(
         loop {
             ticker.tick().await;
             match Verifier::from_paseto_keys_url(&url, &issuer, &audience).await {
-                Ok(fetched) => {
+                Ok(fetched) if fetched.key_count() > 0 => {
                     tracing::info!(keys = fetched.key_count(), "refreshed PASETO key set");
                     verifier().store(fetched);
+                }
+                Ok(_) => {
+                    tracing::warn!("PASETO key-set refresh came back empty; keeping current keys");
                 }
                 Err(error) => {
                     tracing::warn!(%error, "PASETO key-set refresh failed; keeping current keys");
@@ -168,13 +204,20 @@ pub async fn fetch_or(url: &str, issuer: &str, audience: &str, fallback: Verifie
     // `authentication-verifier` fetches with reqwest, which has no rustls provider of its own (see `install_tls_provider`).
     crate::shared_cache::install_tls_provider();
     match Verifier::from_paseto_keys_url(url, issuer, audience).await {
-        Ok(fetched) => {
+        Ok(fetched) if fetched.key_count() > 0 => {
             tracing::info!(
                 url,
                 keys = fetched.key_count(),
                 "PASETO key set fetched over HTTP; fetched key set wins over the env key set"
             );
             fetched
+        }
+        Ok(_) => {
+            tracing::warn!(
+                url,
+                "PASETO key set fetch returned an empty key set; keeping the env-configured key set"
+            );
+            fallback
         }
         Err(error) => {
             tracing::warn!(
@@ -461,6 +504,22 @@ mod tests {
             bearer_claims(&bearer(&token), &verifier).unwrap_err().0,
             StatusCode::UNAUTHORIZED
         );
+    }
+
+    /// The refetch (WPM-R300) recognises an unknown `kid` by the verifier's own message, so the message is pinned here, and
+    /// no other refusal is mistaken for it.
+    #[test]
+    fn only_an_unknown_kid_is_a_reason_to_refetch() {
+        let (keys, kid) = test_keys_and_kid();
+        let verifier = Verifier::from_paseto_keys_value(&keys, ISSUER, AUDIENCE).unwrap();
+        let unknown = bearer_claims(&bearer(&sign("not-a-kid", 3_600)), &verifier).unwrap_err();
+        assert!(is_unknown_key(&unknown.1), "{}", unknown.1);
+        for refusal in [
+            bearer_claims(&HeaderMap::new(), &verifier).unwrap_err(),
+            bearer_claims(&bearer(&sign(&kid, -60)), &verifier).unwrap_err(), // expired, key held
+        ] {
+            assert!(!is_unknown_key(&refusal.1), "{}", refusal.1);
+        }
     }
 
     /// A no-key verifier (the boot fallback) rejects even a valid token.
@@ -924,7 +983,9 @@ mod tests {
         );
         tokio::time::timeout(std::time::Duration::from_secs(1), async {
             while verifier().current().key_count() == 0 {
-                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                #[expect(clippy::disallowed_methods, reason = "WPM-D240: a bounded poll of a state (the key count), under a 1 s timeout")]
+                let nap = tokio::time::sleep(std::time::Duration::from_millis(5));
+                nap.await;
             }
         })
         .await

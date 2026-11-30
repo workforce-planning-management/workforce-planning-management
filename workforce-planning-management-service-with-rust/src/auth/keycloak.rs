@@ -301,7 +301,7 @@ async fn fetch_jwks(url: &str) -> Option<JwkSet> {
     // reqwest has no rustls provider of its own: choose `ring` before building a client, whatever ran first (idempotent).
     crate::shared_cache::install_tls_provider();
     let Ok(client) = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(3))
+        .timeout(super::key_refetch::FETCH_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
         .build()
     else {
@@ -314,6 +314,14 @@ async fn fetch_jwks(url: &str) -> Option<JwkSet> {
             return None;
         }
     };
+    if !response.status().is_success() {
+        tracing::warn!(
+            url,
+            status = %response.status(),
+            "Keycloak JWKS fetch returned a non-success status"
+        );
+        return None;
+    }
     match response.json::<JwkSet>().await {
         Ok(jwks) => {
             tracing::info!(
@@ -346,6 +354,43 @@ pub async fn init() {
             jwks: std::sync::Arc::new(jwks),
             ..current
         });
+    }
+}
+
+/// The refusal for a token whose `kid` is not in the key set held. The refetch (WPM-R300) recognises it by this text.
+const UNKNOWN_KEY: &str = "unknown signing key";
+
+/// Whether a `401` message says the token's `kid` is not held, so a refetch may find it (WPM-R300).
+#[must_use]
+pub fn is_unknown_key(message: &str) -> bool {
+    message == UNKNOWN_KEY
+}
+
+/// Store a fetched key set over the live one, unless it is empty: an empty set must never replace a good one (WPM-R300).
+fn store_keys(jwks: JwkSet) -> bool {
+    if jwks.keys.is_empty() {
+        return false;
+    }
+    let current = verifier().current();
+    verifier().store(KeyMaterial {
+        jwks: std::sync::Arc::new(jwks),
+        ..current
+    });
+    true
+}
+
+/// Fetch the key set once, now, and keep what is held if the fetch fails (WPM-R300). The gate decides whether this runs.
+pub async fn refetch_keys() {
+    let Some(url) = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_URL")
+        .map(|u| u.trim().to_string())
+        .filter(|u| !u.is_empty())
+    else {
+        return;
+    };
+    if fetch_jwks(&url).await.is_some_and(store_keys) {
+        tracing::info!("refetched Keycloak JWKS for an unknown kid");
+    } else {
+        tracing::warn!("Keycloak JWKS refetch failed or was empty; keeping current keys");
     }
 }
 
@@ -386,12 +431,9 @@ pub fn spawn_key_refresh() -> Result<(), String> {
         ticker.tick().await; // the first tick is immediate — skip it
         loop {
             ticker.tick().await;
-            if let Some(jwks) = fetch_jwks(&url).await {
-                let current = verifier().current();
-                verifier().store(KeyMaterial {
-                    jwks: std::sync::Arc::new(jwks),
-                    ..current
-                });
+            if let Some(jwks) = fetch_jwks(&url).await
+                && store_keys(jwks)
+            {
                 tracing::info!("refreshed Keycloak JWKS");
             } else {
                 tracing::warn!("Keycloak JWKS refresh failed; keeping current keys");
@@ -441,7 +483,7 @@ pub fn bearer_claims(
     let jwk = key_material
         .jwks
         .find(kid)
-        .ok_or_else(|| unauthorized("unknown signing key"))?;
+        .ok_or_else(|| unauthorized(UNKNOWN_KEY))?;
     let decoding_key =
         DecodingKey::from_jwk(jwk).map_err(|_| unauthorized("unusable signing key"))?;
 
@@ -750,10 +792,29 @@ mod tests {
         // The JWKS is keyed under a different `kid` than the token uses.
         let material = key_material("other-key", &x, &y, ISSUER, AUDIENCE);
         let token = sign(&pkcs8, "test-key", &default_claims_json());
-        assert_eq!(
-            bearer_claims(&bearer(&token), &material).unwrap_err().0,
-            StatusCode::UNAUTHORIZED
-        );
+        let refusal = bearer_claims(&bearer(&token), &material).unwrap_err();
+        assert_eq!(refusal.0, StatusCode::UNAUTHORIZED);
+        // The refetch (WPM-R300) recognises this refusal by its text, so the text is pinned here.
+        assert!(is_unknown_key(&refusal.1));
+    }
+
+    #[test]
+    fn only_an_unknown_kid_is_a_reason_to_refetch() {
+        let (pkcs8, x, y) = generate_es256_test_key();
+        let material = key_material("test-key", &x, &y, ISSUER, AUDIENCE);
+        let mut claims = default_claims_json();
+        claims["iss"] = "someone-else".into();
+        let wrong_issuer =
+            bearer_claims(&bearer(&sign(&pkcs8, "test-key", &claims)), &material).unwrap_err();
+        assert!(!is_unknown_key(&wrong_issuer.1));
+        assert!(!is_unknown_key(
+            &bearer_claims(&HeaderMap::new(), &material).unwrap_err().1
+        ));
+    }
+
+    #[test]
+    fn an_empty_key_set_is_never_stored_over_a_good_one() {
+        assert!(!store_keys(empty_jwks()));
     }
 
     #[test]
@@ -992,5 +1053,68 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn reloadable_holder_and_remaining_bearer_and_policy_refusals() {
+        let (pkcs8, x, y) = generate_es256_test_key();
+        let initial = key_material("k1", &x, &y, ISSUER, AUDIENCE);
+        let holder = Reloadable::new(initial.clone());
+        assert_eq!(holder.current().issuer, ISSUER);
+        holder.store(key_material(
+            "k2",
+            &x,
+            &y,
+            "https://other.example",
+            AUDIENCE,
+        ));
+        assert_eq!(holder.current().issuer, "https://other.example");
+        let _ = verifier().current();
+
+        // Missing `kid` header -> 401.
+        super::super::jwt_ring::install();
+        let no_kid = jsonwebtoken::encode(
+            &jsonwebtoken::Header::new(Algorithm::ES256),
+            &default_claims_json(),
+            &jsonwebtoken::EncodingKey::from_ec_der(&pkcs8),
+        )
+        .unwrap();
+        let (status, msg) = bearer_claims(&bearer(&no_kid), &initial).unwrap_err();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(msg.contains("kid"), "{msg}");
+
+        // Disallowed algorithm (`HS256`) even when `kid` exists in JWKS -> 401.
+        let mut hs_header = jsonwebtoken::Header::new(Algorithm::HS256);
+        hs_header.kid = Some("k1".to_string());
+        let hs_tok = jsonwebtoken::encode(
+            &hs_header,
+            &default_claims_json(),
+            &jsonwebtoken::EncodingKey::from_secret(b"shared-secret").unwrap(),
+        )
+        .unwrap();
+        let (status, msg) = bearer_claims(&bearer(&hs_tok), &initial).unwrap_err();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(msg.contains("unsupported signing algorithm"), "{msg}");
+
+        // Non-string/non-array `aud` (e.g. number) -> 401 unexpected audience.
+        let mut bad_aud = default_claims_json();
+        bad_aud["aud"] = serde_json::json!(42);
+        let bad_aud_tok = sign(&pkcs8, "k1", &bad_aud);
+        let (status, msg) = bearer_claims(&bearer(&bad_aud_tok), &initial).unwrap_err();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(msg.contains("unexpected audience"), "{msg}");
+
+        // Valid non-admin token denied on destructive action by default ABAC policy -> 403 Forbidden.
+        let good_tok = sign(&pkcs8, "k1", &default_claims_json());
+        let (status, _) = enforce(
+            true,
+            &Method::POST,
+            "/api/retention/sweep",
+            &bearer(&good_tok),
+            &initial,
+            &Policy::default_policy(),
+        )
+        .unwrap_err();
+        assert_eq!(status, StatusCode::FORBIDDEN);
     }
 }

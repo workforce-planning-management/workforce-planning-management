@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — a key rollover no longer stops sign-in (WPM-R300, WPM-T674, part done)
+
+A token naming a `kid` the service does not hold now makes it fetch the provider's key set again, at most once per cooldown (`WORKFORCE_PLANNING_MANAGEMENT_KEY_REFETCH_COOLDOWN_SECS`, default 60, `0` off), shared by every request waiting, with a 5 s timeout. A failed or empty fetch keeps the keys held. Applies to the Keycloak/Entra key set and the PASETO key URL; the hourly refresh also refuses an empty set.
+
 ## [0.1.5] - 2026-11-29
 
 ### Changed — `mimalloc` is a musl-only dependency

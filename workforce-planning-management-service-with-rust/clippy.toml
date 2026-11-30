@@ -13,6 +13,7 @@ disallowed-methods = [
   { path = "std::time::Instant::duration_since", reason = "RCA-TIME-1: use checked_duration_since" },
   { path = "std::time::Instant::saturating_duration_since", reason = "RCA-INT-4: no saturation" },
   { path = "core::cmp::Ord::clamp", reason = "RCA-INT-6, RCA-IN-2: an out-of-range value is an error, not a bound" },
+  { path = "tokio::time::sleep", reason = "WPM-D240: tests wait on state, not a clock; production waits carry an #[allow] with the reason" },
   { path = "f64::clamp", reason = "RCA-INT-6, RCA-IN-2: an out-of-range value is an error, not a bound" },
 ]
 disallowed-types = [

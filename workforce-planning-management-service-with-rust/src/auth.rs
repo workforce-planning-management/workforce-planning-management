@@ -85,6 +85,8 @@ compile_error!(
     "enable exactly one of the \"paseto\" or \"keycloak\" Cargo features (see Cargo.toml's [features] table)"
 );
 
+mod key_refetch;
+
 #[cfg(feature = "paseto")]
 mod paseto;
 #[cfg(feature = "paseto")]
@@ -228,17 +230,49 @@ pub fn parse_require_auth(value: Option<&str>) -> bool {
     )
 }
 
-/// Whether any token key source is configured: PASETO keys (inline or by
-/// URL) or a Keycloak JWKS URL.
+/// Whether any token key source for the compiled backend is configured: PASETO keys
+/// (inline or by URL) under `paseto`, or a Keycloak/OIDC JWKS URL under `keycloak`.
 #[must_use]
 pub fn key_source_configured() -> bool {
-    [
+    #[cfg(feature = "paseto")]
+    const NAMES: &[&str] = &[
         "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
         "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_URL",
-        "WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_URL",
-    ]
-    .iter()
-    .any(|name| crate::compat::env_var(name).is_some_and(|value| !value.trim().is_empty()))
+    ];
+    #[cfg(feature = "keycloak")]
+    const NAMES: &[&str] = &["WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_URL"];
+    NAMES
+        .iter()
+        .any(|name| crate::compat::env_var(name).is_some_and(|value| !value.trim().is_empty()))
+}
+
+/// Under the `keycloak` build, production requires both `WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_ISSUER`
+/// and `WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_AUDIENCE` so tokens from another issuer or audience are never accepted.
+///
+/// # Errors
+///
+/// A refusal to start when either setting is absent or blank in production.
+pub fn validate_keycloak_setting(production: bool) -> Result<(), String> {
+    #[cfg(feature = "keycloak")]
+    {
+        if production {
+            let issuer = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_ISSUER")
+                .is_some_and(|v| !v.trim().is_empty());
+            let audience =
+                crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_AUDIENCE")
+                    .is_some_and(|v| !v.trim().is_empty());
+            if !issuer || !audience {
+                return Err(
+                    "WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_ISSUER and WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_AUDIENCE \
+                     must both be set in production under the keycloak feature"
+                        .to_string(),
+                );
+            }
+        }
+    }
+    #[cfg(not(feature = "keycloak"))]
+    let _ = production;
+    Ok(())
 }
 
 /// The boot-time posture check (WPM-D52), pure so it can be tested.
@@ -321,51 +355,76 @@ pub fn derive_action(method: &Method, path: &str) -> Action {
     }
 }
 
+/// Load the configured ABAC policy without silently falling back to the
+/// permissive default on read/parse error. Returns `Ok(None)` when neither
+/// `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY` nor
+/// `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE` is set.
+///
+/// # Errors
+///
+/// The configured policy file is unreadable or the policy JSON is invalid.
+pub fn try_policy_from_env() -> Result<Option<Policy>, String> {
+    let source = if let Some(inline) =
+        crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY")
+            .filter(|v| !v.trim().is_empty())
+    {
+        Some(inline)
+    } else if let Some(path) =
+        crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE")
+            .filter(|v| !v.trim().is_empty())
+    {
+        let contents = std::fs::read_to_string(path.trim())
+            .map_err(|error| format!("ABAC policy file {path:?} could not be read: {error}"))?;
+        Some(contents)
+    } else {
+        None
+    };
+    let Some(json) = source else {
+        return Ok(None);
+    };
+    parse_policy_strict(&json).map(Some)
+}
+
+/// Boot-time ABAC policy check: a configured policy that cannot be read or
+/// parsed stops start-up rather than silently degrading to the built-in
+/// default policy. Under the `keycloak` backend, production also requires an
+/// explicit policy because plain users carry `access=write`.
+///
+/// # Errors
+///
+/// An unreadable/invalid configured policy, or an absent policy in production
+/// under the `keycloak` backend.
+pub fn validate_policy_setting(production: bool) -> Result<(), String> {
+    let configured = try_policy_from_env()?;
+    if production && cfg!(feature = "keycloak") && configured.is_none() {
+        return Err(
+            "production under the keycloak/OIDC backend requires WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY or \
+             WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE so plain signed-in users do not inherit write access from the built-in default policy"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
 /// Load the ABAC policy: `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY` (inline JSON) wins, then
 /// `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE` (path to a JSON file), else the built-in
-/// default policy. A present-but-unparsable policy (bad JSON, unknown
-/// effect/action names, unreadable file) `tracing::warn!`s and falls
-/// back to the default — the service always boots, matching the
-/// key-fetch posture. Read once per process via [`policy`]; restart to
-/// change.
+/// default policy. Start-up validates configured policies via [`validate_policy_setting`].
 #[must_use]
 pub fn policy_from_env() -> Policy {
-    let source = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY")
-        .filter(|v| !v.trim().is_empty())
-        .or_else(|| {
-            let path = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE")
-                .filter(|v| !v.trim().is_empty())?;
-            match std::fs::read_to_string(path.trim()) {
-                Ok(contents) => Some(contents),
-                Err(error) => {
-                    tracing::warn!(%error, %path, "ABAC policy file unreadable; using the built-in default policy");
-                    None
-                }
-            }
-        });
-    match source {
-        Some(json) => parse_policy(&json).unwrap_or_else(Policy::default_policy),
-        None => Policy::default_policy(),
+    match try_policy_from_env() {
+        Ok(Some(policy)) => policy,
+        Ok(None) => Policy::default_policy(),
+        Err(why) => {
+            tracing::warn!(%why, "using the built-in default policy");
+            Policy::default_policy()
+        }
     }
 }
 
 /// Parse a mounted ABAC policy, first migrating any pre-rename
 /// `entity: "hcm"` condition to the current entity name
 /// ([`crate::compat::migrate_policy_entity`]).
-///
-/// The migration matters because a stale entity condition fails
-/// **silently**: the rule simply stops matching and the decision falls
-/// through to the default, so a policy that used to deny could start
-/// allowing with nothing in the logs. Rewriting it (with a deprecation
-/// warning) keeps a mounted policy meaning what its author wrote.
-///
-/// Returns `None` — warn-logged — when the JSON is not a valid policy,
-/// so the caller falls back to the built-in default and the service
-/// still boots.
-fn parse_policy(json: &str) -> Option<Policy> {
-    // Migrate on the parsed JSON when it is well-formed; a policy that
-    // does not even parse as JSON is handed to `Policy::from_json`
-    // unchanged so its own error message is the one reported.
+fn parse_policy_strict(json: &str) -> Result<Policy, String> {
     let migrated = match serde_json::from_str::<serde_json::Value>(json) {
         Ok(mut value) => {
             crate::compat::migrate_policy_entity(&mut value);
@@ -373,13 +432,7 @@ fn parse_policy(json: &str) -> Option<Policy> {
         }
         Err(_) => json.to_string(),
     };
-    match Policy::from_json(&migrated) {
-        Ok(policy) => Some(policy),
-        Err(error) => {
-            tracing::warn!(%error, "ABAC policy JSON invalid; using the built-in default policy");
-            None
-        }
-    }
+    Policy::from_json(&migrated).map_err(|error| format!("ABAC policy JSON invalid: {error}"))
 }
 
 /// The process-wide **hot-reloadable** ABAC policy, initialised from
@@ -393,16 +446,27 @@ pub fn policy() -> &'static ReloadablePolicy {
     POLICY.get_or_init(|| ReloadablePolicy::new(policy_from_env()))
 }
 
-/// Re-read the ABAC policy from the environment (`WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY` /
-/// `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE`, same rules and default-fallback as
-/// [`policy_from_env`]) and swap it into the live [`policy`] holder.
-/// Called by the policy-file watcher (`app.rs`) when the file changes;
-/// a malformed policy falls back to the built-in default (never leaves
-/// the service unprotected) and warn-logs. New requests see the new
-/// policy immediately; in-flight ones finish against their snapshot.
+/// Re-read the ABAC policy from the environment and swap it into the live
+/// [`policy`] holder. On any read or parse error the **existing live policy
+/// is kept** (fail-closed: a typo or transient rotation error never downgrades
+/// a stricter policy to the permissive built-in default).
 pub fn reload_policy() {
-    policy().store(policy_from_env());
-    tracing::info!("ABAC policy reloaded");
+    match try_policy_from_env() {
+        Ok(Some(next)) => {
+            policy().store(next);
+            tracing::info!("ABAC policy reloaded");
+        }
+        Ok(None) => {
+            policy().store(Policy::default_policy());
+            tracing::info!("ABAC policy reloaded (built-in default)");
+        }
+        Err(why) => {
+            tracing::error!(
+                %why,
+                "ABAC policy reload failed; keeping currently loaded policy"
+            );
+        }
+    }
 }
 
 /// How often the policy-file watcher polls for a change (seconds).
@@ -653,6 +717,108 @@ pub(crate) fn env_or(name: &str, default: &str) -> String {
     crate::compat::env_var(name).unwrap_or_else(|| default.to_string())
 }
 
+/// The one gate for the key refetch (WPM-R300). `None` when the setting turns it off.
+static REFETCH_GATE: OnceLock<Option<key_refetch::RefetchGate>> = OnceLock::new();
+
+/// Read `WORKFORCE_PLANNING_MANAGEMENT_KEY_REFETCH_COOLDOWN_SECS` (default 60; `0` turns the refetch off). Call once at boot.
+///
+/// # Errors
+///
+/// A value that is not a whole number of seconds.
+pub fn init_key_refetch() -> Result<(), String> {
+    let secs = crate::settings::refresh_secs(
+        "WORKFORCE_PLANNING_MANAGEMENT_KEY_REFETCH_COOLDOWN_SECS",
+        key_refetch::DEFAULT_COOLDOWN_SECS,
+    )?;
+    let gate =
+        (secs > 0).then(|| key_refetch::RefetchGate::new(std::time::Duration::from_secs(secs)));
+    drop(REFETCH_GATE.set(gate));
+    Ok(())
+}
+
+/// Milliseconds on a clock that only moves forward, from the first call.
+fn monotonic_ms() -> u64 {
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    u64::try_from(
+        START
+            .get_or_init(std::time::Instant::now)
+            .elapsed()
+            .as_millis(),
+    )
+    .unwrap_or(u64::MAX)
+}
+
+/// Whether a refusal says the token's `kid` is not held. If so, [`refetch_keys_once`] may find it.
+#[must_use]
+pub fn refusal_is_unknown_key(refusal: &(StatusCode, String)) -> bool {
+    refusal.0 == StatusCode::UNAUTHORIZED && is_unknown_key(&refusal.1)
+}
+
+/// Fetch the provider's key set again, at most once per cooldown and shared by every caller waiting, then return; the caller
+/// verifies again against the keys now held. A fetch that fails, is slow or comes back empty leaves the keys as they were
+/// (WPM-R300, WPM-D239).
+pub async fn refetch_keys_once() {
+    let Some(Some(gate)) = REFETCH_GATE.get() else {
+        return;
+    };
+    gate.run(monotonic_ms, refetch_keys_with_timeout).await;
+}
+
+/// One fetch, given up after the timeout.
+async fn refetch_keys_with_timeout() {
+    if tokio::time::timeout(key_refetch::FETCH_TIMEOUT, refetch_keys())
+        .await
+        .is_err()
+    {
+        tracing::warn!("key refetch timed out; keeping current keys");
+    }
+}
+
+/// [`bearer_claims`] against the live keys, and once more after a refetch when the token's `kid` was not held.
+///
+/// # Errors
+///
+/// `401` as [`bearer_claims`].
+pub async fn bearer_claims_refetching(
+    headers: &axum::http::HeaderMap,
+) -> Result<Claims, (StatusCode, String)> {
+    key_refetch::verify_after_refetch(
+        REFETCH_GATE.get().and_then(Option::as_ref),
+        monotonic_ms,
+        || bearer_claims(headers, &verifier().current()),
+        refusal_is_unknown_key,
+        refetch_keys_with_timeout,
+    )
+    .await
+}
+
+/// Verified [`Claims`] cached in request extensions by `require_auth_mw` so
+/// downstream middleware (`need_to_know_mw`, `idempotency_mw`) and handler
+/// extractors (`AuthUser`, `MaybeAuthUser`) reuse the already-verified claims
+/// instead of re-verifying the token signature on every layer.
+#[derive(Clone)]
+pub struct CachedClaims(pub Claims);
+
+/// Evaluate the blanket ABAC policy for an already-verified token.
+///
+/// # Errors
+///
+/// `403` when the ABAC policy denies the derived action (the message names
+/// the deciding rule).
+pub(crate) fn authorize_request(
+    claims: &Claims,
+    method: &Method,
+    path: &str,
+    policy: &Policy,
+) -> Result<(), (StatusCode, String)> {
+    let decision = policy.evaluate(claims, derive_action(method, path), ENTITY);
+    if decision.allowed {
+        Ok(())
+    } else {
+        Err((StatusCode::FORBIDDEN, decision.reason))
+    }
+}
+
 /// A request whose bearer token passed the active backend's signature /
 /// issuer / audience / expiry verification (PASETO or Keycloak JWT, per
 /// the `paseto`/`keycloak` feature). The wrapped [`Claims`] identify the
@@ -667,14 +833,12 @@ pub struct AuthUser(pub Claims);
 impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     type Rejection = (StatusCode, String);
 
-    #[expect(
-        clippy::unused_async_trait_impl,
-        reason = "async per the trait; no await needed"
-    )]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        if let Some(CachedClaims(claims)) = parts.extensions.get::<CachedClaims>() {
+            return Ok(Self(claims.clone()));
+        }
         // Snapshot the current (hot-reloadable) verifier for this request.
-        let verifier = verifier().current();
-        bearer_claims(&parts.headers, &verifier).map(AuthUser)
+        bearer_claims_refetching(&parts.headers).await.map(AuthUser)
     }
 }
 
@@ -705,13 +869,11 @@ impl MaybeAuthUser {
 impl<S: Send + Sync> FromRequestParts<S> for MaybeAuthUser {
     type Rejection = std::convert::Infallible;
 
-    #[expect(
-        clippy::unused_async_trait_impl,
-        reason = "async per the trait; no await needed"
-    )]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let verifier = verifier().current();
-        Ok(Self(bearer_claims(&parts.headers, &verifier).ok()))
+        if let Some(CachedClaims(claims)) = parts.extensions.get::<CachedClaims>() {
+            return Ok(Self(Some(claims.clone())));
+        }
+        Ok(Self(bearer_claims_refetching(&parts.headers).await.ok()))
     }
 }
 
@@ -1071,5 +1233,152 @@ mod tests {
         assert_eq!(slip.net_minor, 0);
         assert_eq!(slip.deductions, serde_json::json!([]));
         assert_eq!(slip.currency, "GBP");
+    }
+
+    #[tokio::test]
+    async fn cached_claims_are_reused_by_extractors_without_reverification() {
+        let mut claims = claims_with_attrs(&[("hr", &["true"])]);
+        claims.sub = "person-cached-1".to_string();
+        let mut req = axum::http::Request::builder()
+            .uri("/api/workers")
+            .body(())
+            .unwrap();
+        req.extensions_mut().insert(CachedClaims(claims));
+        let (mut parts, ()) = req.into_parts();
+
+        let auth_user = AuthUser::from_request_parts(&mut parts, &())
+            .await
+            .expect("AuthUser reuses CachedClaims");
+        assert_eq!(auth_user.0.sub, "person-cached-1");
+
+        let maybe_user = MaybeAuthUser::from_request_parts(&mut parts, &())
+            .await
+            .expect("infallible");
+        assert_eq!(maybe_user.actor(), Some("person-cached-1"));
+        assert_eq!(
+            maybe_user.claims().map(|c| c.sub.as_str()),
+            Some("person-cached-1")
+        );
+
+        // Without CachedClaims or a valid bearer header, AuthUser fails 401 and MaybeAuthUser yields None.
+        let (mut empty_parts, ()) = axum::http::Request::builder()
+            .uri("/api/workers")
+            .body(())
+            .unwrap()
+            .into_parts();
+        assert_eq!(
+            AuthUser::from_request_parts(&mut empty_parts, &())
+                .await
+                .err()
+                .map(|(s, _)| s),
+            Some(StatusCode::UNAUTHORIZED)
+        );
+        let anon = MaybeAuthUser::from_request_parts(&mut empty_parts, &())
+            .await
+            .expect("infallible");
+        assert!(anon.claims().is_none());
+        assert!(anon.actor().is_none());
+    }
+
+    #[tokio::test]
+    async fn policy_helpers_record_authorization_and_refetch_paths_work_without_env() {
+        assert!(require_auth());
+        assert_eq!(max_token_lifetime_setting(), Ok(()));
+        assert!(!key_source_configured());
+        assert_eq!(validate_keycloak_setting(false), Ok(()));
+        #[cfg(feature = "keycloak")]
+        assert!(validate_keycloak_setting(true).is_err());
+        #[cfg(feature = "paseto")]
+        assert_eq!(validate_keycloak_setting(true), Ok(()));
+
+        assert!(try_policy_from_env().unwrap().is_none());
+        assert_eq!(validate_policy_setting(false), Ok(()));
+        #[cfg(feature = "keycloak")]
+        assert!(validate_policy_setting(true).is_err());
+        #[cfg(feature = "paseto")]
+        assert_eq!(validate_policy_setting(true), Ok(()));
+
+        let _ = policy_from_env();
+        let _ = policy().current();
+        reload_policy();
+        spawn_policy_watcher();
+        assert!(file_mtime("/definitely/missing/policy.json").is_none());
+        assert!(file_mtime(env!("CARGO_MANIFEST_DIR")).is_some());
+
+        // `parse_policy_strict` migrates legacy `hcm` entity and rejects invalid JSON.
+        let legacy = r#"{"rules":[{"id":"r1","effect":"allow","actions":["read"],"when":{"entity":["hcm"]}}]}"#;
+        let parsed = parse_policy_strict(legacy).expect("legacy policy parses");
+        let reader = claims_with_attrs(&[]);
+        assert!(authorize_request(&reader, &Method::GET, "/api/workers", &parsed).is_ok());
+        assert!(parse_policy_strict("{not valid json").is_err());
+
+        // `authorize_request` denies destructive action for a non-admin under default policy.
+        let default_pol = Policy::default_policy();
+        assert!(authorize_request(&reader, &Method::GET, "/api/workers", &default_pol).is_ok());
+        assert_eq!(
+            authorize_request(&reader, &Method::POST, "/api/retention/sweep", &default_pol)
+                .unwrap_err()
+                .0,
+            StatusCode::FORBIDDEN
+        );
+
+        // `record_attrs` with a manager_pid and `request_env_attrs`.
+        let mgr = uuid::Uuid::new_v4();
+        let attrs = record_attrs(&RecordFacts {
+            person_ref: "person:00000000-0000-0000-0000-000000000001",
+            department: "clinical",
+            status: "active",
+            organization_ref: "organization:00000000-0000-0000-0000-000000000002",
+            manager_pid: Some(mgr),
+        });
+        assert_eq!(attrs["manager"], vec![mgr.to_string()]);
+        let env_attrs = request_env_attrs();
+        assert!(env_attrs.contains_key("hour") && env_attrs.contains_key("after_hours"));
+
+        // `authorize_record` and `acting_for_other`.
+        assert_eq!(
+            authorize_record(&MaybeAuthUser(None), Action::Read, &attrs)
+                .unwrap_err()
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+        let mut user = claims_with_attrs(&[("access", &["write"])]);
+        user.sub = "00000000-0000-0000-0000-000000000001".to_string();
+        assert!(authorize_record(&MaybeAuthUser(Some(user.clone())), Action::Read, &attrs).is_ok());
+        assert_eq!(
+            authorize_record(
+                &MaybeAuthUser(Some(user.clone())),
+                Action::Destructive,
+                &attrs
+            )
+            .unwrap_err()
+            .0,
+            StatusCode::FORBIDDEN
+        );
+        assert!(!acting_for_other(
+            &MaybeAuthUser(Some(user.clone())),
+            "person:00000000-0000-0000-0000-000000000001"
+        ));
+        assert!(acting_for_other(
+            &MaybeAuthUser(Some(user)),
+            "person:00000000-0000-0000-0000-000000000099"
+        ));
+        assert!(!acting_for_other(
+            &MaybeAuthUser(None),
+            "person:00000000-0000-0000-0000-000000000099"
+        ));
+
+        // `env_or`, `monotonic_ms`, `refusal_is_unknown_key`, and refetch helpers.
+        assert_eq!(
+            env_or("WORKFORCE_PLANNING_MANAGEMENT_AUTH_TEST_ABSENT_999", "def"),
+            "def"
+        );
+        assert!(monotonic_ms() < u64::MAX);
+        assert!(!refusal_is_unknown_key(&(
+            StatusCode::FORBIDDEN,
+            "unknown key".to_string()
+        )));
+        assert_eq!(init_key_refetch(), Ok(()));
+        refetch_keys_once().await;
     }
 }
