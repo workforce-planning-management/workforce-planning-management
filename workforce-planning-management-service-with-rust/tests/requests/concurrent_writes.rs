@@ -187,3 +187,98 @@ async fn two_approvals_at_once_cannot_overdraw_annual_leave() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// One claim submitted twice at once: the status is read under the claim's lock, so the second finds it already submitted.
+async fn two_submissions_of_one_expense_claim_at_once_make_one() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "CW-7", None).await;
+        activate!(&request, &worker).await;
+        let day = (workforce_planning_management::dates::today()
+            - workforce_planning_management::dates::days(2))
+        .to_string();
+        for round in 0..20 {
+            let claim: serde_json::Value = request
+                .post(&format!("/api/workers/{worker}/expense-claims"))
+                .json(&json!({ "title": format!("Race {round}"), "currency": "GBP" }))
+                .await
+                .json();
+            let pid = claim["pid"].as_str().unwrap().to_string();
+            request
+                .post(&format!("/api/expense-claims/{pid}/items"))
+                .json(&json!({ "incurred_on": day, "category": "travel", "amount_minor": 1_000 }))
+                .await
+                .assert_status_ok();
+            let submit = || request.post(&format!("/api/expense-claims/{pid}/submit"));
+            let codes = race!(submit(), submit());
+            assert_eq!(codes, [200, 422], "round {round}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A swap request accepted twice at once: the request is locked and moved once, so only one set of overrides is made (WPM-R304).
+async fn two_acceptances_of_one_swap_request_at_once_make_one() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let mut pids = Vec::new();
+        for n in ["A", "B", "C"] {
+            let pid = seed_worker!(&request, &org, format!("CW8-{tag}-{n}"), None).await;
+            activate!(&request, &pid).await;
+            pids.push(pid);
+        }
+        let today = workforce_planning_management::dates::today();
+        let day = |n: i64| (today + workforce_planning_management::dates::days(n)).to_string();
+        let rota: serde_json::Value = request
+            .post("/api/rotas")
+            .json(&json!({ "organization_ref": org, "name": format!("Race {tag}"), "period_days": 7,
+                           "starts_on": today.to_string(), "members": [&pids[0], &pids[1], &pids[2]] }))
+            .await
+            .json();
+        let url = format!("/api/rotas/{}/swap-requests", rota["pid"].as_str().unwrap());
+        let asked: serde_json::Value = request
+            .post(&url)
+            .json(&json!({ "requester_pid": &pids[0], "taker_pid": &pids[1], "starts_on": day(0), "ends_on": day(6) }))
+            .await
+            .json();
+        let accept = format!("/api/rota-swap-requests/{}/accept", asked["pid"].as_str().unwrap());
+        let codes = race!(request.post(&accept), request.post(&accept));
+        assert_eq!(codes, [200, 422], "one accepts, the other finds it decided");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// One run calculated twice at once: the run row is locked, so the payslips are made once, not twice.
+async fn two_calculations_of_one_payroll_run_at_once_make_one_set_of_payslips() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        for (number, salary) in [("CW9-1", 3_600_000), ("CW9-2", 4_800_000)] {
+            let pid = seed_worker!(&request, &org, number, Some(salary)).await;
+            activate!(&request, &pid).await;
+        }
+        for round in 0..10 {
+            let run: serde_json::Value = request
+                .post("/api/payroll-runs")
+                .json(&json!({ "organization_ref": org, "period_start": format!("2026-{:02}-01", round + 1), "period_end": format!("2026-{:02}-28", round + 1) }))
+                .await
+                .json();
+            let pid = run["pid"].as_str().unwrap().to_string();
+            let calculate = || request.post(&format!("/api/payroll-runs/{pid}/calculate"));
+            let (a, b) = tokio::join!(calculate(), calculate());
+            assert!(a.status_code() == 200 || b.status_code() == 200, "round {round}: one calculation succeeds");
+            let slips: serde_json::Value = request.get(&format!("/api/payroll-runs/{pid}/payslips")).await.json();
+            assert_eq!(slips.as_array().unwrap().len(), 2, "round {round}: one payslip per worker, however many calculations ran");
+        }
+    })
+    .await;
+}
