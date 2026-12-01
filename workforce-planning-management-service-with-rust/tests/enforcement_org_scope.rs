@@ -139,6 +139,17 @@ async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_
             .add_header("authorization", as_subject.clone())
             .await;
         assert_eq!(own.status_code(), 200, "{}", own.text());
+        // A caller with a membership in another organization only does not read that worker's record: the need-to-know
+        // guard answers first (403), so the scope rule behind it is not what this shows.
+        let other = request
+            .get(&format!("/api/workers/{worker}"))
+            .add_header("authorization", as_member.clone())
+            .await;
+        assert!(
+            matches!(other.status_code().as_u16(), 403 | 404),
+            "a member of another organization may not read: {}",
+            other.status_code()
+        );
         // A status change and an update of a record in another organization are `404` for them, and in their own they
         // reach the rule that decides (not `404`).
         let inside_pid = inside.json::<Value>()["pid"].as_str().unwrap().to_string();
