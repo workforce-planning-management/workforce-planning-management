@@ -139,6 +139,68 @@ async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_
             .add_header("authorization", as_subject.clone())
             .await;
         assert_eq!(own.status_code(), 200, "{}", own.text());
+        // A status change and an update of a record in another organization are `404` for them, and in their own they
+        // reach the rule that decides (not `404`).
+        let inside_pid = inside.json::<Value>()["pid"].as_str().unwrap().to_string();
+        for (target, expect_not_found) in [(&worker, true), (&inside_pid, false)] {
+            let change = request
+                .post(&format!("/api/workers/{target}/status"))
+                .add_header("authorization", as_member.clone())
+                .json(&json!({ "to": "active" }))
+                .await;
+            assert_eq!(
+                change.status_code() == 404,
+                expect_not_found,
+                "status change on {target}: {} {}",
+                change.status_code(),
+                change.text()
+            );
+            let update = request
+                .put(&format!("/api/workers/{target}"))
+                .add_header("authorization", as_member.clone())
+                .json(&json!({ "job_title": "Lead" }))
+                .await;
+            assert_eq!(
+                update.status_code() == 404,
+                expect_not_found,
+                "update of {target}: {} {}",
+                update.status_code(),
+                update.text()
+            );
+        }
+        // An applicant's export is for a caller whose scope holds an organization they applied to; an operator is not scoped.
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let candidate: Value = request
+            .post("/api/candidates")
+            .add_header("authorization", svc.clone())
+            .json(&json!({ "display_name": "Scope Applicant", "email": format!("a-{tag}@example.com"), "source": "referral" }))
+            .await
+            .json();
+        let candidate = candidate["pid"].as_str().unwrap().to_string();
+        let requisition = uuid::Uuid::new_v4();
+        for query in [
+            format!("INSERT INTO requisitions (pid, organization_ref, job_title, department, status, basis, opened_on, headcount) VALUES ('{requisition}', '{theirs}', 'Engineer', 'engineering', 'open', 'permanent', '2026-01-01', 1)"),
+            format!("INSERT INTO applications (pid, requisition_pid, candidate_pid, stage) VALUES (gen_random_uuid(), '{requisition}', '{candidate}', 'screened')"),
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(query))
+                .execute(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        }
+        let export = format!("/api/candidates/{candidate}/subject-access");
+        let outside = request.get(&export).add_header("authorization", as_member.clone()).await;
+        assert_eq!(outside.status_code(), 403, "{}", outside.text());
+        member(&ctx, &member_p.to_string(), &theirs, "member").await;
+        // The scope is the caller's memberships at the time of the request, so it now includes the organization applied to
+        // (the rule then reaches the unmasked-read check, which a plain member fails).
+        let inside = request.get(&export).add_header("authorization", as_member.clone()).await;
+        assert!(
+            !inside.text().contains("outside your organization scope"),
+            "in scope: {}",
+            inside.text()
+        );
+        let operator = request.get(&export).add_header("authorization", svc.clone()).await;
+        assert_eq!(operator.status_code(), 200, "{}", operator.text());
     })
     .await;
 }

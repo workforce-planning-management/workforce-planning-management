@@ -289,3 +289,46 @@ pub fn routes() -> Routes {
         .add("/webhook-subscriptions/{pid}", delete(remove))
         .add("/webhook-subscriptions/{pid}/deliveries", get(deliveries))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn payload(url: &str) -> Payload {
+        Payload {
+            name: "directory".to_string(),
+            url: url.to_string(),
+            kinds: vec!["worker_hired".to_string()],
+            secret_ref: "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_DIRECTORY".to_string(),
+            active: true,
+        }
+    }
+
+    /// WPM-R305: in production an endpoint is https and not this machine; elsewhere `http` to this machine is allowed.
+    #[test]
+    fn an_endpoint_is_https_and_not_local_in_production() {
+        // (url, allowed in production, allowed in development, test or demo)
+        for (url, production, local) in [
+            ("https://hooks.example.org/in", true, true),
+            ("http://hooks.example.org/in", false, false),
+            ("http://localhost:9000/in", false, true),
+            ("http://127.0.0.1:9000/in", false, true),
+            ("http://[::1]:9000/in", false, true),
+            ("https://localhost/in", false, true),
+            ("https://127.0.0.1/in", false, false),
+            ("https://[::1]:8443/in", false, false),
+            ("ftp://hooks.example.org/in", false, false),
+        ] {
+            assert_eq!(
+                problems(&payload(url), false).is_empty(),
+                production,
+                "{url} in production"
+            );
+            assert_eq!(
+                problems(&payload(url), true).is_empty(),
+                local,
+                "{url} where local endpoints are allowed"
+            );
+        }
+    }
+}
