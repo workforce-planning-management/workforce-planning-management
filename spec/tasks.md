@@ -7662,15 +7662,15 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       policy already rely on, and give the two fixtures that used a membership-less token a membership. Also fixed: the audit streams, the retention report and
       sweep and the memberships list refused every caller when sign-in was on, because the scope function returns `Some` then. **Verified (2026-12-01):** clippy on all
       targets; the whole workspace with the ignored tests, against PostgreSQL: 1,918 passed and 1 failed (`audit_export::the_department_query_keeps_to_the_department_and_the_time`, which passes alone, twice; an earlier full run failed `sfia_import::sfiaplus_resources…` the same way and it passed alone, so both look order-dependent, not reproduced or explained); `tests/enforcement_org_scope.rs` (own
-      process, open policy) with a mutation check. **Not tested:** a membership-only caller's read or status change of another organization's worker (the
-      policy refuses it first); the 81 sites individually.
-- [~] WPM-T682 (2026-12-01) **Subject access, pulse suppression and the audit, retention and wellbeing gates are tested.** *(WPM-R303, WPM-D243, WPM-D35)* Built:
-      the export is for the subject, HR, administrators and an HR admin by membership, not payroll-only; a candidate's export is scoped; leave reasons are scrubbed on
-      erasure; the pulse results use complementary suppression (`wellbeing.rs`; the pulse test now asserts it); wellbeing uptake is for HR; the erasure statements carry
-      their audit keys. **Left:** a test for who may read the export (worker, HR, HR admin by membership yes; payroll-only, stranger no) and for the candidate scope.
-- [ ] WPM-T683 (2026-12-01) **The concurrent writes are tested.** *(WPM-R304, WPM-D244)* For each of the locks in WPM-R304 (manager cycle, status change, payroll run,
-      expense claim, path enrolment, rota swap, time-entry cap, leave balance, shift double-booking), a test that sends two requests at once and sees one succeed.
-      **Acceptance:** each fails with its lock removed. The locks are built and read; none is run concurrently.
-- [~] WPM-T684 (2026-12-01) **Webhook endpoints are https and not local in production.** *(WPM-R305)* Built in `webhooks.rs` (`allow_local_webhooks`). **Left:** a unit test of the
-      scheme and host check in both modes.
-
+      process, open policy) with a mutation check. **Also tested:** a membership-only caller's status change and update of another organization's worker are `404`. **Not tested:** their read (the need-to-know guard answers `403` first); the 81 sites individually.
+- [x] WPM-T682 (2026-12-01) **Subject access, pulse suppression and the audit, retention and wellbeing gates are tested.** *(WPM-R303, WPM-D243, WPM-D35)* Built:
+      the export is for the subject and for an unmasked caller who is HR, service or an administrator, not payroll alone; a candidate's export is scoped; leave reasons are
+      scrubbed on erasure; the pulse results use complementary suppression; wellbeing uptake is for HR; the erasure statements carry their audit keys. **Verified (2026-12-01):**
+      `tests/enforcement/subject_access.rs` (six callers; the payroll-only case fails it with the new gate removed), the candidate scope in `tests/enforcement_org_scope.rs`
+      (outside scope `403`, in scope past the scope rule, an operator `200`), the pulse test. **Not tested:** the retention report and sweep, the audit streams and wellbeing
+      uptake gates have no test of their own beyond the persona matrix passing; and that an HR persona alone gets a refusal, not a masked export, is the owner's to confirm.
+- [~] WPM-T683 (2026-12-01) **The concurrent writes are tested.** *(WPM-R304, WPM-D244)* `tests/requests/concurrent_writes.rs` races two requests (many pairs, no pauses) for the status change,
+      the manager cycle, the time-entry cap, shift double-booking, path enrolment (the loser must be `422`, not the unique key's `409`) and leave approval against the balance.
+      **Each fails with its lock removed** (checked one by one by editing the lock out and running the test; the leave one needed `SQLX_OFFLINE=false` against the live database
+      because the query is a `query!` macro). **Left:** payroll runs (WPM-T667), expense claims and rota swaps.
+- [x] WPM-T684 (2026-12-01) **Webhook endpoints are https and not local in production.** *(WPM-R305)* `controllers/webhooks.rs`; a unit test over nine endpoints in both modes (`an_endpoint_is_https_and_not_local_in_production`).

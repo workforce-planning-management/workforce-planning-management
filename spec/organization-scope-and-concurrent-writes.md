@@ -1,6 +1,6 @@
 # Organization scope on writes, subject access, concurrent writes and webhook endpoints (2026-12-01)
 
-> **Status: built, partly tested.** Requirements **WPM-R302–R305**, decisions **WPM-D242–D244** and tasks **WPM-T681–T684**
+> **Status: built; tested except as WPM-T682 and WPM-T683 say.** Requirements **WPM-R302–R305**, decisions **WPM-D242–D244** and tasks **WPM-T681–T684**
 > ([tasks.md](tasks.md)). The work was found in the working tree on 2026-11-30 as a large change with no requirement, decision or
 > task, and it broke the integration suite (every enforcement test failed with `404` on its first write). It was held back, specified
 > here, and fixed. What each part has and has not been tested for is in its task. The `doc/audits/antigravity.md` review that
@@ -30,22 +30,27 @@ of the record is not disclosed.
 which a caller with one membership creates a worker in that organization and is refused (`404`) in another, an operator is not
 refused, and the person reads their own record with no membership; a mutation check (the scope function made to allow all) fails it.
 The 24 existing enforcement suites pass; the two that created workers with a membership-less token now give it a membership.
-*Not tested:* the read and the status change by a membership-only stranger, which the reference policy and the need-to-know guard
-refuse (`403`) before the scope rule is reached, so only a looser policy would show it.
+The same test shows a status change and an update of another organization's worker are `404` for a membership-only caller and reach
+the deciding rule in their own. *Not tested:* a membership-only caller's *read* of another organization's worker, which the
+need-to-know guard refuses (`403`) before the scope rule is reached, even under an open policy; and the 81 sites one by one.
 
-### WPM-R303 — Subject access is for the subject, HR and administrators
+### WPM-R303 — Subject access is for the subject, and for callers who may read pay unmasked and are HR or administrators
 
-`GET /api/workers/{pid}/subject-access` is served to the worker themselves, to a caller with the `hr`, `svc` or `access=admin`
-attribute, or to a caller with an `hr_admin` or `org_admin` membership in the worker's organization. A payroll-only caller is
-refused with `403`: [auth.md](auth.md) excludes payroll from HR, adjustment, injury, review and PADR records, and an export holds them
-all. The export of a candidate's data is limited to candidates who applied to a requisition in the caller's scope, unless the caller
-is an unscoped persona. On erasure the free-text reason of a worker's leave requests is scrubbed (WPM-D22).
+`GET /api/workers/{pid}/subject-access` discloses salary and payslips, so it needs two things. It needs an **unmasked read**
+(the existing rule: a masked caller, including HR alone, is refused). And, new, the caller must be the worker themselves, or hold the
+`hr`, `svc` or `access=admin` attribute, or an `hr_admin` or `org_admin` membership in the worker's organization; a payroll-only caller is
+refused, because [auth.md](auth.md) excludes payroll from HR, adjustment, injury, review and PADR records and the export holds them all.
+In effect it is served to the worker, a service token, an administrator, and a caller who is both HR and payroll. An HR persona
+alone, payroll alone, and an HR admin by membership alone are refused (`403`). The export of a candidate's data is limited to
+candidates who applied to a requisition in the caller's scope, unless the caller is an unscoped persona. On erasure the free-text
+reason of a worker's leave requests is scrubbed (WPM-D22).
 
-A pulse-survey result also follows the repo's complementary-suppression rule (WPM-D35): where one department is hidden and the total is shown, the
-smallest other department is hidden too, so the hidden one cannot be worked out by subtraction. Wellbeing uptake is for HR.
+A pulse-survey result also follows the repo's complementary-suppression rule (WPM-D35): where one department is hidden and the total
+is shown, the smallest other department is hidden too, so the hidden one cannot be worked out by subtraction. Wellbeing uptake is for HR.
 
-*Acceptance:* the worker, an HR persona and an HR admin by membership receive the export; payroll-only and a stranger do not
-(**not yet a test**, WPM-T682); the personal-data inventory test passes (it reads the erasure statements), and the pulse test
+*Acceptance:* `tests/enforcement/subject_access.rs` (the worker, a service token, an administrator and an HR-and-payroll caller
+get `200`; HR alone, payroll alone, an HR admin by membership alone and a stranger do not; with the new gate removed the
+payroll-only case fails it); the candidate scope in `tests/enforcement_org_scope.rs`; the personal-data inventory test; the pulse test
 asserts the complementary cell.
 
 ### WPM-R304 — Concurrent changes to one record serialise
@@ -58,14 +63,16 @@ cap, WPM-R4), leave approval (the balance, WPM-R5) and shift assignments (no dou
 in the database before its limit, so older shifts never hide the day asked for, and never exposes a leave's kind or dates to a
 scheduler (WPM-D29, WPM-D73).
 
-*Acceptance:* for each, a test that sends the two requests at once and sees one succeed. **Not met yet**: see WPM-T683.
+*Acceptance:* for each, a test that sends the two requests at once and sees one succeed, and fails with the lock removed.
+**Met for six of the nine** (status change, manager, time entry, shift assignment, path enrolment, leave approval; `tests/requests/concurrent_writes.rs`);
+not yet for payroll runs, expense claims and rota swaps (WPM-T683).
 
 ### WPM-R305 — A webhook endpoint is https and not local in production
 
 Creating or changing a webhook subscription refuses an endpoint that is not `https`, or whose host is `localhost`, `127.0.0.1` or
 `::1`, unless the environment is not production-like (development, test) or is `demo`.
 
-*Acceptance:* a unit test of the check over the schemes and hosts, in both modes.
+*Acceptance:* a unit test of the check over the schemes and hosts, in both modes (`controllers/webhooks.rs`).
 
 ## Design decisions
 
@@ -79,8 +86,9 @@ operator would need a membership per organization); a `403` outside scope (it wo
 
 ### WPM-D243 — Subject access follows the record-level rules, not the masked fallback
 
-The export gathers every table keyed to a person, so its audience is the narrowest audience of any table in it, not the widest. That
-is the subject, HR and administrators.
+The export gathers every table keyed to a person, so its audience is the narrowest audience of any table in it, not the widest:
+the subject, and callers who are both entitled to HR records and may read pay. That excludes an HR persona alone (masked) and a
+payroll-only one (not HR). Whether HR alone *should* get a masked export instead of a refusal is left to the owner.
 
 ### WPM-D244 — A lock, then a re-read, inside one transaction
 
@@ -90,6 +98,5 @@ mutex (it holds only within one process).
 
 ## Tasks
 
-[WPM-T681–T684](tasks.md): the organization scope on writes (T681, built and tested for creates); subject access, the pulse
-suppression and audit and retention gating (T682, built, tests wanted); the concurrent-write tests (T683, open); the webhook
-endpoint check (T684, built, test wanted).
+[WPM-T681–T684](tasks.md): the organization scope on writes (T681); subject access and the gates around it (T682); the
+concurrent-write tests (T683, six of nine); the webhook endpoint check (T684).
