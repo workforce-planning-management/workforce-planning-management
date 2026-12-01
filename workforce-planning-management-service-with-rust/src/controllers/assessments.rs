@@ -113,6 +113,56 @@ async fn find_application(ctx: &AppContext, pid: Uuid) -> Result<Application> {
     .ok_or(Error::NotFound)
 }
 
+/// Enforce organization scoping for an assessment's subject (worker or candidate).
+async fn ensure_subject_in_scope(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    subject_kind: &str,
+    subject_pid: Uuid,
+    application_pid: Option<Uuid>,
+) -> Result<()> {
+    if subject_kind == "worker" {
+        let worker = records::worker_by_pid(ctx, subject_pid).await?;
+        if auth::acting_for_other(caller, &worker.person_ref) {
+            super::ensure_worker_in_scope(ctx, caller, &worker).await?;
+        }
+        return Ok(());
+    }
+    if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(ctx, caller.claims()).await?
+    {
+        let in_scope: bool = if let Some(app_pid) = application_pid {
+            sqlx::query_scalar(
+                "SELECT EXISTS(
+                     SELECT 1 FROM applications a
+                     JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+                     WHERE a.pid = $1 AND a.deleted_at IS NULL AND r.organization_ref = ANY($2)
+                 )",
+            )
+            .bind(app_pid)
+            .bind(&orgs)
+            .fetch_one(db::pool(ctx))
+            .await?
+        } else {
+            sqlx::query_scalar(
+                "SELECT EXISTS(
+                     SELECT 1 FROM applications a
+                     JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+                     WHERE a.candidate_pid = $1 AND a.deleted_at IS NULL AND r.organization_ref = ANY($2)
+                 )",
+            )
+            .bind(subject_pid)
+            .bind(&orgs)
+            .fetch_one(db::pool(ctx))
+            .await?
+        };
+        if !in_scope {
+            return Err(Error::NotFound);
+        }
+    }
+    Ok(())
+}
+
 /// A `{pid}` reference response.
 #[derive(serde::Serialize)]
 struct PidRef {
@@ -286,8 +336,7 @@ async fn create_assessment(
     ensure_valid(&problems.into_vec())?;
 
     let instrument = find_instrument(&ctx, payload.instrument_pid).await?;
-    let subject_name =
-        subject_display_name(&ctx, &payload.subject_kind, payload.subject_pid, &caller).await?;
+    let _ = subject_display_name(&ctx, &payload.subject_kind, payload.subject_pid, &caller).await?;
 
     if let Some(application_pid) = payload.application_pid {
         let application = find_application(&ctx, application_pid).await?;
@@ -302,6 +351,14 @@ async fn create_assessment(
             ));
         }
     }
+    ensure_subject_in_scope(
+        &ctx,
+        &caller,
+        &payload.subject_kind,
+        payload.subject_pid,
+        payload.application_pid,
+    )
+    .await?;
 
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
@@ -344,7 +401,7 @@ async fn create_assessment(
     )
     .await?;
     tx.commit().await?;
-    tracing::debug!(subject = %subject_name, "assessment scheduled");
+    tracing::debug!(assessment_pid = %pid, "assessment scheduled");
     format::json(PidRef::of(pid))
 }
 
@@ -370,27 +427,18 @@ async fn assessment_status(
     Json(payload): Json<StatusPayload>,
 ) -> Result<Response> {
     let row = find_assessment(&ctx, records::parse_pid(&pid)?).await?;
-    rules::assessment_transition(&row.status, &payload.to)
-        .map_err(|reason| unprocessable(&reason))?;
+    ensure_subject_in_scope(
+        &ctx,
+        &caller,
+        &row.subject_kind,
+        row.subject_pid,
+        row.application_pid,
+    )
+    .await?;
 
     let today = crate::dates::today();
     let instrument = find_instrument(&ctx, row.instrument_pid).await?;
-    let from = row.status.clone();
     let row_pid = row.pid;
-
-    if payload.to == "completed" {
-        let scored = sqlx::query_scalar!(
-            r#"SELECT 1 AS "one!" FROM assessment_results WHERE assessment_pid = $1 LIMIT 1"#,
-            row_pid
-        )
-        .fetch_optional(db::pool(&ctx))
-        .await?;
-        if scored.is_none() {
-            return Err(unprocessable(
-                "record at least one result before completing the assessment",
-            ));
-        }
-    }
 
     // Completing stamps the day and, when the instrument has a validity, the expiry; other moves change only the status.
     let completing = payload.to == "completed";
@@ -398,6 +446,27 @@ async fn assessment_status(
         .validity_months
         .map(|months| expiry_from(today, months));
     let mut tx = db::pool(&ctx).begin().await?;
+    let from: String = sqlx::query_scalar(
+        "SELECT status FROM assessments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    rules::assessment_transition(&from, &payload.to).map_err(|reason| unprocessable(&reason))?;
+    if completing {
+        let scored = sqlx::query_scalar!(
+            r#"SELECT 1 AS "one!" FROM assessment_results WHERE assessment_pid = $1 LIMIT 1"#,
+            row_pid
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        if scored.is_none() {
+            return Err(unprocessable(
+                "record at least one result before completing the assessment",
+            ));
+        }
+    }
     let updated = sqlx::query_as!(
         assessments::Model,
         r#"UPDATE assessments
@@ -468,23 +537,10 @@ struct ResultPayload {
     narrative: Option<String>,
 }
 
-/// `POST /api/assessments/{pid}/results` — record a scale's outcome
-/// (upsert: one row per assessment+scale).
-///
-/// The scale must be permitted by the **instrument's** category, and —
-/// when the instrument declares its scales — must be one it reports.
-/// Scores are bounded by the pure rules; the band is derived from the
-/// percentile when not given.
-#[debug_handler]
-async fn record_result(
-    State(ctx): State<AppContext>,
-    caller: MaybeAuthUser,
-    Path(pid): Path<String>,
-    Json(payload): Json<ResultPayload>,
-) -> Result<Response> {
-    let assessment = find_assessment(&ctx, records::parse_pid(&pid)?).await?;
-    let instrument = find_instrument(&ctx, assessment.instrument_pid).await?;
-
+fn validate_result_payload(
+    instrument: &assessment_instruments::Model,
+    payload: &ResultPayload,
+) -> Result<()> {
     let mut problems = Problems::new();
     problems.require_token("scale", rules::ASSESSMENT_SCALES, &payload.scale);
     problems.token_opt("band", rules::SCORE_BANDS, payload.band.as_deref());
@@ -497,7 +553,7 @@ async fn record_result(
             payload.scale, instrument.category
         ));
     }
-    if let Some(declared) = declared_scales(&instrument)
+    if let Some(declared) = declared_scales(instrument)
         && !declared.iter().any(|s| s == &payload.scale)
     {
         problems.push(format!(
@@ -518,27 +574,60 @@ async fn record_result(
         (Some(_), None) => problems.push("raw_score requires max_score"),
         _ => {}
     }
-    if assessment.status == "cancelled" || assessment.status == "expired" {
-        problems.push(format!(
-            "cannot record a result on a `{}` assessment",
-            assessment.status
-        ));
-    }
-    ensure_valid(&problems.into_vec())?;
+    ensure_valid(&problems.into_vec())
+}
+
+/// `POST /api/assessments/{pid}/results` — record a scale's outcome
+/// (upsert: one row per assessment+scale).
+///
+/// The scale must be permitted by the **instrument's** category, and —
+/// when the instrument declares its scales — must be one it reports.
+/// Scores are bounded by the pure rules; the band is derived from the
+/// percentile when not given.
+#[debug_handler]
+async fn record_result(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<ResultPayload>,
+) -> Result<Response> {
+    let assessment = find_assessment(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_subject_in_scope(
+        &ctx,
+        &caller,
+        &assessment.subject_kind,
+        assessment.subject_pid,
+        assessment.application_pid,
+    )
+    .await?;
+    let instrument = find_instrument(&ctx, assessment.instrument_pid).await?;
+    validate_result_payload(&instrument, &payload)?;
 
     let band = payload.band.clone().or_else(|| {
         let derived = payload.percentile.and_then(rules::band_for_percentile);
         derived.map(str::to_string)
     });
 
+    let mut tx = db::pool(&ctx).begin().await?;
+    let locked_status: String = sqlx::query_scalar(
+        "SELECT status FROM assessments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(assessment.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if locked_status == "cancelled" || locked_status == "expired" {
+        return Err(unprocessable(&format!(
+            "cannot record a result on a `{locked_status}` assessment"
+        )));
+    }
     let existing = sqlx::query!(
         "SELECT id, pid FROM assessment_results WHERE assessment_pid = $1 AND scale = $2 LIMIT 1",
         assessment.pid,
         payload.scale,
     )
-    .fetch_optional(db::pool(&ctx))
+    .fetch_optional(&mut *tx)
     .await?;
-    let mut tx = db::pool(&ctx).begin().await?;
     let result_pid = if let Some(found) = existing {
         sqlx::query!(
             "UPDATE assessment_results SET raw_score = $2, max_score = $3, percentile = $4, band = $5, narrative = $6
@@ -598,6 +687,14 @@ async fn get_assessment(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let assessment = find_assessment(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_subject_in_scope(
+        &ctx,
+        &caller,
+        &assessment.subject_kind,
+        assessment.subject_pid,
+        assessment.application_pid,
+    )
+    .await?;
     let instrument = find_instrument(&ctx, assessment.instrument_pid).await?;
     let obligations = auth::authorize_record(
         &caller,
@@ -646,6 +743,14 @@ async fn delete_assessment(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let assessment = find_assessment(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_subject_in_scope(
+        &ctx,
+        &caller,
+        &assessment.subject_kind,
+        assessment.subject_pid,
+        assessment.application_pid,
+    )
+    .await?;
     let instrument = find_instrument(&ctx, assessment.instrument_pid).await?;
     auth::authorize_record(
         &caller,
@@ -705,6 +810,7 @@ async fn candidate_profile(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let candidate = live_candidate(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_subject_in_scope(&ctx, &caller, "candidate", candidate.pid, None).await?;
     subject_profile(&ctx, &caller, "candidate", candidate.pid, query.as_of).await
 }
 
@@ -720,6 +826,9 @@ async fn worker_profile(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let obligations = auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,

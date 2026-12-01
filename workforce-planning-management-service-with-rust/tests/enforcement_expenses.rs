@@ -71,6 +71,17 @@ async fn nobody_decides_their_own_claim() {
     request::<App, _, _>(|request, ctx| async move {
         let org = format!("organization:{}", uuid::Uuid::new_v4());
         let other_org = format!("organization:{}", uuid::Uuid::new_v4());
+        // The creator holds a membership in each organization: a write is scoped to the caller's organizations (WPM-R302).
+        for organization in [&org, &other_org] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO organization_memberships (pid, person_ref, organization_ref, role, starts_on) \
+                 VALUES ('{}', 'person:{mgr}', '{organization}', 'member', '2023-01-05')",
+                uuid::Uuid::new_v4()
+            )))
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        }
         let make = |person: uuid::Uuid, number: &'static str, org: String| {
             let request = &request;
             let t = token(mgr);

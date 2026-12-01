@@ -92,17 +92,42 @@ const fn yes() -> bool {
     true
 }
 
-fn problems(payload: &Payload) -> Vec<String> {
+fn problems(payload: &Payload, allow_local: bool) -> Vec<String> {
     let mut out = rules::check_subscription(&payload.name, &payload.kinds)
         .err()
         .or_empty();
-    if let Err(e) = rules::check_url(&payload.url) {
-        out.push(e);
+    match rules::check_url(&payload.url) {
+        Err(e) => out.push(e),
+        Ok(ref normalized) if !allow_local && !normalized.starts_with("https://") => {
+            out.push("the endpoint must use https in production".to_string());
+        }
+        Ok(ref normalized)
+            if !allow_local
+                && normalized.strip_prefix("https://").is_some_and(|rest| {
+                    let authority = rest.split('/').next().unwrap_or("");
+                    let host = if authority.starts_with('[') {
+                        authority
+                            .split_once(']')
+                            .map_or(authority, |(h, _)| h)
+                            .trim_start_matches('[')
+                    } else {
+                        authority.split(':').next().unwrap_or("")
+                    };
+                    matches!(host, "localhost" | "127.0.0.1" | "::1")
+                }) =>
+        {
+            out.push("the endpoint must not target localhost in production".to_string());
+        }
+        Ok(_) => {}
     }
     if let Err(e) = rules::check_secret_ref(&payload.secret_ref) {
         out.push(e);
     }
     out
+}
+
+fn allow_local_webhooks(ctx: &AppContext) -> bool {
+    !ctx.environment.is_production_like() || ctx.environment.to_string() == "demo"
 }
 
 /// `POST /api/webhook-subscriptions` — subscribe an endpoint to event kinds.
@@ -113,7 +138,7 @@ async fn create(
     Json(payload): Json<Payload>,
 ) -> Result<Response> {
     administrators_only(&caller)?;
-    ensure_valid(&problems(&payload))?;
+    ensure_valid(&problems(&payload, allow_local_webhooks(&ctx)))?;
     let pid = Uuid::new_v4();
     let mut tx = pool(&ctx).begin().await?;
     sqlx::query!(
@@ -151,7 +176,7 @@ async fn replace(
     Json(payload): Json<Payload>,
 ) -> Result<Response> {
     administrators_only(&caller)?;
-    ensure_valid(&problems(&payload))?;
+    ensure_valid(&problems(&payload, allow_local_webhooks(&ctx)))?;
     let mut tx = pool(&ctx).begin().await?;
     let updated = sqlx::query!(
         "UPDATE webhook_subscriptions SET name = $2, url = $3, kinds = $4, secret_ref = $5, active = $6 WHERE pid = $1",

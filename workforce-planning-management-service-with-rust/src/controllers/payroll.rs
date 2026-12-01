@@ -12,7 +12,9 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{ensure_valid, record_rejection, unprocessable};
+use super::{
+    ensure_org_writable, ensure_valid, ensure_worker_in_scope, record_rejection, unprocessable,
+};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::metrics::Metrics;
@@ -245,6 +247,7 @@ async fn create_run(
     }
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
+    ensure_org_writable(&ctx, &caller, &payload.organization_ref).await?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
@@ -303,8 +306,14 @@ async fn list_runs(
 
 /// `GET /api/payroll-runs/{pid}`.
 #[debug_handler]
-async fn get_run(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
-    format::json(find_run(&ctx, records::parse_pid(&pid)?).await?)
+async fn get_run(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_org_writable(&ctx, &caller, &run.organization_ref).await?;
+    format::json(run)
 }
 
 /// `POST /api/payroll-runs/{pid}/calculate` — derive one payslip per
@@ -323,6 +332,7 @@ async fn calculate_run(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_org_writable(&ctx, &caller, &run.organization_ref).await?;
     lifecycle::check("payroll run", lifecycle::PAYROLL, &run.status, "calculated")
         .map_err(|e| unprocessable(&e))?;
     // Contractors are paid against invoices, not through payroll (WPM-D58).
@@ -353,6 +363,22 @@ async fn calculate_run(
     )
     .await?;
     let mut tx = db::pool(&ctx).begin().await?;
+    // Serialize concurrent calculation and lifecycle transitions on the run row (WPM-T667):
+    // re-check the status under `FOR UPDATE` before touching payslips.
+    let locked_status: String = sqlx::query_scalar(
+        "SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(run.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lifecycle::check(
+        "payroll run",
+        lifecycle::PAYROLL,
+        &locked_status,
+        "calculated",
+    )
+    .map_err(|e| unprocessable(&e))?;
     // Replace any prior calculation for this run.
     sqlx::query!("DELETE FROM payslips WHERE run_pid = $1", run.pid)
         .execute(&mut *tx)
@@ -597,10 +623,20 @@ async fn run_transition(
     to: &str,
 ) -> Result<Response> {
     let run = find_run(ctx, records::parse_pid(pid)?).await?;
+    ensure_org_writable(ctx, caller, &run.organization_ref).await?;
     lifecycle::check("payroll run", lifecycle::PAYROLL, &run.status, to)
         .map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(ctx).begin().await?;
-    let from = run.status.clone();
+    // Lock the run row so concurrent approve / reopen / calculate calls serialize and cannot both commit (WPM-T667).
+    let from: String = sqlx::query_scalar(
+        "SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(run.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lifecycle::check("payroll run", lifecycle::PAYROLL, &from, to)
+        .map_err(|e| unprocessable(&e))?;
     let row = sqlx::query_as!(
         payroll_runs::Model,
         r#"UPDATE payroll_runs
@@ -733,6 +769,7 @@ async fn run_payslips(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_org_writable(&ctx, &caller, &run.organization_ref).await?;
     let rows = live_payslips(&ctx, Some(run.pid), None).await?;
     db::audit(
         &mut *read_connection(&ctx).await?,
@@ -755,6 +792,7 @@ async fn worker_payslips(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let rows = live_payslips(&ctx, None, Some(worker.pid)).await?;
     db::audit(
         &mut *read_connection(&ctx).await?,

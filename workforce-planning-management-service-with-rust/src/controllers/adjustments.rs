@@ -177,8 +177,24 @@ async fn decide(
     .fetch_optional(pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
-    rules::transition(&row.status, &payload.to).map_err(|reason| unprocessable(&reason))?;
+    let worker = records::worker_by_pid(&ctx, row.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    if matches!(payload.to.as_str(), "approved" | "implemented")
+        && caller.claims().is_some_and(|c| c.sub == worker.person_ref)
+    {
+        return Err(super::forbidden(
+            "a worker may not approve their own adjustment request",
+        ));
+    }
     let mut tx = pool(&ctx).begin().await?;
+    let locked_status: String = sqlx::query_scalar(
+        "SELECT status FROM adjustment_requests WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.pid)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    rules::transition(&locked_status, &payload.to).map_err(|reason| unprocessable(&reason))?;
     let updated = sqlx::query_as!(
         adjustment_requests::Model,
         r#"UPDATE adjustment_requests
@@ -199,7 +215,7 @@ async fn decide(
         row.pid,
         "status_changed",
         caller.actor(),
-        Some(serde_json::json!({ "from": row.status, "to": payload.to })),
+        Some(serde_json::json!({ "from": locked_status, "to": payload.to })),
     )
     .await?;
     // Tell the worker — the body names the category and the state,

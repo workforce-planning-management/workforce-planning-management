@@ -13,8 +13,17 @@ async fn openapi_json() -> Result<Response> {
 }
 
 /// A Swagger UI page wired to `/api-docs/openapi.json`.
+///
+/// Disabled in production unless `WORKFORCE_PLANNING_MANAGEMENT_ENABLE_SWAGGER_UI=1` is set, so
+/// production deployments do not serve third-party CDN scripts from the API origin.
 #[debug_handler]
-async fn swagger_ui() -> Result<Response> {
+async fn swagger_ui(State(ctx): State<AppContext>) -> Result<Response> {
+    let production = ctx.environment.is_production_like() && ctx.environment.to_string() != "demo";
+    let enabled = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_ENABLE_SWAGGER_UI")
+        .is_some_and(|v| crate::auth::parse_bool(&v));
+    if production && !enabled {
+        return Err(Error::NotFound);
+    }
     let html = r#"<!DOCTYPE html>
 <html lang="en">
 <head>

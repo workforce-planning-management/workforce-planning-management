@@ -51,6 +51,7 @@ async fn create_assessment(
     problems.cap_list("items", &payload.items);
     ensure_valid(&problems.into_vec())?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     // (key, text): a default item is stored by its key, with its English text for an API reader
     let items: Vec<(Option<&str>, String)> = if payload.items.is_empty() {
         rules::DSE_ITEMS
@@ -103,9 +104,11 @@ async fn create_assessment(
 #[debug_handler]
 async fn list_assessments(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let assessments = sqlx::query!(
         "SELECT pid, workstation, status, assessed_on FROM ergonomic_assessments
          WHERE worker_pid = $1 AND deleted_at IS NULL
@@ -184,11 +187,21 @@ async fn answer_item(
     .fetch_optional(pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
-    let status = sqlx::query_scalar!(
-        "SELECT status FROM ergonomic_assessments WHERE pid = $1 AND deleted_at IS NULL",
-        item.assessment_pid,
+    let worker_pid: Uuid = sqlx::query_scalar(
+        "SELECT worker_pid FROM ergonomic_assessments WHERE pid = $1 AND deleted_at IS NULL",
     )
+    .bind(item.assessment_pid)
     .fetch_optional(pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    let mut tx = pool(&ctx).begin().await?;
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM ergonomic_assessments WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(item.assessment_pid)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
     if status != "open" {
@@ -196,7 +209,6 @@ async fn answer_item(
             "a completed assessment is a record; open a new one",
         ));
     }
-    let mut tx = pool(&ctx).begin().await?;
     let updated = sqlx::query_as!(
         ergonomic_items::Model,
         r#"UPDATE ergonomic_items SET ok = $2, note = $3 WHERE pid = $1
@@ -229,31 +241,40 @@ async fn complete_assessment(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let assessment = sqlx::query!(
-        "SELECT pid, status FROM ergonomic_assessments WHERE pid = $1 AND deleted_at IS NULL",
-        records::parse_pid(&pid)?,
+    let (assessment_pid, worker_pid): (Uuid, Uuid) = sqlx::query_as(
+        "SELECT pid, worker_pid FROM ergonomic_assessments WHERE pid = $1 AND deleted_at IS NULL",
     )
+    .bind(records::parse_pid(&pid)?)
     .fetch_optional(pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
-    if assessment.status != "open" {
+    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    let mut tx = pool(&ctx).begin().await?;
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM ergonomic_assessments WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(assessment_pid)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if status != "open" {
         return Err(unprocessable("already completed"));
     }
     let answers: Vec<Option<bool>> = sqlx::query_scalar!(
         "SELECT ok FROM ergonomic_items WHERE assessment_pid = $1 AND deleted_at IS NULL",
-        assessment.pid,
+        assessment_pid,
     )
-    .fetch_all(pool(&ctx))
+    .fetch_all(&mut *tx)
     .await?;
     rules::may_complete(&answers).map_err(|reason| unprocessable(&reason))?;
     let issues = rules::open_issues(&answers);
-    let mut tx = pool(&ctx).begin().await?;
     let updated = sqlx::query_as!(
         ergonomic_assessments::Model,
         r#"UPDATE ergonomic_assessments SET status = 'completed', assessed_on = $2 WHERE pid = $1
            RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _",
                   id, pid, worker_pid, workstation, status, assessed_on, deleted_at AS "deleted_at: _""#,
-        assessment.pid,
+        assessment_pid,
         SqlDate(crate::dates::today()),
     )
     .fetch_one(&mut *tx)
@@ -261,7 +282,7 @@ async fn complete_assessment(
     db::audit(
         &mut tx,
         "ergonomic_assessment",
-        assessment.pid,
+        assessment_pid,
         "completed",
         caller.actor(),
         Some(serde_json::json!({ "open_issues": issues })),
@@ -276,7 +297,19 @@ async fn complete_assessment(
 /// WPM-R27 precedent): worker, workstation, item, note; plus
 /// per-department counts.
 #[debug_handler]
-async fn issues(State(ctx): State<AppContext>) -> Result<Response> {
+async fn issues(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    let scoped = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let allowed_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) = scoped {
+        let pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(pool(&ctx))
+        .await?;
+        Some(pids.into_iter().collect())
+    } else {
+        None
+    };
     // An item counts only while its assessment and that assessment's worker are live.
     let rows = sqlx::query!(
         "SELECT i.name, i.item_key, i.note, a.workstation, a.status,
@@ -293,6 +326,12 @@ async fn issues(State(ctx): State<AppContext>) -> Result<Response> {
     let mut by_department: std::collections::BTreeMap<String, usize> =
         std::collections::BTreeMap::new();
     for row in &rows {
+        if allowed_workers
+            .as_ref()
+            .is_some_and(|allowed| !allowed.contains(&row.worker_pid))
+        {
+            continue;
+        }
         crate::controllers::tally::bump(by_department.entry(row.department.clone()).or_default());
         listed.push(serde_json::json!({
             "department": row.department,

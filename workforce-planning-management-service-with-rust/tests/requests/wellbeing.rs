@@ -544,10 +544,11 @@ async fn pulse_round_trip() {
             .iter()
             .find(|d| d["department"] == "engineering")
             .unwrap();
-        assert_eq!(engineering["suppressed"], false);
-        assert_eq!(engineering["count"], 5);
-        assert_eq!(engineering["distribution"], json!([1, 1, 1, 1, 1]));
-        assert_eq!(engineering["mean"], 3.0);
+        // Finance (1) is hidden, and the total is shown, so engineering would let finance be worked out by
+        // subtraction: complementary suppression hides it as well (WPM-D35).
+        assert_eq!(engineering["suppressed"], true);
+        assert!(engineering["count"].is_null(), "the complementary cell withholds its count");
+        assert!(engineering["mean"].is_null());
         let finance = departments
             .iter()
             .find(|d| d["department"] == "finance")

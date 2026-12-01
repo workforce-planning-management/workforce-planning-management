@@ -144,9 +144,17 @@ async fn roles_and_confederation_edges_are_managed_only_by_who_may() {
         assert_eq!(mine.status_code(), 200);
         assert!(mine.text().contains(&org));
 
-        // Confederations: the parent's organization admin or an administrator may declare an edge; an HR admin may not.
+        // Confederations: declaring an edge requires operator authority or `org_admin` in BOTH parent and child
+        // (an admin of `org` alone may not unilaterally adopt an unrelated `child` organization).
         let edge = json!({ "parent_organization_ref": org, "child_organization_ref": child, "starts_on": "2026-01-01" });
         assert_eq!(post("/api/organization-confederations", hr.clone(), edge.clone()).await.status_code(), 403);
+        assert_eq!(
+            post("/api/organization-confederations", owner.clone(), edge.clone()).await.status_code(),
+            403,
+            "an org_admin of the parent alone must not adopt an unrelated child organization"
+        );
+        // Once the caller is org_admin of both parent and child, validation and grant succeed.
+        member(&ctx, &owner_p.to_string(), &child, "org_admin").await;
         let mut bad = edge.clone();
         bad["ends_on"] = json!("2025-01-01");
         assert_eq!(post("/api/organization-confederations", owner.clone(), bad).await.status_code(), 422);

@@ -12,7 +12,7 @@ use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{ensure_valid, unprocessable};
+use super::{ensure_valid, ensure_worker_in_scope, forbidden, unprocessable};
 use crate::auth::MaybeAuthUser;
 use crate::db;
 use crate::metrics::Metrics;
@@ -92,16 +92,27 @@ async fn create_time_entry(
     Json(payload): Json<TimeEntryPayload>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut problems = Problems::new();
     problems.require_token("kind", tokens::TIME_KINDS, &payload.kind);
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
+    let pid = Uuid::new_v4();
+    let mut tx = db::pool(&ctx).begin().await?;
+    // Serialize per worker so concurrent time entries cannot bypass the 24-hour daily cap (WPM-R4).
+    let _: i32 = sqlx::query_scalar(
+        "SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(worker.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
     let existing: Vec<i32> = sqlx::query_scalar!(
         "SELECT minutes FROM time_entries WHERE worker_pid = $1 AND worked_on = $2 AND deleted_at IS NULL",
         worker.pid,
         SqlDate(payload.worked_on),
     )
-    .fetch_all(db::pool(&ctx))
+    .fetch_all(&mut *tx)
     .await?;
     let existing_minutes = existing
         .iter()
@@ -109,8 +120,6 @@ async fn create_time_entry(
         .ok_or_else(|| unprocessable("the day's recorded minutes are too many to total"))?;
     workforce::check_day_minutes(existing_minutes, payload.minutes)
         .map_err(|e| unprocessable(&e))?;
-    let pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status, notes)
          VALUES ($1, $2, $3, $4, $5, 'recorded', $6)",
@@ -161,10 +170,12 @@ struct TimeListParams {
 #[debug_handler]
 async fn list_time_entries(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
     Query(params): Query<TimeListParams>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let rows = sqlx::query_as!(
         time_entries::Model,
         r#"SELECT created_at, updated_at, id, pid, worker_pid, worked_on, minutes,
@@ -218,6 +229,15 @@ async fn approve_time_entry(
     .fetch_optional(db::pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
+    let worker_pid: Uuid = sqlx::query_scalar("SELECT worker_pid FROM time_entries WHERE id = $1")
+        .bind(entry.id)
+        .fetch_one(db::pool(&ctx))
+        .await?;
+    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    if caller.claims().is_some_and(|c| c.sub == worker.person_ref) {
+        return Err(forbidden("a worker may not approve their own time entry"));
+    }
     if entry.status == "approved" {
         return Err(unprocessable("time entry is already approved"));
     }
@@ -253,6 +273,7 @@ async fn create_entitlement(
     Json(payload): Json<EntitlementPayload>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut problems = Problems::new();
     problems.require_token("kind", tokens::LEAVE_KINDS, &payload.kind);
     if !(2_000_i32..=2_100_i32).contains(&payload.year) {
@@ -337,6 +358,7 @@ async fn create_leave_request(
     Json(payload): Json<LeaveRequestPayload>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     create_leave_for(&ctx, &caller, &worker, payload).await
 }
 
@@ -474,6 +496,13 @@ pub(crate) async fn decide_leave(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
+    let worker = records::worker_by_pid(ctx, request.worker_pid).await?;
+    super::ensure_worker_in_scope(ctx, caller, &worker).await?;
+    if to == "approved" && caller.claims().is_some_and(|c| c.sub == worker.person_ref) {
+        return Err(forbidden(
+            "a worker may not approve their own leave request",
+        ));
+    }
     lifecycle::check("leave request", lifecycle::LEAVE, &request.status, to)
         .map_err(|e| unprocessable(&e))?;
     let was = request.status.clone();
@@ -505,6 +534,26 @@ pub(crate) async fn decide_leave(
         .fetch_optional(&mut *tx)
         .await?;
         if let Some(id) = entitlement {
+            // Re-check balance inside the locked transaction so two concurrent
+            // requests cannot both be approved and overdraw annual leave (WPM-R5).
+            if delta > 0_i32 {
+                let (entitled_days, used_days): (i32, i32) = sqlx::query_as(
+                    "SELECT entitled_days, used_days FROM leave_entitlements WHERE id = $1",
+                )
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+                if let leave::BalanceCheck::OverBalance {
+                    remaining,
+                    requested,
+                } = leave::check_balance(&request.kind, entitled_days, used_days, delta)
+                    .map_err(|e| unprocessable(&e))?
+                {
+                    return Err(unprocessable(&format!(
+                        "requested {requested} calendar days exceeds remaining balance {remaining} calendar days"
+                    )));
+                }
+            }
             sqlx::query!(
                 "UPDATE leave_entitlements SET used_days = used_days + $2 WHERE id = $1",
                 id,
@@ -653,24 +702,21 @@ async fn list_shifts(
     State(ctx): State<AppContext>,
     Query(params): Query<RotaParams>,
 ) -> Result<Response> {
-    let rows = sqlx::query_as!(
-        shifts::Model,
-        r#"SELECT created_at, updated_at, id, pid, department,
-                  starts_at, ends_at, required_headcount, deleted_at
-             FROM shifts WHERE deleted_at IS NULL AND ($1::text IS NULL OR department = $1)
-            ORDER BY starts_at, id
-            LIMIT 1000"#,
-        params.department,
+    // Filter by date inside PostgreSQL before LIMIT so older shifts never hide the requested day.
+    let rows: Vec<shifts::Model> = sqlx::query_as::<_, shifts::Model>(
+        "SELECT created_at, updated_at, id, pid, department,
+                starts_at, ends_at, required_headcount, deleted_at
+           FROM shifts
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR department = $1)
+            AND ($2::date IS NULL OR (starts_at AT TIME ZONE 'UTC')::date = $2)
+          ORDER BY starts_at, id
+          LIMIT 1000",
     )
+    .bind(&params.department)
+    .bind(params.date.map(SqlDate))
     .fetch_all(db::pool(&ctx))
     .await?;
-    let rows: Vec<_> = if let Some(date) = params.date {
-        rows.into_iter()
-            .filter(|s| crate::dates::date_of(s.starts_at) == date)
-            .collect()
-    } else {
-        rows
-    };
     // Attach assignments per shift, read in one statement.
     let shift_pids: Vec<Uuid> = rows.iter().map(|s| s.pid).collect();
     let mut by_shift: std::collections::HashMap<Uuid, Vec<shift_assignments::Model>> =
@@ -718,6 +764,16 @@ async fn assign_shift(
     .await?
     .ok_or(Error::NotFound)?;
     let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
+    ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    // Serialize shift assignments per worker so concurrent calls cannot double-book (WPM-R6).
+    let _: i32 = sqlx::query_scalar(
+        "SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(worker.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
     // Double-booking: any live assignment to an overlapping live shift.
     let theirs = sqlx::query!(
         r#"SELECT s.pid, s.starts_at,
@@ -727,7 +783,7 @@ async fn assign_shift(
             ORDER BY a.id"#,
         worker.pid,
     )
-    .fetch_all(db::pool(&ctx))
+    .fetch_all(&mut *tx)
     .await?;
     for other in &theirs {
         if workforce::windows_overlap(
@@ -748,7 +804,7 @@ async fn assign_shift(
           WHERE worker_pid = $1 AND status = 'approved' AND deleted_at IS NULL ORDER BY id",
         worker.pid,
     )
-    .fetch_all(db::pool(&ctx))
+    .fetch_all(&mut *tx)
     .await?;
     let shift_start = crate::dates::date_of(shift.starts_at);
     let shift_end = crate::dates::date_of(shift.ends_at);
@@ -759,14 +815,11 @@ async fn assign_shift(
             request.start_on.get(),
             request.end_on.get(),
         ) {
-            return Err(unprocessable(&format!(
-                "worker is on approved {} leave {} to {}",
-                request.kind, request.start_on, request.end_on
-            )));
+            // Never expose the leave kind (e.g. `sick`) or its dates to schedulers (WPM-D29, WPM-D73).
+            return Err(unprocessable("worker is unavailable during this shift"));
         }
     }
     let new_pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO shift_assignments (pid, shift_pid, worker_pid) VALUES ($1, $2, $3)",
         new_pid,
@@ -916,10 +969,12 @@ impl WorkerLimits {
 async fn working_time(
     axa::extract::Query(query): axa::extract::Query<WorkingTimeQuery>,
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
 ) -> Result<Response> {
     use crate::rules::jurisdiction::Resolution;
     let as_of = query.as_of.unwrap_or_else(crate::dates::today);
     let department = query.department.as_deref();
+    let scoped = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
     // Every worker in scope, with where their work is done: the limits are per worker.
     let places: Vec<(Uuid, String, Option<String>)> = sqlx::query!(
         "SELECT pid, organization_ref, work_jurisdiction FROM workers
@@ -929,6 +984,11 @@ async fn working_time(
     .fetch_all(db::pool(&ctx))
     .await?
     .into_iter()
+    .filter(|w| {
+        scoped
+            .as_ref()
+            .is_none_or(|orgs| orgs.iter().any(|o| o == &w.organization_ref))
+    })
     .map(|w| (w.pid, w.organization_ref, w.work_jurisdiction))
     .collect();
     let workers_checked = places.len();

@@ -1,0 +1,144 @@
+//! A write into an organization needs it in the caller's scope; a persona by attribute and the person themselves are
+//! outside that rule (WPM-R302, WPM-D242). Its own process, under a policy that allows every signed-in caller, so the
+//! scope rule is the only thing that answers.
+
+use axa_test::prelude::*;
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ed25519_dalek::SigningKey;
+use rusty_paseto::core::{Footer, Key, Paseto, PasetoAsymmetricPrivateKey, Payload, Public, V4};
+use serde_json::{Value, json};
+use serial_test::serial;
+use sha2::{Digest, Sha256};
+use workforce_planning_management::app::App;
+
+const ISSUER: &str = "authentication-service";
+const AUDIENCE: &str = "main-x-service";
+/// Throwaway Ed25519 seed — mints test tokens only, never a secret.
+const SEED: [u8; 32] = [9; 32];
+
+fn keys_and_kid() -> (Value, String) {
+    let public = SigningKey::from_bytes(&SEED).verifying_key().to_bytes();
+    let kid = URL_SAFE_NO_PAD.encode(Sha256::digest(public));
+    let keys = json!({
+        "keys": [{ "kty": "OKP", "crv": "Ed25519", "use": "sig",
+                   "kid": kid, "x": URL_SAFE_NO_PAD.encode(public) }]
+    });
+    (keys, kid)
+}
+
+fn sign_as(kid: &str, sub: &str, attrs: &[(&str, &[&str])]) -> String {
+    let attrs_map: serde_json::Map<String, Value> = attrs
+        .iter()
+        .map(|(key, values)| ((*key).to_string(), json!(values)))
+        .collect();
+    let iat: i64 = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_secs()).ok())
+        .expect("the clock is after 1970");
+    let payload = json!({
+        "sub": sub, "email": "person@example.com", "name": "Test Person",
+        "iss": ISSUER, "aud": AUDIENCE, "exp": iat + 3_600, "iat": iat,
+        "sid": "test-sid", "attrs": attrs_map,
+    })
+    .to_string();
+    let keypair = SigningKey::from_bytes(&SEED).to_keypair_bytes();
+    let key = Key::<64>::from(keypair);
+    let private = PasetoAsymmetricPrivateKey::<V4, Public>::from(&key);
+    let footer = format!(r#"{{"kid":"{kid}"}}"#);
+    let mut builder = Paseto::<V4, Public>::builder();
+    builder.set_payload(Payload::from(payload.as_str()));
+    builder.set_footer(Footer::from(footer.as_str()));
+    builder.try_sign(&private).expect("sign")
+}
+
+fn bearer(token: String) -> String {
+    format!("Bearer {token}")
+}
+
+async fn member(ctx: &axa::AppContext, person: &str, org: &str, role: &str) {
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO organization_memberships (pid, person_ref, organization_ref, role, starts_on) \
+             VALUES ('{}', 'person:{person}', '{org}', '{role}', '2023-01-05')",
+        uuid::Uuid::new_v4()
+    )))
+    .execute(workforce_planning_management::db::pool(ctx))
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_person_is_outside_that_rule()
+ {
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+            keys.to_string(),
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY",
+            r#"{"rules":[{"effect":"allow","actions":["read","write","delete","destructive"],"when":{}}]}"#,
+        );
+        std::env::remove_var("WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE");
+    }
+    let (member_p, subject_p) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+    let as_member = bearer(sign_as(&kid, &member_p.to_string(), &[]));
+    let as_subject = bearer(sign_as(&kid, &subject_p.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-scope", &[("svc", &["true"])]));
+
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &member_p.to_string(), &mine, "member").await;
+        let create = |org: String, person: String, number: &'static str, token: String| {
+            let request = &request;
+            async move {
+                request
+                    .post("/api/workers")
+                    .add_header("authorization", token)
+                    .json(&json!({
+                        "person_ref": format!("person:{person}"), "organization_ref": org,
+                        "worker_number": number, "display_name": "Scope Test",
+                        "employment_type": "permanent", "department": "engineering",
+                        "job_title": "Engineer", "hired_on": "2020-01-05",
+                    }))
+                    .await
+            }
+        };
+        // A caller with a membership only may not create into an organization outside their scope: `404`, as for a read.
+        let outside = create(
+            theirs.clone(),
+            subject_p.to_string(),
+            "SC-0",
+            as_member.clone(),
+        )
+        .await;
+        assert_eq!(outside.status_code(), 404, "{}", outside.text());
+        let inside = create(
+            mine.clone(),
+            subject_p.to_string(),
+            "SC-2",
+            as_member.clone(),
+        )
+        .await;
+        assert_eq!(inside.status_code(), 200, "{}", inside.text());
+        // An operator is outside organization scope, so the same write by it is not refused for scope.
+        let made = create(theirs.clone(), subject_p.to_string(), "SC-1", svc.clone()).await;
+        assert_eq!(made.status_code(), 200, "{}", made.text());
+        let worker = made.json::<Value>()["pid"].as_str().unwrap().to_string();
+        // The person reads their own record with no membership anywhere.
+        let own = request
+            .get(&format!("/api/workers/{worker}"))
+            .add_header("authorization", as_subject.clone())
+            .await;
+        assert_eq!(own.status_code(), 200, "{}", own.text());
+    })
+    .await;
+}

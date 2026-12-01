@@ -25,6 +25,9 @@ async fn list_notifications(
     let window = super::window(&page)?;
     let (limit, offset) = window.bounds();
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
@@ -66,6 +69,9 @@ async fn mark_read(
     .await?
     .ok_or(Error::NotFound)?;
     let owner = records::worker_by_pid(&ctx, notification.worker_pid).await?;
+    if auth::acting_for_other(&caller, &owner.person_ref) {
+        super::ensure_org_writable(&ctx, &caller, &owner.organization_ref).await?;
+    }
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,

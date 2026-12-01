@@ -1,17 +1,100 @@
 //! Derived views: the skills matrix, training analytics and the mentorship overview.
 
 // A section of one controller: it shares the parent module's imports.
-use super::{AppContext, Deserialize, Response, Result, State, Uuid, debug_handler, format};
+use super::{
+    AppContext, Deserialize, MaybeAuthUser, Response, Result, State, Uuid, debug_handler, format,
+};
 use crate::db::pool;
 use crate::sql_time::SqlDate;
 use jiff::{Timestamp, civil::Date};
+
+async fn load_matrix_cells(
+    ctx: &AppContext,
+    scoped: Option<&[String]>,
+) -> Result<Vec<(String, Uuid, i64, i64, i64)>> {
+    if let Some(orgs) = scoped {
+        Ok(sqlx::query_as(
+            "SELECT w.department, ws.skill_pid,
+                    COUNT(*) AS total,
+                    SUM(ws.proficiency)::bigint AS sum,
+                    COUNT(*) FILTER (WHERE ws.target IS NOT NULL AND ws.proficiency < ws.target) AS below
+               FROM worker_skills ws
+               JOIN workers w ON w.pid = ws.worker_pid AND w.deleted_at IS NULL
+              WHERE ws.deleted_at IS NULL AND w.organization_ref = ANY($1)
+              GROUP BY w.department, ws.skill_pid",
+        )
+        .bind(orgs)
+        .fetch_all(pool(ctx))
+        .await?)
+    } else {
+        Ok(sqlx::query!(
+            r#"SELECT w.department, ws.skill_pid,
+                  COUNT(*) AS "total!",
+                  SUM(ws.proficiency)::bigint AS "sum!",
+                  COUNT(*) FILTER (WHERE ws.target IS NOT NULL AND ws.proficiency < ws.target) AS "below!"
+           FROM worker_skills ws
+           JOIN workers w ON w.pid = ws.worker_pid AND w.deleted_at IS NULL
+           WHERE ws.deleted_at IS NULL
+           GROUP BY w.department, ws.skill_pid"#,
+        )
+        .fetch_all(pool(ctx))
+        .await?
+        .into_iter()
+        .map(|row| (row.department, row.skill_pid, row.total, row.sum, row.below))
+        .collect())
+    }
+}
+
+async fn load_matrix_gaps(
+    ctx: &AppContext,
+    scoped: Option<&[String]>,
+) -> Result<Vec<(Uuid, String, Uuid, i32, Option<i32>)>> {
+    if let Some(orgs) = scoped {
+        Ok(sqlx::query_as(
+            "SELECT ws.worker_pid, w.department, ws.skill_pid, ws.proficiency, ws.target
+               FROM worker_skills ws
+               JOIN workers w ON w.pid = ws.worker_pid AND w.deleted_at IS NULL
+              WHERE ws.deleted_at IS NULL AND ws.target IS NOT NULL AND ws.proficiency < ws.target
+                AND w.organization_ref = ANY($1)
+              ORDER BY ws.id",
+        )
+        .bind(orgs)
+        .fetch_all(pool(ctx))
+        .await?)
+    } else {
+        Ok(sqlx::query!(
+            "SELECT ws.worker_pid, w.department, ws.skill_pid, ws.proficiency, ws.target
+         FROM worker_skills ws
+         JOIN workers w ON w.pid = ws.worker_pid AND w.deleted_at IS NULL
+         WHERE ws.deleted_at IS NULL AND ws.target IS NOT NULL AND ws.proficiency < ws.target
+         ORDER BY ws.id",
+        )
+        .fetch_all(pool(ctx))
+        .await?
+        .into_iter()
+        .map(|row| {
+            (
+                row.worker_pid,
+                row.department,
+                row.skill_pid,
+                row.proficiency,
+                row.target,
+            )
+        })
+        .collect())
+    }
+}
 
 /// `GET /api/learning/skills-matrix` — per-department skill coverage:
 /// for each (department, skill) the count of workers at each
 /// proficiency and the average, plus per-skill gap counts
 /// (proficiency below a declared target).
 #[debug_handler]
-pub(super) async fn skills_matrix(State(ctx): State<AppContext>) -> Result<Response> {
+pub(super) async fn skills_matrix(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    let scoped = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
     let skill_rows = sqlx::query!("SELECT pid, name FROM skills WHERE deleted_at IS NULL")
         .fetch_all(pool(&ctx))
         .await?;
@@ -22,45 +105,28 @@ pub(super) async fn skills_matrix(State(ctx): State<AppContext>) -> Result<Respo
     // (department, skill) → (count, sum, gap_count), counted by the database over workers who still exist.
     let mut cells: std::collections::BTreeMap<(String, Uuid), (usize, i64, usize)> =
         std::collections::BTreeMap::new();
-    for row in sqlx::query!(
-        r#"SELECT w.department, ws.skill_pid,
-                  COUNT(*) AS "total!",
-                  SUM(ws.proficiency)::bigint AS "sum!",
-                  COUNT(*) FILTER (WHERE ws.target IS NOT NULL AND ws.proficiency < ws.target) AS "below!"
-           FROM worker_skills ws
-           JOIN workers w ON w.pid = ws.worker_pid AND w.deleted_at IS NULL
-           WHERE ws.deleted_at IS NULL
-           GROUP BY w.department, ws.skill_pid"#,
-    )
-    .fetch_all(pool(&ctx))
-    .await?
+    for (department, skill_pid, total, sum, below) in
+        load_matrix_cells(&ctx, scoped.as_deref()).await?
     {
-        let cell = cells.entry((row.department, row.skill_pid)).or_default();
-        cell.0 = crate::controllers::count_usize(row.total)?;
-        cell.1 = row.sum;
-        cell.2 = crate::controllers::count_usize(row.below)?;
+        let cell = cells.entry((department, skill_pid)).or_default();
+        cell.0 = crate::controllers::count_usize(total)?;
+        cell.1 = sum;
+        cell.2 = crate::controllers::count_usize(below)?;
     }
     // The named gaps: declared below a declared target.
-    let gaps: Vec<serde_json::Value> = sqlx::query!(
-        "SELECT ws.worker_pid, w.department, ws.skill_pid, ws.proficiency, ws.target
-         FROM worker_skills ws
-         JOIN workers w ON w.pid = ws.worker_pid AND w.deleted_at IS NULL
-         WHERE ws.deleted_at IS NULL AND ws.target IS NOT NULL AND ws.proficiency < ws.target
-         ORDER BY ws.id",
-    )
-    .fetch_all(pool(&ctx))
-    .await?
-    .into_iter()
-    .map(|row| {
-        serde_json::json!({
-            "worker_pid": row.worker_pid,
-            "department": row.department,
-            "skill": skill_name.get(&row.skill_pid),
-            "proficiency": row.proficiency,
-            "target": row.target,
+    let gaps: Vec<serde_json::Value> = load_matrix_gaps(&ctx, scoped.as_deref())
+        .await?
+        .into_iter()
+        .map(|(worker_pid, department, skill_pid, proficiency, target)| {
+            serde_json::json!({
+                "worker_pid": worker_pid,
+                "department": department,
+                "skill": skill_name.get(&skill_pid),
+                "proficiency": proficiency,
+                "target": target,
+            })
         })
-    })
-    .collect();
+        .collect();
     let matrix: Vec<serde_json::Value> = cells
         .iter()
         .map(|((department, skill_pid), (count, sum, gap))| {

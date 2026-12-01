@@ -231,6 +231,9 @@ pub(crate) async fn writable_worker(
 ) -> Result<crate::models::_entities::workers::Model> {
     let worker =
         crate::models::records::worker_by_pid(ctx, crate::models::records::parse_pid(pid)?).await?;
+    if crate::auth::acting_for_other(caller, &worker.person_ref) {
+        ensure_worker_in_scope(ctx, caller, &worker).await?;
+    }
     crate::auth::authorize_record(
         caller,
         authentication_verifier::Action::Write,
@@ -238,6 +241,53 @@ pub(crate) async fn writable_worker(
     )
     .map_err(record_rejection)?;
     Ok(worker)
+}
+
+/// Whether the caller is outside organization scope by attribute: an HR, payroll, service or administrator persona
+/// in the token itself ([`crate::need_to_know::has_privileged_attrs`]; the reference policy gives them every record), or
+/// the occupational-health persona, which records health requirements across organizations.
+/// Anyone else is scoped by their memberships (WPM-D242).
+pub(crate) fn is_org_unscoped(caller: &crate::auth::MaybeAuthUser) -> bool {
+    caller.claims().is_some_and(|c| {
+        crate::need_to_know::has_privileged_attrs(c)
+            || c.attrs
+                .get("occupational_health")
+                .is_some_and(|v| v.iter().any(|s| s == "true"))
+    })
+}
+
+/// A write into an organization needs it in the caller's scope; a persona by attribute is outside
+/// organization scope (WPM-R302, WPM-D242). `404` when out of scope, as for every scoped read.
+///
+/// # Errors
+///
+/// `404` when out of scope; a database error.
+pub(crate) async fn ensure_org_writable(
+    ctx: &AppContext,
+    caller: &crate::auth::MaybeAuthUser,
+    org: &str,
+) -> Result<()> {
+    if is_org_unscoped(caller) {
+        return Ok(());
+    }
+    ensure_org_in_scope(ctx, caller, org).await
+}
+
+/// [`ensure_org_writable`] for a worker's record: a person acts on their own record whatever their memberships
+/// (WPM-R302).
+///
+/// # Errors
+///
+/// `404` when out of scope; a database error.
+pub(crate) async fn ensure_worker_in_scope(
+    ctx: &AppContext,
+    caller: &crate::auth::MaybeAuthUser,
+    worker: &crate::models::_entities::workers::Model,
+) -> Result<()> {
+    if crate::auth::acting_for_other(caller, &worker.person_ref) {
+        ensure_org_writable(ctx, caller, &worker.organization_ref).await?;
+    }
+    Ok(())
 }
 
 /// `404` for an organization outside the caller's scope, as for every scoped read.

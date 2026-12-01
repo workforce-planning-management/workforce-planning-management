@@ -76,6 +76,7 @@ pub(super) async fn create_plan(
         problems.cap_text("rationale", text);
     }
     ensure_valid(&problems.into_vec())?;
+    crate::controllers::ensure_org_writable(&ctx, &caller, &payload.organization_ref).await?;
     rules::validate_plan(
         &payload.name,
         payload.horizon_start,

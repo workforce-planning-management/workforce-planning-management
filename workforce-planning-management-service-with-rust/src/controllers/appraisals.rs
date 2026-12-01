@@ -18,14 +18,38 @@ use axa::prelude::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::{ensure_valid, record_rejection, unprocessable};
+use super::{ensure_org_writable, ensure_valid, forbidden, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
-use crate::models::_entities::appraisals;
+use crate::models::_entities::{appraisals, workers};
 use crate::models::records;
+use crate::rules::access::Relation;
 use crate::rules::appraisal as rules;
 use crate::rules::notify;
 use crate::validation::Problems;
+
+/// Enforce need-to-know on appraisal reads: the person themself, optionally their line managers, or privileged HR/admin.
+async fn require_appraisal_reader(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    subject: &workers::Model,
+    allow_managers: bool,
+) -> Result<()> {
+    if !auth::require_auth() {
+        return Ok(());
+    }
+    let Some(claims) = caller.claims() else {
+        return Err(forbidden("not permitted: this record is need-to-know"));
+    };
+    let facts = crate::need_to_know::facts_for(ctx, claims, subject).await?;
+    let permitted = facts.privileged
+        || facts.relation == Relation::Own
+        || (allow_managers && facts.relation == Relation::Manager);
+    if !permitted {
+        return Err(forbidden("not permitted: this record is need-to-know"));
+    }
+    Ok(())
+}
 
 /// A `{pid}` reference response.
 #[derive(serde::Serialize)]
@@ -109,6 +133,7 @@ async fn list_appraisals(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let subject = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    require_appraisal_reader(&ctx, &caller, &subject, true).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
@@ -310,8 +335,14 @@ async fn appraisal_status(
 /// display names and a responded flag. **Who** responded, never what
 /// (WPM-D21).
 #[debug_handler]
-async fn get_appraisal(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn get_appraisal(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
     let appraisal = find_appraisal(&ctx, &pid).await?;
+    let subject = records::worker_by_pid(&ctx, appraisal.worker_pid).await?;
+    require_appraisal_reader(&ctx, &caller, &subject, true).await?;
     // A rater's name is the first worker row with that pid; responded is whether a response of this appraisal names the
     // nomination.
     let nominations = sqlx::query!(
@@ -450,6 +481,7 @@ async fn report(
         return Err(unprocessable("the report is readable once shared"));
     }
     let subject = records::worker_by_pid(&ctx, appraisal.worker_pid).await?;
+    ensure_org_writable(&ctx, &caller, &subject.organization_ref).await?;
     let obligations = auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
@@ -548,6 +580,7 @@ async fn rater_requests(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let rater = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    require_appraisal_reader(&ctx, &caller, &rater, false).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,

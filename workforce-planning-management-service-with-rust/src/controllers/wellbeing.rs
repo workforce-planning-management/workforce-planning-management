@@ -547,7 +547,21 @@ async fn acknowledge(
 /// stored; WPM-D18). No worker appears in the payload, and there is
 /// deliberately no per-manager or per-worker variant of this view.
 #[debug_handler]
-async fn uptake(State(ctx): State<AppContext>) -> Result<Response> {
+async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    if auth::require_auth() {
+        let permitted = match caller.claims() {
+            Some(claims) => {
+                crate::need_to_know::has_privileged_attrs(claims)
+                    || crate::need_to_know::privileged_by_membership(&ctx, claims, None).await?
+            }
+            None => false,
+        };
+        if !permitted {
+            return Err(super::forbidden(
+                "not permitted: wellbeing uptake is restricted to HR",
+            ));
+        }
+    }
     let entitlements = live_entitlements(&ctx, None).await?;
     let acks = sqlx::query!(
         "SELECT entitlement_pid, worker_pid, response FROM entitlement_acknowledgements ORDER BY id"
@@ -818,10 +832,19 @@ async fn survey_results(
             "mean": mean,
         }),
     };
-    let departments: Vec<serde_json::Value> = by_department
+    let dept_counts: Vec<(&str, usize)> = by_department
         .iter()
-        .map(|(department, scores)| {
-            let mut cell = cell_json(&pulse::aggregate_cell(scores));
+        .map(|(department, scores)| (*department, scores.len()))
+        .collect();
+    let suppressed = crate::rules::suppression::with_total(&dept_counts, pulse::K_ANONYMITY);
+    let departments: Vec<serde_json::Value> = suppressed
+        .cells
+        .iter()
+        .map(|(department, shown)| {
+            let mut cell = match (shown, by_department.get(department)) {
+                (Some(_), Some(scores)) => cell_json(&pulse::aggregate_cell(scores)),
+                _ => cell_json(&pulse::Cell::Suppressed),
+            };
             if let Some(object) = cell.as_object_mut() {
                 object.insert("department".into(), serde_json::json!(department));
             }
@@ -829,15 +852,21 @@ async fn survey_results(
         })
         .collect();
     let all_scores: Vec<i32> = responses.iter().map(|r| r.score).collect();
+    let overall = if suppressed.total.is_some() {
+        cell_json(&pulse::aggregate_cell(&all_scores))
+    } else {
+        cell_json(&pulse::Cell::Suppressed)
+    };
     format::json(serde_json::json!({
         "as_of": Timestamp::now(),
         "survey": { "pid": survey.pid, "name": survey.name, "question": survey.question },
-        "overall": cell_json(&pulse::aggregate_cell(&all_scores)),
+        "overall": overall,
         "departments": departments,
         "derivation": format!(
             "anonymous by construction — responses store no author, so counts are \
              responses, not respondents; any cell (department or overall) with fewer \
-             than {} responses is suppressed, count withheld",
+             than {} responses is suppressed (count withheld), with complementary \
+             suppression so a single hidden department cannot be derived from overall",
             pulse::K_ANONYMITY
         ),
     }))

@@ -175,11 +175,11 @@ fn validate_worker(p: &WorkerPayload) -> Vec<String> {
 
 /// The live `manager_of` map for the cycle check (worker pid →
 /// manager pid).
-async fn manager_map(ctx: &AppContext) -> Result<HashMap<Uuid, Uuid>> {
+async fn manager_map<'e>(executor: impl sqlx::PgExecutor<'e>) -> Result<HashMap<Uuid, Uuid>> {
     let rows = sqlx::query!(
         r#"SELECT pid, manager_pid AS "manager_pid!" FROM workers WHERE deleted_at IS NULL AND manager_pid IS NOT NULL"#
     )
-    .fetch_all(db::pool(ctx))
+    .fetch_all(executor)
     .await?;
     Ok(rows.into_iter().map(|e| (e.pid, e.manager_pid)).collect())
 }
@@ -192,8 +192,10 @@ async fn create_worker(
     Json(payload): Json<WorkerPayload>,
 ) -> Result<Response> {
     ensure_valid(&validate_worker(&payload))?;
+    super::ensure_org_writable(&ctx, &caller, &payload.organization_ref).await?;
     if let Some(manager) = payload.manager_pid {
-        records::worker_by_pid(&ctx, manager).await?;
+        let mgr = records::worker_by_pid(&ctx, manager).await?;
+        super::ensure_org_writable(&ctx, &caller, &mgr.organization_ref).await?;
     }
     let mut tx = db::pool(&ctx).begin().await?;
     let row = sqlx::query!(
@@ -378,6 +380,10 @@ async fn get_worker(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    // A person reads their own record whatever their memberships (WPM-R302).
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let obligations = auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
@@ -430,6 +436,7 @@ async fn update_worker(
     Json(payload): Json<WorkerUpdate>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,
@@ -483,13 +490,6 @@ async fn update_worker(
     {
         return Err(super::forbidden("where the work is done is set by HR"));
     }
-    if let Some(manager) = payload.manager_pid {
-        records::worker_by_pid(&ctx, manager).await?;
-        let map = manager_map(&ctx).await?;
-        if org::would_create_cycle(worker.pid, manager, &map) {
-            return Err(unprocessable("manager assignment would create a cycle"));
-        }
-    }
     // A field left out keeps what is recorded. A location or a place of work that is given is set, blank clearing it;
     // the manager is cleared on request, else set when given.
     let set_location = payload.location.is_some();
@@ -506,6 +506,24 @@ async fn update_worker(
         payload.manager_pid
     };
     let mut tx = db::pool(&ctx).begin().await?;
+    if let Some(manager_pid) = payload.manager_pid {
+        // Serialise manager-graph updates so two concurrent requests cannot race to form a cycle.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext('workers_manager_graph'))")
+            .execute(&mut *tx)
+            .await?;
+        let manager_org: String = sqlx::query_scalar(
+            "SELECT organization_ref FROM workers WHERE pid = $1 AND deleted_at IS NULL",
+        )
+        .bind(manager_pid)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(Error::NotFound)?;
+        super::ensure_org_writable(&ctx, &caller, &manager_org).await?;
+        let map = manager_map(&mut *tx).await?;
+        if org::would_create_cycle(worker.pid, manager_pid, &map) {
+            return Err(unprocessable("manager assignment would create a cycle"));
+        }
+    }
     let row = sqlx::query_as!(
         workers::Model,
         r#"UPDATE workers
@@ -589,21 +607,30 @@ async fn change_status(
     problems.cap_opt("reason", payload.reason.as_deref());
     ensure_valid(&problems.into_vec())?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
-    lifecycle::check("worker", lifecycle::WORKER, &worker.status, &payload.to)
+    let mut tx = db::pool(&ctx).begin().await?;
+    let from: String = sqlx::query_scalar(
+        "SELECT status FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(worker.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lifecycle::check("worker", lifecycle::WORKER, &from, &payload.to)
         .map_err(|e| unprocessable(&e))?;
-    if worker.status == "onboarding" && payload.to == "active" {
+    if from == "onboarding" && payload.to == "active" {
         let open = sqlx::query_scalar!(
             r#"SELECT COUNT(*) AS "open!" FROM onboarding_items
                 WHERE worker_pid = $1 AND deleted_at IS NULL AND mandatory AND status = 'pending'"#,
             worker.pid,
         )
-        .fetch_one(db::pool(&ctx))
+        .fetch_one(&mut *tx)
         .await?;
         if open > 0 {
             return Err(unprocessable(&format!(
@@ -611,11 +638,9 @@ async fn change_status(
             )));
         }
     }
-    let from = worker.status.clone();
     let number = worker.worker_number.clone();
     let department = worker.department.clone();
     let ends = (payload.to == "terminated" || payload.to == "retired").then(crate::dates::today);
-    let mut tx = db::pool(&ctx).begin().await?;
     let row = sqlx::query_as!(
         workers::Model,
         r#"UPDATE workers SET status = $2, terminated_on = COALESCE($3, terminated_on)
@@ -714,6 +739,7 @@ async fn delete_worker(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Destructive,
@@ -989,6 +1015,7 @@ async fn enroll(
     Json(payload): Json<EnrollmentPayload>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let plan = sqlx::query!(
         "SELECT pid, name FROM benefit_plans WHERE pid = $1 AND deleted_at IS NULL",
         payload.plan_pid,
@@ -1051,9 +1078,11 @@ async fn enroll(
 #[debug_handler]
 async fn list_enrollments(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let rows = sqlx::query_as!(
         benefit_enrollments::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, plan_pid, worker_pid, starts_on,
@@ -1081,6 +1110,13 @@ async fn unenroll(
     .fetch_optional(db::pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
+    let worker_pid: Uuid =
+        sqlx::query_scalar("SELECT worker_pid FROM benefit_enrollments WHERE id = $1")
+            .bind(id)
+            .fetch_one(db::pool(&ctx))
+            .await?;
+    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
         "UPDATE benefit_enrollments SET deleted_at = now() WHERE id = $1",

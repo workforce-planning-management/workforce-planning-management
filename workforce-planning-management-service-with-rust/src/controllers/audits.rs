@@ -8,15 +8,31 @@ use axa::prelude::*;
 use jiff::Timestamp;
 use serde::Deserialize;
 
+use crate::auth::MaybeAuthUser;
 use crate::db;
 use crate::models::_entities::audit_logs::Model as Audit;
 use crate::models::audit_logs::ChainReport;
 use crate::models::records;
 use crate::streaming::{self, Envelope, EventView};
 
+/// Refuse org-scoped callers from reading deployment-wide audit trails or event streams across
+/// organizations outside their scope. Global privileged callers (`hr`, `payroll`, `admin`, `svc` by attribute) and unauthenticated test/dev runs pass.
+fn require_global_audit_reader(caller: &MaybeAuthUser) -> Result<()> {
+    let Some(claims) = caller.claims() else {
+        return Ok(());
+    };
+    if !crate::need_to_know::has_privileged_attrs(claims) {
+        return Err(super::forbidden(
+            "deployment-wide audit and event streams require global privileged access",
+        ));
+    }
+    Ok(())
+}
+
 /// `GET /api/audits/recent` — the most recent entries (cap 100).
 #[debug_handler]
-async fn recent(State(ctx): State<AppContext>) -> Result<Response> {
+async fn recent(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    require_global_audit_reader(&caller)?;
     let rows = sqlx::query_as!(
         Audit,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, entity, entity_pid, action, actor,
@@ -64,7 +80,8 @@ pub(crate) async fn verify_chain(ctx: &AppContext) -> Result<ChainReport> {
 /// `GET /api/audits/verify` — check the whole audit chain (WPM-R115). Reports the first break,
 /// the number of entries and the head hash. Privileged callers only.
 #[debug_handler]
-async fn verify(State(ctx): State<AppContext>) -> Result<Response> {
+async fn verify(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    require_global_audit_reader(&caller)?;
     format::json(verify_chain(&ctx).await?)
 }
 
@@ -88,8 +105,10 @@ struct ExportParams {
 #[debug_handler]
 async fn export(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(params): Query<ExportParams>,
 ) -> Result<Response> {
+    require_global_audit_reader(&caller)?;
     let after = params.after.unwrap_or(0);
     if after < 0 {
         return Err(super::unprocessable("after must not be negative"));
@@ -130,13 +149,36 @@ async fn export(
 
 /// `GET /api/audits/{entity_pid}` — one record's trail.
 #[debug_handler]
-async fn for_entity(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn for_entity(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let entity_pid = records::parse_pid(&pid)?;
+    if !super::is_org_unscoped(&caller)
+        && let Some(orgs) =
+            crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let worker_org: Option<String> =
+            sqlx::query_scalar("SELECT organization_ref FROM workers WHERE pid = $1")
+                .bind(entity_pid)
+                .fetch_optional(db::pool(&ctx))
+                .await?;
+        let in_scope = worker_org
+            .as_deref()
+            .is_some_and(|org| orgs.iter().any(|allowed| allowed == org));
+        if !in_scope {
+            return Err(super::forbidden(
+                "record is outside your organization scope",
+            ));
+        }
+    }
     let rows = sqlx::query_as!(
         Audit,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, entity, entity_pid, action, actor,
                   snapshot, chain_seq, prev_hash, entry_hash
              FROM audit_logs WHERE entity_pid = $1 ORDER BY id DESC"#,
-        records::parse_pid(&pid)?,
+        entity_pid,
     )
     .fetch_all(db::pool(&ctx))
     .await?;
@@ -157,8 +199,10 @@ const DEPARTMENT_LIMIT: i64 = 200;
 #[debug_handler]
 async fn department(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(params): Query<DepartmentParams>,
 ) -> Result<Response> {
+    require_global_audit_reader(&caller)?;
     // Filter before the cap: unrelated high-volume audit activity must not hide this department's
     // entries merely because it filled a larger pre-filter page (WPM-T547).
     let rows = sqlx::query_as!(
@@ -180,7 +224,8 @@ async fn department(
 /// `GET /api/events/recent` — the flat event view (memory ring under
 /// the default transport; the outbox table under `outbox`).
 #[debug_handler]
-async fn events_recent(State(ctx): State<AppContext>) -> Result<Response> {
+async fn events_recent(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    require_global_audit_reader(&caller)?;
     if streaming::transport().is_outbox() {
         let payloads =
             sqlx::query_scalar!("SELECT payload FROM event_outbox ORDER BY id DESC LIMIT 100")

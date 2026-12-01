@@ -24,6 +24,24 @@ async fn find_mentorship(ctx: &AppContext, pid: &str) -> Result<mentorships::Mod
     .ok_or(Error::NotFound)
 }
 
+/// Check org scope on a mentorship's participants when the caller is neither participant.
+async fn ensure_mentorship_in_scope(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    mentor_pid: Uuid,
+    mentee_pid: Uuid,
+) -> Result<()> {
+    let mentor = records::worker_by_pid(ctx, mentor_pid).await?;
+    let mentee = records::worker_by_pid(ctx, mentee_pid).await?;
+    if crate::auth::acting_for_other(caller, &mentor.person_ref)
+        && crate::auth::acting_for_other(caller, &mentee.person_ref)
+    {
+        crate::controllers::ensure_org_writable(ctx, caller, &mentor.organization_ref).await?;
+        crate::controllers::ensure_org_writable(ctx, caller, &mentee.organization_ref).await?;
+    }
+    Ok(())
+}
+
 /// `POST /api/mentorships` body.
 #[derive(Debug, Deserialize)]
 pub(super) struct MentorshipPayload {
@@ -46,8 +64,10 @@ pub(super) async fn create_mentorship(
         problems.push("mentor and mentee must be different workers");
     }
     ensure_valid(&problems.into_vec())?;
-    records::worker_by_pid(&ctx, payload.mentor_pid).await?;
-    records::worker_by_pid(&ctx, payload.mentee_pid).await?;
+    let mentor = records::worker_by_pid(&ctx, payload.mentor_pid).await?;
+    let mentee = records::worker_by_pid(&ctx, payload.mentee_pid).await?;
+    crate::controllers::ensure_org_writable(&ctx, &caller, &mentor.organization_ref).await?;
+    crate::controllers::ensure_org_writable(&ctx, &caller, &mentee.organization_ref).await?;
     let pid = Uuid::new_v4();
     let mut tx = crate::db::pool(&ctx).begin().await?;
     sqlx::query!(
@@ -81,11 +101,17 @@ pub(super) async fn mentorship_status(
     Json(payload): Json<StatusPayload>,
 ) -> Result<Response> {
     let row = find_mentorship(&ctx, &pid).await?;
-    rules::mentorship_transition(&row.status, &payload.to)
-        .map_err(|reason| unprocessable(&reason))?;
+    ensure_mentorship_in_scope(&ctx, &caller, row.mentor_pid, row.mentee_pid).await?;
     let today = crate::dates::today();
-    let from = row.status.clone();
     let mut tx = crate::db::pool(&ctx).begin().await?;
+    let from: String = sqlx::query_scalar(
+        "SELECT status FROM mentorships WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    rules::mentorship_transition(&from, &payload.to).map_err(|reason| unprocessable(&reason))?;
     // Activating stamps `started_on`, closing stamps `ended_on`; any other move leaves both.
     let updated = sqlx::query_as!(
         mentorships::Model,
@@ -131,17 +157,25 @@ pub(super) async fn log_session(
     Json(payload): Json<SessionPayload>,
 ) -> Result<Response> {
     let mentorship = find_mentorship(&ctx, &pid).await?;
-    if mentorship.status != "active" {
-        return Err(unprocessable(
-            "sessions can only be logged on an active mentorship",
-        ));
-    }
+    ensure_mentorship_in_scope(&ctx, &caller, mentorship.mentor_pid, mentorship.mentee_pid).await?;
     let mut problems = Problems::new();
     problems.require_text("notes", &payload.notes);
     problems.cap_text("notes", &payload.notes);
     ensure_valid(&problems.into_vec())?;
     let session = Uuid::new_v4();
     let mut tx = crate::db::pool(&ctx).begin().await?;
+    let current_status: String = sqlx::query_scalar(
+        "SELECT status FROM mentorships WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(mentorship.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if current_status != "active" {
+        return Err(unprocessable(
+            "sessions can only be logged on an active mentorship",
+        ));
+    }
     sqlx::query!(
         "INSERT INTO mentorship_sessions (pid, mentorship_pid, held_on, notes) VALUES ($1, $2, $3, $4)",
         session,
@@ -168,9 +202,11 @@ pub(super) async fn log_session(
 #[debug_handler]
 pub(super) async fn get_mentorship(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let mentorship = find_mentorship(&ctx, &pid).await?;
+    ensure_mentorship_in_scope(&ctx, &caller, mentorship.mentor_pid, mentorship.mentee_pid).await?;
     let sessions = sqlx::query_as!(
         mentorship_sessions::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, mentorship_pid, held_on, notes

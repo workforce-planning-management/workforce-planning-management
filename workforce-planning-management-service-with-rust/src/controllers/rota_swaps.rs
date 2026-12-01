@@ -35,6 +35,9 @@ async fn writable_worker(
     pid: Uuid,
 ) -> Result<workers::Model> {
     let worker = records::worker_by_pid(ctx, pid).await?;
+    if auth::acting_for_other(caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(ctx, caller, &worker).await?;
+    }
     auth::authorize_record(
         caller,
         authentication_verifier::Action::Write,
@@ -192,16 +195,21 @@ async fn tell(
     Ok(())
 }
 
-/// Move a requested swap to `to`, once. Returns the request and its rota.
+/// Move a requested swap to `to`, once, under a row lock.
 async fn decide(
     tx: &mut sqlx::PgConnection,
     request: &rota_swap_requests::Model,
     to: &str,
 ) -> Result<()> {
-    if !rules::swap_can_move(&request.status, to) {
+    let current_status: String =
+        sqlx::query_scalar("SELECT status FROM rota_swap_requests WHERE id = $1 FOR UPDATE")
+            .bind(request.id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(Error::NotFound)?;
+    if !rules::swap_can_move(&current_status, to) {
         return Err(unprocessable(&format!(
-            "that request is already {}",
-            request.status
+            "that request is already {current_status}"
         )));
     }
     sqlx::query!(
@@ -248,6 +256,19 @@ async fn accept(
     let froms: Vec<Date> = stretches.iter().map(|run| run.from).collect();
     let tos: Vec<Date> = stretches.iter().map(|run| run.to).collect();
     let mut tx = db::pool(&ctx).begin().await?;
+    // Lock and transition the swap request before inserting overrides so concurrent accepts
+    // cannot duplicate overrides or race with a cancellation.
+    let current_status: String =
+        sqlx::query_scalar("SELECT status FROM rota_swap_requests WHERE id = $1 FOR UPDATE")
+            .bind(request.id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(Error::NotFound)?;
+    if !rules::swap_can_move(&current_status, "accepted") {
+        return Err(unprocessable(&format!(
+            "that request is already {current_status}"
+        )));
+    }
     // Every stretch becomes the taker's override, in one statement.
     sqlx::query!(
         "INSERT INTO rota_overrides (pid, rota_pid, worker_pid, starts_on, ends_on, note, created_by)

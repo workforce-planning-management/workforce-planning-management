@@ -84,15 +84,15 @@ fn not_privileged() -> Error {
     forbidden("not privileged to manage this role in this organization")
 }
 
-/// Whether `caller` may declare or revoke a confederation edge naming
-/// `parent_organization_ref` as the parent: either the coarse operator
-/// bypass (see [`may_manage_membership`]), or a **direct** `org_admin`
-/// membership in that exact organization. Deliberately not extended
-/// through an ancestor confederation (unlike read-scoping, which does
-/// expand transitively) — declaring where an organization sits in the
-/// tree is a structural change with a bigger blast radius than adding
-/// one member, so it stays scoped to admins of the organization named
-/// as parent, not admins further up the tree.
+/// Whether `caller` may declare or revoke a confederation edge involving
+/// `organization_ref`: either the coarse operator bypass (see
+/// [`may_manage_membership`]), or a **direct** `org_admin` membership in that
+/// exact organization. Deliberately not extended through an ancestor
+/// confederation (unlike read-scoping, which does expand transitively) —
+/// declaring where an organization sits in the tree is a structural change with
+/// a bigger blast radius than adding one member. Granting an edge requires
+/// authority over **both** parent and child organizations so one organization's
+/// admin can never unilaterally adopt another organization and inherit its scope.
 ///
 /// # Errors
 ///
@@ -100,7 +100,7 @@ fn not_privileged() -> Error {
 async fn may_manage_confederation(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
-    parent_organization_ref: &str,
+    organization_ref: &str,
 ) -> Result<bool> {
     if !auth::require_auth() {
         return Ok(true);
@@ -120,7 +120,7 @@ async fn may_manage_confederation(
     let mine = memberships::caller_memberships(ctx, claims).await?;
     Ok(mine
         .iter()
-        .any(|m| m.organization_ref == parent_organization_ref && m.role == "org_admin"))
+        .any(|m| m.organization_ref == organization_ref && m.role == "org_admin"))
 }
 
 /// A `403` for [`may_manage_confederation`] returning `false`.
@@ -223,13 +223,44 @@ struct ListQuery {
 #[debug_handler]
 async fn list_memberships(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(query): Query<ListQuery>,
 ) -> Result<Response> {
     let person_ref = match query.person_ref {
         Some(v) if !v.trim().is_empty() => v,
         _ => return Err(unprocessable("person_ref is required")),
     };
-    format::json(memberships_for(&ctx, &person_ref).await?)
+    let rows = memberships_for(&ctx, &person_ref).await?;
+    if auth::require_auth() {
+        let Some(claims) = caller.claims() else {
+            return Err(forbidden("not permitted to read organization memberships"));
+        };
+        let is_self = format!("person:{}", claims.sub) == person_ref;
+        if !is_self {
+            let is_privileged = crate::need_to_know::has_privileged_attrs(claims)
+                || crate::need_to_know::privileged_by_membership(&ctx, claims, None).await?
+                || memberships::caller_memberships(&ctx, Some(claims))
+                    .await?
+                    .iter()
+                    .any(|m| m.role == "org_admin");
+            if !is_privileged {
+                return Err(forbidden(
+                    "not permitted to read another person's organization memberships",
+                ));
+            }
+            if !crate::need_to_know::has_privileged_attrs(claims)
+                && let Some(scope) =
+                    memberships::scope_organization_refs(&ctx, Some(claims)).await?
+            {
+                let filtered: Vec<_> = rows
+                    .into_iter()
+                    .filter(|m| scope.iter().any(|org| org == &m.organization_ref))
+                    .collect();
+                return format::json(filtered);
+            }
+        }
+    }
+    format::json(rows)
 }
 
 /// `POST /api/organization-memberships` body.
@@ -431,6 +462,7 @@ struct ConfederationListQuery {
 #[debug_handler]
 async fn list_confederations(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(query): Query<ConfederationListQuery>,
     page: super::Page,
 ) -> Result<Response> {
@@ -445,6 +477,22 @@ async fn list_confederations(
         return Err(unprocessable(
             "parent_organization_ref or child_organization_ref is required",
         ));
+    }
+    if auth::require_auth()
+        && !super::is_org_unscoped(&caller)
+        && let Some(scope) = memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let out_of_scope = parent
+            .as_deref()
+            .is_some_and(|p| !scope.iter().any(|s| s == p))
+            || child
+                .as_deref()
+                .is_some_and(|c| !scope.iter().any(|s| s == c));
+        if out_of_scope {
+            return Err(forbidden(
+                "not permitted to read confederations outside your organization scope",
+            ));
+        }
     }
     let (limit, offset) = window.bounds();
     let rows: Vec<ConfederationView> = sqlx::query!(
@@ -510,7 +558,9 @@ async fn grant_confederation(
     }
     ensure_valid(&problems.into_vec())?;
 
-    if !may_manage_confederation(&ctx, &caller, &payload.parent_organization_ref).await? {
+    if !may_manage_confederation(&ctx, &caller, &payload.parent_organization_ref).await?
+        || !may_manage_confederation(&ctx, &caller, &payload.child_organization_ref).await?
+    {
         return Err(not_privileged_for_confederation());
     }
 

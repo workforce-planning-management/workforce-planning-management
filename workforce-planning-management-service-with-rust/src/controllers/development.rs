@@ -377,6 +377,7 @@ async fn list_reviews(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let rows = sqlx::query_as!(
         reviews::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, cycle_pid, kind, worker_pid,
@@ -423,6 +424,8 @@ async fn update_review(
     Json(payload): Json<ReviewUpdate>,
 ) -> Result<Response> {
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     if review.status != "draft" {
         return Err(unprocessable(&format!(
             "review is {} — only drafts are editable",
@@ -438,6 +441,18 @@ async fn update_review(
     problems.cap_opt("content", payload.content.as_deref());
     ensure_valid(&problems.into_vec())?;
     let mut tx = db::pool(&ctx).begin().await?;
+    let locked_status: String = sqlx::query_scalar(
+        "SELECT status FROM reviews WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(review.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if locked_status != "draft" {
+        return Err(unprocessable(&format!(
+            "review is {locked_status} — only drafts are editable",
+        )));
+    }
     let row = sqlx::query_as!(
         reviews::Model,
         r#"UPDATE reviews SET rating = COALESCE($2, rating), content = COALESCE($3, content)
@@ -468,10 +483,18 @@ async fn review_status(
     problems.require_token("to", tokens::REVIEW_STATUSES, &payload.to);
     ensure_valid(&problems.into_vec())?;
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
-    lifecycle::check("review", lifecycle::REVIEW, &review.status, &payload.to)
-        .map_err(|e| unprocessable(&e))?;
+    let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
-    let from = review.status.clone();
+    let from: String = sqlx::query_scalar(
+        "SELECT status FROM reviews WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(review.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lifecycle::check("review", lifecycle::REVIEW, &from, &payload.to)
+        .map_err(|e| unprocessable(&e))?;
     let row = sqlx::query_as!(
         reviews::Model,
         r#"UPDATE reviews SET status = $2
@@ -551,6 +574,8 @@ async fn create_goal(
     Json(payload): Json<GoalPayload>,
 ) -> Result<Response> {
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut problems = Problems::new();
     problems.require_text("title", &payload.title);
     if !(1_i32..=100_i32).contains(&payload.weight_percent) {
@@ -590,6 +615,15 @@ async fn update_goal(
     problems.require_token("status", tokens::GOAL_STATUSES, &payload.status);
     ensure_valid(&problems.into_vec())?;
     let pid = records::parse_pid(&pid)?;
+    let review_pid: Uuid =
+        sqlx::query_scalar("SELECT review_pid FROM goals WHERE pid = $1 AND deleted_at IS NULL")
+            .bind(pid)
+            .fetch_optional(db::pool(&ctx))
+            .await?
+            .ok_or(Error::NotFound)?;
+    let review = find_review(&ctx, review_pid).await?;
+    let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let row = sqlx::query_as!(
         goals::Model,
@@ -616,6 +650,8 @@ async fn review_detail(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let goal_rows = sqlx::query_as!(
         goals::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, review_pid, title, weight_percent,
@@ -866,11 +902,25 @@ fn expiring_window(within_days: i64) -> Result<i64> {
 #[debug_handler]
 async fn expiring_training(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(params): Query<ExpiringParams>,
 ) -> Result<Response> {
     let today = crate::dates::today();
     let within_days = expiring_window(params.within_days)?;
     let horizon = crate::controllers::tally::date_plus_days(today, within_days)?;
+    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db::pool(&ctx))
+        .await?;
+        Some(pids.into_iter().collect())
+    } else {
+        None
+    };
     let rows = sqlx::query_as!(
         training_enrollments::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, course_ref, status,
@@ -882,6 +932,14 @@ async fn expiring_training(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|r| {
+            scoped_workers
+                .as_ref()
+                .is_none_or(|allowed| allowed.contains(&r.worker_pid))
+        })
+        .collect();
     format::json(serde_json::json!({ "as_of": today, "horizon": horizon, "expiring": rows }))
 }
 
@@ -945,6 +1003,19 @@ async fn create_succession(
 /// audited (high-sensitivity, WPM-R12).
 #[debug_handler]
 async fn list_succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db::pool(&ctx))
+        .await?;
+        Some(pids.into_iter().collect())
+    } else {
+        None
+    };
     let plans = sqlx::query_as!(
         succession_plans::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, role_title, department, criticality,
@@ -954,6 +1025,14 @@ async fn list_succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    let plans: Vec<_> = plans
+        .into_iter()
+        .filter(|p| {
+            scoped_workers
+                .as_ref()
+                .is_none_or(|allowed| p.incumbent_pid.is_some_and(|inc| allowed.contains(&inc)))
+        })
+        .collect();
     let plan_pids: Vec<Uuid> = plans.iter().map(|p| p.pid).collect();
     let mut bench: std::collections::HashMap<Uuid, Vec<succession_candidates::Model>> =
         std::collections::HashMap::new();
@@ -968,6 +1047,12 @@ async fn list_succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
     .fetch_all(db::pool(&ctx))
     .await?
     {
+        if scoped_workers
+            .as_ref()
+            .is_some_and(|allowed| !allowed.contains(&candidate.worker_pid))
+        {
+            continue;
+        }
         bench.entry(candidate.plan_pid).or_default().push(candidate);
     }
     let mut out = Vec::with_capacity(plans.len());
@@ -999,6 +1084,7 @@ async fn add_succession_candidate(
 ) -> Result<Response> {
     let plan = find_succession_plan(&ctx, records::parse_pid(&pid)?).await?;
     let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut problems = Problems::new();
     problems.require_token("readiness", tokens::READINESS, &payload.readiness);
     if payload.rank < 1_i32 {
@@ -1035,7 +1121,20 @@ async fn add_succession_candidate(
 /// `GET /api/succession-plans/gaps` — critical roles (criticality ≥ 4)
 /// with no `ready_now` candidate (WPM-R12).
 #[debug_handler]
-async fn succession_gaps(State(ctx): State<AppContext>) -> Result<Response> {
+async fn succession_gaps(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db::pool(&ctx))
+        .await?;
+        Some(pids.into_iter().collect())
+    } else {
+        None
+    };
     let gaps = sqlx::query_as!(
         succession_plans::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, role_title, department, criticality,
@@ -1048,6 +1147,14 @@ async fn succession_gaps(State(ctx): State<AppContext>) -> Result<Response> {
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    let gaps: Vec<_> = gaps
+        .into_iter()
+        .filter(|p| {
+            scoped_workers
+                .as_ref()
+                .is_none_or(|allowed| p.incumbent_pid.is_some_and(|inc| allowed.contains(&inc)))
+        })
+        .collect();
     format::json(serde_json::json!({ "gaps": gaps }))
 }
 
@@ -1064,6 +1171,10 @@ async fn update_succession(
     Json(payload): Json<SuccessionUpdate>,
 ) -> Result<Response> {
     let plan = find_succession_plan(&ctx, records::parse_pid(&pid)?).await?;
+    if let Some(incumbent) = plan.incumbent_pid {
+        let worker = records::worker_by_pid(&ctx, incumbent).await?;
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let mut problems = Problems::new();
     if let Some(criticality) = payload.criticality
         && !(1_i32..=5_i32).contains(&criticality)
@@ -1077,7 +1188,8 @@ async fn update_succession(
     );
     ensure_valid(&problems.into_vec())?;
     if let Some(incumbent) = payload.incumbent_pid {
-        records::worker_by_pid(&ctx, incumbent).await?;
+        let worker = records::worker_by_pid(&ctx, incumbent).await?;
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     }
 
     let plan_pid = plan.pid;
@@ -1135,15 +1247,16 @@ async fn update_succession_candidate(
     }
     ensure_valid(&problems.into_vec())?;
 
-    let candidate = sqlx::query!(
-        "SELECT id, pid, readiness FROM succession_candidates WHERE pid = $1 AND deleted_at IS NULL",
-        records::parse_pid(&pid)?,
+    let (row_id, candidate_pid, worker_pid, from): (i32, Uuid, Uuid, String) = sqlx::query_as(
+        "SELECT id, pid, worker_pid, readiness
+           FROM succession_candidates WHERE pid = $1 AND deleted_at IS NULL",
     )
+    .bind(records::parse_pid(&pid)?)
     .fetch_optional(db::pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
-    let candidate_pid = candidate.pid;
-    let from = candidate.readiness;
+    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let updated = sqlx::query_as!(
         succession_candidates::Model,
@@ -1152,7 +1265,7 @@ async fn update_succession_candidate(
             WHERE id = $1
         RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, plan_pid, worker_pid, readiness, rank,
                   deleted_at AS "deleted_at: _""#,
-        candidate.id,
+        row_id,
         payload.readiness,
         payload.rank,
     )

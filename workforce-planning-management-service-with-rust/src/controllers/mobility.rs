@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-use super::{ensure_valid, unprocessable};
-use crate::auth::MaybeAuthUser;
+use super::{ensure_valid, record_rejection, unprocessable};
+use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::models::records;
 use crate::rules::gap as gap_rules;
@@ -125,8 +125,15 @@ fn fit_json(readiness: &gap_rules::Readiness) -> serde_json::Value {
 /// requirements last. A self-service view; it compares declarations and
 /// never ranks people.
 #[debug_handler]
-async fn role_matches(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn role_matches(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let fits = load_fits(&ctx, worker.pid).await?;
     let mut rows: Vec<(&Profile, gap_rules::Readiness)> = fits
         .profiles
@@ -161,8 +168,15 @@ async fn role_matches(State(ctx): State<AppContext>, Path(pid): Path<String>) ->
 /// worker's organization (other than their own job title), each with the
 /// worker's fit when a role profile exists for that title.
 #[debug_handler]
-async fn opportunities(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn opportunities(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let fits = load_fits(&ctx, worker.pid).await?;
     let open = sqlx::query!(
         "SELECT pid, job_title, department, status FROM requisitions
@@ -219,6 +233,9 @@ async fn express_interest(
     Json(payload): Json<InterestPayload>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let target = rules::interest_target(
         payload.role_profile_pid.is_some(),
         payload.requisition_pid.is_some(),
@@ -248,13 +265,16 @@ async fn express_interest(
         }
         rules::Target::Requisition => {
             let requisition = payload.requisition_pid.ok_or(Error::NotFound)?;
-            let status = sqlx::query_scalar!(
-                "SELECT status FROM requisitions WHERE pid = $1 AND deleted_at IS NULL",
-                requisition
+            let (status, org_ref): (String, String) = sqlx::query_as(
+                "SELECT status, organization_ref FROM requisitions WHERE pid = $1 AND deleted_at IS NULL",
             )
+            .bind(requisition)
             .fetch_optional(db)
             .await?
             .ok_or(Error::NotFound)?;
+            if auth::acting_for_other(&caller, &worker.person_ref) {
+                super::ensure_org_writable(&ctx, &caller, &org_ref).await?;
+            }
             if !matches!(status.as_str(), "open" | "interviewing") {
                 return Err(unprocessable("the requisition is not open"));
             }
@@ -307,9 +327,13 @@ async fn express_interest(
 #[debug_handler]
 async fn list_interests(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let rows = sqlx::query!(
         "SELECT pid, role_profile_pid, requisition_pid, note FROM mobility_interests
           WHERE worker_pid = $1 AND deleted_at IS NULL ORDER BY id DESC",
@@ -359,10 +383,28 @@ async fn withdraw_interest(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
+    let interest_pid = records::parse_pid(&pid)?;
+    let worker_pid: Uuid = sqlx::query_scalar(
+        "SELECT worker_pid FROM mobility_interests WHERE pid = $1 AND deleted_at IS NULL",
+    )
+    .bind(interest_pid)
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
+    auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Write,
+        &auth::worker_resource_attrs(&worker),
+    )
+    .map_err(record_rejection)?;
     let mut tx = db::pool(&ctx).begin().await?;
     let interest = sqlx::query_scalar!(
         "UPDATE mobility_interests SET deleted_at = $2 WHERE pid = $1 AND deleted_at IS NULL RETURNING pid",
-        records::parse_pid(&pid)?,
+        interest_pid,
         SqlTimestamp(Timestamp::now()),
     )
     .fetch_optional(&mut *tx)
@@ -385,18 +427,38 @@ async fn withdraw_interest(
 /// profile and per open requisition, how many workers have expressed
 /// interest. Never who (WPM-D28).
 #[debug_handler]
-async fn interest_summary(State(ctx): State<AppContext>) -> Result<Response> {
-    let rows = sqlx::query!(
-        "SELECT role_profile_pid, requisition_pid FROM mobility_interests WHERE deleted_at IS NULL"
-    )
-    .fetch_all(db::pool(&ctx))
-    .await?;
+async fn interest_summary(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    let rows: Vec<(Option<Uuid>, Option<Uuid>)> = if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        sqlx::query_as(
+            "SELECT m.role_profile_pid, m.requisition_pid
+               FROM mobility_interests m
+               JOIN workers w ON w.pid = m.worker_pid AND w.deleted_at IS NULL
+              WHERE m.deleted_at IS NULL AND w.organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db::pool(&ctx))
+        .await?
+    } else {
+        sqlx::query!(
+            "SELECT role_profile_pid, requisition_pid FROM mobility_interests WHERE deleted_at IS NULL"
+        )
+        .fetch_all(db::pool(&ctx))
+        .await?
+        .into_iter()
+        .map(|row| (row.role_profile_pid, row.requisition_pid))
+        .collect()
+    };
     let titles = target_titles(&ctx).await?;
     let mut counts: BTreeMap<(&'static str, Uuid), usize> = BTreeMap::new();
-    for row in &rows {
-        if let Some(role) = row.role_profile_pid {
+    for (role_profile_pid, requisition_pid) in &rows {
+        if let Some(role) = *role_profile_pid {
             crate::controllers::tally::bump(counts.entry(("role", role)).or_default());
-        } else if let Some(requisition) = row.requisition_pid {
+        } else if let Some(requisition) = *requisition_pid {
             crate::controllers::tally::bump(
                 counts.entry(("requisition", requisition)).or_default(),
             );

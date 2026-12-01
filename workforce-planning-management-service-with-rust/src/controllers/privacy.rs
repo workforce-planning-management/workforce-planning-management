@@ -12,7 +12,7 @@ use jiff::{Timestamp, civil::Date};
 use uuid::Uuid;
 
 use super::statutory_defaults::{self as statutory, InForce};
-use super::{forbidden, record_rejection, unprocessable};
+use super::{ensure_worker_in_scope, forbidden, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::models::_entities::{
     adjustment_requests, allocations, announcement_reads, applications, appraisal_nominations,
@@ -93,6 +93,10 @@ async fn subject_access(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    // A person reads their own record whatever their memberships (WPM-R302).
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let obligations = auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
@@ -101,13 +105,43 @@ async fn subject_access(
     .map_err(record_rejection)?;
     // A masked read of a *full export* would be a contradiction — the
     // export exists to disclose everything. Refuse rather than leak:
-    // subject access is for the subject (`$sub`) and unmasked-read
-    // personas (payroll/admin/svc), never the masked fallback.
+    // subject access is for the subject (`$sub`) and HR/admin/svc, never
+    // the masked fallback and never a payroll-only caller (which spec/auth.md
+    // excludes from HR, adjustment, injury, review, and PADR records).
     if obligations.iter().any(|o| o == "mask") {
         return Err(forbidden(
             "subject access requires an unmasked read (the export discloses \
              salary and payslips; masked callers cannot receive it)",
         ));
+    }
+    if auth::require_auth()
+        && let Some(claims) = caller.claims()
+    {
+        let is_self = crate::rules::career::is_self(&claims.sub, &worker.person_ref);
+        let is_hr_or_admin = claims
+            .attrs
+            .get("hr")
+            .is_some_and(|v| v.iter().any(|s| s == "true"))
+            || claims
+                .attrs
+                .get("svc")
+                .is_some_and(|v| v.iter().any(|s| s == "true"))
+            || claims
+                .attrs
+                .get("access")
+                .is_some_and(|v| v.iter().any(|s| s == "admin"))
+            || crate::models::memberships::has_role_in(
+                &ctx,
+                Some(claims),
+                &worker.organization_ref,
+                &["hr_admin", "org_admin"],
+            )
+            .await?;
+        if !is_self && !is_hr_or_admin {
+            return Err(forbidden(
+                "subject access is restricted to the worker, HR, or administrators",
+            ));
+        }
     }
     let epid = worker.pid;
     let weeks = weekly_time(&ctx, epid).await?;
@@ -277,6 +311,27 @@ async fn candidate_subject_access(
     .fetch_optional(crate::db::pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
+    if !super::is_org_unscoped(&caller)
+        && let Some(orgs) =
+            crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let in_scope: bool = sqlx::query_scalar(
+            "SELECT EXISTS(
+                 SELECT 1 FROM applications a
+                 JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+                 WHERE a.candidate_pid = $1 AND r.organization_ref = ANY($2)
+             )",
+        )
+        .bind(candidate_pid)
+        .bind(&orgs)
+        .fetch_one(crate::db::pool(&ctx))
+        .await?;
+        if !in_scope {
+            return Err(super::forbidden(
+                "candidate is outside your organization scope",
+            ));
+        }
+    }
     let mut db = utc_reader(&ctx).await?;
     let apps = rows_for!(
         db,
@@ -340,180 +395,360 @@ async fn candidate_subject_access(
     format::json(export)
 }
 
-/// The audit-detail name of each of the first counts `erasure_statements` yields, in the same order.
-const ERASURE_COUNT_KEYS: [&str; 35] = [
-    "notes_scrubbed",
-    "appraisal_comments_scrubbed",
-    "session_notes_scrubbed",
-    "appraisals_closed",
-    "acknowledgements_deleted",
-    "notifications_deleted",
-    "ergonomic_items_scrubbed",
-    "ergonomic_assessments_closed",
-    "adjustment_requests_scrubbed",
-    "cpd_entries_scrubbed",
-    "registrations_scrubbed",
-    "mobility_interests_withdrawn",
-    "framework_roles_deleted",
-    "skill_history_deleted",
-    "aspirations_deleted",
-    "group_memberships_deleted",
-    "dotted_lines_deleted",
-    "emergency_contacts_deleted",
-    "backups_deleted",
-    "rota_memberships_deleted",
-    "rota_swaps_deleted",
-    "rota_swap_requests_deleted",
-    "announcement_reads_deleted",
-    "movement_notes_scrubbed",
-    "movement_tasks_unassigned",
-    "handover_notes_scrubbed",
-    "job_levels_deleted",
-    "pay_positions_deleted",
-    "expense_claims_closed",
-    "expense_claim_texts_scrubbed",
-    "expense_item_texts_scrubbed",
-    "weekly_time_deleted",
-    "memberships_deleted",
-    "onboarding_reasons_scrubbed",
-    "succession_entries_deleted",
-];
-
 /// The statements that scrub everything a worker authored or owns, and the rows
-/// that are about them only (WPM-D22). One list, used by the live erasure and by
-/// the replay after a restore (WPM-D63), so the two cannot drift. The order is
-/// pinned: the audit snapshot indexes the row counts by position.
+/// that are about them only (WPM-D22), each paired with its audit-snapshot key
+/// so labels and statements can never drift out of alignment. One list, used by
+/// the live erasure and by the replay after a restore (WPM-D63).
 #[expect(
     clippy::too_many_lines,
-    reason = "one ordered list; splitting it would risk the pinned order"
+    reason = "one explicit list pairing every erasure statement with its audit key"
 )]
-fn erasure_statements(epid: Uuid) -> Vec<String> {
+fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
     vec![
-        format!("UPDATE time_entries SET notes = NULL WHERE worker_pid = '{epid}'"),
-        format!(
-            "UPDATE appraisal_responses SET comment = NULL WHERE nomination_pid IN \
-             (SELECT pid FROM appraisal_nominations WHERE rater_pid = '{epid}')"
+        (
+            "notes_scrubbed",
+            format!("UPDATE time_entries SET notes = NULL WHERE worker_pid = '{epid}'"),
         ),
-        format!(
-            "UPDATE mentorship_sessions SET notes = '{ERASED}' WHERE mentorship_pid IN \
-             (SELECT pid FROM mentorships WHERE mentor_pid = '{epid}' OR mentee_pid = '{epid}')"
+        (
+            "appraisal_comments_scrubbed",
+            format!(
+                "UPDATE appraisal_responses SET comment = NULL WHERE nomination_pid IN \
+                 (SELECT pid FROM appraisal_nominations WHERE rater_pid = '{epid}')"
+            ),
         ),
-        format!(
-            "UPDATE appraisals SET deleted_at = now() WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+        (
+            "session_notes_scrubbed",
+            format!(
+                "UPDATE mentorship_sessions SET notes = '{ERASED}' WHERE mentorship_pid IN \
+                 (SELECT pid FROM mentorships WHERE mentor_pid = '{epid}' OR mentee_pid = '{epid}')"
+            ),
         ),
-        format!("DELETE FROM entitlement_acknowledgements WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM notifications WHERE worker_pid = '{epid}'"),
-        format!(
-            "UPDATE ergonomic_items SET note = NULL, deleted_at = now() WHERE assessment_pid IN \
-             (SELECT pid FROM ergonomic_assessments WHERE worker_pid = '{epid}')"
+        (
+            "appraisals_closed",
+            format!(
+                "UPDATE appraisals SET deleted_at = now() WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+            ),
         ),
-        format!(
-            "UPDATE ergonomic_assessments SET deleted_at = now() WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+        (
+            "acknowledgements_deleted",
+            format!("DELETE FROM entitlement_acknowledgements WHERE worker_pid = '{epid}'"),
         ),
-        format!(
-            "UPDATE adjustment_requests SET barrier = '{ERASED}', impact = '{ERASED}', \
-             adjustment = '{ERASED}', decision_note = NULL, deleted_at = now() \
-             WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+        (
+            "notifications_deleted",
+            format!("DELETE FROM notifications WHERE worker_pid = '{epid}'"),
         ),
-        format!(
-            "UPDATE cpd_entries SET evidence_note = NULL, evidence_url = NULL, deleted_at = now() \
-             WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+        (
+            "ergonomic_items_scrubbed",
+            format!(
+                "UPDATE ergonomic_items SET note = NULL, deleted_at = now() WHERE assessment_pid IN \
+                 (SELECT pid FROM ergonomic_assessments WHERE worker_pid = '{epid}')"
+            ),
         ),
-        format!(
-            "UPDATE professional_registrations SET reference = NULL, deleted_at = now() \
-             WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+        (
+            "ergonomic_assessments_closed",
+            format!(
+                "UPDATE ergonomic_assessments SET deleted_at = now() WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+            ),
         ),
-        format!(
-            "UPDATE mobility_interests SET note = NULL, deleted_at = now() \
-             WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+        (
+            "adjustment_requests_scrubbed",
+            format!(
+                "UPDATE adjustment_requests SET barrier = '{ERASED}', impact = '{ERASED}', \
+                 adjustment = '{ERASED}', decision_note = NULL, deleted_at = now() \
+                 WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+            ),
         ),
-        format!("DELETE FROM worker_framework_roles WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_skill_history WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_aspirations WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM group_members WHERE worker_pid = '{epid}'"),
-        format!(
-            "DELETE FROM dotted_line_reports WHERE report_pid = '{epid}' OR manager_pid = '{epid}'"
+        (
+            "cpd_entries_scrubbed",
+            format!(
+                "UPDATE cpd_entries SET evidence_note = NULL, evidence_url = NULL, deleted_at = now() \
+                 WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+            ),
         ),
-        format!("DELETE FROM emergency_contacts WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_backups WHERE worker_pid = '{epid}' OR backup_pid = '{epid}'"),
-        format!("DELETE FROM rota_members WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM rota_overrides WHERE worker_pid = '{epid}'"),
-        format!(
-            "DELETE FROM rota_swap_requests WHERE requester_pid = '{epid}' OR taker_pid = '{epid}'"
+        (
+            "registrations_scrubbed",
+            format!(
+                "UPDATE professional_registrations SET reference = NULL, deleted_at = now() \
+                 WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+            ),
         ),
-        format!("DELETE FROM announcement_reads WHERE worker_pid = '{epid}'"),
-        format!("UPDATE movements SET notes = NULL, reason = NULL WHERE worker_pid = '{epid}'"),
-        format!("UPDATE movement_items SET assignee_pid = NULL WHERE assignee_pid = '{epid}'"),
-        format!(
-            "UPDATE handover_actions SET note = NULL WHERE from_worker = '{epid}' OR to_worker = '{epid}'"
+        (
+            "mobility_interests_withdrawn",
+            format!(
+                "UPDATE mobility_interests SET note = NULL, deleted_at = now() \
+                 WHERE worker_pid = '{epid}' AND deleted_at IS NULL"
+            ),
         ),
-        format!("DELETE FROM worker_job_levels WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_pay_positions WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_contact_details WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM resignations WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM conversion_plans WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM post_fundings WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM engagement_decisions WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM engagement_reminders WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_health_records WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM equality_declarations WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM flexible_working_requests WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM pay_information_requests WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM scim_pushes WHERE worker_pid = '{epid}'"),
+        (
+            "framework_roles_deleted",
+            format!("DELETE FROM worker_framework_roles WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "skill_history_deleted",
+            format!("DELETE FROM worker_skill_history WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "aspirations_deleted",
+            format!("DELETE FROM worker_aspirations WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "group_memberships_deleted",
+            format!("DELETE FROM group_members WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "dotted_lines_deleted",
+            format!(
+                "DELETE FROM dotted_line_reports WHERE report_pid = '{epid}' OR manager_pid = '{epid}'"
+            ),
+        ),
+        (
+            "emergency_contacts_deleted",
+            format!("DELETE FROM emergency_contacts WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "backups_deleted",
+            format!(
+                "DELETE FROM worker_backups WHERE worker_pid = '{epid}' OR backup_pid = '{epid}'"
+            ),
+        ),
+        (
+            "rota_memberships_deleted",
+            format!("DELETE FROM rota_members WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "rota_swaps_deleted",
+            format!("DELETE FROM rota_overrides WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "rota_swap_requests_deleted",
+            format!(
+                "DELETE FROM rota_swap_requests WHERE requester_pid = '{epid}' OR taker_pid = '{epid}'"
+            ),
+        ),
+        (
+            "announcement_reads_deleted",
+            format!("DELETE FROM announcement_reads WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "movement_notes_scrubbed",
+            format!("UPDATE movements SET notes = NULL, reason = NULL WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "movement_tasks_unassigned",
+            format!("UPDATE movement_items SET assignee_pid = NULL WHERE assignee_pid = '{epid}'"),
+        ),
+        (
+            "handover_notes_scrubbed",
+            format!(
+                "UPDATE handover_actions SET note = NULL WHERE from_worker = '{epid}' OR to_worker = '{epid}'"
+            ),
+        ),
+        (
+            "job_levels_deleted",
+            format!("DELETE FROM worker_job_levels WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "pay_positions_deleted",
+            format!("DELETE FROM worker_pay_positions WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "contact_details_deleted",
+            format!("DELETE FROM worker_contact_details WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "resignations_deleted",
+            format!("DELETE FROM resignations WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "conversion_plans_deleted",
+            format!("DELETE FROM conversion_plans WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "post_fundings_deleted",
+            format!("DELETE FROM post_fundings WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "engagement_decisions_deleted",
+            format!("DELETE FROM engagement_decisions WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "engagement_reminders_deleted",
+            format!("DELETE FROM engagement_reminders WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "health_records_deleted",
+            format!("DELETE FROM worker_health_records WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "equality_declarations_deleted",
+            format!("DELETE FROM equality_declarations WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "flexible_working_requests_deleted",
+            format!("DELETE FROM flexible_working_requests WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "pay_information_requests_deleted",
+            format!("DELETE FROM pay_information_requests WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "scim_pushes_deleted",
+            format!("DELETE FROM scim_pushes WHERE worker_pid = '{epid}'"),
+        ),
         // The asset stays (it is the employer's); only who held it is erased.
-        format!("DELETE FROM asset_issues WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM assignments WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM policy_acknowledgements WHERE worker_pid = '{epid}'"),
+        (
+            "asset_issues_deleted",
+            format!("DELETE FROM asset_issues WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "assignments_deleted",
+            format!("DELETE FROM assignments WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "policy_acknowledgements_deleted",
+            format!("DELETE FROM policy_acknowledgements WHERE worker_pid = '{epid}'"),
+        ),
         // A credential the person holds cannot be taken back, so the issuance is revoked and cut from the person (its position in the
         // revocation list stays, or a later issuance would take the same place).
-        format!(
-            "UPDATE credential_issuances SET worker_pid = '00000000-0000-0000-0000-000000000000', source_pid = '00000000-0000-0000-0000-000000000000', revoked_at = COALESCE(revoked_at, now()), revoked_by = COALESCE(revoked_by, 'erasure') WHERE worker_pid = '{epid}'"
+        (
+            "credential_issuances_revoked",
+            format!(
+                "UPDATE credential_issuances SET worker_pid = '00000000-0000-0000-0000-000000000000', source_pid = '00000000-0000-0000-0000-000000000000', revoked_at = COALESCE(revoked_at, now()), revoked_by = COALESCE(revoked_by, 'erasure') WHERE worker_pid = '{epid}'"
+            ),
         ),
         // A seat outlives the person who held it (WPM-D104): only the link is cut.
-        format!("UPDATE positions SET holder_worker_pid = NULL WHERE holder_worker_pid = '{epid}'"),
-        // The tenures keep their dates and lose the person (WPM-D236); an open one ends today, as the link above does.
-        format!(
-            "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, CURRENT_DATE) WHERE worker_pid = '{epid}'"
+        (
+            "position_holders_cleared",
+            format!(
+                "UPDATE positions SET holder_worker_pid = NULL WHERE holder_worker_pid = '{epid}'"
+            ),
         ),
-        format!("DELETE FROM webhook_deliveries WHERE subject = 'worker:{epid}'"),
-        format!("DELETE FROM engagement_extensions WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_contractor_details WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM engagement_status_assessments WHERE worker_pid = '{epid}'"),
+        // The tenures keep their dates and lose the person (WPM-D236); an open one ends today, as the link above does.
+        (
+            "position_tenures_anonymised",
+            format!(
+                "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, CURRENT_DATE) WHERE worker_pid = '{epid}'"
+            ),
+        ),
+        (
+            "webhook_deliveries_deleted",
+            format!("DELETE FROM webhook_deliveries WHERE subject = 'worker:{epid}'"),
+        ),
+        (
+            "engagement_extensions_deleted",
+            format!("DELETE FROM engagement_extensions WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "contractor_details_deleted",
+            format!("DELETE FROM worker_contractor_details WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "engagement_status_assessments_deleted",
+            format!("DELETE FROM engagement_status_assessments WHERE worker_pid = '{epid}'"),
+        ),
         // Expense claims are financial records: draft and submitted ones are closed,
         // the amounts stay (statutory retention), and the free text goes.
-        format!(
-            "UPDATE expense_claims SET status = 'cancelled', updated_at = now() \
-             WHERE worker_pid = '{epid}' AND status IN ('draft', 'submitted')"
+        (
+            "expense_claims_closed",
+            format!(
+                "UPDATE expense_claims SET status = 'cancelled', updated_at = now() \
+                 WHERE worker_pid = '{epid}' AND status IN ('draft', 'submitted')"
+            ),
         ),
-        format!(
-            "UPDATE expense_claims SET title = 'erased', description = NULL, decision_note = NULL \
-             WHERE worker_pid = '{epid}'"
+        (
+            "expense_claim_texts_scrubbed",
+            format!(
+                "UPDATE expense_claims SET title = 'erased', description = NULL, decision_note = NULL \
+                 WHERE worker_pid = '{epid}'"
+            ),
         ),
-        format!(
-            "UPDATE expense_items SET description = NULL, receipt_ref = NULL WHERE worker_pid = '{epid}'"
+        (
+            "expense_item_texts_scrubbed",
+            format!(
+                "UPDATE expense_items SET description = NULL, receipt_ref = NULL WHERE worker_pid = '{epid}'"
+            ),
         ),
         // Added with the personal-data inventory (WPM-T353): weekly totals and memberships are about them only; an onboarding
         // item stays (the checklist is the employer's) but its free-text reason goes; a succession entry is a rating about them.
-        format!("DELETE FROM time_entry_weeks WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM organization_memberships WHERE worker_pid = '{epid}'"),
-        format!("UPDATE onboarding_items SET waived_reason = NULL WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM succession_candidates WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM learning_completions WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM qualifications WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM qualification_reminders WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM payslip_queries WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM development_plan_benefits WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM review_goal_outcomes WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM goal_check_ins WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM goal_measures WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM worker_goals WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM padr_versions WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM separation_records WHERE worker_pid = '{epid}'"),
-        format!("DELETE FROM course_requests WHERE worker_pid = '{epid}'"),
+        (
+            "weekly_time_deleted",
+            format!("DELETE FROM time_entry_weeks WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "memberships_deleted",
+            format!("DELETE FROM organization_memberships WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "onboarding_reasons_scrubbed",
+            format!("UPDATE onboarding_items SET waived_reason = NULL WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "succession_entries_deleted",
+            format!("DELETE FROM succession_candidates WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "learning_completions_deleted",
+            format!("DELETE FROM learning_completions WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "qualifications_deleted",
+            format!("DELETE FROM qualifications WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "qualification_reminders_deleted",
+            format!("DELETE FROM qualification_reminders WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "payslip_queries_deleted",
+            format!("DELETE FROM payslip_queries WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "development_plan_benefits_deleted",
+            format!("DELETE FROM development_plan_benefits WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "review_goal_outcomes_deleted",
+            format!("DELETE FROM review_goal_outcomes WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "goal_check_ins_deleted",
+            format!("DELETE FROM goal_check_ins WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "goal_measures_deleted",
+            format!("DELETE FROM goal_measures WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "worker_goals_deleted",
+            format!("DELETE FROM worker_goals WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "padr_versions_deleted",
+            format!("DELETE FROM padr_versions WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "separation_records_deleted",
+            format!("DELETE FROM separation_records WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "course_requests_deleted",
+            format!("DELETE FROM course_requests WHERE worker_pid = '{epid}'"),
+        ),
         // The row proves a duty was met and names no one without this column (WPM-D179).
-        format!("UPDATE injury_records SET worker_pid = NULL WHERE worker_pid = '{epid}'"),
+        (
+            "injury_records_anonymised",
+            format!("UPDATE injury_records SET worker_pid = NULL WHERE worker_pid = '{epid}'"),
+        ),
         // Allocations plan the person's time; once they are erased nothing about them is planned (WPM-R275).
-        format!("DELETE FROM allocations WHERE worker_pid = '{epid}'"),
+        (
+            "allocations_deleted",
+            format!("DELETE FROM allocations WHERE worker_pid = '{epid}'"),
+        ),
+        // Free-text leave reasons authored by the worker are scrubbed on erasure (WPM-D22).
+        (
+            "leave_request_reasons_scrubbed",
+            format!("UPDATE leave_requests SET reason = NULL WHERE worker_pid = '{epid}'"),
+        ),
     ]
 }
 
@@ -582,7 +817,7 @@ pub async fn replay_erasures(pool: &sqlx::PgPool, since: Option<Date>) -> Result
             tx.commit().await?;
             continue;
         }
-        for statement in erasure_statements(epid) {
+        for (_, statement) in erasure_statements(epid) {
             run_statement(&mut tx, statement).await?;
         }
         crate::db::audit(
@@ -614,20 +849,28 @@ async fn erase(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Destructive,
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
-    if !rules::erasable(&worker.status) {
+    let epid = worker.pid;
+    let mut tx = crate::db::pool(&ctx).begin().await?;
+    let current_status: String = sqlx::query_scalar(
+        "SELECT status FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(worker.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if !rules::erasable(&current_status) {
         return Err(unprocessable(
             "erasure requires a terminated or retired employment (the active \
              relationship is the lawful basis for the data)",
         ));
     }
-    let epid = worker.pid;
-    let mut tx = crate::db::pool(&ctx).begin().await?;
     // Identity fields scrubbed in place; the row soft-deleted.
     sqlx::query!(
         "UPDATE workers SET display_name = $2, person_ref = $3, upstream_worker_ref = NULL, salary_minor = NULL,
@@ -640,9 +883,10 @@ async fn erase(
     .execute(&mut *tx)
     .await?;
     // Free text they authored, and rows that are about them only.
-    let mut affected = Vec::new();
-    for statement in erasure_statements(epid) {
-        affected.push(run_statement(&mut tx, statement).await?);
+    let mut counts = serde_json::Map::new();
+    for (key, statement) in erasure_statements(epid) {
+        let touched = run_statement(&mut tx, statement).await?;
+        counts.insert(key.to_string(), serde_json::json!(touched));
     }
     record_erasure(&mut tx, epid).await?;
     crate::db::audit(
@@ -651,13 +895,7 @@ async fn erase(
         epid,
         "erased",
         caller.actor(),
-        Some(serde_json::Value::Object(
-            ERASURE_COUNT_KEYS
-                .iter()
-                .zip(affected)
-                .map(|(key, count)| ((*key).to_string(), serde_json::json!(count)))
-                .collect(),
-        )),
+        Some(serde_json::Value::Object(counts)),
     )
     .await?;
     tx.commit().await?;
@@ -835,7 +1073,15 @@ async fn retention_schedule(
 /// before the recruitment horizon. Read-only; the sweep is the separate
 /// destructive POST.
 #[debug_handler]
-async fn retention_report(State(ctx): State<AppContext>) -> Result<Response> {
+async fn retention_report(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    if auth::require_auth() && !super::is_org_unscoped(&caller) {
+        return Err(super::forbidden(
+            "deployment-wide retention report requires global access",
+        ));
+    }
     let all = sweep_horizons(&ctx).await?;
     let mut tables = serde_json::Map::new();
     for table in rules::SOFT_DELETED_TABLES {
@@ -881,6 +1127,11 @@ async fn retention_report(State(ctx): State<AppContext>) -> Result<Response> {
 /// audited with counts.
 #[debug_handler]
 async fn retention_sweep(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    if auth::require_auth() && !super::is_org_unscoped(&caller) {
+        return Err(super::forbidden(
+            "deployment-wide retention sweep requires global access",
+        ));
+    }
     let all = sweep_horizons(&ctx).await?;
     let recruitment_days = days_for("candidates", &all);
     let mut tx = crate::db::pool(&ctx).begin().await?;
@@ -968,7 +1219,13 @@ mod erasure_count_tests {
     use super::*;
 
     #[test]
-    fn every_named_count_has_a_statement() {
-        assert!(erasure_statements(Uuid::nil()).len() >= ERASURE_COUNT_KEYS.len());
+    fn every_erasure_statement_has_a_unique_non_empty_audit_key() {
+        let statements = erasure_statements(Uuid::nil());
+        assert_ne!(statements.len(), 0);
+        let mut seen = std::collections::HashSet::new();
+        for (key, sql) in &statements {
+            assert!(!key.is_empty(), "empty audit key for {sql}");
+            assert!(seen.insert(*key), "duplicate erasure audit key: {key}");
+        }
     }
 }

@@ -115,20 +115,28 @@ pub(super) async fn enroll_path(
 ) -> Result<Response> {
     let path = find_path(&ctx, &pid).await?;
     let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
+    if crate::auth::acting_for_other(&caller, &worker.person_ref) {
+        crate::controllers::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let db = crate::db::pool(&ctx);
+    let enrollment = Uuid::new_v4();
+    let mut tx = db.begin().await?;
+    // Serialise per-worker path enrollments so two concurrent requests cannot create duplicates.
+    sqlx::query("SELECT id FROM workers WHERE id = $1 FOR UPDATE")
+        .bind(worker.id)
+        .execute(&mut *tx)
+        .await?;
     let existing = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM path_enrollments WHERE path_pid = $1 AND worker_pid = $2 AND deleted_at IS NULL)
              AS "exists!""#,
         path.pid,
         worker.pid,
     )
-    .fetch_one(db)
+    .fetch_one(&mut *tx)
     .await?;
     if existing {
         return Err(unprocessable("worker is already enrolled in this path"));
     }
-    let enrollment = Uuid::new_v4();
-    let mut tx = db.begin().await?;
     sqlx::query!(
         "INSERT INTO path_enrollments (pid, path_pid, worker_pid, enrolled_on) VALUES ($1, $2, $3, $4)",
         enrollment,
@@ -158,10 +166,24 @@ pub(super) async fn enroll_path(
 #[debug_handler]
 pub(super) async fn path_progress(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let path = find_path(&ctx, &pid).await?;
     let db = crate::db::pool(&ctx);
+    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db)
+        .await?;
+        Some(pids.into_iter().collect())
+    } else {
+        None
+    };
     let steps = sqlx::query!(
         "SELECT course_ref, title, position FROM learning_path_steps WHERE path_pid = $1 ORDER BY position, id",
         path.pid,
@@ -185,6 +207,11 @@ pub(super) async fn path_progress(
     .await?;
     let members: Vec<serde_json::Value> = enrolled
         .iter()
+        .filter(|e| {
+            scoped_workers
+                .as_ref()
+                .is_none_or(|allowed| allowed.contains(&e.worker_pid))
+        })
         .map(|e| {
             let (done, total) = rules::path_progress(&step_courses, &e.completed);
             serde_json::json!({

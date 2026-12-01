@@ -289,7 +289,7 @@ async fn create_plan(
         "development_plan",
         "created",
         &plan_pid.to_string(),
-        &worker.display_name,
+        &worker.worker_number,
         caller.actor(),
         Some(serde_json::json!({ "kind": payload.kind })),
     )
@@ -429,7 +429,18 @@ async fn plan_status(
     Json(payload): Json<StatusPayload>,
 ) -> Result<Response> {
     let plan = find_development_plan(&ctx, records::parse_pid(&pid)?).await?;
-    rules::plan_transition(&plan.status, &payload.to).map_err(|reason| unprocessable(&reason))?;
+    let worker = records::worker_by_pid(&ctx, plan.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+
+    let mut tx = db::pool(&ctx).begin().await?;
+    let from: String = sqlx::query_scalar(
+        "SELECT status FROM development_plans WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(plan.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    rules::plan_transition(&from, &payload.to).map_err(|reason| unprocessable(&reason))?;
 
     if payload.to == "completed" {
         let open = sqlx::query_scalar!(
@@ -437,7 +448,7 @@ async fn plan_status(
                 WHERE plan_pid = $1 AND status NOT IN ('achieved', 'abandoned')"#,
             plan.pid,
         )
-        .fetch_one(db::pool(&ctx))
+        .fetch_one(&mut *tx)
         .await?;
         if open > 0 {
             return Err(unprocessable(&format!(
@@ -446,11 +457,9 @@ async fn plan_status(
         }
     }
 
-    let from = plan.status.clone();
     let plan_pid = plan.pid;
     let today = crate::dates::today();
     let started_on = (payload.to == "active").then_some(today);
-    let mut tx = db::pool(&ctx).begin().await?;
     let updated = sqlx::query_as!(
         development_plans::Model,
         r#"UPDATE development_plans SET status = $2, started_on = COALESCE($3, started_on)
@@ -502,6 +511,15 @@ async fn update_item(
     ensure_valid(&problems.into_vec())?;
 
     let item_pid = records::parse_pid(&pid)?;
+    let plan_pid: Uuid =
+        sqlx::query_scalar("SELECT plan_pid FROM development_plan_items WHERE pid = $1")
+            .bind(item_pid)
+            .fetch_optional(db::pool(&ctx))
+            .await?
+            .ok_or(Error::NotFound)?;
+    let plan = find_development_plan(&ctx, plan_pid).await?;
+    let worker = records::worker_by_pid(&ctx, plan.worker_pid).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let updated = sqlx::query_as!(
         development_plan_items::Model,
@@ -732,15 +750,24 @@ async fn move_member(
     Json(payload): Json<StagePayload>,
 ) -> Result<Response> {
     let member = find_pipeline_member(&ctx, records::parse_pid(&pid)?).await?;
-    rules::pipeline_transition(&member.stage, &payload.to)
-        .map_err(|reason| unprocessable(&reason))?;
+    if member.subject_kind == "worker" {
+        let worker = records::worker_by_pid(&ctx, member.subject_pid).await?;
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let mut problems = Problems::new();
     problems.token_opt("readiness", rules::READINESS, payload.readiness.as_deref());
     ensure_valid(&problems.into_vec())?;
 
-    let from = member.stage.clone();
     let member_pid = member.pid;
     let mut tx = db::pool(&ctx).begin().await?;
+    let from: String = sqlx::query_scalar(
+        "SELECT stage FROM pipeline_members WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(member.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    rules::pipeline_transition(&from, &payload.to).map_err(|reason| unprocessable(&reason))?;
     let updated = sqlx::query_as!(
         pipeline_members::Model,
         r#"UPDATE pipeline_members SET stage = $2, readiness = COALESCE($3, readiness)
@@ -769,8 +796,40 @@ async fn move_member(
 /// `GET /api/talent-pipelines/{pid}` — one pipeline, its health, and
 /// its members with display names.
 #[debug_handler]
-async fn get_pipeline(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn get_pipeline(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
     let pipeline = find_talent_pipeline(&ctx, records::parse_pid(&pid)?).await?;
+    let scoped_subjects: Option<(
+        std::collections::HashSet<Uuid>,
+        std::collections::HashSet<Uuid>,
+    )> = if let Some(orgs) =
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    {
+        let worker_pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db::pool(&ctx))
+        .await?;
+        let candidate_pids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT DISTINCT a.candidate_pid
+               FROM applications a
+               JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+              WHERE a.deleted_at IS NULL AND r.organization_ref = ANY($1)",
+        )
+        .bind(&orgs)
+        .fetch_all(db::pool(&ctx))
+        .await?;
+        Some((
+            worker_pids.into_iter().collect(),
+            candidate_pids.into_iter().collect(),
+        ))
+    } else {
+        None
+    };
     // The subject's name, whether or not the worker or candidate row is soft-deleted, as before.
     let members = sqlx::query!(
         r#"SELECT m.pid, m.subject_kind, m.subject_pid, m.stage, m.readiness, m.added_on,
@@ -785,6 +844,20 @@ async fn get_pipeline(State(ctx): State<AppContext>, Path(pid): Path<String>) ->
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    let members: Vec<_> = members
+        .into_iter()
+        .filter(|member| {
+            scoped_subjects
+                .as_ref()
+                .is_none_or(|(workers, candidates)| {
+                    if member.subject_kind == "worker" {
+                        workers.contains(&member.subject_pid)
+                    } else {
+                        candidates.contains(&member.subject_pid)
+                    }
+                })
+        })
+        .collect();
     let view: Vec<_> = members
         .iter()
         .map(|member| {

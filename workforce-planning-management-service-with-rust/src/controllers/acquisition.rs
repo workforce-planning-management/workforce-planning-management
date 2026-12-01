@@ -226,6 +226,7 @@ async fn create_requisition(
         problems.push(message);
     }
     ensure_valid(&problems.into_vec())?;
+    super::ensure_org_writable(&ctx, &caller, &payload.organization_ref).await?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
@@ -305,9 +306,12 @@ async fn list_requisitions(
 #[debug_handler]
 async fn get_requisition(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    format::json(find_requisition(&ctx, records::parse_pid(&pid)?).await?)
+    let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
+    format::json(requisition)
 }
 
 /// `POST /api/requisitions/{pid}/status` — one pipeline transition.
@@ -332,13 +336,7 @@ async fn requisition_status(
     problems.require_token("to", tokens::REQUISITION_STATUSES, &payload.to);
     ensure_valid(&problems.into_vec())?;
     let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
-    lifecycle::check(
-        "requisition",
-        lifecycle::REQUISITION,
-        &requisition.status,
-        &payload.to,
-    )
-    .map_err(|e| unprocessable(&e))?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     // Applicants are owed the pay range before the interview (Article 5 of the Pay Transparency Directive), so a
     // vacancy states it before it is opened.
     // Over the organization's home jurisdiction's chain (WPM-D153), else the setting, else on.
@@ -352,12 +350,27 @@ async fn requisition_status(
     } else {
         false
     };
-    if pay_range_required {
-        crate::rules::pay_information::require_range(
-            requisition.salary_min_minor,
-            requisition.salary_max_minor,
-        )
+    let title = requisition.job_title.clone();
+    let today = crate::dates::today();
+    let mut tx = db::pool(&ctx).begin().await?;
+    let (from, headcount, salary_min_minor, salary_max_minor): (
+        String,
+        i32,
+        Option<i64>,
+        Option<i64>,
+    ) = sqlx::query_as(
+        "SELECT status, headcount, salary_min_minor, salary_max_minor
+               FROM requisitions WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(requisition.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lifecycle::check("requisition", lifecycle::REQUISITION, &from, &payload.to)
         .map_err(|e| unprocessable(&e))?;
+    if pay_range_required {
+        crate::rules::pay_information::require_range(salary_min_minor, salary_max_minor)
+            .map_err(|e| unprocessable(&e))?;
     }
     if payload.to == "filled" {
         let hired = sqlx::query_scalar!(
@@ -365,19 +378,14 @@ async fn requisition_status(
                 WHERE requisition_pid = $1 AND deleted_at IS NULL AND stage = 'hired'"#,
             requisition.pid,
         )
-        .fetch_one(db::pool(&ctx))
+        .fetch_one(&mut *tx)
         .await?;
-        if hired < i64::from(requisition.headcount) {
+        if hired < i64::from(headcount) {
             return Err(unprocessable(&format!(
-                "cannot fill: {hired} hired of headcount {}",
-                requisition.headcount
+                "cannot fill: {hired} hired of headcount {headcount}"
             )));
         }
     }
-    let from = requisition.status.clone();
-    let title = requisition.job_title.clone();
-    let today = crate::dates::today();
-    let mut tx = db::pool(&ctx).begin().await?;
     let row = sqlx::query_as!(
         requisitions::Model,
         r#"UPDATE requisitions
@@ -489,7 +497,7 @@ async fn create_candidate(
         "candidate",
         "created",
         &pid.to_string(),
-        &payload.display_name,
+        "",
         caller.actor(),
         None,
     )
@@ -511,9 +519,25 @@ struct CandidateListParams {
 #[debug_handler]
 async fn list_candidates(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(params): Query<CandidateListParams>,
 ) -> Result<Response> {
     let today = crate::dates::today();
+    let scoped_candidates: Option<std::collections::HashSet<Uuid>> =
+        if let Some(orgs) = memberships::scope_organization_refs(&ctx, caller.claims()).await? {
+            let pids: Vec<Uuid> = sqlx::query_scalar(
+                "SELECT DISTINCT a.candidate_pid
+               FROM applications a
+               JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+              WHERE a.deleted_at IS NULL AND r.organization_ref = ANY($1)",
+            )
+            .bind(&orgs)
+            .fetch_all(db::pool(&ctx))
+            .await?;
+            Some(pids.into_iter().collect())
+        } else {
+            None
+        };
     let rows = sqlx::query_as!(
         candidates::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, person_ref, display_name, email,
@@ -529,8 +553,11 @@ async fn list_candidates(
     let rows: Vec<_> = rows
         .into_iter()
         .filter(|c| {
+            let in_scope = scoped_candidates
+                .as_ref()
+                .is_none_or(|allowed| allowed.contains(&c.pid));
             let expired = c.consent_until.is_some_and(|until| until < today);
-            if expired_only { expired } else { !expired }
+            in_scope && if expired_only { expired } else { !expired }
         })
         .collect();
     format::json(rows)
@@ -545,6 +572,7 @@ async fn create_application(
     Json(payload): Json<ApplicationPayload>,
 ) -> Result<Response> {
     let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let candidate = find_candidate(&ctx, payload.candidate_pid).await?;
     if requisition.status == "draft"
         || requisition.status == "cancelled"
@@ -587,7 +615,7 @@ async fn create_application(
         "application",
         "created",
         &app_pid.to_string(),
-        &candidate.display_name,
+        "",
         caller.actor(),
         None,
     )
@@ -602,9 +630,11 @@ async fn create_application(
 #[debug_handler]
 async fn list_applications(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let rows = sqlx::query_as!(
         applications::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, requisition_pid, candidate_pid,
@@ -635,18 +665,20 @@ async fn application_stage(
     problems.require_token("to", tokens::APPLICATION_STAGES, &payload.to);
     ensure_valid(&problems.into_vec())?;
     let application = find_application(&ctx, records::parse_pid(&pid)?).await?;
-    lifecycle::check(
-        "application",
-        lifecycle::APPLICATION,
-        &application.stage,
-        &payload.to,
-    )
-    .map_err(|e| unprocessable(&e))?;
     let requisition = find_requisition(&ctx, application.requisition_pid).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let candidate = find_candidate(&ctx, application.candidate_pid).await?;
 
     let mut tx = db::pool(&ctx).begin().await?;
-    let from = application.stage.clone();
+    let from: String = sqlx::query_scalar(
+        "SELECT stage FROM applications WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(application.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lifecycle::check("application", lifecycle::APPLICATION, &from, &payload.to)
+        .map_err(|e| unprocessable(&e))?;
     let stage = sqlx::query_scalar!(
         "UPDATE applications SET stage = $2 WHERE id = $1 RETURNING stage",
         application.id,
@@ -668,7 +700,7 @@ async fn application_stage(
         "application",
         "application_staged",
         &application.pid.to_string(),
-        &candidate.display_name,
+        "",
         caller.actor(),
         Some(serde_json::json!({ "from": from, "to": payload.to })),
     )
@@ -780,6 +812,8 @@ async fn create_interview(
     Json(payload): Json<InterviewPayload>,
 ) -> Result<Response> {
     let application = find_application(&ctx, records::parse_pid(&pid)?).await?;
+    let requisition = find_requisition(&ctx, application.requisition_pid).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let mut problems = Problems::new();
     problems.require_ref(
         "interviewer_ref",
@@ -820,9 +854,12 @@ async fn create_interview(
 #[debug_handler]
 async fn list_interviews(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let application = find_application(&ctx, records::parse_pid(&pid)?).await?;
+    let requisition = find_requisition(&ctx, application.requisition_pid).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let rows = sqlx::query_as!(
         interviews::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, application_pid,
@@ -848,13 +885,16 @@ async fn interview_outcome(
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
     let pid = records::parse_pid(&pid)?;
-    let id = sqlx::query_scalar!(
-        "SELECT id FROM interviews WHERE pid = $1 AND deleted_at IS NULL",
-        pid
+    let (id, application_pid): (i32, Uuid) = sqlx::query_as(
+        "SELECT id, application_pid FROM interviews WHERE pid = $1 AND deleted_at IS NULL",
     )
+    .bind(pid)
     .fetch_optional(db::pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
+    let application = find_application(&ctx, application_pid).await?;
+    let requisition = find_requisition(&ctx, application.requisition_pid).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     // Notes left out stay as recorded.
     let row = sqlx::query_as!(
@@ -890,6 +930,7 @@ async fn add_onboarding(
     Json(payload): Json<OnboardingPayload>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut problems = Problems::new();
     if payload.items.is_empty() {
         problems.push("items must be non-empty".to_string());
@@ -946,9 +987,11 @@ async fn onboarding_of(ctx: &AppContext, worker: Uuid) -> Result<Vec<onboarding_
 #[debug_handler]
 async fn list_onboarding(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     format::json(onboarding_of(&ctx, worker.pid).await?)
 }
 
@@ -960,23 +1003,32 @@ async fn finish_item(
     status: &str,
     reason: Option<String>,
 ) -> Result<Response> {
-    let item = sqlx::query!(
-        "SELECT id, status FROM onboarding_items WHERE pid = $1 AND deleted_at IS NULL",
-        records::parse_pid(pid)?,
+    let (item_id, worker_pid): (i32, Uuid) = sqlx::query_as(
+        "SELECT id, worker_pid FROM onboarding_items WHERE pid = $1 AND deleted_at IS NULL",
     )
+    .bind(records::parse_pid(pid)?)
     .fetch_optional(db::pool(ctx))
     .await?
     .ok_or(Error::NotFound)?;
-    if item.status != "pending" {
-        return Err(unprocessable(&format!("item is already {}", item.status)));
-    }
+    let worker = records::worker_by_pid(ctx, worker_pid).await?;
+    super::ensure_worker_in_scope(ctx, caller, &worker).await?;
     let mut tx = db::pool(ctx).begin().await?;
+    let current_status: String = sqlx::query_scalar(
+        "SELECT status FROM onboarding_items WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(item_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if current_status != "pending" {
+        return Err(unprocessable(&format!("item is already {current_status}")));
+    }
     let row = sqlx::query_as!(
         onboarding_items::Model,
         r#"UPDATE onboarding_items SET status = $2, waived_reason = $3, completed_at = $4 WHERE id = $1
            RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, name, mandatory,
                      status, waived_reason, completed_at AS "completed_at: _", deleted_at AS "deleted_at: _""#,
-        item.id,
+        item_id,
         status,
         reason,
         SqlTimestamp(Timestamp::now()),

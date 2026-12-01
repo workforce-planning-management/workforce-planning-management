@@ -361,6 +361,7 @@ async fn record_status(
     on()?;
     ensure_occupational_health(&caller)?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let requirement = find_requirement(&ctx, &req_pid).await?;
     if !rules::applies(&departments_of(&requirement), &worker.department) {
         return Err(unprocessable(
@@ -431,6 +432,7 @@ async fn remove_record(
     on()?;
     ensure_occupational_health(&caller)?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let requirement = find_requirement(&ctx, &req_pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let removed = sqlx::query!(
@@ -628,6 +630,7 @@ async fn detail(
     on()?;
     ensure_occupational_health(&caller)?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&query.worker)?).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let today = crate::dates::today();
     let held = records_for(&ctx, worker.pid).await?;
     let list: Vec<serde_json::Value> = live_requirements(&ctx)

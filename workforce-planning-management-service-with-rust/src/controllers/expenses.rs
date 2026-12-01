@@ -364,14 +364,32 @@ async fn add_item(
         crate::dates::today(),
     )
     .map_err(|e| unprocessable(&e))?;
-    let existing = items_of(&ctx, claim.pid).await?;
-    if existing.len() >= rules::MAX_ITEMS {
+    let mut tx = db::pool(&ctx).begin().await?;
+    // Serialize with `submit` and concurrent `add_item`/`remove_item` calls on this claim.
+    let locked_status: String = sqlx::query_scalar(
+        "SELECT status FROM expense_claims WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(claim.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if locked_status != "draft" {
+        return Err(unprocessable(
+            "items can only be changed while the claim is a draft",
+        ));
+    }
+    let amounts: Vec<i64> =
+        sqlx::query_scalar("SELECT amount_minor FROM expense_items WHERE claim_pid = $1")
+            .bind(claim.pid)
+            .fetch_all(&mut *tx)
+            .await?;
+    if amounts.len() >= rules::MAX_ITEMS {
         return Err(unprocessable(&format!(
             "at most {} items per claim",
             rules::MAX_ITEMS
         )));
     }
-    let mut amounts: Vec<i64> = existing.iter().map(|i| i.amount_minor).collect();
+    let mut amounts = amounts;
     amounts.push(payload.amount_minor);
     rules::total_minor(&amounts).map_err(|e| unprocessable(&e))?;
     let clean = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
@@ -388,8 +406,9 @@ async fn add_item(
         clean(payload.description),
         clean(payload.receipt_ref),
     )
-    .execute(db::pool(&ctx))
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
     format::json(json!({ "pid": pid }))
 }
 
@@ -414,14 +433,23 @@ async fn remove_item(
     if !gate(&ctx, &caller, &worker).await?.edit() {
         return Err(denied());
     }
-    if claim.status != "draft" {
+    let mut tx = db::pool(&ctx).begin().await?;
+    let locked_status: String = sqlx::query_scalar(
+        "SELECT status FROM expense_claims WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(claim.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if locked_status != "draft" {
         return Err(unprocessable(
             "items can only be changed while the claim is a draft",
         ));
     }
     sqlx::query!("DELETE FROM expense_items WHERE id = $1", item.id)
-        .execute(db::pool(&ctx))
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     format::empty()
 }
 
