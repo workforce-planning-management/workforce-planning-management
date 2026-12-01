@@ -9,15 +9,15 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 
 | Measure | Count |
 | --- | ---: |
-| Tasks done in `spec/tasks.md` | 500 |
-| Tasks not done (open or proposed) | 173 |
+| Tasks done in `spec/tasks.md` | 501 |
+| Tasks not done (open or proposed) | 172 |
 | Highest task number marked done | WPM-T684 |
 | Database migrations | 139 |
 | Controllers | 98 |
 | Pure rule modules | 131 |
 | OpenAPI paths | 522 |
 | Rust unit tests (`#[test]` in `src/`) | 1553 |
-| Rust request tests (`tests/requests/`) | 288 |
+| Rust request tests (`tests/requests/`) | 291 |
 | Rust test binaries beside the request suite | 22 |
 | Front-end unit test files | 51 |
 | Front-end unit tests (`it(` / `test(`) | 334 |

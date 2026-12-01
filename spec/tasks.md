@@ -7669,8 +7669,10 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       `tests/enforcement/subject_access.rs` (six callers; the payroll-only case fails it with the new gate removed), the candidate scope in `tests/enforcement_org_scope.rs`
       (outside scope `403`, in scope past the scope rule, an operator `200`), the pulse test. **Not tested:** the retention report and sweep, the audit streams and wellbeing
       uptake gates have no test of their own beyond the persona matrix passing; and that an HR persona alone gets a refusal, not a masked export, is the owner's to confirm.
-- [~] WPM-T683 (2026-12-01) **The concurrent writes are tested.** *(WPM-R304, WPM-D244)* `tests/requests/concurrent_writes.rs` races two requests (many pairs, no pauses) for the status change,
-      the manager cycle, the time-entry cap, shift double-booking, path enrolment (the loser must be `422`, not the unique key's `409`) and leave approval against the balance.
-      **Each fails with its lock removed** (checked one by one by editing the lock out and running the test; the leave one needed `SQLX_OFFLINE=false` against the live database
-      because the query is a `query!` macro). **Left:** payroll runs (WPM-T667), expense claims and rota swaps.
+- [x] WPM-T683 (2026-12-01) **The concurrent writes are tested.** *(WPM-R304, WPM-D244)* `tests/requests/concurrent_writes.rs` races two requests (many pairs, no pauses) for the status change,
+      the manager cycle, the time-entry cap, shift double-booking, path enrolment (the loser must be `422`, not the unique key's `409`), leave approval against the balance,
+      an expense claim's submission, a swap request's acceptance and a payroll run's calculation. **Each fails with its lock removed** (checked one by one by editing the lock out and
+      running the test; the queries that are `query!` macros needed `SQLX_OFFLINE=false` against the live database; the swap test needed both of its locks removed, the inline one and
+      the shared `decide`). **Not raced:** a swap's cancellation against its acceptance, an expense item added against a submission, a payroll approval against a calculation, and the
+      `remove_item` lock. **Verified (2026-12-01):** the whole workspace with the ignored tests, against PostgreSQL.
 - [x] WPM-T684 (2026-12-01) **Webhook endpoints are https and not local in production.** *(WPM-R305)* `controllers/webhooks.rs`; a unit test over nine endpoints in both modes (`an_endpoint_is_https_and_not_local_in_production`).

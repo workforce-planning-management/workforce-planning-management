@@ -1,6 +1,6 @@
 # Organization scope on writes, subject access, concurrent writes and webhook endpoints (2026-12-01)
 
-> **Status: built; tested except as WPM-T682 and WPM-T683 say.** Requirements **WPM-R302–R305**, decisions **WPM-D242–D244** and tasks **WPM-T681–T684**
+> **Status: built; tested except as WPM-T682 says.** Requirements **WPM-R302–R305**, decisions **WPM-D242–D244** and tasks **WPM-T681–T684**
 > ([tasks.md](tasks.md)). The work was found in the working tree on 2026-11-30 as a large change with no requirement, decision or
 > task, and it broke the integration suite (every enforcement test failed with `404` on its first write). It was held back, specified
 > here, and fixed. What each part has and has not been tested for is in its task. The `doc/audits/antigravity.md` review that
@@ -64,8 +64,9 @@ in the database before its limit, so older shifts never hide the day asked for, 
 scheduler (WPM-D29, WPM-D73).
 
 *Acceptance:* for each, a test that sends the two requests at once and sees one succeed, and fails with the lock removed.
-**Met for six of the nine** (status change, manager, time entry, shift assignment, path enrolment, leave approval; `tests/requests/concurrent_writes.rs`);
-not yet for payroll runs, expense claims and rota swaps (WPM-T683).
+**Met for all nine** (`tests/requests/concurrent_writes.rs`): status change, manager, time entry, shift assignment, path
+enrolment, leave approval, expense claim submission, swap acceptance and payroll calculation. Not raced: a swap's cancellation
+against its acceptance, an expense item added against a submission, and a payroll approval against a calculation.
 
 ### WPM-R305 — A webhook endpoint is https and not local in production
 
@@ -99,4 +100,4 @@ mutex (it holds only within one process).
 ## Tasks
 
 [WPM-T681–T684](tasks.md): the organization scope on writes (T681); subject access and the gates around it (T682); the
-concurrent-write tests (T683, six of nine); the webhook endpoint check (T684).
+concurrent-write tests (T683); the webhook endpoint check (T684).
