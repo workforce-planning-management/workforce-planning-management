@@ -507,6 +507,11 @@
         "description": "Proposed WPM-R288–R298, WPM-D231–D235 and WPM-T648–T659 (2026-11-24, from the lessons of an independent review): the state and holder history of a position, vacancy age, a freeze with a reason and review date, temporary cover with its whole length, requisition approval steps (a setting, off), a reorganization clock, answered pulse themes, sustained not only done, authority beside accountability, a minimum offer for managers, a directory of routes for raising a concern; no score for trust or leadership"
       },
       {
+        "title": "spec/organization-scope-and-concurrent-writes.md",
+        "path": "spec/organization-scope-and-concurrent-writes.md",
+        "description": "WPM-R302–R305, WPM-D242–D244 and WPM-T681–T684 (2026-12-01): a write into an organization needs it in the caller's scope (personas by attribute and a person's own record are outside the rule), subject access for the subject, HR and administrators, concurrent changes to one record serialise, and a webhook endpoint is https and not local in production"
+      },
+      {
         "title": "spec/browser-session-and-key-hardening.md",
         "path": "spec/browser-session-and-key-hardening.md",
         "description": "Proposed WPM-R299–R300, WPM-D238–D240 and WPM-T673–T678 (2026-11-29, from the lessons of DHCW's roadmaps repository): a same-origin proof for the interface's API proxy, a bounded shared key refetch on an unknown key id, tests that wait on state and never on a time, the threat model's session rows, Entra guidance, and ids a script counts"

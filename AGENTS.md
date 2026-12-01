@@ -4,7 +4,7 @@ Working agreements for humans and AI agents on this repository. This file is
 the short entry point; the detail is in [`AGENTS/`](AGENTS/). Each subproject
 also has its own [API](workforce-planning-management-service-with-rust/AGENTS.md)
 and [UI](workforce-planning-management-ui-with-svelte/AGENTS.md) guide for
-stack-level detail. (Updated 2026-11-29, through WPM-T680; the site, WPM-T392.)
+stack-level detail. (Updated 2026-11-29, through WPM-T684; the site, WPM-T392.)
 
 > ⚠️ **Demo software, not yet ready for production use.** Synthetic data only.
 > [The path to production](locales/en-001/path-to-production/index.md) says what

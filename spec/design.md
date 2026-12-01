@@ -491,6 +491,10 @@ holds no IP address (WPM-D218); a backup is erased when it expires (WPM-D219); a
 
 The same-origin proof is the control and the cookie's `SameSite` is the second layer (WPM-D238); an unknown `kid` is attacker-controlled, so a key refetch is bounded, shared and fails closed (WPM-D239); a test waits on a state and never on a time, with named exceptions (WPM-D240). See [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md). Each decision is the owner's.
 
+## WPM-D242–D244 — Organization scope on writes, subject access and locks (2026-12-01)
+
+A write uses the scoped read's `404`, with the personas by attribute exempt (WPM-D242); an export's audience is the narrowest of its tables (WPM-D243); a lock is taken and the state re-read inside the transaction (WPM-D244). See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
+
 ## WPM-D231–D237 — Leadership continuity, cover and reorganization (proposed 2026-11-24)
 
 No score for trust, culture, morale or leadership, and no ranking of units (WPM-D231); WPM holds no concerns (WPM-D232);

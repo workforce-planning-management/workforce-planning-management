@@ -7656,4 +7656,21 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       (match, mismatch, absent) with the proxy refusing `409`; the layout tells the page the pid; a write sends it; on focus the tab compares and drops held
       input on a change; a `401` after a good exchange says the session has ended. Owner to decide the "stay signed in" part (the provider's refresh).
       **Acceptance:** WPM-R301's. Proposed.
+- [x] WPM-T681 (2026-12-01) **A write into an organization needs it in the caller's scope.** *(WPM-R302, WPM-D242)* `ensure_org_writable` and `ensure_worker_in_scope`
+      (`controllers/mod.rs`) at 81 sites in 19 controllers, exempting the personas by attribute (`is_org_unscoped`) and a person's own record. Found as an
+      unspecified working-tree change that made every enforcement test fail with `404`; the fix was to specify it, exempt the personas the tests and the
+      policy already rely on, and give the two fixtures that used a membership-less token a membership. Also fixed: the audit streams, the retention report and
+      sweep and the memberships list refused every caller when sign-in was on, because the scope function returns `Some` then. **Verified (2026-12-01):** clippy on all
+      targets; the whole workspace with the ignored tests, against PostgreSQL: 1,918 passed and 1 failed (`audit_export::the_department_query_keeps_to_the_department_and_the_time`, which passes alone, twice; an earlier full run failed `sfia_import::sfiaplus_resources…` the same way and it passed alone, so both look order-dependent, not reproduced or explained); `tests/enforcement_org_scope.rs` (own
+      process, open policy) with a mutation check. **Not tested:** a membership-only caller's read or status change of another organization's worker (the
+      policy refuses it first); the 81 sites individually.
+- [~] WPM-T682 (2026-12-01) **Subject access, pulse suppression and the audit, retention and wellbeing gates are tested.** *(WPM-R303, WPM-D243, WPM-D35)* Built:
+      the export is for the subject, HR, administrators and an HR admin by membership, not payroll-only; a candidate's export is scoped; leave reasons are scrubbed on
+      erasure; the pulse results use complementary suppression (`wellbeing.rs`; the pulse test now asserts it); wellbeing uptake is for HR; the erasure statements carry
+      their audit keys. **Left:** a test for who may read the export (worker, HR, HR admin by membership yes; payroll-only, stranger no) and for the candidate scope.
+- [ ] WPM-T683 (2026-12-01) **The concurrent writes are tested.** *(WPM-R304, WPM-D244)* For each of the locks in WPM-R304 (manager cycle, status change, payroll run,
+      expense claim, path enrolment, rota swap, time-entry cap, leave balance, shift double-booking), a test that sends two requests at once and sees one succeed.
+      **Acceptance:** each fails with its lock removed. The locks are built and read; none is run concurrently.
+- [~] WPM-T684 (2026-12-01) **Webhook endpoints are https and not local in production.** *(WPM-R305)* Built in `webhooks.rs` (`allow_local_webhooks`). **Left:** a unit test of the
+      scheme and host check in both modes.
 

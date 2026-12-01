@@ -51,7 +51,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `injury_records` | `worker_pid` | yes | yes | none |  |
 | `learning_completions` | `worker_pid` | yes | yes | none |  |
 | `leave_entitlements` | `worker_pid` | yes | no | timeandleave |  |
-| `leave_requests` | `worker_pid` | yes | no | timeandleave |  |
+| `leave_requests` | `worker_pid` | yes | yes | timeandleave |  |
 | `mobility_interests` | `worker_pid` | yes | yes | performance |  |
 | `movement_items` | `assignee_pid` | no | yes | none | Not exported: A task assigned to a worker about someone else's move; the worker's own joiner and leaver record is exported. Erasure unassigns it. |
 | `movements` | `worker_pid` | yes | yes | none |  |

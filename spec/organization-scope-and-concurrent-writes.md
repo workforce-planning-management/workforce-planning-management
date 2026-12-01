@@ -1,0 +1,95 @@
+# Organization scope on writes, subject access, concurrent writes and webhook endpoints (2026-12-01)
+
+> **Status: built, partly tested.** Requirements **WPM-R302–R305**, decisions **WPM-D242–D244** and tasks **WPM-T681–T684**
+> ([tasks.md](tasks.md)). The work was found in the working tree on 2026-11-30 as a large change with no requirement, decision or
+> task, and it broke the integration suite (every enforcement test failed with `404` on its first write). It was held back, specified
+> here, and fixed. What each part has and has not been tested for is in its task. The `doc/audits/antigravity.md` review that
+> prompted some of it was not read by this record and is not evidence for it.
+
+## Requirements
+
+### WPM-R302 — A write into an organization needs that organization in the caller's scope
+
+With sign-in on (`WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH`), a request that creates or changes a record belonging to an
+organization is served only if the caller's scope contains that organization: their live memberships' organizations and, through
+confederation edges, their descendants ([auth.md](auth.md)). Otherwise the answer is `404`, as for a scoped read, so the existence
+of the record is not disclosed.
+
+- **A persona by attribute is outside this rule.** A token whose `attrs` carry `hr`, `payroll`, `svc` or `access=admin`, or
+  `occupational_health` (which records health requirements across organizations), is not scoped by memberships: the policy
+  and the masking rules are their control. The test is `need_to_know::has_privileged_attrs` plus the occupational-health
+  attribute, in one function (`is_org_unscoped`).
+- **A person is never scoped away from their own record.** Reading a worker record and the subject-access export for the caller's
+  own `person_ref` works whatever their memberships.
+- The rule covers every controller that writes an organization's records (81 call sites in 19 controllers) and the worker record's
+  read, update and status change. Sign-in off behaves as before: no scope.
+- A deployment-wide stream, the audit trails, the retention report and sweep, and another person's organization memberships are
+  for the unscoped personas, or for the person themselves; a membership-scoped caller is refused with `403`.
+
+*Acceptance:* a test, in its own process under a policy that allows every signed-in caller (so the scope rule alone answers), in
+which a caller with one membership creates a worker in that organization and is refused (`404`) in another, an operator is not
+refused, and the person reads their own record with no membership; a mutation check (the scope function made to allow all) fails it.
+The 24 existing enforcement suites pass; the two that created workers with a membership-less token now give it a membership.
+*Not tested:* the read and the status change by a membership-only stranger, which the reference policy and the need-to-know guard
+refuse (`403`) before the scope rule is reached, so only a looser policy would show it.
+
+### WPM-R303 — Subject access is for the subject, HR and administrators
+
+`GET /api/workers/{pid}/subject-access` is served to the worker themselves, to a caller with the `hr`, `svc` or `access=admin`
+attribute, or to a caller with an `hr_admin` or `org_admin` membership in the worker's organization. A payroll-only caller is
+refused with `403`: [auth.md](auth.md) excludes payroll from HR, adjustment, injury, review and PADR records, and an export holds them
+all. The export of a candidate's data is limited to candidates who applied to a requisition in the caller's scope, unless the caller
+is an unscoped persona. On erasure the free-text reason of a worker's leave requests is scrubbed (WPM-D22).
+
+A pulse-survey result also follows the repo's complementary-suppression rule (WPM-D35): where one department is hidden and the total is shown, the
+smallest other department is hidden too, so the hidden one cannot be worked out by subtraction. Wellbeing uptake is for HR.
+
+*Acceptance:* the worker, an HR persona and an HR admin by membership receive the export; payroll-only and a stranger do not
+(**not yet a test**, WPM-T682); the personal-data inventory test passes (it reads the erasure statements), and the pulse test
+asserts the complementary cell.
+
+### WPM-R304 — Concurrent changes to one record serialise
+
+Two requests that change the same state at once must not both succeed where the rules allow only one. The service takes a row lock,
+or a transaction-scoped advisory lock, and re-reads the state under it, for: a worker's manager (no two requests may close a
+cycle); a worker's status change; a payroll run's calculation and lifecycle (WPM-T667); an expense claim's items and submission;
+a learning-path enrolment per worker; a rota swap's acceptance against its cancellation; a worker's time entries (the 24-hour day
+cap, WPM-R4), leave approval (the balance, WPM-R5) and shift assignments (no double booking, WPM-R6). A shift list filters by date
+in the database before its limit, so older shifts never hide the day asked for, and never exposes a leave's kind or dates to a
+scheduler (WPM-D29, WPM-D73).
+
+*Acceptance:* for each, a test that sends the two requests at once and sees one succeed. **Not met yet**: see WPM-T683.
+
+### WPM-R305 — A webhook endpoint is https and not local in production
+
+Creating or changing a webhook subscription refuses an endpoint that is not `https`, or whose host is `localhost`, `127.0.0.1` or
+`::1`, unless the environment is not production-like (development, test) or is `demo`.
+
+*Acceptance:* a unit test of the check over the schemes and hosts, in both modes.
+
+## Design decisions
+
+### WPM-D242 — Scope by membership, exempt by attribute, `404` outside
+
+The existing rule for scoped reads is `404` for an organization the caller cannot see, so a write uses it too: one answer for read
+and write, nothing disclosed by the difference. Personas by attribute are exempt because the ABAC policy, not memberships, is
+their control, and because the tests and the demo depend on an HR or service token acting across organizations; scoping them by
+membership would make every operator hold a membership in every organization. **Rejected:** scoping the operators as well (an
+operator would need a membership per organization); a `403` outside scope (it would say the record exists).
+
+### WPM-D243 — Subject access follows the record-level rules, not the masked fallback
+
+The export gathers every table keyed to a person, so its audience is the narrowest audience of any table in it, not the widest. That
+is the subject, HR and administrators.
+
+### WPM-D244 — A lock, then a re-read, inside one transaction
+
+A check made before the transaction can be stale by the time the write lands. The state is read again under the lock, in the same
+transaction as the write. **Rejected:** retrying on a unique-key violation (not every rule is a unique key); an application-level
+mutex (it holds only within one process).
+
+## Tasks
+
+[WPM-T681–T684](tasks.md): the organization scope on writes (T681, built and tested for creates); subject access, the pulse
+suppression and audit and retention gating (T682, built, tests wanted); the concurrent-write tests (T683, open); the webhook
+endpoint check (T684, built, test wanted).
