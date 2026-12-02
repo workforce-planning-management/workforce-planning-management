@@ -79,23 +79,72 @@ pub async fn held_count(ctx: &AppContext) -> Result<i64, sqlx::Error> {
         .await
 }
 
+/// The claim a keyed request owns (WPM-T668). The middleware puts it in the request's extensions; a handler that must not
+/// repeat an action takes it and calls [`record_in`] in the transaction that makes the change.
+#[derive(Clone, Debug)]
+pub struct Claim {
+    actor: String,
+    key: String,
+    token: uuid::Uuid,
+}
+
+impl Claim {
+    /// A claim for `actor` and `key` owned by `token`. The middleware makes its own; this is for a caller that builds one
+    /// directly, such as a test.
+    #[must_use]
+    pub fn new(actor: &str, key: &str, token: uuid::Uuid) -> Self {
+        Self {
+            actor: actor.to_string(),
+            key: key.to_string(),
+            token,
+        }
+    }
+}
+
 /// Try to claim the key; `true` when this request now owns it.
-async fn claim(
-    ctx: &AppContext,
-    actor: &str,
-    key: &str,
-    fingerprint: &str,
-) -> Result<bool, sqlx::Error> {
-    Ok(sqlx::query_scalar!(
-        "INSERT INTO idempotency_keys (actor, idem_key, fingerprint) VALUES ($1, $2, $3)
+async fn claim(ctx: &AppContext, claim: &Claim, fingerprint: &str) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar::<_, i32>(
+        "INSERT INTO idempotency_keys (actor, idem_key, fingerprint, claim_token) VALUES ($1, $2, $3, $4)
          ON CONFLICT (actor, idem_key) DO NOTHING RETURNING id",
-        actor,
-        key,
-        fingerprint,
     )
+    .bind(&claim.actor)
+    .bind(&claim.key)
+    .bind(fingerprint)
+    .bind(claim.token)
     .fetch_optional(crate::db::pool(ctx))
     .await?
     .is_some())
+}
+
+/// Store the response to replay **inside the transaction that makes the change**, so the change and its receipt commit
+/// together: a lost response after commit then replays instead of repeating (WPM-T668). With no claim (a request with no
+/// key) it does nothing. The write is conditional on the claim still being this request's: if it was taken over, `Ok(false)`
+/// comes back and the caller must roll back.
+///
+/// # Errors
+/// The database error.
+pub async fn record_in(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    claim: Option<&Claim>,
+    status: u16,
+    json_body: &[u8],
+) -> Result<bool, sqlx::Error> {
+    let Some(claim) = claim else {
+        return Ok(true);
+    };
+    let done = sqlx::query(
+        "UPDATE idempotency_keys
+            SET status_code = $4, content_type = 'application/json', response_body = $5, updated_at = now()
+          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND status_code IS NULL",
+    )
+    .bind(&claim.actor)
+    .bind(&claim.key)
+    .bind(claim.token)
+    .bind(i32::from(status))
+    .bind(json_body)
+    .execute(&mut **tx)
+    .await?;
+    Ok(done.rows_affected() == 1)
 }
 
 /// What is held under the key, with the stored response if there is one.
@@ -135,12 +184,15 @@ async fn held(ctx: &AppContext, actor: &str, key: &str) -> Result<Option<Held>, 
     }))
 }
 
-async fn release(ctx: &AppContext, actor: &str, key: &str) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "DELETE FROM idempotency_keys WHERE actor = $1 AND idem_key = $2",
-        actor,
-        key,
+/// Release a claim this request owns, if it is still unfinished.
+async fn release(ctx: &AppContext, claim: &Claim) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM idempotency_keys
+          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND status_code IS NULL",
     )
+    .bind(&claim.actor)
+    .bind(&claim.key)
+    .bind(claim.token)
     .execute(crate::db::pool(ctx))
     .await?;
     Ok(())
@@ -163,24 +215,25 @@ async fn release_stale(ctx: &AppContext, actor: &str, key: &str) -> Result<(), s
     Ok(())
 }
 
+/// Store the response, only for the claim's owner and only if a handler has not already stored it.
 async fn finish(
     ctx: &AppContext,
-    actor: &str,
-    key: &str,
+    claim: &Claim,
     status: u16,
     content_type: Option<&str>,
     body: &[u8],
 ) -> Result<(), sqlx::Error> {
-    sqlx::query!(
+    sqlx::query(
         "UPDATE idempotency_keys
-            SET status_code = $3, content_type = $4, response_body = $5, updated_at = now()
-          WHERE actor = $1 AND idem_key = $2",
-        actor,
-        key,
-        i32::from(status),
-        content_type,
-        body,
+            SET status_code = $4, content_type = $5, response_body = $6, updated_at = now()
+          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND status_code IS NULL",
     )
+    .bind(&claim.actor)
+    .bind(&claim.key)
+    .bind(claim.token)
+    .bind(i32::from(status))
+    .bind(content_type)
+    .bind(body)
     .execute(crate::db::pool(ctx))
     .await?;
     Ok(())
@@ -232,14 +285,14 @@ fn still_running() -> Response {
 /// instead (a replay, a clash, a wait, or an error).
 async fn claim_or_answer(
     ctx: &AppContext,
-    actor: &str,
-    key: &str,
+    mine: &Claim,
     fingerprint: &str,
 ) -> Result<(), Box<Response>> {
+    let (actor, key) = (mine.actor.as_str(), mine.key.as_str());
     purge(ctx).await.map_err(|e| Box::new(unavailable(&e)))?;
     // At most one take-over of an abandoned claim.
     for attempt in 0_i32..2_i32 {
-        if claim(ctx, actor, key, fingerprint)
+        if claim(ctx, mine, fingerprint)
             .await
             .map_err(|e| Box::new(unavailable(&e)))?
         {
@@ -317,16 +370,23 @@ pub async fn idempotency_mw(
             "request too large to fingerprint",
         );
     };
-    if let Err(response) = claim_or_answer(&ctx, &actor, &key, &fingerprint).await {
+    let mine = Claim {
+        actor,
+        key,
+        token: uuid::Uuid::new_v4(),
+    };
+    if let Err(response) = claim_or_answer(&ctx, &mine, &fingerprint).await {
         return *response;
     }
 
+    let mut parts = parts;
+    parts.extensions.insert(mine.clone());
     let response = next
         .run(Request::from_parts(parts, Body::from(bytes)))
         .await;
     let (response_parts, response_body) = response.into_parts();
     let Ok(buffered) = to_bytes(response_body, MAX_BUFFERED_RESPONSE_BYTES).await else {
-        let _ = release(&ctx, &actor, &key).await;
+        let _ = release(&ctx, &mine).await;
         return refuse(
             StatusCode::INTERNAL_SERVER_ERROR,
             "response too large to keep",
@@ -338,12 +398,12 @@ pub async fn idempotency_mw(
             .headers
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok());
-        if let Err(error) = finish(&ctx, &actor, &key, status, content_type, &buffered).await {
+        if let Err(error) = finish(&ctx, &mine, status, content_type, &buffered).await {
             // The mutation already committed: leave the in-progress claim in place rather than
             // releasing it, so an immediate retry receives 409 instead of double-executing (WPM-T668).
             tracing::error!(%error, "idempotency: could not keep the response");
         }
-    } else if let Err(error) = release(&ctx, &actor, &key).await {
+    } else if let Err(error) = release(&ctx, &mine).await {
         tracing::error!(%error, "idempotency: could not release the key");
     }
     Response::from_parts(response_parts, Body::from(buffered))

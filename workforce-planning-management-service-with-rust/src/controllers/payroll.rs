@@ -234,6 +234,7 @@ struct PidRef {
 async fn create_run(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
+    claim: Option<axum::Extension<crate::idempotency::Claim>>,
     Json(payload): Json<RunPayload>,
 ) -> Result<Response> {
     let mut problems = Problems::new();
@@ -272,6 +273,21 @@ async fn create_run(
         None,
     )
     .await?;
+    // The receipt for a repeated request is written in this transaction (WPM-T668): a run that committed is never
+    // opened a second time because the response was lost. If the claim was taken over, nothing is kept.
+    let body = serde_json::to_vec(&PidRef {
+        pid: pid.to_string(),
+    })
+    .map_err(|e| Error::string(&e.to_string()))?;
+    if !crate::idempotency::record_in(&mut tx, claim.as_deref(), 200, &body).await? {
+        return Err(Error::CustomError(
+            axum::http::StatusCode::CONFLICT,
+            ErrorDetail::new(
+                "conflict",
+                "this Idempotency-Key was taken over by another request",
+            ),
+        ));
+    }
     tx.commit().await?;
     format::json(PidRef {
         pid: pid.to_string(),

@@ -20,4 +20,5 @@ pub struct Model {
     pub content_type: Option<String>,
     #[serde(skip)]
     pub response_body: Option<Vec<u8>>,
+    pub claim_token: Option<uuid::Uuid>,
 }

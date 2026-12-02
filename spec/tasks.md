@@ -7577,6 +7577,13 @@ Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven bel
       and state which have the same guarantee. **Acceptance:** drop the response after commit and overlap two recoveries: a retry resolves to the same
       resource with one mutation and one event; clash, in-progress and pre-commit-failure behaviour unchanged. The 256 KiB response limit stays a documented
       exception.
+      **Done 2026-12-02 (first slice):** each claim has an owner token (migration `000140`); storing or releasing a response is conditional on it, so a
+      stalled request cannot overwrite or delete a successor's claim. Opening a payroll run (`POST /api/payroll-runs`) stores its replay response in the
+      same transaction as the run, and rolls back with a 409 if the claim was taken over. Tested: the run and its receipt share one transaction id; a stale
+      owner stores nothing. **Not done:** every other keyed mutation still stores its response after commit, so a lost response there can repeat the
+      action after the 300-second takeover (listing which, and converting them, is the rest); takeover still reads and deletes in separate statements
+      (the delete is conditional on staleness, the read is not); the oversized-response case is unchanged. No test drops a real response after commit
+      or races two recoveries.
 - [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
       keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline

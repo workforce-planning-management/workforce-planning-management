@@ -240,3 +240,84 @@ async fn the_purge_task_removes_expired_copies_and_keeps_fresh_ones() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T668: opening a payroll run stores its replay response in the same transaction as the run, so a committed run
+// always has its receipt; a claim that was taken over stores nothing and the change is not kept.
+async fn a_payroll_run_and_its_receipt_commit_in_one_transaction() {
+    use workforce_planning_management::idempotency::{Claim, record_in};
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        // Log the transaction id of the run's insert and of the receipt's write.
+        for sql in [
+            "DROP TABLE IF EXISTS t668_txlog",
+            "CREATE TABLE t668_txlog (tag TEXT, txid BIGINT)",
+            "CREATE OR REPLACE FUNCTION t668_log() RETURNS trigger AS $$ BEGIN
+                 INSERT INTO t668_txlog VALUES (TG_ARGV[0], txid_current()); RETURN NEW; END $$ LANGUAGE plpgsql",
+            "CREATE TRIGGER t668_run AFTER INSERT ON payroll_runs FOR EACH ROW EXECUTE FUNCTION t668_log('run')",
+            "CREATE TRIGGER t668_receipt AFTER UPDATE ON idempotency_keys FOR EACH ROW
+                 WHEN (OLD.status_code IS NULL) EXECUTE FUNCTION t668_log('receipt')",
+        ] {
+            sqlx::query(sql).execute(pool).await.unwrap();
+        }
+        let key = "t668-payroll-key-000000001";
+        let body = json!({ "organization_ref": an_org(), "period_start": "2026-11-01", "period_end": "2026-11-30" });
+        let name = axum::http::HeaderName::from_static("idempotency-key");
+        let first = request
+            .post("/api/payroll-runs")
+            .add_header(name.clone(), axum::http::HeaderValue::from_static(key))
+            .json(&body)
+            .await;
+        assert_eq!(first.status_code(), 200, "{}", first.text());
+        let again = request
+            .post("/api/payroll-runs")
+            .add_header(name, axum::http::HeaderValue::from_static(key))
+            .json(&body)
+            .await;
+        assert_eq!(again.header("idempotent-replayed"), "true");
+        assert_eq!(again.text(), first.text(), "the same run comes back");
+        let tags: Vec<(String, i64)> = sqlx::query_as("SELECT tag, txid FROM t668_txlog ORDER BY tag")
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        assert_eq!(tags.len(), 2, "one run and one receipt write: {tags:?}");
+        assert_eq!(tags[0].1, tags[1].1, "the run and its receipt share a transaction");
+        for sql in [
+            "DROP TRIGGER t668_run ON payroll_runs",
+            "DROP TRIGGER t668_receipt ON idempotency_keys",
+            "DROP FUNCTION t668_log()",
+            "DROP TABLE t668_txlog",
+        ] {
+            sqlx::query(sql).execute(pool).await.unwrap();
+        }
+
+        // A claim another request now owns cannot store a receipt; no claim means nothing to store.
+        let stored_key = "t668-taken-over-key-000001";
+        sqlx::query("INSERT INTO idempotency_keys (actor, idem_key, fingerprint, claim_token) VALUES ('a', $1, 'fp', $2)")
+            .bind(stored_key)
+            .bind(uuid::Uuid::new_v4())
+            .execute(pool)
+            .await
+            .unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        let stale = Claim::new("a", stored_key, uuid::Uuid::new_v4());
+        assert!(!record_in(&mut tx, Some(&stale), 200, b"{}").await.unwrap(), "a stale owner stores nothing");
+        assert!(record_in(&mut tx, None, 200, b"{}").await.unwrap(), "no key, nothing to do");
+        tx.rollback().await.unwrap();
+        let finished: Option<i32> = sqlx::query_scalar("SELECT status_code FROM idempotency_keys WHERE idem_key = $1")
+            .bind(stored_key)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert!(finished.is_none(), "the new owner's claim is untouched");
+        sqlx::query("DELETE FROM idempotency_keys WHERE idem_key IN ($1, $2)")
+            .bind(stored_key)
+            .bind(key)
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}
