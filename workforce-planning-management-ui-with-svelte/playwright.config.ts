@@ -29,6 +29,8 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
+    // The cookie that is not `Secure` on plain http is an opt-in by environment name (WPM-T688).
+    env: { APP_ENV: process.env.APP_ENV ?? "local" },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

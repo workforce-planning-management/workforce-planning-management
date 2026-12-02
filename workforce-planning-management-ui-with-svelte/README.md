@@ -34,6 +34,7 @@ See `.env.example`.
 | --- | --- | --- |
 | `WORKFORCE_PLANNING_MANAGEMENT_API_URL` | `http://localhost:1241` | workforce-planning-management root URL (no `/api`); the proxy forwards `/api/proxy/x` to `<root>/api/x` |
 | `AUTH_API_URL` | `http://localhost:1241` | authentication-service base URL — magic-link login + session→PASETO exchange |
+| `APP_ENV` | _(blank)_ | the environment's name. `pnpm dev` and the Playwright configs set `local`. The session cookie that is not `Secure` on plain `http://localhost` is used **only** when this is `local`, `development`, `demo` or `test`; blank, `staging` and `production` always get the host-locked `Secure` cookie (WPM-T688) |
 | `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` | _(blank)_ | public address of this site for `/sitemap.xml` and `/robots.txt`; blank = the request origin (set it behind a proxy). It is also the origin a state-changing proxy request must come from (WPM-R299). **Required when `APP_ENV=production`**: the build and the server refuse to start without it, so set it where the build runs too |
 
 Both default to the same port because every family service defaults

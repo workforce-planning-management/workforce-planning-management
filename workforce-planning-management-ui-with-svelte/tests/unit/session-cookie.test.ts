@@ -1,7 +1,7 @@
 // The session cookie on plain http on this machine (Safari refuses a Secure cookie set over http://localhost,
 // so a sign-in there looked like it did nothing) and everywhere else.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SESSION_COOKIE,
   SESSION_COOKIE_LOCAL,
@@ -40,7 +40,23 @@ const cookies = (j: ReturnType<typeof jar>) => ({
   delete: j.delete,
 });
 
+// The cookie that is not `Secure` is an opt-in by environment name (WPM-T688); these tests run as a local one.
+beforeEach(() => vi.stubEnv("APP_ENV", "local"));
+afterEach(() => vi.unstubAllEnvs());
+
 describe("which addresses are local plain http", () => {
+  it("only in an environment that names itself local: unset, staging and production never are", () => {
+    const loopback = new URL("http://127.0.0.1:3000/x");
+    for (const appEnv of ["local", "development", "demo", "test", " LOCAL "]) {
+      expect(isLocalHttp(loopback, { appEnv }), appEnv).toBe(true);
+    }
+    for (const appEnv of ["", "staging", "production", "prod", "preview"]) {
+      expect(isLocalHttp(loopback, { appEnv }), appEnv).toBe(false);
+    }
+    vi.stubEnv("APP_ENV", "");
+    expect(isLocalHttp(loopback), "unset").toBe(false);
+  });
+
   it("only http on this machine, and never in production or behind an https public URL", () => {
     expect(isLocalHttp(new URL("http://localhost:4520/x"))).toBe(true);
     expect(isLocalHttp(new URL("http://127.0.0.1:4520/x"))).toBe(true);

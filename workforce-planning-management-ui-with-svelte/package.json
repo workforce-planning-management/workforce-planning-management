@@ -13,7 +13,7 @@
     "directory": "workforce-planning-management-ui-with-svelte"
   },
   "scripts": {
-    "dev": "vite dev",
+    "dev": "APP_ENV=${APP_ENV:-local} vite dev",
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0   # the identifier scan reads the commits a change adds
       - name: Install rumdl
         run: cargo install rumdl --version 0.3.0 --locked
       - name: Markdown lint (rumdl)
@@ -52,6 +53,21 @@ jobs:
         run: python3 scripts/check-actions-pinned.py
       - name: every job has a time limit
         run: python3 scripts/check-job-timeouts.py
+      - name: no private identifier of a real deployment is added (WPM-R309)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 scripts/check-private-identifiers.py --self-test
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$(git merge-base "origin/${BASE_REF}" HEAD)..HEAD"
+          elif [ -n "$BEFORE" ] && ! printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+            range="${BEFORE}..HEAD"
+          else
+            range="HEAD~1..HEAD"
+          fi
+          python3 scripts/check-private-identifiers.py "$range"
       - name: implementation status is current
         run: python3 scripts/status.py --check
       - name: llms.txt and llms.json are current and every path exists
@@ -194,6 +210,35 @@ jobs:
       - name: the matcher, held at 95%
         working-directory: workforce-planning-management-matcher-with-rust
         run: cargo llvm-cov --locked --summary-only --fail-under-lines 95
+
+  # WPM-T690: every PL/pgSQL routine the migrations define, checked with `plpgsql_check`. The extension is in a database image built here
+  # from `postgres-check/Dockerfile` (the pinned `postgres:18` plus one pinned package), so the build fails when the pin goes stale and the
+  # test fails when the extension is missing. The main suite stays on the stock image.
+  plpgsql-check:
+    name: plpgsql_check · every database routine
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/workforce_planning_management_test
+      WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_PLPGSQL_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: workforce-planning-management-service-with-rust
+      - name: build and start the checked database image
+        working-directory: workforce-planning-management-service-with-rust
+        run: |
+          podman build -t wpm-test-db-check postgres-check
+          podman run -d --name wpm-check-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=workforce_planning_management_test -p 127.0.0.1:5432:5432 \
+            -v "$PWD/postgres-init:/docker-entrypoint-initdb.d:ro,z" localhost/wpm-test-db-check
+          for _ in $(seq 1 30); do podman exec wpm-check-db pg_isready -U postgres -d workforce_planning_management_test && break; sleep 2; done
+      - name: every routine passes plpgsql_check
+        working-directory: workforce-planning-management-service-with-rust
+        run: cargo test --locked --test main plpgsql_check -- --include-ignored --test-threads=1
 
   # WPM-T526: cargo-mutants on the lines this push or pull request changed, in the service's pure rules and the matcher.
   # A mutant no test catches fails the job. More than a crate's cap (15 for the service, 40 for the matcher) are sampled,

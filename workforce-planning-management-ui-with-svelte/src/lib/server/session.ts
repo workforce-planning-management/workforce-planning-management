@@ -56,7 +56,14 @@ export function sessionIdFromResponse(response: Response): string | null {
 /** The session cookie used on plain http on this machine. */
 export const SESSION_COOKIE_LOCAL = "mxi_session";
 
-/** Whether `url` is plain http on this machine (never a deployed address or production/HTTPS deployment). */
+/** The environments that may use the cookie that is not `Secure` on plain http (WPM-T688): named, never "anything but production". */
+const LOCAL_ENVIRONMENTS = ["local", "development", "demo", "test"];
+
+/**
+ * Whether `url` is plain http on this machine **in an environment that says it is one** (`APP_ENV` is `local`, `development`, `demo` or
+ * `test`), and not behind an https public address. An unset or other `APP_ENV` (`staging`, `production`) never gets the cookie that is not
+ * `Secure`, even on a loopback address, so a deployment behind a local proxy with the variable forgotten fails closed.
+ */
 export function isLocalHttp(
   url: URL,
   options?: { appEnv?: string; publicUrl?: string },
@@ -64,7 +71,7 @@ export function isLocalHttp(
   const appEnv = (options?.appEnv ?? globalThis.process?.env?.APP_ENV ?? "")
     .trim()
     .toLowerCase();
-  if (appEnv === "production") return false;
+  if (!LOCAL_ENVIRONMENTS.includes(appEnv)) return false;
   const publicUrl = (
     options?.publicUrl ??
     globalThis.process?.env?.WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL ??

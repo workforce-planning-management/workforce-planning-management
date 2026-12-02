@@ -7701,27 +7701,44 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
 
 ## From DHCW's roadmaps repository, the commits of 2026-11-30 to 2026-12-02 (proposed 2026-12-02, [lessons](lessons/20261129/index.md))
 
-- [ ] WPM-T686 (2026-12-02) **Every wait on the database has a deadline.** *(WPM-R307, WPM-D246)* No statement, lock, pool-wait or
-  keepalive setting was found in `src`, `config` or the spec (checked 2026-12-02 by search; the framework's own defaults were not read).
-  Set a statement limit, a lock limit, a pool-acquire limit and keepalives on each connection as it opens; map an expired wait to `503`
-  `service.unavailable`, logged by code and name only; exempt tasks, imports and migrations from the statement and lock caps. The row locks
-  of WPM-T683 are the case that matters: a writer that waits on one now waits for ever. **Acceptance:** the five cases in WPM-R307, each a
-  test (a held lock, a long query, a task not cut off, a pool wait, the log line). Owner: the default values.
+- [~] WPM-T686 (2026-12-02) **Every wait on the database has a deadline.** *(WPM-R307, WPM-D246)* No statement, lock or keepalive setting was found
+  before (search of `src`, `config` and the spec); the pool wait was already bounded by `DB_CONNECT_TIMEOUT` (5000 ms). **Done:** the process
+  that serves requests now writes a statement limit (10 s) and a lock limit (5 s) into the connection URL's `options`, so every connection and
+  every query inherits them (`apply_database_deadlines` in `app.rs`); `DB_STATEMENT_TIMEOUT_MS` and `DB_LOCK_TIMEOUT_MS` move them and `0` turns
+  one off; a task, an import and a migration (`task_config`) keep none; a URL that sets `options` itself is left alone. **Verified:** a unit test of
+  every case above; `tests/requests/database_deadlines.rs` against PostgreSQL (`SHOW` reads back both limits; a 5 s sleep is cancelled at the limit
+  with `57014`; a lock wait gives up with `55P03`; a task connection has no cap and runs a 1 s sleep). **Not done:** (1) the answer is not yet `503`
+  `service.unavailable`: `axa` 0.24 answers `500` for a cancelled statement and a lock timeout, and its own test says a statement timeout is not
+  "unavailable" (`axa::error`, `postgres_unavailable`); the pool wait and a lost connection are already `503` there. The fix is in `axa`, not here,
+  and is the owner's (their crate). (2) TCP keepalives and a user timeout for a dropped path (`sqlx` has no setting for them; the OS and the
+  proxy bound it). (3) No test drives a real request into a lock timeout. (4) The sweep and the imports run as tasks, so they keep no cap; the
+  scheduler's own children are tasks too. Owner: the default values, and the `axa` classification.
 - [ ] WPM-T687 (2026-12-02) **A release waits for an approver.** *(WPM-R308, WPM-D247)* Add `environment: release` to the `release` job in
   `release.yml` (the `verify` job stays ungated), document in `spec/operations/deployment.md` how to deploy by digest and verify the signature and
   provenance, and record who approves and how that account is kept from agent sessions. The required reviewer is set in the platform, not in this
   repository, so the owner does that part. **Acceptance:** a tag with no approval publishes nothing (shown on a test tag in a fork or after the
   first real release); the guide's commands are the workflow's. Owner: who approves.
-- [ ] WPM-T688 (2026-12-02) **The local-HTTP cookie is an opt-in, not a leftover.** *(WPM-R299)* `isLocalHttp` is false in production and with an
-  https public address, and true for any other loopback `http` address, so an unset or `staging` `APP_ENV` on a loopback address gets the
-  non-`Secure` cookie. DHCW's CHO-067 allows it only when the environment is explicitly `local`, off the cloud, with a loopback origin. Do the
-  same: true only for an explicit local value. **Acceptance:** unit tests for unset, `staging`, `production`, `local` and an https public URL.
-- [ ] WPM-T689 (2026-12-02) **A script finds private identifiers in a public repository.** *(WPM-R309, WPM-D248)* `scripts/check-private-identifiers.py`
-  over changed files, run in CI; classes: long numeric identifiers, organisation and billing paths, `run.app` hosts, secret prefixes, email addresses
-  other than `noreply`; a reasoned allowlist. **Acceptance:** a synthetic file per class fails; the repository as it stands passes or its findings
-  are each answered; the CI job runs it.
-- [ ] WPM-T690 (2026-12-02) **A test checks every database routine with `plpgsql_check`.** *(WPM-R307 note; owner may decline)* Eight migrations define
-  PL/pgSQL functions (the audit chain and the position history among them), and the test database is a stock image. DHCW builds its database image
-  with a pinned `plpgsql_check` and tests every routine in a rolled-back transaction. **Acceptance:** `compose.test.yaml` builds an image with a pinned
-  version, held to its digest like every other image; one test checks each routine and fails on a finding. **Not decided:** whether a custom image
-  is worth the maintenance (the owner's call).
+- [x] WPM-T688 (2026-12-02) **The local-HTTP cookie is an opt-in, not a leftover.** *(WPM-R299)* `isLocalHttp` is now true only when `APP_ENV` is
+  `local`, `development`, `demo` or `test` (and the public address is not https), so an unset, `staging` or `production` value never gets the cookie
+  that is not `Secure`, even on a loopback address. `pnpm dev` and both Playwright configs set `APP_ENV=local` unless it is already set. **Verified:**
+  `tests/unit/session-cookie.test.ts` (each named environment, unset, `staging`, `production`, `prod`, `preview`; a padded, upper-case value), the
+  full Vitest run (444 pass), ESLint, `svelte-check` and Prettier. **Not done:** no Playwright run (the config change is untested here); a
+  deployment that ran on `http` with `APP_ENV` unset must now set it, or sign-in sets the `__Host-` cookie, which a browser drops on plain `http`.
+- [x] WPM-T689 (2026-12-02) **A script finds private identifiers in a public repository.** *(WPM-R309, WPM-D248)*
+  `scripts/check-private-identifiers.py` reads the lines a change adds and the commit messages in a range (`--all` surveys the tree), and finds a run of
+  ten or more digits on a line about a project, billing, organisation, folder, customer, account, tenant or workspace; `projects/<digits>`;
+  `organizations/`, `folders/` and `billingAccounts/` paths; `*.run.app` hosts; a Workspace customer id; and, in documents and configuration, an email
+  address that is not `noreply`, an `example` or `localhost` domain, or one the repository already publishes as a contact (so no address is typed into
+  the script). A line opts out with `private-identifiers: ok <reason>`. Secrets stay gitleaks's job. **Verified:** `--self-test` (one case per class,
+  and what must pass does); a synthetic document with four classes fails with four findings and exit 1, and the tree passes; `--all` found no
+  number, path, service or customer hit in 1,263 UI files and the rest of the tree. CI runs the self-test and the range in the `docs` job.
+  **Not done:** the CI step has not run on a real push or pull request; a number with no keyword on its line is not found; no GCP-style project id
+  (no fixed shape).
+- [x] WPM-T690 (2026-12-02) **A test checks every database routine with `plpgsql_check`.** *(WPM-R307 note; owner may decline)*
+  `postgres-check/Dockerfile` is the digest-pinned `postgres:18` CI already uses plus `postgresql-18-plpgsql-check` held to `2.11.1-1.pgdg13+1`
+  (the build fails if another version is installed); `tests/requests/plpgsql_check.rs` checks all 9 PL/pgSQL routines (a trigger function against the
+  table of one of its triggers) and fails on an error; on the stock image it says so and passes unless `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_PLPGSQL_CHECK=1`.
+  A new CI job `plpgsql-check` builds the image, starts it and runs the test with that variable set. **Verified locally:** the image built under
+  Podman, the test passed on it (9 routines, no errors), failed naming a deliberately broken routine, and passed (as "not checked") on the stock
+  image. **Not done:** the CI job has not run; the pin will need a deliberate bump when PGDG moves; warnings are not failed on; the main suite and
+  the other CI jobs still use the stock image.

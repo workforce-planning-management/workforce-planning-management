@@ -1275,4 +1275,4 @@ deployment and one database and identity belongs to the provider. Three faults a
 [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md): a deadline on every database wait (T686), a release approved in
 a protected environment (T687), the local-HTTP cookie as an explicit opt-in (T688), a scan for private identifiers (T689) and `plpgsql_check`
 (T690, optional). Advised order: T686 first (it closes a hang that T683's locks make possible), then T687, T688, T689; T690 only if the owner
-wants the image. **Open owner decisions:** the default deadlines, who approves a release, and whether to build the checked database image.
+wants the image. **Built 2026-12-02:** T686 (deadlines set; the `503` answer needs `axa`), T688, T689, T690. **Open owner decisions:** the default deadlines, the `axa` classification, who approves a release (T687).

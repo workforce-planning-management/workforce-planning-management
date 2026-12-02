@@ -56,7 +56,7 @@ stack-level detail. (Updated 2026-11-29, through WPM-T690; the site, WPM-T392.)
 - `workforce-planning-management-ui-with-svelte/` — SvelteKit client (`src/routes/`, `src/lib/`, `content/locales/`, `tests/`).
 - `workforce-planning-management-matcher-with-rust/` — the worker-record matcher crate, published to crates.io; the service
   uses the published copy, not this path (see the `[patch.crates-io]` note in the service's `Cargo.toml`).
-- `scripts/` — the checks CI runs (`check-links.py`, `check-days.py`, `check-licenses.py`, `check-actions-pinned.py`,
+- `scripts/` — the checks CI runs (`check-links.py`, `check-days.py`, `check-licenses.py`, `check-actions-pinned.py`, `check-private-identifiers.py`,
   `status.py`, `llms.py`), the demo filler, backup and restore, and the least-privilege drill (`verify-db-roles.sh`).
 - `workforce-planning-management.github.io/` — the static documentation site (SvelteKit, Lily), exported with `git subtree` by
   `make publish-github-pages` (`bin/publish-github-pages`); published at <https://workforce-planning-management.github.io/> ([spec/github-pages-site.md](spec/github-pages-site.md)).

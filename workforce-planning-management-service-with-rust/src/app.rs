@@ -288,6 +288,62 @@ fn setting(name: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
     }
 }
 
+/// How long one statement may run on the server's connections before the database cancels it, in milliseconds (WPM-R307).
+const DEFAULT_STATEMENT_TIMEOUT_MS: u64 = 10_000;
+/// How long a statement may wait for a lock before the database gives up, in milliseconds (WPM-R307).
+const DEFAULT_LOCK_TIMEOUT_MS: u64 = 5_000;
+
+/// The deadlines on every wait a request's query can meet (WPM-R307, WPM-D246): a statement limit, a lock limit, and the pool wait that
+/// `DB_CONNECT_TIMEOUT` already sets (5000 ms unless said). They are set on each connection as it opens, so every query inherits them.
+/// **Only for the process that serves requests**: a task, an import and a migration are meant to run long, and keep none of the caps.
+/// `DB_STATEMENT_TIMEOUT_MS` and `DB_LOCK_TIMEOUT_MS` set them, and `0` turns one off.
+fn apply_database_deadlines(
+    config: &mut Config,
+    serves: bool,
+    get: impl Fn(&str) -> Option<String> + Copy,
+) -> Result<()> {
+    if !serves {
+        return Ok(());
+    }
+    let parse = |name: &str, default: u64| -> Result<u64> {
+        get(name)
+            .filter(|v| !v.trim().is_empty())
+            .map_or(Ok(default), |value| {
+                value.trim().parse::<u64>().map_err(|_| {
+                    Error::string(&format!(
+                        "{name} must be a whole number of milliseconds (0 turns it off)"
+                    ))
+                })
+            })
+    };
+    let statement = parse("DB_STATEMENT_TIMEOUT_MS", DEFAULT_STATEMENT_TIMEOUT_MS)?;
+    let lock = parse("DB_LOCK_TIMEOUT_MS", DEFAULT_LOCK_TIMEOUT_MS)?;
+    // `axa` sets a statement limit through the URL's `options` and refuses a URL that has them already, so WPM writes both limits
+    // into one `options` itself and leaves `axa`'s own setting at 0. A URL that sets `options` is the operator's to own: it is left alone.
+    let uri = &mut config.database.uri;
+    let query = uri.split_once('?').map_or("", |(_, query)| query);
+    let operator_owns_options = query
+        .split('&')
+        .any(|pair| pair.starts_with("options=") || pair.starts_with("options%5B"));
+    config.database.statement_timeout_ms = 0;
+    if operator_owns_options {
+        return Ok(());
+    }
+    let mut options = Vec::new();
+    if statement > 0 {
+        options.push(format!("-c%20statement_timeout%3D{statement}"));
+    }
+    if lock > 0 {
+        options.push(format!("-c%20lock_timeout%3D{lock}"));
+    }
+    if !options.is_empty() {
+        uri.push(if uri.contains('?') { '&' } else { '?' });
+        uri.push_str("options=");
+        uri.push_str(&options.join("%20"));
+    }
+    Ok(())
+}
+
 /// What the service falls back to when the environment does not say.
 fn defaults() -> Defaults {
     Defaults {
@@ -380,6 +436,7 @@ fn config_from(
         // Only production lets a browser call the API directly: the UI calls it through its own server.
         config.http.cors_origins = Vec::new();
     }
+    apply_database_deadlines(&mut config, serves, get)?;
     if environment.to_string() == "demo" {
         // `axa` reads any other name as production-like. The container demo runs in the clear, on a database it migrates itself.
         config.http.timeout_seconds = 0;
@@ -875,6 +932,84 @@ mod tests {
             ["https://hr.example"]
         );
         assert_eq!(cors_origins(None, false).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_server_has_deadlines_on_its_database_waits_and_a_task_has_none() {
+        let read = |extra: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                extra
+                    .iter()
+                    .chain([("DB_URL", "postgres://example/wpm?sslmode=require")].iter())
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_string())
+            }
+        };
+        let server = config_from(&Environment::Development, true, read(&[])).unwrap();
+        assert_eq!(
+            server.database.statement_timeout_ms, 0,
+            "axa's own setting stays off: WPM writes both limits"
+        );
+        assert!(
+            server
+                .database
+                .uri
+                .ends_with("&options=-c%20statement_timeout%3D10000%20-c%20lock_timeout%3D5000"),
+            "{}",
+            server.database.uri
+        );
+        // A task, an import and a migration are not capped.
+        let task = config_from(&Environment::Development, false, read(&[])).unwrap();
+        assert_eq!(task.database.statement_timeout_ms, 0);
+        assert!(!task.database.uri.contains("lock_timeout"));
+        // The operator can move each, and 0 turns one off.
+        let tuned = config_from(
+            &Environment::Development,
+            true,
+            read(&[
+                ("DB_STATEMENT_TIMEOUT_MS", "2500"),
+                ("DB_LOCK_TIMEOUT_MS", "0"),
+            ]),
+        )
+        .unwrap();
+        assert!(
+            tuned
+                .database
+                .uri
+                .ends_with("&options=-c%20statement_timeout%3D2500"),
+            "{}",
+            tuned.database.uri
+        );
+        assert!(!tuned.database.uri.contains("lock_timeout"));
+        // A value that is not a number stops the service instead of silently running with none.
+        assert!(
+            config_from(
+                &Environment::Development,
+                true,
+                read(&[("DB_LOCK_TIMEOUT_MS", "soon")])
+            )
+            .is_err()
+        );
+        // A URL with no query string gets one; one that already sets a lock limit is left alone.
+        let bare = |name: &str| (name == "DB_URL").then(|| "postgres://example/wpm".to_string());
+        assert!(
+            config_from(&Environment::Development, true, bare)
+                .unwrap()
+                .database
+                .uri
+                .ends_with("wpm?options=-c%20statement_timeout%3D10000%20-c%20lock_timeout%3D5000")
+        );
+        let own = |name: &str| {
+            (name == "DB_URL")
+                .then(|| "postgres://example/wpm?options=-c%20lock_timeout%3D100".to_string())
+        };
+        assert_eq!(
+            config_from(&Environment::Development, true, own)
+                .unwrap()
+                .database
+                .uri,
+            "postgres://example/wpm?options=-c%20lock_timeout%3D100"
+        );
     }
 
     #[test]

@@ -1,16 +1,18 @@
 # Bounded waits, an approved release, and a public repository with no private identifiers (proposed 2026-12-02)
 
-> **Status: proposed, not built.** Requirements **WPM-R307–R309**, decisions **WPM-D246–D248** and tasks **WPM-T686–T690**
+> **Status: partly built 2026-12-02.** WPM-T686 (deadlines set, the `503` answer waits on `axa`), T688, T689 and T690 are built; T687 (the release approver) is not, and is the owner's. Requirements **WPM-R307–R309**, decisions **WPM-D246–D248** and tasks **WPM-T686–T690**
 > ([tasks.md](tasks.md)). They come from the commits of 2026-11-30 to 2026-12-02 in DHCW's `roadmaps` repository, assessed in
 > [lessons/20261129/index.md](lessons/20261129/index.md) (the 2026-12-02 addendum, which says what was read and what was not).
-> Each is still the owner's to confirm. Nothing here changes how WPM behaves today.
+> Each is still the owner's to confirm.
 
 ## Requirements
 
 ### WPM-R307 — Every wait on the database has a deadline
 
 A statement, a lock, a connection from the pool and a dropped network path each end after a stated time. A request whose wait ends
-answers `503` with the code `service.unavailable` (retryable), logged by code and name only, never `500` and never a hang. A
+answers `503` with the code `service.unavailable` (retryable), logged by code and name only, never a hang. **As built:** the waits end (the
+database cancels the statement and gives up the lock), but the answer is `axa`'s `500`, not `503`, until `axa` classifies those two errors as
+unavailable; the pool wait and a lost connection are already `503`. A
 background task, an import and a migration keep the network deadlines and are not capped by the statement and lock limits, since they
 are meant to run long. The readiness probe keeps its own bound. The limits are settings with stated defaults, not constants in
 handlers.
@@ -32,8 +34,8 @@ that the workflow already runs; who may approve, and how that account is kept fr
 ### WPM-R309 — A public repository holds no private identifier of a real deployment
 
 Documents, commit messages and pull requests carry placeholders for a real deployment's project and account identifiers, service
-addresses, organisation and billing identifiers, personal email addresses and secret-looking values. A script finds them, and CI runs
-it, so the rule does not rest on a reviewer's eye.
+addresses, organisation and billing identifiers and personal email addresses (secrets are gitleaks's job). A script finds them in what a
+change adds, and CI runs it, so the rule does not rest on a reviewer's eye.
 
 *Acceptance:* `scripts/check-private-identifiers.py` fails on a synthetic file holding each class and passes on the repository as it
 stands (with a short, reasoned allowlist); CI runs it.
@@ -54,8 +56,8 @@ tag.
 
 ### WPM-D248 — A scan, with classes named and an allowlist that gives a reason
 
-The scan looks for classes (long numeric identifiers, organisation and billing paths, `run.app` hosts, secret prefixes, email addresses
-that are not `noreply`) and each allowlist entry says why it is safe. **Rejected:** review by eye, which is what failed to be a control
+The scan looks for classes (long numeric identifiers on a line that names a project, organisation or account; organisation and billing paths; `run.app` hosts; customer ids; email addresses
+that are not `noreply` or already published as contacts) and each allowlist entry says why it is safe. **Rejected:** review by eye, which is what failed to be a control
 elsewhere in this repository's own audits.
 
 ## Tasks

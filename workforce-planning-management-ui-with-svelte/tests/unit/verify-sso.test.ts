@@ -63,6 +63,7 @@ describe("verify/sso load", () => {
   });
 
   it("on plain http on this machine, keeps the session in the cookie Safari accepts", async () => {
+    vi.stubEnv("APP_ENV", "local"); // an opt-in by environment name (WPM-T688)
     const upstream = new Response(null, {
       status: 200,
       headers: { "set-cookie": "__Host-mxi_session=sid123; Path=/" },
@@ -79,5 +80,6 @@ describe("verify/sso load", () => {
       "sid123",
       expect.objectContaining({ httpOnly: true, secure: false }),
     );
+    vi.unstubAllEnvs();
   });
 });
