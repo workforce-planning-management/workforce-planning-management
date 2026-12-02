@@ -7698,3 +7698,30 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   other pages the 2026-11-25 review named (the dashboard counts, positions, the directory, the worker pickers, `/planning`,
   `/wellbeing`, `/cutover`) are unchanged; a shift assignment is still counted as a filled seat after the worker's leave is approved,
   and the overnight-shift and inclusive-leave edge cases are not specified. Each needs its own decision.
+
+## From DHCW's roadmaps repository, the commits of 2026-11-30 to 2026-12-02 (proposed 2026-12-02, [lessons](lessons/20261129/index.md))
+
+- [ ] WPM-T686 (2026-12-02) **Every wait on the database has a deadline.** *(WPM-R307, WPM-D246)* No statement, lock, pool-wait or
+  keepalive setting was found in `src`, `config` or the spec (checked 2026-12-02 by search; the framework's own defaults were not read).
+  Set a statement limit, a lock limit, a pool-acquire limit and keepalives on each connection as it opens; map an expired wait to `503`
+  `service.unavailable`, logged by code and name only; exempt tasks, imports and migrations from the statement and lock caps. The row locks
+  of WPM-T683 are the case that matters: a writer that waits on one now waits for ever. **Acceptance:** the five cases in WPM-R307, each a
+  test (a held lock, a long query, a task not cut off, a pool wait, the log line). Owner: the default values.
+- [ ] WPM-T687 (2026-12-02) **A release waits for an approver.** *(WPM-R308, WPM-D247)* Add `environment: release` to the `release` job in
+  `release.yml` (the `verify` job stays ungated), document in `spec/operations/deployment.md` how to deploy by digest and verify the signature and
+  provenance, and record who approves and how that account is kept from agent sessions. The required reviewer is set in the platform, not in this
+  repository, so the owner does that part. **Acceptance:** a tag with no approval publishes nothing (shown on a test tag in a fork or after the
+  first real release); the guide's commands are the workflow's. Owner: who approves.
+- [ ] WPM-T688 (2026-12-02) **The local-HTTP cookie is an opt-in, not a leftover.** *(WPM-R299)* `isLocalHttp` is false in production and with an
+  https public address, and true for any other loopback `http` address, so an unset or `staging` `APP_ENV` on a loopback address gets the
+  non-`Secure` cookie. DHCW's CHO-067 allows it only when the environment is explicitly `local`, off the cloud, with a loopback origin. Do the
+  same: true only for an explicit local value. **Acceptance:** unit tests for unset, `staging`, `production`, `local` and an https public URL.
+- [ ] WPM-T689 (2026-12-02) **A script finds private identifiers in a public repository.** *(WPM-R309, WPM-D248)* `scripts/check-private-identifiers.py`
+  over changed files, run in CI; classes: long numeric identifiers, organisation and billing paths, `run.app` hosts, secret prefixes, email addresses
+  other than `noreply`; a reasoned allowlist. **Acceptance:** a synthetic file per class fails; the repository as it stands passes or its findings
+  are each answered; the CI job runs it.
+- [ ] WPM-T690 (2026-12-02) **A test checks every database routine with `plpgsql_check`.** *(WPM-R307 note; owner may decline)* Eight migrations define
+  PL/pgSQL functions (the audit chain and the position history among them), and the test database is a stock image. DHCW builds its database image
+  with a pinned `plpgsql_check` and tests every routine in a rolled-back transaction. **Acceptance:** `compose.test.yaml` builds an image with a pinned
+  version, held to its digest like every other image; one test checks each routine and fails on a finding. **Not decided:** whether a custom image
+  is worth the maintenance (the owner's call).

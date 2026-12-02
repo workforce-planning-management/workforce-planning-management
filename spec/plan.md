@@ -1270,3 +1270,9 @@ deployment and one database and identity belongs to the provider. Three faults a
 **Decided 2026-11-30:** the private-first rule for an exploitable gap applies now, to the maintainer and agents too ([SECURITY.md](../SECURITY.md) §6).
 
 **Open questions (section AA).** `Lax` or `Strict` on the session cookie? Adopt the rulebook test for `AGENTS/`? The advice on each is in the lessons file.
+
+**Addendum 2026-12-02.** The commits since (about 25, read by message and file list, no code) add five points, in
+[bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md): a deadline on every database wait (T686), a release approved in
+a protected environment (T687), the local-HTTP cookie as an explicit opt-in (T688), a scan for private identifiers (T689) and `plpgsql_check`
+(T690, optional). Advised order: T686 first (it closes a hang that T683's locks make possible), then T687, T688, T689; T690 only if the owner
+wants the image. **Open owner decisions:** the default deadlines, who approves a release, and whether to build the checked database image.

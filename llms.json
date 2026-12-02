@@ -517,6 +517,11 @@
         "description": "WPM-R306, WPM-D245 and WPM-T685 (2026-12-02): a list for people to work through is paged and is one call; the approver's leave list returns the name with each request and the workers page offers more"
       },
       {
+        "title": "spec/bounded-waits-and-release-approval.md",
+        "path": "spec/bounded-waits-and-release-approval.md",
+        "description": "Proposed WPM-R307–R309, WPM-D246–D248 and WPM-T686–T690 (2026-12-02, from the lessons of DHCW's roadmaps repository): every database wait has a deadline and an expired one is a 503; a release is approved in a protected environment; a script finds private identifiers in a public repository"
+      },
+      {
         "title": "spec/browser-session-and-key-hardening.md",
         "path": "spec/browser-session-and-key-hardening.md",
         "description": "Proposed WPM-R299–R300, WPM-D238–D240 and WPM-T673–T678 (2026-11-29, from the lessons of DHCW's roadmaps repository): a same-origin proof for the interface's API proxy, a bounded shared key refetch on an unknown key id, tests that wait on state and never on a time, the threat model's session rows, Entra guidance, and ids a script counts"

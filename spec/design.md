@@ -499,6 +499,11 @@ A write uses the scoped read's `404`, with the personas by attribute exempt (WPM
 
 The approver's leave list is answered in one query with the worker's name, a page at a time, not by fetching each worker's requests. See [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md).
 
+## WPM-D246–D248 — Deadlines as connection defaults, approval in the platform, a scan for identifiers (proposed 2026-12-02)
+
+Limits are set on each connection as it opens and an expired wait is a `503`; a release waits on a protected environment's reviewer; a script
+finds private identifiers by class, with a reasoned allowlist. See [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md).
+
 ## WPM-D231–D237 — Leadership continuity, cover and reorganization (proposed 2026-11-24)
 
 No score for trust, culture, morale or leadership, and no ranking of units (WPM-D231); WPM holds no concerns (WPM-D232);

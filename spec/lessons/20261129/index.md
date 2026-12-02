@@ -102,3 +102,26 @@ points are new for WPM, and a third is a note.
   to one generic message. **WPM-R301, WPM-D241, WPM-T680.**
 - **Note:** a test that fakes every timer can stall jsdom's frame loop, because it runs frames on `setInterval` (`0b6aa5e7`); relevant when WPM-T676
   touches `role-picker.test.ts`.
+
+## Addendum, 2026-12-02: the commits of 2026-11-30 to 2026-12-02
+
+Read on 2026-12-02 from commit messages and file lists, plus ADR-021 and the start of the public hosting runbook in full: about 25 changes
+from `5b3af0d7` to `45affea8`. **No code was read or run**, and nothing was run on WPM; the WPM facts were found by search (`grep` over `src`,
+`config`, `spec`, the workflows and the migrations). The repository's own GitHub API was read unauthenticated, because the organisation's
+single sign-on blocks the CLI.
+
+| What they did | WPM today (checked 2026-12-02) | Verdict | Here |
+| --- | --- | --- | --- |
+| `1c485705` (CHO-049): every database wait bounded (statement 10 s, lock 5 s, dropped path 10 s, pool wait), expiry is `503` `service.unavailable`, the purge runner keeps the network limits only | No such setting found; row locks added by T683 can wait without end | **Real gap** | T686, R307 |
+| `94811e12`, ADR-021: deploys run in the cloud with no stored key; an image is promoted by digest, never rebuilt, provenance verified first; the owner approves each promotion in a gate outside GitHub, because agent sessions hold the `main` bypass so "neither a GitHub approval nor a push alone proves a human chose to release" | `release.yml` signs, attests and verifies, and its `verify` job needs the tagged commit to be on `main`, but whoever can push to `main` and push a `v*` tag publishes; no environment gate | **Real gap** | T687, R308 |
+| `4d4a85ad` (CHO-067): the non-`Secure` local cookie only when the environment is explicitly `local`, off the cloud, loopback origin | `isLocalHttp` is false in production and with an https public URL, true for any other loopback `http` address | **Partly**: tightened already, but a negative rule | T688 |
+| `45affea8` (CHO-068): a public hosting runbook that names steps and classes of control but holds no project, organisation or account identifier; a search over the changed files, the commit message and the PR body before committing | A private-first rule for exploitable gaps (SECURITY.md §6), no scan for identifiers | **Gap** | T689, R309 |
+| `b5909359` (CHO-064): routines in checked `.sql` files, a database image with a pinned `plpgsql_check`, every routine checked in a rolled-back transaction | Eight migrations define functions; the test image is stock | **Optional** | T690 |
+| `a28610ef`: a hung test ends after 120 s; raw sockets bounded | Jobs have `timeout-minutes`; no per-test limit | Not adopted: a job limit bounds a hang, at the cost of a slow failure | none |
+| `728ad266`: a retro adds a check only for a slip that reached the default branch or recurred | The open owner decision on a rulebook test for `AGENTS/` | A fact for that decision, not a task | none |
+| `395a79ec`, `5eb8b0d8`, `20542ccb`, `f0d61adb`, `026b50ae`, `6b1a8f22`, `44467dcb`, `bc2f3e32`: tenant-owned roadmaps under forced row-level security and change sets, `{en, cy}` on the wire, typed route constructors, worktree reaping, CI skipping for skills, a second-opinion skill, a healthcheck interval | One deployment, one database, locale files as content; nothing to adopt | Not applicable | none |
+
+Two more notes. ADR-021's rule that real data never precedes purges, security-event export and alerting matches WPM's
+[path to production](../../../locales/en-001/path-to-production/index.md), and WPM-T669 (replay copies purged on a schedule) is one of those
+purges. And ADR-021 records its owner's decisions with dates; the three here (deadlines, approver, the checked image) are left for the owner in
+the same way.
