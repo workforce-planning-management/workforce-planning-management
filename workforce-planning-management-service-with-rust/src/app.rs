@@ -769,6 +769,7 @@ impl App {
         tasks.register(tasks::import_sfia::ImportSfia);
         tasks.register(tasks::import_sfiaplus::ImportSfiaplus);
         tasks.register(tasks::verify_audit_chain::VerifyAuditChain);
+        tasks.register(tasks::idempotency_purge::IdempotencyPurge);
         // tasks-inject (do not remove)
     }
 

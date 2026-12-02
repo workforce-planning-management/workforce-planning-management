@@ -7582,6 +7582,10 @@ Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven bel
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline
       and document it for downtime and after restore. **Acceptance:** the maintenance entry point removes expired synthetic rows with no keyed request in
       between (rows checked directly), fresh receipts survive, and cleanup lag is exposed without identities or response data.
+      **Done 2026-12-02:** a scheduled `idempotency_purge` task (hourly) deletes expired rows with no keyed request between; an expired row is never
+      read (the read filters on the keep period); the task prints deleted, remaining and the cleanup lag in seconds, naming no caller, key or response.
+      Tested with synthetic rows checked directly. **Not done:** minimizing stored response content; the lag is task output, not yet a metric; the
+      downtime-and-restore deadline is not yet written in `spec/backup-and-restore.md`'s terms.
 - [ ] WPM-T670 (2026-11-29) **The pay period matches the calculation.** *(WPM-R13)* Creation accepts any ordered dates; overtime follows the interval but base
       pay is a monthly amount, so a seven-day run gets a full month. Owner decision needed on the supported calendar; the smallest change accepts complete
       calendar months only and says so in the API and UI. Other frequencies need explicit proration and deduction rules. **Acceptance:** tests for February in

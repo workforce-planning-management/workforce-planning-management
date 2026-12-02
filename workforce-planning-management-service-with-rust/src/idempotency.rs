@@ -33,16 +33,50 @@ fn refuse(status: StatusCode, message: &str) -> Response {
     (status, message.to_string()).into_response()
 }
 
-/// Delete what is older than the keep period.
-async fn purge(ctx: &AppContext) -> Result<(), sqlx::Error> {
-    let days = i32::try_from(rules::KEEP_CALENDAR_DAYS).unwrap_or(1_i32);
-    sqlx::query!(
+fn keep_days() -> i32 {
+    i32::try_from(rules::KEEP_CALENDAR_DAYS).unwrap_or(1_i32)
+}
+
+/// Delete what is older than the keep period; returns how many rows went.
+///
+/// Run from the scheduler (`idempotency_purge`, WPM-T669) so an idle installation does not keep replay copies past the
+/// keep period, and again before each claim so a busy one never reads an expired row.
+///
+/// # Errors
+/// The database error.
+pub async fn purge(ctx: &AppContext) -> Result<u64, sqlx::Error> {
+    Ok(sqlx::query(
         "DELETE FROM idempotency_keys WHERE created_at < now() - make_interval(days => $1)",
-        days,
     )
+    .bind(keep_days())
     .execute(crate::db::pool(ctx))
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected())
+}
+
+/// How many seconds the oldest row has been past its keep period (`0` when none is): the cleanup lag. It names no
+/// caller, key or response.
+///
+/// # Errors
+/// The database error.
+pub async fn cleanup_lag_seconds(ctx: &AppContext) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(MAX(EXTRACT(EPOCH FROM (now() - created_at - make_interval(days => $1)))), 0)::BIGINT
+           FROM idempotency_keys WHERE created_at < now() - make_interval(days => $1)",
+    )
+    .bind(keep_days())
+    .fetch_one(crate::db::pool(ctx))
+    .await
+}
+
+/// How many rows are held now.
+///
+/// # Errors
+/// The database error.
+pub async fn held_count(ctx: &AppContext) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT COUNT(*) FROM idempotency_keys")
+        .fetch_one(crate::db::pool(ctx))
+        .await
 }
 
 /// Try to claim the key; `true` when this request now owns it.
@@ -73,27 +107,31 @@ struct Held {
 }
 
 async fn held(ctx: &AppContext, actor: &str, key: &str) -> Result<Option<Held>, sqlx::Error> {
-    let Some(row) = sqlx::query!(
-        r#"SELECT fingerprint, status_code, content_type, response_body,
-                  EXTRACT(EPOCH FROM (now() - created_at))::BIGINT AS "age!"
-             FROM idempotency_keys WHERE actor = $1 AND idem_key = $2"#,
-        actor,
-        key,
+    // A row past its keep period is never read, whether or not the purge has reached it yet (WPM-T669).
+    type Row = (String, Option<i32>, Option<String>, Option<Vec<u8>>, i64);
+    let row: Option<Row> = sqlx::query_as(
+        "SELECT fingerprint, status_code, content_type, response_body,
+                EXTRACT(EPOCH FROM (now() - created_at))::BIGINT
+           FROM idempotency_keys
+          WHERE actor = $1 AND idem_key = $2 AND created_at >= now() - make_interval(days => $3)",
     )
+    .bind(actor)
+    .bind(key)
+    .bind(keep_days())
     .fetch_optional(crate::db::pool(ctx))
-    .await?
-    else {
+    .await?;
+    let Some((fingerprint, status, content_type, body, age)) = row else {
         return Ok(None);
     };
     Ok(Some(Held {
         existing: Existing {
-            fingerprint: row.fingerprint,
-            finished: row.status_code.is_some(),
-            age_seconds: row.age,
+            fingerprint,
+            finished: status.is_some(),
+            age_seconds: age,
         },
-        status: row.status_code,
-        content_type: row.content_type,
-        body: row.response_body,
+        status,
+        content_type,
+        body,
     }))
 }
 
@@ -211,7 +249,9 @@ async fn claim_or_answer(
             .await
             .map_err(|e| Box::new(unavailable(&e)))?
         else {
-            // Deleted between the claim and the read: try the claim again.
+            // Deleted between the claim and the read, or past its keep period (expired rows are never read): clear
+            // what has expired and try the claim again.
+            purge(ctx).await.map_err(|e| Box::new(unavailable(&e)))?;
             continue;
         };
         match rules::decide(Some(&existing.existing), fingerprint) {

@@ -3,6 +3,7 @@
 pub mod coverage_expiry_reminders;
 pub mod early_warning_sweep;
 pub mod engagement_end_reminders;
+pub mod idempotency_purge;
 pub mod import_esco;
 pub mod import_framework;
 pub mod import_sfia;

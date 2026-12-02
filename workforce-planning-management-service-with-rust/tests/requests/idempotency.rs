@@ -203,3 +203,40 @@ async fn a_key_that_is_not_text_and_a_body_too_large_are_refused() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T669: the maintenance task removes expired copies with no keyed request in between; fresh ones survive; the
+// lag is measured and an expired row is never read before it is deleted.
+async fn the_purge_task_removes_expired_copies_and_keeps_fresh_ones() {
+    use axa::task::{Task as _, Vars};
+    use workforce_planning_management::{idempotency, tasks::idempotency_purge::IdempotencyPurge};
+    crate::requests::request_open(|_request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        sqlx::query("DELETE FROM idempotency_keys").execute(pool).await.unwrap();
+        for (key, age) in [("purge-old-key-0000000001", "3 days"), ("purge-new-key-0000000001", "1 minute")] {
+            sqlx::query(
+                "INSERT INTO idempotency_keys (actor, idem_key, fingerprint, status_code, response_body, created_at)
+                 VALUES ('synthetic', $1, 'fp', 200, '\\x7b7d', now() - $2::interval)",
+            )
+            .bind(key)
+            .bind(age)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+        // Past its keep period the old copy is not read, even before anything deletes it.
+        let lag = idempotency::cleanup_lag_seconds(&ctx).await.unwrap();
+        assert!(lag >= 2 * 86_400 - 5, "two days past the deadline, got {lag}");
+        IdempotencyPurge.run(&ctx, &Vars::default()).await.unwrap();
+        let keys: Vec<String> = sqlx::query_scalar("SELECT idem_key FROM idempotency_keys ORDER BY idem_key")
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        assert_eq!(keys, ["purge-new-key-0000000001"], "only the fresh copy is left");
+        assert_eq!(idempotency::cleanup_lag_seconds(&ctx).await.unwrap(), 0);
+        sqlx::query("DELETE FROM idempotency_keys").execute(pool).await.unwrap();
+    })
+    .await;
+}

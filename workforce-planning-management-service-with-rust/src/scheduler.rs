@@ -113,6 +113,13 @@ pub const JOBS: &[Job] = &[
         cron: "0 0 4 * * *",
         tags: &["wpm"],
     },
+    // Idempotency replay copies expire after one calendar day; delete them even when no keyed request arrives (WPM-T669).
+    Job {
+        name: "idempotency_purge",
+        task: "idempotency_purge",
+        cron: "0 15 * * * *",
+        tags: &["wpm"],
+    },
     // SCIM provisioning: needs WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL and WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN, and fails every run without them, so it is not tagged `wpm`.
     Job {
         name: "scim_push",
