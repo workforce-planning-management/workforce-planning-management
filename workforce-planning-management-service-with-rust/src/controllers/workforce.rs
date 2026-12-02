@@ -12,7 +12,7 @@ use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{ensure_valid, ensure_worker_in_scope, forbidden, unprocessable};
+use super::{Page, ensure_valid, ensure_worker_in_scope, forbidden, unprocessable};
 use crate::auth::MaybeAuthUser;
 use crate::db;
 use crate::metrics::Metrics;
@@ -470,6 +470,84 @@ async fn list_leave_requests(
     .await?;
     format::json(rows)
 }
+
+/// `GET /api/leave-requests` query.
+#[derive(Debug, Deserialize)]
+struct LeaveListParams {
+    /// `requested` (the default: what waits for a decision), `approved`, `rejected` or `cancelled`.
+    #[serde(default)]
+    status: Option<String>,
+}
+
+/// One leave request in the approver's list: the request and the name of who asked, so the page makes one call, not one
+/// per worker (WPM-R306).
+#[derive(Serialize, sqlx::FromRow)]
+struct LeaveListRow {
+    pid: Uuid,
+    worker_pid: Uuid,
+    kind: String,
+    start_on: SqlDate,
+    end_on: SqlDate,
+    days: i32,
+    status: String,
+    negative_balance: bool,
+    reason: Option<String>,
+    decided_by: Option<String>,
+    decided_at: Option<SqlTimestamp>,
+    worker_display_name: String,
+}
+
+/// `GET /api/leave-requests?status=requested` — leave requests across the workers the caller may see, oldest first, one
+/// page at a time. For the approver's list, which used to fetch every worker and then each worker's requests (WPM-R306).
+/// Privileged callers only (the route's audience); a caller whose scope is organizations sees only those.
+#[debug_handler]
+async fn list_pending_leave(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Query(params): Query<LeaveListParams>,
+    page: Page,
+) -> Result<Response> {
+    let status = params.status.as_deref().unwrap_or("requested");
+    if !["requested", "approved", "rejected", "cancelled"].contains(&status) {
+        return Err(unprocessable(
+            "status must be requested, approved, rejected or cancelled",
+        ));
+    }
+    let window = super::resolve(&page, LEAVE_LIST_DEFAULT_LIMIT)?;
+    let scope = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = if super::is_org_unscoped(&caller) {
+        None
+    } else {
+        scope
+    };
+    let (limit, offset) = window.bounds();
+    let rows: Vec<LeaveListRow> = sqlx::query_as::<_, LeaveListRow>(
+        "SELECT l.pid, l.worker_pid, l.kind, l.start_on, l.end_on, l.days,
+                l.status, l.negative_balance, l.reason, l.decided_by, l.decided_at,
+                w.display_name AS worker_display_name
+           FROM leave_requests l
+           JOIN workers w ON w.pid = l.worker_pid AND w.deleted_at IS NULL
+          WHERE l.deleted_at IS NULL AND l.status = $1
+            AND ($2::text[] IS NULL OR w.organization_ref = ANY($2))
+          ORDER BY l.id
+          LIMIT $3 OFFSET $4",
+    )
+    .bind(status)
+    .bind(scope.as_deref())
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let (rows, more) = window.split(rows);
+    Ok(super::with_next(
+        axum::Json(rows).into_response(),
+        &window,
+        more,
+    ))
+}
+
+/// Leave requests per page, by default.
+const LEAVE_LIST_DEFAULT_LIMIT: u64 = 100;
 
 /// One leave decision (`approved` / `rejected` / `cancelled`),
 /// serialized on the locked request row; approval decrements the
@@ -1211,6 +1289,7 @@ pub fn routes() -> Routes {
         .add("/workers/{pid}/leave-entitlements", get(list_entitlements))
         .add("/workers/{pid}/leave-requests", post(create_leave_request))
         .add("/workers/{pid}/leave-requests", get(list_leave_requests))
+        .add("/leave-requests", get(list_pending_leave))
         .add("/leave-requests/{pid}/approve", post(approve_leave))
         .add("/leave-requests/{pid}/reject", post(reject_leave))
         .add("/leave-requests/{pid}/cancel", post(cancel_leave))

@@ -54,6 +54,7 @@ import type {
   Worker,
   LeaveEntitlement,
   LeaveRequest,
+  PendingLeave,
   MyOrganization,
   OnboardingItem,
   OrgNode,
@@ -124,6 +125,17 @@ export function listMyOrganizations(
  */
 export function listMyOrganizationScope(init?: FetchLike): Promise<string[]> {
   return api("/me/organizations/scope", init);
+}
+
+/** One page of workers (the service serves 500 at most per call); `cursor` is the last page's `next`. */
+export function listWorkersPage(
+  opts: { department?: string; status?: string; limit?: number; cursor?: string | null } = {},
+  init?: FetchLike,
+): Promise<Page<Worker>> {
+  return apiPage(
+    `/workers${pageQuery({ department: opts.department, status: opts.status }, opts.limit, opts.cursor)}`,
+    init,
+  );
 }
 
 /** Workers list (optionally filtered). */
@@ -481,6 +493,17 @@ export function listLeaveRequests(
   init?: FetchLike,
 ): Promise<LeaveRequest[]> {
   return api(`/workers/${pid}/leave-requests`, init);
+}
+
+/** One page of leave requests across workers, `requested` by default; `cursor` is the last page's `next`. */
+export function listLeaveRequestsPage(
+  opts: { status?: string; limit?: number; cursor?: string | null } = {},
+  init?: FetchLike,
+): Promise<Page<PendingLeave>> {
+  return apiPage(
+    `/leave-requests${pageQuery({ status: opts.status }, opts.limit, opts.cursor)}`,
+    init,
+  );
 }
 
 /** Decide one leave request. */

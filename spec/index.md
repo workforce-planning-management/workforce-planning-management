@@ -177,6 +177,7 @@ announcement read receipts are counts, never names (WPM-D35).
   security
 - **Local-first CI/CD (proposed):** [local-ci-cd.md](local-ci-cd.md).
 - **Organization scope on writes, subject access, concurrent writes, webhook endpoints:** [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md) (WPM-R302–R305).
+- **Lists that do not cut off or fan out:** [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md) (WPM-R306).
 - **Browser session and signing-key hardening (proposed):** [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) (WPM-R299–R301), from [lessons/20261129/index.md](lessons/20261129/index.md).
 - **Leadership continuity, cover and reorganization (proposed):** [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md) (WPM-R288–R298), from [lessons/20261124/index.md](lessons/20261124/index.md).
 - **Lessons from a Rust rewrite (proposed):** [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md).

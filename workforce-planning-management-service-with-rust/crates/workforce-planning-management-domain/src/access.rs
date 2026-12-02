@@ -310,6 +310,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("workers/{}/goals", ControllerDecides),
     ("workers/{}/groups", Worker(InScope)),
     ("workers/{}/job-level", ControllerDecides),
+    ("leave-requests", Privileged),
     ("workers/{}/leave-entitlements", Worker(WithManagers)),
     ("workers/{}/leave-requests", Worker(WithManagers)),
     ("workers/{}/mobility-interests", Worker(SelfOnly)),

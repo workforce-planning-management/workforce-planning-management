@@ -4,74 +4,66 @@
   import { page } from "$app/state";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { decideLeave, ergonomicIssues, listWorkers, listLeaveRequests, listShifts, workingTime } from "#lib/api/wpm.js";
+  import { decideLeave, ergonomicIssues, listLeaveRequestsPage, listShifts, workingTime } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
   import { ergonomicItemLabel } from "#lib/ergonomics.js";
   import { createLoader } from "#lib/loader.svelte.js";
+  import { createPagedLoader } from "#lib/paged.svelte.js";
+  import LoadMore from "#lib/components/LoadMore.svelte";
   import CalendarPanel from "#lib/components/CalendarPanel.svelte";
   import DataTable from "#lib/components/DataTable.svelte";
   import type {
     DataGridColumn,
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
-  import type { Worker, LeaveRequest } from "#lib/api/types.js";
+  import type { PendingLeave } from "#lib/api/types.js";
 
   type ShiftRow = Awaited<ReturnType<typeof listShifts>>[number];
   type WorkingTimeSignals = Awaited<ReturnType<typeof workingTime>>;
 
   let actionError = $state<string | null>(null);
 
+  // The requests waiting for a decision come a page at a time from one call, with the name of who asked; a long list
+  // says so and offers the rest, rather than being cut off or fetched worker by worker (WPM-R306).
+  const pendingList = createPagedLoader<PendingLeave>(() => (limit, cursor) =>
+    listLeaveRequestsPage({ limit, cursor }),
+  );
   const loader = createLoader(async () => {
-    // Load the workers, shift board, working-time signals and ergonomic issues in parallel.
-    const [workersResult, shiftsResult, signalsResult, ergResult] =
-      await Promise.allSettled([
-        listWorkers(),
-        listShifts(),
-        workingTime(),
-        ergonomicIssues(),
-      ]);
-    // The reads run in parallel, but one that failed is the page's error: nothing is drawn as empty for it
-    // (an unknown is never a zero).
-    const settled = [workersResult, shiftsResult, signalsResult, ergResult];
-    for (const result of settled) {
+    // The shift board, working-time signals and ergonomic issues are read in parallel.
+    const [shiftsResult, signalsResult, ergResult] = await Promise.allSettled([
+      listShifts(),
+      workingTime(),
+      ergonomicIssues(),
+    ]);
+    // One that failed is the page's error: nothing is drawn as empty for it (an unknown is never a zero).
+    for (const result of [shiftsResult, signalsResult, ergResult]) {
       if (result.status === "rejected") throw result.reason;
     }
     if (
-      workersResult.status !== "fulfilled" ||
       shiftsResult.status !== "fulfilled" ||
       signalsResult.status !== "fulfilled" ||
       ergResult.status !== "fulfilled"
     ) {
       throw new Error("a read did not finish");
     }
-    const workers = workersResult.value;
-    const byPid = new Map(workers.map((e) => [e.pid, e]));
-    const requestLists = await Promise.all(
-      workers.map((e) => listLeaveRequests(e.pid)),
-    );
-    const pending: (LeaveRequest & { worker?: Worker })[] = requestLists
-      .flat()
-      .filter((r) => r.status === "requested")
-      .map((r) => ({ ...r, worker: byPid.get(r.worker_pid) }));
     return {
-      pending,
       shifts: shiftsResult.value as ShiftRow[],
       signals: signalsResult.value as WorkingTimeSignals,
       ergIssues: ergResult.value,
     };
   });
-  const pending = $derived(loader.data?.pending ?? null);
+  const pending = $derived(pendingList.items);
   const shifts = $derived(loader.data?.shifts ?? []);
   const signals = $derived(loader.data?.signals ?? null);
   const ergIssues = $derived(loader.data?.ergIssues ?? null);
-  const error = $derived(loader.error);
-  const load = () => loader.load();
+  const error = $derived(loader.error ?? pendingList.error);
+  const load = () => Promise.all([loader.load(), pendingList.load()]);
 
   $effect(() => {
     void load();
   });
 
-  async function decide(request: LeaveRequest, decision: "approve" | "reject") {
+  async function decide(request: PendingLeave, decision: "approve" | "reject") {
     actionError = null;
     try {
       await decideLeave(request.pid, decision);
@@ -86,7 +78,7 @@
       id: r.pid,
       start: r.start_on,
       end: r.end_on,
-      title: `${r.worker?.display_name ?? r.worker_pid.slice(0, 8)} · ${tv(r.kind)}`,
+      title: `${r.worker_display_name} · ${tv(r.kind)}`,
     })),
   );
   const shiftEvents = $derived(
@@ -104,8 +96,7 @@
       header: t("columns.person"),
       sortable: true,
       accessor: (r) => {
-        const p = r as unknown as { worker?: { display_name: string }; worker_pid: string };
-        return p.worker?.display_name ?? p.worker_pid.slice(0, 8);
+        return (r as unknown as PendingLeave).worker_display_name;
       },
     },
     { id: "kind", header: t("columns.kind"), sortable: true, accessor: (r) => tv(String(r.kind)) },
@@ -157,7 +148,7 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet decideCell({ row }: { row: DataGridRow })}
-  {@const request = row as unknown as LeaveRequest & { worker?: Worker }}
+  {@const request = row as unknown as PendingLeave}
   <button onclick={() => void decide(request, "approve")}>{t("wf.approve")}</button>
   <button onclick={() => void decide(request, "reject")}>{t("wf.reject")}</button>
 {/snippet}
@@ -193,7 +184,7 @@
 
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
-{:else if pending === null}
+{:else if pending === null || loader.data === null}
   <p>{t("common.loading")}</p>
 {:else}
   <h2>{t("wf.leaveRequests")}</h2>
@@ -207,6 +198,8 @@
     rows={pending as unknown as DataGridRow[]}
     rowId={(row) => String(row.pid)}
   />
+  <LoadMore more={pendingList.more} loading={pendingList.loadingMore} onmore={() => pendingList.showMore()} />
+  {#if pendingList.moreError}<ErrorNote testid="more-error" message={pendingList.moreError} />{/if}
   <CalendarPanel testid="leave-calendar" label={t("calendar.leave")} events={leaveEvents} />
 
   <h2>{t("wf.rota")}</h2>

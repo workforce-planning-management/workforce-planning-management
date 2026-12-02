@@ -495,6 +495,10 @@ The same-origin proof is the control and the cookie's `SameSite` is the second l
 
 A write uses the scoped read's `404`, with the personas by attribute exempt (WPM-D242); an export's audience is the narrowest of its tables (WPM-D243); a lock is taken and the state re-read inside the transaction (WPM-D244). See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
 
+## WPM-D245 — One list call that joins the name, not a fan-out (2026-12-02)
+
+The approver's leave list is answered in one query with the worker's name, a page at a time, not by fetching each worker's requests. See [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md).
+
 ## WPM-D231–D237 — Leadership continuity, cover and reorganization (proposed 2026-11-24)
 
 No score for trust, culture, morale or leadership, and no ranking of units (WPM-D231); WPM holds no concerns (WPM-D232);

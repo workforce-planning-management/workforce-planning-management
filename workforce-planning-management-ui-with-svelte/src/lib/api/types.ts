@@ -638,6 +638,11 @@ export interface LeaveRequest {
   negative_balance: boolean;
 }
 
+/** A leave request in the approver's list, with the name of who asked (one call, not one per worker). */
+export interface PendingLeave extends LeaveRequest {
+  worker_display_name: string;
+}
+
 /** One payroll run. */
 export interface PayrollRun {
   pid: string;

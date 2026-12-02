@@ -1,17 +1,20 @@
 <script lang="ts">
   import { page } from "$app/state";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { listWorkers, money } from "#lib/api/wpm.js";
+  import { listWorkersPage, money } from "#lib/api/wpm.js";
   import { i18n, t, l } from "#lib/i18n.svelte.js";
-  import { createLoader } from "#lib/loader.svelte.js";
+  import { createPagedLoader } from "#lib/paged.svelte.js";
+  import LoadMore from "#lib/components/LoadMore.svelte";
+  import type { Worker } from "#lib/api/types.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type {
     DataGridColumn,
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
 
-  const loader = createLoader(() => listWorkers());
-  const workers = $derived(loader.data);
+  // A page at a time, with "show more" when there are more: nobody past the first 500 is cut off unseen.
+  const loader = createPagedLoader<Worker>(() => (limit, cursor) => listWorkersPage({ limit, cursor }));
+  const workers = $derived(loader.items);
   const error = $derived(loader.error);
 
   $effect(() => {
@@ -60,4 +63,6 @@
     pageSize={25}
     searchable
   />
+  <LoadMore more={loader.more} loading={loader.loadingMore} onmore={() => loader.showMore()} />
+  {#if loader.moreError}<ErrorNote testid="more-error" message={loader.moreError} />{/if}
 {/if}

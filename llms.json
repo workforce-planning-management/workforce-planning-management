@@ -15,7 +15,7 @@
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
       "service_unit_declared": 1553,
-      "service_request_declared": 291,
+      "service_request_declared": 292,
       "ui_unit_declared": 334,
       "ui_e2e_declared": 347,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
@@ -510,6 +510,11 @@
         "title": "spec/organization-scope-and-concurrent-writes.md",
         "path": "spec/organization-scope-and-concurrent-writes.md",
         "description": "WPM-R302–R305, WPM-D242–D244 and WPM-T681–T684 (2026-12-01): a write into an organization needs it in the caller's scope (personas by attribute and a person's own record are outside the rule), subject access for the subject, HR and administrators, concurrent changes to one record serialise, and a webhook endpoint is https and not local in production"
+      },
+      {
+        "title": "spec/lists-that-do-not-truncate.md",
+        "path": "spec/lists-that-do-not-truncate.md",
+        "description": "WPM-R306, WPM-D245 and WPM-T685 (2026-12-02): a list for people to work through is paged and is one call; the approver's leave list returns the name with each request and the workers page offers more"
       },
       {
         "title": "spec/browser-session-and-key-hardening.md",

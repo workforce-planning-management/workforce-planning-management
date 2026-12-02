@@ -7675,3 +7675,10 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       the shared `decide`). **Not raced:** a swap's cancellation against its acceptance, an expense item added against a submission, a payroll approval against a calculation, and the
       `remove_item` lock. **Verified (2026-12-01):** the whole workspace with the ignored tests, against PostgreSQL.
 - [x] WPM-T684 (2026-12-01) **Webhook endpoints are https and not local in production.** *(WPM-R305)* `controllers/webhooks.rs`; a unit test over nine endpoints in both modes (`an_endpoint_is_https_and_not_local_in_production`).
+- [x] WPM-T685 (2026-12-02) **The approver's leave list is one paged call, and the workers page is paged.** *(WPM-R306, WPM-D245)*
+  `controllers/workforce.rs` (`list_pending_leave`), the `leave-requests` audience in the domain crate, `listLeaveRequestsPage` and
+  `listWorkersPage` in the UI, the workforce and workers pages with "show more". **Verified:** the request test and the gate test
+  above; `svelte-check`, `eslint` and `vitest` clean. **Not done:** no Playwright test of either page was written or run; the
+  other pages the 2026-11-25 review named (the dashboard counts, positions, the directory, the worker pickers, `/planning`,
+  `/wellbeing`, `/cutover`) are unchanged; a shift assignment is still counted as a filled seat after the worker's leave is approved,
+  and the overnight-shift and inclusive-leave edge cases are not specified. Each needs its own decision.

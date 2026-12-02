@@ -7119,6 +7119,22 @@
         ]
       }
     },
+    "/api/leave-requests": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Requests"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Leave requests across workers, a page at a time, with the name of who asked (?status=requested|approved|rejected|cancelled); privileged callers",
+        "tags": [
+          "workforce"
+        ]
+      }
+    },
     "/api/leave-requests/{pid}/approve": {
       "post": {
         "parameters": [

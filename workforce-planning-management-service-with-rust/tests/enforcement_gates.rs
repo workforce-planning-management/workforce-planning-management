@@ -131,6 +131,10 @@ async fn deployment_wide_gates_admit_a_persona_and_refuse_a_member() {
                 "an HR admin by membership is refused {url}"
             );
         }
+        // The approver's leave list (WPM-R306): privileged callers read it, a plain member does not.
+        assert_eq!(get("/api/leave-requests", svc.clone()).await, 200);
+        assert_eq!(get("/api/leave-requests", as_hr_admin.clone()).await, 200);
+        assert_eq!(get("/api/leave-requests", as_member.clone()).await, 403);
         // The retention sweep is destructive and global: refused for a member, run for an operator.
         let sweep = |token: String| {
             let request = &request;

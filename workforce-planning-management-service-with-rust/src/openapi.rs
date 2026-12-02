@@ -88,6 +88,7 @@ pub fn spec() -> Value {
                 "post": { "tags": ["workforce"], "summary": "Request leave (annual over-balance 422; sick flags negative)", "responses": created },
                 "get": { "tags": ["workforce"], "summary": "List requests", "responses": ok("Requests") }
             },
+            "/api/leave-requests": { "get": { "tags": ["workforce"], "summary": "Leave requests across workers, a page at a time, with the name of who asked (?status=requested|approved|rejected|cancelled); privileged callers", "responses": ok("Requests") } },
             "/api/leave-requests/{pid}/approve": { "post": { "tags": ["workforce"], "summary": "Approve (locks the row; decrements the balance in-tx)", "responses": transition } },
             "/api/leave-requests/{pid}/reject": { "post": { "tags": ["workforce"], "summary": "Reject", "responses": transition } },
             "/api/leave-requests/{pid}/cancel": { "post": { "tags": ["workforce"], "summary": "Cancel (approved-cancel restores the balance)", "responses": transition } },

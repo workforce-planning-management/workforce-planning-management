@@ -573,3 +573,74 @@ async fn entitlements_shifts_and_a_rejection_are_checked() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// The approver's list is one call, a page at a time, with the name of who asked; a decided request leaves it (WPM-R306).
+async fn pending_leave_is_one_paged_call_with_the_name() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let mut asked = Vec::new();
+        for number in ["E-6001", "E-6002"] {
+            let worker = seed_worker!(&request, &org, number, None).await;
+            activate!(&request, &worker).await;
+            request
+                .post(&format!("/api/workers/{worker}/leave-entitlements"))
+                .json(&json!({ "kind": "annual", "year": 2026, "entitled_days": 10 }))
+                .await
+                .assert_status_ok();
+            let made: Value = request
+                .post(&format!("/api/workers/{worker}/leave-requests"))
+                .json(
+                    &json!({ "kind": "annual", "start_on": "2026-08-03", "end_on": "2026-08-04" }),
+                )
+                .await
+                .json();
+            asked.push((worker, made["pid"].as_str().unwrap().to_string()));
+        }
+        // One at a time, following the link, until both are seen.
+        let mut seen = Vec::new();
+        let mut url = "/api/leave-requests?limit=1".to_string();
+        for _ in 0..200 {
+            let page = request.get(&url).await;
+            assert_eq!(page.status_code(), 200, "{}", page.text());
+            let rows: Vec<Value> = page.json();
+            assert!(rows.len() <= 1, "the limit holds");
+            for row in &rows {
+                assert_eq!(row["status"], "requested");
+                assert!(
+                    row["worker_display_name"].is_string(),
+                    "the name comes with the row"
+                );
+                seen.push(row["pid"].as_str().unwrap().to_string());
+            }
+            match page.headers().get("link").and_then(|l| l.to_str().ok()) {
+                Some(link) => {
+                    let cursor = &link[link.find("cursor=").unwrap() + 7..link.find('>').unwrap()];
+                    url = format!("/api/leave-requests?limit=1&cursor={cursor}");
+                }
+                None => break,
+            }
+        }
+        for (_, pid) in &asked {
+            assert!(seen.contains(pid), "{pid} is in the list");
+        }
+        // A decision takes it out of the pending list and into the decided one.
+        let (_, first) = &asked[0];
+        request
+            .post(&format!("/api/leave-requests/{first}/approve"))
+            .await
+            .assert_status_ok();
+        let pending: Vec<Value> = request.get("/api/leave-requests?limit=500").await.json();
+        assert!(pending.iter().all(|r| r["pid"] != first.as_str()));
+        let approved: Vec<Value> = request
+            .get("/api/leave-requests?status=approved&limit=500")
+            .await
+            .json();
+        assert!(approved.iter().any(|r| r["pid"] == first.as_str()));
+        let bad = request.get("/api/leave-requests?status=nonsense").await;
+        assert_eq!(bad.status_code(), 422);
+    })
+    .await;
+}
