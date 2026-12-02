@@ -43,6 +43,8 @@ PUBLIC_EMAIL_DOMAINS = re.compile(r"(^|\.)(example|example\.com|example\.org|exa
 DOC_SUFFIX = {".md", ".yml", ".yaml", ".toml", ".json", ".txt", ".sh", ".cff", ".env", ".example", ""}
 SKIP_SUFFIX = {".lock", ".png", ".jpg", ".svg", ".ico", ".woff", ".woff2", ".pdf"}
 SKIP_PATHS = ("workforce-planning-management.github.io/src/content/",)
+# This file holds one synthetic example of each class for its own self-test, so it is the one file not scanned.
+SELF = "scripts/check-private-identifiers.py"
 SKIP_NAMES = {"pnpm-lock.yaml", "pnpm-workspace.yaml", "Cargo.lock", "package-lock.json"}
 
 
@@ -91,7 +93,7 @@ def added_lines(rng: str) -> list[tuple[str, str]]:
         if line.startswith("+++ b/"):
             current = line[6:]
         elif line.startswith("+") and not line.startswith("+++"):
-            if Path(current).suffix in SKIP_SUFFIX or Path(current).name in SKIP_NAMES or current.startswith(SKIP_PATHS):
+            if current == SELF or Path(current).suffix in SKIP_SUFFIX or Path(current).name in SKIP_NAMES or current.startswith(SKIP_PATHS):
                 continue
             rows.append((current, line[1:]))
     return rows
@@ -151,7 +153,7 @@ def main(argv: list[str]) -> int:
         rows = []
         for name in git("ls-files", "-z").split("\0"):
             path = ROOT / name
-            if not name or path.suffix in SKIP_SUFFIX or path.name in SKIP_NAMES or name.startswith(SKIP_PATHS) or not path.is_file():
+            if not name or name == SELF or path.suffix in SKIP_SUFFIX or path.name in SKIP_NAMES or name.startswith(SKIP_PATHS) or not path.is_file():
                 continue
             try:
                 rows.extend((name, line) for line in path.read_text(encoding="utf-8").splitlines())
