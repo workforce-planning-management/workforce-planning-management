@@ -802,8 +802,12 @@ async fn submit_response(
 #[debug_handler]
 async fn survey_results(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
+    if auth::require_auth() && caller.claims().is_none() {
+        return Err(super::unauthorized("sign in to read pulse results"));
+    }
     let survey = find_survey(&ctx, &pid).await?;
     let responses = sqlx::query!(
         "SELECT department, score FROM pulse_responses WHERE survey_pid = $1 ORDER BY id",

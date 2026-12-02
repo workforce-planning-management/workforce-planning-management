@@ -62,7 +62,7 @@ jobs:
       - name: software bill of materials
         working-directory: workforce-planning-management-service-with-rust
         run: |
-          cargo install cargo-cyclonedx --locked
+          cargo install cargo-cyclonedx --version 0.5.10 --locked
           cargo cyclonedx --format json --spec-version 1.5
           mv workforce-planning-management.cdx.json "$GITHUB_WORKSPACE/sbom.cdx.json"
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
