@@ -88,6 +88,32 @@ pub struct Claim {
     token: uuid::Uuid,
 }
 
+tokio::task_local! {
+    /// The claim of the keyed request being handled, so the shared audit write can stamp it in the change's own transaction.
+    static CURRENT: Claim;
+}
+
+/// Stamp the current request's claim as committed, **inside the transaction that makes the change** (WPM-T668). Called by the
+/// audit write, which every change makes. With no keyed request in scope it does nothing.
+///
+/// # Errors
+/// The database error.
+pub async fn mark_committed(connection: &mut sqlx::PgConnection) -> Result<(), sqlx::Error> {
+    let Ok(claim) = CURRENT.try_with(Clone::clone) else {
+        return Ok(());
+    };
+    sqlx::query(
+        "UPDATE idempotency_keys SET committed_at = now()
+          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND committed_at IS NULL",
+    )
+    .bind(&claim.actor)
+    .bind(&claim.key)
+    .bind(claim.token)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 impl Claim {
     /// A claim for `actor` and `key` owned by `token`. The middleware makes its own; this is for a caller that builds one
     /// directly, such as a test.
@@ -157,10 +183,17 @@ struct Held {
 
 async fn held(ctx: &AppContext, actor: &str, key: &str) -> Result<Option<Held>, sqlx::Error> {
     // A row past its keep period is never read, whether or not the purge has reached it yet (WPM-T669).
-    type Row = (String, Option<i32>, Option<String>, Option<Vec<u8>>, i64);
+    type Row = (
+        String,
+        Option<i32>,
+        Option<String>,
+        Option<Vec<u8>>,
+        i64,
+        bool,
+    );
     let row: Option<Row> = sqlx::query_as(
         "SELECT fingerprint, status_code, content_type, response_body,
-                EXTRACT(EPOCH FROM (now() - created_at))::BIGINT
+                EXTRACT(EPOCH FROM (now() - created_at))::BIGINT, committed_at IS NOT NULL
            FROM idempotency_keys
           WHERE actor = $1 AND idem_key = $2 AND created_at >= now() - make_interval(days => $3)",
     )
@@ -169,13 +202,14 @@ async fn held(ctx: &AppContext, actor: &str, key: &str) -> Result<Option<Held>, 
     .bind(keep_days())
     .fetch_optional(crate::db::pool(ctx))
     .await?;
-    let Some((fingerprint, status, content_type, body, age)) = row else {
+    let Some((fingerprint, status, content_type, body, age, committed)) = row else {
         return Ok(None);
     };
     Ok(Some(Held {
         existing: Existing {
             fingerprint,
             finished: status.is_some(),
+            committed,
             age_seconds: age,
         },
         status,
@@ -184,11 +218,12 @@ async fn held(ctx: &AppContext, actor: &str, key: &str) -> Result<Option<Held>, 
     }))
 }
 
-/// Release a claim this request owns, if it is still unfinished.
+/// Release a claim this request owns, if it is still unfinished and its change did not commit (a committed change keeps its
+/// claim, so a retry is told it happened).
 async fn release(ctx: &AppContext, claim: &Claim) -> Result<(), sqlx::Error> {
     sqlx::query(
         "DELETE FROM idempotency_keys
-          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND status_code IS NULL",
+          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND status_code IS NULL AND committed_at IS NULL",
     )
     .bind(&claim.actor)
     .bind(&claim.key)
@@ -204,7 +239,7 @@ async fn release_stale(ctx: &AppContext, actor: &str, key: &str) -> Result<(), s
     let stale_secs = i32::try_from(rules::IN_PROGRESS_SECONDS).unwrap_or(300_i32);
     sqlx::query(
         "DELETE FROM idempotency_keys
-          WHERE actor = $1 AND idem_key = $2 AND status_code IS NULL
+          WHERE actor = $1 AND idem_key = $2 AND status_code IS NULL AND committed_at IS NULL
             AND created_at < now() - make_interval(secs => $3)",
     )
     .bind(actor)
@@ -270,6 +305,21 @@ fn unavailable(error: &sqlx::Error) -> Response {
     )
 }
 
+/// The answer to a retry whose change committed but whose response was lost (WPM-T668): it happened, once, and is not repeated.
+/// The body of the first response is not available; the caller reads the resource to see the result.
+fn already_done() -> Response {
+    let mut response = (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json")],
+        r#"{"committed":true,"detail":"this request already took effect; its original response was not kept"}"#,
+    )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(REPLAYED, HeaderValue::from_static("true"));
+    response
+}
+
 fn still_running() -> Response {
     let mut response = refuse(
         StatusCode::CONFLICT,
@@ -320,6 +370,7 @@ async fn claim_or_answer(
                     .await
                     .map_err(|e| Box::new(unavailable(&e)))?;
             }
+            Decision::Committed => return Err(Box::new(already_done())),
             Decision::InProgress | Decision::TakeOver | Decision::Run => {
                 return Err(Box::new(still_running()));
             }
@@ -381,8 +432,11 @@ pub async fn idempotency_mw(
 
     let mut parts = parts;
     parts.extensions.insert(mine.clone());
-    let response = next
-        .run(Request::from_parts(parts, Body::from(bytes)))
+    let response = CURRENT
+        .scope(
+            mine.clone(),
+            next.run(Request::from_parts(parts, Body::from(bytes))),
+        )
         .await;
     let (response_parts, response_body) = response.into_parts();
     let Ok(buffered) = to_bytes(response_body, MAX_BUFFERED_RESPONSE_BYTES).await else {

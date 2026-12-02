@@ -88,6 +88,9 @@ pub struct Existing {
     pub fingerprint: String,
     /// Whether a response has been stored.
     pub finished: bool,
+    /// Whether the change this request makes has committed (its audit entry is written), whether or not a response was
+    /// stored (WPM-T668).
+    pub committed: bool,
     /// Seconds since the key was claimed.
     pub age_seconds: i64,
 }
@@ -105,6 +108,8 @@ pub enum Decision {
     InProgress,
     /// The same request started long ago and never finished: drop the claim and run it.
     TakeOver,
+    /// The same request's change committed but its response was never stored: say so, and do not run it again (WPM-T668).
+    Committed,
 }
 
 /// Decide, given what is held under the caller's key and the fingerprint of this request.
@@ -118,6 +123,8 @@ pub fn decide(existing: Option<&Existing>, fingerprint: &str) -> Decision {
     }
     if held.finished {
         Decision::Replay
+    } else if held.committed {
+        Decision::Committed
     } else if held.age_seconds >= IN_PROGRESS_SECONDS {
         Decision::TakeOver
     } else {
@@ -133,8 +140,35 @@ mod tests {
         Existing {
             fingerprint: fp.into(),
             finished,
+            committed: false,
             age_seconds,
         }
+    }
+
+    #[test]
+    fn a_committed_change_without_a_response_is_never_run_again() {
+        let mut stuck = held(false, 10_000, "fp");
+        stuck.committed = true;
+        assert_eq!(
+            decide(Some(&stuck), "fp"),
+            Decision::Committed,
+            "even long after the takeover age"
+        );
+        let mut fresh = held(false, 1, "fp");
+        fresh.committed = true;
+        assert_eq!(decide(Some(&fresh), "fp"), Decision::Committed);
+        assert_eq!(
+            decide(Some(&stuck), "other"),
+            Decision::Clash,
+            "a different request is still a clash"
+        );
+        let mut done = held(true, 1, "fp");
+        done.committed = true;
+        assert_eq!(
+            decide(Some(&done), "fp"),
+            Decision::Replay,
+            "a stored response wins"
+        );
     }
 
     #[test]

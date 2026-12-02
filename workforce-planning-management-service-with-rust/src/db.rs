@@ -39,8 +39,10 @@ pub async fn audit(
         actor,
         snapshot,
     )
-    .execute(connection)
+    .execute(&mut *connection)
     .await?;
+    // A keyed request's claim is stamped in this same transaction, so a change that committed is never repeated (WPM-T668).
+    crate::idempotency::mark_committed(connection).await?;
     Ok(())
 }
 

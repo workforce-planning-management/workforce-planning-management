@@ -7580,10 +7580,15 @@ Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven bel
       **Done 2026-12-02 (first slice):** each claim has an owner token (migration `000140`); storing or releasing a response is conditional on it, so a
       stalled request cannot overwrite or delete a successor's claim. Opening a payroll run (`POST /api/payroll-runs`) stores its replay response in the
       same transaction as the run, and rolls back with a 409 if the claim was taken over. Tested: the run and its receipt share one transaction id; a stale
-      owner stores nothing. **Not done:** every other keyed mutation still stores its response after commit, so a lost response there can repeat the
-      action after the 300-second takeover (listing which, and converting them, is the rest); takeover still reads and deletes in separate statements
-      (the delete is conditional on staleness, the read is not); the oversized-response case is unchanged. No test drops a real response after commit
-      or races two recoveries.
+      owner stores nothing. **Done 2026-12-02 (generic slice):** the shared audit write (`db::audit`) stamps the keyed request's claim as committed in the change's own
+      transaction (migration `000141`, a task-local claim set by the middleware), so any audited change leaves the mark. A retry that finds a
+      committed claim with no stored response gets `200`, `Idempotent-Replayed: true` and `{"committed":true,...}` at any age, and the action is
+      not run again; a committed claim is never released or taken over. This also covers the oversized-response case. Tested: the stamp lands in
+      the change's transaction, and a lost response (cleared and aged in the table) is answered twice with one change. The recovered answer has no
+      original body; the caller reads the resource. **Not done:** a change with no audit entry has no mark (the audit invariant, WPM-R16, says every
+      change has one; no scan yet checks keyed routes); takeover still reads then deletes in two statements for an uncommitted claim (the delete
+      is conditional on staleness and on no commit); no test drops a real in-flight response or races two recoveries; two mutations that
+      each audit twice are not specially treated.
 - [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
       keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline

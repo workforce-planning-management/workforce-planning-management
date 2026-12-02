@@ -282,8 +282,20 @@ async fn a_payroll_run_and_its_receipt_commit_in_one_transaction() {
             .fetch_all(pool)
             .await
             .unwrap();
-        assert_eq!(tags.len(), 2, "one run and one receipt write: {tags:?}");
-        assert_eq!(tags[0].1, tags[1].1, "the run and its receipt share a transaction");
+        // The audit write stamps the claim and the handler stores the receipt: both in the run's transaction.
+        assert_eq!(
+            tags.iter().filter(|t| t.0 == "run").count(),
+            1,
+            "one run: {tags:?}"
+        );
+        assert!(
+            tags.iter().any(|t| t.0 == "receipt"),
+            "the claim was written: {tags:?}"
+        );
+        assert!(
+            tags.iter().all(|t| t.1 == tags[0].1),
+            "the run and every write to its claim share a transaction: {tags:?}"
+        );
         for sql in [
             "DROP TRIGGER t668_run ON payroll_runs",
             "DROP TRIGGER t668_receipt ON idempotency_keys",
@@ -318,6 +330,54 @@ async fn a_payroll_run_and_its_receipt_commit_in_one_transaction() {
             .execute(pool)
             .await
             .unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T668: any audited change stamps its claim in its own transaction. When the response was lost after commit, a retry,
+// even after the takeover age, is told the change happened and does not run it again.
+async fn a_change_that_committed_is_not_repeated_when_its_response_was_lost() {
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let org = an_org();
+        let title = format!("Lost {}", uuid::Uuid::new_v4().simple());
+        let body = json!({ "organization_ref": org, "title": title, "body": "once" });
+        let name = axum::http::HeaderName::from_static("idempotency-key");
+        let key = "t668-lost-response-key-001";
+        let send = || async {
+            request
+                .post("/api/announcements")
+                .add_header(name.clone(), axum::http::HeaderValue::from_static(key))
+                .json(&body)
+                .await
+        };
+        assert_eq!(send().await.status_code(), 200);
+        let stamped: bool = sqlx::query_scalar("SELECT committed_at IS NOT NULL FROM idempotency_keys WHERE idem_key = $1")
+            .bind(key)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert!(stamped, "the audit write stamped the claim");
+        // The response was lost: nothing stored, and the claim is old enough to be taken over.
+        sqlx::query(
+            "UPDATE idempotency_keys SET status_code = NULL, content_type = NULL, response_body = NULL,
+                    created_at = now() - interval '10 minutes' WHERE idem_key = $1",
+        )
+        .bind(key)
+        .execute(pool)
+        .await
+        .unwrap();
+        for _ in 0..2 {
+            let again = send().await;
+            assert_eq!(again.status_code(), 200, "{}", again.text());
+            assert_eq!(again.header("idempotent-replayed"), "true");
+            assert_eq!(again.json::<Value>()["committed"], true);
+        }
+        assert_eq!(count(&request, &org, &title).await, 1, "it ran once");
+        sqlx::query("DELETE FROM idempotency_keys WHERE idem_key = $1").bind(key).execute(pool).await.unwrap();
     })
     .await;
 }
