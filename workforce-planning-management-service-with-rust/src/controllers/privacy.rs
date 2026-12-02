@@ -80,6 +80,16 @@ async fn weekly_time(ctx: &AppContext, worker: Uuid) -> Result<serde_json::Value
     .await?)
 }
 
+/// The export's sections that hold money, withheld from a masked caller (WPM-R303).
+const MASKED_EXPORT_SECTIONS: &[&str] = &[
+    "payslips",
+    "payslip_queries",
+    "pay_position",
+    "contractor_details",
+    "expense_claims",
+    "expense_items",
+];
+
 /// `GET /api/workers/{pid}/subject-access` — everything WPM holds
 /// keyed to this worker, in one audited JSON document. Exclusions
 /// are named, not hidden: pulse responses (no author link exists,
@@ -103,17 +113,9 @@ async fn subject_access(
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
-    // A masked read of a *full export* would be a contradiction — the
-    // export exists to disclose everything. Refuse rather than leak:
-    // subject access is for the subject (`$sub`) and HR/admin/svc, never
-    // the masked fallback and never a payroll-only caller (which spec/auth.md
-    // excludes from HR, adjustment, injury, review, and PADR records).
-    if obligations.iter().any(|o| o == "mask") {
-        return Err(forbidden(
-            "subject access requires an unmasked read (the export discloses \
-             salary and payslips; masked callers cannot receive it)",
-        ));
-    }
+    // A masked read gets a masked export: the money is withheld, the rest is disclosed (WPM-R303, WPM-D243). Only HR may
+    // have one; a masked caller who is neither the worker nor HR is refused below, as a payroll-only caller is.
+    let masked = obligations.iter().any(|o| o == "mask");
     if auth::require_auth()
         && let Some(claims) = caller.claims()
     {
@@ -143,6 +145,11 @@ async fn subject_access(
             ));
         }
     }
+    let worker = if masked {
+        auth::mask_worker(worker)
+    } else {
+        worker
+    };
     let epid = worker.pid;
     let weeks = weekly_time(&ctx, epid).await?;
     let mut db = utc_reader(&ctx).await?;
@@ -172,7 +179,7 @@ async fn subject_access(
         r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM mentorships t WHERE mentor_pid = $1 OR mentee_pid = $1"#,
         epid
     );
-    let export = serde_json::json!({
+    let mut export = serde_json::json!({
         "as_of": Timestamp::now(),
         "worker": worker,
         "time_entries": rows_for!(db, time_entries, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM time_entries t WHERE worker_pid = $1"#, epid),
@@ -279,17 +286,44 @@ async fn subject_access(
              not WPM — coordinate subject access there too (WPM-D22)",
         ],
     });
+    if masked && let Some(object) = export.as_object_mut() {
+        // Every section that holds money is replaced by a note; what is withheld is named, so the export says what it
+        // leaves out.
+        for key in MASKED_EXPORT_SECTIONS {
+            object.insert(
+                (*key).to_string(),
+                serde_json::json!("withheld: money is masked for this caller"),
+            );
+        }
+        object.insert("masked".to_string(), serde_json::json!(true));
+        object.insert(
+            "withheld_sections".to_string(),
+            serde_json::json!(MASKED_EXPORT_SECTIONS),
+        );
+    }
     db.commit().await?;
     let mut connection = crate::db::pool(&ctx).acquire().await?;
-    crate::db::audit(
-        &mut connection,
-        "worker",
-        epid,
-        "subject_access_exported",
-        caller.actor(),
-        None,
-    )
-    .await?;
+    if masked {
+        crate::db::audit(
+            &mut connection,
+            "worker",
+            epid,
+            "subject_access_exported_masked",
+            caller.actor(),
+            None,
+        )
+        .await?;
+    } else {
+        crate::db::audit(
+            &mut connection,
+            "worker",
+            epid,
+            "subject_access_exported",
+            caller.actor(),
+            None,
+        )
+        .await?;
+    }
     format::json(export)
 }
 

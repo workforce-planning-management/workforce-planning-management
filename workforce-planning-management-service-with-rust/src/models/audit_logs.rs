@@ -60,6 +60,7 @@ mod tests {
         ("controllers/training_economics.rs", "salary_read"),
         ("controllers/health_requirements.rs", "health_record_read"),
         ("controllers/privacy.rs", "subject_access_exported"),
+        ("controllers/privacy.rs", "subject_access_exported_masked"),
         ("controllers/assessments.rs", "results_read"),
         (
             "controllers/equality_monitoring.rs",

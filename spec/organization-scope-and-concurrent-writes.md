@@ -37,11 +37,14 @@ need-to-know guard refuses (`403`) before the scope rule is reached, even under 
 ### WPM-R303 — Subject access is for the subject, and for callers who may read pay unmasked and are HR or administrators
 
 `GET /api/workers/{pid}/subject-access` discloses salary and payslips, so it needs two things. It needs an **unmasked read**
-(the existing rule: a masked caller, including HR alone, is refused). And, new, the caller must be the worker themselves, or hold the
+(a masked caller, HR alone, gets a *masked* export, below). And, new, the caller must be the worker themselves, or hold the
 `hr`, `svc` or `access=admin` attribute, or an `hr_admin` or `org_admin` membership in the worker's organization; a payroll-only caller is
 refused, because [auth.md](auth.md) excludes payroll from HR, adjustment, injury, review and PADR records and the export holds them all.
-In effect it is served to the worker, a service token, an administrator, and a caller who is both HR and payroll. An HR persona
-alone, payroll alone, and an HR admin by membership alone are refused (`403`). The export of a candidate's data is limited to
+In effect it is served in full to the worker, a service token, an administrator, and a caller who is both HR and payroll. An HR persona
+alone, and an HR admin by membership, get a **masked export**: the worker's salary and currency are redacted, the sections that hold money
+(`payslips`, `payslip_queries`, `pay_position`, `contractor_details`, `expense_claims`, `expense_items`) are replaced by a note, and the
+export says `"masked": true` and names the withheld sections; the audit action is `subject_access_exported_masked`. Payroll alone and a
+stranger are refused (`403`). The export of a candidate's data is limited to
 candidates who applied to a requisition in the caller's scope, unless the caller is an unscoped persona. On erasure the free-text
 reason of a worker's leave requests is scrubbed (WPM-D22).
 
@@ -49,7 +52,7 @@ A pulse-survey result also follows the repo's complementary-suppression rule (WP
 is shown, the smallest other department is hidden too, so the hidden one cannot be worked out by subtraction. Wellbeing uptake is for HR.
 
 *Acceptance:* `tests/enforcement/subject_access.rs` (the worker, a service token, an administrator and an HR-and-payroll caller
-get `200`; HR alone, payroll alone, an HR admin by membership alone and a stranger do not; with the new gate removed the
+get the full export; HR alone and an HR admin by membership get a masked one with the salary redacted and the money sections withheld; payroll alone and a stranger do not; with the new gate removed the
 payroll-only case fails it); the candidate scope in `tests/enforcement_org_scope.rs`; the personal-data inventory test; the pulse test
 asserts the complementary cell.
 
@@ -88,8 +91,10 @@ operator would need a membership per organization); a `403` outside scope (it wo
 ### WPM-D243 — Subject access follows the record-level rules, not the masked fallback
 
 The export gathers every table keyed to a person, so its audience is the narrowest audience of any table in it, not the widest:
-the subject, and callers who are both entitled to HR records and may read pay. That excludes an HR persona alone (masked) and a
-payroll-only one (not HR). Whether HR alone *should* get a masked export instead of a refusal is left to the owner.
+the subject, and callers who are both entitled to HR records and may read pay. That excludes a
+payroll-only caller (not HR). HR alone is entitled to the record but not to pay, so it gets the export with the money withheld rather
+than a refusal (owner's decision, 2026-12-02): HR can answer a subject-access request without payroll, and cannot see pay by it.
+**Rejected:** refusing HR alone (it could not answer the request).
 
 ### WPM-D244 — A lock, then a re-read, inside one transaction
 

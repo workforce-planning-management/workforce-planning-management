@@ -206,7 +206,7 @@ what it enforces *with*, not flipping a flag:
    persona matrix against the reference policy shape: public paths
    open; 401 without a token; masked vs self vs payroll reads;
    destructive ops (`delete`, `/erase`, `/sweep`) admin-only; the
-   subject-access export refused to masked callers; 360 report
+   subject-access export masked for HR alone (WPM-R303) and refused to payroll alone; 360 report
    comments withheld from masked callers.
 
 Known engine limits a deployment must plan around (stated, not

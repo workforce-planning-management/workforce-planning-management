@@ -1,5 +1,5 @@
-//! Who may read a worker's subject-access export under enforcement (WPM-R303, WPM-D243): the worker, an HR persona and
-//! an HR admin by membership; not payroll alone, not a stranger.
+//! Who may read a worker's subject-access export under enforcement (WPM-R303, WPM-D243): in full the worker and an
+//! unmasked HR caller; masked, HR alone and an HR admin by membership; not payroll alone, not a stranger.
 
 use axa_test::prelude::*;
 use base64::Engine;
@@ -74,7 +74,7 @@ async fn member(ctx: &axa::AppContext, person: &str, org: &str, role: &str) {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
-async fn the_export_is_for_the_subject_and_an_unmasked_hr_caller_not_one_alone_or_a_stranger() {
+async fn the_export_is_full_for_the_subject_and_unmasked_hr_and_masked_for_hr_alone() {
     let (keys, kid) = keys_and_kid();
     unsafe {
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
@@ -116,6 +116,7 @@ async fn the_export_is_for_the_subject_and_an_unmasked_hr_caller_not_one_alone_o
                 "worker_number": "EX-1", "display_name": "Export Subject",
                 "employment_type": "permanent", "department": "engineering",
                 "job_title": "Engineer", "hired_on": "2020-01-05",
+                "salary_minor": 5_000_000, "salary_currency": "GBP",
             }))
             .await;
         assert_eq!(made.status_code(), 200, "{}", made.text());
@@ -136,13 +137,37 @@ async fn the_export_is_for_the_subject_and_an_unmasked_hr_caller_not_one_alone_o
         ] {
             let (code, text) = read(token.clone()).await;
             assert_eq!(code, 200, "{who} may read the export: {text}");
+            let body: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(
+                body["worker"]["salary_minor"], 5_000_000,
+                "{who} sees the salary"
+            );
+            assert!(body.get("masked").is_none(), "{who} gets the full export");
         }
-        // The export discloses pay, so it needs an unmasked read as well as HR's authority: HR alone is masked, payroll
-        // alone is not HR, and an HR admin by membership holds no unmasked persona.
+        // HR alone, and an HR admin by membership, get a masked export: the money is withheld, the rest is disclosed.
         for (who, token) in [
             ("an HR persona alone", &as_hr),
+            ("an HR admin by membership", &as_hr_admin),
+        ] {
+            let (code, text) = read(token.clone()).await;
+            assert_eq!(code, 200, "{who} may read a masked export: {text}");
+            let body: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(body["masked"], true, "{who}");
+            assert!(
+                body["worker"]["salary_minor"].is_null(),
+                "{who} must not see the salary"
+            );
+            assert_eq!(
+                body["worker"]["job_title"], "Engineer",
+                "{who} still sees the employment facts"
+            );
+            for section in ["payslips", "pay_position", "expense_claims"] {
+                assert!(body[section].is_string(), "{who}: {section} is withheld");
+            }
+        }
+        // Payroll alone is not HR, and a stranger is neither the worker nor HR.
+        for (who, token) in [
             ("a payroll-only caller", &as_payroll),
-            ("an HR admin by membership alone", &as_hr_admin),
             ("a stranger", &as_stranger),
         ] {
             let (code, _) = read(token.clone()).await;
