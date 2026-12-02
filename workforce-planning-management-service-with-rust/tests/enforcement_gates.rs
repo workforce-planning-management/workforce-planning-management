@@ -166,7 +166,10 @@ async fn deployment_wide_gates_admit_a_persona_and_refuse_a_member() {
         // survey is looked up; a signed-in member passes the gate (an unknown survey is then a 404).
         let none = "/api/pulse-surveys/00000000-0000-0000-0000-000000000000/results";
         let anonymous = request.get(none).await.status_code().as_u16();
-        assert_eq!(anonymous, 401, "an anonymous caller is refused pulse results");
+        assert_eq!(
+            anonymous, 401,
+            "an anonymous caller is refused pulse results"
+        );
         assert_eq!(get(none, as_member.clone()).await, 404);
     })
     .await;
