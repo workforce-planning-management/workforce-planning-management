@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Breaking (version 0.3.0, not yet published):** the crate moves to `jiff` 1.0, so `WorkerRecord::date_of_birth` is a `jiff` 1.0
+  `civil::Date`, a different type from the one in 0.2.0 (which uses `jiff` 0.2). A caller on `jiff` 0.2 must move to 1.0 to pass a date
+  in; `with_date_of_birth(year, month, day)` is unchanged. The service keeps using 0.2.0 until 0.3.0 is published, so it compiles both
+  `jiff` versions until then.
 - Mutation testing (WPM-T541) uses cargo-mutants' default incremental test
   profile; controlled cold and warm runs were both faster than the former,
   unused non-incremental profile.
