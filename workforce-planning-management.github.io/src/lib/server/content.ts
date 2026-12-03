@@ -7,12 +7,14 @@ import {
   DOC_PAGES,
   HOME_LOCALES,
   REPO_URL,
+  ROOT_HOME_LOCALE,
   SITE_LOCALE,
   briefRoute,
   hasHome,
   isBriefLocale,
   localeLanding,
   routeOfRepoPath,
+  searchAlternates,
   startRoute,
   type BriefLocale,
   type ReadinessItem,
@@ -374,11 +376,66 @@ export function sitemapRoutes(locale?: BriefLocale): string[] {
   return ["/", ...DOC_PAGES.map((d) => `/${d.slug}/`), ...compare, ...routes, "/search/"];
 }
 
-/** A sitemap's XML. Each path segment may be in any script, so the address is percent-encoded. */
-export function sitemapXml(routes: string[], site: string): string {
-  const urls = routes.map((r) => `  <url><loc>${escapeHtml(site + encodeURI(r))}</loc></url>`).join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+/**
+ * A route's translations, for a sitemap: the same alternates the page's own `<head>` carries (locale → route), so a sitemap and a page never
+ * disagree. `null` for a route that is not a locale's page, and for one with no other translation.
+ */
+export function routeAlternates(route: string): Partial<Record<BriefLocale, string>> | null {
+  const match = /^\/([^/]+)\/(.*)$/.exec(route);
+  if (!match || !isBriefLocale(match[1]!)) return null;
+  const locale = match[1] as BriefLocale;
+  const rest = match[2]!;
+  let found: Partial<Record<BriefLocale, string>>;
+  if (rest === "") found = homeAlternates();
+  else if (rest === "start/") found = startAlternates();
+  else if (rest === "path-to-production/") found = productionAlternates();
+  else if (rest === "privacy/") found = privacyAlternates();
+  else if (rest === "search/") found = searchAlternates();
+  else if (rest === "for/") found = alternates(locale, null);
+  else if (rest.startsWith("for/")) found = alternates(locale, rest.slice(4).replace(/\/$/, ""));
+  else return null;
+  return Object.keys(found).length > 1 ? found : null;
 }
+
+/**
+ * A sitemap's XML. Each path segment may be in any script, so the address is percent-encoded. With `translations`, each URL lists every
+ * translation of its page as an `xhtml:link` alternate (itself included) and `x-default`, as a page's `<head>` does.
+ */
+export function sitemapXml(
+  routes: string[],
+  site: string,
+  translations?: (route: string) => Partial<Record<BriefLocale, string>> | null,
+): string {
+  const url = (route: string): string => `${site}${encodeURI(route)}`;
+  const entries = routes.map((route) => {
+    const found = translations?.(route) ?? null;
+    const links = found
+      ? Object.entries(found)
+          .map(([l, r]) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(l)}" href="${escapeHtml(url(r!))}"/>`)
+          .concat(found[ROOT_HOME_LOCALE] ? [`    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(url(found[ROOT_HOME_LOCALE]!))}"/>`] : [])
+      : [];
+    return links.length
+      ? `  <url>\n    <loc>${escapeHtml(url(route))}</loc>\n${links.join("\n")}\n  </url>`
+      : `  <url><loc>${escapeHtml(url(route))}</loc></url>`;
+  });
+  const namespaces = translations ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : "";
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${namespaces}>\n${entries.join("\n")}\n</urlset>\n`;
+}
+
+/** The pages that belong to no locale: the site's own documents and comparisons, with the site search. */
+export function siteRoutes(): string[] {
+  return sitemapRoutes().filter((route) => !isBriefLocale(route.split("/")[1] ?? ""));
+}
+
+/** The sitemap index: the site's own pages, then one sitemap per locale (`/<locale>/sitemap.xml`), each far under the protocol's limits. */
+export function sitemapIndexXml(site: string): string {
+  const files = ["/sitemap-site.xml", ...BRIEF_LOCALES.map((l) => `/${l}/sitemap.xml`)];
+  const entries = files.map((f) => `  <sitemap><loc>${escapeHtml(site + encodeURI(f))}</loc></sitemap>`).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</sitemapindex>\n`;
+}
+
+/** The sitemap protocol's limits for one file: 50,000 URLs and 50 MB uncompressed. */
+export const SITEMAP_LIMITS = { urls: 50_000, bytes: 50 * 1024 * 1024 } as const;
 
 /** How much the site shows: the documents, the role briefs and their locales. */
 export function counts(): { documents: number; briefs: number; locales: number } {

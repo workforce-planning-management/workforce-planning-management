@@ -504,6 +504,10 @@ The approver's leave list is answered in one query with the worker's name, a pag
 Limits are set on each connection as it opens and an expired wait is a `503`; a release waits on a protected environment's reviewer; a script
 finds private identifiers by class, with a reasoned allowlist. See [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md).
 
+## WPM-D249 — The sitemap index names the per-locale files, and the repository copy is generated (2026-12-03)
+
+See [github-pages-site.md](github-pages-site.md).
+
 ## WPM-D231–D237 — Leadership continuity, cover and reorganization (proposed 2026-11-24)
 
 No score for trust, culture, morale or leadership, and no ranking of units (WPM-D231); WPM holds no concerns (WPM-D232);

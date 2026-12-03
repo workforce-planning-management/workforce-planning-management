@@ -11,6 +11,8 @@
   "scripts": {
     "sync": "node scripts/sync-content.mjs",
     "sync:check": "node scripts/sync-content.mjs --check",
+    "sync:sitemaps": "node scripts/sync-sitemaps.mjs",
+    "sync:sitemaps:check": "node scripts/sync-sitemaps.mjs --check",
     "sync-themes": "node scripts/sync-themes.mjs",
     "postinstall": "node scripts/sync-themes.mjs",
     "dev": "vite dev",

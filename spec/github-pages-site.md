@@ -93,7 +93,7 @@ Acceptance criteria:
    is English.
 5. On `cy-*`, `zh-*`, `ar-*` and `hi-*` pages the site's own words and wordmark are in that language, and
    `/<locale>/search/` keeps the reader in it. On an Arabic page the header, footer, source line and not-found message read right to left; code reads left to right in every locale.
-6. `/sitemap.xml` lists the site and `/<locale>/sitemap.xml` a locale's pages.
+6. `/sitemap.xml` is a sitemap index (WPM-R310): the site's own pages in `/sitemap-site.xml`, then one sitemap per locale at `/<locale>/sitemap.xml`.
 7. `/404.html` is the site's own not-found page, in each catalogue's language, because the address does not say which locale the reader wants.
 
 ## WPM-D175 — Promotion that stays honest; content stays Markdown
@@ -230,6 +230,24 @@ Acceptance criteria:
 - **Every locale has the notice, like the path to production.** It is a page in `locales/<locale>/` with a
   peer id, so the language picker, sitemap and search treat it like every other translated page. The
   translations were written by an AI assistant and are not reviewed (WPM-T155).
+
+## WPM-R310 — Sitemaps are an index, one file per locale, with hreflang, built from the site
+
+`/sitemap.xml` is a sitemap index. It lists `/sitemap-site.xml` (the site's own documents and comparisons) and one sitemap for every locale folder
+at `/<locale>/sitemap.xml`. Each locale's file lists that locale's pages and, for every page, each translation of it as an `xhtml:link` alternate
+(itself included) with `x-default`, taken from the same data a page's `<head>` uses, so a sitemap and a page cannot disagree. Every file is far under
+the protocol's limits (50,000 URLs and 50 MB; the largest is about 170 KB). The sitemap files are built by the site and never written by hand:
+`locales/<locale>/sitemap.xml` is a copy of the built file, kept by `scripts/sync-sitemaps.mjs` and checked in CI (WPM-T691).
+
+*Acceptance:* unit tests (`tests/unit/content.test.ts`: the index lists the site file and every locale once; every page is in exactly one file;
+alternates are complete for a locale's home, tutorial, path to production, privacy notice and search; the limits hold); an end-to-end test
+(`tests/e2e/site.spec.ts`: the index, every file it names, no repeated address, hreflang and `x-default`); `sync-sitemaps.mjs --check` in CI.
+
+## WPM-D249 — The index points at the existing per-locale files, and the repository copy is generated
+
+A second set of locale files under another name (as the shared `tools/gen_sitemap.py` writes) would be two sources for one list. The locale's
+sitemap already lives at `/<locale>/sitemap.xml`, so the index names those. The repository's `locales/<locale>/sitemap.xml` is a generated copy.
+**Rejected:** one flat file (it grows with the square of the locale count, since every URL lists every translation); a hand-kept file per locale.
 
 ## Not done
 

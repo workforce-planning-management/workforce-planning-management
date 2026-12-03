@@ -16,6 +16,10 @@ import {
   renderSegments,
   rewriteHref,
   searchDocs,
+  SITEMAP_LIMITS,
+  routeAlternates,
+  siteRoutes,
+  sitemapIndexXml,
   sitemapRoutes,
   sitemapXml,
   slug,
@@ -253,6 +257,49 @@ describe("the site's index and sitemaps", () => {
     expect(xml).toContain("<loc>https://s.example/a/</loc>");
     expect(xml).toContain("<loc>https://s.example/%C3%BC&amp;x/</loc>");
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+  it("indexes the site's own pages and one sitemap per locale", () => {
+    const index = sitemapIndexXml("https://s.example");
+    expect(index).toContain("<sitemapindex");
+    expect(index).toContain("<loc>https://s.example/sitemap-site.xml</loc>");
+    for (const l of BRIEF_LOCALES) expect(index).toContain(`<loc>https://s.example/${l}/sitemap.xml</loc>`);
+    expect([...index.matchAll(/<sitemap>/g)].length).toBe(BRIEF_LOCALES.length + 1);
+    // The site's own file holds no locale's page, and every page is in exactly one file.
+    const own = siteRoutes();
+    expect(own).toContain("/");
+    expect(own.some((r) => BRIEF_LOCALES.some((l) => r.startsWith(`/${l}/`)))).toBe(false);
+    const all = [...own, ...BRIEF_LOCALES.flatMap((l) => sitemapRoutes(l))];
+    expect(new Set(all).size).toBe(all.length);
+  });
+  it("lists each page's translations as hreflang alternates, with x-default, as the page's own head does", () => {
+    const xml = sitemapXml(sitemapRoutes("cy-001"), "https://s.example", routeAlternates);
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="cy-001" href="https://s.example/cy-001/"/>');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="ja-jp" href="https://s.example/ja-jp/"/>');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="x-default" href="https://s.example/en-001/"/>');
+    // A translated role page lists the same page in every locale, by its peer id, and not a page of another name.
+    const route = sitemapRoutes("cy-001").find((r) => r.startsWith("/cy-001/for/prif-swyddog-risg"))!;
+    const alt = routeAlternates(route)!;
+    expect(alt["ja-jp"]).toContain("/ja-jp/for/");
+    expect(alt["ja-jp"]).not.toBe(route);
+    // Every locale appears for every page that has a translation, so the set is complete.
+    for (const r of ["/cy-001/", "/cy-001/start/", "/cy-001/path-to-production/", "/cy-001/privacy/", "/cy-001/search/"]) {
+      expect(Object.keys(routeAlternates(r) ?? {}).sort()).toEqual([...BRIEF_LOCALES].sort());
+    }
+    expect(routeAlternates("/docs/")).toBeNull();
+    expect(routeAlternates("/xx-001/start/")).toBeNull();
+    expect(routeAlternates("/cy-001/not-a-page/")).toBeNull();
+  });
+  it("keeps every sitemap under the protocol's limits", () => {
+    for (const l of BRIEF_LOCALES) {
+      const routes = sitemapRoutes(l);
+      const xml = sitemapXml(routes, "https://workforce-planning-management.github.io", routeAlternates);
+      expect(routes.length, l).toBeLessThan(SITEMAP_LIMITS.urls);
+      expect(Buffer.byteLength(xml), l).toBeLessThan(SITEMAP_LIMITS.bytes);
+    }
+    const site = sitemapXml(siteRoutes(), "https://workforce-planning-management.github.io");
+    expect(siteRoutes().length).toBeLessThan(SITEMAP_LIMITS.urls);
+    expect(Buffer.byteLength(site)).toBeLessThan(SITEMAP_LIMITS.bytes);
   });
   it("counts the documents, briefs and locales", () => {
     const c = counts();

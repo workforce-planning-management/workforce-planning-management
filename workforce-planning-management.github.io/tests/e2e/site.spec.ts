@@ -638,17 +638,29 @@ test("a Welsh brief has Welsh chrome, and a search from it stays Welsh and keeps
   await expect(page.locator("main h1")).toHaveText(ui("zh-001").search.title);
 });
 
-test("the sitemaps list the whole site and each locale's pages, in plain XML", async ({ request }) => {
-  const whole = await (await request.get("/sitemap.xml")).text();
-  expect(whole.startsWith("<?xml")).toBe(true);
-  const urls = [...whole.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
+test("the sitemap index lists the site's own pages and one sitemap per locale, each with hreflang alternates", async ({ request }) => {
+  const index = await (await request.get("/sitemap.xml")).text();
+  expect(index.startsWith("<?xml")).toBe(true);
+  expect(index).toContain("<sitemapindex");
+  const files = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
+  expect(files.every((u) => u.startsWith("https://workforce-planning-management.github.io/"))).toBe(true);
+  expect(files).toContain("https://workforce-planning-management.github.io/sitemap-site.xml");
+  // The files together hold every page once.
+  const urls: string[] = [];
+  for (const file of files) {
+    const text = await (await request.get(new URL(file).pathname)).text();
+    expect(text.startsWith("<?xml")).toBe(true);
+    urls.push(...[...text.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? ""));
+  }
   expect(new Set(urls).size).toBe(urls.length);
-  expect(urls.length).toBe(docRoutes.length + homeRoutes.length + productionRoutes.length + privacyRoutes.length + listRoutes.length + briefRoutes.length + 1);
-  expect(urls.every((u) => u.startsWith("https://workforce-planning-management.github.io/"))).toBe(true);
+  // What the single sitemap held before, plus each locale's own search page.
+  expect(urls.length).toBe(docRoutes.length + homeRoutes.length + productionRoutes.length + privacyRoutes.length + listRoutes.length + briefRoutes.length + 1 + BRIEF_LOCALES.length);
   const cy = await (await request.get("/cy-001/sitemap.xml")).text();
   expect(cy).toContain("/cy-001/</loc>");
   expect(cy).toContain("/cy-001/for/prif-swyddog-risg/</loc>");
-  expect(cy).not.toContain("/zh-001/");
+  expect(cy).toContain('hreflang="ja-jp"');
+  expect(cy).toContain('hreflang="x-default"');
+  expect(cy).not.toContain("<loc>https://workforce-planning-management.github.io/zh-001/");
 });
 
 // WPM-T525: RFC 9116. The file is served from /.well-known/, names a contact and the policy, and has not expired.

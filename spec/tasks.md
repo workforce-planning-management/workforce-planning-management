@@ -7742,3 +7742,16 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   Podman, the test passed on it (9 routines, no errors), failed naming a deliberately broken routine, and passed (as "not checked") on the stock
   image. **Not done:** the CI job has not run; the pin will need a deliberate bump when PGDG moves; warnings are not failed on; the main suite and
   the other CI jobs still use the stock image.
+
+## Locales, 2026-12-03 (a locale audit; [github-pages-site.md](github-pages-site.md))
+
+- [x] WPM-T691 (2026-12-03) **The sitemaps are an index with hreflang, built from the site; the English variants are complete.** *(WPM-R310, WPM-D249)*
+  `/sitemap.xml` is now a sitemap index (the site's own pages in `/sitemap-site.xml`, then `/<locale>/sitemap.xml` for all 53 locale folders), and
+  each locale's file lists every page's translations as hreflang alternates with `x-default` (`routeAlternates`, `sitemapIndexXml`, `siteRoutes`
+  in `src/lib/server/content.ts`). `scripts/sync-sitemaps.mjs` copies the built files into `locales/<locale>/sitemap.xml` (now present for the four
+  English locales too, which had none) and `--check` runs in CI after the build. `en-gb`, `en-us` and `en-gb-oxendict` were rebuilt from the
+  current `en-001`: each gained the evaluate, finance-officer and workforce-planning-manager pages and the changes made to `en-001` since they were
+  copied (British `-ise` spelling for `en-gb`; American wording for `en-us`). **Verified:** the site's unit tests (77) with 100% of lines, statements and
+  functions in `src/lib`, `svelte-check` clean, a real build (largest locale sitemap about 170 KB), and the end-to-end sitemap test against the built site.
+  **Not done:** the other end-to-end tests were not run after this change; the stray `locales/en-us/communications/` (GitHub Discussions drafts,
+  not locale pages, with no peer ids) is left where it is, and where it belongs is the owner's call.
