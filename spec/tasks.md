@@ -7782,3 +7782,17 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   whole Playwright suite (971 pass, 0 fail). **Not done:** the other English changes to the role pages (a few reworded sentences on the governance and security-tester
   pages) are not carried over; no native speaker has reviewed any of it; the 18 locales translated from `en-001` kept their own structure, which differs from English in
   places.
+- [x] WPM-T695 (2026-12-03) **Dependabot pull requests assessed, and the CI failures on `main` fixed.** *(WPM-R119)* Five open Dependabot PRs and no open Dependabot
+  security alert or issue (read 2026-12-03). **Cause of the red checks:** `cargo deny` failed on `main` itself, so it failed every PR, including one that only
+  touches a compose file: RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3, a wrong scalar multiplication in its AVX-512 backend), which reaches WPM through
+  `ed25519-dalek` 2.2.0 ← `rusty_paseto` 0.10.1 ← `authentication-verifier`. WPM is not exposed (stable toolchain; no `target-cpu`, `target_feature` or backend
+  `--cfg` anywhere in the repository; the backend is nightly-only in 4.x) and cannot upgrade (the fix is `curve25519-dalek` >= 5.1.0, which needs
+  `ed25519-dalek` 3, and the newest `rusty_paseto` requires `ed25519-dalek` ^2), so it is on `deny.toml`'s ignore list with that reason, **for the owner to
+  accept**; remove it when `rusty_paseto` moves. **Two more failures were mine:** the UI's privacy-notice test read `locales/<l>/privacy/`, which WPM-T692
+  renamed (it now finds the folder by peer id), and the least-privilege drill refused two of my new tests that run DDL as the app role (the deadline test now
+  locks an existing row, and the idempotency test sends its DDL through `requests::ddl`, the schema owner's connection). **The PRs:** #45 (an action's pin, patch)
+  and #48 (`redis` 1.8.2 → 1.8.3, patch) are safe to merge once CI is green; #49 (`rand` 0.8 → 0.10 in the load-test crate) would have broken that crate's build
+  (`thread_rng` and `SliceRandom` are gone), so the bump is done here with the code changed (`rand::rng()`, `IndexedRandom`) and the crate builds; #47 and #50
+  (Postgres 18 → 19 in the two compose files) are a major database upgrade and are declined: CI, INSTALL.md, the `plpgsql_check` package and the restore
+  drill are version 18, and Dependabot is told to ignore major `library/postgres` updates. **Not done:** a move to PostgreSQL 19 (a planned migration, the owner's);
+  the load-test crate was compiled, not run; the CI result of this change is reported separately.

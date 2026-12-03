@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use rand::prelude::SliceRandom;
+use rand::prelude::IndexedRandom;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
 
@@ -141,7 +141,7 @@ impl MixedScenario {
             "api/time-entries",
         ];
         
-        let endpoint = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
         Request::new(reqwest::Method::GET, endpoint, base_url)
     }
     
@@ -152,7 +152,7 @@ impl MixedScenario {
             ("PUT", "api/workers/{pid}"),
         ];
         
-        let (method, endpoint) = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let (method, endpoint) = endpoints.choose(&mut rand::rng()).unwrap();
         let method: reqwest::Method = method.parse().unwrap();
         
         Request::new(method, endpoint, base_url)
@@ -167,7 +167,7 @@ impl MixedScenario {
     
     fn generate_health_request(&self, base_url: &str) -> Request {
         let endpoints = ["_health/live", "_health/ready", "_ping"];
-        let endpoint = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
         Request::new(reqwest::Method::GET, endpoint, base_url)
     }
 }
@@ -192,7 +192,7 @@ impl RequestGenerator for ReadHeavyScenario {
             "api/reviews",
         ];
         
-        let endpoint = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
         Request::new(reqwest::Method::GET, endpoint, base_url)
     }
 }
@@ -210,7 +210,7 @@ impl RequestGenerator for WriteHeavyScenario {
             ("POST", "api/announcements"),
         ];
         
-        let (method, endpoint) = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let (method, endpoint) = endpoints.choose(&mut rand::rng()).unwrap();
         let method: reqwest::Method = method.parse().unwrap();
         
         Request::new(method, endpoint, base_url)
@@ -242,7 +242,7 @@ impl RequestGenerator for AuthHeavyScenario {
             "api/workers/me",
         ];
         
-        let endpoint = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
         Request::new(reqwest::Method::GET, endpoint, base_url)
             .with_header("Authorization", "Bearer test-token")
     }
@@ -263,7 +263,7 @@ impl RequestGenerator for ApiHeavyScenario {
             "api/capacity",
         ];
         
-        let endpoint = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
         Request::new(reqwest::Method::GET, endpoint, base_url)
     }
 }
@@ -280,7 +280,7 @@ impl RequestGenerator for StressScenario {
             "api/workers?with_related=true",
         ];
         
-        let endpoint = endpoints.choose(&mut rand::thread_rng()).unwrap();
+        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
         Request::new(reqwest::Method::GET, endpoint, base_url)
     }
 }

@@ -250,17 +250,19 @@ async fn a_payroll_run_and_its_receipt_commit_in_one_transaction() {
     use workforce_planning_management::idempotency::{Claim, record_in};
     crate::requests::request_open(|request, ctx| async move {
         let pool = workforce_planning_management::db::pool(&ctx);
-        // Log the transaction id of the run's insert and of the receipt's write.
+        // Log the transaction id of the run's insert and of the receipt's write. This is DDL, so it goes through the schema
+        // owner's connection where the least-privilege drill runs the suite as the app role (`requests::ddl`).
         for sql in [
             "DROP TABLE IF EXISTS t668_txlog",
             "CREATE TABLE t668_txlog (tag TEXT, txid BIGINT)",
+            "GRANT ALL ON t668_txlog TO PUBLIC",
             "CREATE OR REPLACE FUNCTION t668_log() RETURNS trigger AS $$ BEGIN
                  INSERT INTO t668_txlog VALUES (TG_ARGV[0], txid_current()); RETURN NEW; END $$ LANGUAGE plpgsql",
             "CREATE TRIGGER t668_run AFTER INSERT ON payroll_runs FOR EACH ROW EXECUTE FUNCTION t668_log('run')",
             "CREATE TRIGGER t668_receipt AFTER UPDATE ON idempotency_keys FOR EACH ROW
                  WHEN (OLD.status_code IS NULL) EXECUTE FUNCTION t668_log('receipt')",
         ] {
-            sqlx::query(sql).execute(pool).await.unwrap();
+            crate::requests::ddl(&ctx, sql).await;
         }
         let key = "t668-payroll-key-000000001";
         let body = json!({ "organization_ref": an_org(), "period_start": "2026-11-01", "period_end": "2026-11-30" });
@@ -302,7 +304,7 @@ async fn a_payroll_run_and_its_receipt_commit_in_one_transaction() {
             "DROP FUNCTION t668_log()",
             "DROP TABLE t668_txlog",
         ] {
-            sqlx::query(sql).execute(pool).await.unwrap();
+            crate::requests::ddl(&ctx, sql).await;
         }
 
         // A claim another request now owns cannot store a receipt; no claim means nothing to store.

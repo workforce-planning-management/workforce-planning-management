@@ -62,33 +62,34 @@ async fn a_server_connection_ends_a_long_statement_and_a_lock_wait_and_a_task_co
     assert_eq!(sqlstate(&error).as_deref(), Some("57014"), "{error}");
     assert!(started.elapsed().as_secs() < 3, "it ended at the limit");
 
-    // A statement that waits for a lock another connection holds gives up (55P03).
+    // A statement that waits for a lock another connection holds gives up (55P03). The row is one the app role may
+    // write (no DDL, so this runs as the least-privileged role too), and is removed at the end.
     let mut holder = PgConnection::connect(&url).await.expect("connect");
-    sqlx::query("DROP TABLE IF EXISTS t686_lock")
+    sqlx::query("DELETE FROM idempotency_keys WHERE actor = 't686'")
         .execute(&mut holder)
         .await
         .unwrap();
-    sqlx::query("CREATE TABLE t686_lock (id INT PRIMARY KEY)")
-        .execute(&mut holder)
-        .await
-        .unwrap();
-    sqlx::query("INSERT INTO t686_lock VALUES (1)")
+    sqlx::query("INSERT INTO idempotency_keys (actor, idem_key, fingerprint) VALUES ('t686', 't686-lock-key-000001', 'fp')")
         .execute(&mut holder)
         .await
         .unwrap();
     let mut tx = holder.begin().await.unwrap();
-    sqlx::query("SELECT * FROM t686_lock WHERE id = 1 FOR UPDATE")
+    sqlx::query("SELECT 1 FROM idempotency_keys WHERE actor = 't686' FOR UPDATE")
         .execute(&mut *tx)
         .await
         .unwrap();
     let started = std::time::Instant::now();
-    let error = sqlx::query("SELECT * FROM t686_lock WHERE id = 1 FOR UPDATE")
+    let error = sqlx::query("SELECT 1 FROM idempotency_keys WHERE actor = 't686' FOR UPDATE")
         .execute(&mut conn)
         .await
         .expect_err("the lock wait gives up");
     assert_eq!(sqlstate(&error).as_deref(), Some("55P03"), "{error}");
     assert!(started.elapsed().as_secs() < 3, "it ended at the limit");
     tx.rollback().await.unwrap();
+    sqlx::query("DELETE FROM idempotency_keys WHERE actor = 't686'")
+        .execute(&mut holder)
+        .await
+        .unwrap();
 
     // A task, an import or a migration keeps no cap: the same sleep runs to its end.
     let task_url = server_url("400", "300", false);
@@ -102,8 +103,4 @@ async fn a_server_connection_ends_a_long_statement_and_a_lock_wait_and_a_task_co
         .execute(&mut task)
         .await
         .expect("a task is not cut off");
-    sqlx::query("DROP TABLE t686_lock")
-        .execute(&mut task)
-        .await
-        .unwrap();
 }

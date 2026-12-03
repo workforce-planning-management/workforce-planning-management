@@ -1,14 +1,30 @@
 // The footer links every page to the privacy notice in the app's language (WPM-R253). The notice is on the website, one
-// per locale under the repository's `locales/<locale>/privacy/`; every app locale must have one there, or the link is
+// per locale under the repository's `locales/<locale>/`, in the folder that carries the privacy notice's peer id; every app locale must have one there, or the link is
 // a dead end in that language.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "../../src/lib/locales";
 import { privacyNoticeUrl } from "../../src/lib/help";
 
 const REPO = join(__dirname, "../../..");
+
+/**
+ * A locale's privacy notice, found by the `.locale-peer-id` it shares with the English one: the folder is named in each
+ * locale's language and script (`datenschutzhinweis`, `プライバシーに関するお知らせ`), so its name is not `privacy` (WPM-R311).
+ */
+function privacyNoticeFile(locale: string): string | null {
+  const peer = (dir: string) => join(dir, ".locale-peer-id");
+  const wanted = readFileSync(peer(join(REPO, "locales", "en-001", "privacy")), "utf8").trim();
+  for (const entry of readdirSync(join(REPO, "locales", locale), { withFileTypes: true })) {
+    const dir = join(REPO, "locales", locale, entry.name);
+    if (entry.isDirectory() && existsSync(peer(dir)) && readFileSync(peer(dir), "utf8").trim() === wanted) {
+      return join(dir, "index.md");
+    }
+  }
+  return null;
+}
 
 describe("the privacy notice link", () => {
   it("points at the website's notice in the app's locale", () => {
@@ -18,9 +34,9 @@ describe("the privacy notice link", () => {
   });
 
   it.each(LOCALES)("%s has a notice on the website", (locale) => {
-    expect(
-      existsSync(join(REPO, "locales", locale, "privacy", "index.md")),
-    ).toBe(true);
+    const file = privacyNoticeFile(locale);
+    expect(file, `no privacy notice folder in locales/${locale}/`).not.toBeNull();
+    expect(existsSync(file!)).toBe(true);
   });
 
   it("names every key the app keeps in a browser", () => {
