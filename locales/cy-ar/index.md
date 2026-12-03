@@ -51,6 +51,12 @@ Mae'r tabl yn cymharu WPM â thri chategori o system adnoddau dynol. Canllaw cyf
 - **Datblygwyr a phenseiri.** Gweler y [fanyleb](../../spec/index.md) a'r [canllaw gosod](../../INSTALL.md) (Saesneg).
 - **Aseswyr.** Mae'r [asesiad parodrwydd](../../spec/readiness-assessment.md) (Saesneg) yn rhestru'r bylchau rhwng WPM a defnydd cynhyrchu.
 
+## Cael help
+
+- **Rhowch wybod am nam neu gofynnwch gwestiwn** yn y [traciwr materion](https://github.com/workforce-planning-management/workforce-planning-management/issues). Nodwch y dudalen, beth a wnaethoch, beth roeddech yn ei ddisgwyl a beth a ddigwyddodd. Peidiwch â chynnwys data personol go iawn.
+- **Rhowch wybod am broblem ddiogelwch** drwy e-bost, fel yr eglurir yn y [polisi diogelwch](../../SECURITY.md), nid mewn mater cyhoeddus.
+- **Dysgwch dasg yn y rhaglen.** Mae'r ddolen **Help** ym mhennyn y rhaglen yn agor y dudalen gymorth a'r canllawiau cam wrth gam ar gyfer gweithwyr, rheolwyr a'r adran Adnoddau Dynol. Mae pob neges gwall hefyd yn cysylltu â hi.
+
 ## Camau nesaf
 
 1. **Darllenwch y ddogfen ar gyfer eich rôl.** Mae pob dogfen yn disgrifio beth mae WPM yn ei ddarparu a beth sydd heb ei gwblhau.

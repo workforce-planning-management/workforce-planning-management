@@ -7763,3 +7763,11 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   100% of lines, statements and functions; `svelte-check` clean; a real build with the section pages present in the locales spot-checked (de-de, ja-jp,
   ar-001, cy-001) and the 53 sitemaps unchanged. **Not done:** the folder names are the page titles slugged, so some are long, and a native speaker has not
   reviewed any; the shared `tools/gen_sitemap.py` was not run; the Playwright run is reported separately.
+- [x] WPM-T693 (2026-12-03) **A "Getting help" section on the home page of the 12 locales that lacked it.** *(WPM-R311)* `ar-001`, `ar-dz`, `ar-eg`, `cy-001`,
+  `cy-ar`, `cy-gb`, `hi-001`, `hi-in`, `hi-np`, `zh-001`, `zh-cn` and `zh-tw` now have the section `en-001` gained (bug and question tracker, security
+  problems by email, the in-application Help link), in the formal register, with regional variants copying their base. **Verified:** the site's unit tests (79),
+  `svelte-check`, the 53 per-locale home tests, the sitemap and picker-hover tests (51 pass), the earlier full run (920 pass, 51 failed for the causes
+  fixed in WPM-T692). **Not done:** the role pages of all 49 non-English locales still end as `en-001` did before 2026-11-16 (the
+  "How current this is" paragraph and a "See also" line, where English now has `<Footer>`) and carry the older "The question you are likely asking" label
+  where English says "Perspective"; they are accurate and longer, not stubs, and bringing them level is a separate, per-language edit. No native speaker has reviewed
+  any translation. The site was not published: the live site is still the build before these changes, and `make publish-github-pages` is the owner's step.
