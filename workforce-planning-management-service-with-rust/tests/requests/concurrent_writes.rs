@@ -282,3 +282,236 @@ async fn two_calculations_of_one_payroll_run_at_once_make_one_set_of_payslips() 
     })
     .await;
 }
+
+// ── The locks a join cannot catch by luck ───────────────────────────────────────────────────────────────────────────
+//
+// For these the test holds the row's lock itself: it takes the lock, sends the request, changes the row's status in
+// its own transaction and commits. A handler that locks waits for that commit, then sees the new status and refuses; one
+// that does not lock answers at once on the status it read before. So each test asserts the request waited and was refused,
+// and each is checked by removing the lock it covers.
+
+/// Send `request` while a transaction holds the lock on one row. The test waits on state, not a clock (WPM-D240): it
+/// polls until the database reports a backend waiting for a lock, which proves the request is blocked on the row, and
+/// only then runs `change_sql` in the holding transaction and commits. A handler that does not lock never waits, so the
+/// poll times out and the test fails.
+async fn while_locked<T>(
+    ctx: &axa::AppContext,
+    pid: &str,
+    lock_sql: &'static str,
+    change_sql: &'static str,
+    request: impl std::future::IntoFuture<Output = T>,
+) -> T {
+    let pool = workforce_planning_management::db::pool(ctx);
+    let pid: uuid::Uuid = pid.parse().expect("a pid");
+    let mut tx = pool.begin().await.expect("begin");
+    sqlx::query(lock_sql)
+        .bind(pid)
+        .execute(&mut *tx)
+        .await
+        .expect("lock the row");
+    let (response, ()) = tokio::join!(async { request.await }, async {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                let waiting: i64 = sqlx::query_scalar(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                )
+                .fetch_one(pool)
+                .await
+                .expect("count the waiters");
+                if waiting > 0 {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("a request waited for the row's lock: a handler that does not lock never does");
+        sqlx::query(change_sql)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await
+            .expect("change the row");
+        tx.commit().await.expect("commit");
+    });
+    response
+}
+
+/// A draft claim with one item, for the worker: (claim pid, item pid).
+async fn a_draft_claim(
+    request: &axa_test::TestServer,
+    org: &str,
+    number: &str,
+) -> (String, String) {
+    let worker = seed_worker!(request, org, number, None).await;
+    activate!(request, &worker).await;
+    let day = (workforce_planning_management::dates::today()
+        - workforce_planning_management::dates::days(2))
+    .to_string();
+    let claim: serde_json::Value = request
+        .post(&format!("/api/workers/{worker}/expense-claims"))
+        .json(&json!({ "title": "Held lock", "currency": "GBP" }))
+        .await
+        .json();
+    let pid = claim["pid"].as_str().expect("a pid").to_string();
+    let item: serde_json::Value = request
+        .post(&format!("/api/expense-claims/{pid}/items"))
+        .json(&json!({ "incurred_on": day, "category": "travel", "amount_minor": 1_000 }))
+        .await
+        .json();
+    (pid, item["pid"].as_str().expect("an item pid").to_string())
+}
+
+const CLAIM_LOCK: &str = "SELECT 1 FROM expense_claims WHERE pid = $1 FOR UPDATE";
+const CLAIM_SUBMITTED: &str = "UPDATE expense_claims SET status = 'submitted' WHERE pid = $1";
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// An item added to a claim that is submitted while the add waits for the claim's lock is refused (`add_item` re-reads the
+// status under the lock).
+async fn an_item_added_as_the_claim_is_submitted_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let (claim, _item) = a_draft_claim(&request, &an_org(), "CW-10").await;
+        let day = (workforce_planning_management::dates::today()
+            - workforce_planning_management::dates::days(2))
+        .to_string();
+        let response = while_locked(
+            &ctx,
+            &claim,
+            CLAIM_LOCK,
+            CLAIM_SUBMITTED,
+            request
+                .post(&format!("/api/expense-claims/{claim}/items"))
+                .json(&json!({ "incurred_on": day, "category": "travel", "amount_minor": 500 })),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+        let items: serde_json::Value = request
+            .get(&format!("/api/expense-claims/{claim}"))
+            .await
+            .json();
+        assert_eq!(
+            items["items"].as_array().map_or(1, Vec::len),
+            1,
+            "no item was added to the submitted claim"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// An item removed from a claim that is submitted while the removal waits for the lock is refused, and stays.
+async fn an_item_removed_as_the_claim_is_submitted_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let (claim, item) = a_draft_claim(&request, &an_org(), "CW-11").await;
+        let response = while_locked(
+            &ctx,
+            &claim,
+            CLAIM_LOCK,
+            CLAIM_SUBMITTED,
+            request.delete(&format!("/api/expense-items/{item}")),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM expense_items WHERE pid = $1")
+            .bind(item.parse::<uuid::Uuid>().expect("a pid"))
+            .fetch_one(workforce_planning_management::db::pool(&ctx))
+            .await
+            .expect("count");
+        assert_eq!(count, 1, "the item of a submitted claim is still there");
+    })
+    .await;
+}
+
+/// A rota of three, with one swap request from the first to the second for the coming week; returns the swap's pid.
+async fn a_swap_request(request: &axa_test::TestServer, org: &str) -> String {
+    let tag = uuid::Uuid::new_v4().simple().to_string();
+    let mut pids = Vec::new();
+    for n in ["A", "B", "C"] {
+        let pid = seed_worker!(request, org, format!("CW12-{tag}-{n}"), None).await;
+        activate!(request, &pid).await;
+        pids.push(pid);
+    }
+    let today = workforce_planning_management::dates::today();
+    let day = |n: i64| (today + workforce_planning_management::dates::days(n)).to_string();
+    let rota: serde_json::Value = request
+        .post("/api/rotas")
+        .json(
+            &json!({ "organization_ref": org, "name": format!("Held {tag}"), "period_days": 7,
+                       "starts_on": today.to_string(), "members": [&pids[0], &pids[1], &pids[2]] }),
+        )
+        .await
+        .json();
+    let asked: serde_json::Value = request
+        .post(&format!("/api/rotas/{}/swap-requests", rota["pid"].as_str().expect("a pid")))
+        .json(&json!({ "requester_pid": &pids[0], "taker_pid": &pids[1], "starts_on": day(0), "ends_on": day(6) }))
+        .await
+        .json();
+    asked["pid"].as_str().expect("a swap pid").to_string()
+}
+
+const SWAP_LOCK: &str = "SELECT 1 FROM rota_swap_requests WHERE pid = $1 FOR UPDATE";
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A swap accepted as it is cancelled makes no overrides (accept's lock), and one cancelled as it is accepted is refused
+// (`decide`'s lock): whichever commits first decides, once.
+async fn a_swap_accepted_as_it_is_cancelled_and_cancelled_as_it_is_accepted_is_decided_once() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let swap = a_swap_request(&request, &org).await;
+        let accept = while_locked(
+            &ctx, &swap, SWAP_LOCK, "UPDATE rota_swap_requests SET status = 'cancelled' WHERE pid = $1",
+            request.post(&format!("/api/rota-swap-requests/{swap}/accept")),
+        )
+        .await;
+        assert_eq!(accept.status_code(), 422, "{}", accept.text());
+        let overrides: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM rota_overrides o JOIN rota_swap_requests s ON s.rota_pid = o.rota_pid WHERE s.pid = $1",
+        )
+        .bind(swap.parse::<uuid::Uuid>().expect("a pid"))
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .expect("count");
+        assert_eq!(overrides, 0, "a cancelled swap made no overrides");
+
+        let swap = a_swap_request(&request, &org).await;
+        let cancel = while_locked(
+            &ctx, &swap, SWAP_LOCK, "UPDATE rota_swap_requests SET status = 'accepted' WHERE pid = $1",
+            request.post(&format!("/api/rota-swap-requests/{swap}/cancel")),
+        )
+        .await;
+        assert_eq!(cancel.status_code(), 422, "{}", cancel.text());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A run approved while another move makes it approved is refused, not approved twice (`run_transition`'s lock).
+async fn a_payroll_run_approved_as_it_is_approved_elsewhere_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "CW-13", Some(3_600_000)).await;
+        activate!(&request, &worker).await;
+        let run: serde_json::Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-02-01", "period_end": "2026-02-28" }))
+            .await
+            .json();
+        let pid = run["pid"].as_str().expect("a pid").to_string();
+        request.post(&format!("/api/payroll-runs/{pid}/calculate")).await.assert_status_ok();
+        let response = while_locked(
+            &ctx, &pid, "SELECT 1 FROM payroll_runs WHERE pid = $1 FOR UPDATE",
+            "UPDATE payroll_runs SET status = 'approved' WHERE pid = $1",
+            request.post(&format!("/api/payroll-runs/{pid}/approve")),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+    })
+    .await;
+}
