@@ -53,4 +53,6 @@ kwenye jukwaa lako, ukaguzi wa kitaalamu wa tafsiri, na idhini yako ya tathmini 
 Majedwali yanaelekeza kwenye nyaraka. Kama kila hati ni ya kweli kwa usambazaji wako ni jambo kwako na kwa mtathmini wako.
 Majaribio ya mwandishi si ukaguzi huru, na hakuna kilichomo hapa ni ushauri wa kisheria wala cheti cha uthibitisho.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

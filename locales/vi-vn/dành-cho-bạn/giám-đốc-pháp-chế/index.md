@@ -3,6 +3,8 @@
 **Góc nhìn:** phần mềm này tạo ra hoặc giúp thực hiện những nghĩa vụ pháp lý nào, và chúng ta
 phải quyết định điều gì trước khi nhập dữ liệu thật?
 
+<Footer>
+
 > Không có gì ở đây là tư vấn pháp lý. Đặc tả nêu một quan điểm, không phải kết luận về bất kỳ khu vực pháp lý nào.
 
 ## Bạn nhận được gì

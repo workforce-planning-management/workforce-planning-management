@@ -76,4 +76,6 @@ dữ liệu của bạn được phê duyệt, và một buổi diễn tập kh�
 Nó không nêu tên nhà cung cấp, không định giá và không hứa một tiêu chuẩn nào. Chương trình hay chứng nhận nào mà ngành của bạn mong đợi ở một
 người kiểm thử là việc bạn quyết định.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

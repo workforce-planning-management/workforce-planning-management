@@ -1,6 +1,6 @@
 # Pour la direction des opérations (COO)
 
-**La question que vous vous posez probablement :** avons-nous les bonnes personnes, au bon endroit, au bon moment, et qu’est-ce qui casse si quelqu’un est absent ?
+**Perspective :** avons-nous les bonnes personnes, au bon endroit, au bon moment, et qu’est-ce qui casse si quelqu’un est absent ?
 
 ## Ce que vous obtenez
 
@@ -27,10 +27,6 @@ La capacité est planifiée par vivier de compétences, pas par personne. Chaque
 - La planification des équipes et les calculs d’impôt sur la paie ne remplacent pas vos systèmes de planning ou de paie.
 - Plusieurs vues chargent en mémoire les données d’une organisation ; aucun chiffre de charge n’a été mesuré ([readiness-assessment.md](../../../../spec/readiness-assessment.md), écart 8).
 
-Voir aussi la [direction des ressources humaines](../direction-des-ressources-humaines/index.md) et la [direction générale](../direction-générale/index.md).
+<Footer>
 
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

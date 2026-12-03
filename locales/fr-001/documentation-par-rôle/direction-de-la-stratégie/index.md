@@ -1,6 +1,6 @@
 # Pour la direction de la stratégie
 
-**La question que vous vous posez probablement :** nos effectifs sont-ils façonnés pour servir la stratégie, de quoi aurons-nous besoin, et que faire de l’écart ?
+**Perspective :** nos effectifs sont-ils façonnés pour servir la stratégie, de quoi aurons-nous besoin, et que faire de l’écart ?
 
 ## Ce que vous obtenez
 
@@ -29,10 +29,6 @@
 - La planification par chaîne critique et chemin critique relève de project-portfolio-management, pas d’ici.
 - Il n’existe pas encore d’interface pour le financement ni pour les plans de conversion.
 
-Voir aussi les pages de la [direction générale](../direction-générale/index.md) et de la [direction des opérations](../direction-des-opérations/index.md).
+<Footer>
 
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

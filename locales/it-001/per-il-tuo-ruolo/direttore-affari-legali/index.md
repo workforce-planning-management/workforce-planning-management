@@ -3,6 +3,8 @@
 **Prospettiva:** quali obblighi legali crea o aiuta a gestire questo software e che cosa dobbiamo
 decidere prima che vi entrino dati reali?
 
+<Footer>
+
 > Nulla di quanto segue è consulenza legale. La specifica enuncia un orientamento, non una conclusione su alcuna giurisdizione.
 
 ## Che cosa ottieni

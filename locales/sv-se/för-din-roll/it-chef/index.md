@@ -27,4 +27,6 @@ och hur driftar och återställer vi det?
 - Ingen belastningsmätning finns, och vissa vyer läser in en hel organisation i minnet.
 - Containerbygget och compose-filen är skrivna men bör prövas i er miljö först.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

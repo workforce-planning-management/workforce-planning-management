@@ -30,4 +30,6 @@ bör vi göra åt glappet?
 - Schemaläggning med kritisk kedja och kritisk väg hör till project-portfolio-management, inte hit.
 - Något användargränssnitt för finansiering eller omvandlingsplaner finns ännu inte.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

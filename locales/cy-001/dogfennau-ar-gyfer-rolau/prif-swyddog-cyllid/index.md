@@ -17,4 +17,6 @@
 
 Darllenwch [AGENTS.md](../../../../AGENTS.md) yn gyntaf: pum rheol, yna map yn ôl tasg.
 
+<Footer>
+
 > Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

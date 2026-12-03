@@ -47,4 +47,6 @@ Dit zijn poorten, geen code, en de repository markeert ze niet als gereed: een o
 
 De tabellen wijzen naar documenten. Of elk document klopt voor uw inzet, is een kwestie voor u en uw beoordelaar. De tests van de auteur zijn geen onafhankelijke beoordeling, en niets hier is juridisch advies of een certificering.
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

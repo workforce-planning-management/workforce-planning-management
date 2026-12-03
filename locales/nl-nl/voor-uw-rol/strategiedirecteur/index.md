@@ -29,4 +29,6 @@
 - Planning met kritieke keten en kritiek pad hoort bij project-portfolio-management, niet hier.
 - Er is nog geen gebruikersinterface voor financiering of omzettingsplannen.
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

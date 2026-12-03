@@ -27,4 +27,6 @@ og hvordan driver og genopretter vi det?
 - Der findes ingen belastningsmåling, og nogle visninger læser en hel organisation ind i hukommelsen.
 - Image-build og compose-filen er skrevet, men bør prøves først i dit eget miljø.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

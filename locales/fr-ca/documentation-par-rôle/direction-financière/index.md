@@ -17,4 +17,6 @@
 
 Lisez d’abord [AGENTS.md](../../../../AGENTS.md) : cinq règles, puis une carte par tâche.
 
+<Footer>
+
 > Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

@@ -53,4 +53,6 @@ sulla tua piattaforma, una revisione professionale delle traduzioni e la tua app
 Le tabelle rimandano a documenti. Se ciascun documento corrisponda al vero per la tua installazione è affare tuo e del tuo valutatore.
 I test dell'autore non sono una revisione indipendente e nulla qui è consulenza legale o certificazione.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

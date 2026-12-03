@@ -37,4 +37,6 @@ phải lưu về con người nhiều hơn mức cần thiết không?
 - Thỏa ước tập thể và các tổ chức được công nhận chỉ là nghiên cứu và đề xuất ([worker-unions.md](../../../../spec/worker-unions.md)).
 - Thuế lương chỉ là phần giữ chỗ.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

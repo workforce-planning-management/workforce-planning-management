@@ -1,6 +1,6 @@
 # Gouvernance, risques, conformité
 
-**Les questions que vous vous posez probablement :** qui est responsable de quoi, que pourrait-il arriver de fâcheux et qu’est-ce qui l’empêche, et quelles preuves puis-je montrer à un évaluateur ? Cette page rassemble en un seul lieu la matière sur la gouvernance, les risques et la conformité. Les pages de la [direction des risques](../direction-des-risques/index.md) et de la [direction juridique](../direction-juridique/index.md) couvrent le même terrain par rôle.
+**Perspective :** qui est responsable de quoi, que pourrait-il arriver de fâcheux et qu’est-ce qui l’empêche, et quelles preuves puis-je montrer à un évaluateur ? Cette page rassemble en un seul lieu la matière sur la gouvernance, les risques et la conformité. Les pages de la [direction des risques](../direction-des-risques/index.md) et de la [direction juridique](../direction-juridique/index.md) couvrent le même terrain par rôle.
 
 ## Gouvernance : qui décide, et comment c’est consigné
 
@@ -47,8 +47,6 @@ Ce sont des verrous, pas du code, et le dépôt ne les marque pas comme faits : 
 
 Les tableaux renvoient à des documents. Que chaque document soit vrai pour votre déploiement, c’est à vous et à votre évaluateur d’en juger. Les tests de l’auteur ne sont pas une revue indépendante, et rien ici ne constitue un avis juridique ni une certification.
 
-## Degré d’actualité
+<Footer>
 
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

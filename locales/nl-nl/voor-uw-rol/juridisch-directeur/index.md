@@ -2,6 +2,8 @@
 
 **Perspectief:** welke wettelijke plichten schept deze software of helpt zij vervullen, en wat moeten we beslissen voordat er echte gegevens in gaan?
 
+<Footer>
+
 > Niets hier is juridisch advies. De specificatie geeft een standpunt weer, geen conclusie over enige jurisdictie.
 
 ## Wat u krijgt

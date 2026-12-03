@@ -1,6 +1,6 @@
 # Para a direção de informação (CIO)
 
-**A pergunta que provavelmente faz:** como se integra no nosso parque, quem pode iniciar sessão, onde vivem os dados e como o executamos e recuperamos?
+**Perspectiva:** como se integra no nosso parque, quem pode iniciar sessão, onde vivem os dados e como o executamos e recuperamos?
 
 ## O que obtém
 
@@ -26,10 +26,6 @@
 - Não existe medição de carga, e algumas vistas leem uma organização para memória.
 - A construção da imagem e o ficheiro compose foram escritos, mas devem ser experimentados primeiro no seu ambiente.
 
-Veja [readiness-assessment.md](../../../../spec/readiness-assessment.md) para a lista completa de lacunas e o veredicto, e a página da [direção de tecnologia](../direção-de-tecnologia/index.md) para a visão de engenharia.
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

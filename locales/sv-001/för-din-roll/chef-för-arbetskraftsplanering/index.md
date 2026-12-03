@@ -18,4 +18,6 @@
 
 Läs först [AGENTS.md](../../../../AGENTS.md): fem regler, sedan en karta efter uppgift.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

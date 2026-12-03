@@ -3,6 +3,8 @@
 **Perspektiv:** vilka rättsliga skyldigheter skapar eller underlättar den här programvaran, och vad måste
 vi besluta innan verkliga data läggs in?
 
+<Footer>
+
 > Inget här är juridisk rådgivning. Specifikationen anger en hållning, inte en slutsats om någon särskild jurisdiktion.
 
 ## Vad du får

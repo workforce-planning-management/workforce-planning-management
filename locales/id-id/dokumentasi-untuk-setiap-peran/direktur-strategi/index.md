@@ -1,6 +1,6 @@
 # Untuk Direktur Strategi
 
-**Pertanyaan yang mungkin Anda ajukan:** apakah tenaga kerja kami dibentuk untuk melayani strategi, apa yang akan kami butuhkan, dan apa yang sebaiknya kami lakukan tentang kesenjangannya?
+**Perspektif:** apakah tenaga kerja kami dibentuk untuk melayani strategi, apa yang akan kami butuhkan, dan apa yang sebaiknya kami lakukan tentang kesenjangannya?
 
 ## Apa yang Anda dapatkan
 
@@ -29,10 +29,6 @@
 - Penjadwalan rantai kritis dan jalur kritis milik project-portfolio-management, bukan di sini.
 - Belum ada antarmuka pengguna untuk pendanaan atau rencana konversi.
 
-Lihat juga halaman [Direktur Utama](../direktur-utama/index.md) dan [Direktur Operasional](../direktur-operasional/index.md).
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

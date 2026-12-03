@@ -1,6 +1,6 @@
 # Pruebas de seguridad independientes
 
-**La pregunta que probablemente se hace:** ¿cómo conseguimos que personas que no escribieron este software lo ataquen, hacia qué las dirigimos y qué hacemos con lo que encuentren?
+**Perspectiva:** ¿cómo conseguimos que personas que no escribieron este software lo ataquen, hacia qué las dirigimos y qué hacemos con lo que encuentren?
 
 No se ha hecho ninguna prueba independiente. El [modelo de amenazas](../../../../spec/governance/threat-model.md) lo escribió el mismo asistente que escribió el software y nadie más lo revisó; cada control que nombra lo ejercitó ese mismo autor. La [evaluación de preparación](../../../../spec/readiness-assessment.md) enumera una prueba de penetración independiente como una puerta que solo las personas pueden cerrar (WPM-T201, **sin hacer**). Esta página es un informe de contexto para quien encargue una. No es un plan de pruebas de un probador y no lo sustituye.
 
@@ -61,8 +61,6 @@ Una prueba sin hallazgos muestra que estos probadores, en esta ventana, con este
 
 No nombra a un proveedor, no fija un precio ni promete un estándar. Qué esquema o acreditación espera su sector de un probador es decisión suya.
 
-## Qué tan actual es esto
+<Footer>
 
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

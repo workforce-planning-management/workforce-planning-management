@@ -1,6 +1,6 @@
 # 致首席安全官
 
-**您可能在问：** 它受到怎样的保护？如果它遭到攻击或滥用，我们如何得知？还有什么是没有人测试过的？
+**视角：** 它受到怎样的保护？如果它遭到攻击或滥用，我们如何得知？还有什么是没有人测试过的？
 
 ## 您能得到什么
 
@@ -14,7 +14,7 @@
 | 滥用 | 按调用方的速率限制，对删除、导入、导出和令牌路由更严格 | 同一文件中的 WPM-R74 |
 | 不安全的配置 | 对连接另一主机的明文数据库或明文 Redis，以及缺失的 CORS 来源，启动时予以拒绝 | [operations/deployment.md](../../../../spec/operations/deployment.md) |
 | 静态数据 | 加密备份；共享缓存只保存非个人信息的查询，且失败不影响运行 | [operations/backup-and-restore.md](../../../../spec/operations/backup-and-restore.md) |
-| 供应链 | 用 `cargo deny` 检查许可证和禁用项、内置共享 crate、发布时附软件物料清单 | [production-readiness.md](../../../../spec/production-readiness.md) |
+| 供应链 | 用 `cargo deny` 检查许可证和禁用项、固定版本的共享 crate、发布时附软件物料清单 | [production-readiness.md](../../../../spec/production-readiness.md) |
 | 事件 | 一份首要处置动作的运行手册；联系人和通报义务由您补充 | [operations/runbook.md](../../../../spec/operations/runbook.md) |
 | 自评 | 控制措施检查清单：已满足、部分满足、未满足、由部署方回答 | [governance/assessment-checklist.md](../../../../spec/governance/assessment-checklist.md) |
 
@@ -33,10 +33,6 @@
 
 委托独立渗透测试、针对您的环境审阅威胁模型、在您的平台上进行恢复演练，并在托管平台上设置分支保护。请参阅[就绪度评估](../../../../spec/readiness-assessment.md)，其结论是对高保障要求的部署**尚未就绪**。
 
-另请参阅[首席风险官](../首席风险官/index.md)和[首席信息官](../首席信息官/index.md)的页面。
+<Footer>
 
-## 本页的时效
-
-撰写于 2026-10-11，依据的是规范文档，而非为本页运行软件所得。会变化的数字（测试数、迁移数、已完成任务数）不在此复制，请阅读由脚本生成的 [implementation-status.md](../../../../spec/implementation-status.md)。WPM 是使用合成数据的演示软件：本页只说明它做什么、不做什么，并不声称它适合您的组织。本页内容不构成法律意见。
-
-> 本译文由 AI 撰写，尚未经母语人士审校。若与英文版有出入，以英文版（`locales/en-gb-oxendict/for/`）为准。
+> 本译文由 AI 撰写，尚未经母语人士审校。若与英文版有出入，以英文版（`locales/en-001/for/`）为准。

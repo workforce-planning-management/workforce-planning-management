@@ -17,4 +17,6 @@
 
 Hãy đọc [AGENTS.md](../../../../AGENTS.md) trước: năm quy tắc, rồi một bản đồ theo từng nhiệm vụ.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

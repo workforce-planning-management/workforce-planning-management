@@ -3,6 +3,8 @@
 **Mtazamo:** programu hii inaleta au kusaidia wajibu gani wa kisheria, na tunapaswa kuamua nini
 kabla data halisi haijaingizwa?
 
+<Footer>
+
 > Hakuna kilichomo hapa ni ushauri wa kisheria. Maelezo ya kiufundi yanaeleza msimamo, si hitimisho kuhusu mamlaka yoyote ya kisheria.
 
 ## Unachopata

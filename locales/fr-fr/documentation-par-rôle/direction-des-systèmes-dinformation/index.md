@@ -1,6 +1,6 @@
 # Pour la direction des systèmes d’information (CIO)
 
-**La question que vous vous posez probablement :** comment cela s’insère-t-il dans notre parc, qui peut se connecter, où vivent les données, et comment l’exploiter et le rétablir ?
+**Perspective :** comment cela s’insère-t-il dans notre parc, qui peut se connecter, où vivent les données, et comment l’exploiter et le rétablir ?
 
 ## Ce que vous obtenez
 
@@ -26,10 +26,6 @@
 - Aucune mesure de charge n’existe, et certaines vues lisent une organisation en mémoire.
 - La construction de l’image et le fichier compose ont été écrits, mais doivent d’abord être essayés dans votre environnement.
 
-Voir [readiness-assessment.md](../../../../spec/readiness-assessment.md) pour la liste complète des écarts et le verdict, et la page de la [direction technique](../direction-technique/index.md) pour la vue ingénierie.
+<Footer>
 
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

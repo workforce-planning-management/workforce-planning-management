@@ -35,4 +35,6 @@ chúng ta có thể thực hiện những gì đã hứa với đội ngũ hiệ
   tác động bảo vệ dữ liệu do cán bộ của bạn phê duyệt, và một buổi diễn tập khôi phục trên nền tảng của bạn.
 - Bạn phê duyệt những đánh giá tác động về bình đẳng nào trước khi dùng bất kỳ hệ thống chấm điểm nào ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

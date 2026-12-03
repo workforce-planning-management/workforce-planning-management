@@ -53,4 +53,6 @@ på din platform, en professionel gennemgang af oversættelserne og din godkende
 Tabellerne peger på dokumenter. Om hvert dokument passer på din driftssætning, er op til dig og din vurderingsperson.
 Forfatterens tests er ikke en uafhængig gennemgang, og intet her er juridisk rådgivning eller en certificering.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

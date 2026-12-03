@@ -35,4 +35,6 @@ Ett oberoende penetrationstest, en oberoende tillgänglighetsgranskning, att den
 en återställningsövning på din plattform och godkännande av bedömningar av konsekvenser för jämlikhet. Arkivet anger dessa
 som grindar och markerar dem inte som klara.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

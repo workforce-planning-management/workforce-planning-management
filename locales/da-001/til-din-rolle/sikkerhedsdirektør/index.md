@@ -36,4 +36,6 @@ Bestille den uafhængige penetrationstest, gennemgå trusselsmodellen for dit mi
 din platform og sætte grenbeskyttelse op på hostingplatformen. Se
 [parathedsvurderingen](../../../../spec/readiness-assessment.md), hvis konklusion er **ikke klar** til en driftssætning med høje krav til sikkerhed.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

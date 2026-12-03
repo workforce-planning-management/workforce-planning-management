@@ -76,4 +76,6 @@ dei dati approvata e una prova di ripristino sulla tua piattaforma.
 Non nomina un fornitore, non fissa un prezzo e non promette uno standard. Quale schema o accreditamento il tuo settore si aspetti da un
 tester spetta a te deciderlo.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

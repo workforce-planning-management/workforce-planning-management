@@ -27,4 +27,6 @@ e come lo gestiamo e lo ripristiniamo?
 - Non esiste alcuna misurazione del carico e alcune viste leggono un'intera organizzazione in memoria.
 - La build dell'immagine e il file compose sono stati scritti ma vanno provati prima nel tuo ambiente.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

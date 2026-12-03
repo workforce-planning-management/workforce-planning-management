@@ -1,6 +1,6 @@
 # Für die Strategieleitung
 
-**Die Frage, die Sie wahrscheinlich stellen:** Ist unsere Belegschaft so aufgestellt, dass sie der Strategie dient, was werden wir brauchen, und was sollten wir gegen die Lücke tun?
+**Perspektive:** Ist unsere Belegschaft so aufgestellt, dass sie der Strategie dient, was werden wir brauchen, und was sollten wir gegen die Lücke tun?
 
 ## Was Sie bekommen
 
@@ -29,10 +29,6 @@
 - Planung nach kritischer Kette und kritischem Pfad gehört zu project-portfolio-management, nicht hierher.
 - Für Finanzierung und Umwandlungspläne gibt es noch keine Benutzeroberfläche.
 
-Siehe auch die Seiten der [Geschäftsführung](../geschäftsführung/index.md) und der [Betriebsleitung](../betriebsleitung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

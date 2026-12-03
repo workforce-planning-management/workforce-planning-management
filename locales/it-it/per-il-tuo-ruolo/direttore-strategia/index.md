@@ -30,4 +30,6 @@ dobbiamo fare riguardo al divario?
 - La pianificazione con catena critica e percorso critico appartiene a project-portfolio-management, non a questo sistema.
 - Non esiste ancora un'interfaccia per i finanziamenti o i piani di conversione.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

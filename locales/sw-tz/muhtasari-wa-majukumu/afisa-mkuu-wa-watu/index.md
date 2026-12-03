@@ -37,4 +37,6 @@ kuhifadhi taarifa nyingi kuhusu watu kuliko inavyopaswa?
 - Makubaliano ya pamoja na vyombo vinavyotambuliwa ni utafiti na pendekezo pekee ([worker-unions.md](../../../../spec/worker-unions.md)).
 - Kodi ya mishahara ni sehemu ya mfano tu.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

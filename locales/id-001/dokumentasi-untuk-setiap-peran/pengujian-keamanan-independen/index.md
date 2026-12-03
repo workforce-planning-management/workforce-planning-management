@@ -1,6 +1,6 @@
 # Pengujian keamanan independen
 
-**Pertanyaan yang mungkin Anda ajukan:** bagaimana membuat orang yang tidak menulis perangkat lunak ini menyerangnya, ke mana mereka perlu diarahkan, dan apa yang kami lakukan dengan temuan mereka?
+**Perspektif:** bagaimana membuat orang yang tidak menulis perangkat lunak ini menyerangnya, ke mana mereka perlu diarahkan, dan apa yang kami lakukan dengan temuan mereka?
 
 Belum ada pengujian independen yang dilakukan. [Model ancaman](../../../../spec/governance/threat-model.md) ditulis oleh asisten yang sama yang menulis perangkat lunaknya dan tidak ditinjau oleh siapa pun; setiap kontrol yang disebutnya diuji oleh penulis yang sama. [Penilaian kesiapan](../../../../spec/readiness-assessment.md) mendaftar uji penetrasi independen sebagai gerbang yang hanya dapat ditutup oleh orang (WPM-T201, **belum dikerjakan**). Halaman ini adalah ringkasan bagi yang memesannya. Ini bukan rencana pengujian dari seorang penguji dan tidak menggantikannya.
 
@@ -61,8 +61,6 @@ Pengujian tanpa temuan hanya menunjukkan bahwa penguji ini, dalam jangka waktu i
 
 Halaman ini tidak menyebut pemasok, tidak menetapkan harga, dan tidak menjanjikan standar. Skema atau akreditasi apa yang diharapkan sektor Anda dari penguji adalah keputusan Anda.
 
-## Seberapa mutakhir ini
+<Footer>
 
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

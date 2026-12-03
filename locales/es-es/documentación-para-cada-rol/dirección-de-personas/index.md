@@ -1,6 +1,6 @@
 # Para la dirección de personas (CPO)
 
-**La pregunta que probablemente se hace:** ¿respalda esto todo el ciclo de vida del empleado, y puedo usarlo sin guardar sobre las personas más de lo que debo?
+**Perspectiva:** ¿respalda esto todo el ciclo de vida del empleado, y puedo usarlo sin guardar sobre las personas más de lo que debo?
 
 ## Qué obtiene
 
@@ -30,10 +30,6 @@
 - Los convenios colectivos y los órganos reconocidos son solo investigación y propuesta ([worker-unions.md](../../../../spec/worker-unions.md)).
 - El impuesto de nómina es un marcador de posición.
 
-Vea también la [dirección jurídica](../dirección-jurídica/index.md) y la [dirección general](../dirección-general/index.md).
+<Footer>
 
-## Qué tan actual es esto
-
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

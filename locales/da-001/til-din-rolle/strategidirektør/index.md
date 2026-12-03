@@ -30,4 +30,6 @@ bør vi gøre ved forskellen?
 - Planlægning efter kritisk kæde og kritisk sti hører til project-portfolio-management, ikke her.
 - Der findes endnu ingen brugerflade til finansiering eller planer for omlægning.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

@@ -27,4 +27,6 @@ na tunaiendeshaje na kuirejesha?
 - Hakuna kipimo cha mzigo kilichopo, na baadhi ya maonyesho husoma shirika zima kwenye kumbukumbu.
 - Ujenzi wa taswira ya kontena na faili ya compose viliandikwa lakini vijaribiwe kwanza katika mazingira yako.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

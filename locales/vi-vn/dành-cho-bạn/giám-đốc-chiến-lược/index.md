@@ -30,4 +30,6 @@ nên làm gì với khoảng trống?
 - Lập lịch theo chuỗi găng và đường găng thuộc về project-portfolio-management, không phải ở đây.
 - Chưa có giao diện người dùng cho nguồn kinh phí hay kế hoạch chuyển đổi.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

@@ -27,4 +27,6 @@ Capaciteit wordt per vaardigheidspool gepland, niet per persoon. Een poolmaand l
 - Dienstroosters en berekeningen van loonbelasting vervangen uw rooster- of loonsystemen niet.
 - Verschillende overzichten laden de dossiers van een organisatie in het geheugen; er is geen belastingcijfer gemeten ([readiness-assessment.md](../../../../spec/readiness-assessment.md), hiaat 8).
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

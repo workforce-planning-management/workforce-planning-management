@@ -1,6 +1,6 @@
 # Teste de segurança independente
 
-**A pergunta que provavelmente faz:** como levamos pessoas que não escreveram este software a atacá-lo, para onde as orientamos e o que fazemos com o que encontrarem?
+**Perspectiva:** como levamos pessoas que não escreveram este software a atacá-lo, para onde as orientamos e o que fazemos com o que encontrarem?
 
 Não foi feito nenhum teste independente. O [modelo de ameaças](../../../../spec/governance/threat-model.md) foi escrito pelo mesmo assistente que escreveu o software e ninguém mais o reviu; cada controlo que nomeia foi exercitado por esse mesmo autor. A [avaliação de prontidão](../../../../spec/readiness-assessment.md) lista um teste de intrusão independente como uma porta que só as pessoas podem fechar (WPM-T201, **por fazer**). Esta página é um documento de enquadramento para quem encomenda um. Não é um plano de testes de um testador e não o substitui.
 
@@ -61,8 +61,6 @@ Um teste sem constatações mostra que estes testadores, nesta janela, com este 
 
 Não nomeia um fornecedor, não fixa um preço nem promete uma norma. Que esquema ou acreditação o seu setor espera de um testador é decisão sua.
 
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

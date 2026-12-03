@@ -73,5 +73,6 @@
     "title": "Página não encontrada",
     "body": "O site não tem este endereço.",
     "home": "Voltar ao início"
-  }
+  },
+  "roleFooter": "Escrita a partir da especificação, e não de uma execução do software para esta página. Os números que mudam não são copiados aqui; o ficheiro de estado gerado pelo repositório contém-nos. O WPM é um software de demonstração com dados sintéticos, e esta página não afirma que seja adequado à sua organização. Nada aqui constitui aconselhamento jurídico."
 }

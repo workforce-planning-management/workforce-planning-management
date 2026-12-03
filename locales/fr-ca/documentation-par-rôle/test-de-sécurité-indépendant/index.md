@@ -1,6 +1,6 @@
 # Test de sécurité indépendant
 
-**La question que vous vous posez probablement :** comment faire attaquer ce logiciel par des personnes qui ne l’ont pas écrit, vers quoi les orienter, et que faire de ce qu’elles trouvent ?
+**Perspective :** comment faire attaquer ce logiciel par des personnes qui ne l’ont pas écrit, vers quoi les orienter, et que faire de ce qu’elles trouvent ?
 
 Aucun test indépendant n’a été fait. Le [modèle de menaces](../../../../spec/governance/threat-model.md) a été écrit par le même assistant que celui qui a écrit le logiciel et personne d’autre ne l’a relu ; chaque mesure qu’il nomme a été mise à l’épreuve par ce même auteur. L’[évaluation de préparation](../../../../spec/readiness-assessment.md) range un test d’intrusion indépendant parmi les verrous que seules des personnes peuvent lever (WPM-T201, **non fait**). Cette page est une note de cadrage pour qui en commande un. Ce n’est pas un plan de test établi par un testeur et elle n’en tient pas lieu.
 
@@ -61,8 +61,6 @@ Un test sans constat montre seulement que ces testeurs, dans cette fenêtre, ave
 
 Elle ne nomme aucun fournisseur, ne fixe aucun prix et ne promet aucune norme. Quel schéma ou quelle accréditation votre secteur attend d’un testeur, c’est à vous d’en décider.
 
-## Degré d’actualité
+<Footer>
 
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

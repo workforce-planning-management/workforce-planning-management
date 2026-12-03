@@ -17,4 +17,6 @@
 
 Lea primero [AGENTS.md](../../../../AGENTS.md): cinco reglas y después un mapa por tarea.
 
+<Footer>
+
 > Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

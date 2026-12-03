@@ -31,4 +31,6 @@ Schemaläggning med kritisk kedja och kritisk väg finns inte här: den hör til
 - Flera vyer läser in en organisations register i minnet; ingen belastningssiffra har uppmätts
   ([readiness-assessment.md](../../../../spec/readiness-assessment.md), lucka 8).
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

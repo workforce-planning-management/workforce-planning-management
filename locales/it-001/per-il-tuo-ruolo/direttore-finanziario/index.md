@@ -17,4 +17,6 @@
 
 Leggi prima [AGENTS.md](../../../../AGENTS.md): cinque regole, poi una mappa per attività.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

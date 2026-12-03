@@ -36,4 +36,6 @@ Beställa det oberoende penetrationstestet, granska hotmodellen för din miljö,
 din plattform och ställa in grenskydd på värdplattformen. Se
 [beredskapsbedömningen](../../../../spec/readiness-assessment.md), vars utlåtande är **inte redo** för en driftsättning med höga krav på säkerhet.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

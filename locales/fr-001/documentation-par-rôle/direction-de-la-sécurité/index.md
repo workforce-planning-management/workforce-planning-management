@@ -1,6 +1,6 @@
 # Pour la direction de la sécurité
 
-**La question que vous vous posez probablement :** comment est-ce protégé, comment saurions-nous qu’il est attaqué ou détourné, et qu’est-ce que personne n’a testé ?
+**Perspective :** comment est-ce protégé, comment saurions-nous qu’il est attaqué ou détourné, et qu’est-ce que personne n’a testé ?
 
 ## Ce que vous obtenez
 
@@ -14,7 +14,7 @@
 | Abus | Limites de débit par appelant, plus strictes pour l’effacement, l’import, l’export et les routes de jeton | WPM-R74, même fichier |
 | Configuration non sûre | Le démarrage refuse une connexion de base de données ou de Redis en clair vers un autre hôte, et une origine CORS absente | [operations/deployment.md](../../../../spec/operations/deployment.md) |
 | Données au repos | Sauvegardes chiffrées ; le cache partagé ne contient que des recherches non personnelles et échoue en ouvert | [operations/backup-and-restore.md](../../../../spec/operations/backup-and-restore.md) |
-| Chaîne d’approvisionnement | Contrôles des licences et interdictions avec `cargo deny`, crates partagés embarqués, une nomenclature logicielle à chaque publication | [production-readiness.md](../../../../spec/production-readiness.md) |
+| Chaîne d’approvisionnement | Contrôles des licences et interdictions avec `cargo deny`, crates partagés à version figée, une nomenclature logicielle à chaque publication | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Incidents | Un manuel d’exploitation des premières actions ; vous ajoutez les contacts et les obligations de notification | [operations/runbook.md](../../../../spec/operations/runbook.md) |
 | Auto-évaluation | Une liste de contrôle des mesures : satisfaite, partiellement satisfaite, non satisfaite, à fournir par le déployeur | [governance/assessment-checklist.md](../../../../spec/governance/assessment-checklist.md) |
 
@@ -33,10 +33,6 @@
 
 Commander le test d’intrusion indépendant, examiner le modèle de menaces pour votre environnement, exécuter un exercice de restauration sur votre plateforme et définir la protection des branches sur la plateforme d’hébergement. Voir l’[évaluation de préparation](../../../../spec/readiness-assessment.md), dont le verdict est **pas prêt** pour un déploiement à haut niveau de garantie.
 
-Voir aussi les pages de la [direction des risques](../direction-des-risques/index.md) et de la [direction des systèmes d’information](../direction-des-systèmes-dinformation/index.md).
+<Footer>
 
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

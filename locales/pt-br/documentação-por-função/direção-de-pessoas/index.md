@@ -1,6 +1,6 @@
 # Para a direção de pessoas (CPO)
 
-**A pergunta que provavelmente faz:** isto apoia todo o ciclo de vida do colaborador, e posso usá-lo sem guardar sobre as pessoas mais do que devo?
+**Perspectiva:** isto apoia todo o ciclo de vida do colaborador, e posso usá-lo sem guardar sobre as pessoas mais do que devo?
 
 ## O que obtém
 
@@ -30,10 +30,6 @@
 - Os acordos coletivos e os órgãos reconhecidos são apenas investigação e proposta ([worker-unions.md](../../../../spec/worker-unions.md)).
 - O imposto sobre salários é um marcador provisório.
 
-Veja também a [direção jurídica](../direção-jurídica/index.md) e a [direção executiva](../direção-executiva/index.md).
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

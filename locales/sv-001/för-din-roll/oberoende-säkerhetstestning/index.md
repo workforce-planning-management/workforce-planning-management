@@ -76,4 +76,6 @@ avseende dataskydd och en återställningsövning på din plattform.
 Den nämner ingen leverantör, sätter inget pris och utlovar ingen standard. Vilket system eller vilken ackreditering din bransch förväntar sig av en
 testare är en fråga för dig.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

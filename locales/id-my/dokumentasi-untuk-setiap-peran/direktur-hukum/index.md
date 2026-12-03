@@ -1,6 +1,8 @@
 # Untuk Direktur Hukum (CLO)
 
-**Pertanyaan yang mungkin Anda ajukan:** kewajiban hukum apa yang ditimbulkan atau dibantu oleh perangkat lunak ini, dan apa yang harus kami putuskan sebelum data nyata masuk?
+**Perspektif:** kewajiban hukum apa yang ditimbulkan atau dibantu oleh perangkat lunak ini, dan apa yang harus kami putuskan sebelum data nyata masuk?
+
+<Footer>
 
 > Tidak ada di sini yang merupakan nasihat hukum. Spesifikasi menyatakan sikap, bukan kesimpulan tentang yurisdiksi mana pun.
 
@@ -29,10 +31,4 @@ Beberapa pengaturan adalah nilai bawaan, bukan nasihat hukum: masa pemberitahuan
 
 Dasar hukum untuk setiap tujuan pemrosesan, asesmen dampak pelindungan data dan penandatanganannya, perjanjian dengan pemroses, jadwal retensi yang Anda adopsi, dan apakah akan menyalakan fitur kategori khusus mana pun.
 
-Lihat juga [Direktur SDM](../direktur-sdm/index.md) dan [Direktur Risiko](../direktur-risiko/index.md).
-
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

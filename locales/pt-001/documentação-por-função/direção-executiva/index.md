@@ -1,6 +1,6 @@
 # Para a direção executiva (CEO)
 
-**A pergunta que provavelmente faz:** qual é o estado do nosso quadro de pessoal, o que precisa da minha atenção e conseguimos cumprir o que prometemos com as pessoas que temos?
+**Perspectiva:** qual é o estado do nosso quadro de pessoal, o que precisa da minha atenção e conseguimos cumprir o que prometemos com as pessoas que temos?
 
 ## O que obtém
 
@@ -31,10 +31,6 @@
 - Se o leva além de uma demonstração. A [avaliação de prontidão](../../../../spec/readiness-assessment.md) diz **não está pronto** e lista as portas que só pessoas podem fechar: um teste de intrusão independente, uma auditoria de acessibilidade, a avaliação de impacto sobre a proteção de dados assinada pelo seu responsável e um exercício de restauro na sua plataforma.
 - Que avaliações de impacto sobre a igualdade aprova antes de usar qualquer pontuação ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
-Veja também as páginas da [direção de operações](../direção-de-operações/index.md), da [direção de pessoas](../direção-de-pessoas/index.md) e da [direção de riscos](../direção-de-riscos/index.md).
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

@@ -1,6 +1,8 @@
 # Para a direção jurídica (CLO)
 
-**A pergunta que provavelmente faz:** que deveres jurídicos cria este software ou ajuda a cumprir, e o que temos de decidir antes de entrarem dados reais?
+**Perspectiva:** que deveres jurídicos cria este software ou ajuda a cumprir, e o que temos de decidir antes de entrarem dados reais?
+
+<Footer>
 
 > Nada aqui é aconselhamento jurídico. A especificação expõe uma posição, não uma conclusão sobre qualquer jurisdição.
 
@@ -28,11 +30,5 @@ Várias definições são valores por defeito, não aconselhamento jurídico: o 
 ## Decisões que são suas
 
 A base legal de cada finalidade do tratamento, a avaliação de impacto sobre a proteção de dados e a sua assinatura, os acordos com subcontratantes, o calendário de conservação que adotar e se liga alguma função de categoria especial.
-
-Veja também a [direção de pessoas](../direção-de-pessoas/index.md) e a [direção de riscos](../direção-de-riscos/index.md).
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

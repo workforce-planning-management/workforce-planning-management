@@ -22,6 +22,7 @@ import {
 } from "#lib/site.js";
 import type { SearchDoc } from "#lib/search.js";
 import { formatDate, formatDateRange, isCivilDate } from "#lib/locale-format.js";
+import { ui } from "#lib/i18n.js";
 
 type Entry = { locale: string; path: string; peer: string | null };
 type Brief = Entry & { slug: string };
@@ -241,6 +242,9 @@ export function render(
 ): Rendered {
   let text = source(path);
   text = text.replace(/^---\n[\s\S]*?\n---\n/, "");
+  // `<Footer>` on a line of its own stands for the standard note at the foot of a role page, in the page's language (a catalogue string),
+  // so the marker never reaches a reader as text and the note is written once.
+  text = text.replace(/^<Footer>[ \t]*$/m, () => `---\n\n*${ui(locale).roleFooter}*`);
   const seen = new Map<string, number>();
   let title = "";
   const md = new Marked({

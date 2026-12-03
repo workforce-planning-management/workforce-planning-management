@@ -73,5 +73,6 @@
     "title": "Không tìm thấy trang",
     "body": "Trang web không có địa chỉ như vậy.",
     "home": "Quay về trang chủ"
-  }
+  },
+  "roleFooter": "Được viết từ bản đặc tả, không phải từ việc chạy phần mềm cho trang này. Các con số thay đổi không được sao chép vào đây; tệp trạng thái do kho mã tạo ra có chúng. WPM là phần mềm trình diễn với dữ liệu tổng hợp, và trang này không khẳng định rằng phần mềm phù hợp với tổ chức của quý vị. Không có nội dung nào ở đây là tư vấn pháp lý."
 }

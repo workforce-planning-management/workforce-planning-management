@@ -20,4 +20,4 @@ Satu halaman untuk setiap peran kepemimpinan, yang menyatakan apa yang diberikan
 
 Mulailah dengan [penilaian kesiapan](../../../spec/readiness-assessment.md): putusannya adalah bahwa ini perangkat lunak demonstrasi dan belum siap untuk penggunaan produksi di organisasi dengan jaminan tinggi.
 
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

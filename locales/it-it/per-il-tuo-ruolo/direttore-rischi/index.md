@@ -35,4 +35,6 @@ Un test di intrusione indipendente, un audit di accessibilità indipendente, la 
 una prova di ripristino sulla tua piattaforma e l'approvazione delle valutazioni d'impatto sulla parità. Il repository le indica
 come porte e non le segna come completate.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

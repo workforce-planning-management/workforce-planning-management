@@ -1,6 +1,6 @@
 # Untuk Direktur Informasi (CIO)
 
-**Pertanyaan yang mungkin Anda ajukan:** bagaimana ini cocok dengan lingkungan kami, siapa yang dapat masuk, di mana data berada, dan bagaimana kami menjalankan serta memulihkannya?
+**Perspektif:** bagaimana ini cocok dengan lingkungan kami, siapa yang dapat masuk, di mana data berada, dan bagaimana kami menjalankan serta memulihkannya?
 
 ## Apa yang Anda dapatkan
 
@@ -26,10 +26,6 @@
 - Tidak ada pengukuran beban, dan beberapa tampilan membaca satu organisasi ke memori.
 - Build citra dan berkas compose telah ditulis tetapi sebaiknya dicoba lebih dulu di lingkungan Anda.
 
-Lihat [readiness-assessment.md](../../../../spec/readiness-assessment.md) untuk daftar kesenjangan lengkap dan putusannya, dan halaman [Direktur Teknologi](../direktur-teknologi/index.md) untuk sudut pandang rekayasa.
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

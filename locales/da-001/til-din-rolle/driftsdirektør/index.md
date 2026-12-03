@@ -31,4 +31,6 @@ Planlægning efter kritisk kæde og kritisk sti findes ikke her: den hører hjem
 - Flere visninger indlæser en organisations poster i hukommelsen; der er ikke målt nogen belastning
   ([readiness-assessment.md](../../../../spec/readiness-assessment.md), mangel 8).
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

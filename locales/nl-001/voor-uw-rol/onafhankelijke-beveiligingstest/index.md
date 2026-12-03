@@ -61,4 +61,6 @@ Een test zonder bevindingen toont aan dat deze testers, in dit tijdvenster, met 
 
 Zij noemt geen leverancier, stelt geen prijs en belooft geen norm. Welk stelsel of welke accreditatie uw sector van een tester verwacht, is een vraag voor u.
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

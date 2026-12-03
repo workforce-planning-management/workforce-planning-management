@@ -35,4 +35,6 @@ leverera det vi har lovat med de människor vi har?
   den konsekvensbedömning avseende dataskydd som ert dataskyddsombud har godkänt, och en återställningsövning på er plattform.
 - Vilka bedömningar av konsekvenser för jämlikhet ni godkänner innan någon poängsättning används ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

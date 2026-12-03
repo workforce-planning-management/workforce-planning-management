@@ -36,4 +36,6 @@ Commissionare il test di intrusione indipendente, rivedere il modello delle mina
 tua piattaforma e impostare la protezione dei rami sulla piattaforma di hosting. Vedi la
 [valutazione di prontezza](../../../../spec/readiness-assessment.md), il cui verdetto è **non pronto** per un'installazione ad alta garanzia.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

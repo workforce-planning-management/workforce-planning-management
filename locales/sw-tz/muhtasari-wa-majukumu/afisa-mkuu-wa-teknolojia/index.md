@@ -20,4 +20,6 @@
 
 Soma kwanza [AGENTS.md](../../../../AGENTS.md): kanuni tano, kisha ramani kulingana na kazi.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

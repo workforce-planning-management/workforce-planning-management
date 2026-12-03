@@ -1,6 +1,6 @@
 # Für die Betriebsleitung (COO)
 
-**Die Frage, die Sie wahrscheinlich stellen:** Haben wir die richtigen Leute am richtigen Ort zur richtigen Zeit, und was bricht weg, wenn jemand fehlt?
+**Perspektive:** Haben wir die richtigen Leute am richtigen Ort zur richtigen Zeit, und was bricht weg, wenn jemand fehlt?
 
 ## Was Sie bekommen
 
@@ -27,10 +27,6 @@ Kapazität wird nach Fähigkeitspool geplant, nicht nach Person. Jeder Pool-Mona
 - Schichtplanung und Lohnsteuerberechnungen ersetzen nicht Ihre Dienstplan- oder Lohnsysteme.
 - Mehrere Ansichten laden die Datensätze einer Organisation in den Speicher; es wurde keine Lastzahl gemessen ([readiness-assessment.md](../../../../spec/readiness-assessment.md), Lücke 8).
 
-Siehe auch die [Personalleitung](../personalleitung/index.md) und die [Geschäftsführung](../geschäftsführung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

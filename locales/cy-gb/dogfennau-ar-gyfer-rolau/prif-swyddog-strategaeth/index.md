@@ -1,6 +1,6 @@
 # Ar gyfer y Prif Swyddog Strategaeth
 
-**Y cwestiwn rydych chi'n debygol o'i ofyn:** a yw ein gweithlu wedi'i lunio i wasanaethu'r strategaeth, beth fydd ei angen arnom, a beth ddylem ni ei wneud am y bwlch?
+**Safbwynt:** a yw ein gweithlu wedi'i lunio i wasanaethu'r strategaeth, beth fydd ei angen arnom, a beth ddylem ni ei wneud am y bwlch?
 
 ## Beth gewch chi
 
@@ -29,10 +29,6 @@
 - Mae amserlennu cadwyn gritigol a llwybr critigol yn perthyn i project-portfolio-management, nid yma.
 - Nid oes rhyngwyneb defnyddiwr eto ar gyfer ariannu na chynlluniau trosi.
 
-Gweler hefyd dudalennau'r [Prif Swyddog Gweithredol](../prif-swyddog-gweithredol/index.md) a'r [Prif Swyddog Gweithrediadau](../prif-swyddog-gweithrediadau/index.md).
+<Footer>
 
-## Pa mor gyfredol yw hyn
-
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

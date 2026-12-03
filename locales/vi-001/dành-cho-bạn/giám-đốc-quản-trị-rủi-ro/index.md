@@ -35,4 +35,6 @@ Một cuộc kiểm thử xâm nhập độc lập, một cuộc kiểm toán kh
 một buổi diễn tập khôi phục trên nền tảng của bạn, và việc phê duyệt các đánh giá tác động về bình đẳng. Kho mã nêu những điều này
 là các cửa ải và không đánh dấu chúng là đã xong.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

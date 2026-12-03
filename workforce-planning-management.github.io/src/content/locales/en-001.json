@@ -73,5 +73,6 @@
     "title": "Page not found",
     "body": "This address does not exist on the site.",
     "home": "Go to the home page"
-  }
+  },
+  "roleFooter": "Written from the specification, not from a run of the software for this page. Figures that change are not copied here; the repository's generated status file has them. WPM is demonstration software with synthetic data, and this page is not a claim that it is fit for your needs. Nothing here is legal advice."
 }

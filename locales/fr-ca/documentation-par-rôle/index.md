@@ -20,4 +20,4 @@ Une page pour chaque rôle de direction, qui dit ce que Workforce Planning Manag
 
 Commencez par l’[évaluation de préparation](../../../spec/readiness-assessment.md) : le verdict est qu’il s’agit d’un logiciel de démonstration, qui n’est pas prêt pour un usage en production dans une organisation exigeant un haut niveau de garantie.
 
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

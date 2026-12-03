@@ -1,6 +1,6 @@
 # Ar gyfer y Prif Swyddog Gwybodaeth
 
-**Y cwestiwn rydych chi'n debygol o'i ofyn:** sut mae hyn yn ffitio i'n hystad, pwy all fewngofnodi, ble mae'r data'n byw, a sut ydyn ni'n ei redeg a'i adfer?
+**Safbwynt:** sut mae hyn yn ffitio i'n hystad, pwy all fewngofnodi, ble mae'r data'n byw, a sut ydyn ni'n ei redeg a'i adfer?
 
 ## Beth gewch chi
 
@@ -26,10 +26,6 @@
 - Nid oes mesur llwyth, ac mae rhai golygon yn darllen sefydliad i'r cof.
 - Ysgrifennwyd yr adeiladu delwedd a'r ffeil compose ond dylid eu rhoi ar brawf yn gyntaf yn eich amgylchedd chi.
 
-Gweler [readiness-assessment.md](../../../../spec/readiness-assessment.md) am y rhestr lawn o fylchau a'r dyfarniad, a thudalen y [Prif Swyddog Technoleg](../prif-swyddog-technoleg/index.md) am y golwg peirianneg.
+<Footer>
 
-## Pa mor gyfredol yw hyn
-
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

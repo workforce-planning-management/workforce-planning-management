@@ -73,5 +73,6 @@
     "title": "Siden blev ikke fundet",
     "body": "Webstedet har ingen sådan adresse.",
     "home": "Tilbage til forsiden"
-  }
+  },
+  "roleFooter": "Skrevet ud fra specifikationen, ikke ud fra en kørsel af softwaren til denne side. Tal, der ændrer sig, er ikke kopieret hertil; depotets genererede statusfil indeholder dem. WPM er demonstrationssoftware med syntetiske data, og denne side hævder ikke, at den egner sig til jeres organisation. Intet her er juridisk rådgivning."
 }

@@ -1,6 +1,6 @@
 # Untuk Direktur SDM (CPO)
 
-**Pertanyaan yang mungkin Anda ajukan:** apakah ini mendukung seluruh siklus hidup karyawan, dan dapatkah saya memakainya tanpa menyimpan lebih banyak tentang orang daripada yang semestinya?
+**Perspektif:** apakah ini mendukung seluruh siklus hidup karyawan, dan dapatkah saya memakainya tanpa menyimpan lebih banyak tentang orang daripada yang semestinya?
 
 ## Apa yang Anda dapatkan
 
@@ -30,10 +30,6 @@
 - Perjanjian kerja bersama dan badan yang diakui hanyalah riset dan usulan ([worker-unions.md](../../../../spec/worker-unions.md)).
 - Pajak penggajian hanyalah rintisan.
 
-Lihat juga [Direktur Hukum](../direktur-hukum/index.md) dan [Direktur Utama](../direktur-utama/index.md).
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

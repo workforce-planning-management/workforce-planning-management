@@ -17,4 +17,6 @@
 
 Baca [AGENTS.md](../../../../AGENTS.md) terlebih dahulu: lima aturan, lalu peta menurut tugas.
 
+<Footer>
+
 > Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

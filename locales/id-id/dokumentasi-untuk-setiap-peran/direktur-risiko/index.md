@@ -1,6 +1,6 @@
 # Untuk Direktur Risiko (CRO)
 
-**Pertanyaan yang mungkin Anda ajukan:** apa yang bisa salah pada sistem ini, apa yang mencegahnya, dan apa yang belum diperiksa siapa pun?
+**Perspektif:** apa yang bisa salah pada sistem ini, apa yang mencegahnya, dan apa yang belum diperiksa siapa pun?
 
 ## Titik awal yang jujur
 
@@ -27,10 +27,6 @@ Penyematan dan penandatanganan rantai pasok, bukti beban, pemeriksaan log untuk 
 
 Uji penetrasi independen, audit aksesibilitas independen, asesmen dampak penyelenggara yang ditandatangani, latihan pemulihan di platform Anda, dan persetujuan atas asesmen dampak kesetaraan. Repositori menyatakan ini sebagai gerbang dan tidak menandainya selesai.
 
-Lihat juga [Direktur Informasi](../direktur-informasi/index.md) dan [Direktur Hukum](../direktur-hukum/index.md).
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

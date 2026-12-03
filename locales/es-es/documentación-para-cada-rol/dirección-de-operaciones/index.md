@@ -1,6 +1,6 @@
 # Para la dirección de operaciones (COO)
 
-**La pregunta que probablemente se hace:** ¿tenemos a las personas adecuadas, en el lugar adecuado y en el momento adecuado, y qué se rompe si alguien falta?
+**Perspectiva:** ¿tenemos a las personas adecuadas, en el lugar adecuado y en el momento adecuado, y qué se rompe si alguien falta?
 
 ## Qué obtiene
 
@@ -27,10 +27,6 @@ La capacidad se planifica por bolsa de habilidades, no por persona. Cada mes de 
 - La planificación de turnos y los cálculos del impuesto de nómina no sustituyen sus sistemas de turnos o de nómina.
 - Varias vistas cargan en memoria los registros de una organización; no se ha medido ninguna cifra de carga ([readiness-assessment.md](../../../../spec/readiness-assessment.md), brecha 8).
 
-Vea también la [dirección de personas](../dirección-de-personas/index.md) y la [dirección general](../dirección-general/index.md).
+<Footer>
 
-## Qué tan actual es esto
-
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

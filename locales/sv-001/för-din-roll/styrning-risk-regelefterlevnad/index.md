@@ -53,4 +53,6 @@ på din plattform, en professionell granskning av översättningarna och ditt go
 Tabellerna pekar på dokument. Om varje dokument stämmer för din driftsättning är en fråga för dig och din bedömare.
 Upphovspersonens tester är ingen oberoende granskning, och inget här är juridisk rådgivning eller en certifiering.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

@@ -1,6 +1,6 @@
 # Für die Sicherheitsleitung
 
-**Die Frage, die Sie wahrscheinlich stellen:** Wie ist dies geschützt, woran würden wir einen Angriff oder Missbrauch erkennen, und was hat niemand getestet?
+**Perspektive:** Wie ist dies geschützt, woran würden wir einen Angriff oder Missbrauch erkennen, und was hat niemand getestet?
 
 ## Was Sie bekommen
 
@@ -14,7 +14,7 @@
 | Missbrauch | Ratenbegrenzungen je Aufrufer, strenger bei Löschung, Import, Export und Token-Routen | WPM-R74, dieselbe Datei |
 | Unsichere Konfiguration | Der Start lehnt eine unverschlüsselte Datenbank- oder Redis-Verbindung zu einem anderen Host und einen fehlenden CORS-Ursprung ab | [operations/deployment.md](../../../../spec/operations/deployment.md) |
 | Daten im Ruhezustand | Verschlüsselte Sicherungen; der gemeinsame Cache hält nur nicht personenbezogene Abfragen und scheitert offen | [operations/backup-and-restore.md](../../../../spec/operations/backup-and-restore.md) |
-| Lieferkette | Lizenz- und Sperrprüfungen mit `cargo deny`, mitgelieferte gemeinsame Crates, eine Software-Stückliste bei der Veröffentlichung | [production-readiness.md](../../../../spec/production-readiness.md) |
+| Lieferkette | Lizenz- und Sperrprüfungen mit `cargo deny`, versionsfixierte gemeinsame Crates, eine Software-Stückliste bei der Veröffentlichung | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Vorfälle | Ein Betriebshandbuch mit ersten Maßnahmen; Kontakte und Meldepflichten ergänzen Sie | [operations/runbook.md](../../../../spec/operations/runbook.md) |
 | Selbstbewertung | Eine Kontroll-Checkliste: erfüllt, teilweise erfüllt, nicht erfüllt, vom Betreiber zu beantworten | [governance/assessment-checklist.md](../../../../spec/governance/assessment-checklist.md) |
 
@@ -33,10 +33,6 @@
 
 Den unabhängigen Penetrationstest beauftragen, das Bedrohungsmodell für Ihre Umgebung prüfen, eine Wiederherstellungsübung auf Ihrer Plattform durchführen und den Branch-Schutz auf der Hosting-Plattform einrichten. Siehe die [Reifegradbewertung](../../../../spec/readiness-assessment.md), deren Ergebnis für einen Einsatz mit hohem Sicherheitsanspruch **nicht bereit** lautet.
 
-Siehe auch die Seiten der [Risikoleitung](../risikoleitung/index.md) und der [Informationsleitung](../informationsleitung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

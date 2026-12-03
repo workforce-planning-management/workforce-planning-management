@@ -73,5 +73,6 @@
     "title": "Sidan hittades inte",
     "body": "Webbplatsen har ingen sådan adress.",
     "home": "Tillbaka till startsidan"
-  }
+  },
+  "roleFooter": "Skriven utifrån specifikationen, inte utifrån en körning av programvaran för den här sidan. Siffror som ändras kopieras inte hit; förvarets genererade statusfil innehåller dem. WPM är demonstrationsprogramvara med syntetiska data, och den här sidan hävdar inte att den passar er organisation. Inget här är juridisk rådgivning."
 }

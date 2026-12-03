@@ -76,4 +76,6 @@ iliyoidhinishwa, na zoezi la kurejesha kwenye jukwaa lako.
 Haumtaji msambazaji, haupangi bei wala hauahidi kiwango. Ni mpango upi au uidhinishaji upi sekta yako inatarajia kutoka kwa
 mjaribu ni jambo lako kuamua.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

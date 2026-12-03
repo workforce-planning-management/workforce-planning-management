@@ -7767,7 +7767,19 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   `cy-ar`, `cy-gb`, `hi-001`, `hi-in`, `hi-np`, `zh-001`, `zh-cn` and `zh-tw` now have the section `en-001` gained (bug and question tracker, security
   problems by email, the in-application Help link), in the formal register, with regional variants copying their base. **Verified:** the site's unit tests (79),
   `svelte-check`, the 53 per-locale home tests, the sitemap and picker-hover tests (51 pass), the earlier full run (920 pass, 51 failed for the causes
-  fixed in WPM-T692). **Not done:** the role pages of all 49 non-English locales still end as `en-001` did before 2026-11-16 (the
-  "How current this is" paragraph and a "See also" line, where English now has `<Footer>`) and carry the older "The question you are likely asking" label
-  where English says "Perspective"; they are accurate and longer, not stubs, and bringing them level is a separate, per-language edit. No native speaker has reviewed
+  fixed in WPM-T692). **Not done:** the role pages (corrected in WPM-T694: only 31 locales were behind, not all 49). No native speaker has reviewed
   any translation. The site was not published: the live site is still the build before these changes, and `make publish-github-pages` is the owner's step.
+- [x] WPM-T694 (2026-12-03) **The role pages of the 31 older translations are current, and `<Footer>` is a real note.** *(WPM-R311)* English's role
+  pages ended with a `<Footer>` line the site did not implement, so it printed as the literal text "<Footer>" on every English role page, and
+  `en-gb`, `en-us` and `en-gb-oxendict` (rebuilt in WPM-T691) copied it. The site now turns a line that is `<Footer>` into a rule and a standard note in the
+  page's language (`roleFooter` in all 23 catalogues, in the formal register; the sentence is written once). 31 locales (the Arabic, Welsh, German, Spanish,
+  French, Hindi, Indonesian, Portuguese, Russian, Urdu and Chinese families) had been translated from the older English source and still said things English
+  corrected: "no load test exists", "vendored shared crates", a "Known engineering debt" list (actions pinned by tag, images unsigned), a dated "How current this
+  is" note and a "See also" line. In those 341 pages the label is now "Perspective" in the language, the two table cells and the performance row say what English
+  says, the debt list and the old note are gone, and the 62 supply-chain cells and 31 performance rows were checked by count; `<Footer>` was added to all 637 role
+  pages of the 49 locales, before each page's translation note, and the notes now name `en-001`. **Verified:** every role page has exactly one `<Footer>` and ends
+  with its translation note; no page lost a section (a first attempt that did was reverted, and a content-loss check was added to the second); `check-links.py` 0
+  dead; the site's unit tests (80) with 100% of lines, statements and functions; `svelte-check`; a real build with the marker absent from all 689 role pages; the
+  whole Playwright suite (971 pass, 0 fail). **Not done:** the other English changes to the role pages (a few reworded sentences on the governance and security-tester
+  pages) are not carried over; no native speaker has reviewed any of it; the 18 locales translated from `en-001` kept their own structure, which differs from English in
+  places.

@@ -1,6 +1,6 @@
 # Ar gyfer y Prif Swyddog Risg
 
-**Y cwestiwn rydych chi'n debygol o'i ofyn:** beth allai fynd o'i le gyda'r system hon, beth sy'n ei atal, a beth nad oes neb wedi'i wirio?
+**Safbwynt:** beth allai fynd o'i le gyda'r system hon, beth sy'n ei atal, a beth nad oes neb wedi'i wirio?
 
 ## Y man cychwyn gonest
 
@@ -27,10 +27,6 @@ Mae pinio a llofnodi'r gadwyn gyflenwi, tystiolaeth llwyth, gwiriadau logiau am 
 
 Prawf treiddio annibynnol, archwiliad hygyrchedd annibynnol, asesiad effaith y defnyddiwr wedi'i lofnodi, ymarfer adfer ar eich platfform, a chymeradwyo asesiadau effaith cydraddoldeb. Mae'r ystorfa yn nodi'r rhain fel gatiau ac nid yw'n eu marcio'n gyflawn.
 
-Gweler hefyd y [Prif Swyddog Gwybodaeth](../prif-swyddog-gwybodaeth/index.md) a'r [Prif Swyddog Cyfreithiol](../prif-swyddog-cyfreithiol/index.md).
+<Footer>
 
-## Pa mor gyfredol yw hyn
-
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

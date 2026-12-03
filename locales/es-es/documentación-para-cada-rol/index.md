@@ -20,4 +20,4 @@ Una página para cada rol directivo, que dice qué ofrece Workforce Planning Man
 
 Empiece por la [evaluación de preparación](../../../spec/readiness-assessment.md): la conclusión es que este es software de demostración y no está listo para uso en producción en una organización de alta garantía.
 
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

@@ -1,6 +1,6 @@
 # Governance, Risiko, Compliance
 
-**Die Fragen, die Sie wahrscheinlich stellen:** Wer ist wofür verantwortlich, was könnte schiefgehen und was hält es auf, und welche Nachweise kann ich einer Prüferin oder einem Prüfer zeigen? Diese Seite bündelt das Material zu Governance, Risiko und Compliance an einem Ort. Die Seiten der [Risikoleitung](../risikoleitung/index.md) und der [Rechtsleitung](../rechtsleitung/index.md) decken dasselbe Feld nach Rolle ab.
+**Perspektive:** Wer ist wofür verantwortlich, was könnte schiefgehen und was hält es auf, und welche Nachweise kann ich einer Prüferin oder einem Prüfer zeigen? Diese Seite bündelt das Material zu Governance, Risiko und Compliance an einem Ort. Die Seiten der [Risikoleitung](../risikoleitung/index.md) und der [Rechtsleitung](../rechtsleitung/index.md) decken dasselbe Feld nach Rolle ab.
 
 ## Governance: wer entscheidet und wie es festgehalten wird
 
@@ -47,8 +47,6 @@ Dies sind Schranken, kein Code, und das Repository markiert sie nicht als erledi
 
 Die Tabellen verweisen auf Dokumente. Ob jedes Dokument für Ihren Einsatz zutrifft, beurteilen Sie und Ihre Prüferin oder Ihr Prüfer. Die Tests der Autorin oder des Autors sind keine unabhängige Prüfung, und nichts hier ist Rechtsberatung oder Zertifizierung.
 
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

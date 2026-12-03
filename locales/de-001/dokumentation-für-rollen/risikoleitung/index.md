@@ -1,6 +1,6 @@
 # Für die Risikoleitung (CRO)
 
-**Die Frage, die Sie wahrscheinlich stellen:** Was könnte mit diesem System schiefgehen, was hält es auf, und was hat niemand geprüft?
+**Perspektive:** Was könnte mit diesem System schiefgehen, was hält es auf, und was hat niemand geprüft?
 
 ## Der ehrliche Ausgangspunkt
 
@@ -27,10 +27,6 @@ Fixieren und Signieren der Lieferkette, Lastnachweise, Protokollprüfungen auf p
 
 Ein unabhängiger Penetrationstest, ein unabhängiges Barrierefreiheits-Audit, die unterzeichnete Folgenabschätzung des Betreibers, eine Wiederherstellungsübung auf Ihrer Plattform und die Genehmigung der Gleichstellungs-Folgenabschätzungen. Das Repository führt diese als Schranken und markiert sie nicht als erledigt.
 
-Siehe auch die [Informationsleitung](../informationsleitung/index.md) und die [Rechtsleitung](../rechtsleitung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

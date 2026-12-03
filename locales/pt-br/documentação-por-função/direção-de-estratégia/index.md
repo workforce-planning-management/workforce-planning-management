@@ -1,6 +1,6 @@
 # Para a direção de estratégia
 
-**A pergunta que provavelmente faz:** o nosso quadro de pessoal está moldado para servir a estratégia, de que vamos precisar e o que devemos fazer quanto à lacuna?
+**Perspectiva:** o nosso quadro de pessoal está moldado para servir a estratégia, de que vamos precisar e o que devemos fazer quanto à lacuna?
 
 ## O que obtém
 
@@ -29,10 +29,6 @@
 - O planejamento por cadeia crítica e caminho crítico pertence ao project-portfolio-management, não a esta aplicação.
 - Ainda não há interface para o financiamento nem para os planos de conversão.
 
-Veja também as páginas da [direção executiva](../direção-executiva/index.md) e da [direção de operações](../direção-de-operações/index.md).
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

@@ -1,6 +1,6 @@
 # Para a direção de operações (COO)
 
-**A pergunta que provavelmente faz:** temos as pessoas certas, no lugar certo, na hora certa, e o que falha se alguém estiver ausente?
+**Perspectiva:** temos as pessoas certas, no lugar certo, na hora certa, e o que falha se alguém estiver ausente?
 
 ## O que obtém
 
@@ -27,10 +27,6 @@ A capacidade é planejada por conjunto de competências, não por pessoa. Cada m
 - O planejamento de turnos e os cálculos do imposto sobre salários não substituem os seus sistemas de escalas ou de salários.
 - Várias vistas carregam em memória os registos de uma organização; não foi medido nenhum valor de carga ([readiness-assessment.md](../../../../spec/readiness-assessment.md), lacuna 8).
 
-Veja também a [direção de pessoas](../direção-de-pessoas/index.md) e a [direção executiva](../direção-executiva/index.md).
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

@@ -33,4 +33,6 @@
 
 De onafhankelijke penetratietest in opdracht geven, het dreigingsmodel voor uw omgeving beoordelen, een hersteloefening op uw platform uitvoeren en branchebescherming instellen op het hostingplatform. Zie de [gereedheidsbeoordeling](../../../../spec/readiness-assessment.md), waarvan het oordeel **niet gereed** is voor een inzet met hoge zekerheidseisen.
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

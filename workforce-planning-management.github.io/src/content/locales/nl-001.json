@@ -73,5 +73,6 @@
     "title": "Pagina niet gevonden",
     "body": "De website heeft geen dergelijk adres.",
     "home": "Terug naar de startpagina"
-  }
+  },
+  "roleFooter": "Geschreven op basis van de specificatie, niet op basis van een run van de software voor deze pagina. Cijfers die veranderen worden hier niet overgenomen; het door de repository gegenereerde statusbestand bevat ze. WPM is demonstratiesoftware met synthetische gegevens, en deze pagina beweert niet dat de software geschikt is voor uw organisatie. Niets hier is juridisch advies."
 }

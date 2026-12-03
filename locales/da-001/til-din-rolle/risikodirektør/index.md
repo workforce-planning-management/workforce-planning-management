@@ -35,4 +35,6 @@ En uafhængig penetrationstest, en uafhængig tilgængelighedsrevision, den drif
 en genopretningsøvelse på din platform og godkendelse af konsekvensanalyser for ligestilling. Repositoriet angiver dem
 som porte og markerer dem ikke som udført.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

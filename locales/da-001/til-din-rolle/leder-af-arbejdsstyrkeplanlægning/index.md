@@ -18,4 +18,6 @@
 
 Læs først [AGENTS.md](../../../../AGENTS.md): fem regler og derefter et kort over opgaver.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

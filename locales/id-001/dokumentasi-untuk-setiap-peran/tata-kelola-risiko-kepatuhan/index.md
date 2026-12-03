@@ -1,6 +1,6 @@
 # Tata kelola, risiko, kepatuhan
 
-**Pertanyaan yang mungkin Anda ajukan:** siapa bertanggung jawab atas apa, apa yang bisa salah dan apa yang mencegahnya, dan bukti apa yang dapat saya tunjukkan kepada penilai? Halaman ini menghimpun bahan tata kelola, risiko, dan kepatuhan di satu tempat. Halaman [Direktur Risiko](../direktur-risiko/index.md) dan [Direktur Hukum](../direktur-hukum/index.md) mencakup bidang yang sama menurut peran.
+**Perspektif:** siapa bertanggung jawab atas apa, apa yang bisa salah dan apa yang mencegahnya, dan bukti apa yang dapat saya tunjukkan kepada penilai? Halaman ini menghimpun bahan tata kelola, risiko, dan kepatuhan di satu tempat. Halaman [Direktur Risiko](../direktur-risiko/index.md) dan [Direktur Hukum](../direktur-hukum/index.md) mencakup bidang yang sama menurut peran.
 
 ## Tata kelola: siapa yang memutuskan, dan bagaimana dicatat
 
@@ -47,8 +47,6 @@ Ini adalah gerbang, bukan kode, dan repositori tidak menandainya selesai: uji pe
 
 Tabel menunjuk ke dokumen. Apakah setiap dokumen benar untuk penerapan Anda adalah untuk Anda dan penilai Anda yang menilai. Pengujian penulis bukan tinjauan independen, dan tidak ada di sini yang merupakan nasihat hukum atau sertifikasi.
 
-## Seberapa mutakhir ini
+<Footer>
 
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

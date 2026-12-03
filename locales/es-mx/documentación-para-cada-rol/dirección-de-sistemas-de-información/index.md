@@ -1,6 +1,6 @@
 # Para la dirección de sistemas de información (CIO)
 
-**La pregunta que probablemente se hace:** ¿cómo encaja en nuestro entorno, quién puede iniciar sesión, dónde viven los datos y cómo lo ejecutamos y recuperamos?
+**Perspectiva:** ¿cómo encaja en nuestro entorno, quién puede iniciar sesión, dónde viven los datos y cómo lo ejecutamos y recuperamos?
 
 ## Qué obtiene
 
@@ -26,10 +26,6 @@
 - No hay medición de carga, y algunas vistas leen una organización en memoria.
 - La compilación de la imagen y el archivo compose se escribieron, pero conviene probarlos primero en su entorno.
 
-Consulte [readiness-assessment.md](../../../../spec/readiness-assessment.md) para la lista completa de brechas y la conclusión, y la página de la [dirección de tecnología](../dirección-de-tecnología/index.md) para la visión de ingeniería.
+<Footer>
 
-## Qué tan actual es esto
-
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

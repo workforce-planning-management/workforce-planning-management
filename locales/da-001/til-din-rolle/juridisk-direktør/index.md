@@ -3,6 +3,8 @@
 **Perspektiv:** hvilke juridiske pligter skaber eller hjælper denne software med, og hvad skal
 vi beslutte, før rigtige data kommer ind?
 
+<Footer>
+
 > Intet her er juridisk rådgivning. Specifikationen angiver en holdning, ikke en konklusion for noget retsområde.
 
 ## Hvad du får

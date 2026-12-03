@@ -53,4 +53,6 @@ trên nền tảng của bạn, một cuộc rà soát chuyên nghiệp các b�
 Các bảng chỉ trỏ tới tài liệu. Việc mỗi tài liệu có đúng với triển khai của bạn hay không là việc của bạn và người thẩm định.
 Các bài kiểm thử của tác giả không phải là rà soát độc lập, và không có gì ở đây là tư vấn pháp lý hay chứng nhận.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

@@ -1,6 +1,6 @@
 # Para la dirección general (CEO)
 
-**La pregunta que probablemente se hace:** ¿cuál es el estado de nuestra plantilla, qué necesita mi atención y podemos cumplir lo prometido con las personas que tenemos?
+**Perspectiva:** ¿cuál es el estado de nuestra plantilla, qué necesita mi atención y podemos cumplir lo prometido con las personas que tenemos?
 
 ## Qué obtiene
 
@@ -31,10 +31,6 @@
 - Si lo lleva más allá de una demostración. La [evaluación de preparación](../../../../spec/readiness-assessment.md) dice **no está listo** y enumera las puertas que solo las personas pueden cerrar: una prueba de penetración independiente, una auditoría de accesibilidad, la evaluación de impacto sobre la protección de datos firmada por su responsable y un simulacro de restauración en su plataforma.
 - Qué evaluaciones de impacto sobre la igualdad aprueba antes de usar cualquier puntuación ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
-Vea también las páginas de la [dirección de operaciones](../dirección-de-operaciones/index.md), la [dirección de personas](../dirección-de-personas/index.md) y la [dirección de riesgos](../dirección-de-riesgos/index.md).
+<Footer>
 
-## Qué tan actual es esto
-
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

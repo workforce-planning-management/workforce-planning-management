@@ -162,6 +162,19 @@ describe("render", () => {
     expect(html).not.toContain("front: matter");
     expect(html).toContain('<time datetime="2026-10-11">11 Oct 2026</time>');
   });
+  it("turns <Footer> on a line of its own into the standard note in the page's language, and never prints the marker", () => {
+    FILES["t/foot.md"] = "# Role\n\nText.\n\n<Footer>\n";
+    const en = render("t/foot.md", same, "en-001").html;
+    expect(en).not.toContain("Footer");
+    expect(en).toContain("<hr>");
+    expect(en).toContain("Nothing here is legal advice.");
+    // In another language the note is that language's own, and `en-gb` falls back to the English one.
+    expect(render("t/foot.md", same, "de-de").html).toContain("Nichts hier ist Rechtsberatung.");
+    expect(render("t/foot.md", same, "en-gb").html).toContain("Nothing here is legal advice.");
+    // Only a line that is the marker: the word in running text is left alone.
+    FILES["t/foot2.md"] = "# R\n\nSee the Footer component.\n";
+    expect(render("t/foot2.md", same, "en").html).toContain("See the Footer component.");
+  });
   it("uses the path when there is no heading", () => {
     FILES["t/nohead.md"] = "just text";
     expect(render("t/nohead.md", same, "en").title).toBe("t/nohead.md");

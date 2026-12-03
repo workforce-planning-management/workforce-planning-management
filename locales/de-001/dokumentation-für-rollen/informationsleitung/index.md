@@ -1,6 +1,6 @@
 # Für die Informationsleitung (CIO)
 
-**Die Frage, die Sie wahrscheinlich stellen:** Wie fügt sich dies in unsere Landschaft ein, wer kann sich anmelden, wo liegen die Daten, und wie betreiben und stellen wir es wieder her?
+**Perspektive:** Wie fügt sich dies in unsere Landschaft ein, wer kann sich anmelden, wo liegen die Daten, und wie betreiben und stellen wir es wieder her?
 
 ## Was Sie bekommen
 
@@ -26,10 +26,6 @@
 - Es gibt keine Lastmessung, und einige Ansichten lesen eine Organisation in den Speicher.
 - Der Image-Build und die Compose-Datei wurden geschrieben, sollten aber zuerst in Ihrer Umgebung erprobt werden.
 
-Die vollständige Liste der Lücken und das Ergebnis stehen in [readiness-assessment.md](../../../../spec/readiness-assessment.md); die technische Sicht bietet die Seite der [Technikleitung](../technikleitung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

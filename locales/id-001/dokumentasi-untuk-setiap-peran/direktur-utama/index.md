@@ -1,6 +1,6 @@
 # Untuk Direktur Utama (CEO)
 
-**Pertanyaan yang mungkin Anda ajukan:** bagaimana keadaan tenaga kerja kami, apa yang perlu perhatian saya, dan dapatkah kami memenuhi yang telah kami janjikan dengan orang-orang yang kami miliki?
+**Perspektif:** bagaimana keadaan tenaga kerja kami, apa yang perlu perhatian saya, dan dapatkah kami memenuhi yang telah kami janjikan dengan orang-orang yang kami miliki?
 
 ## Apa yang Anda dapatkan
 
@@ -31,10 +31,6 @@
 - Apakah akan membawanya melampaui demonstrasi. [Penilaian kesiapan](../../../../spec/readiness-assessment.md) menyatakan **belum siap** dan mendaftar gerbang yang hanya dapat ditutup oleh orang: uji penetrasi independen, audit aksesibilitas, asesmen dampak pelindungan data yang ditandatangani petugas Anda, dan latihan pemulihan di platform Anda.
 - Asesmen dampak kesetaraan mana yang Anda setujui sebelum skor apa pun digunakan ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
-Lihat juga halaman [Direktur Operasional](../direktur-operasional/index.md), [Direktur SDM](../direktur-sdm/index.md), dan [Direktur Risiko](../direktur-risiko/index.md).
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

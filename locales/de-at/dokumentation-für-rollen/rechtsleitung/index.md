@@ -1,6 +1,8 @@
 # Für die Rechtsleitung (CLO)
 
-**Die Frage, die Sie wahrscheinlich stellen:** Welche rechtlichen Pflichten schafft diese Software oder unterstützt sie, und was müssen wir entscheiden, bevor echte Daten hineingehen?
+**Perspektive:** Welche rechtlichen Pflichten schafft diese Software oder unterstützt sie, und was müssen wir entscheiden, bevor echte Daten hineingehen?
+
+<Footer>
 
 > Nichts hier ist Rechtsberatung. Die Spezifikation beschreibt eine Haltung, keine Schlussfolgerung für eine bestimmte Rechtsordnung.
 
@@ -28,11 +30,5 @@ Mehrere Einstellungen sind Voreinstellungen, keine Rechtsberatung: die Kündigun
 ## Entscheidungen, die bei Ihnen liegen
 
 Die Rechtsgrundlage für jeden Verarbeitungszweck, die Datenschutz-Folgenabschätzung und ihre Unterzeichnung, Auftragsverarbeitungsverträge, der von Ihnen übernommene Aufbewahrungsplan und ob eine Funktion für besondere Kategorien eingeschaltet wird.
-
-Siehe auch die [Personalleitung](../personalleitung/index.md) und die [Risikoleitung](../risikoleitung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

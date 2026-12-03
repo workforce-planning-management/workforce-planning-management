@@ -73,5 +73,6 @@
     "title": "Halaman tidak ditemukan",
     "body": "Situs ini tidak memiliki alamat seperti itu.",
     "home": "Ke beranda"
-  }
+  },
+  "roleFooter": "Ditulis dari spesifikasi, bukan dari hasil menjalankan perangkat lunak untuk halaman ini. Angka yang berubah tidak disalin ke sini; berkas status yang dihasilkan repositori memuatnya. WPM adalah perangkat lunak demonstrasi dengan data sintetis, dan halaman ini tidak menyatakan bahwa perangkat lunak tersebut cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum."
 }

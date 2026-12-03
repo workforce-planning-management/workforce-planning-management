@@ -1,6 +1,6 @@
 # Gobernanza, riesgo y cumplimiento
 
-**Las preguntas que probablemente se hace:** ¿quién es responsable de qué, qué podría salir mal y qué lo impide, y qué evidencia puedo mostrar a un evaluador? Esta página reúne en un solo lugar el material de gobernanza, riesgo y cumplimiento. Las páginas de la [dirección de riesgos](../dirección-de-riesgos/index.md) y de la [dirección jurídica](../dirección-jurídica/index.md) cubren el mismo terreno por rol.
+**Perspectiva:** ¿quién es responsable de qué, qué podría salir mal y qué lo impide, y qué evidencia puedo mostrar a un evaluador? Esta página reúne en un solo lugar el material de gobernanza, riesgo y cumplimiento. Las páginas de la [dirección de riesgos](../dirección-de-riesgos/index.md) y de la [dirección jurídica](../dirección-jurídica/index.md) cubren el mismo terreno por rol.
 
 ## Gobernanza: quién decide y cómo queda registrado
 
@@ -47,8 +47,6 @@ Son puertas, no código, y el repositorio no las marca como hechas: una prueba d
 
 Las tablas apuntan a documentos. Si cada documento es cierto para su despliegue lo deben juzgar usted y su evaluador. Las pruebas del autor no son una revisión independiente, y nada de lo aquí escrito es asesoramiento jurídico ni una certificación.
 
-## Qué tan actual es esto
+<Footer>
 
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

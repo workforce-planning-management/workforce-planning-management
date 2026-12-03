@@ -27,4 +27,6 @@ Het vastzetten en ondertekenen van de toeleveringsketen, bewijs van belasting, l
 
 Een onafhankelijke penetratietest, een onafhankelijke toegankelijkheidsaudit, de goedgekeurde effectbeoordeling van de inzetter, een hersteloefening op uw platform en goedkeuring van de beoordelingen van gelijkheidseffecten. De repository noemt deze als poorten en markeert ze niet als gereed.
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

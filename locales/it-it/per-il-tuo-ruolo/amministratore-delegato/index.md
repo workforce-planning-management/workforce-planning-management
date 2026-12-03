@@ -35,4 +35,6 @@ mantenere ciò che abbiamo promesso con le persone che abbiamo?
   d'impatto sulla protezione dei dati approvata dal tuo responsabile e una prova di ripristino sulla tua piattaforma.
 - Quali valutazioni d'impatto sulla parità approvare prima che venga usato qualsiasi punteggio ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

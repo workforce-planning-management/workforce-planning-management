@@ -31,4 +31,6 @@
 - Of u verder gaat dan een demonstratie. De [gereedheidsbeoordeling](../../../../spec/readiness-assessment.md) zegt **niet gereed** en noemt de poorten die alleen mensen kunnen sluiten: een onafhankelijke penetratietest, een toegankelijkheidsaudit, de gegevensbeschermingseffectbeoordeling goedgekeurd door uw functionaris, en een hersteloefening op uw platform.
 - Welke beoordelingen van gelijkheidseffecten u goedkeurt voordat enige scoring wordt gebruikt ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

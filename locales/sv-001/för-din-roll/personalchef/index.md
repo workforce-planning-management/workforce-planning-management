@@ -37,4 +37,6 @@ lagra mer om människor än jag bör?
 - Kollektivavtal och erkända organ är endast utredning och förslag ([worker-unions.md](../../../../spec/worker-unions.md)).
 - Löneskatten är en platshållare.
 
+<Footer>
+
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/for/`) gäller den engelska versionen.

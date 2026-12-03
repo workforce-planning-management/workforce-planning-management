@@ -27,4 +27,6 @@ và chúng ta vận hành cũng như khôi phục nó thế nào?
 - Chưa có phép đo tải nào, và một số màn hình đọc cả một tổ chức vào bộ nhớ.
 - Bản dựng ảnh và tệp compose đã được viết nhưng nên thử trước trong môi trường của bạn.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

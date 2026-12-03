@@ -1,6 +1,6 @@
 # Para a direção de riscos (CRO)
 
-**A pergunta que provavelmente faz:** o que pode correr mal com este sistema, o que o impede e o que ninguém verificou?
+**Perspectiva:** o que pode correr mal com este sistema, o que o impede e o que ninguém verificou?
 
 ## O ponto de partida honesto
 
@@ -27,10 +27,6 @@ A fixação e a assinatura da cadeia de fornecimento, a evidência de carga, as 
 
 Um teste de intrusão independente, uma auditoria de acessibilidade independente, a avaliação de impacto de quem implementa assinada, um exercício de restauro na sua plataforma e a aprovação das avaliações de impacto sobre a igualdade. O repositório declara-as como portas e não as marca como concluídas.
 
-Veja também a [direção de informação](../direção-de-informação/index.md) e a [direção jurídica](../direção-jurídica/index.md).
-
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

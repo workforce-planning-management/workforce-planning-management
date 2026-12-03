@@ -30,4 +30,6 @@
 - Collectieve overeenkomsten en erkende organen zijn alleen onderzoek en voorstel ([worker-unions.md](../../../../spec/worker-unions.md)).
 - Loonbelasting is een plaatsvervanger.
 
+<Footer>
+
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/for/`), dan geldt de Engelse versie.

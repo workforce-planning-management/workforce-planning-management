@@ -1,6 +1,6 @@
 # Untuk Direktur Keamanan
 
-**Pertanyaan yang mungkin Anda ajukan:** bagaimana ini dilindungi, bagaimana kami tahu jika diserang atau disalahgunakan, dan apa yang belum diuji siapa pun?
+**Perspektif:** bagaimana ini dilindungi, bagaimana kami tahu jika diserang atau disalahgunakan, dan apa yang belum diuji siapa pun?
 
 ## Apa yang Anda dapatkan
 
@@ -14,7 +14,7 @@
 | Penyalahgunaan | Batas laju per pemanggil, lebih ketat untuk penghapusan, impor, ekspor, dan rute token | WPM-R74, berkas yang sama |
 | Konfigurasi tak aman | Saat mulai, menolak koneksi basis data atau Redis tak terenkripsi ke host lain dan asal CORS yang hilang | [operations/deployment.md](../../../../spec/operations/deployment.md) |
 | Data saat diam | Cadangan terenkripsi; cache bersama hanya menyimpan pencarian non-personal dan gagal secara terbuka | [operations/backup-and-restore.md](../../../../spec/operations/backup-and-restore.md) |
-| Rantai pasok | Pemeriksaan lisensi dan larangan dengan `cargo deny`, crate bersama yang disertakan, daftar bahan perangkat lunak pada setiap rilis | [production-readiness.md](../../../../spec/production-readiness.md) |
+| Rantai pasok | Pemeriksaan lisensi dan larangan dengan `cargo deny`, crate bersama dengan versi terkunci, daftar bahan perangkat lunak pada setiap rilis | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Insiden | Buku panduan operasi berisi tindakan pertama; Anda menambahkan kontak dan kewajiban pemberitahuan | [operations/runbook.md](../../../../spec/operations/runbook.md) |
 | Penilaian mandiri | Daftar periksa kontrol: terpenuhi, terpenuhi sebagian, tidak terpenuhi, dijawab oleh penyelenggara | [governance/assessment-checklist.md](../../../../spec/governance/assessment-checklist.md) |
 
@@ -33,10 +33,6 @@
 
 Memesan uji penetrasi independen, meninjau model ancaman untuk lingkungan Anda, menjalankan latihan pemulihan di platform Anda, dan mengatur perlindungan cabang di platform hosting. Lihat [penilaian kesiapan](../../../../spec/readiness-assessment.md), yang putusannya **belum siap** untuk penerapan dengan jaminan tinggi.
 
-Lihat juga halaman [Direktur Risiko](../direktur-risiko/index.md) dan [Direktur Informasi](../direktur-informasi/index.md).
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

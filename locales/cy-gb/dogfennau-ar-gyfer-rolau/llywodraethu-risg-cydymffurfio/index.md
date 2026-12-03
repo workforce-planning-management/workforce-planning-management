@@ -1,6 +1,6 @@
 # Llywodraethu, Risg, Cydymffurfio
 
-**Y cwestiynau rydych chi'n debygol o'u gofyn:** pwy sy'n atebol am beth, beth allai fynd o'i le a beth sy'n ei atal, a pha dystiolaeth y gallaf ei dangos i aseswr? Mae'r dudalen hon yn casglu'r deunydd llywodraethu, risg a chydymffurfio mewn un lle. Mae tudalennau'r [Prif Swyddog Risg](../prif-swyddog-risg/index.md) a'r [Prif Swyddog Cyfreithiol](../prif-swyddog-cyfreithiol/index.md) yn cwmpasu'r un tir yn ôl rôl.
+**Safbwynt:** pwy sy'n atebol am beth, beth allai fynd o'i le a beth sy'n ei atal, a pha dystiolaeth y gallaf ei dangos i aseswr? Mae'r dudalen hon yn casglu'r deunydd llywodraethu, risg a chydymffurfio mewn un lle. Mae tudalennau'r [Prif Swyddog Risg](../prif-swyddog-risg/index.md) a'r [Prif Swyddog Cyfreithiol](../prif-swyddog-cyfreithiol/index.md) yn cwmpasu'r un tir yn ôl rôl.
 
 ## Llywodraethu: pwy sy'n penderfynu, a sut y caiff ei gofnodi
 
@@ -47,8 +47,6 @@ Gatiau yw'r rhain, nid cod, ac nid yw'r ystorfa yn eu marcio'n gyflawn: prawf tr
 
 Mae'r tablau'n pwyntio at ddogfennau. Chi a'ch aseswr sydd i benderfynu a yw pob dogfen yn wir am eich defnydd chi. Nid yw profion yr awdur yn adolygiad annibynnol, ac nid yw dim yma yn gyngor cyfreithiol nac yn ardystiad.
 
-## Pa mor gyfredol yw hyn
+<Footer>
 
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

@@ -1,6 +1,6 @@
 # Für die Geschäftsführung (CEO)
 
-**Die Frage, die Sie wahrscheinlich stellen:** Wie steht es um unsere Belegschaft, was braucht meine Aufmerksamkeit, und können wir mit den Menschen, die wir haben, einlösen, was wir versprochen haben?
+**Perspektive:** Wie steht es um unsere Belegschaft, was braucht meine Aufmerksamkeit, und können wir mit den Menschen, die wir haben, einlösen, was wir versprochen haben?
 
 ## Was Sie bekommen
 
@@ -31,10 +31,6 @@
 - Ob Sie es über eine Demonstration hinaus bringen. Die [Reifegradbewertung](../../../../spec/readiness-assessment.md) sagt **nicht bereit** und nennt die Schranken, die nur Menschen schließen können: ein unabhängiger Penetrationstest, ein Barrierefreiheits-Audit, die von Ihrer Beauftragten oder Ihrem Beauftragten unterzeichnete Datenschutz-Folgenabschätzung und eine Wiederherstellungsübung auf Ihrer Plattform.
 - Welche Gleichstellungs-Folgenabschätzungen Sie genehmigen, bevor irgendeine Bewertung verwendet wird ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
-Siehe auch die Seiten für die [Betriebsleitung](../betriebsleitung/index.md), die [Personalleitung](../personalleitung/index.md) und die [Risikoleitung](../risikoleitung/index.md).
-
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

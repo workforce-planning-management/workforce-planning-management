@@ -35,4 +35,6 @@ levere det, vi har lovet, med de medarbejdere, vi har?
   konsekvensanalyse for databeskyttelse, som din ansvarlige har godkendt, og en genopretningsøvelse på din platform.
 - Hvilke konsekvensanalyser for ligestilling du godkender, før nogen scoring tages i brug ([equality-impact/](../../../../spec/equality-impact/template.md)).
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

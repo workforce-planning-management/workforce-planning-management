@@ -30,4 +30,6 @@ tufanye nini kuhusu pengo?
 - Upangaji wa mnyororo muhimu na njia muhimu unahusu project-portfolio-management, si hapa.
 - Bado hakuna kiolesura cha mtumiaji cha ufadhili au mipango ya kuwafanya wa kudumu.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

@@ -73,5 +73,6 @@
     "title": "Page introuvable",
     "body": "Cette adresse n’existe pas sur le site.",
     "home": "Aller à la page d’accueil"
-  }
+  },
+  "roleFooter": "Rédigée à partir de la spécification, et non d'une exécution du logiciel pour cette page. Les chiffres qui changent ne sont pas copiés ici ; le fichier d'état généré du dépôt les contient. WPM est un logiciel de démonstration avec des données synthétiques, et cette page n'affirme pas qu'il convient à votre organisation. Rien ici ne constitue un conseil juridique."
 }

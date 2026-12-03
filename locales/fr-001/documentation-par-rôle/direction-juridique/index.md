@@ -1,6 +1,8 @@
 # Pour la direction juridique (CLO)
 
-**La question que vous vous posez probablement :** quelles obligations juridiques ce logiciel crée-t-il ou aide-t-il à remplir, et que devons-nous décider avant que des données réelles n’y entrent ?
+**Perspective :** quelles obligations juridiques ce logiciel crée-t-il ou aide-t-il à remplir, et que devons-nous décider avant que des données réelles n’y entrent ?
+
+<Footer>
 
 > Rien ici ne constitue un avis juridique. La spécification expose une position, non une conclusion sur une juridiction quelconque.
 
@@ -29,10 +31,4 @@ Plusieurs réglages sont des valeurs par défaut, non des avis juridiques : le p
 
 La base légale de chaque finalité de traitement, l’analyse d’impact relative à la protection des données et sa signature, les accords avec les sous-traitants, le calendrier de conservation que vous adoptez, et l’activation ou non d’une fonction de catégorie particulière.
 
-Voir aussi la [direction des ressources humaines](../direction-des-ressources-humaines/index.md) et la [direction des risques](../direction-des-risques/index.md).
-
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

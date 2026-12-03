@@ -1,6 +1,6 @@
 # Untuk Direktur Operasional (COO)
 
-**Pertanyaan yang mungkin Anda ajukan:** apakah kami punya orang yang tepat, di tempat yang tepat, pada waktu yang tepat, dan apa yang rusak jika seseorang tidak hadir?
+**Perspektif:** apakah kami punya orang yang tepat, di tempat yang tepat, pada waktu yang tepat, dan apa yang rusak jika seseorang tidak hadir?
 
 ## Apa yang Anda dapatkan
 
@@ -27,10 +27,6 @@ Kapasitas direncanakan menurut kolam keterampilan, bukan menurut orang. Setiap b
 - Penjadwalan shift dan perhitungan pajak penggajian bukan pengganti sistem penjadwalan atau penggajian Anda.
 - Beberapa tampilan memuat catatan suatu organisasi ke memori; belum ada angka beban yang diukur ([readiness-assessment.md](../../../../spec/readiness-assessment.md), kesenjangan 8).
 
-Lihat juga [Direktur SDM](../direktur-sdm/index.md) dan [Direktur Utama](../direktur-utama/index.md).
+<Footer>
 
-## Seberapa mutakhir ini
-
-Ditulis pada 2026-10-11 dari spesifikasi, bukan dengan menjalankan perangkat lunak untuk halaman ini. Angka yang berubah (pengujian, migrasi, tugas selesai) tidak disalin ke sini; bacalah di [implementation-status.md](../../../../spec/implementation-status.md), yang dihasilkan oleh sebuah skrip. WPM adalah perangkat lunak demonstrasi dengan data sintetis: halaman ini menyatakan apa yang dilakukan dan tidak dilakukannya, dan tidak menyatakan bahwa ia cocok untuk organisasi Anda. Tidak ada di sini yang merupakan nasihat hukum.
-
-> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-gb-oxendict/for/`), versi bahasa Inggris yang berlaku.
+> Terjemahan ini ditulis oleh AI dan belum ditinjau oleh penutur asli. Jika berbeda dari versi bahasa Inggris (`locales/en-001/for/`), versi bahasa Inggris yang berlaku.

@@ -31,4 +31,6 @@ Lập lịch theo chuỗi găng và đường găng không có ở đây: chúng
 - Một số màn hình nạp hồ sơ của cả một tổ chức vào bộ nhớ; chưa đo được con số tải nào
   ([readiness-assessment.md](../../../../spec/readiness-assessment.md), khoảng trống 8).
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

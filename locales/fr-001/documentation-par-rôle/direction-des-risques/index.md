@@ -1,6 +1,6 @@
 # Pour la direction des risques (CRO)
 
-**La question que vous vous posez probablement :** que pourrait-il arriver de fâcheux avec ce système, qu’est-ce qui l’empêche, et qu’est-ce que personne n’a vérifié ?
+**Perspective :** que pourrait-il arriver de fâcheux avec ce système, qu’est-ce qui l’empêche, et qu’est-ce que personne n’a vérifié ?
 
 ## Le point de départ honnête
 
@@ -27,10 +27,6 @@ L’épinglage et la signature de la chaîne d’approvisionnement, les preuves 
 
 Un test d’intrusion indépendant, un audit d’accessibilité indépendant, l’analyse d’impact du déployeur signée, un exercice de restauration sur votre plateforme, et l’approbation des analyses d’impact sur l’égalité. Le dépôt les déclare comme des verrous et ne les marque pas comme faits.
 
-Voir aussi la [direction des systèmes d’information](../direction-des-systèmes-dinformation/index.md) et la [direction juridique](../direction-juridique/index.md).
+<Footer>
 
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

@@ -1,6 +1,6 @@
 # Pour la direction des ressources humaines (CPO)
 
-**La question que vous vous posez probablement :** cela couvre-t-il tout le cycle de vie des salariés, et puis-je l’utiliser sans détenir sur les personnes plus que je ne le dois ?
+**Perspective :** cela couvre-t-il tout le cycle de vie des salariés, et puis-je l’utiliser sans détenir sur les personnes plus que je ne le dois ?
 
 ## Ce que vous obtenez
 
@@ -30,10 +30,6 @@
 - Les accords collectifs et les organes reconnus ne sont que recherche et proposition ([worker-unions.md](../../../../spec/worker-unions.md)).
 - L’impôt sur la paie n’est qu’une ébauche.
 
-Voir aussi la [direction juridique](../direction-juridique/index.md) et la [direction générale](../direction-générale/index.md).
+<Footer>
 
-## Degré d’actualité
-
-Rédigé le 2026-10-11 à partir de la spécification, et non en exécutant le logiciel pour cette page. Les chiffres qui changent (tests, migrations, tâches terminées) ne sont pas recopiés ici ; lisez-les dans [implementation-status.md](../../../../spec/implementation-status.md), que produit un script. WPM est un logiciel de démonstration avec des données synthétiques : cette page dit ce qu’il fait et ne fait pas, et ne prétend pas qu’il convienne à votre organisation. Rien ici ne constitue un avis juridique.
-
-> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-gb-oxendict/for/`), la version anglaise fait foi.
+> Cette traduction a été écrite par une IA et n’a pas été relue par un locuteur natif. En cas de différence avec la version anglaise (`locales/en-001/for/`), la version anglaise fait foi.

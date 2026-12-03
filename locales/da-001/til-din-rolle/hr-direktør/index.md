@@ -37,4 +37,6 @@ opbevare flere oplysninger om mennesker, end jeg bør?
 - Kollektive overenskomster og anerkendte organer er kun undersøgelse og forslag ([worker-unions.md](../../../../spec/worker-unions.md)).
 - Lønskat er en pladsholder.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

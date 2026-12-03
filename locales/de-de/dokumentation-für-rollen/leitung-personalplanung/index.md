@@ -18,4 +18,6 @@
 
 Lesen Sie zuerst [AGENTS.md](../../../../AGENTS.md): fünf Regeln, dann eine Karte nach Aufgaben.
 
+<Footer>
+
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

@@ -1,6 +1,6 @@
 # Profi diogelwch annibynnol
 
-**Y cwestiwn rydych chi'n debygol o'i ofyn:** sut mae cael pobl na ysgrifennodd y feddalwedd hon i ymosod arni, beth ddylem ni eu cyfeirio ato, a beth ydyn ni'n ei wneud â'r hyn a ganfyddant?
+**Safbwynt:** sut mae cael pobl na ysgrifennodd y feddalwedd hon i ymosod arni, beth ddylem ni eu cyfeirio ato, a beth ydyn ni'n ei wneud â'r hyn a ganfyddant?
 
 Ni wnaed unrhyw brawf annibynnol. Ysgrifennwyd y [model bygythiadau](../../../../spec/governance/threat-model.md) gan yr un cynorthwyydd a ysgrifennodd y feddalwedd ac ni adolygwyd ef gan neb arall, a'r un awdur a roddodd bob rheolaeth a enwir ynddo ar waith. Mae'r [asesiad parodrwydd](../../../../spec/readiness-assessment.md) yn rhestru prawf treiddio annibynnol fel gât na all ond pobl ei chau (WPM-T201, **heb ei wneud**). Briff yw'r dudalen hon ar gyfer y sawl sy'n comisiynu un. Nid cynllun prawf gan brofwr mohoni ac nid yw'n cymryd ei le.
 
@@ -61,8 +61,6 @@ Mae prawf heb ganfyddiadau yn dangos yn unig na chanfu'r profwyr hyn ddim byd, y
 
 Nid yw'n enwi cyflenwr, yn gosod pris nac yn addo safon. Chi sydd i benderfynu pa gynllun neu achrediad y mae eich sector yn ei ddisgwyl gan brofwr.
 
-## Pa mor gyfredol yw hyn
+<Footer>
 
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

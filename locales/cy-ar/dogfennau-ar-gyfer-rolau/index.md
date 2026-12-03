@@ -20,4 +20,4 @@ Un dudalen ar gyfer pob rôl arwain, sy'n dweud beth mae Workforce Planning Mana
 
 Dechreuwch gyda'r [asesiad parodrwydd](../../../spec/readiness-assessment.md): y dyfarniad yw mai meddalwedd arddangos yw hwn ac nad yw'n barod i'w ddefnyddio'n gynhyrchiol mewn sefydliad sydd angen sicrwydd uchel.
 
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

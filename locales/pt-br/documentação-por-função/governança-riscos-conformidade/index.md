@@ -1,6 +1,6 @@
 # Governança, riscos e conformidade
 
-**As perguntas que provavelmente faz:** quem responde por quê, o que pode correr mal e o que o impede, e que evidência posso mostrar a um avaliador? Esta página reúne num só lugar o material de governança, riscos e conformidade. As páginas da [direção de riscos](../direção-de-riscos/index.md) e da [direção jurídica](../direção-jurídica/index.md) cobrem o mesmo terreno por função.
+**Perspectiva:** quem responde por quê, o que pode correr mal e o que o impede, e que evidência posso mostrar a um avaliador? Esta página reúne num só lugar o material de governança, riscos e conformidade. As páginas da [direção de riscos](../direção-de-riscos/index.md) e da [direção jurídica](../direção-jurídica/index.md) cobrem o mesmo terreno por função.
 
 ## Governança: quem decide e como fica registado
 
@@ -47,8 +47,6 @@ São portas, não código, e o repositório não as marca como concluídas: um t
 
 As tabelas apontam para documentos. Se cada documento é verdadeiro para a sua implementação, cabe a si e ao seu avaliador julgar. Os testes do autor não são uma revisão independente, e nada aqui é aconselhamento jurídico nem certificação.
 
-## Quão atual é isto
-
-Escrito em 2026-10-11 a partir da especificação, e não executando o software para esta página. Os números que mudam (testes, migrações, tarefas concluídas) não são copiados aqui; leia-os em [implementation-status.md](../../../../spec/implementation-status.md), gerado por um script. O WPM é software de demonstração com dados sintéticos: esta página diz o que ele faz e o que não faz, e não afirma que seja adequado à sua organização. Nada aqui é aconselhamento jurídico.
+<Footer>
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/for/`), prevalece a versão em inglês.

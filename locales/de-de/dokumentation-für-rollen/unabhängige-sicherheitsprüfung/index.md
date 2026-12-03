@@ -1,6 +1,6 @@
 # Unabhängige Sicherheitsprüfung
 
-**Die Frage, die Sie wahrscheinlich stellen:** Wie bringen wir Menschen, die diese Software nicht geschrieben haben, dazu, sie anzugreifen, worauf sollen wir sie ansetzen, und was tun wir mit dem, was sie finden?
+**Perspektive:** Wie bringen wir Menschen, die diese Software nicht geschrieben haben, dazu, sie anzugreifen, worauf sollen wir sie ansetzen, und was tun wir mit dem, was sie finden?
 
 Es wurde keine unabhängige Prüfung durchgeführt. Das [Bedrohungsmodell](../../../../spec/governance/threat-model.md) schrieb derselbe Assistent, der die Software schrieb, und niemand sonst hat es geprüft; jede darin genannte Kontrolle wurde von diesem Autor erprobt. Die [Reifegradbewertung](../../../../spec/readiness-assessment.md) führt einen unabhängigen Penetrationstest als Schranke auf, die nur Menschen schließen können (WPM-T201, **nicht erledigt**). Diese Seite ist ein Briefing für diejenigen, die einen beauftragen. Sie ist kein Prüfplan einer Prüferin oder eines Prüfers und ersetzt keinen.
 
@@ -61,8 +61,6 @@ Eine Prüfung ohne Befunde zeigt, dass diese Prüfer in diesem Zeitfenster mit d
 
 Sie nennt keinen Anbieter, setzt keinen Preis fest und verspricht keinen Standard. Welches Schema oder welche Akkreditierung Ihre Branche von Prüfern erwartet, entscheiden Sie.
 
-## Wie aktuell dies ist
-
-Geschrieben am 2026-10-11 anhand der Spezifikation, nicht durch einen Lauf der Software für diese Seite. Zahlen, die sich ändern (Tests, Migrationen, erledigte Aufgaben), sind hier nicht kopiert; sie stehen in [implementation-status.md](../../../../spec/implementation-status.md), das ein Skript erzeugt. WPM ist Demonstrationssoftware mit synthetischen Daten: Diese Seite sagt, was sie tut und was nicht, und behauptet nicht, dass sie für Ihre Organisation geeignet ist. Nichts hier ist Rechtsberatung.
+<Footer>
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/for/`).

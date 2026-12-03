@@ -1,6 +1,8 @@
 # Ar gyfer y Prif Swyddog Cyfreithiol
 
-**Y cwestiwn rydych chi'n debygol o'i ofyn:** pa ddyletswyddau cyfreithiol y mae'r feddalwedd hon yn eu creu neu'n helpu gyda nhw, a beth mae'n rhaid i ni ei benderfynu cyn i ddata go iawn fynd i mewn?
+**Safbwynt:** pa ddyletswyddau cyfreithiol y mae'r feddalwedd hon yn eu creu neu'n helpu gyda nhw, a beth mae'n rhaid i ni ei benderfynu cyn i ddata go iawn fynd i mewn?
+
+<Footer>
 
 > Nid yw dim yma yn gyngor cyfreithiol. Mae'r fanyleb yn datgan safbwynt, nid casgliad am unrhyw awdurdodaeth.
 
@@ -29,10 +31,4 @@ Rhagosodiadau yw sawl gosodiad, nid cyngor cyfreithiol: y rhybudd ymddiswyddo, y
 
 Y sail gyfreithlon ar gyfer pob diben prosesu, yr asesiad effaith diogelu data a'i lofnodi, cytundebau prosesydd, yr amserlen gadw a fabwysiadwch, a pha un ai i droi unrhyw nodwedd categori arbennig ymlaen.
 
-Gweler hefyd y [Prif Swyddog Pobl](../prif-swyddog-pobl/index.md) a'r [Prif Swyddog Risg](../prif-swyddog-risg/index.md).
-
-## Pa mor gyfredol yw hyn
-
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.

@@ -36,4 +36,6 @@
 nền tảng của bạn, và đặt bảo vệ nhánh trên nền tảng lưu trữ. Xem
 [đánh giá mức độ sẵn sàng](../../../../spec/readiness-assessment.md), có kết luận **chưa sẵn sàng** cho một triển khai đòi hỏi độ bảo đảm cao.
 
+<Footer>
+
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/for/`), bản tiếng Anh được ưu tiên.

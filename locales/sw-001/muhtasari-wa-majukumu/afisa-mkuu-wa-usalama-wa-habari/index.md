@@ -36,4 +36,6 @@ Kuagiza jaribio huru la kuvamia mfumo, kupitia upya mfano wa vitisho kwa mazingi
 jukwaa lako, na kuweka ulinzi wa matawi kwenye jukwaa la upangishaji. Tazama
 [tathmini ya utayari](../../../../spec/readiness-assessment.md), ambayo uamuzi wake ni **haijawa tayari** kwa usambazaji unaohitaji uhakika wa juu.
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

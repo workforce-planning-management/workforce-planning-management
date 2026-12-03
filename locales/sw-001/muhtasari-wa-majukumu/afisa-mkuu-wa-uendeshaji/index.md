@@ -31,4 +31,6 @@ Upangaji wa mnyororo muhimu na njia muhimu haupo hapa: unahusu project-portfolio
 - Maonyesho kadhaa hupakia rekodi za shirika kwenye kumbukumbu; hakuna kipimo cha mzigo kilichopimwa
   ([readiness-assessment.md](../../../../spec/readiness-assessment.md), pengo la 8).
 
+<Footer>
+
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/for/`), toleo la Kiingereza ndilo linalotangulia.

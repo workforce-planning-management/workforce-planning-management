@@ -1,6 +1,6 @@
 # Para la dirección de estrategia
 
-**La pregunta que probablemente se hace:** ¿está nuestra plantilla configurada para servir a la estrategia, qué necesitaremos y qué debemos hacer con la brecha?
+**Perspectiva:** ¿está nuestra plantilla configurada para servir a la estrategia, qué necesitaremos y qué debemos hacer con la brecha?
 
 ## Qué obtiene
 
@@ -29,10 +29,6 @@
 - La planificación de cadena crítica y de ruta crítica pertenece a project-portfolio-management, no a esta aplicación.
 - Aún no hay interfaz de usuario para la financiación ni para los planes de conversión.
 
-Vea también las páginas de la [dirección general](../dirección-general/index.md) y de la [dirección de operaciones](../dirección-de-operaciones/index.md).
+<Footer>
 
-## Qué tan actual es esto
-
-Escrito el 2026-10-11 a partir de la especificación, no ejecutando el software para esta página. Las cifras que cambian (pruebas, migraciones, tareas hechas) no se copian aquí; léalas en [implementation-status.md](../../../../spec/implementation-status.md), que genera un script. WPM es software de demostración con datos sintéticos: esta página dice lo que hace y lo que no hace, y no afirma que sea adecuado para su organización. Nada de lo aquí escrito es asesoramiento jurídico.
-
-> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-gb-oxendict/for/`), prevalece la versión en inglés.
+> Esta traducción la ha escrito una IA y ningún hablante nativo la ha revisado. Si difiere de la versión en inglés (`locales/en-001/for/`), prevalece la versión en inglés.

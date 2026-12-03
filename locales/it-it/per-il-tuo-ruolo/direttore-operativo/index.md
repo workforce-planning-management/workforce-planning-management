@@ -31,4 +31,6 @@ La pianificazione con catena critica e percorso critico non è qui: appartiene a
 - Diverse viste caricano in memoria gli archivi di un'organizzazione; non è stato misurato alcun dato di carico
   ([readiness-assessment.md](../../../../spec/readiness-assessment.md), lacuna 8).
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

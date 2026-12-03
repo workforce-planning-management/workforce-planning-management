@@ -76,4 +76,6 @@ for databeskyttelse og en genopretningsøvelse på din platform.
 Den nævner ingen leverandør, fastsætter ingen pris og lover ingen standard. Hvilken ordning eller akkreditering din sektor forventer af en
 tester, er op til dig at afgøre.
 
+<Footer>
+
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/for/`), er det den engelske version, der gælder.

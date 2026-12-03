@@ -37,4 +37,6 @@ conservare sulle persone più di quanto dovrei?
 - I contratti collettivi e gli organismi riconosciuti sono solo ricerca e proposta ([worker-unions.md](../../../../spec/worker-unions.md)).
 - L'imposta sulle paghe è un segnaposto.
 
+<Footer>
+
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/for/`), prevale la versione inglese.

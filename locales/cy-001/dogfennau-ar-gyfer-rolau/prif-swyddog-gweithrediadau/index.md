@@ -1,6 +1,6 @@
 # Ar gyfer y Prif Swyddog Gweithrediadau
 
-**Y cwestiwn rydych chi'n debygol o'i ofyn:** oes gennym ni'r bobl iawn, yn y lle iawn, ar yr adeg iawn, a beth sy'n torri os yw rhywun yn absennol?
+**Safbwynt:** oes gennym ni'r bobl iawn, yn y lle iawn, ar yr adeg iawn, a beth sy'n torri os yw rhywun yn absennol?
 
 ## Beth gewch chi
 
@@ -27,10 +27,6 @@ Cynllunnir capasiti yn ôl pwll sgiliau, nid yn ôl person. Mae pob mis-pwll yn 
 - Nid yw amserlennu shifftiau a chyfrifiadau treth cyflogres yn cymryd lle eich systemau rotâu neu gyflogres.
 - Mae sawl golwg yn llwytho cofnodion sefydliad i'r cof; ni fesurwyd unrhyw ffigur llwyth ([readiness-assessment.md](../../../../spec/readiness-assessment.md), bwlch 8).
 
-Gweler hefyd y [Prif Swyddog Pobl](../prif-swyddog-pobl/index.md) a'r [Prif Swyddog Gweithredol](../prif-swyddog-gweithredol/index.md).
+<Footer>
 
-## Pa mor gyfredol yw hyn
-
-Ysgrifennwyd ar 2026-10-11 o'r fanyleb, nid o redeg y meddalwedd ar gyfer y dudalen hon. Nid yw'r ffigurau sy'n newid (profion, mudo, tasgau a gwblhawyd) wedi'u copïo yma; darllenwch nhw yn [implementation-status.md](../../../../spec/implementation-status.md), a gynhyrchir gan sgript. Meddalwedd arddangos yw WPM, gyda data synthetig: mae'r dudalen hon yn dweud beth mae'n ei wneud a beth nad yw'n ei wneud, ac nid yw'n honni ei fod yn addas ar gyfer eich sefydliad. Nid yw dim yma yn gyngor cyfreithiol.
-
-> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-gb-oxendict/for/`), y fersiwn Saesneg sy'n gywir.
+> Ysgrifennwyd y cyfieithiad hwn gan AI ac nid yw siaradwr brodorol wedi'i adolygu. Os yw'n wahanol i'r fersiwn Saesneg (`locales/en-001/for/`), y fersiwn Saesneg sy'n gywir.
