@@ -24,7 +24,7 @@ HR data is often held across separate tools, such as applicant inboxes, leave sp
 ## Features
 
 - **Recruitment and records.** Requisitions, applicant pipeline, onboarding, worker records and org chart.
-- **Time and scheduling.** Time and leave, shifts with working-time checks, the on-call rotation with swaps and reminders, and a staff directory.
+- **Time and scheduling.** Time and leave, shifts with working-time checks, the on-call rotationtion with swaps and reminders, and a staff directory.
 - **Development.** Reviews, 360° feedback, learning, skills gap analysis, training time recommendations and mandatory learning.
 - **Planning and reporting.** Strategic workforce planning, metrics and insights, and a CEO dashboard.
 - **Joiners and leavers.** Dated checklists and a last-day handover with an audit trail.
@@ -49,6 +49,12 @@ The table compares WPM with three categories of HR system. It is a general orien
 - **HR teams.** The [demo tutorial](start/index.md) covers each page using fictitious data.
 - **Developers and architects.** See the [specification](../../spec/index.md) and the [install guide](../../INSTALL.md).
 - **Assessors.** The [readiness assessment](../../spec/readiness-assessment.md) lists the gaps between WPM and production use.
+
+## Getting help
+
+- **Report a bug or ask a question** in the [issue tracker](https://github.com/workforce-planning-management/workforce-planning-management/issues). State the page, what you did, what you expected and what happened. Do not include real personal data.
+- **Report a security problem** by email, as described in the [security policy](../../SECURITY.md), not in a public issue.
+- **Learn a task in the application.** The **Help** link in the application's header opens the help page and the walkthroughs for employees, managers and HR. Each error message also links to it.
 
 ## Next steps
 

@@ -26,7 +26,7 @@ The author could not check these. Each row names the threat model's own entry, s
 
 | Area | What to try | Threat |
 | --- | --- | --- |
-| Tokens | Algorithm confusion, a key set that rotates while requests are in flight, an expired or not-yet-valid token, a token for another audience | T1, T2 |
+| Tokens | Algorithm confusion, a key set that rotationtes while requests are in flight, an expired or not-yet-valid token, a token for another audience | T1, T2 |
 | Need to know | Every read route as a caller with no attributes and as a neighbour; a route the classification table does not know; a write that the policy allows but the handler should refuse | T3, T4, T6 |
 | Privileged attributes | Whether an attribute in a token can be added, replayed or inherited; who can mint one; a shared or long-lived administrator | T24 |
 | Injection | Fuzz every parameter, path segment and body field; the erasure and retention statements are built from typed identifiers and were read, not fuzzed | T12 |
@@ -65,18 +65,15 @@ Fill these in with your own security and legal teams. None is decided here.
 
 ## What a clean report does and does not mean
 
-A test with no findings shows that these testers, in this window, with this scope and these identities, found nothing.
-It does not show the absence of flaws, it does not cover a configuration you changed afterwards, and it does not
-replace the other gates: an accessibility audit, your data protection impact assessment signed off, and a restore drill on
-your platform.
+A test with no findings shows that these testers, in this window, with this scope and these
+identities, found nothing.
+It does not show the absence of flaws, it does not cover a configuration you changed afterwards,
+and it does not replace the other gates: an accessibility audit, your data protection impact
+assessment signed off, and a restore drill on your platform.
 
 ## What this page does not do
 
 It does not name a supplier, set a price or promise a standard. Which scheme or accreditation your sector expects of a
 tester is for you to decide.
 
-## How current this is
-
-Written on 2026-10-11 from the specification, not from a run of the software for this page. Counts that change are in
-[implementation-status.md](../../../../spec/implementation-status.md), which a script generates. WPM is demonstration
-software with synthetic data. Nothing here is legal advice.
+<Footer>

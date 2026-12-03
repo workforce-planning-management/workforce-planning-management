@@ -51,7 +51,7 @@ Production needs three kinds of evidence, and software alone supplies only the f
 - **20%** **Data protection impact assessment.** A pack to adapt exists: an impact assessment, a data flow, a record of processing and a retention schedule ([spec/governance](../../../spec/governance/dpia.md)). Rests on: the pack. Remains: there is no deployer, so no data protection officer has signed off an assessment, a legal basis, a retention schedule or a processor agreement (gate WPM-G5).
 - **15%** **Equality impact assessments.** A template and a register exist ([equality-impact](../../../spec/equality-impact/template.md)). Rests on: the template. Remains: the deployer writes and approves an assessment for its own use.
 - **40%** **Hosting and operation.** A production configuration, a container image, and documents for deployment and upgrades exist. Rests on: those documents and the restore drill. Remains: nothing has been run on a hardened host, and a deployer has to operate the service.
-- **10%** **Support.** There is an issue tracker and a security policy ([SECURITY.md](../../../SECURITY.md)). Rests on: those two. Remains: there is no support contract, service level, on-call rotation or organization behind WPM.
+- **10%** **Support.** There is an issue tracker and a security policy ([SECURITY.md](../../../SECURITY.md)). Rests on: those two. Remains: there is no support contract, service level, on-call rotationtion or organization behind WPM.
 
 ## What this page does not claim
 

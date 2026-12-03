@@ -7,7 +7,7 @@ what breaks if someone is away?
 
 | You want to know | Where WPM answers | Read |
 | --- | --- | --- |
-| Can a team cover absence | Backups per person, the on-call rota with swaps and reminders, and a cover view that says plainly when nobody is available | [people-directory-and-cover.md](../../../../spec/people-directory-and-cover.md) |
+| Can a team cover absence | Backups per person, the on-call rotationtion with swaps and reminders, and a cover view that says plainly when nobody is available | [people-directory-and-cover.md](../../../../spec/people-directory-and-cover.md) |
 | Time, attendance and leave | Time entries, leave requests with an approval path, accruals, and shifts | [workforce-management.md](../../../../spec/workforce-management.md) |
 | Are working-time limits being respected | Advisory working-time guardrails; they warn and do not block | WPM-R27, same file |
 | Capacity by skill, month by month | Skill pools, supply and program demand, partner commitments, the constraint pool, and a start check that is a suggestion, with recorded start decisions | [delivery-capacity.md](../../../../spec/delivery-capacity.md) |
@@ -31,12 +31,4 @@ Critical chain and critical path scheduling are not here: they belong to project
 - Several views load an organization's records into memory; no load figure has been measured
   ([readiness-assessment.md](../../../../spec/readiness-assessment.md), gap 8).
 
-See also [Chief People Officer](../chief-people-officer/index.md) and [Chief Executive Officer](../chief-executive-officer/index.md).
-
-## How current this is
-
-Written on 2026-10-11 from the specification, not from a run of the software for this page. Figures that change
-(tests, migrations, tasks done) are not copied here; read them in
-[implementation-status.md](../../../../spec/implementation-status.md), which a script generates. WPM is demonstration software
-with synthetic data: this page says what it does and does not do, and is not a claim that it is fit for your
-organization. Nothing here is legal advice.
+<Footer>
