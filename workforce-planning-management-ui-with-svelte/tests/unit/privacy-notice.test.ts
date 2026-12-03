@@ -16,10 +16,19 @@ const REPO = join(__dirname, "../../..");
  */
 function privacyNoticeFile(locale: string): string | null {
   const peer = (dir: string) => join(dir, ".locale-peer-id");
-  const wanted = readFileSync(peer(join(REPO, "locales", "en-001", "privacy")), "utf8").trim();
-  for (const entry of readdirSync(join(REPO, "locales", locale), { withFileTypes: true })) {
+  const wanted = readFileSync(
+    peer(join(REPO, "locales", "en-001", "privacy")),
+    "utf8",
+  ).trim();
+  for (const entry of readdirSync(join(REPO, "locales", locale), {
+    withFileTypes: true,
+  })) {
     const dir = join(REPO, "locales", locale, entry.name);
-    if (entry.isDirectory() && existsSync(peer(dir)) && readFileSync(peer(dir), "utf8").trim() === wanted) {
+    if (
+      entry.isDirectory() &&
+      existsSync(peer(dir)) &&
+      readFileSync(peer(dir), "utf8").trim() === wanted
+    ) {
       return join(dir, "index.md");
     }
   }
@@ -35,7 +44,10 @@ describe("the privacy notice link", () => {
 
   it.each(LOCALES)("%s has a notice on the website", (locale) => {
     const file = privacyNoticeFile(locale);
-    expect(file, `no privacy notice folder in locales/${locale}/`).not.toBeNull();
+    expect(
+      file,
+      `no privacy notice folder in locales/${locale}/`,
+    ).not.toBeNull();
     expect(existsSync(file!)).toBe(true);
   });
 
