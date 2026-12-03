@@ -129,7 +129,12 @@ export function listMyOrganizationScope(init?: FetchLike): Promise<string[]> {
 
 /** One page of workers (the service serves 500 at most per call); `cursor` is the last page's `next`. */
 export function listWorkersPage(
-  opts: { department?: string; status?: string; limit?: number; cursor?: string | null } = {},
+  opts: {
+    department?: string;
+    status?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {},
   init?: FetchLike,
 ): Promise<Page<Worker>> {
   return apiPage(
