@@ -249,6 +249,24 @@ A second set of locale files under another name (as the shared `tools/gen_sitema
 sitemap already lives at `/<locale>/sitemap.xml`, so the index names those. The repository's `locales/<locale>/sitemap.xml` is a generated copy.
 **Rejected:** one flat file (it grows with the square of the locale count, since every URL lists every translation); a hand-kept file per locale.
 
+## WPM-R311 — Every folder in a locale is named in that locale's language and script
+
+In every non-English locale, each directory under `locales/<locale>/` is named in that locale's language and script, not romanized and not
+English: the four sections that were still English (`for`, `start`, `path-to-production`, `privacy`) take the name of their own translated page
+title (`demo-tutorial`, `datenschutzhinweis` in `de-de`; `デモのチュートリアル`, `プライバシーに関するお知らせ` in `ja-jp`), as the role pages and
+`evaluate` already did. The site's addresses keep the English word (`/de-de/start/`) so a link or a bookmark does not depend on a language; the
+site finds a locale's folder for a section by its `.locale-peer-id`, which is the same in every locale. The English locales keep the English names.
+
+*Acceptance:* every locale has exactly one directory for each of the five sections by peer id (checked for all 53 locales); no non-English
+locale has a directory named `for`, `start`, `path-to-production` or `privacy`; no link in `locales/` is dead; the site builds every section page
+in every locale; unit tests for `sectionPath` and `canonicalRepoPath` and for a link between two locale pages.
+
+## WPM-D250 — Folder names come from the translated page titles; addresses stay English
+
+The names are the slug of each locale's own page title (lower case where the script has case, words joined by `-`), so no word is invented
+for the folder and each is as formal as the page. **Rejected:** translated addresses for the four sections (`/de-de/demo-tutorial/`), which would
+move every existing link and need a per-locale route table; romanized folder names, which the requirement forbids.
+
 ## Not done
 
 Machine translations (Welsh, Mandarin, Arabic, Hindi) have had no native-speaker review. The other 10

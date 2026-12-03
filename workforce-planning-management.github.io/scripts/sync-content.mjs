@@ -31,13 +31,46 @@ function peer(dir) {
   return existsSync(p) ? readFileSync(p, "utf8").trim() : null;
 }
 
+// A locale's directory for a section, found by the section's `.locale-peer-id` (the same in every locale), because the directory's name is
+// translated: `start`, `path-to-production`, `privacy` and `for` are `demo-tutorial`, `der-weg-in-den-produktivbetrieb`, `datenschutzhinweis` and
+// `dokumentation-für-rollen` in `de-de`. The site's address keeps the English word (`/de-de/start/`); only the folder is in the language.
+const SECTIONS = ["for", "start", "path-to-production", "privacy", "evaluate"];
+/** @param {string} locale @param {string} section @returns {string | null} the directory name, or null where the locale has none */
+function sectionDir(locale, section) {
+  const wanted = peer(`locales/en-001/${section}`);
+  const base = join(ROOT, "locales", locale);
+  if (wanted) {
+    for (const name of readdirSync(base)) {
+      if (statSync(join(base, name)).isDirectory() && peer(`locales/${locale}/${name}`) === wanted) return name;
+    }
+  }
+  return existsSync(join(base, section)) ? section : null;
+}
+/** Every locale's section directories, for the site to turn a repository path in a link into a route. */
+function sections() {
+  /** @type {Record<string, Record<string, string>>} */
+  const out = {};
+  for (const locale of readdirSync(join(ROOT, "locales")).sort()) {
+    /** @type {Record<string, string>} */
+    const row = {};
+    for (const section of SECTIONS) {
+      const dir = sectionDir(locale, section);
+      if (dir) row[section] = dir;
+    }
+    out[locale] = row;
+  }
+  return out;
+}
+
 // Each locale's list (for/index.md) and briefs, with the `.locale-peer-id` that names the same page in every locale:
 // a brief's directory name is translated (`chief-risk-officer`, `prif-swyddog-risg`, `رئيس-المخاطر`), its peer id is not.
 function briefs() {
   const lists = [];
   const pages = [];
   for (const locale of readdirSync(join(ROOT, "locales")).sort()) {
-    const forDir = `locales/${locale}/for`;
+    const forName = sectionDir(locale, "for");
+    if (!forName) continue;
+    const forDir = `locales/${locale}/${forName}`;
     if (!existsSync(join(ROOT, forDir, "index.md"))) continue;
     lists.push({ locale, path: `${forDir}/index.md`, peer: peer(forDir) });
     for (const slug of readdirSync(join(ROOT, forDir)).sort()) {
@@ -57,7 +90,7 @@ function homes() {
     .map((locale) => ({
       locale,
       path: `locales/${locale}/index.md`,
-      start: `locales/${locale}/start/index.md`,
+      start: `locales/${locale}/${sectionDir(locale, "start")}/index.md`,
       peer: peer(`locales/${locale}`),
     }));
 }
@@ -66,11 +99,11 @@ function homes() {
 function productions() {
   return readdirSync(join(ROOT, "locales"))
     .sort()
-    .filter((locale) => existsSync(join(ROOT, "locales", locale, "path-to-production", "index.md")))
+    .filter((locale) => sectionDir(locale, "path-to-production"))
     .map((locale) => ({
       locale,
-      path: `locales/${locale}/path-to-production/index.md`,
-      peer: peer(`locales/${locale}/path-to-production`),
+      path: `locales/${locale}/${sectionDir(locale, "path-to-production")}/index.md`,
+      peer: peer(`locales/${locale}/${sectionDir(locale, "path-to-production")}`),
     }));
 }
 
@@ -78,11 +111,11 @@ function productions() {
 function privacies() {
   return readdirSync(join(ROOT, "locales"))
     .sort()
-    .filter((locale) => existsSync(join(ROOT, "locales", locale, "privacy", "index.md")))
+    .filter((locale) => sectionDir(locale, "privacy"))
     .map((locale) => ({
       locale,
-      path: `locales/${locale}/privacy/index.md`,
-      peer: peer(`locales/${locale}/privacy`),
+      path: `locales/${locale}/${sectionDir(locale, "privacy")}/index.md`,
+      peer: peer(`locales/${locale}/${sectionDir(locale, "privacy")}`),
     }));
 }
 
@@ -104,7 +137,7 @@ function render() {
     files[p] = readFileSync(join(ROOT, p), "utf8");
   return (
     JSON.stringify(
-      { generated: "by scripts/sync-content.mjs from the monorepo; do not edit by hand", homes: home, productions: production, privacies: privacy, lists, briefs: pages, files },
+      { generated: "by scripts/sync-content.mjs from the monorepo; do not edit by hand", homes: home, productions: production, privacies: privacy, lists, briefs: pages, sections: sections(), files },
       null,
       2,
     ) + "\n"

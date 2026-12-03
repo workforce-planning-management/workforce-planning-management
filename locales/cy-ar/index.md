@@ -6,9 +6,9 @@ Mae Rheoli Cynllunio'r Gweithlu (Workforce Planning Management, WPM) yn cyfuno r
 
 Iaith: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Meddalwedd arddangos, nad yw'n barod eto ar gyfer defnydd cynhyrchu.** Mae [y llwybr i ddefnydd cynhyrchu](path-to-production/index.md) yn dweud beth fyddai ei angen a pha mor barod yw pob rhan. Mae'n defnyddio data synthetig yn unig, ac enghreifftiau yw ei gyfrifiadau statudol. Peidiwch â rhoi data personol go iawn ynddo. Gweler [y sefyllfa reoleiddiol](../../spec/regulatory.md) (Saesneg).
+> **Meddalwedd arddangos, nad yw'n barod eto ar gyfer defnydd cynhyrchu.** Mae [y llwybr i ddefnydd cynhyrchu](y-llwybr-i-ddefnydd-cynhyrchu/index.md) yn dweud beth fyddai ei angen a pha mor barod yw pob rhan. Mae'n defnyddio data synthetig yn unig, ac enghreifftiau yw ei gyfrifiadau statudol. Peidiwch â rhoi data personol go iawn ynddo. Gweler [y sefyllfa reoleiddiol](../../spec/regulatory.md) (Saesneg).
 
-[Rhedeg yr arddangosiad](start/index.md) [Dogfennau rôl](for/index.md) [Cod ffynhonnell ar GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Rhedeg yr arddangosiad](tiwtorial-arddangos/index.md) [Dogfennau rôl](dogfennau-ar-gyfer-rolau/index.md) [Cod ffynhonnell ar GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Manteision
 
@@ -46,8 +46,8 @@ Mae'r tabl yn cymharu WPM â thri chategori o system adnoddau dynol. Canllaw cyf
 
 ## Cynulleidfa
 
-- **Swyddogion gweithredol.** Mae'r [dogfennau rôl](for/index.md) yn nodi beth mae WPM yn ei ddarparu i bob rôl arwain a sut i ddarllen ei allbwn.
-- **Timau adnoddau dynol.** Mae'r [tiwtorial arddangos](start/index.md) yn cwmpasu pob tudalen gan ddefnyddio data ffug.
+- **Swyddogion gweithredol.** Mae'r [dogfennau rôl](dogfennau-ar-gyfer-rolau/index.md) yn nodi beth mae WPM yn ei ddarparu i bob rôl arwain a sut i ddarllen ei allbwn.
+- **Timau adnoddau dynol.** Mae'r [tiwtorial arddangos](tiwtorial-arddangos/index.md) yn cwmpasu pob tudalen gan ddefnyddio data ffug.
 - **Datblygwyr a phenseiri.** Gweler y [fanyleb](../../spec/index.md) a'r [canllaw gosod](../../INSTALL.md) (Saesneg).
 - **Aseswyr.** Mae'r [asesiad parodrwydd](../../spec/readiness-assessment.md) (Saesneg) yn rhestru'r bylchau rhwng WPM a defnydd cynhyrchu.
 
@@ -57,4 +57,4 @@ Mae'r tabl yn cymharu WPM â thri chategori o system adnoddau dynol. Canllaw cyf
 2. **Rhedwch yr arddangosiad.** Mae'r daith yn rhedeg ar beiriant lleol gyda data ffug.
 3. **Anfonwch adborth.** Gweler [sut i wneud sylw](../../RFC.md) a [sut i gyfrannu](../../CONTRIBUTING.md) (Saesneg).
 
-[Rhedeg yr arddangosiad](start/index.md) [Dogfennaeth](../../index.md)
+[Rhedeg yr arddangosiad](tiwtorial-arddangos/index.md) [Dogfennaeth](../../index.md)

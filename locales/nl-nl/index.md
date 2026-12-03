@@ -6,9 +6,9 @@ Personeelsplanning (Workforce Planning Management, WPM) brengt werving, tijd en 
 
 Taal: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Demonstratiesoftware, nog niet geschikt voor productiegebruik.** WPM gebruikt uitsluitend synthetische gegevens en de wettelijke berekeningen zijn illustratief. Voer geen echte persoonsgegevens in. [De weg naar productie](path-to-production/index.md) beschrijft wat productiegebruik zou vereisen en hoe ver elk onderdeel is. Zie ook [het regelgevende standpunt](../../spec/regulatory.md).
+> **Demonstratiesoftware, nog niet geschikt voor productiegebruik.** WPM gebruikt uitsluitend synthetische gegevens en de wettelijke berekeningen zijn illustratief. Voer geen echte persoonsgegevens in. [De weg naar productie](de-weg-naar-productie/index.md) beschrijft wat productiegebruik zou vereisen en hoe ver elk onderdeel is. Zie ook [het regelgevende standpunt](../../spec/regulatory.md).
 
-[Demo uitvoeren](start/index.md) [Rolbeschrijvingen](for/index.md) [Broncode op GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Demo uitvoeren](demo-handleiding/index.md) [Rolbeschrijvingen](voor-uw-rol/index.md) [Broncode op GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Voordelen
 
@@ -45,8 +45,8 @@ De tabel vergelijkt WPM met drie categorieën HR-systemen. Het is een algemene o
 
 ## Doelgroep
 
-- **Bestuurders.** De [rolbeschrijvingen](for/index.md) leggen uit wat WPM voor elke leidinggevende rol biedt en hoe de uitvoer te lezen is.
-- **HR-teams.** De [demo-handleiding](start/index.md) behandelt elke pagina aan de hand van fictieve gegevens.
+- **Bestuurders.** De [rolbeschrijvingen](voor-uw-rol/index.md) leggen uit wat WPM voor elke leidinggevende rol biedt en hoe de uitvoer te lezen is.
+- **HR-teams.** De [demo-handleiding](demo-handleiding/index.md) behandelt elke pagina aan de hand van fictieve gegevens.
 - **Ontwikkelaars en architecten.** Zie de [specificatie](../../spec/index.md) en de [installatiehandleiding](../../INSTALL.md).
 - **Beoordelaars.** De [gereedheidsbeoordeling](../../spec/readiness-assessment.md) somt de hiaten op tussen WPM en productiegebruik.
 
@@ -62,6 +62,6 @@ De tabel vergelijkt WPM met drie categorieën HR-systemen. Het is een algemene o
 2. **Voer de demo uit.** De rondleiding draait op een lokale machine met fictieve gegevens.
 3. **Geef feedback.** Zie [hoe u kunt reageren](../../RFC.md) en [hoe u kunt bijdragen](../../CONTRIBUTING.md).
 
-[Demo uitvoeren](start/index.md) [Documentatie](../../index.md)
+[Demo uitvoeren](demo-handleiding/index.md) [Documentatie](../../index.md)
 
 > Deze vertaling is door AI gemaakt en niet beoordeeld door een moedertaalspreker van het Nederlands. Wijkt zij af van de Engelse versie (`locales/en-001/`), dan geldt de Engelse versie.

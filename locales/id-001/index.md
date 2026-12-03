@@ -6,9 +6,9 @@ Workforce Planning Management (WPM) menyatukan rekrutmen, waktu dan cuti, pengem
 
 Bahasa: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Perangkat lunak demonstrasi, belum siap untuk penggunaan produksi.** WPM hanya memakai data sintetis, dan perhitungan hukumnya bersifat ilustratif. Jangan memasukkan data pribadi yang nyata. [Jalan menuju produksi](path-to-production/index.md) menjelaskan apa yang dibutuhkan penggunaan produksi dan seberapa siap setiap bagiannya. Lihat juga [posisi regulasi](../../spec/regulatory.md).
+> **Perangkat lunak demonstrasi, belum siap untuk penggunaan produksi.** WPM hanya memakai data sintetis, dan perhitungan hukumnya bersifat ilustratif. Jangan memasukkan data pribadi yang nyata. [Jalan menuju produksi](jalan-menuju-produksi/index.md) menjelaskan apa yang dibutuhkan penggunaan produksi dan seberapa siap setiap bagiannya. Lihat juga [posisi regulasi](../../spec/regulatory.md).
 
-[Jalankan demo](start/index.md) [Dokumentasi peran](for/index.md) [Kode sumber di GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Jalankan demo](panduan-demo/index.md) [Dokumentasi peran](dokumentasi-untuk-setiap-peran/index.md) [Kode sumber di GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Manfaat
 
@@ -45,8 +45,8 @@ Tabel ini membandingkan WPM dengan tiga kategori sistem SDM. Ini adalah orientas
 
 ## Untuk siapa
 
-- **Eksekutif.** [Dokumentasi peran](for/index.md) menjelaskan apa yang disediakan WPM bagi setiap peran kepemimpinan dan cara membaca keluarannya.
-- **Tim SDM.** [Panduan demo](start/index.md) membahas setiap halaman dengan data fiktif.
+- **Eksekutif.** [Dokumentasi peran](dokumentasi-untuk-setiap-peran/index.md) menjelaskan apa yang disediakan WPM bagi setiap peran kepemimpinan dan cara membaca keluarannya.
+- **Tim SDM.** [Panduan demo](panduan-demo/index.md) membahas setiap halaman dengan data fiktif.
 - **Pengembang dan arsitek.** Lihat [spesifikasi](../../spec/index.md) dan [panduan instalasi](../../INSTALL.md).
 - **Penilai.** [Penilaian kesiapan](../../spec/readiness-assessment.md) mencantumkan kesenjangan antara WPM dan penggunaan produksi.
 
@@ -62,4 +62,4 @@ Tabel ini membandingkan WPM dengan tiga kategori sistem SDM. Ini adalah orientas
 2. **Jalankan demo.** Tur ini berjalan di mesin lokal dengan data fiktif.
 3. **Kirim masukan.** Lihat [cara memberi komentar](../../RFC.md) dan [cara berkontribusi](../../CONTRIBUTING.md).
 
-[Jalankan demo](start/index.md) [Dokumentasi](../../index.md)
+[Jalankan demo](panduan-demo/index.md) [Dokumentasi](../../index.md)

@@ -7755,3 +7755,11 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   functions in `src/lib`, `svelte-check` clean, a real build (largest locale sitemap about 170 KB), and the end-to-end sitemap test against the built site.
   **Not done:** the other end-to-end tests were not run after this change; the stray `locales/en-us/communications/` (GitHub Discussions drafts,
   not locale pages, with no peer ids) is left where it is, and where it belongs is the owner's call.
+- [x] WPM-T692 (2026-12-03) **The four English folders in each non-English locale are named in its language and script.** *(WPM-R311, WPM-D250)* 196
+  folders renamed (`for`, `start`, `path-to-production`, `privacy` in 49 locales) from the slug of each page's own translated title, with the 343 relative
+  links that named them rewritten against the old layout first. `scripts/sync-content.mjs` finds each section by `.locale-peer-id` and writes `sections`
+  into `docs.json`; the four section routes read their page through `sectionPath`, and a link between locale pages resolves through `canonicalRepoPath`, so
+  addresses are unchanged. **Verified:** every locale has exactly one folder per section by peer id; `check-links.py` 0 dead; the site's unit tests (79) with
+  100% of lines, statements and functions; `svelte-check` clean; a real build with the section pages present in the locales spot-checked (de-de, ja-jp,
+  ar-001, cy-001) and the 53 sitemaps unchanged. **Not done:** the folder names are the page titles slugged, so some are long, and a native speaker has not
+  reviewed any; the shared `tools/gen_sitemap.py` was not run; the Playwright run is reported separately.

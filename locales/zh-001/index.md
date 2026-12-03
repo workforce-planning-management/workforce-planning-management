@@ -6,9 +6,9 @@
 
 语言：العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **演示软件，尚未准备好用于生产。** [走向生产使用之路](path-to-production/index.md)说明生产使用需要什么，以及每一部分的就绪程度。它只使用合成数据，其法定计算仅作示例。请勿录入真实的个人数据。参见[监管立场](../../spec/regulatory.md)（英文）。
+> **演示软件，尚未准备好用于生产。** [走向生产使用之路](走向生产使用之路/index.md)说明生产使用需要什么，以及每一部分的就绪程度。它只使用合成数据，其法定计算仅作示例。请勿录入真实的个人数据。参见[监管立场](../../spec/regulatory.md)（英文）。
 
-[运行演示](start/index.md) [角色文档](for/index.md) [GitHub 上的源代码](https://github.com/workforce-planning-management/workforce-planning-management)
+[运行演示](演示教程/index.md) [角色文档](面向各角色的文档/index.md) [GitHub 上的源代码](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## 优势
 
@@ -46,8 +46,8 @@
 
 ## 目标读者
 
-- **高管。** [角色文档](for/index.md)说明 WPM 为各领导角色提供的内容以及如何解读其输出。
-- **人力资源团队。** [演示教程](start/index.md)使用虚构数据介绍每个页面。
+- **高管。** [角色文档](面向各角色的文档/index.md)说明 WPM 为各领导角色提供的内容以及如何解读其输出。
+- **人力资源团队。** [演示教程](演示教程/index.md)使用虚构数据介绍每个页面。
 - **开发者和架构师。** 参见[规范](../../spec/index.md)和[安装指南](../../INSTALL.md)（英文）。
 - **评估人员。** [就绪评估](../../spec/readiness-assessment.md)（英文）列出 WPM 与生产使用之间的差距。
 
@@ -57,4 +57,4 @@
 2. **运行演示。** 导览在本地计算机上使用虚构数据运行。
 3. **提交反馈。** 参见[如何提出意见](../../RFC.md)和[如何贡献](../../CONTRIBUTING.md)（英文）。
 
-[运行演示](start/index.md) [文档](../../index.md)
+[运行演示](演示教程/index.md) [文档](../../index.md)

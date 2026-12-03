@@ -6,9 +6,9 @@ Workforce Planning Management (WPM) reúne en una sola aplicación la selección
 
 Idioma: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Software de demostración, aún no listo para uso en producción.** WPM usa solo datos sintéticos y sus cálculos legales son ilustrativos. No introduzca datos personales reales. [El camino a producción](path-to-production/index.md) explica qué necesitaría el uso en producción y cuán preparada está cada parte. Véase también [la posición regulatoria](../../spec/regulatory.md).
+> **Software de demostración, aún no listo para uso en producción.** WPM usa solo datos sintéticos y sus cálculos legales son ilustrativos. No introduzca datos personales reales. [El camino a producción](el-camino-hacia-la-producción/index.md) explica qué necesitaría el uso en producción y cuán preparada está cada parte. Véase también [la posición regulatoria](../../spec/regulatory.md).
 
-[Ejecutar la demostración](start/index.md) [Informes por rol](for/index.md) [Código fuente en GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Ejecutar la demostración](tutorial-de-la-demostración/index.md) [Informes por rol](documentación-para-cada-rol/index.md) [Código fuente en GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Ventajas
 
@@ -45,8 +45,8 @@ La tabla compara WPM con tres categorías de sistemas de recursos humanos. Es un
 
 ## A quién se dirige
 
-- **Directivos.** Los [informes por rol](for/index.md) exponen qué ofrece WPM a cada rol directivo y cómo leer lo que muestra.
-- **Equipos de recursos humanos.** El [tutorial de la demostración](start/index.md) recorre cada página con datos ficticios.
+- **Directivos.** Los [informes por rol](documentación-para-cada-rol/index.md) exponen qué ofrece WPM a cada rol directivo y cómo leer lo que muestra.
+- **Equipos de recursos humanos.** El [tutorial de la demostración](tutorial-de-la-demostración/index.md) recorre cada página con datos ficticios.
 - **Desarrolladores y arquitectos.** Véanse la [especificación](../../spec/index.md) y la [guía de instalación](../../INSTALL.md).
 - **Evaluadores.** La [evaluación de preparación](../../spec/readiness-assessment.md) enumera las carencias entre WPM y el uso en producción.
 
@@ -62,4 +62,4 @@ La tabla compara WPM con tres categorías de sistemas de recursos humanos. Es un
 2. **Ejecute la demostración.** El recorrido funciona en una computadora local con datos ficticios.
 3. **Envíe comentarios.** Véanse [cómo comentar](../../RFC.md) y [cómo contribuir](../../CONTRIBUTING.md).
 
-[Ejecutar la demostración](start/index.md) [Documentación](../../index.md)
+[Ejecutar la demostración](tutorial-de-la-demostración/index.md) [Documentación](../../index.md)

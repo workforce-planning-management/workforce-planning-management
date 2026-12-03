@@ -30,6 +30,29 @@ const FILES: Record<string, string> = docs.files;
 const LISTS: Entry[] = docs.lists;
 const BRIEFS: Brief[] = docs.briefs;
 const HOMES: (Entry & { start: string })[] = docs.homes;
+/** Each locale's directory for each section: the names are translated, the peer ids are not (`scripts/sync-content.mjs`). */
+const SECTIONS: Record<string, Record<string, string>> = docs.sections;
+
+/** The sections of a locale that have a translated directory name. */
+export type Section = "for" | "start" | "path-to-production" | "privacy" | "evaluate";
+
+/** The repository path of a section's page in a locale, whatever the directory is called in that locale's language. */
+export function sectionPath(locale: string, section: Section): string {
+  return `locales/${locale}/${SECTIONS[locale]?.[section] ?? section}/index.md`;
+}
+
+/**
+ * A repository path with a locale's translated section directory put back to its English name (`locales/de-de/demo-tutorial/index.md`
+ * becomes `locales/de-de/start/index.md`), so a link between two locale pages resolves to the same route whatever the language.
+ */
+export function canonicalRepoPath(path: string): string {
+  const match = /^locales\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
+  const row = match ? SECTIONS[match[1]!] : undefined;
+  if (!match || !row) return path;
+  const dir = match[2]!.normalize("NFC");
+  const section = Object.keys(row).find((name) => row[name]!.normalize("NFC") === dir);
+  return section ? `locales/${match[1]}/${section}${match[3] ?? ""}` : path;
+}
 const PRODUCTIONS: Entry[] = docs.productions;
 const PRIVACIES: Entry[] = docs.privacies;
 
@@ -150,7 +173,7 @@ export function rewriteHref(from: string, href: string, route: (r: string) => st
   const target = rawPath === "" ? from : joinRepoPath(from, decoded);
   const hash = frag ? `#${frag}` : "";
   if (target === null) return `${REPO_URL}${hash}`;
-  const page = routeOfRepoPath(target, hasBrief);
+  const page = routeOfRepoPath(canonicalRepoPath(target), hasBrief);
   if (page) return route(page) + hash;
   const kind = /\.[^/]+$/.test(target) ? "blob" : "tree";
   return `${REPO_URL}/${kind}/main/${target.split("/").map(encodeURIComponent).join("/")}${hash}`;

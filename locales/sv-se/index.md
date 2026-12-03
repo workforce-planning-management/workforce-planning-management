@@ -6,9 +6,9 @@ Arbetskraftsplanering (Workforce Planning Management, WPM) samlar rekrytering, t
 
 Språk: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Demonstrationsprogramvara, ännu inte redo för produktionsbruk.** WPM använder endast syntetiska data, och dess lagstadgade beräkningar är exempel. Ange inga verkliga personuppgifter. [Vägen till produktion](path-to-production/index.md) beskriver vad produktionsbruk skulle kräva och hur långt varje del har kommit. Se även [den regulatoriska ståndpunkten](../../spec/regulatory.md).
+> **Demonstrationsprogramvara, ännu inte redo för produktionsbruk.** WPM använder endast syntetiska data, och dess lagstadgade beräkningar är exempel. Ange inga verkliga personuppgifter. [Vägen till produktion](vägen-till-produktion/index.md) beskriver vad produktionsbruk skulle kräva och hur långt varje del har kommit. Se även [den regulatoriska ståndpunkten](../../spec/regulatory.md).
 
-[Kör demon](start/index.md) [Rollbeskrivningar](for/index.md) [Källkod på GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Kör demon](demonstrationsguide/index.md) [Rollbeskrivningar](för-din-roll/index.md) [Källkod på GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Fördelar
 
@@ -45,8 +45,8 @@ Tabellen jämför WPM med tre kategorier av HR-system. Det är en allmän orient
 
 ## Målgrupp
 
-- **Ledare.** [Rollbeskrivningarna](for/index.md) beskriver vad WPM erbjuder för varje ledningsroll och hur man läser resultaten.
-- **HR-team.** [Demonstrationsguiden](start/index.md) går igenom varje sida med fiktiva data.
+- **Ledare.** [Rollbeskrivningarna](för-din-roll/index.md) beskriver vad WPM erbjuder för varje ledningsroll och hur man läser resultaten.
+- **HR-team.** [Demonstrationsguiden](demonstrationsguide/index.md) går igenom varje sida med fiktiva data.
 - **Utvecklare och arkitekter.** Se [specifikationen](../../spec/index.md) och [installationsguiden](../../INSTALL.md).
 - **Bedömare.** [Beredskapsbedömningen](../../spec/readiness-assessment.md) förtecknar luckorna mellan WPM och produktionsbruk.
 
@@ -62,6 +62,6 @@ Tabellen jämför WPM med tre kategorier av HR-system. Det är en allmän orient
 2. **Kör demon.** Rundturen körs på en lokal maskin med fiktiva data.
 3. **Skicka återkoppling.** Se [hur du lämnar synpunkter](../../RFC.md) och [hur du bidrar](../../CONTRIBUTING.md).
 
-[Kör demon](start/index.md) [Dokumentation](../../index.md)
+[Kör demon](demonstrationsguide/index.md) [Dokumentation](../../index.md)
 
 > Den här översättningen har gjorts av AI och har inte granskats av en person med svenska som modersmål. Om den avviker från den engelska versionen (`locales/en-001/`) gäller den engelska versionen.

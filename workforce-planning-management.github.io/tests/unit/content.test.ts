@@ -17,6 +17,8 @@ import {
   rewriteHref,
   searchDocs,
   SITEMAP_LIMITS,
+  canonicalRepoPath,
+  sectionPath,
   routeAlternates,
   siteRoutes,
   sitemapIndexXml,
@@ -231,6 +233,26 @@ describe("renderSegments", () => {
   it("renders the real path-to-production pages", () => {
     const first = docs.productions[0]!;
     expect(renderSegments(first.path, same, first.locale).segments.some((s) => s.kind === "readiness")).toBe(true);
+  });
+});
+
+describe("sections whose directory is named in the locale's language", () => {
+  it("finds a locale's page for a section by peer id, whatever the folder is called", () => {
+    expect(sectionPath("en-001", "start")).toBe("locales/en-001/start/index.md");
+    expect(sectionPath("de-de", "start")).toBe("locales/de-de/demo-tutorial/index.md");
+    expect(sectionPath("ja-jp", "privacy")).toBe("locales/ja-jp/プライバシーに関するお知らせ/index.md");
+    expect(sectionPath("xx-000", "for")).toBe("locales/xx-000/for/index.md");
+  });
+  it("puts a translated section directory back to its English name, so a link resolves to one route", () => {
+    expect(canonicalRepoPath("locales/de-de/demo-tutorial/index.md")).toBe("locales/de-de/start/index.md");
+    expect(canonicalRepoPath("locales/de-de/dokumentation-für-rollen")).toBe("locales/de-de/for");
+    expect(canonicalRepoPath("locales/de-de/index.md")).toBe("locales/de-de/index.md");
+    expect(canonicalRepoPath("locales/de-de/nicht-vorhanden/index.md")).toBe("locales/de-de/nicht-vorhanden/index.md");
+    expect(canonicalRepoPath("locales/xx-000/start/index.md")).toBe("locales/xx-000/start/index.md");
+    expect(canonicalRepoPath("docs/compare/index.md")).toBe("docs/compare/index.md");
+    const route = (r: string) => r;
+    expect(rewriteHref("locales/de-de/index.md", "demo-tutorial/index.md", route)).toBe("/de-de/start/");
+    expect(rewriteHref("locales/ja-jp/index.md", "本番への道筋/index.md", route)).toBe("/ja-jp/path-to-production/");
   });
 });
 

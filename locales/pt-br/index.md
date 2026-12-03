@@ -6,9 +6,9 @@ O Workforce Planning Management (WPM) reúne recrutamento, tempo e ausências, d
 
 Idioma: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Software de demonstração, ainda não pronto para uso em produção.** O WPM usa apenas dados sintéticos e os seus cálculos legais são ilustrativos. Não introduza dados pessoais reais. [O caminho para a produção](path-to-production/index.md) diz o que o uso em produção exigiria e quão pronta está cada parte. Veja também [a posição regulatória](../../spec/regulatory.md).
+> **Software de demonstração, ainda não pronto para uso em produção.** O WPM usa apenas dados sintéticos e os seus cálculos legais são ilustrativos. Não introduza dados pessoais reais. [O caminho para a produção](o-caminho-para-a-produção/index.md) diz o que o uso em produção exigiria e quão pronta está cada parte. Veja também [a posição regulatória](../../spec/regulatory.md).
 
-[Executar a demonstração](start/index.md) [Documentação por função](for/index.md) [Código-fonte no GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Executar a demonstração](tutorial-da-demonstração/index.md) [Documentação por função](documentação-por-função/index.md) [Código-fonte no GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Benefícios
 
@@ -45,8 +45,8 @@ A tabela compara o WPM com três categorias de sistemas de RH. É uma orientaç�
 
 ## Público-alvo
 
-- **Dirigentes.** As [fichas por função](for/index.md) explicam o que o WPM oferece a cada função de liderança e como ler os resultados.
-- **Equipas de RH.** O [tutorial da demonstração](start/index.md) percorre cada página com dados fictícios.
+- **Dirigentes.** As [fichas por função](documentação-por-função/index.md) explicam o que o WPM oferece a cada função de liderança e como ler os resultados.
+- **Equipas de RH.** O [tutorial da demonstração](tutorial-da-demonstração/index.md) percorre cada página com dados fictícios.
 - **Programadores e arquitetos.** Veja a [especificação](../../spec/index.md) e o [guia de instalação](../../INSTALL.md).
 - **Avaliadores.** A [avaliação de prontidão](../../spec/readiness-assessment.md) lista as lacunas entre o WPM e o uso em produção.
 
@@ -62,6 +62,6 @@ A tabela compara o WPM com três categorias de sistemas de RH. É uma orientaç�
 2. **Execute a demonstração.** A visita corre numa máquina local com dados fictícios.
 3. **Envie comentários.** Veja [como comentar](../../RFC.md) e [como contribuir](../../CONTRIBUTING.md).
 
-[Executar a demonstração](start/index.md) [Documentação](../../index.md)
+[Executar a demonstração](tutorial-da-demonstração/index.md) [Documentação](../../index.md)
 
 > Esta tradução foi escrita por uma IA e não foi revista por um falante nativo. Se diferir da versão em inglês (`locales/en-001/index.md`), prevalece a versão em inglês.

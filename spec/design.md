@@ -508,6 +508,10 @@ finds private identifiers by class, with a reasoned allowlist. See [bounded-wait
 
 See [github-pages-site.md](github-pages-site.md).
 
+## WPM-D250 — Folder names come from the translated page titles; addresses stay English (2026-12-03)
+
+See [github-pages-site.md](github-pages-site.md).
+
 ## WPM-D231–D237 — Leadership continuity, cover and reorganization (proposed 2026-11-24)
 
 No score for trust, culture, morale or leadership, and no ranking of units (WPM-D231); WPM holds no concerns (WPM-D232);

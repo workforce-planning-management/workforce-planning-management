@@ -6,9 +6,9 @@ Usimamizi wa Mipango ya Wafanyakazi (WPM) unaunganisha uajiri, muda na likizo, m
 
 Lugha: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Programu ya maonyesho, bado haijawa tayari kutumika katika uzalishaji.** WPM hutumia data bandia pekee, na hesabu zake za kisheria ni za mfano. Usiweke data halisi ya kibinafsi. [Njia ya kuelekea uzalishaji](path-to-production/index.md) inaeleza kinachohitajika kwa matumizi ya uzalishaji na kila sehemu iko tayari kwa kiasi gani. Tazama pia [msimamo wa udhibiti](../../spec/regulatory.md).
+> **Programu ya maonyesho, bado haijawa tayari kutumika katika uzalishaji.** WPM hutumia data bandia pekee, na hesabu zake za kisheria ni za mfano. Usiweke data halisi ya kibinafsi. [Njia ya kuelekea uzalishaji](njia-ya-kuelekea-uzalishaji/index.md) inaeleza kinachohitajika kwa matumizi ya uzalishaji na kila sehemu iko tayari kwa kiasi gani. Tazama pia [msimamo wa udhibiti](../../spec/regulatory.md).
 
-[Endesha onyesho](start/index.md) [Muhtasari wa majukumu](for/index.md) [Msimbo chanzo kwenye GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Endesha onyesho](mafunzo-ya-onyesho/index.md) [Muhtasari wa majukumu](muhtasari-wa-majukumu/index.md) [Msimbo chanzo kwenye GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Faida
 
@@ -45,8 +45,8 @@ Jedwali linalinganisha WPM na aina tatu za mifumo ya rasilimali watu. Ni mweleke
 
 ## Hadhira iliyokusudiwa
 
-- **Watendaji wakuu.** [Muhtasari wa majukumu](for/index.md) unaeleza kile WPM inachotoa kwa kila jukumu la uongozi na jinsi ya kusoma matokeo yake.
-- **Timu za rasilimali watu.** [Mafunzo ya onyesho](start/index.md) yanashughulikia kila ukurasa kwa kutumia data bandia.
+- **Watendaji wakuu.** [Muhtasari wa majukumu](muhtasari-wa-majukumu/index.md) unaeleza kile WPM inachotoa kwa kila jukumu la uongozi na jinsi ya kusoma matokeo yake.
+- **Timu za rasilimali watu.** [Mafunzo ya onyesho](mafunzo-ya-onyesho/index.md) yanashughulikia kila ukurasa kwa kutumia data bandia.
 - **Wasanidi programu na wasanifu.** Tazama [maelezo ya kiufundi](../../spec/index.md) na [mwongozo wa usakinishaji](../../INSTALL.md).
 - **Watathmini.** [Tathmini ya utayari](../../spec/readiness-assessment.md) inaorodhesha mapengo kati ya WPM na matumizi ya uzalishaji.
 
@@ -62,6 +62,6 @@ Jedwali linalinganisha WPM na aina tatu za mifumo ya rasilimali watu. Ni mweleke
 2. **Endesha onyesho.** Ziara hii inaendeshwa kwenye kompyuta ya hapa nawe kwa data bandia.
 3. **Tuma maoni.** Tazama [jinsi ya kutoa maoni](../../RFC.md) na [jinsi ya kuchangia](../../CONTRIBUTING.md).
 
-[Endesha onyesho](start/index.md) [Nyaraka](../../index.md)
+[Endesha onyesho](mafunzo-ya-onyesho/index.md) [Nyaraka](../../index.md)
 
 > Tafsiri hii ilitolewa na akili bandia na haijakaguliwa na mzungumzaji asilia wa Kiswahili. Ikitofautiana na toleo la Kiingereza (`locales/en-001/`), toleo la Kiingereza ndilo linalotangulia.

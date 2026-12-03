@@ -6,9 +6,9 @@ Planlægning af arbejdsstyrken (Workforce Planning Management, WPM) samler rekru
 
 Sprog: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Demonstrationssoftware, endnu ikke klar til produktion.** WPM bruger kun syntetiske data, og de lovbestemte beregninger er eksempler. Indtast ikke rigtige personoplysninger. [Vejen til produktion](path-to-production/index.md) beskriver, hvad produktionsbrug ville kræve, og hvor langt hver del er nået. Se også [den regulatoriske position](../../spec/regulatory.md).
+> **Demonstrationssoftware, endnu ikke klar til produktion.** WPM bruger kun syntetiske data, og de lovbestemte beregninger er eksempler. Indtast ikke rigtige personoplysninger. [Vejen til produktion](vejen-til-produktion/index.md) beskriver, hvad produktionsbrug ville kræve, og hvor langt hver del er nået. Se også [den regulatoriske position](../../spec/regulatory.md).
 
-[Kør demoen](start/index.md) [Rollebeskrivelser](for/index.md) [Kildekode på GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Kør demoen](demovejledning/index.md) [Rollebeskrivelser](til-din-rolle/index.md) [Kildekode på GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Fordele
 
@@ -45,8 +45,8 @@ Tabellen sammenligner WPM med tre kategorier af HR-systemer. Den er en generel o
 
 ## Målgruppe
 
-- **Direktionen.** [Rollebeskrivelserne](for/index.md) viser, hvad WPM giver til hver ledelsesrolle, og hvordan man læser dets resultater.
-- **HR-teams.** [Demovejledningen](start/index.md) gennemgår hver side med fiktive data.
+- **Direktionen.** [Rollebeskrivelserne](til-din-rolle/index.md) viser, hvad WPM giver til hver ledelsesrolle, og hvordan man læser dets resultater.
+- **HR-teams.** [Demovejledningen](demovejledning/index.md) gennemgår hver side med fiktive data.
 - **Udviklere og arkitekter.** Se [specifikationen](../../spec/index.md) og [installationsvejledningen](../../INSTALL.md).
 - **Vurderingspersoner.** [Parathedsvurderingen](../../spec/readiness-assessment.md) opregner forskellene mellem WPM og produktionsbrug.
 
@@ -62,6 +62,6 @@ Tabellen sammenligner WPM med tre kategorier af HR-systemer. Den er en generel o
 2. **Kør demoen.** Rundturen kører på en lokal maskine med fiktive data.
 3. **Send feedback.** Se [hvordan du kommenterer](../../RFC.md) og [hvordan du bidrager](../../CONTRIBUTING.md).
 
-[Kør demoen](start/index.md) [Dokumentation](../../index.md)
+[Kør demoen](demovejledning/index.md) [Dokumentation](../../index.md)
 
 > Denne oversættelse er lavet af en AI og er ikke gennemgået af en person med dansk som modersmål. Hvis den afviger fra den engelske version (`locales/en-001/`), er det den engelske version, der gælder.

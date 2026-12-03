@@ -6,9 +6,9 @@ Workforce Planning Management (WPM) réunit dans une seule application le recrut
 
 Langue: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Logiciel de démonstration, pas encore prêt pour un usage en production.** WPM n’utilise que des données synthétiques et ses calculs juridiques sont illustratifs. Ne saisissez pas de véritables données personnelles. [Le chemin vers la production](path-to-production/index.md) explique ce que demanderait un usage en production et le degré de préparation de chaque partie. Voir aussi [la position réglementaire](../../spec/regulatory.md).
+> **Logiciel de démonstration, pas encore prêt pour un usage en production.** WPM n’utilise que des données synthétiques et ses calculs juridiques sont illustratifs. Ne saisissez pas de véritables données personnelles. [Le chemin vers la production](le-chemin-vers-la-production/index.md) explique ce que demanderait un usage en production et le degré de préparation de chaque partie. Voir aussi [la position réglementaire](../../spec/regulatory.md).
 
-[Lancer la démonstration](start/index.md) [Notes par rôle](for/index.md) [Code source sur GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Lancer la démonstration](tutoriel-de-démonstration/index.md) [Notes par rôle](documentation-par-rôle/index.md) [Code source sur GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Avantages
 
@@ -45,8 +45,8 @@ Le tableau compare WPM à trois catégories de systèmes RH. C’est une orienta
 
 ## À qui il s’adresse
 
-- **Dirigeants.** Les [notes par rôle](for/index.md) exposent ce que WPM apporte à chaque rôle de direction et comment lire ce qu’il montre.
-- **Équipes RH.** Le [tutoriel de démonstration](start/index.md) parcourt chaque page avec des données fictives.
+- **Dirigeants.** Les [notes par rôle](documentation-par-rôle/index.md) exposent ce que WPM apporte à chaque rôle de direction et comment lire ce qu’il montre.
+- **Équipes RH.** Le [tutoriel de démonstration](tutoriel-de-démonstration/index.md) parcourt chaque page avec des données fictives.
 - **Développeurs et architectes.** Voir la [spécification](../../spec/index.md) et le [guide d’installation](../../INSTALL.md).
 - **Évaluateurs.** L’[évaluation de préparation](../../spec/readiness-assessment.md) énumère les écarts entre WPM et un usage en production.
 
@@ -62,4 +62,4 @@ Le tableau compare WPM à trois catégories de systèmes RH. C’est une orienta
 2. **Lancez la démonstration.** Le parcours fonctionne sur un ordinateur local avec des données fictives.
 3. **Donnez votre avis.** Voir [comment commenter](../../RFC.md) et [comment contribuer](../../CONTRIBUTING.md).
 
-[Lancer la démonstration](start/index.md) [Documentation](../../index.md)
+[Lancer la démonstration](tutoriel-de-démonstration/index.md) [Documentation](../../index.md)

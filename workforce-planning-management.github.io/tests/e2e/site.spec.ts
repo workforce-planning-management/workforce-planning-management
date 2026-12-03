@@ -8,6 +8,10 @@ import docs from "../../src/content/docs.json" with { type: "json" };
 import { readdirSync } from "node:fs";
 import { BRIEF_LOCALES, COMPARE_SLUGS, DOC_PAGES, HOME_LOCALES, LOCALE_LABELS, pickerLocales } from "../../src/lib/site.ts";
 import { catalogues, ui } from "../../src/lib/i18n.ts";
+
+/** A locale's page for a section, by the directory that holds it: the directories are named in each locale's language (WPM-R311). */
+const sectionFile = (locale: string, section: "for" | "start" | "path-to-production" | "privacy"): string =>
+  `locales/${locale}/${(docs.sections as Record<string, Record<string, string>>)[locale]?.[section] ?? section}/index.md`;
 import { search } from "../../src/lib/search.ts";
 
 type Brief = { locale: string; slug: string; peer: string | null };
@@ -74,9 +78,8 @@ async function overflow(page: Page): Promise<number> {
 test("every page is built and answers 200", async ({ request }) => {
   const all = [...docRoutes, ...homeRoutes, ...productionRoutes, ...privacyRoutes, ...listRoutes, ...briefRoutes];
   expect(all.length).toBe(2 + COMPARE_SLUGS.length + DOC_PAGES.length + 2 * HOME_LOCALES.length + 3 * BRIEF_LOCALES.length + BRIEFS.length);
-  // Every locale has the 13 briefs, except the three English regional variants, which have the 11 shared ones.
-  for (const l of BRIEF_LOCALES)
-    expect(BRIEFS.filter((b) => b.locale === l).length, l).toBe(["en-gb", "en-gb-oxendict", "en-us"].includes(l) ? 11 : 13);
+  // Every locale has the 13 briefs (the English regional variants were rebuilt from en-001 and have them all).
+  for (const l of BRIEF_LOCALES) expect(BRIEFS.filter((b) => b.locale === l).length, l).toBe(13);
   for (const route of all) {
     const res = await request.get(encodeURI(route));
     expect(res.status(), route).toBe(200);
@@ -504,7 +507,7 @@ test("an Arabic page is right to left in its chrome and left to right in its cod
 
 // The estimates as the Markdown writes them: `- **75%** **Name.** …`, one slider each.
 function estimatesOf(locale: string): number[] {
-  const text = (docs.files as Record<string, string>)[`locales/${locale}/path-to-production/index.md`] ?? "";
+  const text = (docs.files as Record<string, string>)[sectionFile(locale, "path-to-production")] ?? "";
   return [...text.matchAll(/^- \*\*(\d{1,3})%\*\* \*\*/gm)].map((m) => Number(m[1]));
 }
 
@@ -806,9 +809,9 @@ const shape = (md: string) => ({
   links: [...md.matchAll(/\]\(([^)]+)\)|<(https:[^>]+)>/g)].map((m) => m[1] ?? m[2]).sort(),
 });
 test("every locale's privacy notice has the English notice's shape, names and links", () => {
-  const english = shape(FILES["locales/en-001/privacy/index.md"]!);
+  const english = shape(FILES[sectionFile("en-001", "privacy")]!);
   for (const l of BRIEF_LOCALES) {
-    const md = FILES[`locales/${l}/privacy/index.md`];
+    const md = FILES[sectionFile(l, "privacy")];
     expect(md, l).toBeDefined();
     expect(shape(md!), l).toEqual(english);
   }

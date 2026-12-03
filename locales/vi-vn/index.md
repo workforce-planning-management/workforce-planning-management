@@ -6,9 +6,9 @@ Hoạch định nhân lực (Workforce Planning Management, WPM) kết hợp tuy
 
 Ngôn ngữ: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Phần mềm trình diễn, chưa sẵn sàng cho môi trường sản xuất.** WPM chỉ dùng dữ liệu tổng hợp, và các phép tính theo luật định chỉ mang tính minh họa. Đừng nhập dữ liệu cá nhân thật. [Lộ trình đến môi trường sản xuất](path-to-production/index.md) nêu những gì việc sử dụng trong sản xuất đòi hỏi và mỗi phần đã sẵn sàng đến đâu. Xem thêm [quan điểm về quy định pháp lý](../../spec/regulatory.md).
+> **Phần mềm trình diễn, chưa sẵn sàng cho môi trường sản xuất.** WPM chỉ dùng dữ liệu tổng hợp, và các phép tính theo luật định chỉ mang tính minh họa. Đừng nhập dữ liệu cá nhân thật. [Lộ trình đến môi trường sản xuất](lộ-trình-đến-môi-trường-sản-xuất/index.md) nêu những gì việc sử dụng trong sản xuất đòi hỏi và mỗi phần đã sẵn sàng đến đâu. Xem thêm [quan điểm về quy định pháp lý](../../spec/regulatory.md).
 
-[Chạy bản trình diễn](start/index.md) [Tóm tắt theo vai trò](for/index.md) [Mã nguồn trên GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Chạy bản trình diễn](hướng-dẫn-trình-diễn/index.md) [Tóm tắt theo vai trò](dành-cho-bạn/index.md) [Mã nguồn trên GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Lợi ích
 
@@ -45,8 +45,8 @@ Bảng dưới đây so sánh WPM với ba loại hệ thống nhân sự. Đây
 
 ## Đối tượng dự kiến
 
-- **Lãnh đạo.** [Các bản tóm tắt theo vai trò](for/index.md) nêu những gì WPM cung cấp cho từng vai trò lãnh đạo và cách đọc kết quả của nó.
-- **Đội ngũ nhân sự.** [Hướng dẫn trình diễn](start/index.md) đi qua từng trang bằng dữ liệu hư cấu.
+- **Lãnh đạo.** [Các bản tóm tắt theo vai trò](dành-cho-bạn/index.md) nêu những gì WPM cung cấp cho từng vai trò lãnh đạo và cách đọc kết quả của nó.
+- **Đội ngũ nhân sự.** [Hướng dẫn trình diễn](hướng-dẫn-trình-diễn/index.md) đi qua từng trang bằng dữ liệu hư cấu.
 - **Nhà phát triển và kiến trúc sư.** Xem [đặc tả](../../spec/index.md) và [hướng dẫn cài đặt](../../INSTALL.md).
 - **Người thẩm định.** [Đánh giá mức độ sẵn sàng](../../spec/readiness-assessment.md) liệt kê những khoảng cách giữa WPM và việc sử dụng trong sản xuất.
 
@@ -62,6 +62,6 @@ Bảng dưới đây so sánh WPM với ba loại hệ thống nhân sự. Đây
 2. **Chạy bản trình diễn.** Chuyến tham quan chạy trên máy cục bộ với dữ liệu hư cấu.
 3. **Gửi phản hồi.** Xem [cách góp ý](../../RFC.md) và [cách đóng góp](../../CONTRIBUTING.md).
 
-[Chạy bản trình diễn](start/index.md) [Tài liệu](../../index.md)
+[Chạy bản trình diễn](hướng-dẫn-trình-diễn/index.md) [Tài liệu](../../index.md)
 
 > Bản dịch này do AI thực hiện và chưa được người bản ngữ tiếng Việt rà soát. Nếu có điểm khác với bản tiếng Anh (`locales/en-001/`), bản tiếng Anh được ưu tiên.

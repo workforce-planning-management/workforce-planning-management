@@ -6,9 +6,9 @@ Workforce Planning Management (WPM) vereint Personalgewinnung, Zeit und Abwesenh
 
 Sprache: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Demonstrationssoftware, noch nicht für den Produktivbetrieb bereit.** WPM verwendet ausschließlich synthetische Daten, und seine gesetzlichen Berechnungen sind beispielhaft. Geben Sie keine echten personenbezogenen Daten ein. [Der Weg in den Produktivbetrieb](path-to-production/index.md) sagt, was ein Produktivbetrieb bräuchte und wie weit jeder Teil ist. Siehe auch [die rechtliche Einordnung](../../spec/regulatory.md).
+> **Demonstrationssoftware, noch nicht für den Produktivbetrieb bereit.** WPM verwendet ausschließlich synthetische Daten, und seine gesetzlichen Berechnungen sind beispielhaft. Geben Sie keine echten personenbezogenen Daten ein. [Der Weg in den Produktivbetrieb](der-weg-in-den-produktivbetrieb/index.md) sagt, was ein Produktivbetrieb bräuchte und wie weit jeder Teil ist. Siehe auch [die rechtliche Einordnung](../../spec/regulatory.md).
 
-[Demo starten](start/index.md) [Rollenbeschreibungen](for/index.md) [Quellcode auf GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Demo starten](demo-tutorial/index.md) [Rollenbeschreibungen](dokumentation-für-rollen/index.md) [Quellcode auf GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Vorteile
 
@@ -45,8 +45,8 @@ Die Tabelle vergleicht WPM mit drei Kategorien von HR-Systemen. Sie ist eine all
 
 ## Zielgruppe
 
-- **Führungskräfte.** Die [Rollenbeschreibungen](for/index.md) legen dar, was WPM für jede Führungsrolle bietet und wie seine Ausgaben zu lesen sind.
-- **HR-Teams.** Das [Demo-Tutorial](start/index.md) behandelt jede Seite anhand fiktiver Daten.
+- **Führungskräfte.** Die [Rollenbeschreibungen](dokumentation-für-rollen/index.md) legen dar, was WPM für jede Führungsrolle bietet und wie seine Ausgaben zu lesen sind.
+- **HR-Teams.** Das [Demo-Tutorial](demo-tutorial/index.md) behandelt jede Seite anhand fiktiver Daten.
 - **Entwicklerinnen, Entwickler und Architekten.** Siehe die [Spezifikation](../../spec/index.md) und die [Installationsanleitung](../../INSTALL.md).
 - **Prüfende.** Die [Reifegradbewertung](../../spec/readiness-assessment.md) listet die Lücken zwischen WPM und dem Produktivbetrieb auf.
 
@@ -62,6 +62,6 @@ Die Tabelle vergleicht WPM mit drei Kategorien von HR-Systemen. Sie ist eine all
 2. **Starten Sie die Demo.** Die Tour läuft auf einem lokalen Rechner mit fiktiven Daten.
 3. **Geben Sie Rückmeldung.** Siehe [Kommentieren](../../RFC.md) und [Mitwirken](../../CONTRIBUTING.md).
 
-[Demo starten](start/index.md) [Dokumentation](../../index.md)
+[Demo starten](demo-tutorial/index.md) [Dokumentation](../../index.md)
 
 > Diese Übersetzung wurde von einer KI verfasst und von keiner Muttersprachlerin und keinem Muttersprachler geprüft. Bei Abweichungen gilt die englische Fassung (`locales/en-001/`).

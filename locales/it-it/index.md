@@ -6,9 +6,9 @@ Pianificazione della forza lavoro (Workforce Planning Management, WPM) riunisce 
 
 Lingua: العربية, বাংলা, Cymraeg, English, Español, हिन्दी, 日本語, 한국어, Русский, اردو, 中文
 
-> **Software dimostrativo, non ancora pronto per l'uso in produzione.** WPM usa solo dati sintetici e i suoi calcoli previsti dalla legge hanno valore illustrativo. Non inserire dati personali reali. [Il percorso verso la produzione](path-to-production/index.md) indica che cosa richiederebbe l'uso in produzione e a che punto è ciascuna parte. Vedi anche [la posizione normativa](../../spec/regulatory.md).
+> **Software dimostrativo, non ancora pronto per l'uso in produzione.** WPM usa solo dati sintetici e i suoi calcoli previsti dalla legge hanno valore illustrativo. Non inserire dati personali reali. [Il percorso verso la produzione](il-percorso-verso-la-produzione/index.md) indica che cosa richiederebbe l'uso in produzione e a che punto è ciascuna parte. Vedi anche [la posizione normativa](../../spec/regulatory.md).
 
-[Avvia la demo](start/index.md) [Schede per ruolo](for/index.md) [Codice sorgente su GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
+[Avvia la demo](tutorial-della-demo/index.md) [Schede per ruolo](per-il-tuo-ruolo/index.md) [Codice sorgente su GitHub](https://github.com/workforce-planning-management/workforce-planning-management)
 
 ## Vantaggi
 
@@ -45,8 +45,8 @@ La tabella confronta WPM con tre categorie di sistemi HR. È un orientamento gen
 
 ## A chi è rivolto
 
-- **Dirigenti.** Le [schede per ruolo](for/index.md) illustrano che cosa WPM offre a ciascun ruolo dirigenziale e come leggerne i risultati.
-- **Team HR.** Il [tutorial della demo](start/index.md) copre ogni pagina con dati fittizi.
+- **Dirigenti.** Le [schede per ruolo](per-il-tuo-ruolo/index.md) illustrano che cosa WPM offre a ciascun ruolo dirigenziale e come leggerne i risultati.
+- **Team HR.** Il [tutorial della demo](tutorial-della-demo/index.md) copre ogni pagina con dati fittizi.
 - **Sviluppatori e architetti.** Vedi la [specifica](../../spec/index.md) e la [guida all'installazione](../../INSTALL.md).
 - **Valutatori.** La [valutazione di prontezza](../../spec/readiness-assessment.md) elenca le lacune tra WPM e l'uso in produzione.
 
@@ -62,6 +62,6 @@ La tabella confronta WPM con tre categorie di sistemi HR. È un orientamento gen
 2. **Avvia la demo.** Il percorso guidato gira su un computer locale con dati fittizi.
 3. **Invia un riscontro.** Vedi [come commentare](../../RFC.md) e [come contribuire](../../CONTRIBUTING.md).
 
-[Avvia la demo](start/index.md) [Documentazione](../../index.md)
+[Avvia la demo](tutorial-della-demo/index.md) [Documentazione](../../index.md)
 
 > Questa traduzione è stata prodotta da un'IA e non è stata rivista da un madrelingua italiano. In caso di differenze con la versione inglese (`locales/en-001/`), prevale la versione inglese.
