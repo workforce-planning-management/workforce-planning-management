@@ -7794,5 +7794,5 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   and #48 (`redis` 1.8.2 → 1.8.3, patch) are safe to merge once CI is green; #49 (`rand` 0.8 → 0.10 in the load-test crate) would have broken that crate's build
   (`thread_rng` and `SliceRandom` are gone), so the bump is done here with the code changed (`rand::rng()`, `IndexedRandom`) and the crate builds; #47 and #50
   (Postgres 18 → 19 in the two compose files) are a major database upgrade and are declined: CI, INSTALL.md, the `plpgsql_check` package and the restore
-  drill are version 18, and Dependabot is told to ignore major `library/postgres` updates. **Not done:** a move to PostgreSQL 19 (a planned migration, the owner's);
+  drill are version 18, and Dependabot is told to ignore major `library/postgres` updates. **Found by CI afterwards, also mine, and fixed:** Prettier on `src/lib/api/wpm.ts` (the leave-list work, WPM-T685), and four end-to-end tests of the workers and workforce pages that still stubbed the old per-worker calls (they now stub the paged `/leave-requests` and `/workers`); the whole UI Playwright suite then passed (545), which closes the "no Playwright run" gap noted in WPM-T685. **Not done:** a move to PostgreSQL 19 (a planned migration, the owner's);
   the load-test crate was compiled, not run; the CI result of this change is reported separately.

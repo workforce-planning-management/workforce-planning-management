@@ -92,11 +92,10 @@ export async function stubSignedIn(page: Page) {
       body: "unstubbed: " + route.request().url(),
     }),
   );
-  await page.route("**/api/proxy/workers", (route) =>
-    route.fulfill({ json: [WORKER, MASKED_WORKER] }),
-  );
-  await page.route("**/api/proxy/workers?status=active", (route) =>
-    route.fulfill({ json: [WORKER, MASKED_WORKER] }),
+  // The worker list, with or without a filter or a page size (the list pages, WPM-R306), but never a worker's own sub-routes.
+  await page.route(
+    (url) => url.pathname.endsWith("/api/proxy/workers"),
+    (route) => route.fulfill({ json: [WORKER, MASKED_WORKER] }),
   );
   await page.route("**/api/proxy/requisitions?status=open", (route) =>
     route.fulfill({

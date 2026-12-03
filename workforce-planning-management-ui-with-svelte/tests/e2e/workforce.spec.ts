@@ -2,7 +2,7 @@
 // flags. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
 import { expect, test } from "@playwright/test";
-import { MASKED_WORKER, WORKER, stubSignedIn } from "./support";
+import { WORKER, stubSignedIn } from "./support";
 
 const REQUEST = {
   pid: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -40,13 +40,16 @@ async function stubWorkforce(
     issues?: unknown[];
   } = {},
 ) {
+  // The approver's list is one paged call that carries each worker's name (WPM-R306), not one call per worker.
   await page.route(
-    `**/api/proxy/workers/${WORKER.pid}/leave-requests`,
-    (route) => route.fulfill({ json: options.requests ?? [REQUEST] }),
-  );
-  await page.route(
-    `**/api/proxy/workers/${MASKED_WORKER.pid}/leave-requests`,
-    (route) => route.fulfill({ json: [] }),
+    (url) => url.pathname.endsWith("/api/proxy/leave-requests"),
+    (route) =>
+      route.fulfill({
+        json: (options.requests ?? [REQUEST]).map((request) => ({
+          ...(request as object),
+          worker_display_name: WORKER.display_name,
+        })),
+      }),
   );
   await page.route("**/api/proxy/shifts**", (route) =>
     route.fulfill({ json: [SHIFT] }),
