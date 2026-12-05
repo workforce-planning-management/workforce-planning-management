@@ -213,7 +213,7 @@ Known engine limits a deployment must plan around (stated, not
 hidden): employee **self-service writes** need a coarse `write` allow
 to pass the blanket guard (the guard evaluates without record
 attributes), so grant them via a subject attribute (e.g.
-`access=write` for staff) and rely on the record-level `$sub` checks
+`access=write` for staff; the Keycloak mapping below does not do this by itself) and rely on the record-level `$sub` checks
 on ownership-enforcing handlers; department-scoped manager rules are
 written per department (`{"manager": ["true"],
 "resource.department": ["engineering"]}`) because subject-vs-resource
@@ -270,9 +270,9 @@ Keycloak without re-deriving the realm-mapper configuration.
    |---|---|---|
    | `hr` | realm role `wpm-hr` | role present ⇒ `attrs.hr = ["true"]` |
    | `payroll` | realm role `wpm-payroll` | role present ⇒ `attrs.payroll = ["true"]` |
-   | `resource_manager` | realm role `wpm-resource-manager` | role present ⇒ `attrs.resource_manager = ["true"]` (WPM-R276); not an administrator: `access` stays `write` |
+   | `resource_manager` | realm role `wpm-resource-manager` | role present ⇒ `attrs.resource_manager = ["true"]` (WPM-R276); not an administrator and gets no `access` level; its allocation writes pass on the role itself |
    | `svc` | realm role `wpm-svc` | role present ⇒ `attrs.svc = ["true"]` (granted only to a service-account client, never a human realm user) |
-   | `access` | realm role `wpm-admin` | role present ⇒ `attrs.access = ["admin"]`; otherwise a plain authenticated human gets `attrs.access = ["write"]` (the self-service-write allow the engine limits above call for) |
+   | `access` | realm roles `wpm-admin`, `wpm-hr` | `wpm-admin` ⇒ `attrs.access = ["admin"]`; else `wpm-hr` ⇒ `attrs.access = ["write"]`; otherwise no `access` attribute. A person's own writes go through the self-service routes, which do not read it |
    | `department` | group path, e.g. `/org/engineering` | group membership ⇒ the path's leaf segment, `attrs.department = ["engineering"]` (one row per department group the user is in) |
    | `organization_ref` | a custom user/group attribute holding the org's URN (see [`memberships.rs`](../workforce-planning-management-service-with-rust/src/models/memberships.rs) for the multi-organization membership model this feeds) | attribute mapper ⇒ `attrs.organization_ref = ["organization:<uuid>", …]`, multi-valued for a person in several organizations |
 

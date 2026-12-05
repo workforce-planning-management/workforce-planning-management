@@ -55,7 +55,7 @@
 //! | `payroll` | realm role `wpm-payroll` present ⇒ `["true"]` |
 //! | `resource_manager` | realm role `wpm-resource-manager` present ⇒ `["true"]` (WPM-R276) |
 //! | `svc` | realm role `wpm-svc` present ⇒ `["true"]` (service-account callers only) |
-//! | `access` | realm role `wpm-admin` present ⇒ `["admin"]`, else `["write"]` for any authenticated caller |
+//! | `access` | realm role `wpm-admin` ⇒ `["admin"]`; else `wpm-hr` ⇒ `["write"]`; else absent |
 //! | `department` | `groups` claim (group-membership mapper): each path's leaf segment |
 //! | `organization_ref` | `organization_ref` claim (custom user/group attribute mapper): verbatim, multi-valued |
 //!
@@ -184,17 +184,18 @@ fn attrs_from_keycloak_claims(claims: &KeycloakClaims) -> BTreeMap<String, Vec<S
     if has_role("wpm-svc") {
         attrs.insert("svc".to_string(), vec!["true".to_string()]);
     }
-    attrs.insert(
-        "access".to_string(),
-        vec![
-            if has_role("wpm-admin") {
-                "admin"
-            } else {
-                "write"
-            }
-            .to_string(),
-        ],
-    );
+    // The access level follows a role. Signing in alone grants none: a person's own writes go through the self-service
+    // routes, which do not read it.
+    let access = if has_role("wpm-admin") {
+        Some("admin")
+    } else if has_role("wpm-hr") {
+        Some("write")
+    } else {
+        None
+    };
+    if let Some(access) = access {
+        attrs.insert("access".to_string(), vec![access.to_string()]);
+    }
     if let Some(groups) = &claims.groups {
         let departments: Vec<String> = groups
             .iter()
@@ -618,9 +619,9 @@ mod tests {
     }
 
     #[test]
-    fn plain_authenticated_human_gets_access_write() {
+    fn plain_authenticated_human_gets_no_access_level() {
         let attrs = attrs_from_keycloak_claims(&claims(&[], &[], &[]));
-        assert_eq!(attrs["access"], vec!["write".to_string()]);
+        assert!(!attrs.contains_key("access"));
         assert!(!attrs.contains_key("hr"));
         assert!(!attrs.contains_key("payroll"));
         assert!(!attrs.contains_key("svc"));
@@ -634,17 +635,17 @@ mod tests {
 
         let attrs = attrs_from_keycloak_claims(&claims(&["wpm-payroll"], &[], &[]));
         assert_eq!(attrs["payroll"], vec!["true".to_string()]);
+        assert!(
+            !attrs.contains_key("access"),
+            "payroll reads; it does not write"
+        );
 
         let attrs = attrs_from_keycloak_claims(&claims(&["wpm-svc"], &[], &[]));
         assert_eq!(attrs["svc"], vec!["true".to_string()]);
 
         let attrs = attrs_from_keycloak_claims(&claims(&["wpm-resource-manager"], &[], &[]));
         assert_eq!(attrs["resource_manager"], vec!["true".to_string()]);
-        assert_eq!(
-            attrs["access"],
-            vec!["write".to_string()],
-            "not an administrator"
-        );
+        assert!(!attrs.contains_key("access"), "no general write");
         assert!(!attrs.contains_key("hr") && !attrs.contains_key("payroll"));
 
         let attrs = attrs_from_keycloak_claims(&claims(&["wpm-admin"], &[], &[]));
@@ -999,6 +1000,20 @@ mod tests {
         let plain = sign(&pkcs8, "entra-key", &entra_claims_json(&[]));
         let claims = bearer_claims(&bearer(&plain), &material).unwrap();
         assert!(!claims.attrs.contains_key("hr") && !claims.attrs.contains_key("payroll"));
+        // Nor does it write, even under the built-in default policy.
+        assert!(!claims.attrs.contains_key("access"));
+        let default_policy = Policy::default_policy();
+        assert!(
+            enforce(
+                true,
+                &Method::POST,
+                "/api/workers",
+                &bearer(&plain),
+                &material,
+                &default_policy
+            )
+            .is_err()
+        );
         // An unknown role confers nothing.
         let other = sign(
             &pkcs8,
