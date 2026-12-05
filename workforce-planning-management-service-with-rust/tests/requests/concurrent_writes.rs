@@ -515,3 +515,166 @@ async fn a_payroll_run_approved_as_it_is_approved_elsewhere_is_refused() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A time entry approved while another approval lands is refused, not approved twice.
+async fn a_time_entry_approved_as_it_is_approved_elsewhere_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let worker = seed_worker!(&request, &an_org(), "CW-14", None).await;
+        activate!(&request, &worker).await;
+        let entry: serde_json::Value = request
+            .post(&format!("/api/workers/{worker}/time-entries"))
+            .json(&json!({ "worked_on": "2026-07-06", "minutes": 60 }))
+            .await
+            .json();
+        let pid = entry["pid"].as_str().expect("a pid").to_string();
+        let response = while_locked(
+            &ctx,
+            &pid,
+            "SELECT 1 FROM time_entries WHERE pid = $1 FOR UPDATE",
+            "UPDATE time_entries SET status = 'approved' WHERE pid = $1",
+            request.post(&format!("/api/time-entries/{pid}/approve")),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// Placement hours logged while other hours land add to them; a placement moved elsewhere is not moved again.
+async fn placement_hours_and_moves_read_the_placement_under_its_lock() {
+    crate::requests::request_open(|request, ctx| async move {
+        const LOCK: &str = "SELECT 1 FROM program_placements WHERE pid = $1 FOR UPDATE";
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "CW-15A", None).await;
+        activate!(&request, &worker).await;
+        let supervisor = seed_worker!(&request, &org, "CW-15B", None).await;
+        activate!(&request, &supervisor).await;
+        let program: serde_json::Value = request
+            .post("/api/early-career-programs")
+            .json(&json!({ "name": "Held lock", "kind": "apprenticeship", "level": 4,
+                           "duration_months": 18, "min_off_the_job_hours": 100 }))
+            .await
+            .json();
+        let placement: serde_json::Value = request
+            .post(&format!(
+                "/api/early-career-programs/{}/placements",
+                program["pid"].as_str().expect("a program pid")
+            ))
+            .json(&json!({ "worker_pid": worker, "supervisor_pid": supervisor, "started_on": "2026-02-02" }))
+            .await
+            .json();
+        let pid = placement["pid"].as_str().expect("a pid").to_string();
+        let status = format!("/api/program-placements/{pid}/status");
+        let moved = while_locked(
+            &ctx,
+            &pid,
+            LOCK,
+            "UPDATE program_placements SET status = 'active' WHERE pid = $1",
+            request.post(&status).json(&json!({ "to": "active" })),
+        )
+        .await;
+        assert_eq!(moved.status_code(), 422, "{}", moved.text());
+        let logged = while_locked(
+            &ctx,
+            &pid,
+            LOCK,
+            "UPDATE program_placements SET off_the_job_hours = off_the_job_hours + 5 WHERE pid = $1",
+            request
+                .post(&format!("/api/program-placements/{pid}/hours"))
+                .json(&json!({ "hours": 3 })),
+        )
+        .await;
+        assert_eq!(logged.status_code(), 200, "{}", logged.text());
+        assert_eq!(
+            logged.json::<serde_json::Value>()["off_the_job_hours"],
+            8,
+            "neither lot of hours is lost"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A position moved while the same move lands elsewhere is refused, so its history holds the move once.
+async fn a_position_moved_as_it_is_moved_elsewhere_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let seat: serde_json::Value = request
+            .post("/api/positions")
+            .json(
+                &json!({ "organization_ref": an_org(), "cost_centre": "CC-CW", "title": "Engineer",
+                           "budget_fte_percent": 100, "funding_kind": "core" }),
+            )
+            .await
+            .json();
+        let pid = seat["pid"].as_str().expect("a pid").to_string();
+        let response = while_locked(
+            &ctx,
+            &pid,
+            "SELECT 1 FROM positions WHERE pid = $1 FOR UPDATE",
+            "UPDATE positions SET state = 'approved' WHERE pid = $1",
+            request
+                .post(&format!("/api/positions/{pid}/status"))
+                .json(&json!({ "to": "approved" })),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A report handed to a new manager while that manager is being put below the report waits for the manager graph's lock,
+// then refuses: either change alone is fine, both close a cycle.
+async fn a_handover_cannot_close_a_manager_cycle_with_a_concurrent_change() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let mut pids = Vec::new();
+        for number in ["CW-HO-L", "CW-HO-R", "CW-HO-N"] {
+            let pid = seed_worker!(&request, &org, number, None).await;
+            activate!(&request, &pid).await;
+            pids.push(pid);
+        }
+        let (leaver, report, next) = (&pids[0], &pids[1], &pids[2]);
+        request
+            .put(&format!("/api/workers/{report}"))
+            .json(&json!({ "manager_pid": leaver }))
+            .await
+            .assert_status_ok();
+        let last_day = (workforce_planning_management::dates::today()
+            + workforce_planning_management::dates::days(14))
+        .to_string();
+        let movement: serde_json::Value = request
+            .post(&format!("/api/workers/{leaver}/movements"))
+            .json(&json!({ "kind": "leaver", "effective_on": last_day, "reason": "resignation" }))
+            .await
+            .json();
+        let handover = format!(
+            "/api/movements/{}/handover",
+            movement["pid"].as_str().expect("a movement pid")
+        );
+        let response = while_locked(
+            &ctx,
+            next,
+            "SELECT pg_advisory_xact_lock(hashtext('workers_manager_graph')), $1::uuid",
+            "UPDATE workers SET manager_pid = (SELECT r.pid FROM workers r WHERE r.worker_number = 'CW-HO-R'
+                    AND r.organization_ref = workers.organization_ref)
+              WHERE pid = $1",
+            request
+                .post(&handover)
+                .json(&json!({ "kind": "direct_report", "subject_pid": report, "to_worker_pid": next })),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+    })
+    .await;
+}

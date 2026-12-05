@@ -114,6 +114,21 @@ async fn find_program_placement(ctx: &AppContext, pid: Uuid) -> Result<program_p
     .ok_or(Error::NotFound)
 }
 
+/// Lock one placement for the rest of the transaction: its status and recorded hours.
+async fn lock_program_placement(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: i32,
+) -> Result<(String, i32)> {
+    sqlx::query_as(
+        "SELECT status, off_the_job_hours FROM program_placements
+          WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// A `{pid}` reference response.
 #[derive(serde::Serialize)]
 struct PidRef {
@@ -1178,19 +1193,18 @@ async fn log_hours(
     if payload.hours <= 0_i32 {
         return Err(unprocessable("hours must be positive"));
     }
-    if placement.status != "active" {
-        return Err(unprocessable(&format!(
-            "only an active placement accrues off-the-job hours (this one is `{}`)",
-            placement.status
-        )));
-    }
-    let total = placement
-        .off_the_job_hours
-        .checked_add(payload.hours)
-        .ok_or_else(|| unprocessable("recorded hours would overflow"))?;
-
     let placement_pid = placement.pid;
     let mut tx = db::pool(&ctx).begin().await?;
+    // The status and the total are read under the row's lock, so hours logged at once add up (WPM-D244).
+    let (status, hours) = lock_program_placement(&mut tx, placement.id).await?;
+    if status != "active" {
+        return Err(unprocessable(&format!(
+            "only an active placement accrues off-the-job hours (this one is `{status}`)"
+        )));
+    }
+    let total = hours
+        .checked_add(payload.hours)
+        .ok_or_else(|| unprocessable("recorded hours would overflow"))?;
     let updated = sqlx::query_as!(
         program_placements::Model,
         r#"UPDATE program_placements SET off_the_job_hours = $2
@@ -1242,9 +1256,6 @@ async fn placement_status(
 ) -> Result<Response> {
     let placement = find_program_placement(&ctx, records::parse_pid(&pid)?).await?;
     let program = find_early_career_program(&ctx, placement.program_pid).await?;
-    rules::placement_transition(&placement.status, &payload.to)
-        .map_err(|reason| unprocessable(&reason))?;
-
     let mut problems = Problems::new();
     problems.token_opt(
         "outcome",
@@ -1253,16 +1264,6 @@ async fn placement_status(
     );
     ensure_valid(&problems.into_vec())?;
 
-    if payload.to == "completed" {
-        rules::may_complete_placement(
-            &program.kind,
-            placement.off_the_job_hours,
-            program.min_off_the_job_hours,
-        )
-        .map_err(|reason| unprocessable(&reason))?;
-    }
-
-    let from = placement.status.clone();
     let placement_pid = placement.pid;
     let outcome = if payload.to == "withdrawn" {
         Some("withdrawn".to_string())
@@ -1271,6 +1272,13 @@ async fn placement_status(
     };
 
     let mut tx = db::pool(&ctx).begin().await?;
+    // The move and the hours gate are judged on the row as it is under its lock (WPM-D244).
+    let (from, hours) = lock_program_placement(&mut tx, placement.id).await?;
+    rules::placement_transition(&from, &payload.to).map_err(|reason| unprocessable(&reason))?;
+    if payload.to == "completed" {
+        rules::may_complete_placement(&program.kind, hours, program.min_off_the_job_hours)
+            .map_err(|reason| unprocessable(&reason))?;
+    }
     let updated = sqlx::query_as!(
         program_placements::Model,
         r#"UPDATE program_placements SET status = $2, outcome = COALESCE($3, outcome)

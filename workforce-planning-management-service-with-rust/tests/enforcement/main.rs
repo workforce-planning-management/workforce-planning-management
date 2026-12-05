@@ -19,5 +19,6 @@ mod organizations;
 mod padr;
 mod payroll_checks;
 mod persona_matrix;
+mod self_decision;
 mod separation_record;
 mod subject_access;

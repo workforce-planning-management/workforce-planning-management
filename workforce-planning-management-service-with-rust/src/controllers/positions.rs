@@ -398,11 +398,6 @@ async fn status(
     Json(payload): Json<MovePayload>,
 ) -> Result<Response> {
     let row = find(&ctx, &caller, pid).await?;
-    let facts = Facts {
-        has_requisition: row.requisition_pid.is_some(),
-        has_holder: row.holder_worker_pid.is_some(),
-    };
-    rules::check_move(&row.state, &payload.to, facts).map_err(|e| unprocessable(&e))?;
     let freeze = Freeze {
         reason: payload.reason.as_deref(),
         decided_by_role: payload.decided_by_role.as_deref(),
@@ -421,8 +416,21 @@ async fn status(
             "reason, decided_by_role and review_on are only for a move to frozen",
         ));
     }
-    let from = row.state.clone();
     let mut tx = db::pool(&ctx).begin().await?;
+    // The move is judged on the position as it is under its lock, so the history holds each move once (WPM-D244).
+    let (from, has_requisition, has_holder): (String, bool, bool) = sqlx::query_as(
+        "SELECT state, requisition_pid IS NOT NULL, holder_worker_pid IS NOT NULL
+           FROM positions WHERE id = $1 FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    let facts = Facts {
+        has_requisition,
+        has_holder,
+    };
+    rules::check_move(&from, &payload.to, facts).map_err(|e| unprocessable(&e))?;
     sqlx::query!(
         "UPDATE positions SET state = $2 WHERE id = $1",
         row.id,

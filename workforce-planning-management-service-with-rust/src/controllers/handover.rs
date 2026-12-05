@@ -336,14 +336,18 @@ async fn apply(
     to: Option<&workers::Model>,
     leaver: &workers::Model,
     last_day: Date,
-    manager_of: &HashMap<Uuid, Uuid>,
 ) -> Result<&'static str> {
     let now: Timestamp = Timestamp::now();
     let new = to.map(|w| w.pid);
     match held.kind {
         HandoverKind::DirectReport => {
             let new = to.ok_or_else(|| unprocessable("a direct report needs a new manager"))?;
-            if would_create_cycle(held.subject, new.pid, manager_of) {
+            // The manager graph is read under the lock every change to it takes (WPM-R304, WPM-D244).
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtext('workers_manager_graph'))")
+                .execute(&mut *tx)
+                .await?;
+            let manager_of = manager_map(&mut *tx).await?;
+            if would_create_cycle(held.subject, new.pid, &manager_of) {
                 return Err(unprocessable(
                     "that would put the new manager below their own report",
                 ));
@@ -723,13 +727,13 @@ async fn hand_over_shift(
     Ok(verb_of(d))
 }
 
-/// The live `manager_of` map for the cycle check.
-async fn manager_map(ctx: &AppContext) -> Result<HashMap<Uuid, Uuid>> {
+/// The live `manager_of` map for the cycle check, read through the given connection.
+async fn manager_map(conn: &mut sqlx::PgConnection) -> Result<HashMap<Uuid, Uuid>> {
     Ok(sqlx::query!(
         r#"SELECT pid, manager_pid AS "manager_pid!" FROM workers
             WHERE deleted_at IS NULL AND manager_pid IS NOT NULL"#
     )
-    .fetch_all(db::pool(ctx))
+    .fetch_all(conn)
     .await?
     .into_iter()
     .map(|w| (w.pid, w.manager_pid))
@@ -738,10 +742,6 @@ async fn manager_map(ctx: &AppContext) -> Result<HashMap<Uuid, Uuid>> {
 
 /// Do `held` → `to` in one transaction: change, audit-trail row, audit entry,
 /// and a notification to the new holder.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the movement, the leaver, the item, the target and the audit inputs"
-)]
 async fn perform(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
@@ -750,18 +750,9 @@ async fn perform(
     held: &Held,
     to: Option<&workers::Model>,
     note: Option<&str>,
-    managers: &HashMap<Uuid, Uuid>,
 ) -> Result<&'static str> {
     let mut tx = db::pool(ctx).begin().await?;
-    let verb = apply(
-        &mut tx,
-        held,
-        to,
-        leaver,
-        movement.effective_on.get(),
-        managers,
-    )
-    .await?;
+    let verb = apply(&mut tx, held, to, leaver, movement.effective_on.get()).await?;
     sqlx::query!(
         "INSERT INTO handover_actions (pid, movement_pid, kind, subject_pid, subject_label, from_worker, to_worker, action,
                                        note, performed_by, performed_at)
@@ -880,7 +871,6 @@ async fn reassign(
         Some(to) => Some(successor(&ctx, to, &leaver, movement.effective_on.get()).await?),
         None => None,
     };
-    let managers = manager_map(&ctx).await?;
     let verb = perform(
         &ctx,
         &caller,
@@ -893,7 +883,6 @@ async fn reassign(
             .as_deref()
             .map(str::trim)
             .filter(|n| !n.is_empty()),
-        &managers,
     )
     .await?;
     let remaining = inventory(&ctx, &movement, &leaver).await?.len();
@@ -946,12 +935,7 @@ async fn reassign_all(
             None
         };
         // A direct report may have become the successor's manager meanwhile: rebuild each time.
-        let managers = manager_map(&ctx).await?;
-        match perform(
-            &ctx, &caller, &movement, &leaver, &held, target, None, &managers,
-        )
-        .await
-        {
+        match perform(&ctx, &caller, &movement, &leaver, &held, target, None).await {
             Ok("revoked") => crate::controllers::tally::bump(&mut revoked),
             Ok(_) => crate::controllers::tally::bump(&mut moved),
             Err(e) => failed.push(serde_json::json!({

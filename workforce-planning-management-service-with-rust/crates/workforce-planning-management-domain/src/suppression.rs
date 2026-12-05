@@ -62,6 +62,34 @@ pub fn with_total<K: Clone>(cells: &[(K, usize)], floor: usize) -> Suppressed<K>
     }
 }
 
+/// [`with_total`] for a table whose total carries more than a count (a distribution, say), so that the hidden cells
+/// taken together must also reach the floor.
+#[must_use]
+pub fn with_total_and_hidden_floor<K: Clone>(cells: &[(K, usize)], floor: usize) -> Suppressed<K> {
+    let mut table = with_total(cells, floor);
+    while table.total.is_some() {
+        let beyond = table
+            .cells
+            .iter()
+            .zip(cells)
+            .filter(|((_, shown), _)| shown.is_none())
+            .try_fold(0_usize, |sum, (_, (_, n))| sum.checked_add(*n));
+        if beyond.is_some_and(|sum| visible(sum, floor)) {
+            break;
+        }
+        let next = table
+            .cells
+            .iter_mut()
+            .filter(|(_, shown)| shown.is_some_and(|n| n > 0))
+            .min_by_key(|(_, shown)| *shown);
+        match next {
+            Some((_, shown)) => *shown = None,
+            None => table.total = None,
+        }
+    }
+    table
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,6 +221,36 @@ mod tests {
                                 "{table:?} floor {floor}: a small cell leaked"
                             );
                         }
+                    }
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 50_000, "{checked} tables checked");
+    }
+
+    /// For every table of up to five cells with counts 0 to 6 and floors 2 to 4: where the total is shown, what it holds
+    /// beyond the shown cells is nothing or reaches the floor.
+    #[test]
+    fn what_the_total_holds_beyond_the_shown_cells_reaches_the_floor() {
+        let mut tables = vec![vec![]];
+        let mut checked = 0;
+        for _ in 1..=5 {
+            tables = tables
+                .iter()
+                .flat_map(|t: &Vec<usize>| (0..=6).map(move |n| [t.clone(), vec![n]].concat()))
+                .collect();
+            for table in &tables {
+                for floor in 2..=4 {
+                    let s = with_total_and_hidden_floor(&cells(table), floor);
+                    if s.total.is_some() {
+                        let beyond = s
+                            .cells
+                            .iter()
+                            .zip(table)
+                            .filter(|((_, shown), _)| shown.is_none())
+                            .fold(0_usize, |sum, (_, real)| sum + real);
+                        assert!(visible(beyond, floor), "{table:?} floor {floor}: {beyond}");
                     }
                     checked += 1;
                 }
