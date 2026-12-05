@@ -644,3 +644,163 @@ async fn pending_leave_is_one_paged_call_with_the_name() {
     })
     .await;
 }
+
+/// Request leave for a worker and return its id.
+async fn ask_leave(request: &axa_test::TestServer, worker: &str, start: &str, end: &str) -> String {
+    let asked: Value = request
+        .post(&format!("/api/workers/{worker}/leave-requests"))
+        .json(&json!({ "kind": "sick", "start_on": start, "end_on": end }))
+        .await
+        .json();
+    asked["pid"].as_str().unwrap().to_string()
+}
+
+/// The days the worker's one entitlement says are used.
+async fn used_days(request: &axa_test::TestServer, worker: &str) -> i64 {
+    let balances: Value = request
+        .get(&format!("/api/workers/{worker}/leave-entitlements"))
+        .await
+        .json();
+    balances[0]["used_days"].as_i64().unwrap()
+}
+
+// WPM-R5 (WPM-T702): leave approved before the year's entitlement is granted is counted when it is granted, and a cancellation
+// before or after the grant never leaves a balance below nothing.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn leave_approved_before_its_grant_is_counted_and_cancels_cleanly() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1702", None).await;
+        activate!(&request, &worker).await;
+        let kept = ask_leave(&request, &worker, "2026-02-02", "2026-02-04").await;
+        let dropped = ask_leave(&request, &worker, "2026-03-02", "2026-03-03").await;
+        for pid in [&kept, &dropped] {
+            request
+                .post(&format!("/api/leave-requests/{pid}/approve"))
+                .await
+                .assert_status_ok();
+        }
+        // Cancelled before the grant: nothing to count.
+        request
+            .post(&format!("/api/leave-requests/{dropped}/cancel"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{worker}/leave-entitlements"))
+            .json(&json!({ "kind": "sick", "year": 2026, "entitled_days": 10 }))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            used_days(&request, &worker).await,
+            3,
+            "the approved days, not the cancelled ones"
+        );
+        let later = ask_leave(&request, &worker, "2026-04-06", "2026-04-07").await;
+        request
+            .post(&format!("/api/leave-requests/{later}/approve"))
+            .await
+            .assert_status_ok();
+        assert_eq!(used_days(&request, &worker).await, 5);
+        // Cancelled after the grant: the days approved before it come back too, to nothing and no further.
+        for pid in [&kept, &later] {
+            request
+                .post(&format!("/api/leave-requests/{pid}/cancel"))
+                .await
+                .assert_status_ok();
+        }
+        assert_eq!(used_days(&request, &worker).await, 0);
+    })
+    .await;
+}
+
+// WPM-R5 (WPM-T703): the flag says what the balance was when the leave was approved, not when it was asked for.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn the_negative_balance_flag_is_set_when_the_leave_is_approved() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1703", None).await;
+        activate!(&request, &worker).await;
+        request
+            .post(&format!("/api/workers/{worker}/leave-entitlements"))
+            .json(&json!({ "kind": "sick", "year": 2026, "entitled_days": 2 }))
+            .await
+            .assert_status_ok();
+        // Each fits the balance when asked for; together they do not.
+        let first = ask_leave(&request, &worker, "2026-05-04", "2026-05-05").await;
+        let second = ask_leave(&request, &worker, "2026-06-01", "2026-06-02").await;
+        let mut flags = Vec::new();
+        for pid in [&first, &second] {
+            let decided: Value = request
+                .post(&format!("/api/leave-requests/{pid}/approve"))
+                .await
+                .json();
+            flags.push(decided["negative_balance"].as_bool().unwrap());
+        }
+        assert_eq!(flags, [false, true]);
+        let listed: Value = request
+            .get(&format!("/api/workers/{worker}/leave-requests"))
+            .await
+            .json();
+        let listed: Vec<bool> = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["negative_balance"].as_bool().unwrap())
+            .collect();
+        assert_eq!(listed, [false, true], "a later list agrees");
+    })
+    .await;
+}
+
+// WPM-R4, WPM-R315 (WPM-T704, WPM-T729): worked time cannot be recorded before it is worked, and "today" is the date in the
+// time zone the entry names, or UTC when it names none. One organization's workers may be in several zones.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_future_dated_time_entry_is_refused() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1704", None).await;
+        activate!(&request, &worker).await;
+        let url = format!("/api/workers/{worker}/time-entries");
+        let today_in = |zone: &str| {
+            jiff::Timestamp::now()
+                .to_zoned_datetime(jiff::tz::TimeZone::get(zone).unwrap())
+                .date()
+        };
+        let tomorrow = |day: Date| day + workforce_planning_management::dates::days(1);
+        // Fourteen hours ahead of UTC and twelve behind: never on the same date as each other.
+        for zone in [Some("Pacific/Kiritimati"), Some("Etc/GMT+12"), None] {
+            let today = today_in(zone.unwrap_or("UTC"));
+            let entry = |day: Date| json!({ "worked_on": day.to_string(), "minutes": 60, "time_zone": zone });
+            let refused = request.post(&url).json(&entry(tomorrow(today))).await;
+            assert_eq!(refused.status_code(), 422, "tomorrow in {zone:?} is refused");
+            request.post(&url).json(&entry(today)).await.assert_status_ok();
+        }
+        for bad in ["Mars/Olympus", "+12:00", "localtime", "Etc/Unknown", ""] {
+            let refused = request
+                .post(&url)
+                .json(&json!({ "worked_on": "2026-07-06", "minutes": 60, "time_zone": bad }))
+                .await;
+            assert_eq!(refused.status_code(), 422, "{bad:?} is not a time zone");
+        }
+        // The zone is stored by its IANA name, whatever case it was sent in; a refusal stored nothing.
+        request
+            .post(&url)
+            .json(&json!({ "worked_on": "2026-07-07", "minutes": 60, "time_zone": "pacific/auckland" }))
+            .await
+            .assert_status_ok();
+        let listed: Value = request.get(&url).await.json();
+        let entries = listed["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 4, "the three of today and the one in July");
+        assert_eq!(entries[0]["time_zone"], "Pacific/Auckland");
+        let mut zones: Vec<&str> = entries.iter().map(|e| e["time_zone"].as_str().unwrap_or("-")).collect();
+        zones.sort_unstable();
+        assert_eq!(zones, ["-", "Etc/GMT+12", "Pacific/Auckland", "Pacific/Kiritimati"]);
+    })
+    .await;
+}

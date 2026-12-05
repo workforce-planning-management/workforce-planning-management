@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE leave_requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1\n        RETURNING created_at, updated_at, id, pid, worker_pid, kind, start_on, end_on,\n                  days, status, negative_balance, reason, decided_by, decided_at,\n                  deleted_at",
+  "query": "UPDATE leave_requests SET status = $2, decided_by = $3, decided_at = now(),\n                  negative_balance = COALESCE($4, negative_balance) WHERE id = $1\n        RETURNING created_at, updated_at, id, pid, worker_pid, kind, start_on, end_on,\n                  days, status, negative_balance, reason, decided_by, decided_at,\n                  deleted_at",
   "describe": {
     "columns": [
       {
@@ -173,7 +173,8 @@
       "Left": [
         "Int4",
         "Varchar",
-        "Varchar"
+        "Varchar",
+        "Bool"
       ]
     },
     "nullable": [
@@ -194,5 +195,5 @@
       true
     ]
   },
-  "hash": "74ede91463b738f7cc9028692c1197be666acb418974f4d27552ed49b3db76b0"
+  "hash": "6427d8422a463f75866111d7146ad30bc7000a0f02f620f53fd53eb436f3c2e9"
 }

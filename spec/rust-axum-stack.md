@@ -63,6 +63,7 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 - jiff NOT chrono (because jiff is better-designed and more-powerful)
 - sqlx with `jiff-sqlx` NOT its "chrono" feature (sqlx has no jiff feature yet; WPM-D202)
 - rustls NOT OpenSSL (because rustls is easier for static compile)
+- rustls with the `aws-lc-rs` provider NOT `ring` (because `ring` has no post-quantum group; [WPM](post-quantum-cryptography-in-wpm.md))
 
 ## Configurations
 

@@ -9,6 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — time entry and long lists (WPM-T704, T705, 2026-12-05)
+
+Each time entry may name its own time zone, since an organization may be in several; a day after today in it (or in UTC) is refused. In the web interface, "Show more" no longer stays disabled when the list refreshes while a page is loading.
+
+### Fixed — pay and leave records (WPM-T701–T703, 2026-12-05)
+
+A workweek split between two payroll runs keeps its overtime premium. Leave approved before its entitlement is granted is counted, and the negative-balance flag is set at approval.
+
+### Changed — post-quantum cryptography and the audit files (WPM-T696–T715, 2026-12-04)
+
+[How WPM applies the post-quantum guidance](spec/post-quantum-cryptography-in-wpm.md) and a [cryptography inventory](spec/governance/cryptography-inventory.md) are new. The files in `docs/audits/` were assessed into [spec/tasks.md](spec/tasks.md) and removed.
+
 ### Changed — organization scope on writes and related hardening (WPM-R302–R305, WPM-D242–D244, WPM-T681–T684, 2026-12-01)
 
 A write into an organization now needs it in the caller's scope (`404` otherwise); HR, payroll, service, administrator and occupational-health personas by attribute, and a person's own record, are outside that rule. Subject access is for the subject, HR and administrators; a pulse result hides the complementary department; webhook endpoints must be https and not local in production; several state changes take a lock. Found as an unspecified change that broke the integration suite; specified, fixed (audit, retention and membership gates had refused every caller with sign-in on) and tested in part. See [spec/organization-scope-and-concurrent-writes.md](spec/organization-scope-and-concurrent-writes.md); WPM-T682–T684 list what is untested.

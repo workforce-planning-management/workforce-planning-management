@@ -48,6 +48,9 @@ private = { ignore = true }
 # not a hard failure, so the gate stays green while still surfacing bloat.
 multiple-versions = "warn"
 wildcards = "warn"
+# WPM-D254: post-quantum packages that say they are unaudited or not for production, and a second TLS stack that would leave the
+# provider the service chose (spec/post-quantum-cryptography-in-wpm.md).
+deny = [{ name = "ml-kem" }, { name = "ml-dsa" }, { name = "oqs" }, { name = "oqs-sys" }, { name = "native-tls" }]
 
 [sources]
 unknown-registry = "warn"

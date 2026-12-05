@@ -76,7 +76,7 @@ pub fn spec() -> Value {
             "/api/onboarding-items/{pid}/complete": { "post": { "tags": ["acquisition"], "summary": "Complete an item", "responses": ok("Item") } },
             "/api/onboarding-items/{pid}/waive": { "post": { "tags": ["acquisition"], "summary": "Waive an item (reason required, audited)", "responses": ok("Item") } },
             "/api/workers/{pid}/time-entries": {
-                "post": { "tags": ["workforce"], "summary": "Record time (minutes; day capped at 24h)", "responses": created },
+                "post": { "tags": ["workforce"], "summary": "Record time (worked_on, minutes, kind?, notes?, time_zone?; day capped at 24h). time_zone is the IANA name worked_on is a date in, such as Pacific/Auckland; a worked_on after today in that zone (UTC when none is given) is 422, as is a name that is not a zone", "responses": created },
                 "get": { "tags": ["workforce"], "summary": "Entries + derived per-day contractual overtime (minutes beyond the contracted day; not a statutory premium) (?from=&to=)", "responses": ok("Entries") }
             },
             "/api/time-entries/{pid}/approve": { "post": { "tags": ["workforce"], "summary": "Approve (only approved time feeds payroll)", "responses": ok("Entry") } },

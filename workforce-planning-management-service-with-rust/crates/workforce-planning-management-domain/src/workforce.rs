@@ -3,7 +3,7 @@
 //! Time is recorded in whole **minutes** (no float hours). Overtime is
 //! **derived** against the contracted day, scaled by FTE (WPM-D3).
 
-use jiff::Timestamp;
+use jiff::{Timestamp, civil::Date};
 
 /// Minutes in a day — the hard cap on one day's recorded time.
 pub const DAY_MINUTES: i32 = 24 * 60;
@@ -26,6 +26,20 @@ pub fn validate_contracted_day(minutes: i32) -> Result<(), String> {
             "a contracted day must be 1 to {DAY_MINUTES} minutes"
         ))
     }
+}
+
+/// Worked time is recorded on or after the day it is worked, never before (WPM-T704).
+///
+/// # Errors
+///
+/// A refusal naming both days, when `worked_on` is after `today`, the date in the entry's time zone (`zone`, WPM-R315).
+pub fn check_worked_on(worked_on: Date, today: Date, zone: &str) -> Result<(), String> {
+    if worked_on > today {
+        return Err(format!(
+            "worked_on {worked_on} is in the future (today is {today} in {zone})"
+        ));
+    }
+    Ok(())
 }
 
 /// Validate one time entry's minutes: positive, and a single day's
@@ -106,6 +120,14 @@ pub fn windows_overlap(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn worked_time_is_not_recorded_before_it_is_worked() {
+        let today = jiff::civil::date(2026, 12, 31);
+        assert!(check_worked_on(today, today, "UTC").is_ok());
+        assert!(check_worked_on(jiff::civil::date(2020, 1, 1), today, "UTC").is_ok());
+        assert!(check_worked_on(jiff::civil::date(2027, 1, 1), today, "UTC").is_err());
+    }
 
     fn t(h: u32) -> Timestamp {
         crate::dates::utc(2026, 8, 3, h, 0, 0).unwrap()

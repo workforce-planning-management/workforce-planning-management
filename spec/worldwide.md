@@ -13,6 +13,23 @@ worked cases, not the design.** This file is the rule that stops them becoming t
   any country, in a federation of states, or in a region spanning several countries can configure and run WPM without a code change and
   without a lesser experience than a UK or US deployer.
 
+## An organization may be in multiple time zones
+
+- **WPM-R315** (2026-12-05, at the product owner's direction) **An organization may be in multiple time zones** — global companies,
+  worldwide nonprofits, multinational agencies and nomad workers, for example. So no organization has one "today": a time zone is a
+  property of **each time entry**, not of the organization and not only of the worker, who may move. A time entry may name the IANA
+  time zone its `worked_on` is a date in. A day after today in that zone is refused; with no zone named, "today" is UTC's and the
+  zone is stored as unknown. *Acceptance:* `tests/requests/workforce.rs` (`a_future_dated_time_entry_is_refused`: zones 14 hours
+  ahead of UTC and 12 behind each accept their own today and refuse their own tomorrow in one organization; a name that is not a
+  zone is 422).
+- **WPM-D255** The zone is sent with the entry and stored beside it (`time_entries.time_zone`), by its IANA name (`UTC` or an area
+  name; an offset such as `+12:00` is refused, since it names no calendar through a clock change). The service carries the zone data
+  in its binary. **Rejected:** one zone for each organization (wrong for any organization in two places); a day of leeway for everyone
+  (it lets anyone record tomorrow); requiring the field (it breaks existing callers). **Limits:** the zone is the recorder's own
+  statement and is not checked against where they are, so naming a zone ahead of their own lets them record up to a day early (never
+  more than UTC+14). Erasure clears it, as it can say where a person was. The 24-hour cap, overtime and payroll still group by
+  `worked_on` alone. Every other "today" in the service is still UTC's.
+
 ## Decision
 
 - **WPM-D143 Jurisdiction is data, never code; a standard is adopted as a profile, never as the only shape.**

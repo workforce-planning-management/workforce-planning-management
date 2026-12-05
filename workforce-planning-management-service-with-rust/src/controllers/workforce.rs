@@ -33,6 +33,9 @@ struct TimeEntryPayload {
     kind: String,
     #[serde(default)]
     notes: Option<String>,
+    /// The IANA time zone `worked_on` is a date in (WPM-R315); absent is unknown, and "today" is then UTC's.
+    #[serde(default)]
+    time_zone: Option<String>,
 }
 
 /// `POST /api/workers/{pid}/leave-entitlements` body.
@@ -97,6 +100,21 @@ async fn create_time_entry(
     problems.require_token("kind", tokens::TIME_KINDS, &payload.kind);
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
+    let zone = payload
+        .time_zone
+        .as_deref()
+        .map(crate::dates::named_zone)
+        .transpose()
+        .map_err(|e| unprocessable(&e))?;
+    let (time_zone, clock) = zone.map_or((None, crate::dates::TimeZone::UTC), |(name, zone)| {
+        (Some(name), zone)
+    });
+    workforce::check_worked_on(
+        payload.worked_on,
+        crate::dates::date_in(jiff::Timestamp::now(), &clock),
+        time_zone.as_deref().unwrap_or("UTC"),
+    )
+    .map_err(|e| unprocessable(&e))?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     // Serialize per worker so concurrent time entries cannot bypass the 24-hour daily cap (WPM-R4).
@@ -121,14 +139,15 @@ async fn create_time_entry(
     workforce::check_day_minutes(existing_minutes, payload.minutes)
         .map_err(|e| unprocessable(&e))?;
     sqlx::query!(
-        "INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status, notes)
-         VALUES ($1, $2, $3, $4, $5, 'recorded', $6)",
+        "INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status, notes, time_zone)
+         VALUES ($1, $2, $3, $4, $5, 'recorded', $6, $7)",
         pid,
         worker.pid,
         SqlDate(payload.worked_on),
         payload.minutes,
         payload.kind,
         payload.notes,
+        time_zone,
     )
     .execute(&mut *tx)
     .await?;
@@ -179,7 +198,7 @@ async fn list_time_entries(
     let rows = sqlx::query_as!(
         time_entries::Model,
         r#"SELECT created_at, updated_at, id, pid, worker_pid, worked_on, minutes,
-                  kind, status, notes, deleted_at
+                  kind, status, notes, deleted_at, time_zone
              FROM time_entries
             WHERE worker_pid = $1 AND deleted_at IS NULL AND ($2::date IS NULL OR worked_on >= $2)
               AND ($3::date IS NULL OR worked_on <= $3)
@@ -246,7 +265,7 @@ async fn approve_time_entry(
         time_entries::Model,
         r#"UPDATE time_entries SET status = 'approved' WHERE id = $1
         RETURNING created_at, updated_at, id, pid, worker_pid, worked_on, minutes,
-                  kind, status, notes, deleted_at"#,
+                  kind, status, notes, deleted_at, time_zone"#,
         entry.id,
     )
     .fetch_one(&mut *tx)
@@ -302,15 +321,19 @@ async fn create_entitlement(
     }
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
-    sqlx::query!(
+    lock_leave_balance(&mut tx, worker.pid).await?;
+    // Leave approved before the grant is already used (WPM-R5).
+    sqlx::query(
         "INSERT INTO leave_entitlements (pid, worker_pid, kind, year, entitled_days, used_days)
-         VALUES ($1, $2, $3, $4, $5, 0)",
-        pid,
-        worker.pid,
-        payload.kind,
-        payload.year,
-        payload.entitled_days,
+         SELECT $1, $2, $3, $4, $5, COALESCE(SUM(days), 0)::int FROM leave_requests
+          WHERE worker_pid = $2 AND kind = $3 AND status = 'approved' AND deleted_at IS NULL
+            AND EXTRACT(YEAR FROM start_on)::int = $4",
     )
+    .bind(pid)
+    .bind(worker.pid)
+    .bind(&payload.kind)
+    .bind(payload.year)
+    .bind(payload.entitled_days)
     .execute(&mut *tx)
     .await?;
     db::audit(
@@ -326,6 +349,15 @@ async fn create_entitlement(
     format::json(PidRef {
         pid: pid.to_string(),
     })
+}
+
+/// One worker's grants and leave decisions take turns, so neither misses what the other is writing (WPM-R5).
+async fn lock_leave_balance(tx: &mut sqlx::PgConnection, worker_pid: Uuid) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('leave_balance'), hashtext($1::text))")
+        .bind(worker_pid)
+        .execute(tx)
+        .await?;
+    Ok(())
 }
 
 /// `GET /api/workers/{pid}/leave-entitlements` — balances.
@@ -586,60 +618,67 @@ pub(crate) async fn decide_leave(
     let was = request.status.clone();
     let year = i32::from(request.start_on.year());
     let days = request.days;
+    // Balance mutation: approve uses days; cancelling an approved
+    // request restores them.
+    let delta = leave_delta(to, &was, days)?;
+    lock_leave_balance(&mut tx, request.worker_pid).await?;
+    let entitlement = sqlx::query!(
+        "SELECT id, entitled_days, used_days FROM leave_entitlements
+          WHERE worker_pid = $1 AND kind = $2 AND year = $3 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
+        request.worker_pid,
+        request.kind,
+        year,
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    // An approval is judged on the balance as it is now, under the lock (WPM-R5): two requests cannot both be approved and
+    // overdraw annual leave, and the flag says whether this approval took the balance below nothing.
+    let mut negative = None;
+    if to == "approved" {
+        let (entitled, used) = entitlement
+            .as_ref()
+            .map_or((0_i32, 0_i32), |e| (e.entitled_days, e.used_days));
+        match leave::check_balance(&request.kind, entitled, used, delta)
+            .map_err(|e| unprocessable(&e))?
+        {
+            leave::BalanceCheck::Ok { .. } => negative = Some(false),
+            leave::BalanceCheck::NegativeFlagged { .. } => negative = Some(true),
+            // With no entitlement recorded there is no balance to refuse on; the request was checked when it was made.
+            leave::BalanceCheck::OverBalance { .. } if entitlement.is_none() => {}
+            leave::BalanceCheck::OverBalance {
+                remaining,
+                requested,
+            } => {
+                return Err(unprocessable(&format!(
+                    "requested {requested} calendar days exceeds remaining balance {remaining} calendar days"
+                )));
+            }
+        }
+    }
     let row = sqlx::query_as!(
         leave_requests::Model,
-        r#"UPDATE leave_requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1
+        r#"UPDATE leave_requests SET status = $2, decided_by = $3, decided_at = now(),
+                  negative_balance = COALESCE($4, negative_balance) WHERE id = $1
         RETURNING created_at, updated_at, id, pid, worker_pid, kind, start_on, end_on,
                   days, status, negative_balance, reason, decided_by, decided_at,
                   deleted_at"#,
         request.id,
         to,
         caller.actor(),
+        negative,
     )
     .fetch_one(&mut *tx)
     .await?;
-    // Balance mutation: approve uses days; cancelling an approved
-    // request restores them.
-    let delta = leave_delta(to, &was, days)?;
-    if delta != 0_i32 {
-        let entitlement = sqlx::query_scalar!(
-            "SELECT id FROM leave_entitlements
-              WHERE worker_pid = $1 AND kind = $2 AND year = $3 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
-            request.worker_pid,
-            request.kind,
-            year,
+    if delta != 0_i32
+        && let Some(entitlement) = entitlement
+    {
+        sqlx::query!(
+            "UPDATE leave_entitlements SET used_days = used_days + $2 WHERE id = $1",
+            entitlement.id,
+            delta,
         )
-        .fetch_optional(&mut *tx)
+        .execute(&mut *tx)
         .await?;
-        if let Some(id) = entitlement {
-            // Re-check balance inside the locked transaction so two concurrent
-            // requests cannot both be approved and overdraw annual leave (WPM-R5).
-            if delta > 0_i32 {
-                let (entitled_days, used_days): (i32, i32) = sqlx::query_as(
-                    "SELECT entitled_days, used_days FROM leave_entitlements WHERE id = $1",
-                )
-                .bind(id)
-                .fetch_one(&mut *tx)
-                .await?;
-                if let leave::BalanceCheck::OverBalance {
-                    remaining,
-                    requested,
-                } = leave::check_balance(&request.kind, entitled_days, used_days, delta)
-                    .map_err(|e| unprocessable(&e))?
-                {
-                    return Err(unprocessable(&format!(
-                        "requested {requested} calendar days exceeds remaining balance {remaining} calendar days"
-                    )));
-                }
-            }
-            sqlx::query!(
-                "UPDATE leave_entitlements SET used_days = used_days + $2 WHERE id = $1",
-                id,
-                delta,
-            )
-            .execute(&mut *tx)
-            .await?;
-        }
     }
     let snapshot = Some(serde_json::json!({ "from": was, "days": days }));
     // One literal action per decision, so the audit guard can read each.

@@ -40,6 +40,8 @@ export function createPagedLoader<T>(reader: () => PageReader<T>) {
     /** Read again from the first page, keeping as many pages as have been asked for. Call from an `$effect` that reads its inputs first. */
     async load() {
       const current = guard.begin();
+      // A "show more" still in flight is now overtaken and will not clear its own flag (WPM-T705).
+      loadingMore = false;
       const read = reader();
       try {
         const got = await readPages(read, pages);

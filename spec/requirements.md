@@ -50,7 +50,8 @@ is missed before day one.*
 and approve my team's.*
 
 - TimeEntry create/list per employee/day with kind (regular,
-  overtime, on-call); >24h/day refused `422`; overtime derived
+  overtime, on-call); >24h/day refused `422`, as is a day after today in the entry's time zone, UTC when it names none (WPM-T704, WPM-R315: an organization may be in
+  multiple time zones); overtime derived
   against contracted hours (FTE-scaled) in the pure core.
 - Manager approval flips entries to `approved`; only approved time
   feeds payroll (WPM-R13).
@@ -63,7 +64,8 @@ I can approve or reject it.*
 - LeaveEntitlement per employee/kind/year; LeaveRequest lifecycle
   `requested → approved | rejected | cancelled`.
 - Annual leave over remaining balance refused `422`; sick leave may
-  go negative but is flagged; approval decrements the balance in the
+  go negative but is flagged (as the balance stands at approval, WPM-T703); leave approved before its
+  entitlement is granted counts when it is granted (WPM-T702); approval decrements the balance in the
   same transaction; the two-approver race is serialized (one wins).
 - **Absence categories** (2026-10-28). Each kind of leave is a category with a **pay** (`paid`, `unpaid` or `policy`: the employer's
   scheme decides, which WPM does not), a balance rule (`enforced`, `may_go_negative`, `none`) and whether a reason may be given.
@@ -645,3 +647,6 @@ acceptance criteria and traces to the tasks that delivered it:
 - **WPM-R307–R309** (proposed 2026-12-02) every wait on the database has a deadline and an expired one answers `503`; a release is approved in a protected environment, since a pushed tag does not prove a person chose it; a public repository holds no private identifier of a real deployment. See [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md).
 - **WPM-R310** (2026-12-03) the sitemaps are an index, one file per locale with hreflang alternates, built by the site and copied into `locales/<locale>/sitemap.xml`. See [github-pages-site.md](github-pages-site.md).
 - **WPM-R311** (2026-12-03) every folder in a non-English locale is named in that locale's language and script (the site's addresses keep the English word, and the site finds each folder by peer id). See [github-pages-site.md](github-pages-site.md).
+- **WPM-R312–R314** (2026-12-04) the service's own outbound TLS offers the hybrid group `X25519MLKEM768` first; a cryptography inventory is kept and a check fails when it goes stale; no unaudited post-quantum package and no quantum-safety claim. See [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md).
+- **WPM-R315** (2026-12-05) an organization may be in multiple time zones (global companies, worldwide nonprofits, multinational
+  agencies, nomad workers), so a time entry carries its own IANA time zone and "today" is judged in it. See [worldwide.md](worldwide.md).

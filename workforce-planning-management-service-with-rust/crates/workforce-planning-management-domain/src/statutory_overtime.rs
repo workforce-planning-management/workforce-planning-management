@@ -237,6 +237,46 @@ pub fn weeks_beginning_between(
     Some(kept)
 }
 
+/// The derivation for what was worked from `from` on, in weeks that may have begun before it (WPM-D169): the earlier days of such a
+/// week count towards its thresholds, and what they earned is left to the period that holds them. `days` may reach further back than
+/// the week holding `from`; earlier weeks are ignored. Two periods that meet therefore share a split week's minutes exactly once.
+#[must_use]
+pub fn derive_from(
+    status: Status,
+    rules: &Rules,
+    days: &BTreeMap<Date, u32>,
+    week_start: u32,
+    from: Date,
+    kind_of: impl Fn(Date) -> DayKind,
+) -> Outcome {
+    let Some(first) = week_beginning(from, week_start_day(week_start)) else {
+        return Outcome::NotDerived("date_out_of_range");
+    };
+    let derive_days = |days: &BTreeMap<Date, u32>| {
+        weeks_with(days, week_start, &kind_of)
+            .map_or(Outcome::NotDerived("date_out_of_range"), |weeks| {
+                derive_period_kinds(status, rules, &weeks)
+            })
+    };
+    let touched: BTreeMap<Date, u32> = days.range(first..).map(|(d, m)| (*d, *m)).collect();
+    let earlier: BTreeMap<Date, u32> = touched.range(..from).map(|(d, m)| (*d, *m)).collect();
+    match (derive_days(&touched), derive_days(&earlier)) {
+        (Outcome::Derived(mut whole), Outcome::Derived(before)) => {
+            for (bp, minutes) in before.minutes_at {
+                let slot = whole.minutes_at.entry(bp).or_insert(0);
+                // A minute's multiplier depends only on what came before it, so the earlier days are a part of the whole.
+                let Some(left) = slot.checked_sub(minutes) else {
+                    return Outcome::NotDerived("overflow");
+                };
+                *slot = left;
+            }
+            whole.minutes_at.retain(|_, minutes| *minutes > 0);
+            Outcome::Derived(whole)
+        }
+        (Outcome::Derived(_), other) | (other, _) => other,
+    }
+}
+
 /// Whether `minutes` is past a cap: `Some(true)` over, `Some(false)` at or under, `None` where no cap is configured (never "fine").
 #[must_use]
 pub fn over_cap(minutes: u32, cap_minutes: Option<i64>) -> Option<bool> {
@@ -454,6 +494,53 @@ mod tests {
     use super::*;
 
     const H: u32 = 60;
+
+    /// Wherever a week is cut, for every first day of the week and with daily and weekly bands that overlap, the two periods' minutes
+    /// add up to the undivided week's.
+    #[test]
+    fn a_week_cut_between_two_periods_is_counted_once() {
+        let rules = Rules {
+            bands: vec![band(Period::Day, 8, 12_500), band(Period::Week, 40, 15_000)],
+            stacking: Stacking::Highest,
+            kinds: Kinds::default(),
+        };
+        let first = jiff::civil::date(2026, 7, 20);
+        let on = |n: i64| first.checked_add(crate::dates::days(n)).unwrap();
+        let worked: BTreeMap<Date, u32> = (0..21_u32)
+            .map(|n| (on(i64::from(n)), 4 * H + (n % 5) * 2 * H))
+            .collect();
+        let at = |outcome: Outcome| match outcome {
+            Outcome::Derived(d) => d.minutes_at,
+            other => panic!("{other:?}"),
+        };
+        let of = |days: &BTreeMap<Date, u32>, week_start: u32, from: Date| {
+            at(derive_from(
+                Status::NonExempt,
+                &rules,
+                days,
+                week_start,
+                from,
+                |_| DayKind::Ordinary,
+            ))
+        };
+        for week_start in 1..=7 {
+            for cut in 7..14 {
+                let cut = on(cut);
+                let whole = of(&worked, week_start, on(7));
+                let before: BTreeMap<Date, u32> =
+                    worked.range(..cut).map(|(d, m)| (*d, *m)).collect();
+                let mut both = if cut == on(7) {
+                    BTreeMap::new()
+                } else {
+                    of(&before, week_start, on(7))
+                };
+                for (bp, minutes) in of(&worked, week_start, cut) {
+                    *both.entry(bp).or_insert(0) += minutes;
+                }
+                assert_eq!(both, whole, "week starting {week_start}, cut at {cut}");
+            }
+        }
+    }
 
     fn band(period: Period, hours: u32, bp: u32) -> Band {
         Band {

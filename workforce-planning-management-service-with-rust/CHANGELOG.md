@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — future-dated time entries (WPM-T704, 2026-12-05)
+
+- `POST /api/workers/{pid}/time-entries` takes an optional `time_zone` (IANA name, WPM-R315: an organization may be in multiple time zones) and refuses a `worked_on` after today in it, or in UTC when none is sent, with 422. A caller ahead of UTC that sends none cannot record its new day until UTC reaches it. Migration `000143` adds the column; stored entries have no zone. The zone data is built into the binary.
+
+### Fixed — pay and leave records (WPM-T701–T703, 2026-12-05)
+
+- A workweek that begins before a payroll period counts towards its overtime thresholds; the run pays the premium of its own days, and the overtime check shows the same. **Runs already calculated are not changed.**
+- A leave grant counts the days already approved; `negative_balance` is set when leave is approved. A migration raises stored balances to their approved days (never lowers one).
+
+### Changed — the post-quantum hybrid is offered on the service's own connections (WPM-R312–R314, WPM-T696, 2026-12-04)
+
+The service installs `rustls`'s `aws-lc-rs` provider instead of `ring`, so requests it makes (identity keys, lookups, webhooks, SCIM) and `rediss://` connections offer `X25519MLKEM768` first. No setting changes. A build needs a C compiler for `aws-lc-sys`. **The database connection does not offer it** (WPM-T697). Not a claim of quantum safety; no real peer was measured.
+
 ### Added — a key rollover no longer stops sign-in (WPM-R300, WPM-T674, part done)
 
 A token naming a `kid` the service does not hold now makes it fetch the provider's key set again, at most once per cooldown (`WORKFORCE_PLANNING_MANAGEMENT_KEY_REFETCH_COOLDOWN_SECS`, default 60, `0` off), shared by every request waiting, with a 5 s timeout. A failed or empty fetch keeps the keys held. Applies to the Keycloak/Entra key set and the PASETO key URL; the hourly refresh also refuses an empty set.

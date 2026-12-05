@@ -111,6 +111,10 @@ service (the table above).
 
 ## Proxy and TLS
 
+**Post-quantum key exchange** ([what WPM does and does not do](../post-quantum-cryptography-in-wpm.md)): prefer the group
+`X25519MLKEM768` at the proxy, and on PostgreSQL set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (its default has no hybrid). The
+service's own database connection does not offer the hybrid yet (WPM-T697). Measure what each hop negotiates.
+
 Terminate TLS at a proxy. It must send `X-Forwarded-Proto: https` (for HSTS), and it must
 add the address it saw to `X-Forwarded-For`, by appending or by overwriting. **List every
 proxy in `TRUSTED_PROXIES`**, including the UI's server when the UI calls the API through
