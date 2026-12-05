@@ -542,6 +542,33 @@ mod tests {
         }
     }
 
+    /// The cut weeks above compare one derivation with another; this states the figures. Monday to Friday of ten hours against
+    /// a 40-hour week: all ten premium hours fall after Wednesday, so a period starting then holds them. A band earned only on
+    /// the earlier days is left out rather than listed as nothing.
+    #[test]
+    fn a_split_week_gives_the_later_period_its_own_premium() {
+        let monday = jiff::civil::date(2026, 7, 20);
+        let on = |n: i64| monday.checked_add(crate::dates::days(n)).unwrap();
+        let derive = |band_of: Band, worked: &[u32], from: Date| {
+            let rules = Rules {
+                bands: vec![band_of],
+                stacking: Stacking::Highest,
+                kinds: Kinds::default(),
+            };
+            let days: BTreeMap<Date, u32> = (0..).zip(worked).map(|(n, m)| (on(n), *m)).collect();
+            match derive_from(Status::NonExempt, &rules, &days, 1, from, |_| {
+                DayKind::Ordinary
+            }) {
+                Outcome::Derived(d) => d.minutes_at,
+                other => panic!("{other:?}"),
+            }
+        };
+        let weekly = derive(band(Period::Week, 40, 15_000), &[10 * H; 5], on(2));
+        assert_eq!(weekly.get(&15_000), Some(&(10 * H)));
+        let daily = derive(band(Period::Day, 8, 12_500), &[12 * H, 8 * H], on(1));
+        assert_eq!(daily.get(&12_500), None);
+    }
+
     fn band(period: Period, hours: u32, bp: u32) -> Band {
         Band {
             period,

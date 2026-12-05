@@ -19,7 +19,7 @@ Requirements and decisions live in `spec/requirements.md` / `spec/design.md`
 [joiners-and-leavers](../spec/joiners-and-leavers.md),
 [communication-and-leadership](../spec/communication-and-leadership.md),
 [locales](../spec/locales-for-global-sharing-with-svelte/index.md)). Next free
-ids (as of 2026-12-04, checked by `python3 scripts/status.py --check`): **WPM-R315**, **WPM-D255**, **WPM-T729**. Which ids a topic file holds is listed in that topic file and in [`spec/index.md`](../spec/index.md), not here; the mobile-app branch holds WPM-R280–R287, WPM-D224–D230 and WPM-T641–T644 (WPM-T645 is allocated to `cargo-nextest` on `main`), so main starts above them. Withdrawn ids (WPM-R71, WPM-D51, WPM-T120–T122, by WPM-D55) are not reused.
+ids (as of 2026-12-05, checked by `python3 scripts/status.py --check`): **WPM-R316**, **WPM-D256**, **WPM-T730**. Which ids a topic file holds is listed in that topic file and in [`spec/index.md`](../spec/index.md), not here; the mobile-app branch holds WPM-R280–R287, WPM-D224–D230 and WPM-T641–T644 (WPM-T645 is allocated to `cargo-nextest` on `main`), so main starts above them. Withdrawn ids (WPM-R71, WPM-D51, WPM-T120–T122, by WPM-D55) are not reused.
 
 ## Writing a task entry
 
