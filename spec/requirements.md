@@ -50,7 +50,8 @@ is missed before day one.*
 and approve my team's.*
 
 - TimeEntry create/list per employee/day with kind (regular,
-  overtime, on-call); >24h/day refused `422`; overtime derived
+  overtime, on-call); >24h/day refused `422`, as is a day after today in the entry's time zone, UTC when it names none (WPM-T704, WPM-R315: an organization may be in
+  multiple time zones); overtime derived
   against contracted hours (FTE-scaled) in the pure core.
 - Manager approval flips entries to `approved`; only approved time
   feeds payroll (WPM-R13).
@@ -647,3 +648,5 @@ acceptance criteria and traces to the tasks that delivered it:
 - **WPM-R310** (2026-12-03) the sitemaps are an index, one file per locale with hreflang alternates, built by the site and copied into `locales/<locale>/sitemap.xml`. See [github-pages-site.md](github-pages-site.md).
 - **WPM-R311** (2026-12-03) every folder in a non-English locale is named in that locale's language and script (the site's addresses keep the English word, and the site finds each folder by peer id). See [github-pages-site.md](github-pages-site.md).
 - **WPM-R312–R314** (2026-12-04) the service's own outbound TLS offers the hybrid group `X25519MLKEM768` first; a cryptography inventory is kept and a check fails when it goes stale; no unaudited post-quantum package and no quantum-safety claim. See [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md).
+- **WPM-R315** (2026-12-05) an organization may be in multiple time zones (global companies, worldwide nonprofits, multinational
+  agencies, nomad workers), so a time entry carries its own IANA time zone and "today" is judged in it. See [worldwide.md](worldwide.md).

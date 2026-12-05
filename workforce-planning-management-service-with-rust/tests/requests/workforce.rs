@@ -755,3 +755,52 @@ async fn the_negative_balance_flag_is_set_when_the_leave_is_approved() {
     })
     .await;
 }
+
+// WPM-R4, WPM-R315 (WPM-T704, WPM-T729): worked time cannot be recorded before it is worked, and "today" is the date in the
+// time zone the entry names, or UTC when it names none. One organization's workers may be in several zones.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_future_dated_time_entry_is_refused() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1704", None).await;
+        activate!(&request, &worker).await;
+        let url = format!("/api/workers/{worker}/time-entries");
+        let today_in = |zone: &str| {
+            jiff::Timestamp::now()
+                .to_zoned_datetime(jiff::tz::TimeZone::get(zone).unwrap())
+                .date()
+        };
+        let tomorrow = |day: Date| day + workforce_planning_management::dates::days(1);
+        // Fourteen hours ahead of UTC and twelve behind: never on the same date as each other.
+        for zone in [Some("Pacific/Kiritimati"), Some("Etc/GMT+12"), None] {
+            let today = today_in(zone.unwrap_or("UTC"));
+            let entry = |day: Date| json!({ "worked_on": day.to_string(), "minutes": 60, "time_zone": zone });
+            let refused = request.post(&url).json(&entry(tomorrow(today))).await;
+            assert_eq!(refused.status_code(), 422, "tomorrow in {zone:?} is refused");
+            request.post(&url).json(&entry(today)).await.assert_status_ok();
+        }
+        for bad in ["Mars/Olympus", "+12:00", "localtime", "Etc/Unknown", ""] {
+            let refused = request
+                .post(&url)
+                .json(&json!({ "worked_on": "2026-07-06", "minutes": 60, "time_zone": bad }))
+                .await;
+            assert_eq!(refused.status_code(), 422, "{bad:?} is not a time zone");
+        }
+        // The zone is stored by its IANA name, whatever case it was sent in; a refusal stored nothing.
+        request
+            .post(&url)
+            .json(&json!({ "worked_on": "2026-07-07", "minutes": 60, "time_zone": "pacific/auckland" }))
+            .await
+            .assert_status_ok();
+        let listed: Value = request.get(&url).await.json();
+        let entries = listed["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 4, "the three of today and the one in July");
+        assert_eq!(entries[0]["time_zone"], "Pacific/Auckland");
+        let mut zones: Vec<&str> = entries.iter().map(|e| e["time_zone"].as_str().unwrap_or("-")).collect();
+        zones.sort_unstable();
+        assert_eq!(zones, ["-", "Etc/GMT+12", "Pacific/Auckland", "Pacific/Kiritimati"]);
+    })
+    .await;
+}

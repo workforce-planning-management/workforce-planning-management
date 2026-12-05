@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — future-dated time entries (WPM-T704, 2026-12-05)
+
+- `POST /api/workers/{pid}/time-entries` takes an optional `time_zone` (IANA name, WPM-R315: an organization may be in multiple time zones) and refuses a `worked_on` after today in it, or in UTC when none is sent, with 422. A caller ahead of UTC that sends none cannot record its new day until UTC reaches it. Migration `000143` adds the column; stored entries have no zone. The zone data is built into the binary.
+
 ### Fixed — pay and leave records (WPM-T701–T703, 2026-12-05)
 
 - A workweek that begins before a payroll period counts towards its overtime thresholds; the run pays the premium of its own days, and the overtime check shows the same. **Runs already calculated are not changed.**

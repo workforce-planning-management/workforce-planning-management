@@ -21587,7 +21587,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Record time (minutes; day capped at 24h) */
+        /** Record time (worked_on, minutes, kind?, notes?, time_zone?; day capped at 24h). time_zone is the IANA name worked_on is a date in, such as Pacific/Auckland; a worked_on after today in that zone (UTC when none is given) is 422, as is a name that is not a zone */
         post: {
             parameters: {
                 query?: never;

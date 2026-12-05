@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status, notes, time_zone)\n         VALUES ($1, $2, $3, $4, $5, 'recorded', $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Int4",
+        "Varchar",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc1af13567fb04171f90e0d18c047d12fd4ef9fdb46cdf61f06aeafb16d13484"
+}

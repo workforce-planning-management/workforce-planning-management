@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — "Show more" after a refresh (WPM-T705, 2026-12-05)
+
+A list that refreshed while its next page was still loading left the button disabled. The overtaken page is still discarded.
+
 ### Added — the API proxy proves a state-changing request is its own (WPM-R299, WPM-T673, part done, 2026-11-29)
 
 A `POST`, `PUT`, `PATCH` or `DELETE` to `/api/proxy/…` is served only with `Sec-Fetch-Site: same-origin`, or, with no Fetch Metadata,

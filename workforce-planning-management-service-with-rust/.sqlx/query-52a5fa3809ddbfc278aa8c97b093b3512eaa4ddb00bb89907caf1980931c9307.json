@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE time_entries SET status = 'approved' WHERE id = $1\n        RETURNING created_at, updated_at, id, pid, worker_pid, worked_on, minutes,\n                  kind, status, notes, deleted_at",
+  "query": "UPDATE time_entries SET status = 'approved' WHERE id = $1\n        RETURNING created_at, updated_at, id, pid, worker_pid, worked_on, minutes,\n                  kind, status, notes, deleted_at, time_zone",
   "describe": {
     "columns": [
       {
@@ -123,6 +123,17 @@
             "name": "deleted_at"
           }
         }
+      },
+      {
+        "ordinal": 11,
+        "name": "time_zone",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "time_zone"
+          }
+        }
       }
     ],
     "parameters": {
@@ -141,8 +152,9 @@
       false,
       false,
       true,
+      true,
       true
     ]
   },
-  "hash": "a82dc95003c5b003dda71289b3a1e2d045ac122b92a4c10f2c2d3d1620e0f7fe"
+  "hash": "52a5fa3809ddbfc278aa8c97b093b3512eaa4ddb00bb89907caf1980931c9307"
 }

@@ -441,7 +441,9 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
     vec![
         (
             "notes_scrubbed",
-            format!("UPDATE time_entries SET notes = NULL WHERE worker_pid = '{epid}'"),
+            format!(
+                "UPDATE time_entries SET notes = NULL, time_zone = NULL WHERE worker_pid = '{epid}'"
+            ),
         ),
         (
             "appraisal_comments_scrubbed",

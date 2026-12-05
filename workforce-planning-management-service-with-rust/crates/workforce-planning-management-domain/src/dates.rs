@@ -5,7 +5,7 @@
 //! dates, a timestamp a number of days on (a `Timestamp` takes no calendar units, so whole days are 24-hour durations),
 //! and RFC 3339 to the second.
 
-use jiff::tz::TimeZone;
+pub use jiff::tz::TimeZone;
 pub use jiff::{
     SignedDuration, Span, Timestamp, ToSpan,
     civil::{Date, Weekday},
@@ -22,6 +22,33 @@ pub fn today() -> Date {
 #[must_use]
 pub fn date_of(at: impl Into<Timestamp>) -> Date {
     at.into().to_zoned_datetime(TimeZone::UTC).date()
+}
+
+/// The calendar date of an instant in `zone`.
+#[must_use]
+pub fn date_in(at: Timestamp, zone: &TimeZone) -> Date {
+    at.to_zoned_datetime(zone.clone()).date()
+}
+
+/// The IANA time zone called `name` (any case) and its name as IANA writes it (WPM-R315). Only an area name such as
+/// `Pacific/Auckland`, or `UTC`: an offset, a host's own `localtime` and `Etc/Unknown` name no place's calendar.
+///
+/// # Errors
+///
+/// A refusal naming what was sent.
+pub fn named_zone(name: &str) -> Result<(String, TimeZone), String> {
+    let refused =
+        || format!("time_zone {name:?} is not an IANA time zone name such as Pacific/Auckland");
+    let lower = name.to_ascii_lowercase();
+    let area_name = lower.contains('/')
+        && !["posix/", "right/"].iter().any(|p| lower.starts_with(p))
+        && lower != "etc/unknown";
+    if !area_name && lower != "utc" {
+        return Err(refused());
+    }
+    let zone = TimeZone::get(name).map_err(|_| refused())?;
+    let canonical = zone.iana_name().ok_or_else(refused)?.to_string();
+    Ok((canonical, zone))
 }
 
 /// The date `year-month-day`, or `None` when there is no such day (as `chrono`'s `NaiveDate::from_ymd_opt`).
@@ -112,6 +139,35 @@ mod tests {
         let actual = today();
         let after = date_of(Timestamp::now());
         assert!(actual == before || actual == after);
+    }
+
+    #[test]
+    fn one_instant_is_a_different_date_in_different_zones() {
+        let at = utc(2026, 12, 31, 11, 0, 0).expect("an instant");
+        let on = |name: &str| date_in(at, &named_zone(name).expect("a zone").1);
+        assert_eq!(on("Pacific/Kiritimati"), jiff::civil::date(2027, 1, 1));
+        assert_eq!(on("UTC"), jiff::civil::date(2026, 12, 31));
+        assert_eq!(on("Etc/GMT+12"), jiff::civil::date(2026, 12, 30));
+    }
+
+    #[test]
+    fn only_an_iana_area_name_or_utc_is_a_time_zone() {
+        assert_eq!(
+            named_zone("pacific/chatham").expect("a zone").0,
+            "Pacific/Chatham"
+        );
+        for bad in [
+            "",
+            "Chatham",
+            "+12:00",
+            "localtime",
+            "Etc/Unknown",
+            "Mars/Olympus",
+            "posix/UTC",
+            "right/UTC",
+        ] {
+            assert!(named_zone(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

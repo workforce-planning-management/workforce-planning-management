@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — time entry and long lists (WPM-T704, T705, 2026-12-05)
+
+Each time entry may name its own time zone, since an organization may be in several; a day after today in it (or in UTC) is refused. In the web interface, "Show more" no longer stays disabled when the list refreshes while a page is loading.
+
 ### Fixed — pay and leave records (WPM-T701–T703, 2026-12-05)
 
 A workweek split between two payroll runs keeps its overtime premium. Leave approved before its entitlement is granted is counted, and the negative-balance flag is set at approval.

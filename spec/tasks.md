@@ -7855,10 +7855,12 @@ The shift-board and payroll items need owner choices where they say so.
 - [x] WPM-T703 **The negative-balance flag is set at decision time.** *(WPM-R5)* High. A second sick-leave approval overdraws the balance and keeps
       `negative_balance = false`. Set it from the locked balance in the debit's transaction. **Acceptance:** the approval response and a later list agree.
       **Done 2026-12-05:** approval writes the flag from the locked balance.
-- [ ] WPM-T704 **Refuse a future-dated time entry** with 422. *(WPM-R4)* A pure rule taking today's date; test today and tomorrow through the API, with no
+- [x] WPM-T704 **Refuse a future-dated time entry** with 422. *(WPM-R4)* A pure rule taking today's date; test today and tomorrow through the API, with no
       row after the refusal.
-- [ ] WPM-T705 **"Show more" works after a refresh supersedes it.** *(WPM-R306)* `paged.svelte.ts` leaves `loadingMore` true. **Acceptance:** hold the next
+      Done 2026-12-05. "Today" is the date in the entry's time zone (WPM-T729), UTC when it names none. Entries already stored are unchanged.
+- [x] WPM-T705 **"Show more" works after a refresh supersedes it.** *(WPM-R306)* `paged.svelte.ts` leaves `loadingMore` true. **Acceptance:** hold the next
       page, finish a refresh, release the old response: the button works and old rows never append.
+      Done 2026-12-05 (unit test on the loader; no browser run).
 - [ ] WPM-T709 **The timesheet's daily overtime is computed from complete dates.** *(WPM-R4)* It takes the first 1,000 entries, then groups, with no sign
       of truncation. Page the detail rows. **Acceptance:** a date split by the page boundary shows the same figure as when asked alone.
 
@@ -7924,3 +7926,10 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       locale count; the 2026-10-11 DTAC note that says ZAP never ran.
 - [ ] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
+
+### An organization may be in multiple time zones (2026-12-05)
+
+- [x] (2026-12-05) WPM-T729 **A time zone on each time entry.** *(WPM-R315, WPM-D255, WPM-R4)* Migration `000143` adds
+      `time_entries.time_zone`; `POST /api/workers/{pid}/time-entries` takes `time_zone` and judges "today" in it (WPM-T704); the
+      lists, the approval and the subject-access export return it; erasure clears it. **Not done:** no screen records time, so none
+      asks for a zone; rows stored earlier have none; the zone is not checked against anything.

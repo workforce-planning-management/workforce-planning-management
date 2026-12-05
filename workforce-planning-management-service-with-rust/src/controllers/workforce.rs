@@ -33,6 +33,9 @@ struct TimeEntryPayload {
     kind: String,
     #[serde(default)]
     notes: Option<String>,
+    /// The IANA time zone `worked_on` is a date in (WPM-R315); absent is unknown, and "today" is then UTC's.
+    #[serde(default)]
+    time_zone: Option<String>,
 }
 
 /// `POST /api/workers/{pid}/leave-entitlements` body.
@@ -97,6 +100,21 @@ async fn create_time_entry(
     problems.require_token("kind", tokens::TIME_KINDS, &payload.kind);
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
+    let zone = payload
+        .time_zone
+        .as_deref()
+        .map(crate::dates::named_zone)
+        .transpose()
+        .map_err(|e| unprocessable(&e))?;
+    let (time_zone, clock) = zone.map_or((None, crate::dates::TimeZone::UTC), |(name, zone)| {
+        (Some(name), zone)
+    });
+    workforce::check_worked_on(
+        payload.worked_on,
+        crate::dates::date_in(jiff::Timestamp::now(), &clock),
+        time_zone.as_deref().unwrap_or("UTC"),
+    )
+    .map_err(|e| unprocessable(&e))?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     // Serialize per worker so concurrent time entries cannot bypass the 24-hour daily cap (WPM-R4).
@@ -121,14 +139,15 @@ async fn create_time_entry(
     workforce::check_day_minutes(existing_minutes, payload.minutes)
         .map_err(|e| unprocessable(&e))?;
     sqlx::query!(
-        "INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status, notes)
-         VALUES ($1, $2, $3, $4, $5, 'recorded', $6)",
+        "INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status, notes, time_zone)
+         VALUES ($1, $2, $3, $4, $5, 'recorded', $6, $7)",
         pid,
         worker.pid,
         SqlDate(payload.worked_on),
         payload.minutes,
         payload.kind,
         payload.notes,
+        time_zone,
     )
     .execute(&mut *tx)
     .await?;
@@ -179,7 +198,7 @@ async fn list_time_entries(
     let rows = sqlx::query_as!(
         time_entries::Model,
         r#"SELECT created_at, updated_at, id, pid, worker_pid, worked_on, minutes,
-                  kind, status, notes, deleted_at
+                  kind, status, notes, deleted_at, time_zone
              FROM time_entries
             WHERE worker_pid = $1 AND deleted_at IS NULL AND ($2::date IS NULL OR worked_on >= $2)
               AND ($3::date IS NULL OR worked_on <= $3)
@@ -246,7 +265,7 @@ async fn approve_time_entry(
         time_entries::Model,
         r#"UPDATE time_entries SET status = 'approved' WHERE id = $1
         RETURNING created_at, updated_at, id, pid, worker_pid, worked_on, minutes,
-                  kind, status, notes, deleted_at"#,
+                  kind, status, notes, deleted_at, time_zone"#,
         entry.id,
     )
     .fetch_one(&mut *tx)

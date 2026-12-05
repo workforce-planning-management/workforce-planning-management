@@ -22,4 +22,5 @@ pub struct Model {
     pub status: String,
     pub notes: Option<String>,
     pub deleted_at: Option<SqlTimestamp>,
+    pub time_zone: Option<String>,
 }
