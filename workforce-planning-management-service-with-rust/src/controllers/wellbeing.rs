@@ -840,7 +840,8 @@ async fn survey_results(
         .iter()
         .map(|(department, scores)| (*department, scores.len()))
         .collect();
-    let suppressed = crate::rules::suppression::with_total(&dept_counts, pulse::K_ANONYMITY);
+    let suppressed =
+        crate::rules::suppression::with_total_and_hidden_floor(&dept_counts, pulse::K_ANONYMITY);
     let departments: Vec<serde_json::Value> = suppressed
         .cells
         .iter()
@@ -870,7 +871,7 @@ async fn survey_results(
             "anonymous by construction — responses store no author, so counts are \
              responses, not respondents; any cell (department or overall) with fewer \
              than {} responses is suppressed (count withheld), with complementary \
-             suppression so a single hidden department cannot be derived from overall",
+             suppression so that what overall holds beyond the shown departments reaches the floor",
             pulse::K_ANONYMITY
         ),
     }))
