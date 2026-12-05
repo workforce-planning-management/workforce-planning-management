@@ -5746,7 +5746,6 @@ No new requirement: each task restores a rule in `AGENTS/`. The four defects com
       form as a second `Contact` (RFC 9116 allows several), and its test checks both. **Verified:** the endpoint's answer; the
       site's `security.txt` test passes. **Not checked:** a report through the form end to end; the site is not republished, so
       the live `security.txt` is unchanged until `make publish-github-pages`.
-||||||| parent of a448e063 (WPM-T536: no aws-lc-rs: jsonwebtoken on ring)
 - [x] (2026-11-17) WPM-T536 **No `aws-lc-rs`: `jsonwebtoken` on `ring`.** *The owner asked on 2026-11-17 ("eliminate aws-lc-rs dependency; jsonwebtoken pulls it into WPM's keycloak build").*
       `jsonwebtoken` 11 has two backends: `aws_lc_rs`, which WPM used, and `rust_crypto`, which brings the `rsa` crate
       (RUSTSEC-2023-0071). It also takes a `CryptoProvider` of the program's own, and `src/auth/jwt_ring.rs` is one, on `ring`,
@@ -7325,6 +7324,113 @@ the entry records only the evidence it needs.
       past `u64` milliseconds is no expiry; a stored pay step below zero gives `null` progression and annual pay; a department
       headcount that does not fit `i32` stops the snapshot task. **Not verified:** line coverage after the changes. **Still open:**
       `float_arithmetic` in the domain crate (a per-crate decision), and the other `unwrap_or(0)` on conversions.
+
+## Mobile apps for iPhone and Android ([mobile-apps.md](mobile-apps.md)), proposed 2026-11-23
+
+- [~] WPM-T638 (2026-11-23) **The iPhone app: `workforce-planning-management-mobile-app-with-swift/`.** *(traces to WPM-R280–R286,
+      WPM-D224–D229)* Part done (2026-11-23): a Swift package with the pure `WPMCore` (a calendar date with no time zone, the
+      time-off and leave models where an unknown allowance is not zero, the service's problem details, `canCancel` copied from
+      `time_off::can_worker_cancel`, the inclusive day span and its cap of 366 calendar days, no reason for sick leave, the address rules, PKCE
+      `S256`, the sign-in address and state check, a client over a `Transport` protocol sending `Accepts-version: 1.0`) and
+      `WPMUI` (connect, sign in with an ephemeral `ASWebAuthenticationSession`, the token in the Keychain only, an ephemeral
+      `URLSession` with no disk cache, a `401` signs out, my time off, request leave, cancel with confirmation, light and dark
+      through Lily, the window covered in the app switcher, a Debug-only paste-token screen, every string in
+      `Localizable.xcstrings`), and an Xcode app project over the package. **Verified:** `swift build` with no warnings; `swift
+      test`, 44 tests in 6 suites (`WPMCoreTests`, with the RFC 7636 appendix B vector) and 13 in 2 (`WPMUITests`: every string
+      key used and present, the session lifecycle, the time-off model against a stub, an `ImageRenderer` render); `xcodebuild` for
+      the iOS Simulator in Debug and Release (the paste-token screen compiles out); launched on the iPhone 17 simulator, where the
+      Connect screen rendered. **Not verified:** sign-in against the sibling authentication service or any running service (every
+      network test uses a stub; the paths and the client id `wpm-mobile` are defaults); a physical device, VoiceOver, large Dynamic
+      Type and dark mode on screen; the time-off screen on a simulator; the bordered text fields and the app-switcher cover seen
+      on screen. No URL scheme is registered, since `ASWebAuthenticationSession` takes the redirect itself. CI is WPM-T641.
+- [~] WPM-T639 (2026-11-23) **The Android app: `workforce-planning-management-mobile-app-with-kotlin/`.** *(traces to WPM-R280–R286,
+      WPM-D224–D229)* Part done (2026-11-23): a pure Kotlin JVM module `core` (the time-off and leave models where an unknown
+      allowance is `Figure.NotRecorded`, problem details, requests with `Accepts-version: 1.0`, the address rules, PKCE `S256`, the
+      authorize address, the state check and the token exchange, the cancel rule, the inclusive day span and its cap of 366
+      calendar days, no reason for sick leave) and `app` (Compose with Material 3 for the native controls and Lily's
+      `SummaryList`, `Tag`, `Field`, `ErrorSummary`, `InsetText` and `WarningText`; connect, sign in through a Custom Tab with the
+      `wpm-mobile://signin` redirect, my time off, request leave, cancel with confirmation, sign out, a `401` signs out; the token
+      encrypted under an AES-GCM Android Keystore key in `noBackupFilesDir`, backup and data extraction off, `FLAG_SECURE`,
+      cleartext only to the three local hosts, a paste-token field in the debug source set only; every string in `strings.xml`).
+      Lily is a composite build (`-Plily.dir`, `LILY_DESIGN_SYSTEM_DIR`, or the default beside the repository). **Verified:**
+      `./gradlew --rerun-tasks :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug`: `core` 37 tests (with the RFC
+      7636 appendix B vector and a realistic time-off answer), `app` 29 Robolectric tests (18 of screen semantics, 11 of the view
+      model), 0 failed; lint "No issues found"; `:app:compileReleaseKotlin`. **Not verified:** anything on an emulator or a device
+      (the Custom Tab and its redirect, the Keystore store, which Robolectric lacks, the `HttpURLConnection` transport, TalkBack,
+      font scale 2.0, edge to edge); a round trip with a running service; the sibling authentication service's native flow (the
+      paths and the client id are defaults); `assembleRelease` with R8. **Known gaps:** the pending sign-in lives in the view model,
+      so if Android ends the process while the browser is open the person signs in again; a problem in the `ErrorSummary` does not
+      yet move focus to its field; dates are in the ISO calendar. CI is WPM-T641.
+- [x] WPM-T640 (2026-11-23) **Specify the mobile apps.** *(WPM-R280–R286, WPM-D224–D229)* [mobile-apps.md](mobile-apps.md) with the
+      first slice (connect and sign in, my time off, request and cancel leave), registered in [index.md](index.md), pointed at from
+      [requirements.md](requirements.md) and [design.md](design.md); native clients in [auth.md](auth.md), what a phone keeps in
+      [regulatory.md](regulatory.md), PKCE and native app in [glossary.md](glossary.md), the roadmap candidate narrowed to push. On
+      the branch `wpm-mobile-apps` at the owner's request. **Deliberately not done:** no service change (WPM-D224 needs none); no
+      decision on push notifications.
+- [~] WPM-T641 (2026-11-23) **CI for the mobile apps.** *(WPM-D226)* Written 2026-11-24, not yet run on GitHub. `.github/workflows/mobile.yml`
+      (its own workflow, run only when a mobile app or the file changes, so the service's pushes spend no macOS minutes): an `ios` job on
+      `macos-latest` (`swift test`, then `make app` for the iOS Simulator) and an `android` job on `ubuntu-latest` with Temurin 21
+      (`./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin`). Each checks out
+      only its language's directory of the Lily monorepo (`LilyDesignSystem/lily-design-system`) at the pinned commit
+      `7dbf7024f164a022772ee332f0a44db50945377f` (main on 2026-11-24) into `lily/` and sets `LILY_DESIGN_SYSTEM_DIR`. Every action is
+      pinned to a digest (`check-actions-pinned.py`, `check-job-timeouts.py` and `zizmor --offline .github` pass). **Checked locally
+      against that commit and those two directories alone:** `swift test` (50 and 25 tests) and `./gradlew :core:test
+      :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` pass. **Not verified:** a run on GitHub; that `macos-latest` has an
+      Xcode with the iOS 18 SDK and a simulator (the local machine has Xcode 27.2, which is newer than any hosted image is
+      likely to be); that the Android SDK on the runner has the platform and build tools the project asks for; how long either
+      job takes. The branch `wpm-mobile-apps` was listed in the push filter so the jobs ran before the merge; it was taken out at the merge (2026-12-05).
+      The local Lily checkout was ahead of GitHub (its commit is not published), so the pin is main on GitHub, not what was
+      developed against. Still to do: make both jobs required checks once green; withdrawn in part when Lily publishes.
+- [ ] WPM-T642 (2026-11-23) **The mobile apps in every locale.** *(WPM-R284)* Not started. The first slice ships English only. The
+      other locales of the web UI as `Localizable.xcstrings` languages and `res/values-<tag>/strings.xml`, with right-to-left checked
+      for Arabic and Urdu, and a check that every key exists in English.
+- [~] WPM-T643 (2026-11-23) **Managed devices, personal devices, phones and tablets.** *(WPM-R285, WPM-D229)* Part done
+      (2026-11-23), at the owner's request: the pure core of each app reads `deployment_url` and `deployment_locked` from managed
+      app configuration (`ManagedConfiguration` in `WPMCore`, `ManagedConfig` in `core`): absent is not an error, a value that is
+      supplied but invalid (an address the connection rules refuse, an empty or non-text address, a flag that is not a boolean or
+      `true` or `false`, `deployment_locked` with no address) is refused and the setting is named. **iOS:** the session reads
+      the `com.apple.configuration.managed` defaults; a good address skips the connect screen, a changed one drops the token, a
+      locked one hides the change-address button and ignores `connect`; a bad setting stops on a screen that names it
+      (`MisconfiguredView`), with no fallback to a saved address; the first launch after an install deletes a Keychain token
+      left by an earlier install; the Xcode target was already universal (`TARGETED_DEVICE_FAMILY = "1,2"`). **Android:**
+      `ManagedSettings` reads the application restrictions declared in `res/xml/app_restrictions.xml` (manifest `APP_RESTRICTIONS`),
+      the view model does the same, `MisconfiguredScreen` names a bad setting, the manifest sets `resizeableActivity` and fixes
+      no orientation; a bug the tests found, that signing out dropped the lock, is fixed. **Verified:** `swift test`, 50 tests
+      (`WPMCoreTests`, 6 of them new) and 19 (`WPMUITests`, 6 new session tests); `xcodebuild` for the iOS Simulator;
+      `./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:compileReleaseKotlin`: `core` 43 tests (6 new),
+      `app` 36 (7 new), 0 failed, lint clean. **Wide window (2026-11-24):** both apps now show the summary (balances, history,
+      derivation) and the requests in two columns when the window is 600 points or dp wide or wider, and stack them below that,
+      by the window's width and not the device's name (SwiftUI `GeometryReader`, `WideWindow`; Compose `BoxWithConstraints`,
+      `isWide`); the same sections, strings and rules serve both. Tested: the boundary in each app, and on Android under
+      Robolectric at `w900dp` (two columns, a request cancelled from the right column) and `w400dp` (one column); the iOS app
+      builds for the iPad Pro 11-inch simulator. **Not done:** a run of either app on an iPad simulator or a tablet emulator, so
+      neither layout has been looked at (the sign-in screen needs a service, a token signed with a key the service trusts and a
+      worker for it, and nothing here can tap through the app); the request-leave form is still one column. **Permissions
+      (checked 2026-11-24):** the merged release manifest asks for `INTERNET` only (plus the signature-protected permission
+      AndroidX adds for its own receivers) and has one exported activity (ours) and one exported receiver (AndroidX's profile
+      installer, protected by `DUMP`); the iOS app's `Info.plist` has no usage description, no transport-security exception and
+      declares both iPhone and iPad. **Managed configuration, what Apple's documentation says (2026-11-24):** iOS has two
+      delivery paths. The legacy one reads the `UserDefaults` dictionary this app reads, and "the managed app's developer
+      specifies the data format within the property list"; the declarative one (`AppManaged`, read through the ManagedApp
+      framework) is a different mechanism that this app does **not** read, so a deployment that pushes only declarative app
+      configuration reaches the app as no configuration at all. Not done: reading the declarative path (its API was not
+      checked here), and a configuration pushed by a management tool (Intune, Jamf, Workspace ONE, Android Enterprise); the key
+      names are this app's own, and an Android restrictions schema declares them for the tool to show.
+- [~] WPM-T644 (2026-11-23) **Record text is never copied onto the device.** *(WPM-R286)* Part done (2026-11-24).
+      **Done, iOS:** text selection switched off at the root (`.textSelection(.disabled)`), so no screen offers it; the shield
+      that hides the window in the app switcher also hides it while the screen is recorded or mirrored (`UIScreen.isCaptured`,
+      with the decision in one tested function); the reason field is `autocorrectionDisabled()`. **Done, Android:** the window
+      keeps `FLAG_SECURE` and is now out of autofill and of content capture; the reason field turns auto-correct (and so
+      suggestions) off; no `SelectionContainer` anywhere. **Tests:** each app scans its sources for any pasteboard, clipboard,
+      share, drag, print, activity, search, notification, widget or log call and fails if one appears (Swift
+      `RecordTextTests`, 4 tests; Kotlin `RecordTextTest`, 3 tests, which also asserts no text node on the time-off screen has a
+      copy action and that the window is secure); `swift test` 50 and 23 pass, the iOS Simulator build succeeds, the Android
+      app tests (39) and lint pass. **Not done:** `IME_FLAG_NO_PERSONALIZED_LEARNING` is not set on Android (Compose offers no
+      option for it; only the no-suggestions flag that turning auto-correct off is meant to give, and which was not read back
+      from a keyboard); iOS has no personalised-learning switch beyond `autocorrectionDisabled`, which does not stop the
+      keyboard learning words typed in the field. **Not verifiable by test:** that no other app or sync service can read the
+      text, that the iOS shield shows during a real recording or mirror, that Android's screenshot block holds on a device,
+      and that a keyboard keeps nothing; these need a device. Screenshots on iOS cannot be stopped (stated in WPM-R286).
 
 ## Faster tests ([testing-and-verification](../AGENTS/testing-and-verification.md)), 2026-11-23
 
