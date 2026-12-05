@@ -7839,15 +7839,22 @@ The shift-board and payroll items need owner choices where they say so.
 
 ### Pay, leave and time records
 
-- [ ] WPM-T701 **A workweek split across payroll runs keeps its overtime premium.** *(WPM-R219, WPM-D169)* High. Each run, and the advisory check, reads only
+- [x] WPM-T701 **A workweek split across payroll runs keeps its overtime premium.** *(WPM-R219, WPM-D169)* High. Each run, and the advisory check, reads only
       its own dates, so 45 hours split 18/27 across two months earns no premium. Read approved time back to the start of the first workweek touched and
       charge only premium earned inside the run. **Acceptance:** two adjacent months pay the five hours exactly once; also with another week start and
       overlapping daily and weekly bands.
-- [ ] WPM-T702 **Sick leave and a later grant reconcile.** *(WPM-R5)* High. Approval with no entitlement row records no use; a later grant starts at 0; a
+      **Done 2026-12-05:** the calculation and the check read back six days and take what was worked from the period's first day
+      on (`statutory_overtime::derive_from`); a request test over July and August, and a pure test of every cut and week start with
+      daily and weekly bands. Time of the earlier period approved after the later run is calculated changes what that run should
+      have paid: calculate it again.
+- [x] WPM-T702 **Sick leave and a later grant reconcile.** *(WPM-R5)* High. Approval with no entitlement row records no use; a later grant starts at 0; a
       cancellation then gives −1 used. Derive use from approved requests, or serialize grants and decisions and reconcile existing rows. **Acceptance:**
       approval before grant, grant before approval, and cancellation in each.
-- [ ] WPM-T703 **The negative-balance flag is set at decision time.** *(WPM-R5)* High. A second sick-leave approval overdraws the balance and keeps
+      **Done 2026-12-05:** a grant counts the approved days already recorded; grants and decisions for one worker take turns; a
+      migration raises existing balances to their approved days (never lowers one) and lifts any below nothing to zero.
+- [x] WPM-T703 **The negative-balance flag is set at decision time.** *(WPM-R5)* High. A second sick-leave approval overdraws the balance and keeps
       `negative_balance = false`. Set it from the locked balance in the debit's transaction. **Acceptance:** the approval response and a later list agree.
+      **Done 2026-12-05:** approval writes the flag from the locked balance.
 - [ ] WPM-T704 **Refuse a future-dated time entry** with 422. *(WPM-R4)* A pure rule taking today's date; test today and tomorrow through the API, with no
       row after the refusal.
 - [ ] WPM-T705 **"Show more" works after a refresh supersedes it.** *(WPM-R306)* `paged.svelte.ts` leaves `loadingMore` true. **Acceptance:** hold the next

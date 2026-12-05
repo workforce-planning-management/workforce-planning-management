@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — pay and leave records (WPM-T701–T703, 2026-12-05)
+
+- A workweek that begins before a payroll period counts towards its overtime thresholds; the run pays the premium of its own days, and the overtime check shows the same. **Runs already calculated are not changed.**
+- A leave grant counts the days already approved; `negative_balance` is set when leave is approved. A migration raises stored balances to their approved days (never lowers one).
+
 ### Changed — the post-quantum hybrid is offered on the service's own connections (WPM-R312–R314, WPM-T696, 2026-12-04)
 
 The service installs `rustls`'s `aws-lc-rs` provider instead of `ring`, so requests it makes (identity keys, lookups, webhooks, SCIM) and `rediss://` connections offer `X25519MLKEM768` first. No setting changes. A build needs a C compiler for `aws-lc-sys`. **The database connection does not offer it** (WPM-T697). Not a claim of quantum safety; no real peer was measured.

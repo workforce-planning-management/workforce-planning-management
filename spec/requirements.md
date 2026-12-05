@@ -63,7 +63,8 @@ I can approve or reject it.*
 - LeaveEntitlement per employee/kind/year; LeaveRequest lifecycle
   `requested → approved | rejected | cancelled`.
 - Annual leave over remaining balance refused `422`; sick leave may
-  go negative but is flagged; approval decrements the balance in the
+  go negative but is flagged (as the balance stands at approval, WPM-T703); leave approved before its
+  entitlement is granted counts when it is granted (WPM-T702); approval decrements the balance in the
   same transaction; the two-approver race is serialized (one wins).
 - **Absence categories** (2026-10-28). Each kind of leave is a category with a **pay** (`paid`, `unpaid` or `policy`: the employer's
   scheme decides, which WPM does not), a balance rule (`enforced`, `may_go_negative`, `none`) and whether a reason may be given.

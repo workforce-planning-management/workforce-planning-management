@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, entitled_days, used_days FROM leave_entitlements\n          WHERE worker_pid = $1 AND kind = $2 AND year = $3 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_entitlements",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "entitled_days",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_entitlements",
+            "name": "entitled_days"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "used_days",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_entitlements",
+            "name": "used_days"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f243c5cb6e394ee10b51c564477b8cadffc4b9199de3cc230d4f24a621ea0c69"
+}

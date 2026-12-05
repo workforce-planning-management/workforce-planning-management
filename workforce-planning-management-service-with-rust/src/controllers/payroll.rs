@@ -395,6 +395,9 @@ async fn calculate_run(
         "calculated",
     )
     .map_err(|e| unprocessable(&e))?;
+    // A workweek that began before the period counts towards its thresholds (WPM-D169), so time and holidays are read back to it.
+    let read_from =
+        crate::controllers::tally::date_minus_days(run.period_start.get(), WEEK_BEFORE_DAYS)?;
     // Replace any prior calculation for this run.
     sqlx::query!("DELETE FROM payslips WHERE run_pid = $1", run.pid)
         .execute(&mut *tx)
@@ -406,7 +409,7 @@ async fn calculate_run(
     let holidays = holiday_dates(
         &mut tx,
         &run.organization_ref,
-        run.period_start.get(),
+        read_from,
         run.period_end.get(),
     )
     .await?;
@@ -443,14 +446,17 @@ async fn calculate_run(
               WHERE worker_pid = $1 AND status = 'approved' AND worked_on >= $2 AND worked_on <= $3 AND deleted_at IS NULL
               ORDER BY id",
             worker.pid,
-            run.period_start,
+            SqlDate(read_from),
             run.period_end,
         )
         .fetch_all(&mut *tx)
         .await?;
         let mut days: std::collections::BTreeMap<Date, (i32, i32)> =
             std::collections::BTreeMap::new();
-        for entry in &entries {
+        for entry in entries
+            .iter()
+            .filter(|entry| entry.worked_on >= run.period_start)
+        {
             let slot = days.entry(entry.worked_on.get()).or_default();
             if entry.kind == "overtime" {
                 crate::controllers::tally::add(&mut slot.1, entry.minutes)?;
@@ -511,6 +517,7 @@ async fn calculate_run(
             None,
             &OutcomeContext {
                 profile,
+                from: run.period_start.get(),
                 as_of: run.period_end.get(),
                 currency: &currency,
                 month_minutes: stub.month_minutes,
@@ -1239,11 +1246,16 @@ async fn holiday_dates(
     Ok(found)
 }
 
+/// How far before a period the workweek holding its first day can have begun.
+const WEEK_BEFORE_DAYS: i64 = 6;
+
 /// What [`statutory_outcome`] reads besides the worker: the organization's resolved profile, the date it is resolved at, the currency,
 /// the minutes in a pay month and the stored holidays by region.
 #[derive(Clone, Copy)]
 struct OutcomeContext<'a> {
     profile: &'a super::jurisdictions::Profile,
+    /// The first day of the period being derived.
+    from: Date,
     as_of: Date,
     currency: &'a str,
     month_minutes: i64,
@@ -1251,7 +1263,7 @@ struct OutcomeContext<'a> {
 }
 
 /// Derives [`StatutoryOutcome`] for one worker. `seats` is the overtime status recorded on each seat the worker holds, `on_days` the
-/// approved minutes worked by day (on-call excluded), `as_of` the date the jurisdiction parameters are resolved at.
+/// approved minutes worked by day (on-call excluded; it may start up to a week before the period), `as_of` the date the jurisdiction parameters are resolved at.
 #[expect(
     clippy::too_many_lines,
     reason = "worker → place → seats → status → bands → period, linearly"
@@ -1269,6 +1281,7 @@ fn statutory_outcome(
 
     let OutcomeContext {
         profile,
+        from,
         as_of,
         currency,
         month_minutes,
@@ -1385,10 +1398,7 @@ fn statutory_outcome(
                 ot::DayKind::Ordinary
             }
         };
-        match ot::weeks_with(on_days, week_start, kind_of)
-            .map_or(ot::Outcome::NotDerived("date_out_of_range"), |weeks| {
-                ot::derive_period_kinds(status, &rules, &weeks)
-            }) {
+        match ot::derive_from(status, &rules, on_days, week_start, from, kind_of) {
             ot::Outcome::Derived(d) => {
                 let base =
                     rules::monthly_base_minor(worker.salary_minor.unwrap_or(0), worker.fte_percent)
@@ -1491,8 +1501,11 @@ async fn overtime_check(
     let year_from = crate::controllers::tally::date_minus_days(
         crate::dates::ymd(i32::from(run.period_end.year()), 1, 1).unwrap_or(run.period_start.get()),
         6,
-    )?
-    .min(run.period_start.get());
+    )?;
+    // A workweek that began before the period counts towards its thresholds (WPM-D169), as in the calculation.
+    let read_back =
+        crate::controllers::tally::date_minus_days(run.period_start.get(), WEEK_BEFORE_DAYS)?;
+    let year_from = year_from.min(read_back);
     // Approved minutes by worker and day. On-call entries are not hours worked.
     let entries = sqlx::query!(
         "SELECT worker_pid, worked_on, minutes FROM time_entries
@@ -1517,7 +1530,7 @@ async fn overtime_check(
                 .or_default(),
             minutes,
         )?;
-        if on >= run.period_start {
+        if on.get() >= read_back {
             crate::controllers::tally::add(
                 days.entry(worker).or_default().entry(on.get()).or_default(),
                 minutes,
@@ -1566,6 +1579,7 @@ async fn overtime_check(
             Some(year_days.get(&slip.worker_pid).unwrap_or(&no_days)),
             &OutcomeContext {
                 profile,
+                from: run.period_start.get(),
                 as_of,
                 currency: &slip.currency,
                 month_minutes,

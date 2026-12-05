@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — pay and leave records (WPM-T701–T703, 2026-12-05)
+
+A workweek split between two payroll runs keeps its overtime premium. Leave approved before its entitlement is granted is counted, and the negative-balance flag is set at approval.
+
 ### Changed — post-quantum cryptography and the audit files (WPM-T696–T715, 2026-12-04)
 
 [How WPM applies the post-quantum guidance](spec/post-quantum-cryptography-in-wpm.md) and a [cryptography inventory](spec/governance/cryptography-inventory.md) are new. The files in `docs/audits/` were assessed into [spec/tasks.md](spec/tasks.md) and removed.

@@ -1295,3 +1295,77 @@ async fn a_reversed_period_a_reopened_run_and_a_worker_without_pay() {
     })
     .await;
 }
+
+// WPM-R219, WPM-D169 (WPM-T701): a workweek split between two runs keeps its premium, once. Monday 2026-07-27 starts a week of 18 hours
+// in July and 27 in August, so the five hours past forty are worked in August and paid by the August run only.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_workweek_split_across_two_runs_pays_its_premium_once() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let pid = seed_worker!(&request, &org, "SPLIT-1", Some(3_600_000)).await;
+        activate!(&request, &pid).await;
+        request
+            .put(&format!("/api/workers/{pid}"))
+            .json(&json!({ "work_jurisdiction": "XA" }))
+            .await
+            .assert_status_ok();
+        let seat: Value = request
+            .post("/api/positions")
+            .json(&json!({ "organization_ref": org, "cost_centre": "CC-SPLIT", "title": "split",
+                           "budget_fte_percent": 100, "funding_kind": "core", "overtime_status": "non_exempt" }))
+            .await
+            .json();
+        let seat = seat["pid"].as_str().unwrap().to_string();
+        request
+            .post(&format!("/api/positions/{seat}/status"))
+            .json(&json!({ "to": "approved" }))
+            .await
+            .assert_status_ok();
+        request
+            .put(&format!("/api/positions/{seat}/holder"))
+            .json(&json!({ "worker_pid": pid }))
+            .await
+            .assert_status_ok();
+        for (on, minutes) in [("2026-07-30", 540), ("2026-07-31", 540), ("2026-08-01", 810), ("2026-08-02", 810)] {
+            approved_time(&request, &pid, json!({ "worked_on": on, "minutes": minutes })).await;
+        }
+        request
+            .post("/api/jurisdictions")
+            .json(&json!({ "organization_ref": org, "code": "XA", "layer": "national" }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/jurisdiction-parameters")
+            .json(&json!({ "organization_ref": org, "code": "XA", "key": "overtime.bands", "value": ["week:2400:15000"],
+                           "effective_from": "2000-01-01", "source": "synthetic test profile", "status": "example" }))
+            .await
+            .assert_status_ok();
+        let mut found = Vec::new();
+        for (start, end) in [("2026-07-01", "2026-07-31"), ("2026-08-01", "2026-08-31")] {
+            let run: Value = request
+                .post("/api/payroll-runs")
+                .json(&json!({ "organization_ref": org, "period_start": start, "period_end": end }))
+                .await
+                .json();
+            let run = run["pid"].as_str().unwrap().to_string();
+            request.post(&format!("/api/payroll-runs/{run}/calculate")).await.assert_status_ok();
+            let slips: Value = request.get(&format!("/api/payroll-runs/{run}/payslips")).await.json();
+            let check: Value = request.get(&format!("/api/payroll-runs/{run}/overtime-check")).await.json();
+            found.push((
+                slips[0]["statutory_overtime_minor"].as_i64().unwrap(),
+                check["workers"][0]["overtime_minutes"].as_i64().unwrap(),
+                check["workers"][0]["premium_minor"].as_i64().unwrap(),
+            ));
+        }
+        let base = rules::monthly_base_minor(3_600_000, 100).unwrap();
+        let half = rules::overtime_pay_minor(base, 300, rules::MONTH_MINUTES).unwrap() / 2;
+        assert_eq!(found[0], (0, 0, 0), "July holds 18 hours of the week");
+        let (paid, minutes, checked) = found[1];
+        assert_eq!(minutes, 300, "five hours past forty, worked in August");
+        assert_eq!(paid, checked, "the payslip and the check agree");
+        assert!((paid - half).abs() <= 1, "{paid} against {half}");
+    })
+    .await;
+}
