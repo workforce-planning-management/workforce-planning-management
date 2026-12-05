@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.1.6 and domain rules 0.2.0 - 2026-12-05
+
+### Security (WPM-T730)
+
+Own-request approval is refused; Keycloak sign-in without a role no longer carries write access (**check a custom policy**); pulse results hide more small groups; lookup failures no longer log addresses; several state changes take a lock. Details in the [service changelog](workforce-planning-management-service-with-rust/CHANGELOG.md).
+
 ### Changed — dependency updates (2026-12-05)
 
 `redis` 1.8.3, `clap` 4.6.10, `vite` 8.4.0, `marked` 18.3.0, Lily `svelte-picker-bar` 0.11.0, `themes` 0.10.0 and `svelte-locale-translations` 0.7.0, and two CI actions.
