@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — dependency updates (2026-12-05)
+
+`redis` 1.8.3, `clap` 4.6.10, `vite` 8.4.0, `marked` 18.3.0, Lily `svelte-picker-bar` 0.11.0, `themes` 0.10.0 and `svelte-locale-translations` 0.7.0, and two CI actions.
+
 ### Fixed — time entry and long lists (WPM-T704, T705, 2026-12-05)
 
 Each time entry may name its own time zone, since an organization may be in several; a day after today in it (or in UTC) is refused. In the web interface, "Show more" no longer stays disabled when the list refreshes while a page is loading.

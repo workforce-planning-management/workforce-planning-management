@@ -78,9 +78,9 @@ cargo test --test main -- --ignored --test-threads=1   # serial: the tests share
 podman compose -f compose.test.yaml down
 ```
 
-## Build and test the mobile apps (proposed, [spec/mobile-apps.md](spec/mobile-apps.md))
+## Build and test the mobile apps (proposed)
 
-Both apps take Lily Design System from a checkout of the Lily monorepo (WPM-D226). Set `LILY_DESIGN_SYSTEM_DIR` to it, or
+The apps are specified in [spec/mobile-apps.md](spec/mobile-apps.md). Both take Lily Design System from a checkout of the Lily monorepo (WPM-D226). Set `LILY_DESIGN_SYSTEM_DIR` to it, or
 check it out at `../../lilydesignsystem/lily-design-system` beside this repository.
 
 ```sh
