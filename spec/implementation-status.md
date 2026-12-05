@@ -10,7 +10,7 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Measure | Count |
 | --- | ---: |
 | Tasks done in `spec/tasks.md` | 510 |
-| Tasks not done (open or proposed) | 174 |
+| Tasks not done (open or proposed) | 179 |
 | Highest task number marked done | WPM-T695 |
 | Database migrations | 141 |
 | Controllers | 98 |
@@ -24,7 +24,7 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Playwright tests (`test(`) | 347 |
 | Front-end pages (`+page.svelte`) | 70 |
 | Content locales | 25 |
-| Topic files in `spec/` (not counting this one) | 74 |
+| Topic files in `spec/` (not counting this one) | 75 |
 | Assessment checklist answers: met | 16 |
 | Assessment checklist answers: partly met | 17 |
 | Assessment checklist answers: not met | 5 |

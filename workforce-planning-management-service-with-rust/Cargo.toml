@@ -82,9 +82,11 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 ] }
 
 # The shared cache's Redis client (`src/shared_cache.rs`). `tokio-rustls-comp` is what makes a `rediss://` REDIS_URL work (WPM-D78).
-# `ring` is the rustls provider this service chooses, and since WPM-T536 the only crypto library in either build. reqwest is
-# `rustls-no-provider`, so `shared_cache::install_tls_provider` installs `ring` before a client is built.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+# `aws-lc-rs` is the rustls provider this service chooses, and `prefer-post-quantum` puts the hybrid group `X25519MLKEM768` first
+# (WPM-T696, WPM-R312); `ring` has no post-quantum group. reqwest is `rustls-no-provider`, so `shared_cache::install_tls_provider`
+# installs the provider before a client is built. `ring` is still linked: `sqlx` uses it for the database connection, because
+# `axa` turns its `ring` feature on (WPM-T697).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std"] }
 redis = { version = "1.8", default-features = false, features = ["tokio-rustls-comp"] }
 
 # Cross-service entity references (EntityRef URN + entity-type registry):
@@ -102,11 +104,11 @@ authentication-verifier = { version = "0.9.4", features = ["fetch"] }
 # `keycloak` feature only: direct verification of a Keycloak-issued JWT
 # against the realm's JWKS. Neither of its own crypto backends is built
 # (`default-features = false`, no features): `rust_crypto` pulls in the
-# `rsa` crate (RUSTSEC-2023-0071), and `aws_lc_rs` a second crypto library
-# beside rustls's `ring`. `auth::jwt_ring` gives it a provider on `ring`
+# `rsa` crate (RUSTSEC-2023-0071), and `aws_lc_rs` was a second crypto library when WPM-T536 chose this (it is in the build
+# since WPM-T696; see WPM-T698). `auth::jwt_ring` gives it a provider on `ring`
 # instead (WPM-T536), which the `keycloak` feature turns on below.
 jsonwebtoken = { version = "12", optional = true, default-features = false }
-# `jsonwebtoken`'s signatures, under the `keycloak` feature (`auth::jwt_ring`); already in the build for rustls.
+# `jsonwebtoken`'s signatures, under the `keycloak` feature (`auth::jwt_ring`); already in the build for `sqlx`.
 ring = { version = "0.17", optional = true }
 
 [[bin]]

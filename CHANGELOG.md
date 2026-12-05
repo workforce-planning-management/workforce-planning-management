@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — post-quantum cryptography (WPM-T696–T700, 2026-12-04)
+
+[How WPM applies the post-quantum guidance](spec/post-quantum-cryptography-in-wpm.md) and a [cryptography inventory](spec/governance/cryptography-inventory.md) are new.
+
 ### Changed — organization scope on writes and related hardening (WPM-R302–R305, WPM-D242–D244, WPM-T681–T684, 2026-12-01)
 
 A write into an organization now needs it in the caller's scope (`404` otherwise); HR, payroll, service, administrator and occupational-health personas by attribute, and a person's own record, are outside that rule. Subject access is for the subject, HR and administrators; a pulse result hides the complementary department; webhook endpoints must be https and not local in production; several state changes take a lock. Found as an unspecified change that broke the integration suite; specified, fixed (audit, retention and membership gates had refused every caller with sign-in on) and tested in part. See [spec/organization-scope-and-concurrent-writes.md](spec/organization-scope-and-concurrent-writes.md); WPM-T682–T684 list what is untested.

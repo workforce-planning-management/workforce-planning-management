@@ -526,3 +526,7 @@ an ungraded post is unknown in a report by band (WPM-D237, the owner's decision 
 WPM signs people in through OpenID Connect only; SAML is added when a customer needs it, as its own requirement, decision
 and task. A provider that speaks only SAML can be brokered through Keycloak (not tested with WPM). See [auth.md](auth.md).
 
+## WPM-D251–D254 — Post-quantum key exchange first (2026-12-04)
+
+`aws-lc-rs` is the TLS provider the service installs (this reverses part of WPM-T536), signatures wait, the hybrid is preferred and never
+required, and unaudited post-quantum packages are banned. See [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md).

@@ -7796,3 +7796,26 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   (Postgres 18 → 19 in the two compose files) are a major database upgrade and are declined: CI, INSTALL.md, the `plpgsql_check` package and the restore
   drill are version 18, and Dependabot is told to ignore major `library/postgres` updates. **Found by CI afterwards, also mine, and fixed:** Prettier on `src/lib/api/wpm.ts` (the leave-list work, WPM-T685), and four end-to-end tests of the workers and workforce pages that still stubbed the old per-worker calls (they now stub the paged `/leave-requests` and `/workers`); the whole UI Playwright suite then passed (545), which closes the "no Playwright run" gap noted in WPM-T685. **Not done:** a move to PostgreSQL 19 (a planned migration, the owner's);
   the load-test crate was compiled, not run; the CI result of this change is reported separately.
+
+## Post-quantum cryptography, 2026-12-04 ([how WPM applies it](post-quantum-cryptography-in-wpm.md))
+
+- [~] WPM-T696 (2026-12-04) **Offer the hybrid key exchange on the service's own connections; keep an inventory.** *(WPM-R312–R314, WPM-D251–D254)* The service
+      installs `rustls`'s `aws-lc-rs` provider with `prefer-post-quantum`; [cryptography-inventory.md](governance/cryptography-inventory.md) and a check on
+      the lock files; `cargo deny` bans unaudited post-quantum packages; deployment notes for the proxy and PostgreSQL.
+      **Verified (2026-12-04, macOS, Rust 1.100):** the first handshake message of an HTTPS request and of a `rediss://` connection lists
+      `X25519MLKEM768` first with a key share (both tests fail with `ring` installed); the inventory check fails with a package left out; `fmt`;
+      `clippy` on both builds; unit tests (248, and 251 on the `keycloak` build); the database-backed suites on PostgreSQL 18 (301 request
+      tests, enforcement and the rest) with Redis 8; `cargo deny check`; the release binary compiled in the container's Linux build stage.
+      **Not done:** the image was not produced (the Podman VM ran out of disk after the compile) or run; the Keycloak container suite; any
+      real server's negotiated group; the matcher, UI and site suites (their code did not change); a cryptographer's review.
+- [ ] WPM-T697 (2026-12-04) **The database connection offers the hybrid.** *(WPM-R312)* `sqlx` prefers `ring` whenever its `ring` feature is on, and
+      `axa` 0.24.2 and `axa-postgres-sqlx` 0.2.1 turn it on; `AppContext` comes from that feature, so WPM cannot drop it. Needs an upstream change that
+      lets the application choose the TLS provider, then `sqlx` with `tls-rustls-aws-lc-rs`. **Acceptance:** `cargo tree -e features -i ring` shows no
+      `sqlx`; a first-message test on a database connection shows `X25519MLKEM768` first; a connection to PostgreSQL 18 with `ssl_groups` set is measured.
+      Until then the highest-priority hop for recorded-traffic risk stays classical.
+- [ ] WPM-T698 (2026-12-04) **Decide whether `jsonwebtoken` goes back to its `aws-lc-rs` backend.** *(WPM-D251)* Owner decision. WPM-T536 wrote
+      `src/auth/jwt_ring.rs` to keep `aws-lc-rs` out; it is now in the build, so the adapter could be deleted. Removes WPM-T548 if taken.
+- [ ] WPM-T699 (2026-12-04) **Make credential signatures replaceable.** *(WPM-D252)* One interface naming the algorithm and key id, the allowed list
+      chosen by the verifier, two keys published during a change, and no size assumption. No new algorithm until verifiers support it.
+- [ ] WPM-T700 (2026-12-04) **Measure what is negotiated.** *(WPM-R312)* Record the group per outbound hop (the HTTP client does not report it), and
+      add an `openssl s_client` check of proxy and database to the deployment drill.

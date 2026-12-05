@@ -377,6 +377,16 @@
         "description": "terms used across the spec"
       },
       {
+        "title": "spec/post-quantum-cryptography/index.md",
+        "path": "spec/post-quantum-cryptography/index.md",
+        "description": "general post-quantum guidance: rules, standards, inventory, order of work, per language"
+      },
+      {
+        "title": "spec/post-quantum-cryptography-in-wpm.md",
+        "path": "spec/post-quantum-cryptography-in-wpm.md",
+        "description": "what WPM does about it, what is still classical, what a deployer must do (WPM-R312–R314)"
+      },
+      {
         "title": "spec/worldwide.md",
         "path": "spec/worldwide.md",
         "description": "the target is worldwide, not US or UK; jurisdiction is data, standards are profiles (WPM-R214)"

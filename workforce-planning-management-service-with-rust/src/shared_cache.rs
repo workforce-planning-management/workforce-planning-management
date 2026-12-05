@@ -63,11 +63,12 @@ impl Namespace {
     }
 }
 
-/// Choose rustls's crypto provider for the process: `ring`, unless one was chosen already. reqwest is built with
+/// Choose rustls's crypto provider for the process: `aws-lc-rs`, which offers the post-quantum hybrid `X25519MLKEM768` first
+/// (WPM-R312), unless one was chosen already. reqwest is built with
 /// `rustls-no-provider`, so it takes no provider of its own and a TLS connection would panic without one. Every place that builds a reqwest client, and `App::context`, calls it
 /// first, so no caller depends on what ran before it. Safe to call more than once.
 pub fn install_tls_provider() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }
 
 /// The most an in-memory cache holds, in bytes of keys and values.
