@@ -161,6 +161,9 @@ mod tests {
             "Chatham",
             "+12:00",
             "localtime",
+            // Names the zone database knows that are no area name.
+            "GMT",
+            "EST5EDT",
             "Etc/Unknown",
             "Mars/Olympus",
             "posix/UTC",
