@@ -9,9 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Changed — post-quantum cryptography (WPM-T696–T700, 2026-12-04)
+### Changed — post-quantum cryptography and the audit files (WPM-T696–T715, 2026-12-04)
 
-[How WPM applies the post-quantum guidance](spec/post-quantum-cryptography-in-wpm.md) and a [cryptography inventory](spec/governance/cryptography-inventory.md) are new.
+[How WPM applies the post-quantum guidance](spec/post-quantum-cryptography-in-wpm.md) and a [cryptography inventory](spec/governance/cryptography-inventory.md) are new. The files in `docs/audits/` were assessed into [spec/tasks.md](spec/tasks.md) and removed.
 
 ### Changed — organization scope on writes and related hardening (WPM-R302–R305, WPM-D242–D244, WPM-T681–T684, 2026-12-01)
 

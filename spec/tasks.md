@@ -7554,9 +7554,9 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       and completed replay after the ledger was corrected. ShellCheck passed on both scripts.
       Hosted CI and recovery on a deployment-sized database were not run.
 
-## Production-readiness audit of 2026-11-25 ([audit](../docs/audits/production-readiness-2026-11-25.md)), open items
+## Production-readiness audit of 2026-11-25, open items
 
-Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven below remain open. Items 2 and 3 share one run-loading convention
+The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a` in git history; removed 2026-12-04) reviewed `390443f3`. Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven below remain open. Items 2 and 3 share one run-loading convention
 (WPM-T666 first); items 4 and 5 share one data model (WPM-T668 first). The independent review source is not named.
 
 - [ ] WPM-T666 (2026-11-29) **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker. The payroll list filters by the caller's
@@ -7819,3 +7819,101 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       chosen by the verifier, two keys published during a change, and no size assumption. No new algorithm until verifiers support it.
 - [ ] WPM-T700 (2026-12-04) **Measure what is negotiated.** *(WPM-R312)* Record the group per outbound hop (the HTTP client does not report it), and
       add an `openssl s_client` check of proxy and database to the deployment drill.
+
+## Audits assessed 2026-12-04
+
+Every file then in `docs/audits/` was assessed and removed. The tracked ones are in git history at commit `b2f1ba5a`;
+`codex-2026-12-03.md` was never committed, so the tasks below carry what is needed from it. "Checked" means read in the source on 2026-12-04;
+nothing below was reproduced by running it.
+
+| Audit | Assessment | Advice |
+|---|---|---|
+| `codex-2026-12-03.md` (`f26cf0dc`; no code has changed since) | Strong: nine findings, each with a reproduction or a stated trace | Take all nine. T701–T703 first: they make wrong pay and leave records |
+| `production-readiness-2026-11-25.md` | Strong; already tasked | Keep WPM-T666–T672. `calculate_run` and `run_transition` now lock the run row, so check how much of T667 is left before starting it |
+| `gpt-6.2-astra-high/` (healthcare use, 2026-11-25) | Good; its shift findings were never tasked | T710–T714. The leave fan-out it reports is fixed (paged pending list, parallel reads) |
+| `mistral-medium-3-5-high/` (task catalog) | Weak: 135 generic ideas, many already done, some against the rules here (usage telemetry, a plugin system, invented community files) | Do not adopt in bulk. Nothing taken that is not tracked elsewhere |
+| `index.md` (2026-11-11) | Stale: written before later fixes; it called the load tester complete, which T706–T708 disprove | Its open gates are WPM-T155, T201 and T202. Take one item: T715 |
+| `doc/audits/antigravity.md` (2026-11-30, never committed) | Broad, and useful; dated, since many fixes landed after it. Its remediation addendum is not a reliable record: check the code | Security and privacy findings are handled privately (SECURITY.md §6) and are not listed here. The rest is T716–T728 |
+
+The shift-board and payroll items need owner choices where they say so.
+
+### Pay, leave and time records
+
+- [ ] WPM-T701 **A workweek split across payroll runs keeps its overtime premium.** *(WPM-R219, WPM-D169)* High. Each run, and the advisory check, reads only
+      its own dates, so 45 hours split 18/27 across two months earns no premium. Read approved time back to the start of the first workweek touched and
+      charge only premium earned inside the run. **Acceptance:** two adjacent months pay the five hours exactly once; also with another week start and
+      overlapping daily and weekly bands.
+- [ ] WPM-T702 **Sick leave and a later grant reconcile.** *(WPM-R5)* High. Approval with no entitlement row records no use; a later grant starts at 0; a
+      cancellation then gives −1 used. Derive use from approved requests, or serialize grants and decisions and reconcile existing rows. **Acceptance:**
+      approval before grant, grant before approval, and cancellation in each.
+- [ ] WPM-T703 **The negative-balance flag is set at decision time.** *(WPM-R5)* High. A second sick-leave approval overdraws the balance and keeps
+      `negative_balance = false`. Set it from the locked balance in the debit's transaction. **Acceptance:** the approval response and a later list agree.
+- [ ] WPM-T704 **Refuse a future-dated time entry** with 422. *(WPM-R4)* A pure rule taking today's date; test today and tomorrow through the API, with no
+      row after the refusal.
+- [ ] WPM-T705 **"Show more" works after a refresh supersedes it.** *(WPM-R306)* `paged.svelte.ts` leaves `loadingMore` true. **Acceptance:** hold the next
+      page, finish a refresh, release the old response: the button works and old rows never append.
+- [ ] WPM-T709 **The timesheet's daily overtime is computed from complete dates.** *(WPM-R4)* It takes the first 1,000 entries, then groups, with no sign
+      of truncation. Page the detail rows. **Acceptance:** a date split by the page boundary shows the same figure as when asked alone.
+
+### The load tester (`tests/load/`; CI's shell smoke test is separate)
+
+- [ ] WPM-T706 **Count HTTP failures as failures**, per scenario's expected statuses, and give stress mode the populated metrics. **Acceptance:** a fixture
+      with a known mix gives the right counts and warning.
+- [ ] WPM-T707 **Real percentiles and duration.** p50 is the mean and p95/p99 are 95% and 99% of it; the duration is never set. **Acceptance:** minimum ≤
+      p50 ≤ p95 ≤ p99 ≤ maximum on identical and slow-tailed samples; a positive duration.
+- [ ] WPM-T708 **Requests per second is a rate, not a concurrency**, and a phase deadline interrupts waiting workers: at 1 per second, warm-up makes a
+      zero-permit semaphore and hangs. **Acceptance:** 1 per second with warm-up finishes; starts over a known interval match. Until T706–T708, do not
+      quote this tool's figures.
+
+### Shift board and staffing
+
+- [ ] WPM-T710 **The shift board shows every shift in the window asked for.** *(WPM-R6, WPM-R306)* The service now filters a given date before its limit, but
+      the screen asks for no date, so after 1,000 older shifts later ones vanish without a word. Query a visible window (including a shift already under
+      way), page it with a stable tie-break, and say when more follow.
+- [ ] WPM-T711 **Leave approved after assignment shows as a gap.** *(WPM-R6)* The seat still reads filled. Keep the assignment and its history, count who is
+      available, tell the rota owner without disclosing the leave kind, and let sickness approval proceed. **Acceptance:** both orders, cancellation,
+      simultaneous writes, back-to-back duties.
+- [ ] WPM-T712 **A time zone for the duty site.** *(WPM-R214)* Date filtering and the leave overlap use UTC dates, so a shift ending at midnight conflicts
+      with the next day's leave. Owner decision on where the zone lives. **Acceptance:** exact-midnight end, a shift over midnight, both Europe/London
+      clock changes, a planner elsewhere.
+- [ ] WPM-T713 **A registration that has not started is not "valid".** The status looks at expiry only. Show `not_started`, and label the screen as expiry
+      status, not verification.
+- [ ] WPM-T714 **Proposals to decide before any healthcare use** (owner): affected duties beside a training release; site, role, competence and
+      supervision per duty; verification source and date for registrations; staffing shortfall through a cutover window; a rehearsed downtime rota;
+      clinical safety assurance where it applies. Spec first; none is built.
+
+### Packaging
+
+- [ ] WPM-T715 **A container image for the interface**, in the compose demo and the release, with the checks the API image has.
+
+### From the 2026-11-30 audit (assessed 2026-12-04)
+
+Only work that is safe to describe in public is listed. Read in the source on 2026-12-04; nothing was reproduced by running it.
+
+- [ ] WPM-T716 **The service builds the current matcher.** The domain crate requires `0.2`, so the lock file builds the published 0.2.0 (and two
+      versions of `jiff`), and later changes in the matcher directory do not reach the service. Publish 0.3.0 (owner), then require it.
+- [ ] WPM-T717 **A phone extension stays out of the matched number.** The matcher's normalizer appends extension digits to the number.
+- [ ] WPM-T718 **Say what happens to older encrypted backups.** `restore.sh` changed how it checks a backup's tag on 2026-11-30 and has no
+      fallback, so by reading the code it refuses an earlier backup. Confirm by running it, then record it in the changelog and the upgrade guide,
+      with what an operator does (take a new backup).
+- [ ] WPM-T719 **The restore drill runs the restore script's own replay,** which it now skips and repeats by hand; and the empty-target check
+      looks at more than tables in `public`.
+- [ ] WPM-T720 **One live payslip per run and worker, in the database.** *(WPM-R13)* A partial unique index beneath the run lock; check existing
+      rows for duplicates first. Related: WPM-T667.
+- [ ] WPM-T721 **No list stops without saying so.** The dashboard, chief-executive, directory and positions screens and the worker pickers show
+      only the first page.
+- [ ] WPM-T722 **One call, not one per item,** on the planning, wellbeing and cutover screens.
+- [ ] WPM-T723 **Withheld or blank is not zero.** Masked payslip amounts show as 0.00, and a blank amber tolerance is saved as 0.
+- [ ] WPM-T724 **Remaining accessibility and localization gaps.** *(WPM-R121)* A skip-to-content link; unlocalized "Theme", Gantt control labels,
+      payroll action names, an administration page title and a confirmation's punctuation; one unformatted number on the workforce screen.
+- [ ] WPM-T725 **Fill the build and release gates.** *(WPM-R119)* Pin `cargo-llvm-cov`; an SBOM of the image's system packages; `cargo deny`,
+      the offline query check and the database suites before a release; a signed-in ZAP scan; a blocking `pnpm audit`; CI for `tests/load/`; the
+      service in the minimum-version check. Related: WPM-T687.
+- [ ] WPM-T726 **Operator guides match the code.** Which CORS origin setting wins (`deployment.md` is out of date); the interface's `ORIGIN` or
+      proxy-header settings behind a TLS proxy; when stored replay copies are deleted (`retention-schedule.md`).
+- [ ] WPM-T727 **Specification drift.** Built requirements that no test cites (115 of 247, `scripts/trace.py`); ids missing from
+      `requirements.md` and `design.md`; stale threat-model rows T1 and T20 and missing rows for SCIM, the CRM bridge token and badge keys;
+      processing activities missing from the record of processing; unconfirmed deliberate departures (owner); phase order here; the site README's
+      locale count; the 2026-10-11 DTAC note that says ZAP never ran.
+- [ ] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
+      page head's alternate and canonical links.

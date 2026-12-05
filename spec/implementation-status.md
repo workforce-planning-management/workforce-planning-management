@@ -10,7 +10,7 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Measure | Count |
 | --- | ---: |
 | Tasks done in `spec/tasks.md` | 510 |
-| Tasks not done (open or proposed) | 179 |
+| Tasks not done (open or proposed) | 207 |
 | Highest task number marked done | WPM-T695 |
 | Database migrations | 141 |
 | Controllers | 98 |
