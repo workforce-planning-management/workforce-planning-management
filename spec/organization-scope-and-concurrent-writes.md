@@ -48,8 +48,9 @@ stranger are refused (`403`). The export of a candidate's data is limited to
 candidates who applied to a requisition in the caller's scope, unless the caller is an unscoped persona. On erasure the free-text
 reason of a worker's leave requests is scrubbed (WPM-D22).
 
-A pulse-survey result also follows the repo's complementary-suppression rule (WPM-D35): where one department is hidden and the total
-is shown, the smallest other department is hidden too, so the hidden one cannot be worked out by subtraction. Wellbeing uptake is for HR.
+A pulse-survey result also follows the repo's complementary-suppression rule (WPM-D35): where the total is shown, what it holds
+beyond the shown departments is nothing or at least the floor; further departments, smallest first, and failing that the total,
+are hidden until it is, so hidden departments cannot be worked out by subtraction (WPM-T730). Wellbeing uptake is for HR.
 
 *Acceptance:* `tests/enforcement/subject_access.rs` (the worker, a service token, an administrator and an HR-and-payroll caller
 get the full export; HR alone and an HR admin by membership get a masked one with the salary redacted and the money sections withheld; payroll alone and a stranger do not; with the new gate removed the

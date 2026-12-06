@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-05
+
+**Upgrading:** run the migrations (`db migrate`). Under the Keycloak/Entra backend, check your policy before upgrading: see Security. A pay run already calculated is not changed.
+
+### Security (WPM-T730)
+
+- A person can no longer approve their own time entry or leave request, nor agree or put in place their own adjustment request. In 0.1.5 and earlier the check never matched.
+- Under the `keycloak` backend, signing in without a role no longer carries `access=write`: `wpm-admin` gives `admin`, `wpm-hr` gives `write`, and anyone else has no `access` attribute. **A custom policy that relied on `access=write` for all staff must name another attribute.**
+- Pulse survey results hide more departments when what the overall figures hold beyond the shown ones is fewer than five responses.
+- A failed upstream lookup no longer logs the address, which ends in the person's identifier.
+- Approving a time entry, logging placement hours, moving a placement or a position, and handing over a direct report now read the record under a lock, so two requests at once cannot both succeed.
+
+### Changed — dependency updates (2026-12-05)
+
+`redis` 1.8.3 and `clap` 4.6.10. The domain rules are `workforce-planning-management-domain` 0.2.0.
+
 ### Fixed — future-dated time entries (WPM-T704, 2026-12-05)
 
 - `POST /api/workers/{pid}/time-entries` takes an optional `time_zone` (IANA name, WPM-R315: an organization may be in multiple time zones) and refuses a `worked_on` after today in it, or in UTC when none is sent, with 422. A caller ahead of UTC that sends none cannot record its new day until UTC reaches it. Migration `000143` adds the column; stored entries have no zone. The zone data is built into the binary.

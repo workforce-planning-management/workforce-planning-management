@@ -179,8 +179,10 @@ async fn decide(
     .ok_or(Error::NotFound)?;
     let worker = records::worker_by_pid(&ctx, row.worker_pid).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
-    if matches!(payload.to.as_str(), "approved" | "implemented")
-        && caller.claims().is_some_and(|c| c.sub == worker.person_ref)
+    if matches!(payload.to.as_str(), "agreed" | "in_place")
+        && caller
+            .claims()
+            .is_some_and(|c| crate::rules::career::is_self(&c.sub, &worker.person_ref))
     {
         return Err(super::forbidden(
             "a worker may not approve their own adjustment request",

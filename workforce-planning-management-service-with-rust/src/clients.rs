@@ -188,6 +188,11 @@ async fn fetch_display_name(entity_ref: &EntityRef) -> Option<String> {
         .map(ToString::to_string)
 }
 
+/// A failed lookup as it may be logged.
+fn loggable(error: reqwest::Error) -> String {
+    error.without_url().to_string()
+}
+
 /// Minimal GET-JSON helper: short timeout, no redirects (SSRF posture,
 /// security invariant 7). Errors ⇒ `None` (best-effort).
 async fn reqwest_get_json(url: &str) -> Option<serde_json::Value> {
@@ -201,6 +206,7 @@ async fn reqwest_get_json(url: &str) -> Option<serde_json::Value> {
     match client.get(url).send().await {
         Ok(response) => response.json().await.ok(),
         Err(error) => {
+            let error = loggable(error);
             tracing::debug!(%error, "upstream lookup failed; degrading to URN");
             None
         }
@@ -211,6 +217,21 @@ async fn reqwest_get_json(url: &str) -> Option<serde_json::Value> {
 mod tests {
     use super::*;
     use std::str::FromStr;
+
+    /// A lookup's address ends in the person's id, so a logged failure must not carry the address (WPM-R122).
+    #[tokio::test]
+    async fn a_failed_lookup_is_logged_without_its_address() {
+        crate::shared_cache::install_tls_provider();
+        let id = uuid::Uuid::new_v4().to_string();
+        // Port 0 cannot be connected to, so the send fails without any network.
+        let error = reqwest::Client::new()
+            .get(format!("http://127.0.0.1:0/api/persons/{id}"))
+            .send()
+            .await
+            .expect_err("nothing listens on port 0");
+        let logged = loggable(error);
+        assert!(!logged.contains(&id), "{logged}");
+    }
 
     /// Only the names of things that are not people may enter the cache every instance shares
     /// (WPM-D78): a person's or worker's name stays in this process.

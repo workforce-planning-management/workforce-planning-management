@@ -388,7 +388,7 @@ pub fn try_policy_from_env() -> Result<Option<Policy>, String> {
 /// Boot-time ABAC policy check: a configured policy that cannot be read or
 /// parsed stops start-up rather than silently degrading to the built-in
 /// default policy. Under the `keycloak` backend, production also requires an
-/// explicit policy because plain users carry `access=write`.
+/// explicit policy: the built-in default is not the reference policy.
 ///
 /// # Errors
 ///
@@ -399,7 +399,7 @@ pub fn validate_policy_setting(production: bool) -> Result<(), String> {
     if production && cfg!(feature = "keycloak") && configured.is_none() {
         return Err(
             "production under the keycloak/OIDC backend requires WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY or \
-             WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE so plain signed-in users do not inherit write access from the built-in default policy"
+             WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE: the built-in default policy is not meant for production"
                 .to_string(),
         );
     }

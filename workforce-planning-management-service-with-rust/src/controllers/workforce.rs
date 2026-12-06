@@ -254,13 +254,27 @@ async fn approve_time_entry(
         .await?;
     let worker = records::worker_by_pid(&ctx, worker_pid).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
-    if caller.claims().is_some_and(|c| c.sub == worker.person_ref) {
+    if caller
+        .claims()
+        .is_some_and(|c| crate::rules::career::is_self(&c.sub, &worker.person_ref))
+    {
         return Err(forbidden("a worker may not approve their own time entry"));
     }
     if entry.status == "approved" {
         return Err(unprocessable("time entry is already approved"));
     }
     let mut tx = db::pool(&ctx).begin().await?;
+    // Read again under the row's lock: another approval may have landed since the read above (WPM-D244).
+    let locked: String = sqlx::query_scalar(
+        "SELECT status FROM time_entries WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(entry.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if locked == "approved" {
+        return Err(unprocessable("time entry is already approved"));
+    }
     let row = sqlx::query_as!(
         time_entries::Model,
         r#"UPDATE time_entries SET status = 'approved' WHERE id = $1
@@ -608,7 +622,11 @@ pub(crate) async fn decide_leave(
     .ok_or(Error::NotFound)?;
     let worker = records::worker_by_pid(ctx, request.worker_pid).await?;
     super::ensure_worker_in_scope(ctx, caller, &worker).await?;
-    if to == "approved" && caller.claims().is_some_and(|c| c.sub == worker.person_ref) {
+    if to == "approved"
+        && caller
+            .claims()
+            .is_some_and(|c| crate::rules::career::is_self(&c.sub, &worker.person_ref))
+    {
         return Err(forbidden(
             "a worker may not approve their own leave request",
         ));

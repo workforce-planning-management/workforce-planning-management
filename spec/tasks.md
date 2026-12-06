@@ -8039,3 +8039,12 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       `time_entries.time_zone`; `POST /api/workers/{pid}/time-entries` takes `time_zone` and judges "today" in it (WPM-T704); the
       lists, the approval and the subject-access export return it; erasure clears it. **Not done:** no screen records time, so none
       asks for a zone; rows stored earlier have none; the zone is not checked against anything.
+
+### Fixes released in 0.1.6 (2026-12-05)
+
+- [x] (2026-12-05) WPM-T730 **Own-request approval, sign-in write access, small-group disclosure, logged addresses and unlocked changes.**
+      *(WPM-R4, WPM-R5, WPM-R122, WPM-R303, WPM-R304, WPM-D35, WPM-D244)* Nobody approves their own time entry or leave, or agrees or puts in place their own
+      adjustment (`tests/enforcement/self_decision.rs`). Under `keycloak`, `access` follows `wpm-admin` or `wpm-hr` and is otherwise
+      absent. A pulse total's hidden remainder reaches the floor (a rule test over every small table). A failed lookup is logged without
+      its address. Time-entry approval, placement hours and status, position status and the manager graph are read under a lock
+      (`tests/requests/concurrent_writes.rs`). **Verified (2026-12-05):** the database suites, and a held-lock test for each lock named.
