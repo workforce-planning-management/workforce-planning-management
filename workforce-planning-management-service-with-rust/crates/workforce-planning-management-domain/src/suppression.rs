@@ -177,10 +177,17 @@ mod tests {
     #[test]
     fn a_zero_is_not_hidden_as_cover_when_the_hidden_cells_fall_short_of_the_floor() {
         let table = with_total_and_hidden_floor(&cells(&[0, 1, 2, 100]), 5);
-        assert_eq!(table.cells[0].1, Some(0), "a zero names nobody and stays shown");
+        assert_eq!(
+            table.cells[0].1,
+            Some(0),
+            "a zero names nobody and stays shown"
+        );
         assert_eq!(table.cells[1].1, None);
         assert_eq!(table.cells[2].1, None);
-        assert_eq!(table.cells[3].1, None, "the next smallest nonzero cell is hidden to reach the floor");
+        assert_eq!(
+            table.cells[3].1, None,
+            "the next smallest nonzero cell is hidden to reach the floor"
+        );
         assert_eq!(table.total, Some(103));
     }
 
