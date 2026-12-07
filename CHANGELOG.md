@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — `axa` 0.25.0; `aws-lc-rs` in place of `ring` (WPM-T697, T698, 2026-12-06)
+
+The database connection now offers the post-quantum hybrid key exchange. `ring` is still linked: dependencies require it.
+
 ## Service 0.1.6 and domain rules 0.2.0 - 2026-12-05
 
 ### Security (WPM-T730)

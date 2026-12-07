@@ -16,7 +16,7 @@
 | Service listens | plain HTTP behind the proxy | none | none | **Now**, if the hop leaves the host | deployer | Keep the hop on the host or re-encrypt it |
 | Service to identity key URLs (PASETO keys, JWKS), entity lookups, webhooks, SCIM | `reqwest` | `rustls` with `aws-lc-rs` | TLS 1.3 offers `X25519MLKEM768` first | **Now**, if the peer does not take the hybrid | each peer | Offer tested; no real peer measured |
 | Service to Redis (`rediss://`) | `src/shared_cache.rs` | `rustls` with `aws-lc-rs` | the same | The same | deployer | Offer tested; no real server measured |
-| Service to PostgreSQL | `sqlx` | `rustls` with `ring` | TLS, classical groups only | **Now** | deployer | **No hybrid** (WPM-T697). `ring` has no post-quantum group |
+| Service to PostgreSQL | `sqlx` | `rustls` with `aws-lc-rs` | TLS 1.3 offers `X25519MLKEM768` first | **Now**, if the server does not take the hybrid | deployer | Offer tested; negotiated with a local PostgreSQL 18 that accepts only the hybrid (2026-12-06). No deployed server measured |
 | `pg_dump`, `pg_restore`, `psql` | `scripts/` | the client's OpenSSL | TLS | **Now** | deployer | Depends on the installed OpenSSL and the server. Not measured |
 | SSH, VPN, CI, GitHub, package and image registries | outside the repository | theirs | theirs | theirs | deployer, GitHub | Not assessed |
 | Backups | `scripts/backup.sh` | `openssl`, Python `hashlib` | AES-256-CBC, HMAC-SHA-256, PBKDF2 from a passphrase | No | deployer | No public-key wrapping in WPM. If the deployer wraps the passphrase with RSA or elliptic curves: **now** |
@@ -24,7 +24,7 @@
 | Audit chain, idempotency fingerprints, link tokens | migrations, `src/idempotency.rs` | PostgreSQL, `sha2` | SHA-256 | No | WPM | |
 | List cursors, webhook signatures | `axa`, `src/tasks/webhook_deliver.rs` | `hmac`, `sha2` | HMAC-SHA-256 | No | WPM, webhook receiver | |
 | Sign-in tokens, default build | `src/auth/paseto.rs` | `rusty_paseto`, `ed25519-dalek` | PASETO v4.public (Ed25519) | Later | sibling authentication service | PASETO has no post-quantum version |
-| Sign-in tokens, `keycloak` build | `src/auth/jwt_ring.rs` | `jsonwebtoken` on `ring` | RS256, ES256 | Later | the identity provider | Verification only |
+| Sign-in tokens, `keycloak` build | `src/auth/keycloak.rs` | `jsonwebtoken` on `aws-lc-rs` | RS256, ES256 | Later | the identity provider | Verification only |
 | Credentials WPM issues (Open Badges, `vc+jwt`) | `crates/workforce-planning-management-domain/src/credential.rs` | `ed25519-dalek` | EdDSA, named in the header; others refused | Later; a credential may be shown for years | whoever verifies it | Not replaceable by setting yet (WPM-T699) |
 | Release image signature and provenance | `.github/workflows/release.yml` | cosign, GitHub | theirs | Later | Sigstore, GitHub | |
 | Passwords | none stored | | | | | WPM holds no password |
@@ -37,8 +37,8 @@ fails when a lock file holds a known cryptographic package that this table does 
 | Package | Why it is in the build |
 |---|---|
 | `rustls`, `rustls-webpki` | TLS for outbound requests, Redis and the database |
-| `aws-lc-rs`, `aws-lc-sys` | The TLS provider the service installs; has the hybrid group |
-| `ring` | The database connection (`sqlx`), and token signatures in the `keycloak` build |
+| `aws-lc-rs`, `aws-lc-sys` | The TLS provider the service installs (has the hybrid group); token signatures in the `keycloak` build |
+| `ring` | Required by `axa`, `authentication-verifier` and `rusty_paseto`; WPM's own connections install or ask for `aws-lc-rs` |
 | `ed25519-dalek`, `ed25519`, `curve25519-dalek` | Credential signatures and PASETO verification |
 | `rusty_paseto` | PASETO v4.public |
 | `jsonwebtoken` | JWT in the `keycloak` build |
