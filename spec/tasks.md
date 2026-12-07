@@ -8050,3 +8050,22 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       absent. A pulse total's hidden remainder reaches the floor (a rule test over every small table). A failed lookup is logged without
       its address. Time-entry approval, placement hours and status, position status and the manager graph are read under a lock
       (`tests/requests/concurrent_writes.rs`). **Verified (2026-12-05):** the database suites, and a held-lock test for each lock named.
+
+### Handover (2026-12-07)
+
+**Where things stand:** service 0.2.0 is on `main`, tagged, released on GitHub and published to crates.io; the domain rules are 0.2.0.
+No code change is part-done. What was in progress is the follow-up below; the other open tasks are above.
+
+- [ ] WPM-T731 (2026-12-07) **Finish the security paperwork for the two releases.** ([SECURITY.md](../SECURITY.md) §6; owner.) Request a CVE for
+      GHSA-mgmr-x238-g6gw (fixed in 0.1.6; none requested). Decide whether 0.1.6 needs an advisory for `serde_json` 1.0.154
+      (RUSTSEC-2026-0649 and -0650; fixed in 0.2.0). The first advisory's severity is a judgement: no CVSS score was computed.
+- [ ] WPM-T732 (2026-12-07) **Repository housekeeping.** Apply Dependabot #60 (`taiki-e/install-action` 2.90.11) as the project's own commit,
+      because Dependabot's message fails the identifier check. Republish the documentation site (`make publish-github-pages`). Set CodeFloe's
+      default branch to `main` (it is `fix/atomic-database-restore`). Delete merged remote branches. Decide on the six `worktree-agent-*`
+      branches and their stash, and on the `wpm-mobile-apps` worktree, whose uncommitted version bumps `main` has since passed.
+- [ ] WPM-T733 (2026-12-07) **Take `ring` out of the build.** *(WPM-D251)* WPM's own connections use `aws-lc-rs`; `ring` is still linked
+      because `axa`, `authentication-verifier` and `rusty_paseto` require it. The first two are changes in those crates; `rusty_paseto` is
+      a third party's. **Acceptance:** `cargo tree -i ring` finds nothing, and `cargo deny` bans it.
+
+**For whoever picks this up:** the owner asks for each push, release and publish. Cargo on the owner's machine refuses a package younger
+than 2 calendar days; override it only when the owner says to. `main` takes changes through a pull request with its required checks.
