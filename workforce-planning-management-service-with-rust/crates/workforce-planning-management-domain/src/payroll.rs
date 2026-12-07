@@ -14,6 +14,8 @@
 //! for GBP; they are not a statement of any country's tax. Production
 //! requires jurisdiction-correct tables (spec `regulatory.md`; gate WPM-G2).
 
+use jiff::civil::Date;
+
 /// One deduction line on a payslip.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Deduction {
@@ -43,6 +45,21 @@ pub const OFF_PAYROLL_TYPES: &[&str] = &["contractor"];
 #[must_use]
 pub fn on_payroll(employment_type: &str) -> bool {
     !OFF_PAYROLL_TYPES.contains(&employment_type)
+}
+
+/// Whether a benefit enrolment (`starts_on`..=`ends_on`) overlaps a payroll period
+/// (`period_start`..=`period_end`), both ends inclusive (WPM-R9, WPM-R13, WPM-D256).
+/// Inverted ranges never match.
+#[must_use]
+pub fn enrollment_covers_period(
+    starts_on: Date,
+    ends_on: Option<Date>,
+    period_start: Date,
+    period_end: Date,
+) -> bool {
+    period_start <= period_end
+        && starts_on <= period_end
+        && ends_on.is_none_or(|end| starts_on <= end && end >= period_start)
 }
 
 /// The example stub's flat tax rate (percent) above the allowance: the
@@ -562,5 +579,72 @@ mod tests {
             net_minor: 0,
         };
         assert_eq!(reconcile(&lie), Err("net overflows".to_string()));
+    }
+
+    #[test]
+    fn enrollment_covers_overlapping_payroll_periods_only() {
+        let d = |y: i32, m: u32, day: u32| crate::dates::ymd(y, m, day).unwrap();
+        let july_start = d(2026, 7, 1);
+        let july_end = d(2026, 7, 31);
+
+        // Ended before period -> excluded.
+        assert!(!enrollment_covers_period(
+            d(2026, 1, 1),
+            Some(d(2026, 6, 30)),
+            july_start,
+            july_end
+        ));
+        // Future start after period -> excluded.
+        assert!(!enrollment_covers_period(
+            d(2026, 8, 1),
+            None,
+            july_start,
+            july_end
+        ));
+        assert!(!enrollment_covers_period(
+            d(2027, 1, 1),
+            Some(d(2027, 12, 31)),
+            july_start,
+            july_end
+        ));
+        // Boundary overlaps (single day at either end) -> included.
+        assert!(enrollment_covers_period(
+            d(2026, 1, 1),
+            Some(d(2026, 7, 1)),
+            july_start,
+            july_end
+        ));
+        assert!(enrollment_covers_period(
+            d(2026, 7, 31),
+            None,
+            july_start,
+            july_end
+        ));
+        // Open-ended and contained mid-period ranges -> included.
+        assert!(enrollment_covers_period(
+            d(2026, 7, 10),
+            Some(d(2026, 7, 20)),
+            july_start,
+            july_end
+        ));
+        assert!(enrollment_covers_period(
+            d(2026, 1, 1),
+            None,
+            july_start,
+            july_end
+        ));
+        // Inverted dates -> never match.
+        assert!(!enrollment_covers_period(
+            d(2026, 7, 15),
+            Some(d(2026, 7, 10)),
+            july_start,
+            july_end
+        ));
+        assert!(!enrollment_covers_period(
+            d(2026, 1, 1),
+            None,
+            july_end,
+            july_start
+        ));
     }
 }

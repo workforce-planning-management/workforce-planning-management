@@ -15,7 +15,8 @@ worker is paid as usual:
 - **Deductions** — kinded lines (`tax`, `social`, `pension`,
   `other`); v1 rates come from configured stub tables (percentages),
   **not** jurisdiction-complete tax law (documented limitation) —
-  pension lines derive from active benefit enrollments.
+  pension lines derive from benefit enrollments whose effective range
+  overlaps the run period (WPM-D256).
 - **Net** — gross − Σ deductions, with the invariant enforced in
   code (a payslip that doesn't reconcile refuses to persist) and
   every amount an overflow-checked i64 in minor units.
@@ -88,3 +89,11 @@ Nothing is stored: no table, no column, no export or erasure wiring.
 - **WPM-D108 — A total is not shown when it would give a withheld group away.** Withholding a small group is not enough if the total
   and the other groups are shown: the small group is their difference. A total is therefore shown only when, in every grouping, the
   withheld groups together reach the floor (or there are none). Groups and totals both carry no count below the floor.
+
+- **WPM-D256 — A benefit enrolment contributes to payroll when its effective dates overlap the run.** An enrolment (`starts_on`,
+  optional `ends_on`) is included in a payroll run covering `[period_start, period_end]` if and only if
+  `starts_on <= period_end` and `ends_on` is either absent or `>= period_start` (both bounds inclusive; inverted ranges never
+  match). Enrolments that ended before `period_start` or begin after `period_end` contribute nothing and emit no deduction line.
+  Matching v1's whole-period base pay (WPM-T670), an overlapping enrolment charges the plan's full `worker_cost_minor` without
+  intra-period day proration; proration belongs with non-monthly pay frequencies if WPM-T670 adopts them. Already-approved and
+  paid runs remain immutable and untouched.

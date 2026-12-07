@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Upgrading:** approved and paid payroll runs are immutable and untouched. Operators reviewing historical runs calculated before this fix can identify any already-approved payslips carrying a plan deduction from an enrolment outside `[period_start, period_end]` with:
+
+```sql
+SELECT r.pid AS run_pid, r.period_start, r.period_end, p.pid AS payslip_pid,
+       b.name AS plan_name, e.starts_on, e.ends_on
+  FROM payslips p
+  JOIN payroll_runs r ON r.pid = p.run_pid AND r.deleted_at IS NULL
+  JOIN benefit_enrollments e ON e.worker_pid = p.worker_pid AND e.deleted_at IS NULL
+  JOIN benefit_plans b ON b.pid = e.plan_pid AND b.deleted_at IS NULL
+ WHERE p.deleted_at IS NULL AND r.status IN ('approved', 'paid')
+   AND (e.starts_on > r.period_end OR e.ends_on < r.period_start)
+   AND EXISTS (
+       SELECT 1 FROM jsonb_array_elements(p.deductions) d
+        WHERE d->>'label' = b.name
+   );
+```
+
+### Fixed — benefit enrolment effective dates in payroll and wellbeing (WPM-D256, WPM-T734, WPM-T735, 2026-12-07)
+
+- Payroll `calculate_run` (`rules::payroll::enrollment_covers_period`) now deducts only benefit enrolments whose effective dates overlap `[period_start, period_end]` (`starts_on <= period_end` and `ends_on` absent or `>= period_start`, whole-period charge matching v1 monthly pay). Enrolments that ended before the period or start after it are excluded.
+- Wellbeing `worker_prompts` and `uptake` (`rules::wellbeing::enrollment_live_on`) now require `starts_on <= today` as well as `ends_on` absent or `>= today`, so future enrolments neither silence prompts nor inflate enrolment conversion.
+
 ### Changed — parallel database test harness (WPM-T738, WPM-T646, 2026-12-07)
 
 `scripts/nextest-db.sh` defaults `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false` and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` when running against freshly cloned template databases, and `.config/nextest.toml` adds a four-worker `parallel-database` group for `[profile.parallel]` while keeping `shared_cache` tests serialized under the `redis` group.

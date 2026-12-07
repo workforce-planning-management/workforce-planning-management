@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — benefit enrolment date filtering in payroll and wellbeing (WPM-D256, WPM-T734, WPM-T735, 2026-12-07)
+
+- Payroll calculation now deducts benefit plans only when the worker's enrolment dates overlap the run period (whole-period charge in v1).
+- Wellbeing prompts and uptake conversion now count an enrolment as live only when it has started (`starts_on <= today` and `ends_on` absent or `>= today`).
+
 ### Changed — audit triage and parallel database test harness (WPM-T732, WPM-T738, WPM-T739, 2026-12-07)
 
 - Assessed the two 2026-12-07 audit notes into `WPM-T734`–`WPM-T739` and removed `docs/audits/codex/`.

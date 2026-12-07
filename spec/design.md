@@ -536,3 +536,7 @@ The apps call the service directly with a bearer token and no mobile BFF (WPM-D2
 
 `aws-lc-rs` is the TLS provider the service installs (this reverses part of WPM-T536), signatures wait, the hybrid is preferred and never
 required, and unaudited post-quantum packages are banned. See [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md).
+
+## WPM-D256 — Benefit enrolment period overlap in payroll (2026-12-07)
+
+A benefit enrolment deducts in a payroll run when its effective dates overlap `[period_start, period_end]`, with no intra-period proration in v1. See [payroll-compensation.md](payroll-compensation.md).

@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.name, p.currency, p.worker_cost_minor, e.starts_on, e.ends_on\n                 FROM benefit_enrollments e\n                 CROSS JOIN LATERAL (\n                     SELECT name, currency, worker_cost_minor FROM benefit_plans\n                      WHERE pid = e.plan_pid AND deleted_at IS NULL LIMIT 1\n                 ) p\n                WHERE e.worker_pid = $1 AND e.deleted_at IS NULL\n                ORDER BY e.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "benefit_plans",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "currency",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "benefit_plans",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "worker_cost_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "benefit_plans",
+            "name": "worker_cost_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "starts_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "benefit_enrollments",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ends_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "benefit_enrollments",
+            "name": "ends_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "07c0a0766f8d7c84cedaf17a6efa52ee014f44b59c7d3a61417089928e736ccd"
+}

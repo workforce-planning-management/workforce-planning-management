@@ -1369,3 +1369,90 @@ async fn a_workweek_split_across_two_runs_pays_its_premium_once() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// Ended and future benefit enrolments are excluded from payroll deductions across recalculation;
+// only enrolments whose effective dates overlap the run period are deducted (WPM-D256, WPM-T734).
+async fn payroll_skips_benefit_enrollments_outside_the_run_period() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let pid = seed_worker!(&request, &org, "BEN-734", Some(3_600_000)).await;
+        activate!(&request, &pid).await;
+
+        let make_plan = |name: &str, cost: i64| {
+            let request = &request;
+            let name = name.to_string();
+            async move {
+                let p: Value = request
+                    .post("/api/benefit-plans")
+                    .json(&json!({
+                        "name": name, "kind": "pension", "provider": "Demo",
+                        "worker_cost_minor": cost, "employer_cost_minor": 0, "currency": "GBP",
+                    }))
+                    .await
+                    .json();
+                p["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let ended_plan = make_plan("Ended June Pension", 1_000).await;
+        let future_plan = make_plan("Future January Pension", 2_000).await;
+        let active_plan = make_plan("Active July Pension", 1_500).await;
+
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid = run["pid"].as_str().unwrap().to_string();
+
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let baseline: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let baseline_net = baseline[0]["net_minor"].as_i64().unwrap();
+        assert_eq!(baseline_net, 260_950);
+
+        // Enrol in a plan that ended in June and a plan that starts next January.
+        request
+            .post(&format!("/api/workers/{pid}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": ended_plan, "starts_on": "2026-01-01", "ends_on": "2026-06-30" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{pid}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": future_plan, "starts_on": "2027-01-01" }))
+            .await
+            .assert_status_ok();
+
+        request.post(&format!("/api/payroll-runs/{run_pid}/reopen")).await.assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let after_non_overlapping: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        assert_eq!(after_non_overlapping[0]["net_minor"].as_i64().unwrap(), baseline_net);
+        let labels: Vec<&str> = after_non_overlapping[0]["deductions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|d| d["label"].as_str())
+            .collect();
+        assert_eq!(labels, vec!["tax"]);
+
+        // Now add an overlapping plan starting mid-July: only this one is deducted.
+        request
+            .post(&format!("/api/workers/{pid}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": active_plan, "starts_on": "2026-07-15" }))
+            .await
+            .assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run_pid}/reopen")).await.assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let with_active: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let labels: Vec<&str> = with_active[0]["deductions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|d| d["label"].as_str())
+            .collect();
+        assert_eq!(labels, vec!["tax", "Active July Pension"]);
+        assert_eq!(with_active[0]["net_minor"].as_i64().unwrap(), baseline_net - 1_500);
+    })
+    .await;
+}

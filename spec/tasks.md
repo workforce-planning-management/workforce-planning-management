@@ -8084,13 +8084,17 @@ fix (`testing.md`) were confirmed in source before tasking below.
 | `codex/2026-12-07.md` (`436700d4`) | Strong: all 4 findings confirmed in source (payroll enrolment date filter, wellbeing enrolment start-date check, mobile UTC cancellation date, and mobile 500-character Unicode reason limit) | Take all four as `WPM-T734`–`WPM-T737` |
 | `codex/testing.md` (untracked, 2026-12-07) | Strong: duplicate migration/truncation inside cloned DBs and inherited `max-threads = 1` override confirmed in `nextest.toml` and `nextest-db.sh`; CI cache/build/coverage items measured in workflow logs | Land the nextest clean-clone + parallel group fix now (`WPM-T738`); track the remaining CI proposals as `WPM-T739` |
 
-- [ ] WPM-T734 **Payroll skips benefit enrolments outside the run period.** *(WPM-R9, WPM-R13)* High. `calculate_run` reads `benefit_enrollments`
-      without checking `starts_on` or `ends_on`, deducting plans that ended before the run or start in the future. Put the period
-      overlap rule in the domain crate (`enrollment_covers_period`, `starts_on <= period_end` and `ends_on` absent or `>= period_start`,
-      whole-period charge matching v1 monthly pay) and test expired, future, and overlapping plans through reopening.
-- [ ] WPM-T735 **Wellbeing prompts and uptake require benefit coverage to have begun.** *(WPM-R26, WPM-D18)* `worker_prompts` and `uptake`
-      check only `ends_on >= today`, so a future enrolment (`starts_on > today`) silences prompts and inflates conversion. Add
-      `enrollment_live_on` to the domain crate and test before start, on start/end boundaries, and after end.
+- [x] WPM-T734 (2026-12-07) **Payroll skips benefit enrolments outside the run period.** *(WPM-R9, WPM-R13, WPM-D256)*
+      `rules::payroll::enrollment_covers_period` (pure core) and `calculate_run` include a benefit enrolment if and only if
+      `starts_on <= period_end` and (`ends_on` is absent or `>= period_start`, whole-period charge matching v1 monthly pay,
+      with inverted dates excluded). Approved and paid runs remain untouched. **Verified:** `enrollment_covers_overlapping_payroll_periods_only`
+      in domain crate (1,325 passed); `payroll_skips_benefit_enrollments_outside_the_run_period` and all 14 payroll request tests;
+      all 4 wellbeing request tests; `.sqlx` regenerated.
+- [x] WPM-T735 (2026-12-07) **Wellbeing prompts and uptake require benefit coverage to have begun.** *(WPM-R26, WPM-D18)*
+      `rules::wellbeing::enrollment_live_on` (pure core) requires both `starts_on <= as_of` and (`ends_on` is absent or `>= as_of`),
+      used in both `worker_prompts` and `uptake` in `controllers/wellbeing.rs`. **Verified:** `enrollment_is_live_only_between_start_and_end_inclusive`
+      in domain crate; `future_and_ended_benefit_enrollments_do_not_silence_prompts_or_count_as_converted` and all 4 wellbeing
+      request tests pass against PostgreSQL 18.
 - [ ] WPM-T736 **Mobile leave cancellation judges today in UTC.** *(WPM-R283)* The service evaluates `can_worker_cancel` against UTC
       today while Swift (`TimeOffModel`) and Kotlin (`MainActivity`) pass device-local date. Use UTC calendar dates for cancellation
       eligibility on both platforms and test instants spanning UTC midnight against eastern and western time zones.

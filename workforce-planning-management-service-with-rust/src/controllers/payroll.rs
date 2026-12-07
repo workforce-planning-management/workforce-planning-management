@@ -474,10 +474,10 @@ async fn calculate_run(
             .ok_or_else(|| {
                 crate::controllers::internal("overtime minutes could not be computed")
             })?;
-        // Benefit worker-costs (same currency only).
-        // Each live enrollment's live plan, in enrollment order.
+        // Benefit worker-costs (same currency, effective during the run period).
+        // Each live enrollment's live plan whose effective dates overlap the run, in enrollment order.
         let plans = sqlx::query!(
-            r#"SELECT p.name, p.currency, p.worker_cost_minor
+            r#"SELECT p.name, p.currency, p.worker_cost_minor, e.starts_on, e.ends_on
                  FROM benefit_enrollments e
                  CROSS JOIN LATERAL (
                      SELECT name, currency, worker_cost_minor FROM benefit_plans
@@ -491,7 +491,14 @@ async fn calculate_run(
         .await?;
         let mut benefit_costs = Vec::new();
         for plan in &plans {
-            if plan.currency.eq_ignore_ascii_case(&currency) && plan.worker_cost_minor > 0 {
+            if rules::enrollment_covers_period(
+                plan.starts_on.get(),
+                plan.ends_on.map(SqlDate::get),
+                run.period_start.get(),
+                run.period_end.get(),
+            ) && plan.currency.eq_ignore_ascii_case(&currency)
+                && plan.worker_cost_minor > 0
+            {
                 benefit_costs.push((plan.name.clone(), plan.worker_cost_minor));
             }
         }

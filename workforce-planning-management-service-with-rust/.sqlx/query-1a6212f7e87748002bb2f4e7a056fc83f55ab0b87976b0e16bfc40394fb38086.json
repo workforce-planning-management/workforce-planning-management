@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT plan_pid, ends_on FROM benefit_enrollments\n          WHERE worker_pid = $1 AND deleted_at IS NULL ORDER BY id",
+  "query": "SELECT plan_pid, starts_on, ends_on FROM benefit_enrollments\n          WHERE worker_pid = $1 AND deleted_at IS NULL ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "starts_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "benefit_enrollments",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "ends_on",
         "type_info": "Date",
         "origin": {
@@ -33,8 +44,9 @@
     },
     "nullable": [
       false,
+      false,
       true
     ]
   },
-  "hash": "856566b23a386a4fe457ecd093c92ff140a5dfe0c3ce97601da86c00aaf162bf"
+  "hash": "1a6212f7e87748002bb2f4e7a056fc83f55ab0b87976b0e16bfc40394fb38086"
 }
