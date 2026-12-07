@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — Unicode scalar counting for leave reasons and text caps (WPM-T737, 2026-12-07)
+
+`rules::leave::validate_reason` enforces `MAX_REASON_CHARS = 500` Unicode scalar values after trimming (matching the mobile contract), and `validation::Problems::{cap_text, cap_list}` now count Unicode scalar values rather than UTF-8 bytes when reporting character limits.
+
 **Upgrading:** approved and paid payroll runs are immutable and untouched. Operators reviewing historical runs calculated before this fix can identify any already-approved payslips carrying a plan deduction from an enrolment outside `[period_start, period_end]` with:
 
 ```sql

@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — mobile leave UTC cancellation date and 500-scalar reason contract (WPM-T736, WPM-T737, 2026-12-07)
+
+- Both mobile apps now evaluate leave cancellation eligibility against the service's UTC calendar date and refresh when returning to the foreground.
+- The service (`domain` + `validation.rs`) and both mobile apps now count Unicode scalar values consistently for leave reasons (up to 500) and text length caps.
+
 ### Fixed — benefit enrolment date filtering in payroll and wellbeing (WPM-D256, WPM-T734, WPM-T735, 2026-12-07)
 
 - Payroll calculation now deducts benefit plans only when the worker's enrolment dates overlap the run period (whole-period charge in v1).

@@ -8095,14 +8095,21 @@ fix (`testing.md`) were confirmed in source before tasking below.
       used in both `worker_prompts` and `uptake` in `controllers/wellbeing.rs`. **Verified:** `enrollment_is_live_only_between_start_and_end_inclusive`
       in domain crate; `future_and_ended_benefit_enrollments_do_not_silence_prompts_or_count_as_converted` and all 4 wellbeing
       request tests pass against PostgreSQL 18.
-- [ ] WPM-T736 **Mobile leave cancellation judges today in UTC.** *(WPM-R283)* The service evaluates `can_worker_cancel` against UTC
-      today while Swift (`TimeOffModel`) and Kotlin (`MainActivity`) pass device-local date. Use UTC calendar dates for cancellation
-      eligibility on both platforms and test instants spanning UTC midnight against eastern and western time zones.
-- [ ] WPM-T737 **Leave reasons allow 500 Unicode scalar values across clients and service.** *(WPM-R283)* Mobile clients allow 500
-      characters while `validation.rs` `cap_text` and `cap_list` check UTF-8 byte lengths (`1,024`) and error with "characters",
-      rejecting 500 CJK characters (1,500 UTF-8 bytes). Count Unicode scalar values uniformly (`leave::MAX_REASON_CHARS = 500` in
-      domain, scalar count in `validation.rs`, `unicodeScalars.count` in Swift, `codePointCount` in Kotlin) and test ASCII, CJK,
-      supplementary emoji, and combining marks at 500 and 501.
+- [x] WPM-T736 (2026-12-07) **Mobile leave cancellation judges today in UTC.** *(WPM-R283)* Swift (`CalendarDate.utc` in
+      `WPMCore`, `TimeOffModel.today`, and scene-active eligibility refresh in `TimeOffView`) and Kotlin (`Leave.serviceDate` in
+      `core` and `MainActivity` `onResume` recomposition) now judge cancellation eligibility against the service's UTC calendar
+      date rather than the device's local clock, while displaying leave dates without a time-zone shift. **Verified (Swift):**
+      `utcUsesServiceDateAcrossTimeZones` (2026-12-07 23:30 UTC vs Asia/Tokyo) and `cancellationFollowsUtcDateAcrossMidnight`
+      in `swift test` (52 core + 26 UI tests pass). **Not verified (Android):** unit tests (`serviceDateJudgesTodayInUtc`) written
+      in `LeaveTest.kt`, not executed locally because no JDK is installed on this machine.
+- [x] WPM-T737 (2026-12-07) **Leave reasons allow 500 Unicode scalar values across clients and service.** *(WPM-R283)*
+      `rules::leave::validate_reason` enforces `MAX_REASON_CHARS = 500` Unicode scalar values after trimming; `validation.rs`
+      `cap_text` and `cap_list` count Unicode scalar values instead of UTF-8 bytes; Swift `LeaveRules.swift` counts
+      `unicodeScalars.count`; Kotlin `Leave.kt` counts `codePointCount`. **Verified (Rust & Swift):** `reason_limit_counts_unicode_scalar_values_up_to_500`,
+      `validation::tests::text_rules`, `leave_reason_accepts_500_unicode_scalar_values_and_refuses_501`, and Swift
+      `reasonLimitCountsUnicodeScalarValuesUpTo500` pass across 500/501 ASCII, CJK (`界`), supplementary emoji (`🙂`), and decomposed
+      combining-mark (`e\u{0301}`) boundaries. **Not verified (Android):** `reasonCountsUnicodeScalarValues` written in
+      `LeaveTest.kt`, not executed locally because no JDK is installed on this machine.
 - [x] WPM-T738 (2026-12-07) **Database parallel profile uses clean clones directly and allows four threads.** *(WPM-D240; builds on WPM-T646)*
       `workforce-planning-management-service-with-rust/scripts/nextest-db.sh` sets `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false`
       and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` by default for child processes running on freshly cloned template databases,

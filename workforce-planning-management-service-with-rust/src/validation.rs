@@ -37,9 +37,9 @@ impl Problems {
         self.cap_text(field, value);
     }
 
-    /// `field`, when present, must be within [`MAX_TEXT_LEN`].
+    /// `field`, when present, must be within [`MAX_TEXT_LEN`] Unicode scalar values.
     pub fn cap_text(&mut self, field: &str, value: &str) {
-        if value.len() > MAX_TEXT_LEN {
+        if value.chars().nth(MAX_TEXT_LEN).is_some() {
             self.push(format!("{field} exceeds {MAX_TEXT_LEN} characters"));
         }
     }
@@ -109,7 +109,7 @@ impl Problems {
             if v.trim().is_empty() {
                 self.push(format!("{field} entries must be non-blank"));
             }
-            if v.len() > MAX_ITEM_LEN {
+            if v.chars().nth(MAX_ITEM_LEN).is_some() {
                 self.push(format!("{field} entry exceeds {MAX_ITEM_LEN} characters"));
             }
         }
@@ -154,6 +154,19 @@ mod tests {
         assert_eq!(v.len(), 2);
         assert!(v[0].contains("required"));
         assert!(v[1].contains("exceeds"));
+
+        let mut p = Problems::new();
+        p.cap_text("note", &"界".repeat(MAX_TEXT_LEN));
+        p.cap_list("alerts", &[("界").repeat(MAX_ITEM_LEN)]);
+        assert_eq!(p.into_vec(), Vec::<String>::new());
+
+        let mut p = Problems::new();
+        p.cap_text("note", &"界".repeat(MAX_TEXT_LEN + 1));
+        p.cap_list("alerts", &[("界").repeat(MAX_ITEM_LEN + 1)]);
+        let v = p.into_vec();
+        assert_eq!(v.len(), 2);
+        assert!(v[0].contains("1024 characters"));
+        assert!(v[1].contains("512 characters"));
     }
 
     #[test]

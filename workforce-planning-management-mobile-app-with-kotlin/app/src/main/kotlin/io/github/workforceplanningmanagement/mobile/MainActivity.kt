@@ -24,15 +24,18 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.lilydesignsystem.compose.themes.LilyTheme
 import io.github.lilydesignsystem.compose.themes.LilyTokens
+import io.github.workforceplanningmanagement.mobile.core.Leave
 import kotlinx.coroutines.Dispatchers
 import java.security.SecureRandom
-import java.time.LocalDate
 
 /**
  * Record text goes nowhere but the screen (WPM-R286): the window is not offered to autofill or to content capture (which an
@@ -49,6 +52,7 @@ fun keepRecordTextOffTheDevice(view: View) {
 
 class MainActivity : ComponentActivity() {
     private var viewModel: AppViewModel? = null
+    private var resumeTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +68,7 @@ class MainActivity : ComponentActivity() {
                     addresses = PreferencesAddressStore(app),
                     transport = HttpUrlTransport(),
                     io = Dispatchers.IO,
-                    today = { LocalDate.now() },
+                    today = { Leave.serviceDate() },
                     random = { n -> ByteArray(n).also(random::nextBytes) },
                     managed = { ManagedSettings.read(app) },
                 )
@@ -73,9 +77,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: AppViewModel = viewModel(factory = factory)
             viewModel = vm
-            WpmTheme { App(vm, onOpenBrowser = ::openBrowser) }
+            WpmTheme { App(vm, resumeTick = resumeTick, onOpenBrowser = ::openBrowser) }
         }
         handle(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumeTick += 1
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -119,7 +128,7 @@ fun WpmTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun App(vm: AppViewModel, onOpenBrowser: (String) -> Boolean) {
+fun App(vm: AppViewModel, resumeTick: Int = 0, onOpenBrowser: (String) -> Boolean) {
     val state by vm.state.collectAsState()
     val base = state.baseUrl
     when {
@@ -146,7 +155,7 @@ fun App(vm: AppViewModel, onOpenBrowser: (String) -> Boolean) {
         }
         else -> TimeOffScreen(
             state = state,
-            today = vm.today(),
+            today = remember(resumeTick) { vm.today() },
             onPreviousYear = vm::previousYear,
             onNextYear = vm::nextYear,
             onRefresh = vm::load,

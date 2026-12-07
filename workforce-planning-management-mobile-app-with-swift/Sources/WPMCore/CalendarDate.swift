@@ -38,6 +38,13 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
         self.day = parts.day ?? 1
     }
 
+    /// The UTC calendar date `date` falls on — what the service uses for `as_of` and leave cancellation (WPM-R283).
+    public static func utc(_ date: Date) -> CalendarDate {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        return CalendarDate(date, in: gregorian)
+    }
+
     public static func isLeap(_ year: Int) -> Bool {
         (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
     }

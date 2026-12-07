@@ -98,14 +98,19 @@ has not started.*
 - **Request:** `POST /api/me/leave-requests` with a kind from the service's
   closed list (`annual`, `public_holiday`, `sick`, `parental`, `unpaid`,
   `other`), a start and an end date (the end may not be before the start), and
-  an optional reason of up to 500 characters. **Sick leave has no reason
+  an optional reason of up to 500 characters (**Unicode scalar values**,
+  after trimming leading and trailing whitespace — enforced identically by
+  both mobile clients and the service). **Sick leave has no reason
   field**, so none can be sent. The app shows the calendar days the dates span
   (inclusive, as the service counts) before it sends; the service still decides,
   and its refusal (a balance, a cap of 366 calendar days) is shown as it wrote it.
 - **Cancel:** `POST /api/me/leave-requests/{pid}/cancel`. The cancel action is
   offered only where the service would allow it: a request awaiting a decision,
-  or one approved that has not yet started (the rule of
-  `time_off::can_worker_cancel`, mirrored and tested in each app's core). The
+  or one approved that has not yet started (evaluated against the current
+  **UTC calendar date**, matching `time_off::can_worker_cancel` on the
+  service, and re-evaluated when returning to the foreground; leave start and
+  end dates still display in the device's locale without a time-zone shift per
+  WPM-R284). The
   person confirms first. The service remains the authority; a refusal is shown.
 - A write is sent once per tap; a second tap while it is in flight does nothing.
 
