@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Upgrading:** no migration or setting changes. A `keycloak`-build embedder that called `auth::install_jwt_provider` removes the call.
 
+### Security
+
+`serde_json` 1.0.157, which the service now requires, for [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649) and [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650). `pin-project-lite` 0.2.19 replaces a yanked version.
+
 ### Changed — `axa` 0.25.0; `aws-lc-rs` in place of `ring` (WPM-T697, T698, 2026-12-06)
 
 `axa` 0.25.0 (and `axa-test` 0.16.0) no longer turns on `sqlx`'s `ring` variant, so the database connection uses `aws-lc-rs` and offers `X25519MLKEM768` first. The `keycloak` build verifies tokens with `jsonwebtoken`'s `aws-lc-rs` backend; `auth::install_jwt_provider` is gone, as no provider needs choosing. HMAC tokens are refused as before, by the allowed list. `ring` is still linked by dependencies.
