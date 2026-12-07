@@ -6364,8 +6364,7 @@ Each comes out of the work of WPM-T525 to WPM-T539, where the task entry says wh
       host clock and the rows' `created_at` from the database's, so a database clock more than a minute behind makes every row
       look older than the window. That is an environmental cause of the same symptom. The Podman machine's clock was not
       changed. Comparing the window with the database's own `now()` would remove the dependence on the two clocks agreeing.
-- [ ] WPM-T548 **Try the `ring` JWT provider's other algorithms against a real issuer** (WPM-T536): `PS256`–`PS512`, `ES384` and
-      `EdDSA`; Keycloak's keys are `RS256`, and only `ES256` is checked by a unit test. (S)
+- [x] (2026-12-05) WPM-T548 **Withdrawn:** the `ring` JWT provider it was to try was removed (WPM-T698). (S)
 - [ ] WPM-T549 **Take out the chrono acceptance when `expect-json` drops chrono** (WPM-T535): watch `axum-test` and
       `expect-json`; then remove `RUSTSEC-2026-0543` from `deny.toml`. (S)
 
@@ -7914,13 +7913,16 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       tests, enforcement and the rest) with Redis 8; `cargo deny check`; the release binary compiled in the container's Linux build stage.
       **Not done:** the image was not produced (the Podman VM ran out of disk after the compile) or run; the Keycloak container suite; any
       real server's negotiated group; the matcher, UI and site suites (their code did not change); a cryptographer's review.
-- [ ] WPM-T697 (2026-12-04) **The database connection offers the hybrid.** *(WPM-R312)* `sqlx` prefers `ring` whenever its `ring` feature is on, and
-      `axa` 0.24.2 and `axa-postgres-sqlx` 0.2.1 turn it on; `AppContext` comes from that feature, so WPM cannot drop it. Needs an upstream change that
-      lets the application choose the TLS provider, then `sqlx` with `tls-rustls-aws-lc-rs`. **Acceptance:** `cargo tree -e features -i ring` shows no
-      `sqlx`; a first-message test on a database connection shows `X25519MLKEM768` first; a connection to PostgreSQL 18 with `ssl_groups` set is measured.
-      Until then the highest-priority hop for recorded-traffic risk stays classical.
-- [ ] WPM-T698 (2026-12-04) **Decide whether `jsonwebtoken` goes back to its `aws-lc-rs` backend.** *(WPM-D251)* Owner decision. WPM-T536 wrote
-      `src/auth/jwt_ring.rs` to keep `aws-lc-rs` out; it is now in the build, so the adapter could be deleted. Removes WPM-T548 if taken.
+- [x] (2026-12-06) WPM-T697 **The database connection offers the hybrid.** *(WPM-R312)* `axa` 0.25.0 (with `axa-postgres-sqlx` 0.2.2 and
+      `axa-test` 0.16.0) asks `sqlx` for `aws-lc-rs`; the owner asked for the upgrade and to override the 2-day publish age, as the packages were
+      minutes old. **Verified:** no `sqlx` `ring` feature is enabled; a test reads `X25519MLKEM768` first from a database connection's first
+      handshake message; `sqlx` connected over TLS 1.3 to a local PostgreSQL 18 (OpenSSL 3.5.6) whose `ssl_groups` held only
+      `X25519MLKEM768`, and an `openssl` client offering only `X25519` was refused by it. **Not done:** no deployed server was measured.
+- [x] (2026-12-05) WPM-T698 **`aws-lc-rs` in place of `ring` wherever WPM chooses.** *(WPM-D251)* The owner asked on 2026-12-05 ("if ring crate is in this
+      project, switch it to aws-lc-rs"). `jsonwebtoken` uses its `aws_lc_rs` backend and `src/auth/jwt_ring.rs` is deleted (this reverses
+      WPM-T536); the Keycloak tests make their keys with `aws-lc-rs`; `sqlx` and `testcontainers` ask for their `aws-lc-rs` variants.
+      HMAC tokens are still refused, by the allowed list (`RS256`, `ES256`) alone. **`ring` is still linked,** because `axa`,
+      `authentication-verifier` and `rusty_paseto` require it. The database connection followed on 2026-12-06 (WPM-T697).
 - [ ] WPM-T699 (2026-12-04) **Make credential signatures replaceable.** *(WPM-D252)* One interface naming the algorithm and key id, the allowed list
       chosen by the verifier, two keys published during a change, and no size assumption. No new algorithm until verifiers support it.
 - [ ] WPM-T700 (2026-12-04) **Measure what is negotiated.** *(WPM-R312)* Record the group per outbound hop (the HTTP client does not report it), and

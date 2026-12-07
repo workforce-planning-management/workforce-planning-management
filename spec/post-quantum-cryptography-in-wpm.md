@@ -8,10 +8,10 @@ the [cryptography inventory](governance/cryptography-inventory.md).
 
 ## Requirements
 
-- **WPM-R312** On every TLS connection the service opens with its own client code (identity key URLs, entity lookups, webhooks, SCIM and
-  Redis), it **shall** offer the hybrid group `X25519MLKEM768` first and keep classical groups for older peers. No group or curve is pinned
-  in code. Acceptance: a test reads the first handshake message from an HTTPS request and from a `rediss://` connection. The database
-  connection is outside this requirement until WPM-T697.
+- **WPM-R312** On every TLS connection the service opens (identity key URLs, entity lookups, webhooks, SCIM, Redis and
+  PostgreSQL), it **shall** offer the hybrid group `X25519MLKEM768` first and keep classical groups for older peers. No group or curve is pinned
+  in code. Acceptance: a test reads the first handshake message from an HTTPS request, a `rediss://` connection and a
+  database connection (WPM-T697).
 - **WPM-R313** WPM **shall** keep an inventory of its cryptography: each use, library, algorithm, whether it is at risk, and who owns the
   other end. A check **shall** fail when a lock file holds a known cryptographic package that the inventory does not name.
 - **WPM-R314** WPM **shall not** use an unaudited or experimental post-quantum package, and no cryptography of its own. A document **shall
@@ -20,8 +20,8 @@ the [cryptography inventory](governance/cryptography-inventory.md).
 ## Decisions
 
 - **WPM-D251** The service installs `rustls`'s `aws-lc-rs` provider with `prefer-post-quantum`. This reverses part of WPM-T536
-  (2026-11-17, no `aws-lc-rs`), because `ring` has no post-quantum group. `ring` stays linked for the database driver and the `keycloak`
-  token signatures; it cannot be banned yet.
+  (2026-11-17, no `aws-lc-rs`), because `ring` has no post-quantum group. `ring` stays linked because dependencies require it, so it cannot
+  be banned yet. The database connection moved to `aws-lc-rs` with `axa` 0.25.0 (WPM-T697). The `keycloak` token signatures moved to `aws-lc-rs` (WPM-T698).
 - **WPM-D252** Key exchange first, signatures later. Sign-in tokens and credentials keep Ed25519, RS256 or ES256 until the standard, the
   library and every verifier are ready.
 - **WPM-D253** The hybrid is preferred, never required: no peer is refused for lacking it.
@@ -37,8 +37,8 @@ openssl s_client -connect wpm.example:443 -tls1_3 -groups X25519MLKEM768 </dev/n
 
 1. **The proxy in front of the interface and the API:** TLS 1.3 with `X25519MLKEM768` preferred.
 2. **PostgreSQL 18:** its default `ssl_groups` is `X25519:prime256v1`, so set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (OpenSSL
-   3.5 or later). This helps `psql`, `pg_dump` and `pg_restore`. **The service's own connection does not offer the hybrid yet** (WPM-T697);
-   where that matters, keep the database on the same host or inside an encrypted tunnel that does.
+   3.5 or later). This helps the service's own connection (WPM-T697), `psql`, `pg_dump` and `pg_restore`. The connection must also ask for
+   TLS: put `sslmode=require` (or stronger) in the database URL.
 3. **Redis, the identity provider, webhook receivers and SCIM:** each decides what is negotiated.
 4. **Backups and disks:** check how their keys are wrapped.
 5. **The risk register and the privacy assessment:** record that recorded traffic could be read later, and how long each kind of data must

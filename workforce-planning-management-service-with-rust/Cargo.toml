@@ -17,7 +17,7 @@ categories = ["development-tools", "rust-patterns"]
 include = ["src/**/*", "migrations/**/*", "config/**/*", ".sqlx/**/*", ".cargo/**/*", "sqlx.toml", "README.md", "CHANGELOG.md"]
 
 [workspace.dependencies]
-axa = { version = "0.24.2", features = ["cursor-pagination", "problem", "ratelimit", "postgres-sqlx"] }
+axa = { version = "0.25.0", features = ["cursor-pagination", "problem", "ratelimit", "postgres-sqlx"] }
 
 [features]
 # Exactly one token-verification backend, chosen at build time —
@@ -31,7 +31,7 @@ axa = { version = "0.24.2", features = ["cursor-pagination", "problem", "ratelim
 # by the choice.
 default = ["paseto"]
 paseto = []
-keycloak = ["dep:jsonwebtoken", "dep:ring"]
+keycloak = ["dep:jsonwebtoken"]
 
 [dependencies]
 # Request fingerprints for idempotency keys (WPM-R132).
@@ -65,7 +65,8 @@ sqlx = { version = "0.9", default-features = false, features = [
   "postgres",
   "runtime-tokio",
   "sqlx-toml",
-  "tls-rustls-ring-webpki",
+  # The `aws-lc-rs` variant, so the database connection offers the post-quantum hybrid (WPM-T697).
+  "tls-rustls-aws-lc-rs",
   "uuid",
 ] }
 # Dates and times are `jiff` (WPM-T528); `jiff-sqlx` gives `sqlx` its traits, through `sql_time`. The scheduler's cron
@@ -84,8 +85,7 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 # The shared cache's Redis client (`src/shared_cache.rs`). `tokio-rustls-comp` is what makes a `rediss://` REDIS_URL work (WPM-D78).
 # `aws-lc-rs` is the rustls provider this service chooses, and `prefer-post-quantum` puts the hybrid group `X25519MLKEM768` first
 # (WPM-T696, WPM-R312); `ring` has no post-quantum group. reqwest is `rustls-no-provider`, so `shared_cache::install_tls_provider`
-# installs the provider before a client is built. `ring` is still linked: `sqlx` uses it for the database connection, because
-# `axa` turns its `ring` feature on (WPM-T697).
+# installs the provider before a client is built. `ring` is still linked, because dependencies require it.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std"] }
 redis = { version = "1.8", default-features = false, features = ["tokio-rustls-comp"] }
 
@@ -102,14 +102,9 @@ workforce-planning-management-domain = { path = "crates/workforce-planning-manag
 authentication-verifier = { version = "0.9.4", features = ["fetch"] }
 
 # `keycloak` feature only: direct verification of a Keycloak-issued JWT
-# against the realm's JWKS. Neither of its own crypto backends is built
-# (`default-features = false`, no features): `rust_crypto` pulls in the
-# `rsa` crate (RUSTSEC-2023-0071), and `aws_lc_rs` was a second crypto library when WPM-T536 chose this (it is in the build
-# since WPM-T696; see WPM-T698). `auth::jwt_ring` gives it a provider on `ring`
-# instead (WPM-T536), which the `keycloak` feature turns on below.
-jsonwebtoken = { version = "12", optional = true, default-features = false }
-# `jsonwebtoken`'s signatures, under the `keycloak` feature (`auth::jwt_ring`); already in the build for `sqlx`.
-ring = { version = "0.17", optional = true }
+# against the realm's JWKS, on `jsonwebtoken`'s `aws_lc_rs` backend (WPM-T698). Not `rust_crypto`, which pulls in the
+# `rsa` crate (RUSTSEC-2023-0071).
+jsonwebtoken = { version = "12", optional = true, default-features = false, features = ["aws_lc_rs"] }
 
 [[bin]]
 name = "workforce-planning-management"
@@ -122,7 +117,7 @@ mimalloc = { version = "0.1.52" }
 
 [dev-dependencies]
 axa = { workspace = true }
-axa-test = { version = "0.15.1" }
+axa-test = { version = "0.16.0" }
 # Name `axum_test::TestResponse` in shared request-test helpers (the same
 # version `axa-test` uses).
 axum-test = { version = "21.1.0" }
@@ -139,12 +134,12 @@ serial_test = { version = "4.0.1" }
 # the auth path is verified without the auth service or a network.
 rusty_paseto = { version = "0.10", default-features = false, features = ["v4_public", "serde_json"] }
 # Real Keycloak in a container for `tests/keycloak.rs` (Podman via DOCKER_HOST).
-testcontainers = { version = "0.28" }
+testcontainers = { version = "0.28", default-features = false, features = ["aws-lc-rs"] }
 # The `keycloak` and `oidc_entra` tests build requests with `.query` and `.form`; the service itself needs neither feature.
 reqwest = { version = "0.13.5", default-features = false, features = ["query", "form"] }
 
 # Generates the EC test keypair in `src/auth/keycloak.rs`'s tests; already in the build through rustls.
-ring = { version = "0.17" }
+aws-lc-rs = { version = "1" }
 
 # Benchmarks of what a request pays apart from the database (WPM-T527); the rules' own are in the domain crate (WPM-T538).
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }

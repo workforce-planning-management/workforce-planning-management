@@ -2,8 +2,8 @@
 //! socket. It shows the offer, not what any particular server chooses: a server or a proxy without the hybrid still negotiates a
 //! classical group.
 
-use std::io::Read;
-use std::net::{SocketAddr, TcpListener};
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -14,6 +14,11 @@ const HYBRID: u16 = 0x11EC;
 
 /// Accept one connection and return the body of its first TLS record, then hang up.
 fn first_record() -> (SocketAddr, JoinHandle<Vec<u8>>) {
+    first_record_after(|_| {})
+}
+
+/// [`first_record`] for a protocol that speaks in the clear before TLS starts.
+fn first_record_after(preamble: fn(&mut TcpStream)) -> (SocketAddr, JoinHandle<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let address = listener.local_addr().expect("address");
     let reader = std::thread::spawn(move || {
@@ -21,6 +26,7 @@ fn first_record() -> (SocketAddr, JoinHandle<Vec<u8>>) {
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .expect("timeout");
+        preamble(&mut stream);
         let mut header = [0_u8; 5];
         stream.read_exact(&mut header).expect("record header");
         assert_eq!(header[0], 0x16, "not a TLS handshake record");
@@ -118,5 +124,20 @@ async fn a_rediss_connection_offers_the_hybrid_group_first() {
     let (address, hello) = first_record();
     let client = redis::Client::open(format!("rediss://{address}/")).expect("url");
     let _ = client.get_multiplexed_async_connection().await;
+    assert_hybrid_first(&hello.join().expect("listener"));
+}
+
+/// Answer PostgreSQL's 8-byte `SSLRequest` with "yes".
+fn accept_postgres_ssl_request(stream: &mut TcpStream) {
+    let mut request = [0_u8; 8];
+    stream.read_exact(&mut request).expect("SSLRequest");
+    stream.write_all(b"S").expect("answer");
+}
+
+#[tokio::test]
+async fn a_database_connection_offers_the_hybrid_group_first() {
+    let (address, hello) = first_record_after(accept_postgres_ssl_request);
+    let url = format!("postgres://wpm@{address}/wpm?sslmode=require");
+    let _ = <sqlx::PgConnection as sqlx::Connection>::connect(&url).await;
     assert_hybrid_first(&hello.join().expect("listener"));
 }

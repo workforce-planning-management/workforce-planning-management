@@ -66,7 +66,7 @@ pub async fn run(ctx: &AppContext, now: Timestamp) -> Result<Summary> {
             .await?;
     }
     tx.commit().await?;
-    // reqwest has no rustls provider of its own: choose `ring` before building a client, whatever ran first (idempotent).
+    // reqwest has no rustls provider of its own: choose one before building a client, whatever ran first (idempotent).
     crate::shared_cache::install_tls_provider();
     let allow_local =
         !ctx.environment.is_production_like() || ctx.environment.to_string() == "demo";
