@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — audit triage and parallel database test harness (WPM-T732, WPM-T738, WPM-T739, 2026-12-07)
+
+- Assessed the two 2026-12-07 audit notes into `WPM-T734`–`WPM-T739` and removed `docs/audits/codex/`.
+- Updated `scripts/nextest-db.sh` and `.config/nextest.toml` so parallel cloned-database tests use clean template clones directly and run up to four threads concurrently while keeping shared Redis tests serialized (`WPM-T738`).
+- Applied Dependabot #60 (`taiki-e/install-action` 2.90.11) across `.github/workflows/ci.yml` (`WPM-T732`).
+
 ## Service 0.2.0 - 2026-12-07
 
 ### Security

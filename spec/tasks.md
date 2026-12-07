@@ -7443,12 +7443,12 @@ the entry records only the evidence it needs.
       share a database in parallel: four at a time, 271 of 293 failed on `_sqlx_migrations` and deadlocks. The `parallel` profile
       runs each test in its own database, cloned from a migrated template by the nextest wrapper script
       `scripts/nextest-db.sh` (an experimental nextest feature, enabled in the config), dropped afterwards; the `shared_cache`
-      tests, which share a Redis, stay one at a time. **Verified (2026-11-23, a laptop under a load average above 200 from other
-      work, so the times are only indicative):** all 337 database tests pass, 293 in `main` in 247 s and 44 in the others in 42 s,
-      against about 704 s for the same tests one at a time. The CI database job now runs this with four tests at a time.
-      **Not verified:** CI (the runner, the Postgres service's connection limit, Redis in parallel); the job's time there. **Open:**
-      tarpaulin (the 15-minute coverage job) still runs `--test-threads=1` on one database, and the same template could serve it
-      only through nextest's `llvm-cov`, a different coverage tool; `cargo run -- db migrate` and `cargo sqlx prepare` still build
+      tests, which share a Redis, stay one at a time. **Updated 2026-12-07 (WPM-T738):** `scripts/nextest-db.sh` now keeps
+      `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false` and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` for the clean
+      template clone, and `.config/nextest.toml` routes non-Redis cloned tests to `parallel-database` (`max-threads = 4`) so
+      CI's `--test-threads 4` takes effect rather than inheriting `database`'s limit of 1. **Verified (2026-11-23, a laptop under
+      a load average above 200):** all 337 database tests pass. **Not verified:** CI (the hosted runner's wall-clock time). **Open:**
+      tarpaulin / `llvm-cov` coverage parallelization (WPM-T739); `cargo run -- db migrate` and `cargo sqlx prepare` still build
       the binary again (two minutes of the job).
 
 
@@ -8059,13 +8059,55 @@ No code change is part-done. What was in progress is the follow-up below; the ot
 - [ ] WPM-T731 (2026-12-07) **Finish the security paperwork for the two releases.** ([SECURITY.md](../SECURITY.md) §6; owner.) Request a CVE for
       GHSA-mgmr-x238-g6gw (fixed in 0.1.6; none requested). Decide whether 0.1.6 needs an advisory for `serde_json` 1.0.154
       (RUSTSEC-2026-0649 and -0650; fixed in 0.2.0). The first advisory's severity is a judgement: no CVSS score was computed.
-- [ ] WPM-T732 (2026-12-07) **Repository housekeeping.** Apply Dependabot #60 (`taiki-e/install-action` 2.90.11) as the project's own commit,
-      because Dependabot's message fails the identifier check. Republish the documentation site (`make publish-github-pages`). Set CodeFloe's
-      default branch to `main` (it is `fix/atomic-database-restore`). Delete merged remote branches. Decide on the six `worktree-agent-*`
-      branches and their stash, and on the `wpm-mobile-apps` worktree, whose uncommitted version bumps `main` has since passed.
+- [~] WPM-T732 (2026-12-07) **Repository housekeeping.** **Part done (2026-12-07):** Dependabot #60
+      (`taiki-e/install-action` 2.90.11, commit `073e1fd0`) applied across `.github/workflows/ci.yml` as the project's own commit.
+      **Remaining (owner):** close Dependabot #60 once CI passes; republish the documentation site (`make publish-github-pages`);
+      set CodeFloe's default branch to `main` (currently `fix/atomic-database-restore`); delete merged remote branches; decide on
+      the six unmerged `worktree-agent-*` branches (`a163334aa083a5da2`, `a3c6205486417fb13`, `a3d5ad7f52fec73ea`,
+      `a472e9b9322b13c9d`, `ad9c3b5d4ecf094d1`, `afee2c2de5da3f33e`) and `stash@{0}`, and on the `wpm-mobile-apps` worktree, whose
+      uncommitted version bumps `main` has since passed.
 - [ ] WPM-T733 (2026-12-07) **Take `ring` out of the build.** *(WPM-D251)* WPM's own connections use `aws-lc-rs`; `ring` is still linked
       because `axa`, `authentication-verifier` and `rusty_paseto` require it. The first two are changes in those crates; `rusty_paseto` is
       a third party's. **Acceptance:** `cargo tree -i ring` finds nothing, and `cargo deny` bans it.
 
 **For whoever picks this up:** the owner asks for each push, release and publish. Cargo on the owner's machine refuses a package younger
 than 2 calendar days; override it only when the owner says to. `main` takes changes through a pull request with its required checks.
+
+### Audits assessed 2026-12-07
+
+Every file left in `docs/audits/` (`codex/2026-12-07.md`, committed at `436700d4`; and untracked `codex/testing.md`) was assessed
+and removed, following the 2026-12-04 convention. All four behavioural findings (`2026-12-07.md`) and the parallel nextest harness
+fix (`testing.md`) were confirmed in source before tasking below.
+
+| Audit | Assessment | Advice |
+| --- | --- | --- |
+| `codex/2026-12-07.md` (`436700d4`) | Strong: all 4 findings confirmed in source (payroll enrolment date filter, wellbeing enrolment start-date check, mobile UTC cancellation date, and mobile 500-character Unicode reason limit) | Take all four as `WPM-T734`–`WPM-T737` |
+| `codex/testing.md` (untracked, 2026-12-07) | Strong: duplicate migration/truncation inside cloned DBs and inherited `max-threads = 1` override confirmed in `nextest.toml` and `nextest-db.sh`; CI cache/build/coverage items measured in workflow logs | Land the nextest clean-clone + parallel group fix now (`WPM-T738`); track the remaining CI proposals as `WPM-T739` |
+
+- [ ] WPM-T734 **Payroll skips benefit enrolments outside the run period.** *(WPM-R9, WPM-R13)* High. `calculate_run` reads `benefit_enrollments`
+      without checking `starts_on` or `ends_on`, deducting plans that ended before the run or start in the future. Put the period
+      overlap rule in the domain crate (`enrollment_covers_period`, `starts_on <= period_end` and `ends_on` absent or `>= period_start`,
+      whole-period charge matching v1 monthly pay) and test expired, future, and overlapping plans through reopening.
+- [ ] WPM-T735 **Wellbeing prompts and uptake require benefit coverage to have begun.** *(WPM-R26, WPM-D18)* `worker_prompts` and `uptake`
+      check only `ends_on >= today`, so a future enrolment (`starts_on > today`) silences prompts and inflates conversion. Add
+      `enrollment_live_on` to the domain crate and test before start, on start/end boundaries, and after end.
+- [ ] WPM-T736 **Mobile leave cancellation judges today in UTC.** *(WPM-R283)* The service evaluates `can_worker_cancel` against UTC
+      today while Swift (`TimeOffModel`) and Kotlin (`MainActivity`) pass device-local date. Use UTC calendar dates for cancellation
+      eligibility on both platforms and test instants spanning UTC midnight against eastern and western time zones.
+- [ ] WPM-T737 **Leave reasons allow 500 Unicode scalar values across clients and service.** *(WPM-R283)* Mobile clients allow 500
+      characters while `validation.rs` `cap_text` and `cap_list` check UTF-8 byte lengths (`1,024`) and error with "characters",
+      rejecting 500 CJK characters (1,500 UTF-8 bytes). Count Unicode scalar values uniformly (`leave::MAX_REASON_CHARS = 500` in
+      domain, scalar count in `validation.rs`, `unicodeScalars.count` in Swift, `codePointCount` in Kotlin) and test ASCII, CJK,
+      supplementary emoji, and combining marks at 500 and 501.
+- [x] WPM-T738 (2026-12-07) **Database parallel profile uses clean clones directly and allows four threads.** *(WPM-D240; builds on WPM-T646)*
+      `workforce-planning-management-service-with-rust/scripts/nextest-db.sh` sets `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false`
+      and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` by default for child processes running on freshly cloned template databases,
+      and `.config/nextest.toml` adds `parallel-database = { max-threads = 4 }` for `kind(test)` in `[profile.parallel]` after the
+      one-worker `redis` override for `shared_cache`. **Verified:** `nextest show-config test-groups --profile parallel` routes
+      `shared_cache` to `redis` and other integration tests to `parallel-database`; parallel workforce and full DB suites run against
+      ephemeral PostgreSQL 18 with zero leftover clones.
+- [ ] WPM-T739 **Remaining CI runtime improvements from the 2026-12-07 test-automation audit.** *(WPM-T646)* Open proposals (not yet
+      measured on hosted runners): (1) cache pinned `rumdl` 0.3.0 in `.github/workflows/ci.yml` docs job keyed on OS, arch, Rust
+      toolchain, and version; (2) give UI and documentation-site CI jobs a preview-only Playwright path so each app builds once per
+      job while standalone local runs still build and preview; (3) pilot instrumented `cargo nextest` coverage with template clones
+      while keeping the 95% gates and identical test discovery.

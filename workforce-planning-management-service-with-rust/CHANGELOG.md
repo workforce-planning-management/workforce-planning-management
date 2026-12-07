@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — parallel database test harness (WPM-T738, WPM-T646, 2026-12-07)
+
+`scripts/nextest-db.sh` defaults `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false` and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` when running against freshly cloned template databases, and `.config/nextest.toml` adds a four-worker `parallel-database` group for `[profile.parallel]` while keeping `shared_cache` tests serialized under the `redis` group.
+
 ## [0.2.0] - 2026-12-07
 
 **Upgrading:** no migration or setting changes. A `keycloak`-build embedder that called `auth::install_jwt_provider` removes the call.
