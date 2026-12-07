@@ -5,7 +5,7 @@ the short entry point; the detail is in [`AGENTS/`](AGENTS/). Each subproject
 also has its own [API](workforce-planning-management-service-with-rust/AGENTS.md)
 and [UI](workforce-planning-management-ui-with-svelte/AGENTS.md) guide for
 stack-level detail, and so do the two mobile apps, [iPhone](workforce-planning-management-mobile-app-with-swift/AGENTS.md)
-and [Android](workforce-planning-management-mobile-app-with-kotlin/AGENTS.md). (Updated 2026-12-05, through WPM-T729; the site, WPM-T392.)
+and [Android](workforce-planning-management-mobile-app-with-kotlin/AGENTS.md). (Updated 2026-12-07, through WPM-T733; the site, WPM-T392.)
 
 > ⚠️ **Demo software, not yet ready for production use.** Synthetic data only.
 > [The path to production](locales/en-001/path-to-production/index.md) says what
