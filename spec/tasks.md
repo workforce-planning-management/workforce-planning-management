@@ -7914,7 +7914,7 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       **Not done:** the image was not produced (the Podman VM ran out of disk after the compile) or run; the Keycloak container suite; any
       real server's negotiated group; the matcher, UI and site suites (their code did not change); a cryptographer's review.
 - [x] (2026-12-06) WPM-T697 **The database connection offers the hybrid.** *(WPM-R312)* `axa` 0.25.0 (with `axa-postgres-sqlx` 0.2.2 and
-      `axa-test` 0.16.0) asks `sqlx` for `aws-lc-rs`; the owner asked for the upgrade and to override the 2-day publish age, as the packages were
+      `axa-test` 0.16.0) asks `sqlx` for `aws-lc-rs`; the owner asked for the upgrade and to override the minimum publish age of 2 calendar days, as the packages were
       minutes old. **Verified:** no `sqlx` `ring` feature is enabled; a test reads `X25519MLKEM768` first from a database connection's first
       handshake message; `sqlx` connected over TLS 1.3 to a local PostgreSQL 18 (OpenSSL 3.5.6) whose `ssl_groups` held only
       `X25519MLKEM768`, and an `openssl` client offering only `X25519` was refused by it. **Not done:** no deployed server was measured.
