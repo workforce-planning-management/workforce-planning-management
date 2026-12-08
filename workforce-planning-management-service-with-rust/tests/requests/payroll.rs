@@ -1456,3 +1456,66 @@ async fn payroll_skips_benefit_enrollments_outside_the_run_period() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// At most one live payslip exists per (run_pid, worker_pid) in the database, while soft-deleted
+// payslips do not block inserting a fresh live row (WPM-R13, WPM-T720).
+async fn payslips_live_unique_index_permits_one_live_row_per_run_and_worker() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker_pid = seed_worker!(&request, &org, "U-720", Some(3_600_000)).await;
+        activate!(&request, &worker_pid).await;
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid: uuid::Uuid = run["pid"].as_str().unwrap().parse().unwrap();
+        let worker_uuid: uuid::Uuid = worker_pid.parse().unwrap();
+        let pool = workforce_planning_management::db::pool(&ctx);
+
+        // Insert first live payslip via the schema owner connection so trigger/role rules are unchanged.
+        sqlx::query(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor, deleted_at)
+             VALUES ($1, $2, $3, 'GBP', 300000, '[]'::jsonb, 300000, NULL)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(run_pid)
+        .bind(worker_uuid)
+        .execute(pool)
+        .await
+        .expect("first live payslip");
+
+        // Second live payslip for the same (run_pid, worker_pid) violates payslips_live_run_worker_idx (23505).
+        let duplicate = sqlx::query(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor, deleted_at)
+             VALUES ($1, $2, $3, 'GBP', 300000, '[]'::jsonb, 300000, NULL)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(run_pid)
+        .bind(worker_uuid)
+        .execute(pool)
+        .await
+        .expect_err("duplicate live payslip must fail");
+        let code = duplicate
+            .as_database_error()
+            .and_then(|e| e.code())
+            .map(std::borrow::Cow::into_owned);
+        assert_eq!(code.as_deref(), Some("23505"), "{duplicate:?}");
+
+        // Soft-deleted row for the same (run_pid, worker_pid) is permitted alongside the one live row.
+        sqlx::query(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor, deleted_at)
+             VALUES ($1, $2, $3, 'GBP', 300000, '[]'::jsonb, 300000, now())",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(run_pid)
+        .bind(worker_uuid)
+        .execute(pool)
+        .await
+        .expect("soft-deleted historical payslip is permitted");
+    })
+    .await;
+}

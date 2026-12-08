@@ -22,7 +22,11 @@ of the record is not disclosed.
 - **A person is never scoped away from their own record.** Reading a worker record and the subject-access export for the caller's
   own `person_ref` works whatever their memberships.
 - The rule covers every controller that writes an organization's records (81 call sites in 19 controllers) and the worker record's
-  read, update and status change. Sign-in off behaves as before: no scope.
+  read, update and status change, plus **every payroll run read and write** (`POST|GET /api/payroll-runs`, `GET /api/payroll-runs/{pid}`,
+  `calculate`, `approve`, `pay`, `reopen`, `/payslips`, `/minimum-wage-check`, and `/overtime-check`) and benchmark comparison (`WPM-T666`):
+  deployment-wide token attribute personas (`is_org_unscoped`: `hr`, `payroll`, `svc`, `access=admin`) act across all organizations in list,
+  detail, statutory checks, and transitions alike, while membership-scoped callers see and act only within their direct and inherited
+  organizations (`404` outside; payslip masking and worker self-service unchanged). Sign-in off behaves as before: no scope.
 - A deployment-wide stream, the audit trails, the retention report and sweep, and another person's organization memberships are
   for the unscoped personas, or for the person themselves; a membership-scoped caller is refused with `403`.
 

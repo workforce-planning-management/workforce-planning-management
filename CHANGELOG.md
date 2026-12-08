@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — payroll run organization boundary, row-locked transitions, and live payslip uniqueness (WPM-T666, WPM-T667, WPM-T720, 2026-12-07)
+
+- Enforced one organization-scope boundary across all payroll run endpoints in the Rust service and aligned `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md` (`WPM-T666`).
+- Serialized `calculate_run` and run lifecycle transitions with `FOR UPDATE` row locking inside the write transaction (`WPM-T667`).
+- Added partial unique index `payslips_live_run_worker_idx` via migration `000144` to guarantee at most one live payslip per run and worker (`WPM-T720`).
+
 ### Fixed — mobile leave UTC cancellation date and 500-scalar reason contract (WPM-T736, WPM-T737, 2026-12-07)
 
 - Both mobile apps now evaluate leave cancellation eligibility against the service's UTC calendar date and refresh when returning to the foreground.

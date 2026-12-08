@@ -7664,17 +7664,17 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
 The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a` in git history; removed 2026-12-04) reviewed `390443f3`. Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven below remain open. Items 2 and 3 share one run-loading convention
 (WPM-T666 first); items 4 and 5 share one data model (WPM-T668 first). The independent review source is not named.
 
-- [ ] WPM-T666 (2026-11-29) **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker. The payroll list filters by the caller's
-      organizations, but run detail loads by id alone, and create, calculate and the lifecycle transitions lack the check the two statutory-check handlers
-      have. Use the existing organization-scope helper for the submitted organization on create and for the owning organization on every run-specific read
-      and write; state any deployment-wide service authority explicitly; keep payslip masking and self-service. **Acceptance:** an enforcement test with two
-      unrelated organizations, inherited membership, an authorized reader and an authorized writer: list and detail agree, an out-of-scope operation returns
-      the specified 404, and a refused write changes no run, payslip, audit entry or event. Settle any ambiguity in `spec/auth.md` in the same change.
-- [ ] WPM-T667 (2026-11-29) **Serialize payroll calculation, approval and reopening.** *(WPM-R13)* Builds on WPM-T666. `calculate_run` and `run_transition`
-      validate the state before the write transaction and update by run id alone, so two operators can approve and reopen the same calculated run and both
-      commit. Lock the scoped run row first (or use a conditional transition that rolls back every dependent write); keep transition, slips, audit and outbox
-      in one transaction. **Acceptance:** with two connections and distinct idempotency keys, competing approve and reopen give one legal transition, one
-      audit entry and one event; overlapping calculations cannot replace approved slips.
+- [x] (2026-12-07) WPM-T666 **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker.
+      `ensure_payroll_org_in_scope`, `scoped_run`, and `payroll_scope_refs` in `src/controllers/payroll.rs` enforce one organization-scope
+      boundary across `create_run`, `list_runs`, `get_run`, `calculate_run`, `approve_run`/`pay_run`/`reopen_run`, `run_payslips`,
+      `benchmark_comparison`, `minimum_wage_check`, and `overtime_check` (`access=admin` deployment-wide; out-of-scope returns `404`;
+      payslip masking and `/api/me/payslips` unchanged), settled in `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md`.
+      **Verified:** `payroll_runs_share_one_organization_boundary` (`tests/enforcement_org_scope.rs`).
+- [x] (2026-12-07) WPM-T667 **Serialize payroll calculation, approval and reopening.** *(WPM-R13)* Builds on WPM-T666.
+      `calculate_run` and `run_transition` lock the scoped `payroll_runs` row with
+      `SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` inside the write transaction and re-validate
+      status before mutating payslips, run state, audit log, and event stream in one transaction. **Verified:**
+      `competing_approve_and_reopen_serialize_and_calculate_cannot_replace_approved_slips` (`tests/requests/concurrent_writes.rs`).
 - [ ] WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
       response is stored; if storing fails, the claim is deleted and a retry repeats the action. Takeover (after 300 seconds) reads and deletes in separate
       statements, and completion names the claim only by caller and key. Start with one non-repeatable command (opening a payroll run): persist a durable
@@ -8015,8 +8015,12 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       with what an operator does (take a new backup).
 - [ ] WPM-T719 **The restore drill runs the restore script's own replay,** which it now skips and repeats by hand; and the empty-target check
       looks at more than tables in `public`.
-- [ ] WPM-T720 **One live payslip per run and worker, in the database.** *(WPM-R13)* A partial unique index beneath the run lock; check existing
-      rows for duplicates first. Related: WPM-T667.
+- [x] (2026-12-07) WPM-T720 **One live payslip per run and worker, in the database.** *(WPM-R13)* Migration
+      `20261207000144_payslips_live_unique.sql` (`src/migrations.rs` count `144`) adds partial unique index `payslips_live_run_worker_idx`
+      on `payslips (run_pid, worker_pid) WHERE deleted_at IS NULL` beneath the run lock, with the pre-upgrade duplicate check query
+      documented in `workforce-planning-management-service-with-rust/CHANGELOG.md`. **Verified:**
+      `every_migration_file_has_a_seaorm_shaped_version` and `payslips_live_unique_index_permits_one_live_row_per_run_and_worker`
+      (`tests/requests/payroll.rs`).
 - [ ] WPM-T721 **No list stops without saying so.** The dashboard, chief-executive, directory and positions screens and the worker pickers show
       only the first page.
 - [ ] WPM-T722 **One call, not one per item,** on the planning, wellbeing and cutover screens.

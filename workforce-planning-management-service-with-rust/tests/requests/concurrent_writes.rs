@@ -519,6 +519,141 @@ async fn a_payroll_run_approved_as_it_is_approved_elsewhere_is_refused() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// Competing approve/reopen calls with distinct idempotency keys serialize under the run lock
+// (one legal transition, one audit row, one event), and an overlapping calculation cannot replace approved slips (WPM-T667).
+async fn competing_approve_and_reopen_serialize_and_calculate_cannot_replace_approved_slips() {
+    crate::requests::request_open(|request, ctx| async move {
+        const LOCK: &str = "SELECT 1 FROM payroll_runs WHERE pid = $1 FOR UPDATE";
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "CW-667", Some(3_600_000)).await;
+        activate!(&request, &worker).await;
+        let pool = workforce_planning_management::db::pool(&ctx);
+
+        // 1. Competing reopen while approve commits first -> reopen waits and sees `approved`, returning 422.
+        let run1: serde_json::Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-03-01", "period_end": "2026-03-31" }))
+            .await
+            .json();
+        let pid1 = run1["pid"].as_str().expect("a pid").to_string();
+        let pid1_uuid: uuid::Uuid = pid1.parse().unwrap();
+        request.post(&format!("/api/payroll-runs/{pid1}/calculate")).await.assert_status_ok();
+        let events_for = |target: &str| {
+            workforce_planning_management::streaming::recent(500)
+                .into_iter()
+                .filter(|e| e.pid == target)
+                .map(|e| (e.seq, e.kind))
+                .collect::<Vec<_>>()
+        };
+        let events_before = events_for(&pid1);
+        let reopen_res = while_locked(
+            &ctx,
+            &pid1,
+            LOCK,
+            "UPDATE payroll_runs SET status = 'approved' WHERE pid = $1",
+            request
+                .post(&format!("/api/payroll-runs/{pid1}/reopen"))
+                .add_header("Idempotency-Key", "concurrent-reopen-key-0001"),
+        )
+        .await;
+        assert_eq!(reopen_res.status_code(), 422, "{}", reopen_res.text());
+        let status1: String = sqlx::query_scalar("SELECT status FROM payroll_runs WHERE pid = $1")
+            .bind(pid1_uuid)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(status1, "approved");
+        let reopen_audits: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_logs WHERE entity_pid = $1 AND action IN ('payroll_run_approved', 'payroll_run_draft')",
+        )
+        .bind(pid1_uuid)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(reopen_audits, 0, "the refused reopen wrote no transition audit entry");
+        assert_eq!(
+            events_for(&pid1),
+            events_before,
+            "the refused reopen emitted no event"
+        );
+
+        // 2. Concurrent approve and reopen on a calculated run with distinct idempotency keys:
+        // exactly one legal transition commits, producing one transition audit entry and one transition event.
+        let run2: serde_json::Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-04-01", "period_end": "2026-04-30" }))
+            .await
+            .json();
+        let pid2 = run2["pid"].as_str().expect("a pid").to_string();
+        let pid2_uuid: uuid::Uuid = pid2.parse().unwrap();
+        request.post(&format!("/api/payroll-runs/{pid2}/calculate")).await.assert_status_ok();
+        let events_before_race = events_for(&pid2);
+        let (approve_r, reopen_r) = tokio::join!(
+            request
+                .post(&format!("/api/payroll-runs/{pid2}/approve"))
+                .add_header("Idempotency-Key", "concurrent-race-approve-0002"),
+            request
+                .post(&format!("/api/payroll-runs/{pid2}/reopen"))
+                .add_header("Idempotency-Key", "concurrent-race-reopen-0002"),
+        );
+        let mut statuses = [approve_r.status_code().as_u16(), reopen_r.status_code().as_u16()];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 422], "only one transition may win");
+        let transition_audits: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_logs WHERE entity_pid = $1 AND action IN ('payroll_run_approved', 'payroll_run_draft')",
+        )
+        .bind(pid2_uuid)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(transition_audits, 1, "one transition audit entry");
+        let events_after_race = events_for(&pid2);
+        assert_eq!(
+            events_after_race.len(),
+            events_before_race.len() + 1,
+            "one transition event"
+        );
+
+        // 3. Overlapping calculation blocked while run is approved cannot replace approved payslips.
+        let run3: serde_json::Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-05-01", "period_end": "2026-05-31" }))
+            .await
+            .json();
+        let pid3 = run3["pid"].as_str().expect("a pid").to_string();
+        request.post(&format!("/api/payroll-runs/{pid3}/calculate")).await.assert_status_ok();
+        let before_slips: serde_json::Value = request.get(&format!("/api/payroll-runs/{pid3}/payslips")).await.json();
+        let orig_slip_pid = before_slips[0]["pid"].as_str().unwrap().to_string();
+        let orig_net = before_slips[0]["net_minor"].as_i64().unwrap();
+        // Reopen into `draft` (so calculate enters the row lock) and change worker salary so any
+        // recalculation that bypassed the lock check would alter net pay and payslip pid.
+        request.post(&format!("/api/payroll-runs/{pid3}/reopen")).await.assert_status_ok();
+        request
+            .put(&format!("/api/workers/{worker}"))
+            .json(&json!({ "salary_minor": 4_800_000 }))
+            .await
+            .assert_status_ok();
+        let calc_res = while_locked(
+            &ctx,
+            &pid3,
+            LOCK,
+            "UPDATE payroll_runs SET status = 'approved' WHERE pid = $1",
+            request
+                .post(&format!("/api/payroll-runs/{pid3}/calculate"))
+                .add_header("Idempotency-Key", "concurrent-calculate-key-0003"),
+        )
+        .await;
+        assert_eq!(calc_res.status_code(), 422, "{}", calc_res.text());
+        let after_slips: serde_json::Value = request.get(&format!("/api/payroll-runs/{pid3}/payslips")).await.json();
+        assert_eq!(after_slips[0]["pid"].as_str().unwrap(), orig_slip_pid);
+        assert_eq!(after_slips[0]["net_minor"].as_i64().unwrap(), orig_net);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 // A time entry approved while another approval lands is refused, not approved twice.
 async fn a_time_entry_approved_as_it_is_approved_elsewhere_is_refused() {
     crate::requests::request_open(|request, ctx| async move {

@@ -38,6 +38,41 @@ async fn find_run(ctx: &AppContext, pid: Uuid) -> Result<payroll_runs::Model> {
     .ok_or(Error::NotFound)
 }
 
+/// Check that `organization_ref` is inside `caller`'s payroll organization scope:
+/// deployment-wide token attribute personas (`is_org_unscoped`: `hr`, `payroll`, `svc`,
+/// `access=admin`) act across organizations; every other caller needs direct or inherited
+/// confederation membership, else `404` (WPM-R13, WPM-R302, WPM-D242, WPM-T666).
+async fn ensure_payroll_org_in_scope(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    organization_ref: &str,
+) -> Result<()> {
+    ensure_org_writable(ctx, caller, organization_ref).await
+}
+
+/// Load a live payroll run by `pid` within `caller`'s organization scope, else `404` (WPM-T666).
+async fn scoped_run(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pid: &str,
+) -> Result<payroll_runs::Model> {
+    let run = find_run(ctx, records::parse_pid(pid)?).await?;
+    ensure_payroll_org_in_scope(ctx, caller, &run.organization_ref).await?;
+    Ok(run)
+}
+
+/// Caller's organization scope filter for payroll list/comparison reads: `None` when
+/// sign-in is off or the caller holds a deployment-wide attribute persona (`WPM-T666`).
+async fn payroll_scope_refs(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+) -> Result<Option<Vec<String>>> {
+    if super::is_org_unscoped(caller) {
+        return Ok(None);
+    }
+    memberships::scope_organization_refs(ctx, caller.claims()).await
+}
+
 /// A run's live payslips, or one worker's, in the order they were made.
 async fn live_payslips(
     ctx: &AppContext,
@@ -248,7 +283,7 @@ async fn create_run(
     }
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
-    ensure_org_writable(&ctx, &caller, &payload.organization_ref).await?;
+    ensure_payroll_org_in_scope(&ctx, &caller, &payload.organization_ref).await?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
@@ -302,7 +337,7 @@ async fn list_runs(
     page: super::Page,
 ) -> Result<Response> {
     let window = super::window(&page)?;
-    let refs = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = payroll_scope_refs(&ctx, &caller).await?;
     let (limit, offset) = window.bounds();
     let rows = sqlx::query_as!(
         payroll_runs::Model,
@@ -327,8 +362,7 @@ async fn get_run(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
-    ensure_org_writable(&ctx, &caller, &run.organization_ref).await?;
+    let run = scoped_run(&ctx, &caller, &pid).await?;
     format::json(run)
 }
 
@@ -347,8 +381,7 @@ async fn calculate_run(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
-    ensure_org_writable(&ctx, &caller, &run.organization_ref).await?;
+    let run = scoped_run(&ctx, &caller, &pid).await?;
     lifecycle::check("payroll run", lifecycle::PAYROLL, &run.status, "calculated")
         .map_err(|e| unprocessable(&e))?;
     // Contractors are paid against invoices, not through payroll (WPM-D58).
@@ -652,8 +685,7 @@ async fn run_transition(
     pid: &str,
     to: &str,
 ) -> Result<Response> {
-    let run = find_run(ctx, records::parse_pid(pid)?).await?;
-    ensure_org_writable(ctx, caller, &run.organization_ref).await?;
+    let run = scoped_run(ctx, caller, pid).await?;
     lifecycle::check("payroll run", lifecycle::PAYROLL, &run.status, to)
         .map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(ctx).begin().await?;
@@ -798,8 +830,7 @@ async fn run_payslips(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
-    ensure_org_writable(&ctx, &caller, &run.organization_ref).await?;
+    let run = scoped_run(&ctx, &caller, &pid).await?;
     let rows = live_payslips(&ctx, Some(run.pid), None).await?;
     db::audit(
         &mut *read_connection(&ctx).await?,
@@ -909,7 +940,7 @@ async fn benchmark_comparison(
 ) -> Result<Response> {
     // `params.organization` outside the caller's scope ANDs down to
     // zero rows here — no separate 403 needed for this read.
-    let refs = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = payroll_scope_refs(&ctx, &caller).await?;
     let staff = sqlx::query!(
         "SELECT pid, job_title, department, salary_minor, salary_currency FROM workers
           WHERE deleted_at IS NULL AND organization_ref = $1 AND salary_minor IS NOT NULL
@@ -1142,8 +1173,7 @@ async fn minimum_wage_check(
 ) -> Result<Response> {
     use serde_json::json;
 
-    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
-    super::ensure_org_in_scope(&ctx, &caller, &run.organization_ref).await?;
+    let run = scoped_run(&ctx, &caller, &pid).await?;
     let check = check_minimum_wage(&ctx, &run, &mut std::collections::BTreeMap::new()).await?;
     db::audit(
         &mut *read_connection(&ctx).await?,
@@ -1485,8 +1515,7 @@ async fn overtime_check(
     use serde_json::json;
     use std::collections::BTreeMap;
 
-    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
-    super::ensure_org_in_scope(&ctx, &caller, &run.organization_ref).await?;
+    let run = scoped_run(&ctx, &caller, &pid).await?;
     let slips = live_payslips(&ctx, Some(run.pid), None).await?;
     let worker_pids: Vec<Uuid> = slips.iter().map(|slip| slip.worker_pid).collect();
     let people: BTreeMap<Uuid, workers::Model> = workers_by_pid(&ctx, &worker_pids).await?;

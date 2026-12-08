@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — payroll run organization boundary, row-locked transitions, and live payslip uniqueness (WPM-T666, WPM-T667, WPM-T720, 2026-12-07)
+
+- `ensure_payroll_org_in_scope`, `scoped_run`, and `payroll_scope_refs` in `controllers::payroll` enforce one organization-scope boundary across `create_run`, `list_runs`, `get_run`, `calculate_run`, `approve_run`/`pay_run`/`reopen_run`, `run_payslips`, `benchmark_comparison`, `minimum_wage_check`, and `overtime_check` (while keeping payslip masking and self-service `/api/me/payslips`, with `access=admin` holding deployment-wide authority); documented in `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md`.
+- `calculate_run` and `run_transition` now lock the scoped `payroll_runs` row with `SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` inside the write transaction and re-check the state transition before updating payslips, run status, audit log, and event stream in one transaction.
+- Migration `20261207000144_payslips_live_unique.sql` adds the partial unique index `payslips_live_run_worker_idx` on `payslips (run_pid, worker_pid) WHERE deleted_at IS NULL`.
+
+**Upgrading:** before running migration `000144` against an existing database, confirm there are no duplicate live payslips for any run and worker:
+
+```sql
+SELECT run_pid, worker_pid, count(*)
+  FROM payslips
+ WHERE deleted_at IS NULL
+ GROUP BY run_pid, worker_pid
+HAVING count(*) > 1;
+```
+
 ### Fixed — Unicode scalar counting for leave reasons and text caps (WPM-T737, 2026-12-07)
 
 `rules::leave::validate_reason` enforces `MAX_REASON_CHARS = 500` Unicode scalar values after trimming (matching the mobile contract), and `validation::Problems::{cap_text, cap_list}` now count Unicode scalar values rather than UTF-8 bytes when reporting character limits.

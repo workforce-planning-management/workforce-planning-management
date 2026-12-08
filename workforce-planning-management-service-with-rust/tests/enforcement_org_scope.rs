@@ -68,11 +68,7 @@ async fn member(ctx: &axa::AppContext, person: &str, org: &str, role: &str) {
     .unwrap();
 }
 
-#[tokio::test]
-#[serial]
-#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
-async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_person_is_outside_that_rule()
- {
+fn init_scope_env() -> (Value, String) {
     let (keys, kid) = keys_and_kid();
     unsafe {
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
@@ -86,6 +82,15 @@ async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_
         );
         std::env::remove_var("WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE");
     }
+    (keys, kid)
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_person_is_outside_that_rule()
+ {
+    let (_keys, kid) = init_scope_env();
     let (member_p, subject_p) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
     let as_member = bearer(sign_as(&kid, &member_p.to_string(), &[]));
     let as_subject = bearer(sign_as(&kid, &subject_p.to_string(), &[]));
@@ -212,6 +217,238 @@ async fn a_create_outside_the_callers_scope_is_not_found_and_an_operator_or_the_
         );
         let operator = request.get(&export).add_header("authorization", svc.clone()).await;
         assert_eq!(operator.status_code(), 200, "{}", operator.text());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn payroll_runs_share_one_organization_boundary() {
+    let (_keys, kid) = init_scope_env();
+    let (reader_p, writer_p) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+    let as_reader = bearer(sign_as(&kid, &reader_p.to_string(), &[]));
+    let as_writer = bearer(sign_as(&kid, &writer_p.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-payroll-scope", &[("svc", &["true"])]));
+
+    request::<App, _, _>(|request, ctx| async move {
+        let (parent_a, child_a, org_b) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        request
+            .post("/api/organization-confederations")
+            .add_header("authorization", svc.clone())
+            .json(&json!({
+                "parent_organization_ref": parent_a,
+                "child_organization_ref": child_a,
+                "starts_on": "2020-01-01",
+            }))
+            .await
+            .assert_status_ok();
+        // Both authorized reader and authorized writer hold membership only on `parent_a`,
+        // inheriting `child_a` while having no scope on unrelated `org_b`.
+        member(&ctx, &reader_p.to_string(), &parent_a, "payroll_admin").await;
+        member(&ctx, &writer_p.to_string(), &parent_a, "payroll_admin").await;
+
+        for (org, num) in [(&child_a, "PR-IN"), (&org_b, "PR-OUT")] {
+            let w: Value = request
+                .post("/api/workers")
+                .add_header("authorization", svc.clone())
+                .json(&json!({
+                    "person_ref": format!("person:{}", uuid::Uuid::new_v4()),
+                    "organization_ref": org,
+                    "worker_number": num,
+                    "display_name": num,
+                    "employment_type": "permanent",
+                    "department": "engineering",
+                    "job_title": "Engineer",
+                    "salary_minor": 3_600_000,
+                    "salary_currency": "GBP",
+                    "hired_on": "2020-01-05",
+                }))
+                .await
+                .json();
+            let w_pid = w["pid"].as_str().unwrap();
+            request
+                .post(&format!("/api/workers/{w_pid}/status"))
+                .add_header("authorization", svc.clone())
+                .json(&json!({ "to": "active" }))
+                .await
+                .assert_status_ok();
+        }
+
+        let in_run: Value = request
+            .post("/api/payroll-runs")
+            .add_header("authorization", as_writer.clone())
+            .json(&json!({ "organization_ref": child_a, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let in_pid = in_run["pid"].as_str().unwrap().to_string();
+        request
+            .post(&format!("/api/payroll-runs/{in_pid}/calculate"))
+            .add_header("authorization", as_writer.clone())
+            .await
+            .assert_status_ok();
+
+        let out_run: Value = request
+            .post("/api/payroll-runs")
+            .add_header("authorization", svc.clone())
+            .json(&json!({ "organization_ref": org_b, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let out_pid = out_run["pid"].as_str().unwrap().to_string();
+
+        // List and detail agree for reader and writer.
+        for caller in [&as_reader, &as_writer] {
+            let listed: Value = request
+                .get("/api/payroll-runs")
+                .add_header("authorization", caller.clone())
+                .await
+                .json();
+            let pids: Vec<&str> = listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|r| r["pid"].as_str())
+                .collect();
+            assert!(pids.contains(&in_pid.as_str()), "inherited run in list");
+            assert!(!pids.contains(&out_pid.as_str()), "out-of-scope run absent from list");
+
+            assert_eq!(
+                request
+                    .get(&format!("/api/payroll-runs/{in_pid}"))
+                    .add_header("authorization", caller.clone())
+                    .await
+                    .status_code(),
+                200
+            );
+            for path in [
+                format!("/api/payroll-runs/{out_pid}"),
+                format!("/api/payroll-runs/{out_pid}/payslips"),
+                format!("/api/payroll-runs/{out_pid}/minimum-wage-check"),
+                format!("/api/payroll-runs/{out_pid}/overtime-check"),
+            ] {
+                assert_eq!(
+                    request
+                        .get(&path)
+                        .add_header("authorization", caller.clone())
+                        .await
+                        .status_code(),
+                    404,
+                    "out-of-scope read {path} must be 404"
+                );
+            }
+            for path in [
+                format!("/api/payroll-runs/{in_pid}/payslips"),
+                format!("/api/payroll-runs/{in_pid}/minimum-wage-check"),
+                format!("/api/payroll-runs/{in_pid}/overtime-check"),
+            ] {
+                assert_eq!(
+                    request
+                        .get(&path)
+                        .add_header("authorization", caller.clone())
+                        .await
+                        .status_code(),
+                    200,
+                    "inherited read {path} must be 200"
+                );
+            }
+        }
+
+        // Service persona sees and checks both runs without needing memberships.
+        let svc_listed: Value = request
+            .get("/api/payroll-runs")
+            .add_header("authorization", svc.clone())
+            .await
+            .json();
+        let svc_pids: Vec<&str> = svc_listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|r| r["pid"].as_str())
+            .collect();
+        assert!(svc_pids.contains(&in_pid.as_str()) && svc_pids.contains(&out_pid.as_str()));
+        assert_eq!(
+            request
+                .get(&format!("/api/payroll-runs/{out_pid}/minimum-wage-check"))
+                .add_header("authorization", svc.clone())
+                .await
+                .status_code(),
+            200
+        );
+
+        // Snapshot counts before refused out-of-scope writes.
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let run_count_before: i64 = sqlx::query_scalar("SELECT count(*) FROM payroll_runs")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        let slip_count_before: i64 = sqlx::query_scalar("SELECT count(*) FROM payslips")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        let audit_count_before: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_logs")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        let events_before: Vec<u64> = workforce_planning_management::streaming::recent(500)
+            .into_iter()
+            .filter(|e| e.pid == out_pid)
+            .map(|e| e.seq)
+            .collect();
+
+        let refused_create = request
+            .post("/api/payroll-runs")
+            .add_header("authorization", as_writer.clone())
+            .json(&json!({ "organization_ref": org_b, "period_start": "2026-08-01", "period_end": "2026-08-31" }))
+            .await;
+        assert_eq!(refused_create.status_code(), 404);
+
+        for action in ["calculate", "approve", "reopen", "pay"] {
+            let refused = request
+                .post(&format!("/api/payroll-runs/{out_pid}/{action}"))
+                .add_header("authorization", as_writer.clone())
+                .await;
+            assert_eq!(refused.status_code(), 404, "refused {action} on out_pid");
+        }
+
+        // Refused writes left run, payslips, audit entries, and streamed events completely untouched.
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM payroll_runs")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            run_count_before
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM payslips")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            slip_count_before
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM audit_logs")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            audit_count_before
+        );
+        let events_after: Vec<u64> = workforce_planning_management::streaming::recent(500)
+            .into_iter()
+            .filter(|e| e.pid == out_pid)
+            .map(|e| e.seq)
+            .collect();
+        assert_eq!(events_after, events_before);
+
+        // Authorized writer in scope can approve.
+        request
+            .post(&format!("/api/payroll-runs/{in_pid}/approve"))
+            .add_header("authorization", as_writer.clone())
+            .await
+            .assert_status_ok();
     })
     .await;
 }
