@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 update pass (WPM-T740–T742)
+
+- Assessed `docs/audits/codex-2026-12-03.md` into `spec/tasks.md` and removed it; fixed its first finding (a payroll run's roster, WPM-T740).
+- PostgreSQL 19 everywhere a version is pinned (WPM-T741); jemalloc in place of MiMalloc for the musl build (WPM-T742, WPM-D258).
+- Dependencies: Rust 1.100.1, `jiff` 1.1, syncpack 15.5, and the UI and site npm patch and minor updates (Svelte 5.60, Playwright 1.65.2).
+- Closed Dependabot #60 as superseded by commit `073e1fd0`.
+
 ### Fixed — payroll run organization boundary, row-locked transitions, and live payslip uniqueness (WPM-T666, WPM-T667, WPM-T720, 2026-12-07)
 
 - Enforced one organization-scope boundary across all payroll run endpoints in the Rust service and aligned `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md` (`WPM-T666`).

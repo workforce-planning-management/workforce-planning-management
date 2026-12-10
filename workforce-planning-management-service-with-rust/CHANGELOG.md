@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — a payroll run pays who was employed in its period (WPM-T740, WPM-D257, 2026-12-10)
+
+- `calculate_run` chose staff by today's status (`active`, `on_leave`), so a July run calculated in August paid the August hire and
+  left out the person who worked July and has since left. It now reads every salaried, on-payroll worker who is not `onboarding` and
+  keeps those `rules::payroll::on_payroll_roster` admits: employed on at least one day of the period by `hired_on` and
+  `terminated_on`; an ended status counts only with a termination date. Pay, FTE and proration are unchanged (WPM-T670).
+
+### Changed — PostgreSQL 19 (WPM-T741, 2026-12-10)
+
+- The test, compose, load-test and `plpgsql_check` images are `postgres:19` (`postgresql-19-plpgsql-check` 2.12.1); CI's database
+  jobs run on 19. **Upgrading:** an existing PostgreSQL 18 database moves with `pg_upgrade` or a dump and restore with a version 19
+  `pg_dump`; the migrations are unchanged.
+
+### Changed — jemalloc for the musl build (WPM-T742, WPM-D258, 2026-12-10)
+
+- The musl build's global allocator is `tikv-jemallocator` 0.8 in place of `mimalloc`; `tikv-jemalloc-ctl` 0.8 turns on the
+  background purge thread at start. Other targets keep the system allocator.
+
+### Changed — dependencies (2026-12-10)
+
+- `jiff` 1.1.0 (with `jiff-core` and `jiff-static` 1.1.0) and lockfile patch updates; Rust toolchain pin 1.100.1.
+
 ### Fixed — payroll run organization boundary, row-locked transitions, and live payslip uniqueness (WPM-T666, WPM-T667, WPM-T720, 2026-12-07)
 
 - `ensure_payroll_org_in_scope`, `scoped_run`, and `payroll_scope_refs` in `controllers::payroll` enforce one organization-scope boundary across `create_run`, `list_runs`, `get_run`, `calculate_run`, `approve_run`/`pay_run`/`reopen_run`, `run_payslips`, `benchmark_comparison`, `minimum_wage_check`, and `overtime_check` (while keeping payslip masking and self-service `/api/me/payslips`, with `access=admin` holding deployment-wide authority); documented in `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md`.

@@ -8065,7 +8065,7 @@ No code change is part-done. What was in progress is the follow-up below; the ot
       (RUSTSEC-2026-0649 and -0650; fixed in 0.2.0). The first advisory's severity is a judgement: no CVSS score was computed.
 - [~] WPM-T732 (2026-12-07) **Repository housekeeping.** **Part done (2026-12-07):** Dependabot #60
       (`taiki-e/install-action` 2.90.11, commit `073e1fd0`) applied across `.github/workflows/ci.yml` as the project's own commit.
-      **Remaining (owner):** close Dependabot #60 once CI passes; republish the documentation site (`make publish-github-pages`);
+      **Dependabot #60 closed 2026-12-10** as superseded by that commit. **Remaining (owner):** republish the documentation site (`make publish-github-pages`);
       set CodeFloe's default branch to `main` (currently `fix/atomic-database-restore`); delete merged remote branches; decide on
       the six unmerged `worktree-agent-*` branches (`a163334aa083a5da2`, `a3c6205486417fb13`, `a3d5ad7f52fec73ea`,
       `a472e9b9322b13c9d`, `ad9c3b5d4ecf094d1`, `afee2c2de5da3f33e`) and `stash@{0}`, and on the `wpm-mobile-apps` worktree, whose
@@ -8126,3 +8126,46 @@ fix (`testing.md`) were confirmed in source before tasking below.
       toolchain, and version; (2) give UI and documentation-site CI jobs a preview-only Playwright path so each app builds once per
       job while standalone local runs still build and preview; (3) pilot instrumented `cargo nextest` coverage with template clones
       while keeping the 95% gates and identical test discovery.
+
+### Audits assessed 2026-12-10
+
+`docs/audits/codex-2026-12-03.md` (untracked; reviewed at `f26cf0dc`, rechecked by its author at `0f0cf738`) was assessed and removed,
+following the 2026-12-04 convention. Each finding was checked in source at `0f0cf738` before it was tasked. Its "what changed" table
+(WPM-T701–T705, WPM-T734) agrees with the register.
+
+| # | Finding | Assessment | Advice, in priority order |
+| --- | --- | --- | --- |
+| 1 | High: a historical payroll run uses today's roster | Confirmed: `calculate_run` selected `status IN ('active', 'on_leave')` and read neither `hired_on` nor `terminated_on` | Fix first: done as WPM-T740 |
+| 2 | High: a wide timesheet query can erase overtime | Confirmed: `list_time_entries` orders, takes `LIMIT 1000`, then derives each day's overtime from the rows it kept | Next: WPM-T709 (open), with the audit's 999 + 450 + 60 fixture as its acceptance test |
+| 3 | High for load testing: HTTP failures count as successes | Confirmed in `tests/load/src/main.rs` and `metrics.rs` | WPM-T706 (open). Until T706–T708, no figure from the Rust load tester is quoted |
+| 4 | Medium: percentiles below the fastest request | Confirmed: `p95`/`p99` scale the mean (`metrics.rs` lines 109–125) | WPM-T707 (open) |
+| 5 | Medium: warm-up at 1 request per second waits for ever | Confirmed: `target_rps / 2` makes a zero-permit semaphore (`main.rs` lines 391, 455) | WPM-T708 (open). CI's `scripts/load-test.sh` is a separate implementation and unaffected |
+
+- [x] WPM-T740 (2026-12-10) **A payroll run pays who was employed in its period.** *(WPM-R13, WPM-D257; the 2026-12-03 audit's first finding)*
+      `rules::payroll::on_payroll_roster` (pure core) decides from status, `hired_on` and `terminated_on` against the period, by the same
+      definition of employed as headcount (`metrics::is_employed_on`); `calculate_run` reads every non-`onboarding` salaried worker of the
+      organization and keeps those the rule admits. **Verified:** `payroll_roster_follows_employment_in_the_period_not_today` (domain);
+      `payroll_run_pays_who_was_employed_in_the_period_not_who_is_today` (request test: the July run pays only the leaver who left on
+      1 August, the August run only the August hire) and every payroll request test, against PostgreSQL 19. **Not done (WPM-T670):**
+      effective-dated pay and FTE, proration of a mid-period start or end, and a flag on a run whose historical inputs cannot be
+      established (a terminated worker with no `terminated_on` is left off, as before).
+- [x] WPM-T741 (2026-12-10) **PostgreSQL 19.** *(the owner's instruction of 2026-12-10; reverses the 2026-12-03 "stay at 18")* Every
+      pinned image moves to `postgres:19` (`sha256:4ea94de5…`) or `postgres:19-alpine` (`sha256:5486f5ec…`): CI's eight database jobs,
+      `compose.yaml`, `compose.test.yaml`, `scripts/load-test.sh` and `postgres-check/Dockerfile` (with `postgresql-19-plpgsql-check`
+      2.12.1-1.pgdg13+1); the restore drill installs `postgresql-client-19`. Dependabot still ignores the next major. Documents and the
+      locale pages that name the current version say 19; records of what was measured on 18 (benchmarks, the register, lessons,
+      dated verifications) keep 18. PostgreSQL 19 keeps `ssl_groups = 'X25519:prime256v1'` as its default, so the post-quantum setting in
+      [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md) is unchanged. **Verified:** migrations and the database
+      suites on a local `postgres:19` (see the 2026-12-10 entry's figures). **Not verified:** the `plpgsql_check` image build and the
+      restore drill (CI only); an upgrade of an existing 18 database (`pg_upgrade` or dump and restore; a deployer's step, INSTALL.md).
+- [x] WPM-T742 (2026-12-10) **jemalloc for the musl build.** *(WPM-D258)* `mimalloc` is replaced by `tikv-jemallocator` 0.8 as the
+      global allocator, and `tikv-jemalloc-ctl` 0.8 turns on the background purge thread at start; both are musl-only dependencies, as
+      `mimalloc` was. **Not verified:** a musl build (no workflow builds one; the container image is glibc and keeps the system allocator).
+- [ ] WPM-T743 (2026-12-10) **Decide whether the payroll checks that read pay are held to the run's organization.** *(WPM-R13, WPM-T666; owner)*
+      WPM-T666 made every payroll run endpoint follow one boundary, under which a `payroll`, `hr`, `svc` or `access=admin` persona acts
+      across all organizations ([organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md)). Before it,
+      `minimum-wage-check` and `overtime-check` used membership scope alone, and `tests/enforcement/payroll_checks.rs` still expected a
+      payroll caller seated in another organization to get `404`; that test failed from `0f0cf738` on. Found 2026-12-10 by the full
+      database suite; the test now follows the spec (`200`) and is renamed `the_checks_read_pay_so_only_payroll_may_run_them`.
+      **Question for the owner:** keep the persona deployment-wide for these checks (as now), or hold every pay-reading payroll endpoint to
+      membership in the run's organization, which would change the spec and the T666 test together.
