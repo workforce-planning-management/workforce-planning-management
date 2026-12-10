@@ -770,6 +770,31 @@ export interface MinimumWageCheck {
   workers: MinimumWageRow[];
 }
 
+/** Counts after small-group suppression (WPM-R316): `null` is withheld, never zero. */
+export interface SuppressedCounts {
+  counts: Record<string, number | null>;
+  total: number | null;
+}
+
+/** One finalised run's anonymous compliance summary, for a payroll compliance inspector (WPM-R316). No person, no pay. */
+export interface PayrollComplianceSummary {
+  run_pid: string;
+  organization_ref: string;
+  period_start: string;
+  period_end: string;
+  status: string;
+  indicative: true;
+  note: string;
+  small_group_floor: number;
+  /** Withheld (`null`) under the floor. */
+  payslips: number | null;
+  minimum_wage: {
+    outcomes: SuppressedCounts;
+    unknown_reasons: SuppressedCounts;
+  };
+  overtime: { outcomes: SuppressedCounts; reasons: SuppressedCounts };
+}
+
 /** One worker's row of the advisory overtime check; the figures are present only when derived. */
 export interface OvertimeRow {
   worker_pid: string;

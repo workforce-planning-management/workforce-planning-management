@@ -58,7 +58,8 @@
     "qualifications": "Cualificaciones",
     "injuryRecords": "Registros de lesiones",
     "help": "Ayuda",
-    "allocations": "Asignaciones"
+    "allocations": "Asignaciones",
+    "payrollCompliance": "Cumplimiento de nóminas"
   },
   "pr": {
     "retention": "Retención",
@@ -3548,5 +3549,15 @@
       "available": "{fte} ETC libres",
       "assignmentOver": "Un puesto supera su propia ETC en {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Recuentos anónimos para un inspector de cumplimiento de nóminas: solo nóminas cerradas, sin personas ni importes.",
+    "note": "Indicativo. Cada cifra cuenta nóminas de un proceso cerrado. Se oculta un recuento menor que {floor}, o uno que permitiría deducirlo. Un correcto no afirma que el empleador cumpla.",
+    "withheld": "Oculto",
+    "payslips": "Nóminas",
+    "organization": "Organización",
+    "reasons": "Motivos",
+    "total": "Total",
+    "back": "Todos los procesos cerrados"
   }
 }

@@ -9,9 +9,9 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 
 | Measure | Count |
 | --- | ---: |
-| Tasks done in `spec/tasks.md` | 534 |
+| Tasks done in `spec/tasks.md` | 535 |
 | Tasks not done (open or proposed) | 206 |
-| Highest task number marked done | WPM-T744 |
+| Highest task number marked done | WPM-T745 |
 | Database migrations | 144 |
 | Controllers | 98 |
 | Pure rule modules | 131 |
@@ -21,8 +21,8 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Rust test binaries beside the request suite | 23 |
 | Front-end unit test files | 52 |
 | Front-end unit tests (`it(` / `test(`) | 336 |
-| Playwright tests (`test(`) | 347 |
-| Front-end pages (`+page.svelte`) | 70 |
+| Playwright tests (`test(`) | 351 |
+| Front-end pages (`+page.svelte`) | 72 |
 | Content locales | 25 |
 | Topic files in `spec/` (not counting this one) | 76 |
 | Assessment checklist answers: met | 16 |

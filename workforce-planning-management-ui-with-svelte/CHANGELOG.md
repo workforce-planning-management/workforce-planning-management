@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — a payroll compliance screen for the inspector (WPM-R316, WPM-T745, 2026-12-10)
+
+`/payroll-compliance` lists finalised payroll runs, and `/payroll-compliance/[pid]` shows one run's anonymous minimum-wage and overtime
+counts, a withheld count reading "Withheld", never 0. Strings in every locale (AI-written, not reviewed by native speakers).
+
 ### Fixed — "Show more" after a refresh (WPM-T705, 2026-12-05)
 
 A list that refreshed while its next page was still loading left the button disabled. The overtaken page is still discarded.

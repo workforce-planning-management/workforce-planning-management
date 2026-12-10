@@ -58,7 +58,8 @@
     "qualifications": "資格",
     "injuryRecords": "労働災害記録",
     "help": "ヘルプ",
-    "allocations": "配分"
+    "allocations": "配分",
+    "payrollCompliance": "給与コンプライアンス"
   },
   "pr": {
     "retention": "保存期間",
@@ -3530,5 +3531,15 @@
       "available": "{fte} FTEが空いています",
       "assignmentOver": "ある職務が、その職務自身のFTEを{fte}超えています"
     }
+  },
+  "payrollCompliance": {
+    "intro": "給与コンプライアンス監督官向けの匿名の件数です。確定した給与計算のみで、個人や金額は含みません。",
+    "note": "参考値です。各数値は確定した給与計算の給与明細を数えたものです。{floor} 未満の件数、またはそれを推測できる件数は非表示です。問題なしは雇用主が法令を守っているという意味ではありません。",
+    "withheld": "非表示",
+    "payslips": "給与明細",
+    "organization": "組織",
+    "reasons": "理由",
+    "total": "合計",
+    "back": "確定したすべての給与計算"
   }
 }

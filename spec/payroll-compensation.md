@@ -42,6 +42,8 @@ Payroll is auditable by government entities. A **payroll compliance inspector** 
   name, age band or pay figure appears. A run that is not finalised is `404`. Each read is audited (`compliance_summarized`), with the
   suppressed counts.
 
+The UI shows both at `/payroll-compliance` (WPM-T745); a withheld count reads "Withheld", never 0.
+
 The inspector is confined by the need-to-know guard (`access::inspector_may`): any other request, read or write, is `403`. HR,
 payroll, service and administrator tokens may read the two routes too; an organization membership alone may not, because the
 figures span the deployment.

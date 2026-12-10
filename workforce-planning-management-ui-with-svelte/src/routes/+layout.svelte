@@ -79,6 +79,7 @@
     ["/wellbeing", "nav.wellbeing"],
     ["/privacy", "nav.privacy"],
     ["/payroll", "nav.payroll"],
+    ["/payroll-compliance", "nav.payrollCompliance"],
     ["/benchmarks", "nav.benchmarks"],
     ["/metrics", "nav.metrics"],
   ] as const;

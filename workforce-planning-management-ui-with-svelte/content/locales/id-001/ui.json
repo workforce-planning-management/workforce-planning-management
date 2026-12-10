@@ -58,7 +58,8 @@
     "qualifications": "Kualifikasi",
     "injuryRecords": "Catatan cedera",
     "help": "Bantuan",
-    "allocations": "Alokasi"
+    "allocations": "Alokasi",
+    "payrollCompliance": "Kepatuhan penggajian"
   },
   "pr": {
     "retention": "Retensi",
@@ -3530,5 +3531,15 @@
       "available": "{fte} FTE kosong",
       "assignmentOver": "Satu jabatan melebihi FTE-nya sendiri sebesar {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Hitungan anonim untuk pemeriksa kepatuhan penggajian: hanya proses penggajian final, tanpa orang dan tanpa nilai gaji.",
+    "note": "Indikatif. Setiap angka menghitung slip gaji dalam proses final. Hitungan di bawah {floor}, atau yang memungkinkan hitungan itu diketahui, ditahan. Hasil baik bukan pernyataan bahwa pemberi kerja patuh.",
+    "withheld": "Ditahan",
+    "payslips": "Slip gaji",
+    "organization": "Organisasi",
+    "reasons": "Alasan",
+    "total": "Total",
+    "back": "Semua proses final"
   }
 }

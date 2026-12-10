@@ -58,7 +58,8 @@
     "qualifications": "资格",
     "injuryRecords": "伤害记录",
     "help": "帮助",
-    "allocations": "分配"
+    "allocations": "分配",
+    "payrollCompliance": "薪资合规"
   },
   "pr": {
     "retention": "保留",
@@ -3530,5 +3531,15 @@
       "available": "空闲 {fte} 全职当量",
       "assignmentOver": "一个职位超出其自身全职当量 {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "供薪资合规检查员使用的匿名计数：仅限已定稿的薪资批次，不含任何个人和金额。",
+    "note": "仅供参考。每个数字统计一个已定稿批次中的工资单。小于 {floor} 的计数，或可据以推算出它的计数，均不显示。正常并不表示雇主合规。",
+    "withheld": "不显示",
+    "payslips": "工资单",
+    "organization": "组织",
+    "reasons": "原因",
+    "total": "合计",
+    "back": "所有已定稿批次"
   }
 }

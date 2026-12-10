@@ -58,7 +58,8 @@
     "qualifications": "Kvalifikationer",
     "injuryRecords": "Registreringer af skader",
     "help": "Hjælp",
-    "allocations": "Allokeringer"
+    "allocations": "Allokeringer",
+    "payrollCompliance": "Lønoverholdelse"
   },
   "pr": {
     "retention": "Opbevaring",
@@ -3539,5 +3540,15 @@
       "available": "{fte} FTE ledig",
       "assignmentOver": "Ét job er over sit eget FTE med {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Anonyme optællinger til en lønkontrollant: kun afsluttede lønkørsler, uden personer og uden løn.",
+    "note": "Vejledende. Hvert tal tæller lønsedler i en afsluttet kørsel. Et antal under {floor}, eller et der ville lade det blive udregnet, tilbageholdes. Et ok er ikke en erklæring om, at en arbejdsgiver overholder reglerne.",
+    "withheld": "Tilbageholdt",
+    "payslips": "Lønsedler",
+    "organization": "Organisation",
+    "reasons": "Årsager",
+    "total": "I alt",
+    "back": "Alle afsluttede kørsler"
   }
 }

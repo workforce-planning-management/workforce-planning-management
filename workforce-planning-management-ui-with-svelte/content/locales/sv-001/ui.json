@@ -58,7 +58,8 @@
     "qualifications": "Kvalifikationer",
     "injuryRecords": "Skaderegister",
     "help": "Hjälp",
-    "allocations": "Allokeringar"
+    "allocations": "Allokeringar",
+    "payrollCompliance": "Löneefterlevnad"
   },
   "pr": {
     "retention": "Gallring",
@@ -3539,5 +3540,15 @@
       "available": "{fte} heltidsekv. lediga",
       "assignmentOver": "En befattning överskrider sin egen heltidsandel med {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Anonyma antal för en lönetillsynsinspektör: endast avslutade lönekörningar, utan personer och utan belopp.",
+    "note": "Vägledande. Varje siffra räknar lönebesked i en avslutad körning. Ett antal under {floor}, eller ett som skulle låta det räknas ut, hålls inne. Ett ok är inget påstående om att en arbetsgivare följer reglerna.",
+    "withheld": "Innehållet",
+    "payslips": "Lönebesked",
+    "organization": "Organisation",
+    "reasons": "Skäl",
+    "total": "Totalt",
+    "back": "Alla avslutade körningar"
   }
 }

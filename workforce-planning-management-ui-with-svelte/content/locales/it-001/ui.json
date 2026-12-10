@@ -58,7 +58,8 @@
     "qualifications": "Qualifiche",
     "injuryRecords": "Registro degli infortuni",
     "help": "Aiuto",
-    "allocations": "Assegnazioni"
+    "allocations": "Assegnazioni",
+    "payrollCompliance": "Conformità delle paghe"
   },
   "pr": {
     "retention": "Conservazione",
@@ -3548,5 +3549,15 @@
       "available": "{fte} FTE liberi",
       "assignmentOver": "Un incarico supera il proprio FTE di {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Conteggi anonimi per un ispettore della conformità delle paghe: solo elaborazioni chiuse, senza persone e senza importi.",
+    "note": "Indicativo. Ogni cifra conta le buste paga di un'elaborazione chiusa. Un conteggio inferiore a {floor}, o che permetterebbe di ricavarlo, è nascosto. Un esito regolare non attesta che il datore di lavoro sia in regola.",
+    "withheld": "Nascosto",
+    "payslips": "Buste paga",
+    "organization": "Organizzazione",
+    "reasons": "Motivi",
+    "total": "Totale",
+    "back": "Tutte le elaborazioni chiuse"
   }
 }

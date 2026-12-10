@@ -58,7 +58,8 @@
     "qualifications": "자격",
     "injuryRecords": "재해 기록",
     "help": "도움말",
-    "allocations": "배정"
+    "allocations": "배정",
+    "payrollCompliance": "급여 준수"
   },
   "pr": {
     "retention": "보존",
@@ -3530,5 +3531,15 @@
       "available": "{fte} FTE 여유",
       "assignmentOver": "한 직무가 자체 FTE를 {fte} 초과했습니다"
     }
+  },
+  "payrollCompliance": {
+    "intro": "급여 준수 감독관을 위한 익명 건수: 확정된 급여 처리만 포함하며 개인과 금액은 없습니다.",
+    "note": "참고용입니다. 각 수치는 확정된 급여 처리의 급여명세서 수입니다. {floor}보다 작은 건수나 이를 계산해 낼 수 있는 건수는 숨깁니다. 정상은 고용주가 법을 지킨다는 뜻이 아닙니다.",
+    "withheld": "숨김",
+    "payslips": "급여명세서",
+    "organization": "조직",
+    "reasons": "사유",
+    "total": "합계",
+    "back": "확정된 모든 급여 처리"
   }
 }

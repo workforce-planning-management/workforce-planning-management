@@ -58,7 +58,8 @@
     "qualifications": "Trình độ",
     "injuryRecords": "Hồ sơ tai nạn",
     "help": "Trợ giúp",
-    "allocations": "Phân bổ"
+    "allocations": "Phân bổ",
+    "payrollCompliance": "Tuân thủ tiền lương"
   },
   "pr": {
     "retention": "Lưu giữ",
@@ -3539,5 +3540,15 @@
       "available": "Còn trống {fte} FTE",
       "assignmentOver": "Một công việc vượt FTE của chính nó {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Số đếm ẩn danh cho thanh tra tuân thủ tiền lương: chỉ các kỳ lương đã chốt, không có người và không có số tiền.",
+    "note": "Mang tính tham khảo. Mỗi con số đếm phiếu lương trong một kỳ đã chốt. Số đếm nhỏ hơn {floor}, hoặc số cho phép suy ra nó, sẽ bị ẩn. Đạt không phải là xác nhận rằng chủ lao động tuân thủ.",
+    "withheld": "Bị ẩn",
+    "payslips": "Phiếu lương",
+    "organization": "Tổ chức",
+    "reasons": "Lý do",
+    "total": "Tổng",
+    "back": "Tất cả các kỳ đã chốt"
   }
 }

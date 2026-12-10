@@ -58,7 +58,8 @@
     "qualifications": "Qualificações",
     "injuryRecords": "Registos de lesões",
     "help": "Ajuda",
-    "allocations": "Alocações"
+    "allocations": "Alocações",
+    "payrollCompliance": "Conformidade da folha de pagamento"
   },
   "pr": {
     "retention": "Retenção",
@@ -3548,5 +3549,15 @@
       "available": "{fte} ETI livres",
       "assignmentOver": "Um posto excede o seu próprio ETI em {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Contagens anónimas para um inspetor de conformidade salarial: só processamentos fechados, sem pessoas e sem valores.",
+    "note": "Indicativo. Cada número conta recibos de vencimento de um processamento fechado. Uma contagem menor que {floor}, ou que permita deduzi-la, é ocultada. Um correto não afirma que o empregador cumpre a lei.",
+    "withheld": "Ocultado",
+    "payslips": "Recibos de vencimento",
+    "organization": "Organização",
+    "reasons": "Motivos",
+    "total": "Total",
+    "back": "Todos os processamentos fechados"
   }
 }

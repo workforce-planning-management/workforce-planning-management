@@ -129,6 +129,8 @@ describe("api path map", () => {
     await wpm.runPayslips("r1");
     await wpm.minimumWageCheck("r1");
     await wpm.overtimeCheck("r1");
+    await wpm.listComplianceRunsPage(500, "C1");
+    await wpm.complianceSummary("r1");
     await wpm.listCoverageEvidence("organization:abc");
     await wpm.workerMandatoryLearning("w1");
     await wpm.workerQualifications("w1");
@@ -538,6 +540,8 @@ describe("api path map", () => {
       "/api/proxy/payroll-runs/r1/payslips",
       "/api/proxy/payroll-runs/r1/minimum-wage-check",
       "/api/proxy/payroll-runs/r1/overtime-check",
+      "/api/proxy/payroll-compliance/runs?limit=500&cursor=C1",
+      "/api/proxy/payroll-compliance/runs/r1",
       "/api/proxy/coverage-evidence?organization=organization%3Aabc",
       "/api/proxy/workers/w1/mandatory-learning",
       "/api/proxy/workers/w1/qualifications",

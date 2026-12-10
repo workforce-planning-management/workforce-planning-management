@@ -62,6 +62,7 @@ import type {
   LearningRollupRow,
   MinimumWageCheck,
   OvertimeCheck,
+  PayrollComplianceSummary,
   InjuryRecord,
   CoverageRecord,
   MyLearningRow,
@@ -621,6 +622,26 @@ export function overtimeCheck(
   init?: FetchLike,
 ): Promise<OvertimeCheck> {
   return api(`/payroll-runs/${pid}/overtime-check`, init);
+}
+
+/** One page of finalised payroll runs for a payroll compliance inspector (WPM-R316): no approver, no notes. */
+export function listComplianceRunsPage(
+  limit: number,
+  cursor: string | null,
+  init?: FetchLike,
+): Promise<Page<PayrollRun>> {
+  return apiPage(
+    `/payroll-compliance/runs${pageQuery({}, limit, cursor)}`,
+    init,
+  );
+}
+
+/** One finalised run's anonymous compliance summary (WPM-R316): counts only, small groups withheld; audited. */
+export function complianceSummary(
+  pid: string,
+  init?: FetchLike,
+): Promise<PayrollComplianceSummary> {
+  return api(`/payroll-compliance/runs/${pid}`, init);
 }
 
 /** One person's status against each statutory and mandatory requirement in force. The person and HR. */

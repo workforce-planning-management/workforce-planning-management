@@ -50,6 +50,8 @@ export const ROUTES: Record<string, string> = {
   "/pay-scales": "/pay-scales",
   "/payroll": "/payroll",
   "/payroll/[pid]": `/payroll/${PID}`,
+  "/payroll-compliance": "/payroll-compliance",
+  "/payroll-compliance/[pid]": `/payroll-compliance/${PID}`,
   "/mandatory-learning": "/mandatory-learning",
   "/coverage-evidence": "/coverage-evidence",
   "/injury-records": "/injury-records",
