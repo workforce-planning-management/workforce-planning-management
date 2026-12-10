@@ -36,7 +36,7 @@ openssl s_client -connect wpm.example:443 -tls1_3 -groups X25519MLKEM768 </dev/n
 ```
 
 1. **The proxy in front of the interface and the API:** TLS 1.3 with `X25519MLKEM768` preferred.
-2. **PostgreSQL 18:** its default `ssl_groups` is `X25519:prime256v1`, so set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (OpenSSL
+2. **PostgreSQL 19:** its default `ssl_groups` is `X25519:prime256v1`, so set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (OpenSSL
    3.5 or later). This helps the service's own connection (WPM-T697), `psql`, `pg_dump` and `pg_restore`. The connection must also ask for
    TLS: put `sslmode=require` (or stronger) in the database URL.
 3. **Redis, the identity provider, webhook receivers and SCIM:** each decides what is negotiated.

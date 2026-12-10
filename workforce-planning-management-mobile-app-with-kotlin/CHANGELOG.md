@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — UTC leave cancellation date and Unicode scalar reason cap (WPM-T736, WPM-T737, 2026-12-07)
+
+- Added `Leave.serviceDate` in `core` and wired `MainActivity` to evaluate cancellation eligibility against UTC today (refreshing on resume), matching the service.
+- Changed `Leave.problems` reason length check from UTF-16 `.length` to `codePointCount` (500 Unicode scalar values).
+
 ### Added — the first slice of the Android app (WPM-T639, 2026-11-23)
 
 - `core`, a pure Kotlin module: the time-off and leave models, problem

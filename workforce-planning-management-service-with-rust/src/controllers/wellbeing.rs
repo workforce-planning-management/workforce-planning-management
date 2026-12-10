@@ -364,14 +364,20 @@ async fn worker_prompts(
     // The plans this worker is live-enrolled in: a plan-linked rule
     // goes quiet for them — derived here, never stored (WPM-D18).
     let enrolled_plans: Vec<Uuid> = sqlx::query!(
-        "SELECT plan_pid, ends_on FROM benefit_enrollments
+        "SELECT plan_pid, starts_on, ends_on FROM benefit_enrollments
           WHERE worker_pid = $1 AND deleted_at IS NULL ORDER BY id",
         worker.pid
     )
     .fetch_all(db::pool(&ctx))
     .await?
     .into_iter()
-    .filter(|enrollment| enrollment.ends_on.is_none_or(|end| end >= today))
+    .filter(|enrollment| {
+        rules::enrollment_live_on(
+            enrollment.starts_on.get(),
+            enrollment.ends_on.map(SqlDate::get),
+            today,
+        )
+    })
     .map(|enrollment| enrollment.plan_pid)
     .collect();
     let mut prompts = Vec::new();
@@ -571,12 +577,18 @@ async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<
     let today = crate::dates::today();
     // Live (plan, worker) enrolment pairs, for the conversion terms.
     let live_enrollments: std::collections::HashSet<(Uuid, Uuid)> = sqlx::query!(
-        "SELECT plan_pid, worker_pid, ends_on FROM benefit_enrollments WHERE deleted_at IS NULL"
+        "SELECT plan_pid, worker_pid, starts_on, ends_on FROM benefit_enrollments WHERE deleted_at IS NULL"
     )
     .fetch_all(db::pool(&ctx))
     .await?
     .into_iter()
-    .filter(|enrollment| enrollment.ends_on.is_none_or(|end| end >= today))
+    .filter(|enrollment| {
+        rules::enrollment_live_on(
+            enrollment.starts_on.get(),
+            enrollment.ends_on.map(SqlDate::get),
+            today,
+        )
+    })
     .map(|enrollment| (enrollment.plan_pid, enrollment.worker_pid))
     .collect();
     let view: Vec<serde_json::Value> = entitlements

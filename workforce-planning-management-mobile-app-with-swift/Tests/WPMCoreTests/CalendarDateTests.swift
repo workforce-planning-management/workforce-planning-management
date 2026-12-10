@@ -59,6 +59,22 @@ import Testing
         #expect(CalendarDate(instant, in: buddhist).iso == "2026-11-23")
     }
 
+    @Test func utcUsesServiceDateAcrossTimeZones() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let lateUtc = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 23, minute: 30)))
+        let earlyUtc = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 0, minute: 30)))
+
+        #expect(CalendarDate.utc(lateUtc).iso == "2026-12-07")
+        #expect(CalendarDate.utc(earlyUtc).iso == "2026-12-08")
+
+        // Even when Tokyo is already 2026-12-08 at 23:30 UTC, approved leave starting 2026-12-08 stays cancellable.
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        #expect(CalendarDate(lateUtc, in: tokyo).iso == "2026-12-08")
+        #expect(LeaveRules.canCancel(status: "approved", startOn: CalendarDate(iso: "2026-12-08")!, today: CalendarDate.utc(lateUtc)))
+    }
+
     @Test func codableIsTheIsoString() throws {
         let date = try #require(CalendarDate(iso: "2026-07-04"))
         let data = try JSONEncoder().encode([date])

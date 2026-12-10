@@ -6,7 +6,7 @@
 
 | 関心事 | 提供されるもの | 参照 |
 | --- | --- | --- |
-| 技術構成 | API は Rust + Axum + Axa + PostgreSQL 18、クライアントは SvelteKit 2、Svelte 5、TypeScript | [architecture.md](../../../../spec/architecture.md) |
+| 技術構成 | API は Rust + Axum + Axa + PostgreSQL 19、クライアントは SvelteKit 2、Svelte 5、TypeScript | [architecture.md](../../../../spec/architecture.md) |
 | 設計ルール | 純粋なコア: ルールはデータベースにも時計にも依存せず、網羅的にテストし、そのあとコントローラーに接続する | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | 仕様が先 | 変更は、要件、判断、タスク、コード、テストが一体になったもの。各タスクの記録には、検証**していない**ことが書かれている | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | テスト | ルールの単体テスト、データベースを使うリクエストテスト、サインインを有効にして実行する強制用バイナリ、フロントエンドの単体テストとブラウザーテスト。ミューテーション検査: わざとコードを壊し、テストが失敗することを確認する | [testing.md](../../../../spec/testing.md) |

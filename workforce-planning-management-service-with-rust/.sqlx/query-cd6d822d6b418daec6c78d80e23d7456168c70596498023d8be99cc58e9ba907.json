@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, person_ref,\n                  upstream_worker_ref, organization_ref, worker_number, display_name, status, employment_type,\n                  fte_percent, department, job_title, location, work_jurisdiction, manager_pid, salary_minor,\n                  salary_currency, hired_on, terminated_on, engagement_ends_on, deleted_at AS \"deleted_at: _\"\n             FROM workers\n            WHERE deleted_at IS NULL AND organization_ref = $1 AND status IN ('active', 'on_leave')\n              AND salary_minor IS NOT NULL AND NOT (employment_type = ANY($2))\n            ORDER BY id",
+  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, person_ref,\n                  upstream_worker_ref, organization_ref, worker_number, display_name, status, employment_type,\n                  fte_percent, department, job_title, location, work_jurisdiction, manager_pid, salary_minor,\n                  salary_currency, hired_on, terminated_on, engagement_ends_on, deleted_at AS \"deleted_at: _\"\n             FROM workers\n            WHERE deleted_at IS NULL AND organization_ref = $1 AND status <> 'onboarding'\n              AND salary_minor IS NOT NULL AND NOT (employment_type = ANY($2))\n            ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -289,5 +289,5 @@
       true
     ]
   },
-  "hash": "ffff2ff702ffe98f6693f6ad76426db137f667e7d05540c7fe459e90436febc6"
+  "hash": "cd6d822d6b418daec6c78d80e23d7456168c70596498023d8be99cc58e9ba907"
 }

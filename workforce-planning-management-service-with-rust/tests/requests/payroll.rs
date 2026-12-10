@@ -1369,3 +1369,207 @@ async fn a_workweek_split_across_two_runs_pays_its_premium_once() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A July run calculated after August's staffing change pays who was employed in July: the leaver who worked through July, not
+// the August hire who is active today (WPM-T740, the 2026-12-03 audit's first finding).
+async fn payroll_run_pays_who_was_employed_in_the_period_not_who_is_today() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let leaver = seed_worker!(&request, &org, "ROSTER-740-L", Some(3_600_000)).await;
+        activate!(&request, &leaver).await;
+        let hire = seed_worker!(&request, &org, "ROSTER-740-H", Some(3_600_000)).await;
+        activate!(&request, &hire).await;
+        for to in ["offboarding", "terminated"] {
+            request.post(&format!("/api/workers/{leaver}/status")).json(&json!({ "to": to })).await.assert_status_ok();
+        }
+        // Dates as they would stand in August: the leaver's last day was 31 July, the hire started on 1 August.
+        let pool = workforce_planning_management::db::pool(&ctx);
+        sqlx::query("UPDATE workers SET terminated_on = '2026-08-01' WHERE pid = $1::uuid")
+            .bind(&leaver)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE workers SET hired_on = '2026-08-01' WHERE pid = $1::uuid")
+            .bind(&hire)
+            .execute(pool)
+            .await
+            .unwrap();
+
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid = run["pid"].as_str().unwrap().to_string();
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let paid: Vec<&str> = slips.as_array().unwrap().iter().filter_map(|s| s["worker_pid"].as_str()).collect();
+        assert_eq!(paid, vec![leaver.as_str()], "{slips}");
+
+        // August's run pays the hire and not the leaver.
+        let august: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-08-01", "period_end": "2026-08-31" }))
+            .await
+            .json();
+        let august_pid = august["pid"].as_str().unwrap().to_string();
+        request.post(&format!("/api/payroll-runs/{august_pid}/calculate")).await.assert_status_ok();
+        let slips: Value = request.get(&format!("/api/payroll-runs/{august_pid}/payslips")).await.json();
+        let paid: Vec<&str> = slips.as_array().unwrap().iter().filter_map(|s| s["worker_pid"].as_str()).collect();
+        assert_eq!(paid, vec![hire.as_str()], "{slips}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// Ended and future benefit enrolments are excluded from payroll deductions across recalculation;
+// only enrolments whose effective dates overlap the run period are deducted (WPM-D256, WPM-T734).
+async fn payroll_skips_benefit_enrollments_outside_the_run_period() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let pid = seed_worker!(&request, &org, "BEN-734", Some(3_600_000)).await;
+        activate!(&request, &pid).await;
+
+        let make_plan = |name: &str, cost: i64| {
+            let request = &request;
+            let name = name.to_string();
+            async move {
+                let p: Value = request
+                    .post("/api/benefit-plans")
+                    .json(&json!({
+                        "name": name, "kind": "pension", "provider": "Demo",
+                        "worker_cost_minor": cost, "employer_cost_minor": 0, "currency": "GBP",
+                    }))
+                    .await
+                    .json();
+                p["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let ended_plan = make_plan("Ended June Pension", 1_000).await;
+        let future_plan = make_plan("Future January Pension", 2_000).await;
+        let active_plan = make_plan("Active July Pension", 1_500).await;
+
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid = run["pid"].as_str().unwrap().to_string();
+
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let baseline: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let baseline_net = baseline[0]["net_minor"].as_i64().unwrap();
+        assert_eq!(baseline_net, 260_950);
+
+        // Enrol in a plan that ended in June and a plan that starts next January.
+        request
+            .post(&format!("/api/workers/{pid}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": ended_plan, "starts_on": "2026-01-01", "ends_on": "2026-06-30" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{pid}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": future_plan, "starts_on": "2027-01-01" }))
+            .await
+            .assert_status_ok();
+
+        request.post(&format!("/api/payroll-runs/{run_pid}/reopen")).await.assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let after_non_overlapping: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        assert_eq!(after_non_overlapping[0]["net_minor"].as_i64().unwrap(), baseline_net);
+        let labels: Vec<&str> = after_non_overlapping[0]["deductions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|d| d["label"].as_str())
+            .collect();
+        assert_eq!(labels, vec!["tax"]);
+
+        // Now add an overlapping plan starting mid-July: only this one is deducted.
+        request
+            .post(&format!("/api/workers/{pid}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": active_plan, "starts_on": "2026-07-15" }))
+            .await
+            .assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run_pid}/reopen")).await.assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let with_active: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let labels: Vec<&str> = with_active[0]["deductions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|d| d["label"].as_str())
+            .collect();
+        assert_eq!(labels, vec!["tax", "Active July Pension"]);
+        assert_eq!(with_active[0]["net_minor"].as_i64().unwrap(), baseline_net - 1_500);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// At most one live payslip exists per (run_pid, worker_pid) in the database, while soft-deleted
+// payslips do not block inserting a fresh live row (WPM-R13, WPM-T720).
+async fn payslips_live_unique_index_permits_one_live_row_per_run_and_worker() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker_pid = seed_worker!(&request, &org, "U-720", Some(3_600_000)).await;
+        activate!(&request, &worker_pid).await;
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid: uuid::Uuid = run["pid"].as_str().unwrap().parse().unwrap();
+        let worker_uuid: uuid::Uuid = worker_pid.parse().unwrap();
+        let pool = workforce_planning_management::db::pool(&ctx);
+
+        // Insert first live payslip via the schema owner connection so trigger/role rules are unchanged.
+        sqlx::query(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor, deleted_at)
+             VALUES ($1, $2, $3, 'GBP', 300000, '[]'::jsonb, 300000, NULL)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(run_pid)
+        .bind(worker_uuid)
+        .execute(pool)
+        .await
+        .expect("first live payslip");
+
+        // Second live payslip for the same (run_pid, worker_pid) violates payslips_live_run_worker_idx (23505).
+        let duplicate = sqlx::query(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor, deleted_at)
+             VALUES ($1, $2, $3, 'GBP', 300000, '[]'::jsonb, 300000, NULL)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(run_pid)
+        .bind(worker_uuid)
+        .execute(pool)
+        .await
+        .expect_err("duplicate live payslip must fail");
+        let code = duplicate
+            .as_database_error()
+            .and_then(|e| e.code())
+            .map(std::borrow::Cow::into_owned);
+        assert_eq!(code.as_deref(), Some("23505"), "{duplicate:?}");
+
+        // Soft-deleted row for the same (run_pid, worker_pid) is permitted alongside the one live row.
+        sqlx::query(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor, deleted_at)
+             VALUES ($1, $2, $3, 'GBP', 300000, '[]'::jsonb, 300000, now())",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(run_pid)
+        .bind(worker_uuid)
+        .execute(pool)
+        .await
+        .expect("soft-deleted historical payslip is permitted");
+    })
+    .await;
+}

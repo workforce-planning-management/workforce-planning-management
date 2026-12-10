@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: zizmor@1.31.1
       - run: zizmor --offline .github workforce-planning-management.github.io/.github
@@ -119,7 +119,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: workforce-planning-management-service-with-rust
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.149
       - run: cargo fmt --all --check
@@ -162,7 +162,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -193,7 +193,7 @@ jobs:
           workspaces: |
             workforce-planning-management-service-with-rust
             workforce-planning-management-matcher-with-rust
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-llvm-cov
       - name: the domain crate, held at 95%
@@ -212,7 +212,7 @@ jobs:
         run: cargo llvm-cov --locked --summary-only --fail-under-lines 95
 
   # WPM-T690: every PL/pgSQL routine the migrations define, checked with `plpgsql_check`. The extension is in a database image built here
-  # from `postgres-check/Dockerfile` (the pinned `postgres:18` plus one pinned package), so the build fails when the pin goes stale and the
+  # from `postgres-check/Dockerfile` (the pinned `postgres:19` plus one pinned package), so the build fails when the pin goes stale and the
   # test fails when the extension is missing. The main suite stays on the stock image.
   plpgsql-check:
     name: plpgsql_check · every database routine
@@ -260,7 +260,7 @@ jobs:
           workspaces: |
             workforce-planning-management-service-with-rust
             workforce-planning-management-matcher-with-rust
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-mutants@27.1.0
       - name: test the mutants in the changed lines
@@ -323,7 +323,7 @@ jobs:
         working-directory: workforce-planning-management-service-with-rust
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -353,7 +353,7 @@ jobs:
         with:
           workspaces: workforce-planning-management-service-with-rust
           key: db
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.149
       # The request suite turns sign-in and rate limits off explicitly; each
@@ -390,7 +390,7 @@ jobs:
         working-directory: workforce-planning-management-service-with-rust
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -434,7 +434,7 @@ jobs:
     # smoke test of the restored data, not the request suite.
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -458,14 +458,14 @@ jobs:
         with:
           persist-credentials: false
       # pg_dump must be at least the server's version (18).
-      - name: install the PostgreSQL 18 client
+      - name: install the PostgreSQL 19 client
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y postgresql-client-18
+          sudo apt-get install -y postgresql-client-19
           # the runner image ships an older pg_dump first on PATH
-          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+          echo /usr/lib/postgresql/19/bin >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: workforce-planning-management-service-with-rust
@@ -487,7 +487,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # scripts/load-test.sh with LOAD_MIX at 1,000 workers (WPM-T496): four reads and two writers at once for ten
-    # seconds, in its own Postgres 18 under Podman. It fails on any failed request, never on a latency: timings on
+    # seconds, in its own Postgres 19 under Podman. It fails on any failed request, never on a latency: timings on
     # shared runners are noise, and BENCHMARKS.md holds the measured ones. A debug build, as the drill uses.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -496,7 +496,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: workforce-planning-management-service-with-rust
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: oha@1.16.0
       - name: build the service
@@ -524,7 +524,7 @@ jobs:
         working-directory: workforce-planning-management-service-with-rust
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -564,7 +564,7 @@ jobs:
     # as the second, which must be refused every schema change and every change to the audit trail (WPM-T199).
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -700,7 +700,7 @@ jobs:
     # after that, so it is blocking and a required check.
     services:
       postgres:
-        image: postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

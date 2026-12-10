@@ -6,7 +6,7 @@
 
 | 關注點 | 現有內容 | 閱讀 |
 | --- | --- | --- |
-| 技術棧 | API 使用 Rust、Axum（axa、）和 PostgreSQL 18；客戶端使用 SvelteKit 2、Svelte 5 和 TypeScript | [architecture.md](../../../../spec/architecture.md) |
+| 技術棧 | API 使用 Rust、Axum（axa、）和 PostgreSQL 19；客戶端使用 SvelteKit 2、Svelte 5 和 TypeScript | [architecture.md](../../../../spec/architecture.md) |
 | 設計規則 | 純核心：規則不依賴資料庫和時鐘，經過詳盡測試，然後才接入控制器 | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | 規範優先 | 一次變更包括需求、決定、任務、程式碼和測試，一併提交；每條任務記錄都寫明**未**驗證的內容 | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | 測試 | 針對規則的單元測試、依託資料庫的請求測試、開啟登入後執行的強制執行測試、前端單元測試和瀏覽器測試。變異檢查：故意破壞程式碼，確認有測試失敗 | [testing.md](../../../../spec/testing.md) |

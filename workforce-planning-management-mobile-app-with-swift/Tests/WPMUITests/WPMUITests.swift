@@ -152,6 +152,38 @@ private func catalog() throws -> [String: Any] {
         #expect(s.phase == .signedOut)
     }
 
+    @Test func cancellationFollowsUtcDateAcrossMidnight() throws {
+        final class Clock: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value: Date
+            init(_ initial: Date) { self.value = initial }
+            func get() -> Date { lock.withLock { value } }
+            func set(_ next: Date) { lock.withLock { value = next } }
+        }
+        let (s, _, _) = session()
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let beforeMidnight = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 23, minute: 30)))
+        let afterMidnight = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 0, minute: 30)))
+        let clock = Clock(beforeMidnight)
+        let model = TimeOffModel(session: s, now: { clock.get() })
+        let approved = LeaveRequest(
+            pid: "p-utc",
+            kind: "annual",
+            startOn: CalendarDate(iso: "2026-12-08")!,
+            endOn: CalendarDate(iso: "2026-12-09")!,
+            days: 2,
+            status: "approved",
+            reason: nil
+        )
+        #expect(model.canCancel(approved))
+        clock.set(afterMidnight)
+        let epochBefore = model.eligibilityEpoch
+        model.refreshEligibility()
+        #expect(model.eligibilityEpoch != epochBefore)
+        #expect(!model.canCancel(approved))
+    }
+
     @Test func aDraftWithAProblemIsNotSent() async {
         let calls = Counter()
         let (s, _, _) = session(transport: StubTransport { _ in calls.increment(); return APIResponse(status: 200, body: Data()) })

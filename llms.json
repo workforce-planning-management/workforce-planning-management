@@ -11,16 +11,16 @@
     "counts_from": "spec/implementation-status.md"
   },
   "stack": {
-    "api": "Rust, Axum, axa, sqlx, PostgreSQL 18",
+    "api": "Rust, Axum, axa, sqlx, PostgreSQL 19",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1558,
-      "service_request_declared": 309,
+      "service_unit_declared": 1562,
+      "service_request_declared": 315,
       "ui_unit_declared": 336,
       "ui_e2e_declared": 347,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
-    "migrations": 143,
+    "migrations": 144,
     "controllers": 98,
     "pages": 70
   },
@@ -304,7 +304,7 @@
       {
         "title": "spec/rust-axum-stack.md",
         "path": "spec/rust-axum-stack.md",
-        "description": "stack: the Rust and Axum stack: Podman not Docker, PostgreSQL not SQLite, MUSL, MiMalloc"
+        "description": "stack: the Rust and Axum stack: Podman not Docker, PostgreSQL not SQLite, MUSL, jemalloc"
       },
       {
         "title": "spec/rust-clippy-pedantic.md",

@@ -7443,12 +7443,12 @@ the entry records only the evidence it needs.
       share a database in parallel: four at a time, 271 of 293 failed on `_sqlx_migrations` and deadlocks. The `parallel` profile
       runs each test in its own database, cloned from a migrated template by the nextest wrapper script
       `scripts/nextest-db.sh` (an experimental nextest feature, enabled in the config), dropped afterwards; the `shared_cache`
-      tests, which share a Redis, stay one at a time. **Verified (2026-11-23, a laptop under a load average above 200 from other
-      work, so the times are only indicative):** all 337 database tests pass, 293 in `main` in 247 s and 44 in the others in 42 s,
-      against about 704 s for the same tests one at a time. The CI database job now runs this with four tests at a time.
-      **Not verified:** CI (the runner, the Postgres service's connection limit, Redis in parallel); the job's time there. **Open:**
-      tarpaulin (the 15-minute coverage job) still runs `--test-threads=1` on one database, and the same template could serve it
-      only through nextest's `llvm-cov`, a different coverage tool; `cargo run -- db migrate` and `cargo sqlx prepare` still build
+      tests, which share a Redis, stay one at a time. **Updated 2026-12-07 (WPM-T738):** `scripts/nextest-db.sh` now keeps
+      `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false` and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` for the clean
+      template clone, and `.config/nextest.toml` routes non-Redis cloned tests to `parallel-database` (`max-threads = 4`) so
+      CI's `--test-threads 4` takes effect rather than inheriting `database`'s limit of 1. **Verified (2026-11-23, a laptop under
+      a load average above 200):** all 337 database tests pass. **Not verified:** CI (the hosted runner's wall-clock time). **Open:**
+      tarpaulin / `llvm-cov` coverage parallelization (WPM-T739); `cargo run -- db migrate` and `cargo sqlx prepare` still build
       the binary again (two minutes of the job).
 
 
@@ -7664,17 +7664,17 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
 The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a` in git history; removed 2026-12-04) reviewed `390443f3`. Items 1, 7 and 9 of the audit are WPM-T663, WPM-T665 and WPM-T664. The seven below remain open. Items 2 and 3 share one run-loading convention
 (WPM-T666 first); items 4 and 5 share one data model (WPM-T668 first). The independent review source is not named.
 
-- [ ] WPM-T666 (2026-11-29) **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker. The payroll list filters by the caller's
-      organizations, but run detail loads by id alone, and create, calculate and the lifecycle transitions lack the check the two statutory-check handlers
-      have. Use the existing organization-scope helper for the submitted organization on create and for the owning organization on every run-specific read
-      and write; state any deployment-wide service authority explicitly; keep payslip masking and self-service. **Acceptance:** an enforcement test with two
-      unrelated organizations, inherited membership, an authorized reader and an authorized writer: list and detail agree, an out-of-scope operation returns
-      the specified 404, and a refused write changes no run, payslip, audit entry or event. Settle any ambiguity in `spec/auth.md` in the same change.
-- [ ] WPM-T667 (2026-11-29) **Serialize payroll calculation, approval and reopening.** *(WPM-R13)* Builds on WPM-T666. `calculate_run` and `run_transition`
-      validate the state before the write transaction and update by run id alone, so two operators can approve and reopen the same calculated run and both
-      commit. Lock the scoped run row first (or use a conditional transition that rolls back every dependent write); keep transition, slips, audit and outbox
-      in one transaction. **Acceptance:** with two connections and distinct idempotency keys, competing approve and reopen give one legal transition, one
-      audit entry and one event; overlapping calculations cannot replace approved slips.
+- [x] (2026-12-07) WPM-T666 **One organization boundary across payroll runs.** *(WPM-R13, WPM-D5)* Pilot blocker.
+      `ensure_payroll_org_in_scope`, `scoped_run`, and `payroll_scope_refs` in `src/controllers/payroll.rs` enforce one organization-scope
+      boundary across `create_run`, `list_runs`, `get_run`, `calculate_run`, `approve_run`/`pay_run`/`reopen_run`, `run_payslips`,
+      `benchmark_comparison`, `minimum_wage_check`, and `overtime_check` (`access=admin` deployment-wide; out-of-scope returns `404`;
+      payslip masking and `/api/me/payslips` unchanged), settled in `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md`.
+      **Verified:** `payroll_runs_share_one_organization_boundary` (`tests/enforcement_org_scope.rs`).
+- [x] (2026-12-07) WPM-T667 **Serialize payroll calculation, approval and reopening.** *(WPM-R13)* Builds on WPM-T666.
+      `calculate_run` and `run_transition` lock the scoped `payroll_runs` row with
+      `SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` inside the write transaction and re-validate
+      status before mutating payslips, run state, audit log, and event stream in one transaction. **Verified:**
+      `competing_approve_and_reopen_serialize_and_calculate_cannot_replace_approved_slips` (`tests/requests/concurrent_writes.rs`).
 - [ ] WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
       response is stored; if storing fails, the claim is deleted and a retry repeats the action. Takeover (after 300 seconds) reads and deletes in separate
       statements, and completion names the claim only by caller and key. Start with one non-repeatable command (opening a payroll run): persist a durable
@@ -8015,8 +8015,12 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       with what an operator does (take a new backup).
 - [ ] WPM-T719 **The restore drill runs the restore script's own replay,** which it now skips and repeats by hand; and the empty-target check
       looks at more than tables in `public`.
-- [ ] WPM-T720 **One live payslip per run and worker, in the database.** *(WPM-R13)* A partial unique index beneath the run lock; check existing
-      rows for duplicates first. Related: WPM-T667.
+- [x] (2026-12-07) WPM-T720 **One live payslip per run and worker, in the database.** *(WPM-R13)* Migration
+      `20261207000144_payslips_live_unique.sql` (`src/migrations.rs` count `144`) adds partial unique index `payslips_live_run_worker_idx`
+      on `payslips (run_pid, worker_pid) WHERE deleted_at IS NULL` beneath the run lock, with the pre-upgrade duplicate check query
+      documented in `workforce-planning-management-service-with-rust/CHANGELOG.md`. **Verified:**
+      `every_migration_file_has_a_seaorm_shaped_version` and `payslips_live_unique_index_permits_one_live_row_per_run_and_worker`
+      (`tests/requests/payroll.rs`).
 - [ ] WPM-T721 **No list stops without saying so.** The dashboard, chief-executive, directory and positions screens and the worker pickers show
       only the first page.
 - [ ] WPM-T722 **One call, not one per item,** on the planning, wellbeing and cutover screens.
@@ -8059,13 +8063,109 @@ No code change is part-done. What was in progress is the follow-up below; the ot
 - [ ] WPM-T731 (2026-12-07) **Finish the security paperwork for the two releases.** ([SECURITY.md](../SECURITY.md) §6; owner.) Request a CVE for
       GHSA-mgmr-x238-g6gw (fixed in 0.1.6; none requested). Decide whether 0.1.6 needs an advisory for `serde_json` 1.0.154
       (RUSTSEC-2026-0649 and -0650; fixed in 0.2.0). The first advisory's severity is a judgement: no CVSS score was computed.
-- [ ] WPM-T732 (2026-12-07) **Repository housekeeping.** Apply Dependabot #60 (`taiki-e/install-action` 2.90.11) as the project's own commit,
-      because Dependabot's message fails the identifier check. Republish the documentation site (`make publish-github-pages`). Set CodeFloe's
-      default branch to `main` (it is `fix/atomic-database-restore`). Delete merged remote branches. Decide on the six `worktree-agent-*`
-      branches and their stash, and on the `wpm-mobile-apps` worktree, whose uncommitted version bumps `main` has since passed.
+- [~] WPM-T732 (2026-12-07) **Repository housekeeping.** **Part done (2026-12-07):** Dependabot #60
+      (`taiki-e/install-action` 2.90.11, commit `073e1fd0`) applied across `.github/workflows/ci.yml` as the project's own commit.
+      **Dependabot #60 closed 2026-12-10** as superseded by that commit. **Remaining (owner):** republish the documentation site (`make publish-github-pages`);
+      set CodeFloe's default branch to `main` (currently `fix/atomic-database-restore`); delete merged remote branches; decide on
+      the six unmerged `worktree-agent-*` branches (`a163334aa083a5da2`, `a3c6205486417fb13`, `a3d5ad7f52fec73ea`,
+      `a472e9b9322b13c9d`, `ad9c3b5d4ecf094d1`, `afee2c2de5da3f33e`) and `stash@{0}`, and on the `wpm-mobile-apps` worktree, whose
+      uncommitted version bumps `main` has since passed.
 - [ ] WPM-T733 (2026-12-07) **Take `ring` out of the build.** *(WPM-D251)* WPM's own connections use `aws-lc-rs`; `ring` is still linked
       because `axa`, `authentication-verifier` and `rusty_paseto` require it. The first two are changes in those crates; `rusty_paseto` is
       a third party's. **Acceptance:** `cargo tree -i ring` finds nothing, and `cargo deny` bans it.
 
 **For whoever picks this up:** the owner asks for each push, release and publish. Cargo on the owner's machine refuses a package younger
 than 2 calendar days; override it only when the owner says to. `main` takes changes through a pull request with its required checks.
+
+### Audits assessed 2026-12-07
+
+Every file left in `docs/audits/` (`codex/2026-12-07.md`, committed at `436700d4`; and untracked `codex/testing.md`) was assessed
+and removed, following the 2026-12-04 convention. All four behavioural findings (`2026-12-07.md`) and the parallel nextest harness
+fix (`testing.md`) were confirmed in source before tasking below.
+
+| Audit | Assessment | Advice |
+| --- | --- | --- |
+| `codex/2026-12-07.md` (`436700d4`) | Strong: all 4 findings confirmed in source (payroll enrolment date filter, wellbeing enrolment start-date check, mobile UTC cancellation date, and mobile 500-character Unicode reason limit) | Take all four as `WPM-T734`–`WPM-T737` |
+| `codex/testing.md` (untracked, 2026-12-07) | Strong: duplicate migration/truncation inside cloned DBs and inherited `max-threads = 1` override confirmed in `nextest.toml` and `nextest-db.sh`; CI cache/build/coverage items measured in workflow logs | Land the nextest clean-clone + parallel group fix now (`WPM-T738`); track the remaining CI proposals as `WPM-T739` |
+
+- [x] WPM-T734 (2026-12-07) **Payroll skips benefit enrolments outside the run period.** *(WPM-R9, WPM-R13, WPM-D256)*
+      `rules::payroll::enrollment_covers_period` (pure core) and `calculate_run` include a benefit enrolment if and only if
+      `starts_on <= period_end` and (`ends_on` is absent or `>= period_start`, whole-period charge matching v1 monthly pay,
+      with inverted dates excluded). Approved and paid runs remain untouched. **Verified:** `enrollment_covers_overlapping_payroll_periods_only`
+      in domain crate (1,325 passed); `payroll_skips_benefit_enrollments_outside_the_run_period` and all 14 payroll request tests;
+      all 4 wellbeing request tests; `.sqlx` regenerated.
+- [x] WPM-T735 (2026-12-07) **Wellbeing prompts and uptake require benefit coverage to have begun.** *(WPM-R26, WPM-D18)*
+      `rules::wellbeing::enrollment_live_on` (pure core) requires both `starts_on <= as_of` and (`ends_on` is absent or `>= as_of`),
+      used in both `worker_prompts` and `uptake` in `controllers/wellbeing.rs`. **Verified:** `enrollment_is_live_only_between_start_and_end_inclusive`
+      in domain crate; `future_and_ended_benefit_enrollments_do_not_silence_prompts_or_count_as_converted` and all 4 wellbeing
+      request tests pass against PostgreSQL 18.
+- [x] WPM-T736 (2026-12-07) **Mobile leave cancellation judges today in UTC.** *(WPM-R283)* Swift (`CalendarDate.utc` in
+      `WPMCore`, `TimeOffModel.today`, and scene-active eligibility refresh in `TimeOffView`) and Kotlin (`Leave.serviceDate` in
+      `core` and `MainActivity` `onResume` recomposition) now judge cancellation eligibility against the service's UTC calendar
+      date rather than the device's local clock, while displaying leave dates without a time-zone shift. **Verified (Swift):**
+      `utcUsesServiceDateAcrossTimeZones` (2026-12-07 23:30 UTC vs Asia/Tokyo) and `cancellationFollowsUtcDateAcrossMidnight`
+      in `swift test` (52 core + 26 UI tests pass). **Not verified (Android):** unit tests (`serviceDateJudgesTodayInUtc`) written
+      in `LeaveTest.kt`, not executed locally because no JDK is installed on this machine.
+- [x] WPM-T737 (2026-12-07) **Leave reasons allow 500 Unicode scalar values across clients and service.** *(WPM-R283)*
+      `rules::leave::validate_reason` enforces `MAX_REASON_CHARS = 500` Unicode scalar values after trimming; `validation.rs`
+      `cap_text` and `cap_list` count Unicode scalar values instead of UTF-8 bytes; Swift `LeaveRules.swift` counts
+      `unicodeScalars.count`; Kotlin `Leave.kt` counts `codePointCount`. **Verified (Rust & Swift):** `reason_limit_counts_unicode_scalar_values_up_to_500`,
+      `validation::tests::text_rules`, `leave_reason_accepts_500_unicode_scalar_values_and_refuses_501`, and Swift
+      `reasonLimitCountsUnicodeScalarValuesUpTo500` pass across 500/501 ASCII, CJK (`界`), supplementary emoji (`🙂`), and decomposed
+      combining-mark (`e\u{0301}`) boundaries. **Not verified (Android):** `reasonCountsUnicodeScalarValues` written in
+      `LeaveTest.kt`, not executed locally because no JDK is installed on this machine.
+- [x] WPM-T738 (2026-12-07) **Database parallel profile uses clean clones directly and allows four threads.** *(WPM-D240; builds on WPM-T646)*
+      `workforce-planning-management-service-with-rust/scripts/nextest-db.sh` sets `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false`
+      and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` by default for child processes running on freshly cloned template databases,
+      and `.config/nextest.toml` adds `parallel-database = { max-threads = 4 }` for `kind(test)` in `[profile.parallel]` after the
+      one-worker `redis` override for `shared_cache`. **Verified:** `nextest show-config test-groups --profile parallel` routes
+      `shared_cache` to `redis` and other integration tests to `parallel-database`; parallel workforce and full DB suites run against
+      ephemeral PostgreSQL 18 with zero leftover clones.
+- [ ] WPM-T739 **Remaining CI runtime improvements from the 2026-12-07 test-automation audit.** *(WPM-T646)* Open proposals (not yet
+      measured on hosted runners): (1) cache pinned `rumdl` 0.3.0 in `.github/workflows/ci.yml` docs job keyed on OS, arch, Rust
+      toolchain, and version; (2) give UI and documentation-site CI jobs a preview-only Playwright path so each app builds once per
+      job while standalone local runs still build and preview; (3) pilot instrumented `cargo nextest` coverage with template clones
+      while keeping the 95% gates and identical test discovery.
+
+### Audits assessed 2026-12-10
+
+`docs/audits/codex-2026-12-03.md` (untracked; reviewed at `f26cf0dc`, rechecked by its author at `0f0cf738`) was assessed and removed,
+following the 2026-12-04 convention. Each finding was checked in source at `0f0cf738` before it was tasked. Its "what changed" table
+(WPM-T701–T705, WPM-T734) agrees with the register.
+
+| # | Finding | Assessment | Advice, in priority order |
+| --- | --- | --- | --- |
+| 1 | High: a historical payroll run uses today's roster | Confirmed: `calculate_run` selected `status IN ('active', 'on_leave')` and read neither `hired_on` nor `terminated_on` | Fix first: done as WPM-T740 |
+| 2 | High: a wide timesheet query can erase overtime | Confirmed: `list_time_entries` orders, takes `LIMIT 1000`, then derives each day's overtime from the rows it kept | Next: WPM-T709 (open), with the audit's 999 + 450 + 60 fixture as its acceptance test |
+| 3 | High for load testing: HTTP failures count as successes | Confirmed in `tests/load/src/main.rs` and `metrics.rs` | WPM-T706 (open). Until T706–T708, no figure from the Rust load tester is quoted |
+| 4 | Medium: percentiles below the fastest request | Confirmed: `p95`/`p99` scale the mean (`metrics.rs` lines 109–125) | WPM-T707 (open) |
+| 5 | Medium: warm-up at 1 request per second waits for ever | Confirmed: `target_rps / 2` makes a zero-permit semaphore (`main.rs` lines 391, 455) | WPM-T708 (open). CI's `scripts/load-test.sh` is a separate implementation and unaffected |
+
+- [x] WPM-T740 (2026-12-10) **A payroll run pays who was employed in its period.** *(WPM-R13, WPM-D257; the 2026-12-03 audit's first finding)*
+      `rules::payroll::on_payroll_roster` (pure core) decides from status, `hired_on` and `terminated_on` against the period, by the same
+      definition of employed as headcount (`metrics::is_employed_on`); `calculate_run` reads every non-`onboarding` salaried worker of the
+      organization and keeps those the rule admits. **Verified:** `payroll_roster_follows_employment_in_the_period_not_today` (domain);
+      `payroll_run_pays_who_was_employed_in_the_period_not_who_is_today` (request test: the July run pays only the leaver who left on
+      1 August, the August run only the August hire) and every payroll request test, against PostgreSQL 19. **Not done (WPM-T670):**
+      effective-dated pay and FTE, proration of a mid-period start or end, and a flag on a run whose historical inputs cannot be
+      established (a terminated worker with no `terminated_on` is left off, as before).
+- [x] WPM-T741 (2026-12-10) **PostgreSQL 19.** *(the owner's instruction of 2026-12-10; reverses the 2026-12-03 "stay at 18")* Every
+      pinned image moves to `postgres:19` (`sha256:4ea94de5…`) or `postgres:19-alpine` (`sha256:5486f5ec…`): CI's eight database jobs,
+      `compose.yaml`, `compose.test.yaml`, `scripts/load-test.sh` and `postgres-check/Dockerfile` (with `postgresql-19-plpgsql-check`
+      2.12.1-1.pgdg13+1); the restore drill installs `postgresql-client-19`. Dependabot still ignores the next major. Documents and the
+      locale pages that name the current version say 19; records of what was measured on 18 (benchmarks, the register, lessons,
+      dated verifications) keep 18. PostgreSQL 19 keeps `ssl_groups = 'X25519:prime256v1'` as its default, so the post-quantum setting in
+      [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md) is unchanged. **Verified:** migrations and the database
+      suites on a local `postgres:19` (see the 2026-12-10 entry's figures). **Not verified:** the `plpgsql_check` image build and the
+      restore drill (CI only); an upgrade of an existing 18 database (`pg_upgrade` or dump and restore; a deployer's step, INSTALL.md).
+- [x] WPM-T742 (2026-12-10) **jemalloc for the musl build.** *(WPM-D258)* `mimalloc` is replaced by `tikv-jemallocator` 0.8 as the
+      global allocator, and `tikv-jemalloc-ctl` 0.8 turns on the background purge thread at start; both are musl-only dependencies, as
+      `mimalloc` was. **Not verified:** a musl build (no workflow builds one; the container image is glibc and keeps the system allocator).
+- [ ] WPM-T743 (2026-12-10) **Decide whether the payroll checks that read pay are held to the run's organization.** *(WPM-R13, WPM-T666; owner)*
+      WPM-T666 made every payroll run endpoint follow one boundary, under which a `payroll`, `hr`, `svc` or `access=admin` persona acts
+      across all organizations ([organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md)). Before it,
+      `minimum-wage-check` and `overtime-check` used membership scope alone, and `tests/enforcement/payroll_checks.rs` still expected a
+      payroll caller seated in another organization to get `404`; that test failed from `0f0cf738` on. Found 2026-12-10 by the full
+      database suite; the test now follows the spec (`200`) and is renamed `the_checks_read_pay_so_only_payroll_may_run_them`.
+      **Question for the owner:** keep the persona deployment-wide for these checks (as now), or hold every pay-reading payroll endpoint to
+      membership in the run's organization, which would change the spec and the T666 test together.

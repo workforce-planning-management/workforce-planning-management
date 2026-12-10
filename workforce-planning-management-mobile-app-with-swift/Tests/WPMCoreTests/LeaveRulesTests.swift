@@ -58,6 +58,27 @@ private func d(_ text: String) -> CalendarDate { CalendarDate(iso: text)! }
                            reason: String(repeating: "a", count: 500)).problems.isEmpty)
     }
 
+    @Test func reasonLimitCountsUnicodeScalarValuesUpTo500() {
+        let start = d("2026-08-03")
+        for sample in [
+            String(repeating: "a", count: 500),
+            String(repeating: "界", count: 500),
+            String(repeating: "🙂", count: 500),
+            String(repeating: "e\u{0301}", count: 250),
+        ] {
+            let padded = "  \(sample)  "
+            #expect(LeaveDraft(kind: "unpaid", startOn: start, endOn: start, reason: padded).problems.isEmpty)
+        }
+        for over in [
+            String(repeating: "a", count: 501),
+            String(repeating: "界", count: 501),
+            String(repeating: "🙂", count: 501),
+            String(repeating: "e\u{0301}", count: 251),
+        ] {
+            #expect(LeaveDraft(kind: "unpaid", startOn: start, endOn: start, reason: over).problems == [.reasonTooLong(max: 500)])
+        }
+    }
+
     @Test func aSickDraftNeverSendsAReasonEvenALongOne() {
         let draft = LeaveDraft(kind: "sick", startOn: d("2026-07-01"), endOn: d("2026-07-02"),
                                reason: String(repeating: "x", count: 600))

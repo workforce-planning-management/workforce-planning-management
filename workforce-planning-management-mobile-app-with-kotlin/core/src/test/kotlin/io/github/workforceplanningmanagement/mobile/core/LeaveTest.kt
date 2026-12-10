@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 
 class LeaveTest {
@@ -21,6 +22,41 @@ class LeaveTest {
         assertFalse(Leave.canCancel("rejected", d(7, 1), today))
         assertFalse(Leave.canCancel("cancelled", d(7, 1), today))
         assertFalse(Leave.canCancel("", d(7, 1), today))
+    }
+
+    @Test fun serviceDateJudgesTodayInUtc() {
+        val beforeUtcMidnight = Leave.serviceDate(Instant.parse("2026-12-07T23:30:00Z"))
+        val afterUtcMidnight = Leave.serviceDate(Instant.parse("2026-12-08T00:30:00Z"))
+        assertEquals(d(12, 7), beforeUtcMidnight)
+        assertEquals(d(12, 8), afterUtcMidnight)
+        assertTrue(Leave.canCancel("approved", d(12, 8), beforeUtcMidnight))
+        assertFalse(Leave.canCancel("approved", d(12, 8), afterUtcMidnight))
+    }
+
+    @Test fun reasonCountsUnicodeScalarValues() {
+        val start = d(8, 3)
+        for (ok in listOf(
+            "a".repeat(500),
+            "界".repeat(500),
+            "🙂".repeat(500),
+            "e\u0301".repeat(250),
+        )) {
+            assertEquals(
+                emptyList<DraftProblem>(),
+                Leave.problems(LeaveDraft("unpaid", start, start, "  $ok  ")),
+            )
+        }
+        for (over in listOf(
+            "a".repeat(501),
+            "界".repeat(501),
+            "🙂".repeat(501),
+            "e\u0301".repeat(251),
+        )) {
+            assertEquals(
+                listOf(DraftProblem.ReasonTooLong),
+                Leave.problems(LeaveDraft("unpaid", start, start, over)),
+            )
+        }
     }
 
     @Test fun theDaySpanIsInclusive() {

@@ -17,7 +17,7 @@ this edition.
 
 Per [architecture](../../spec/architecture.md) and the family
 rust-axum-stack:
-Rust 2024, Axum (axa + `sqlx`), PostgreSQL 18, SQL migrations in
+Rust 2024, Axum (axa + `sqlx`), PostgreSQL 19, SQL migrations in
 `migrations/`, `src/controllers/` layout, pure
 `crates/workforce-planning-management-domain/src/` core, stub-first upstream clients, offline PASETO +
 ABAC, OpenAPI/Swagger, `Accepts-version` header versioning,

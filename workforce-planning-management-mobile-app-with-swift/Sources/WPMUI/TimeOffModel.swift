@@ -17,6 +17,8 @@ public final class TimeOffModel {
     /// The year shown; `nil` until the service says which year is current.
     public private(set) var year: Int?
     public private(set) var sending = false
+    /// Bumped when the scene becomes active so cancellation eligibility refreshes across UTC midnight.
+    public private(set) var eligibilityEpoch = 0
     /// A refusal of a cancel, in the service's words.
     public var actionProblem: String?
 
@@ -28,7 +30,11 @@ public final class TimeOffModel {
         self.now = now
     }
 
-    public var today: CalendarDate { CalendarDate(now(), in: .current) }
+    public var today: CalendarDate { CalendarDate.utc(now()) }
+
+    public func refreshEligibility() {
+        eligibilityEpoch &+= 1
+    }
 
     public func load() async {
         guard let client = session.client else { return }
@@ -50,7 +56,8 @@ public final class TimeOffModel {
     }
 
     public func canCancel(_ request: LeaveRequest) -> Bool {
-        LeaveRules.canCancel(status: request.status, startOn: request.startOn, today: today)
+        _ = eligibilityEpoch
+        return LeaveRules.canCancel(status: request.status, startOn: request.startOn, today: today)
     }
 
     public func cancel(_ request: LeaveRequest) async {

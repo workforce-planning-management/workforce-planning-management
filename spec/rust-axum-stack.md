@@ -20,8 +20,8 @@
 | **Async Runtime**    | Tokio                                             | Asynchronous I/O and concurrency            |
 | **HTTP**             | tower-http                                        | HTTP layer, CORS, compression               |
 | **Web Framework**    | Axum, axa                                         | HTTP server and routing (backend-only)      |
-| **Database**         | PostgreSQL 18+                                    | Data persistence                            |
-| **Database**         | sqlx + PostgreSQL 18+                                    | Async database access     |
+| **Database**         | PostgreSQL 19+                                    | Data persistence                            |
+| **Database**         | sqlx + PostgreSQL 19+                                    | Async database access     |
 | **Search Engine**    | Tantivy                                           | Full-text search indexing                   |
 | **Data Streaming**   | Fluvio                                            | Event publishing and durable data streaming |
 | **API Docs**         | Utoipa                                            | OpenAPI 3.0 specification                   |
@@ -41,24 +41,24 @@
 | **Authentication**   | jsonwebtoken                                      | JWT authentication                          |
 | **Testing**          | assertables, tokio-test, mockall, tempfile        | Unit, integration, and mock testing         |
 | **Benchmarking**     | Criterion                                         | Statistical performance benchmarking        |
-| **Memory Allocator** | MiMalloc                                          | High-performance MUSL static builds         |
+| **Memory Allocator** | jemalloc (`tikv-jemallocator`, `tikv-jemalloc-ctl`) | MUSL static builds (WPM-D258)             |
 | **Numbers**          | bigdecimal                                        |                                             |
 | **Identifiers**      | uuid                                              | UUID generation                             |
 | **Validation**       | validator                                         | Declarative validation                      |
 
-[Configure main.rs for MUSL MiMalloc:
+[Configure main.rs for MUSL jemalloc:
 
 ```rust
 #[cfg(target_env = "musl")]
 #[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 ```
 
 ](Constraints:
 
 - Podman NOT Docker (because Podman is more open source and more free)
 - Tokio NOT async_std (because we harmonize Tower, Axum)
-- MiMalloc NOT jemalloc (because MiMalloc handles multiple page sizes)
+- jemalloc (`tikv-jemallocator`) NOT MiMalloc (WPM-D258, 2026-12-10: the owner's choice; `tikv-jemalloc-ctl` turns on the background purge thread so a long-running service returns freed memory)
 - PostgreSQL NOT SQLite (because we want testing on the same database)
 - jiff NOT chrono (because jiff is better-designed and more-powerful)
 - sqlx with `jiff-sqlx` NOT its "chrono" feature (sqlx has no jiff feature yet; WPM-D202)
@@ -78,5 +78,5 @@ Add to files `lib.rs` `main.rs` immediately after top-level doc comment.
 // When we build for MUSL static, use faster memory allocator.
 #[cfg(target_env = "musl")]
 #[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 ```

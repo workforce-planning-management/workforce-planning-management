@@ -16,7 +16,7 @@
 | Service listens | plain HTTP behind the proxy | none | none | **Now**, if the hop leaves the host | deployer | Keep the hop on the host or re-encrypt it |
 | Service to identity key URLs (PASETO keys, JWKS), entity lookups, webhooks, SCIM | `reqwest` | `rustls` with `aws-lc-rs` | TLS 1.3 offers `X25519MLKEM768` first | **Now**, if the peer does not take the hybrid | each peer | Offer tested; no real peer measured |
 | Service to Redis (`rediss://`) | `src/shared_cache.rs` | `rustls` with `aws-lc-rs` | the same | The same | deployer | Offer tested; no real server measured |
-| Service to PostgreSQL | `sqlx` | `rustls` with `aws-lc-rs` | TLS 1.3 offers `X25519MLKEM768` first | **Now**, if the server does not take the hybrid | deployer | Offer tested; negotiated with a local PostgreSQL 18 that accepts only the hybrid (2026-12-06). No deployed server measured |
+| Service to PostgreSQL | `sqlx` | `rustls` with `aws-lc-rs` | TLS 1.3 offers `X25519MLKEM768` first | **Now**, if the server does not take the hybrid | deployer | Offer tested; negotiated with a local PostgreSQL 18 that accepts only the hybrid (2026-12-06; PostgreSQL 19 has the same `ssl_groups` setting and default). No deployed server measured |
 | `pg_dump`, `pg_restore`, `psql` | `scripts/` | the client's OpenSSL | TLS | **Now** | deployer | Depends on the installed OpenSSL and the server. Not measured |
 | SSH, VPN, CI, GitHub, package and image registries | outside the repository | theirs | theirs | theirs | deployer, GitHub | Not assessed |
 | Backups | `scripts/backup.sh` | `openssl`, Python `hashlib` | AES-256-CBC, HMAC-SHA-256, PBKDF2 from a passphrase | No | deployer | No public-key wrapping in WPM. If the deployer wraps the passphrase with RSA or elliptic curves: **now** |

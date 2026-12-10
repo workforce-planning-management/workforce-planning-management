@@ -6,7 +6,7 @@
 
 | Esigenza | Che cosa esiste | Leggi |
 | --- | --- | --- |
-| Stack | Rust + Axum + Axa + PostgreSQL 18 per l'API; SvelteKit 2 con Svelte 5 e TypeScript per il client | [architecture.md](../../../../spec/architecture.md) |
+| Stack | Rust + Axum + Axa + PostgreSQL 19 per l'API; SvelteKit 2 con Svelte 5 e TypeScript per il client | [architecture.md](../../../../spec/architecture.md) |
 | Regola di progetto | Un nucleo puro: le regole non dipendono dal database né dall'orologio, sono testate in modo esaustivo e poi collegate ai controller | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | Prima la specifica | Una modifica è un requisito, una decisione, un'attività, codice e test insieme; ogni voce di attività dice che cosa **non** è stato verificato | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | Test | Test unitari sulle regole, test delle richieste con il database, programmi di verifica dell'applicazione eseguiti con l'accesso attivo, test unitari del front-end e test nel browser. Controlli per mutazione: rompi il codice di proposito e conferma che un test fallisca | [testing.md](../../../../spec/testing.md) |

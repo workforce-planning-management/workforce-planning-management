@@ -7,6 +7,6 @@
     "node": "=26"
   },
   "devDependencies": {
-    "syncpack": "^15.3.4"
+    "syncpack": "^15.5.0"
   }
 }

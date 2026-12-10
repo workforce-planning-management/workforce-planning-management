@@ -29,13 +29,17 @@ pub enum BalanceCheck {
     },
 }
 
+/// Longest leave reason accepted by the API and mobile apps, in Unicode scalar values (WPM-R283).
+pub const MAX_REASON_CHARS: usize = 500;
+
 /// A sick-leave request records that it is sick leave and its dates, never why (WPM-D73): a
 /// diagnosis is special-category health data the service has no need to hold. Other kinds may
-/// give a reason. A blank reason is no reason.
+/// give a reason of up to [`MAX_REASON_CHARS`] Unicode scalar values (after trimming whitespace,
+/// WPM-R283). A blank reason is no reason.
 ///
 /// # Errors
 ///
-/// A sick-leave request that carries a reason.
+/// A sick-leave request that carries a reason, or a reason exceeding [`MAX_REASON_CHARS`] Unicode scalar values.
 pub fn validate_reason(kind: &str, reason: Option<&str>) -> Result<(), String> {
     if !super::absence_category::reason_allowed(kind)
         && reason.is_some_and(|r| !r.trim().is_empty())
@@ -44,6 +48,11 @@ pub fn validate_reason(kind: &str, reason: Option<&str>) -> Result<(), String> {
             "sick leave records that it is sick leave and its dates, never why: leave the reason out"
                 .to_string(),
         );
+    }
+    if let Some(text) = reason
+        && text.trim().chars().nth(MAX_REASON_CHARS).is_some()
+    {
+        return Err(format!("reason exceeds {MAX_REASON_CHARS} characters"));
     }
     Ok(())
 }
@@ -124,6 +133,33 @@ mod tests {
         assert!(validate_reason("sick", Some(" x ")).is_err());
         for kind in ["annual", "parental", "unpaid", "other"] {
             assert!(validate_reason(kind, Some("holiday")).is_ok(), "{kind}");
+        }
+    }
+
+    #[test]
+    fn reason_limit_counts_unicode_scalar_values_up_to_500() {
+        for sample in [
+            "a".repeat(MAX_REASON_CHARS),
+            "界".repeat(MAX_REASON_CHARS),
+            "🙂".repeat(MAX_REASON_CHARS),
+            // Decomposed e + combining acute accent: 2 Unicode scalar values per pair = 500 total.
+            "e\u{0301}".repeat(MAX_REASON_CHARS / 2),
+        ] {
+            let padded = format!("  {sample}  ");
+            assert!(
+                validate_reason("unpaid", Some(&padded)).is_ok(),
+                "500 scalar values must pass ({} bytes)",
+                sample.len()
+            );
+        }
+        for (over, kind) in [
+            ("a".repeat(MAX_REASON_CHARS + 1), "ascii"),
+            ("界".repeat(MAX_REASON_CHARS + 1), "cjk"),
+            ("🙂".repeat(MAX_REASON_CHARS + 1), "supplementary"),
+            ("e\u{0301}".repeat(MAX_REASON_CHARS / 2 + 1), "combining"),
+        ] {
+            let err = validate_reason("unpaid", Some(&over)).unwrap_err();
+            assert!(err.contains("500 characters"), "{kind}: {err}");
         }
     }
 

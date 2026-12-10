@@ -12,7 +12,7 @@ public enum LeaveRules {
     /// The longest leave the service accepts, in calendar days.
     public static let maxSpanDays = 366
 
-    /// The longest reason the app sends, in characters.
+    /// The longest reason the app sends, in Unicode scalar values.
     public static let reasonMaxLength = 500
 
     /// Whether a request of `kind` may carry a reason. Sick leave records that it is sick leave and its dates, never
@@ -73,7 +73,7 @@ public struct LeaveDraft: Equatable, Sendable {
         case .failure(.endBeforeStart): found.append(.endBeforeStart)
         case .failure(.tooLong(let days)): found.append(.tooLong(days: days))
         }
-        if LeaveRules.reasonAllowed(kind), trimmedReason.count > LeaveRules.reasonMaxLength {
+        if LeaveRules.reasonAllowed(kind), trimmedReason.unicodeScalars.count > LeaveRules.reasonMaxLength {
             found.append(.reasonTooLong(max: LeaveRules.reasonMaxLength))
         }
         return found

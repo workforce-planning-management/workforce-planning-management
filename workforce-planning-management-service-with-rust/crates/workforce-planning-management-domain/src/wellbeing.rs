@@ -89,6 +89,13 @@ pub fn active_on(predicates: &Predicates<'_>, today: Date) -> bool {
         && predicates.active_until.is_none_or(|until| today <= until)
 }
 
+/// Whether a benefit enrolment (`starts_on`..=`ends_on`) is live on `as_of`
+/// (both bounds inclusive; WPM-R26, WPM-D18). Future or ended enrolments are not live.
+#[must_use]
+pub fn enrollment_live_on(starts_on: Date, ends_on: Option<Date>, as_of: Date) -> bool {
+    starts_on <= as_of && ends_on.is_none_or(|end| starts_on <= end && end >= as_of)
+}
+
 /// Whether a worker is eligible under the rule on `today`:
 /// the rule is active, the age band matches (an **unknown age fails a
 /// banded rule** — unknown is not a match), and the department /
@@ -300,5 +307,24 @@ mod tests {
             prompt_state(2, Some("dismissed"), false),
             PromptState::Quiet
         );
+    }
+
+    #[test]
+    fn enrollment_is_live_only_between_start_and_end_inclusive() {
+        let d1 = date(2026, 12, 1);
+        let d2 = date(2026, 12, 10);
+        // Future start is not live yet.
+        assert!(!enrollment_live_on(d1, None, date(2026, 11, 30)));
+        assert!(!enrollment_live_on(d1, Some(d2), date(2026, 11, 30)));
+        // Exact boundaries and interior are live.
+        assert!(enrollment_live_on(d1, Some(d2), d1));
+        assert!(enrollment_live_on(d1, Some(d2), date(2026, 12, 5)));
+        assert!(enrollment_live_on(d1, Some(d2), d2));
+        assert!(enrollment_live_on(d1, None, d1));
+        assert!(enrollment_live_on(d1, None, date(2027, 1, 1)));
+        // Past end is no longer live.
+        assert!(!enrollment_live_on(d1, Some(d2), date(2026, 12, 11)));
+        // Inverted range is never live.
+        assert!(!enrollment_live_on(d2, Some(d1), date(2026, 12, 5)));
     }
 }

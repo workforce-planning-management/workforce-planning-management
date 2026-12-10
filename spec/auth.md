@@ -108,6 +108,12 @@ the sign-in guard and decides each `GET` under `/api` from a table in code
 | **Worker, with managers** | The worker, their line managers **up the chain**, and privileged callers (leave, time, skills, training, development plans, reviews, onboarding, …) |
 | **Worker, self only** | The worker and privileged callers; not the manager (adjustment requests, benefit enrolments, payslips, wellbeing prompts, notifications, assessment profile, mobility interests, ergonomic assessments, contractor details) |
 
+**Organization scope on payroll runs (WPM-R13, WPM-R302, WPM-D242, WPM-T666):** callers holding a deployment-wide attribute (`hr`, `payroll`,
+`svc`, or `access=admin`, checked by `is_org_unscoped`) list, read, check, and act on payroll runs across organizations (subject to ABAC actions
+and payslip masking). Callers authorized by organization membership alone (`payroll_admin` or `hr_admin` in their organization or a confederation
+parent) see only those organizations in `GET /api/payroll-runs` and get `404` on any out-of-scope run read, check, create, or transition; worker
+self-service payslips (`/api/me/payslips`, `/api/workers/{pid}/payslips`) remain unchanged.
+
 **Privileged** means an attribute (`hr`, `payroll` or `svc` is `true`, or `access` is `admin`) **or** an
 `hr_admin` / `payroll_admin` membership: in the worker's organization (or one that contains it) for a route
 about a worker; in any organization for a route that is not about one (applicants have no organization). A

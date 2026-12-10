@@ -35,8 +35,8 @@ Ownership is expressed with the family's `$sub` policy template
 
 Plans (health / pension / perk, with employee+employer costs) and
 per-employee enrollments with effective ranges. Enrollment changes
-are audited; active enrollments feed payslip deduction lines
-(pension) in payroll. A plan cannot be deleted while enrollments are
+are audited; enrollments whose effective range overlaps the run period feed payslip deduction lines
+(pension) in payroll ([payroll-compensation.md](payroll-compensation.md), WPM-D256). A plan cannot be deleted while enrollments are
 active (soft-close instead).
 
 ## Health & wellbeing entitlements
@@ -46,8 +46,9 @@ only (age via the upstream person record, role, department), in two
 kinds: `health` (e.g. NHS vaccination cohorts — flu for frontline
 roles, shingles at 65+) and `benefit` (benefits awareness — EAP, eye
 tests, cycle-to-work), the latter optionally linked to a benefit plan
-so the prompt signposts enrolment and goes quiet once the employee is
-enrolled (derived, never stored — WPM-D18). Eligible employees see an
+so the prompt signposts enrolment and goes quiet once an enrolment is
+live on the reporting date (`starts_on <= today` and `ends_on` absent
+or `>= today`; derived, never stored — WPM-D18). Eligible employees see an
 informational prompt in self-service and record one acknowledgement
 (`booked | done | declined | dismissed`); one optional reminder for
 multi-dose courses, shown until the employee answers it (reading the prompts changes nothing). Acknowledgements are employee-owned and

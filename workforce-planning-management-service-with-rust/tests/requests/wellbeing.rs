@@ -582,3 +582,132 @@ async fn pulse_round_trip() {
     })
     .await;
 }
+
+/// Future and ended benefit enrolments do not silence prompts or inflate uptake conversion
+/// (WPM-R26, WPM-D18, WPM-T735).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn future_and_ended_benefit_enrollments_do_not_silence_prompts_or_count_as_converted() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "WB-735", None).await;
+        activate!(&request, &worker).await;
+
+        let today = workforce_planning_management::dates::today();
+        let yesterday = (today - workforce_planning_management::dates::days(1)).to_string();
+        let tomorrow = (today + workforce_planning_management::dates::days(1)).to_string();
+        let today_str = today.to_string();
+
+        let make_plan = |name: &str| {
+            let request = &request;
+            let name = name.to_string();
+            async move {
+                let p: Value = request
+                    .post("/api/benefit-plans")
+                    .json(&json!({
+                        "name": name, "kind": "wellness", "provider": "Co",
+                        "worker_cost_minor": 0, "employer_cost_minor": 500, "currency": "GBP",
+                    }))
+                    .await
+                    .json();
+                p["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let make_rule = |name: &str, plan_pid: &str| {
+            let request = &request;
+            let name = name.to_string();
+            let plan_pid = plan_pid.to_string();
+            async move {
+                let r: Value = request
+                    .post("/api/wellbeing-entitlements")
+                    .json(&json!({
+                        "name": name, "description": "Signpost", "kind": "benefit",
+                        "benefit_plan_pid": plan_pid,
+                    }))
+                    .await
+                    .json();
+                r["pid"].as_str().unwrap().to_string()
+            }
+        };
+
+        let ended_plan = make_plan("Ended Plan").await;
+        let ended_rule = make_rule("Ended Benefit Rule", &ended_plan).await;
+        let future_plan = make_plan("Future Plan").await;
+        let future_rule = make_rule("Future Benefit Rule", &future_plan).await;
+        let today_plan = make_plan("Today Plan").await;
+        let today_rule = make_rule("Today Benefit Rule", &today_plan).await;
+
+        // Ended yesterday, future starting tomorrow, and one starting today (live today).
+        request
+            .post(&format!("/api/workers/{worker}/benefit-enrollments"))
+            .json(
+                &json!({ "plan_pid": ended_plan, "starts_on": "2020-01-01", "ends_on": yesterday }),
+            )
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{worker}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": future_plan, "starts_on": tomorrow }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{worker}/benefit-enrollments"))
+            .json(&json!({ "plan_pid": today_plan, "starts_on": today_str, "ends_on": today_str }))
+            .await
+            .assert_status_ok();
+
+        let prompts: Value = request
+            .get(&format!("/api/workers/{worker}/wellbeing-prompts"))
+            .await
+            .json();
+        let prompted: Vec<&str> = prompts["prompts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|p| p["entitlement_pid"].as_str())
+            .collect();
+        assert!(
+            prompted.contains(&ended_rule.as_str()),
+            "ended enrolment keeps prompt visible"
+        );
+        assert!(
+            prompted.contains(&future_rule.as_str()),
+            "future enrolment does not silence prompt"
+        );
+        assert!(
+            !prompted.contains(&today_rule.as_str()),
+            "enrolment live today silences prompt"
+        );
+
+        // Acknowledge all three rules and check uptake conversion numerators.
+        for rule in [&ended_rule, &future_rule, &today_rule] {
+            request
+                .post(&format!("/api/workers/{worker}/wellbeing-acknowledgements"))
+                .json(&json!({ "entitlement_pid": rule, "response": "done" }))
+                .await
+                .assert_status_ok();
+        }
+        let uptake: Value = request.get("/api/wellbeing/uptake").await.json();
+        let rows = uptake["entitlements"].as_array().unwrap();
+        let conv = |rule_pid: &str| {
+            rows.iter()
+                .find(|r| r["entitlement_pid"] == rule_pid)
+                .expect("rule row")["enrolment_conversion"]["numerator"]
+                .as_u64()
+                .unwrap()
+        };
+        assert_eq!(conv(&ended_rule), 0, "ended enrolment is not converted");
+        assert_eq!(
+            conv(&future_rule),
+            0,
+            "future enrolment is not converted yet"
+        );
+        assert_eq!(
+            conv(&today_rule),
+            1,
+            "enrolment covering today counts as converted"
+        );
+    })
+    .await;
+}

@@ -536,3 +536,18 @@ The apps call the service directly with a bearer token and no mobile BFF (WPM-D2
 
 `aws-lc-rs` is the TLS provider the service installs (this reverses part of WPM-T536), signatures wait, the hybrid is preferred and never
 required, and unaudited post-quantum packages are banned. See [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md).
+
+## WPM-D256 — Benefit enrolment period overlap in payroll (2026-12-07)
+
+A benefit enrolment deducts in a payroll run when its effective dates overlap `[period_start, period_end]`, with no intra-period proration in v1. See [payroll-compensation.md](payroll-compensation.md).
+
+## WPM-D257 — A payroll run's roster is who was employed in the period (2026-12-10)
+
+A run pays a salaried, on-payroll worker employed on at least one day of `[period_start, period_end]`, judged from `hired_on` and
+`terminated_on`, not from today's status; an ended status counts only with a termination date. See [payroll-compensation.md](payroll-compensation.md).
+
+## WPM-D258 — jemalloc, not MiMalloc, for the static build (2026-12-10)
+
+The musl build's global allocator is jemalloc through `tikv-jemallocator`, with its background purge thread turned on at start through
+`tikv-jemalloc-ctl`; other targets keep the system allocator. The owner's choice; it reverses the stack's earlier "MiMalloc not jemalloc".
+See [rust-axum-stack.md](rust-axum-stack.md).

@@ -12,6 +12,8 @@ experimental = ["wrapper-scripts"]
 
 [test-groups]
 database = { max-threads = 1 }
+# Cloned-database tests in the parallel profile run concurrently on isolated template clones (WPM-T646, WPM-T738).
+parallel-database = { max-threads = 4 }
 # The tests that share one Redis (WPM-T646) run one at a time even where the databases are separate.
 redis = { max-threads = 1 }
 
@@ -44,3 +46,7 @@ run-wrapper = 'database-per-test'
 [[profile.parallel.overrides]]
 filter = 'test(/shared_cache/)'
 test-group = 'redis'
+
+[[profile.parallel.overrides]]
+filter = 'kind(test)'
+test-group = 'parallel-database'

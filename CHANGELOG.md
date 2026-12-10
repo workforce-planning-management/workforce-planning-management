@@ -9,6 +9,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 update pass (WPM-T740–T742)
+
+- Assessed `docs/audits/codex-2026-12-03.md` into `spec/tasks.md` and removed it; fixed its first finding (a payroll run's roster, WPM-T740).
+- PostgreSQL 19 everywhere a version is pinned (WPM-T741); jemalloc in place of MiMalloc for the musl build (WPM-T742, WPM-D258).
+- Dependencies: Rust 1.100.1, `jiff` 1.1, syncpack 15.5, and the UI and site npm patch and minor updates (Svelte 5.60, Playwright 1.65.2).
+- Closed Dependabot #60 as superseded by commit `073e1fd0`.
+
+### Fixed — payroll run organization boundary, row-locked transitions, and live payslip uniqueness (WPM-T666, WPM-T667, WPM-T720, 2026-12-07)
+
+- Enforced one organization-scope boundary across all payroll run endpoints in the Rust service and aligned `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md` (`WPM-T666`).
+- Serialized `calculate_run` and run lifecycle transitions with `FOR UPDATE` row locking inside the write transaction (`WPM-T667`).
+- Added partial unique index `payslips_live_run_worker_idx` via migration `000144` to guarantee at most one live payslip per run and worker (`WPM-T720`).
+
+### Fixed — mobile leave UTC cancellation date and 500-scalar reason contract (WPM-T736, WPM-T737, 2026-12-07)
+
+- Both mobile apps now evaluate leave cancellation eligibility against the service's UTC calendar date and refresh when returning to the foreground.
+- The service (`domain` + `validation.rs`) and both mobile apps now count Unicode scalar values consistently for leave reasons (up to 500) and text length caps.
+
+### Fixed — benefit enrolment date filtering in payroll and wellbeing (WPM-D256, WPM-T734, WPM-T735, 2026-12-07)
+
+- Payroll calculation now deducts benefit plans only when the worker's enrolment dates overlap the run period (whole-period charge in v1).
+- Wellbeing prompts and uptake conversion now count an enrolment as live only when it has started (`starts_on <= today` and `ends_on` absent or `>= today`).
+
+### Changed — audit triage and parallel database test harness (WPM-T732, WPM-T738, WPM-T739, 2026-12-07)
+
+- Assessed the two 2026-12-07 audit notes into `WPM-T734`–`WPM-T739` and removed `docs/audits/codex/`.
+- Updated `scripts/nextest-db.sh` and `.config/nextest.toml` so parallel cloned-database tests use clean template clones directly and run up to four threads concurrently while keeping shared Redis tests serialized (`WPM-T738`).
+- Applied Dependabot #60 (`taiki-e/install-action` 2.90.11) across `.github/workflows/ci.yml` (`WPM-T732`).
+
 ## Service 0.2.0 - 2026-12-07
 
 ### Security

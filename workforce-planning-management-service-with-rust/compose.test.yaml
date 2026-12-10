@@ -16,7 +16,7 @@ services:
   postgres:
     # Fully qualified: podman refuses a short name (or prompts for a
     # registry), which would hang an unattended run.
-    image: docker.io/library/postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    image: docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
     container_name: wpm-test-db
     environment:
       POSTGRES_USER: postgres
@@ -33,8 +33,8 @@ services:
       # later inherits them.
       - ./postgres-init:/docker-entrypoint-initdb.d:ro,z
     tmpfs:
-      # PGDATA lives under /var/lib/postgresql in the 18 image
-      # (/var/lib/postgresql/18/docker — *not* the /var/lib/postgresql/data
+      # PGDATA lives under /var/lib/postgresql in the 18 and 19 images
+      # (/var/lib/postgresql/19/docker — *not* the /var/lib/postgresql/data
       # of earlier majors, which is why an earlier tmpfs mount at that path
       # silently did nothing). In RAM: a test database is disposable, and
       # every `up` should start from a clean initdb.

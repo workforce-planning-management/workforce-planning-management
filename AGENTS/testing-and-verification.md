@@ -53,10 +53,10 @@ database-backed suites:
 
 1. (Only if you want to keep `target/` out of your checkout, copy the service —
    `rsync -a --delete --exclude target --exclude .git` — and run there.)
-2. Start a throwaway Postgres 18 with **Podman** (never Docker) on a free port:
+2. Start a throwaway Postgres 19 with **Podman** (never Docker) on a free port:
    `podman run -d --rm --name <unique> -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres
    -e POSTGRES_DB=workforce_planning_management_test -p 55440:5432 --tmpfs
-   /var/lib/postgresql <postgres-18-image>`; wait a few seconds.
+   /var/lib/postgresql <postgres-19-image>`; wait a few seconds.
 3. `DATABASE_URL=postgres://postgres:postgres@localhost:55440/workforce_planning_management_test
    cargo test --test main -- --ignored --test-threads=1` in the service directory.
    A local PostgreSQL works as well: `createdb -U postgres -O <you> <throwaway name>`, point

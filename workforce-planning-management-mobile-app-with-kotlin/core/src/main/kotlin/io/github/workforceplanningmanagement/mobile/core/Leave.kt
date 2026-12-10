@@ -6,7 +6,9 @@ package io.github.workforceplanningmanagement.mobile.core
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 /** Why a draft cannot be sent. */
@@ -37,8 +39,12 @@ public object Leave {
     /** The longest request, in calendar days (`leave::day_span`). */
     public const val MAX_DAYS: Int = 366
 
-    /** The longest reason, in characters. */
+    /** The longest reason, in Unicode scalar values. */
     public const val REASON_MAX: Int = 500
+
+    /** The service's current UTC calendar date, used for cancellation eligibility (WPM-R283). */
+    public fun serviceDate(now: Instant = Instant.now()): LocalDate =
+        now.atZone(ZoneOffset.UTC).toLocalDate()
 
     /** Whether a reason may be given for [kind]: never for sick leave (WPM-D73), so the screen has no field for it. */
     public fun reasonAllowed(kind: String): Boolean = kind != "sick"
@@ -62,7 +68,12 @@ public object Leave {
         when (val kind = draft.kind) {
             null -> add(DraftProblem.KindMissing)
             !in KINDS -> add(DraftProblem.KindUnknown)
-            else -> if (reasonAllowed(kind) && draft.reason.trim().length > REASON_MAX) add(DraftProblem.ReasonTooLong)
+            else -> {
+                val trimmed = draft.reason.trim()
+                if (reasonAllowed(kind) && trimmed.codePointCount(0, trimmed.length) > REASON_MAX) {
+                    add(DraftProblem.ReasonTooLong)
+                }
+            }
         }
         val start = draft.startOn
         val end = draft.endOn

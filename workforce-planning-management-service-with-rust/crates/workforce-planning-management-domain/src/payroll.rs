@@ -14,6 +14,8 @@
 //! for GBP; they are not a statement of any country's tax. Production
 //! requires jurisdiction-correct tables (spec `regulatory.md`; gate WPM-G2).
 
+use jiff::civil::Date;
+
 /// One deduction line on a payslip.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Deduction {
@@ -43,6 +45,47 @@ pub const OFF_PAYROLL_TYPES: &[&str] = &["contractor"];
 #[must_use]
 pub fn on_payroll(employment_type: &str) -> bool {
     !OFF_PAYROLL_TYPES.contains(&employment_type)
+}
+
+/// Whether a benefit enrolment (`starts_on`..=`ends_on`) overlaps a payroll period
+/// (`period_start`..=`period_end`), both ends inclusive (WPM-R9, WPM-R13, WPM-D256).
+/// Inverted ranges never match.
+#[must_use]
+pub fn enrollment_covers_period(
+    starts_on: Date,
+    ends_on: Option<Date>,
+    period_start: Date,
+    period_end: Date,
+) -> bool {
+    period_start <= period_end
+        && starts_on <= period_end
+        && ends_on.is_none_or(|end| starts_on <= end && end >= period_start)
+}
+
+/// Whether a worker belongs on a payroll run for `period_start`..=`period_end` (WPM-R13, WPM-T740): employed on at least one
+/// day of the period by [`crate::metrics::is_employed_on`]'s definition (hired on or before the day, not terminated on or before
+/// it), so a run calculated late pays who worked the period, not who works today. A status that has ended employment
+/// (`offboarding`, `terminated`, `retired`) counts only with a termination date to judge it by; `onboarding` never does.
+/// An inverted period matches no one.
+#[must_use]
+pub fn on_payroll_roster(
+    status: &str,
+    hired_on: Date,
+    terminated_on: Option<Date>,
+    period_start: Date,
+    period_end: Date,
+) -> bool {
+    let status_allows = match status {
+        "active" | "on_leave" => true,
+        "offboarding" | "terminated" | "retired" => terminated_on.is_some(),
+        _ => false,
+    };
+    // The first day of the period on which the worker could be employed.
+    let first = hired_on.max(period_start);
+    status_allows
+        && period_start <= period_end
+        && first <= period_end
+        && terminated_on.is_none_or(|t| t > first)
 }
 
 /// The example stub's flat tax rate (percent) above the allowance: the
@@ -562,5 +605,169 @@ mod tests {
             net_minor: 0,
         };
         assert_eq!(reconcile(&lie), Err("net overflows".to_string()));
+    }
+
+    #[test]
+    fn payroll_roster_follows_employment_in_the_period_not_today() {
+        let d = |y: i32, m: u32, day: u32| crate::dates::ymd(y, m, day).unwrap();
+        let (start, end) = (d(2026, 7, 1), d(2026, 7, 31));
+        // The audit's case: hired in August, active today -> not on July's run.
+        assert!(!on_payroll_roster(
+            "active",
+            d(2026, 8, 1),
+            None,
+            start,
+            end
+        ));
+        // Worked all July, left on 1 August (first day not employed) -> on July's run, whatever the status today.
+        for status in ["terminated", "retired", "offboarding", "active", "on_leave"] {
+            assert!(
+                on_payroll_roster(status, d(2026, 1, 5), Some(d(2026, 8, 1)), start, end),
+                "{status}"
+            );
+        }
+        // An ended status with no date cannot be judged -> not included.
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
+        assert!(!on_payroll_roster(
+            "onboarding",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
+        assert!(!on_payroll_roster(
+            "unknown",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
+        // Boundaries: hired on the last day, terminated on the day after the first.
+        assert!(on_payroll_roster("active", end, None, start, end));
+        assert!(!on_payroll_roster(
+            "active",
+            d(2026, 8, 1),
+            None,
+            start,
+            end
+        ));
+        assert!(on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            Some(d(2026, 7, 2)),
+            start,
+            end
+        ));
+        // Terminated on the first day of the period: employed on no day of it.
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            Some(start),
+            start,
+            end
+        ));
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            Some(d(2026, 6, 30)),
+            start,
+            end
+        ));
+        // Hired mid-period and terminated before that start (bad data) -> no employed day.
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 7, 10),
+            Some(d(2026, 7, 10)),
+            start,
+            end
+        ));
+        assert!(on_payroll_roster(
+            "terminated",
+            d(2026, 7, 10),
+            Some(d(2026, 7, 11)),
+            start,
+            end
+        ));
+        // Inverted period.
+        assert!(!on_payroll_roster(
+            "active",
+            d(2026, 1, 5),
+            None,
+            end,
+            start
+        ));
+    }
+
+    #[test]
+    fn enrollment_covers_overlapping_payroll_periods_only() {
+        let d = |y: i32, m: u32, day: u32| crate::dates::ymd(y, m, day).unwrap();
+        let july_start = d(2026, 7, 1);
+        let july_end = d(2026, 7, 31);
+
+        // Ended before period -> excluded.
+        assert!(!enrollment_covers_period(
+            d(2026, 1, 1),
+            Some(d(2026, 6, 30)),
+            july_start,
+            july_end
+        ));
+        // Future start after period -> excluded.
+        assert!(!enrollment_covers_period(
+            d(2026, 8, 1),
+            None,
+            july_start,
+            july_end
+        ));
+        assert!(!enrollment_covers_period(
+            d(2027, 1, 1),
+            Some(d(2027, 12, 31)),
+            july_start,
+            july_end
+        ));
+        // Boundary overlaps (single day at either end) -> included.
+        assert!(enrollment_covers_period(
+            d(2026, 1, 1),
+            Some(d(2026, 7, 1)),
+            july_start,
+            july_end
+        ));
+        assert!(enrollment_covers_period(
+            d(2026, 7, 31),
+            None,
+            july_start,
+            july_end
+        ));
+        // Open-ended and contained mid-period ranges -> included.
+        assert!(enrollment_covers_period(
+            d(2026, 7, 10),
+            Some(d(2026, 7, 20)),
+            july_start,
+            july_end
+        ));
+        assert!(enrollment_covers_period(
+            d(2026, 1, 1),
+            None,
+            july_start,
+            july_end
+        ));
+        // Inverted dates -> never match.
+        assert!(!enrollment_covers_period(
+            d(2026, 7, 15),
+            Some(d(2026, 7, 10)),
+            july_start,
+            july_end
+        ));
+        assert!(!enrollment_covers_period(
+            d(2026, 1, 1),
+            None,
+            july_end,
+            july_start
+        ));
     }
 }

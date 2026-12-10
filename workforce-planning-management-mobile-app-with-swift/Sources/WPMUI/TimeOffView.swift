@@ -6,6 +6,7 @@ import WPMCore
 
 struct TimeOffView: View {
     let session: Session
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: TimeOffModel
     @State private var requesting = false
     @State private var confirming: LeaveRequest?
@@ -27,6 +28,9 @@ struct TimeOffView: View {
             .toolbar { toolbar }
             .task { await model.load() }
             .refreshable { await model.load() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { model.refreshEligibility() }
+            }
             .sheet(isPresented: $requesting) { LeaveRequestForm(model: model) }
             .confirmationDialog(
                 L("cancel.confirm.title"), isPresented: Binding(get: { confirming != nil },

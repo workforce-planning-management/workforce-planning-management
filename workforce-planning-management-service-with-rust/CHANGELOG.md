@@ -7,6 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
+### Fixed — a payroll run pays who was employed in its period (WPM-T740, WPM-D257, 2026-12-10)
+
+- `calculate_run` chose staff by today's status (`active`, `on_leave`), so a July run calculated in August paid the August hire and
+  left out the person who worked July and has since left. It now reads every salaried, on-payroll worker who is not `onboarding` and
+  keeps those `rules::payroll::on_payroll_roster` admits: employed on at least one day of the period by `hired_on` and
+  `terminated_on`; an ended status counts only with a termination date. Pay, FTE and proration are unchanged (WPM-T670).
+
+### Changed — PostgreSQL 19 (WPM-T741, 2026-12-10)
+
+- The test, compose, load-test and `plpgsql_check` images are `postgres:19` (`postgresql-19-plpgsql-check` 2.12.1); CI's database
+  jobs run on 19. **Upgrading:** an existing PostgreSQL 18 database moves with `pg_upgrade` or a dump and restore with a version 19
+  `pg_dump`; the migrations are unchanged.
+
+### Changed — jemalloc for the musl build (WPM-T742, WPM-D258, 2026-12-10)
+
+- The musl build's global allocator is `tikv-jemallocator` 0.8 in place of `mimalloc`; `tikv-jemalloc-ctl` 0.8 turns on the
+  background purge thread at start. Other targets keep the system allocator.
+
+### Changed — dependencies (2026-12-10)
+
+- `jiff` 1.1.0 (with `jiff-core` and `jiff-static` 1.1.0) and lockfile patch updates; Rust toolchain pin 1.100.1.
+
+### Fixed — payroll run organization boundary, row-locked transitions, and live payslip uniqueness (WPM-T666, WPM-T667, WPM-T720, 2026-12-07)
+
+- `ensure_payroll_org_in_scope`, `scoped_run`, and `payroll_scope_refs` in `controllers::payroll` enforce one organization-scope boundary across `create_run`, `list_runs`, `get_run`, `calculate_run`, `approve_run`/`pay_run`/`reopen_run`, `run_payslips`, `benchmark_comparison`, `minimum_wage_check`, and `overtime_check` (while keeping payslip masking and self-service `/api/me/payslips`, with `access=admin` holding deployment-wide authority); documented in `spec/auth.md` and `spec/organization-scope-and-concurrent-writes.md`.
+- `calculate_run` and `run_transition` now lock the scoped `payroll_runs` row with `SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` inside the write transaction and re-check the state transition before updating payslips, run status, audit log, and event stream in one transaction.
+- Migration `20261207000144_payslips_live_unique.sql` adds the partial unique index `payslips_live_run_worker_idx` on `payslips (run_pid, worker_pid) WHERE deleted_at IS NULL`.
+
+**Upgrading:** before running migration `000144` against an existing database, confirm there are no duplicate live payslips for any run and worker:
+
+```sql
+SELECT run_pid, worker_pid, count(*)
+  FROM payslips
+ WHERE deleted_at IS NULL
+ GROUP BY run_pid, worker_pid
+HAVING count(*) > 1;
+```
+
+### Fixed — Unicode scalar counting for leave reasons and text caps (WPM-T737, 2026-12-07)
+
+`rules::leave::validate_reason` enforces `MAX_REASON_CHARS = 500` Unicode scalar values after trimming (matching the mobile contract), and `validation::Problems::{cap_text, cap_list}` now count Unicode scalar values rather than UTF-8 bytes when reporting character limits.
+
+**Upgrading:** approved and paid payroll runs are immutable and untouched. Operators reviewing historical runs calculated before this fix can identify any already-approved payslips carrying a plan deduction from an enrolment outside `[period_start, period_end]` with:
+
+```sql
+SELECT r.pid AS run_pid, r.period_start, r.period_end, p.pid AS payslip_pid,
+       b.name AS plan_name, e.starts_on, e.ends_on
+  FROM payslips p
+  JOIN payroll_runs r ON r.pid = p.run_pid AND r.deleted_at IS NULL
+  JOIN benefit_enrollments e ON e.worker_pid = p.worker_pid AND e.deleted_at IS NULL
+  JOIN benefit_plans b ON b.pid = e.plan_pid AND b.deleted_at IS NULL
+ WHERE p.deleted_at IS NULL AND r.status IN ('approved', 'paid')
+   AND (e.starts_on > r.period_end OR e.ends_on < r.period_start)
+   AND EXISTS (
+       SELECT 1 FROM jsonb_array_elements(p.deductions) d
+        WHERE d->>'label' = b.name
+   );
+```
+
+### Fixed — benefit enrolment effective dates in payroll and wellbeing (WPM-D256, WPM-T734, WPM-T735, 2026-12-07)
+
+- Payroll `calculate_run` (`rules::payroll::enrollment_covers_period`) now deducts only benefit enrolments whose effective dates overlap `[period_start, period_end]` (`starts_on <= period_end` and `ends_on` absent or `>= period_start`, whole-period charge matching v1 monthly pay). Enrolments that ended before the period or start after it are excluded.
+- Wellbeing `worker_prompts` and `uptake` (`rules::wellbeing::enrollment_live_on`) now require `starts_on <= today` as well as `ends_on` absent or `>= today`, so future enrolments neither silence prompts nor inflate enrolment conversion.
+
+### Changed — parallel database test harness (WPM-T738, WPM-T646, 2026-12-07)
+
+`scripts/nextest-db.sh` defaults `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false` and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` when running against freshly cloned template databases, and `.config/nextest.toml` adds a four-worker `parallel-database` group for `[profile.parallel]` while keeping `shared_cache` tests serialized under the `redis` group.
+
 ## [0.2.0] - 2026-12-07
 
 **Upgrading:** no migration or setting changes. A `keycloak`-build embedder that called `auth::install_jwt_provider` removes the call.

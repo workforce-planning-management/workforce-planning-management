@@ -6,7 +6,7 @@
 
 | 관심사 | 있는 것 | 읽을 문서 |
 | --- | --- | --- |
-| 스택 | API는 Rust + Axum + Axa + PostgreSQL 18, 클라이언트는 Svelte 5와 TypeScript의 SvelteKit 2 | [architecture.md](../../../../spec/architecture.md) |
+| 스택 | API는 Rust + Axum + Axa + PostgreSQL 19, 클라이언트는 Svelte 5와 TypeScript의 SvelteKit 2 | [architecture.md](../../../../spec/architecture.md) |
 | 설계 규칙 | 순수한 핵심: 규칙은 데이터베이스와 시계에 의존하지 않고, 철저히 테스트한 뒤 컨트롤러에 연결 | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | 명세가 먼저 | 변경은 요구 사항, 결정, 작업, 코드, 테스트가 함께 들어감. 각 작업 항목에는 **검증하지 않은** 것이 적혀 있음 | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | 테스트 | 규칙에 대한 단위 테스트, 데이터베이스를 쓰는 요청 테스트, 로그인을 켜고 실행하는 강제 바이너리, 프런트엔드 단위 테스트와 브라우저 테스트. 변이 점검: 일부러 코드를 깨뜨려 테스트가 실패하는지 확인 | [testing.md](../../../../spec/testing.md) |

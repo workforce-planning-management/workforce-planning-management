@@ -23,7 +23,7 @@ WPM is an all-in-one HR platform that demonstrates the employee lifecycle from h
 
 The demo needs its **own** service instance with authentication off and fictitious data. Never point it at a service that holds real data.
 
-1. Prerequisites: stable Rust, Podman (not Docker), PostgreSQL 18, Node.js 26 and pnpm. `INSTALL.md` has the exact versions and the compose file for a test database.
+1. Prerequisites: stable Rust, Podman (not Docker), PostgreSQL 19, Node.js 26 and pnpm. `INSTALL.md` has the exact versions and the compose file for a test database.
 2. From the repo root, `make run-demo-service` and `make run-demo-ui` (or `make run-demo` for both). `make help` lists the targets.
 3. In the UI, sign in as `example@example.com` (no email is sent). You land on `/demo`, a tour of every page, with a banner saying the data is fictitious.
 

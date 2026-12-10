@@ -19,7 +19,7 @@ Requirements and decisions live in `spec/requirements.md` / `spec/design.md`
 [joiners-and-leavers](../spec/joiners-and-leavers.md),
 [communication-and-leadership](../spec/communication-and-leadership.md),
 [locales](../spec/locales-for-global-sharing-with-svelte/index.md)). Next free
-ids (as of 2026-12-07, checked by `python3 scripts/status.py --check`): **WPM-R316**, **WPM-D256**, **WPM-T734**. Which ids a topic file holds is listed in that topic file and in [`spec/index.md`](../spec/index.md), not here; WPM-R280–R286, WPM-D224–D229 and WPM-T638–T644 are the mobile apps ([`spec/mobile-apps.md`](../spec/mobile-apps.md), proposed; merged 2026-12-05); WPM-R287 and WPM-D230 were left unused. Withdrawn ids (WPM-R71, WPM-D51, WPM-T120–T122, by WPM-D55) are not reused.
+ids (as of 2026-12-10, checked by `python3 scripts/status.py --check`): **WPM-R316**, **WPM-D259**, **WPM-T744**. Which ids a topic file holds is listed in that topic file and in [`spec/index.md`](../spec/index.md), not here; WPM-R280–R286, WPM-D224–D229 and WPM-T638–T644 are the mobile apps ([`spec/mobile-apps.md`](../spec/mobile-apps.md), proposed; merged 2026-12-05); WPM-R287 and WPM-D230 were left unused. Withdrawn ids (WPM-R71, WPM-D51, WPM-T120–T122, by WPM-D55) are not reused.
 
 ## Writing a task entry
 

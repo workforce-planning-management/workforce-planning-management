@@ -11,7 +11,7 @@ Start with the specification: it is the single source of truth, and no code
 lands without it. A change is a requirement (WPM-R*), a design decision
 (WPM-D*), a task (WPM-T*), code and tests.
 
-Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted in spec/implementation-status.md); requirements up to WPM-R217; decisions up to WPM-D150; 143 migrations, 98 controllers, 70 pages. Counts come from [spec/implementation-status.md](spec/implementation-status.md); they count what is declared, not what passes.
+Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted in spec/implementation-status.md); requirements up to WPM-R217; decisions up to WPM-D150; 144 migrations, 98 controllers, 70 pages. Counts come from [spec/implementation-status.md](spec/implementation-status.md); they count what is declared, not what passes.
 
 ## Specification
 
@@ -70,7 +70,7 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [spec/operations/entra-sign-in.md](spec/operations/entra-sign-in.md): operations: Microsoft Entra ID sign-in
 - [spec/operations/runbook.md](spec/operations/runbook.md): operations: the runbook
 - [spec/operations/upgrade-and-migration.md](spec/operations/upgrade-and-migration.md): operations: upgrade and migration
-- [spec/rust-axum-stack.md](spec/rust-axum-stack.md): stack: the Rust and Axum stack: Podman not Docker, PostgreSQL not SQLite, MUSL, MiMalloc
+- [spec/rust-axum-stack.md](spec/rust-axum-stack.md): stack: the Rust and Axum stack: Podman not Docker, PostgreSQL not SQLite, MUSL, jemalloc
 - [spec/rust-clippy-pedantic.md](spec/rust-clippy-pedantic.md): stack: Clippy pedantic for Rust code
 - [spec/rust-async-development-rules.md](spec/rust-async-development-rules.md): stack: async Rust and concurrency rules
 - [spec/rust-tracing-stack.md](spec/rust-tracing-stack.md): stack: tracing and OpenTelemetry environment variables

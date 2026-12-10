@@ -804,3 +804,48 @@ async fn a_future_dated_time_entry_is_refused() {
     })
     .await;
 }
+
+// WPM-R283 (WPM-T737): leave reasons are bounded by 500 Unicode scalar values after trimming,
+// so 500 CJK, supplementary, or combining-mark scalar values succeed while 501 fail with 422.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn leave_reason_accepts_500_unicode_scalar_values_and_refuses_501() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1737", None).await;
+        activate!(&request, &worker).await;
+        let url = format!("/api/workers/{worker}/leave-requests");
+
+        for sample in [
+            "a".repeat(500),
+            "界".repeat(500),
+            "🙂".repeat(500),
+            "e\u{0301}".repeat(250),
+        ] {
+            request
+                .post(&url)
+                .json(&json!({
+                    "kind": "unpaid",
+                    "start_on": "2026-08-03",
+                    "end_on": "2026-08-03",
+                    "reason": format!("  {sample}  "),
+                }))
+                .await
+                .assert_status_ok();
+        }
+
+        let over = request
+            .post(&url)
+            .json(&json!({
+                "kind": "unpaid",
+                "start_on": "2026-08-03",
+                "end_on": "2026-08-03",
+                "reason": "界".repeat(501),
+            }))
+            .await;
+        assert_eq!(over.status_code(), 422, "{}", over.text());
+        assert!(over.text().contains("500 characters"), "{}", over.text());
+    })
+    .await;
+}
