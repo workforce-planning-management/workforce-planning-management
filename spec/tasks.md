@@ -8191,3 +8191,19 @@ following the 2026-12-04 convention. Each finding was checked in source at `0f0c
       tests (the path map included), build; Playwright `payroll-compliance.spec.ts` (list and link, counts and Withheld, axe on the
       summary, a `403` in the catalogue's words, German), axe on both routes in light and dark, the title; screenshots at 390 px light
       and dark and 1280 px dark, no horizontal overflow.
+
+### Work in progress, saved 2026-12-10
+
+State: main at 0199717d (PR #72 inspector role, PR #73 its UI). Released crates and tag are 0.2.1; the inspector (WPM-R316, WPM-T744,
+WPM-T745) is merged but not yet released.
+
+- [ ] WPM-T746 (2026-12-10) **Provision the inspector's Keycloak realm role.** *(WPM-R316)* Add `wpm-payroll-compliance-inspector` and its
+      mapper (`attrs.payroll_compliance_inspector = ["true"]`) to the test realm, as [auth.md](auth.md) documents, and cover it in the
+      Keycloak suite (an inspector token reads `/api/payroll-compliance/runs` and is refused `/api/workers`).
+- [ ] WPM-T747 (2026-12-10) **Show an inspector only what it may open.** *(WPM-R316)* The navigation is the same for everyone, so an
+      inspector sees links that answer `403`. Decide whether the UI should learn the caller's role and hide them.
+- [ ] WPM-T748 (2026-12-10) **Organization names for the inspector.** *(WPM-R316)* The compliance pages show `organization:<uuid>`,
+      since the inspector reads no organization route. Decide whether the compliance list should carry the organization's display name
+      (not personal data) and, if so, add it to the service answer and the UI.
+- [ ] Release the inspector: bump to 0.2.2 (service, domain), CHANGELOGs, tag, publish, republish the site, under the usual publish-age
+      and login rules.
