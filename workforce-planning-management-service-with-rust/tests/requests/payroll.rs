@@ -1373,6 +1373,60 @@ async fn a_workweek_split_across_two_runs_pays_its_premium_once() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A July run calculated after August's staffing change pays who was employed in July: the leaver who worked through July, not
+// the August hire who is active today (WPM-T740, the 2026-12-03 audit's first finding).
+async fn payroll_run_pays_who_was_employed_in_the_period_not_who_is_today() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let leaver = seed_worker!(&request, &org, "ROSTER-740-L", Some(3_600_000)).await;
+        activate!(&request, &leaver).await;
+        let hire = seed_worker!(&request, &org, "ROSTER-740-H", Some(3_600_000)).await;
+        activate!(&request, &hire).await;
+        for to in ["offboarding", "terminated"] {
+            request.post(&format!("/api/workers/{leaver}/status")).json(&json!({ "to": to })).await.assert_status_ok();
+        }
+        // Dates as they would stand in August: the leaver's last day was 31 July, the hire started on 1 August.
+        let pool = workforce_planning_management::db::pool(&ctx);
+        sqlx::query("UPDATE workers SET terminated_on = '2026-08-01' WHERE pid = $1::uuid")
+            .bind(&leaver)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE workers SET hired_on = '2026-08-01' WHERE pid = $1::uuid")
+            .bind(&hire)
+            .execute(pool)
+            .await
+            .unwrap();
+
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid = run["pid"].as_str().unwrap().to_string();
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let paid: Vec<&str> = slips.as_array().unwrap().iter().filter_map(|s| s["worker_pid"].as_str()).collect();
+        assert_eq!(paid, vec![leaver.as_str()], "{slips}");
+
+        // August's run pays the hire and not the leaver.
+        let august: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-08-01", "period_end": "2026-08-31" }))
+            .await
+            .json();
+        let august_pid = august["pid"].as_str().unwrap().to_string();
+        request.post(&format!("/api/payroll-runs/{august_pid}/calculate")).await.assert_status_ok();
+        let slips: Value = request.get(&format!("/api/payroll-runs/{august_pid}/payslips")).await.json();
+        let paid: Vec<&str> = slips.as_array().unwrap().iter().filter_map(|s| s["worker_pid"].as_str()).collect();
+        assert_eq!(paid, vec![hire.as_str()], "{slips}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 // Ended and future benefit enrolments are excluded from payroll deductions across recalculation;
 // only enrolments whose effective dates overlap the run period are deducted (WPM-D256, WPM-T734).
 async fn payroll_skips_benefit_enrollments_outside_the_run_period() {

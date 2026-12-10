@@ -97,3 +97,11 @@ Nothing is stored: no table, no column, no export or erasure wiring.
   Matching v1's whole-period base pay (WPM-T670), an overlapping enrolment charges the plan's full `worker_cost_minor` without
   intra-period day proration; proration belongs with non-monthly pay frequencies if WPM-T670 adopts them. Already-approved and
   paid runs remain immutable and untouched.
+
+- **WPM-D257 — A payroll run's roster is who was employed in the period, not who is employed today.** A salaried, on-payroll worker
+  is on a run for `[period_start, period_end]` when employed on at least one day of it, by the service's one definition of
+  employed (`hired_on <= day` and `terminated_on` absent or `> day`, `rules::metrics::is_employed_on`). Status `active` and
+  `on_leave` count on their dates; `offboarding`, `terminated` and `retired` count only with a `terminated_on` to judge them by;
+  `onboarding` never does. So a July run calculated or recalculated in August pays the July leaver and not the August hire
+  (`rules::payroll::on_payroll_roster`, WPM-T740). Pay and FTE are still today's values, and a mid-period start or end is still
+  paid a whole period: effective-dated pay and proration belong to WPM-T670.

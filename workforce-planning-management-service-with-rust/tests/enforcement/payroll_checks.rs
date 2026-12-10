@@ -74,7 +74,7 @@ const REFERENCE_POLICY_FILE: &str = concat!(
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
-async fn the_checks_read_pay_so_only_payroll_in_the_organization_may_run_them() {
+async fn the_checks_read_pay_so_only_payroll_may_run_them() {
     let (keys, kid) = keys_and_kid();
     unsafe {
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
@@ -139,7 +139,10 @@ async fn the_checks_read_pay_so_only_payroll_in_the_organization_may_run_them() 
             let outsider_code = get(outsider.clone()).await.status_code();
             let ok = get(payroll.clone()).await;
             assert_eq!(plain_code, 403, "{check}: someone who is not payroll");
-            assert_eq!(outsider_code, 404, "{check}: payroll of another organization is told the run does not exist, not that it does");
+            // A `payroll` attribute is a deployment-wide persona (spec/organization-scope-and-concurrent-writes.md, WPM-T666), so payroll
+            // whose own seat is in another organization still runs the check; WPM-T743 asks the owner whether checks that read pay
+            // should be held to the run's organization instead.
+            assert_eq!(outsider_code, 200, "{check}: a payroll persona acts across organizations (WPM-T666)");
             assert_eq!(ok.status_code(), 200, "{check}: payroll in this organization");
         }
     })

@@ -62,6 +62,32 @@ pub fn enrollment_covers_period(
         && ends_on.is_none_or(|end| starts_on <= end && end >= period_start)
 }
 
+/// Whether a worker belongs on a payroll run for `period_start`..=`period_end` (WPM-R13, WPM-T740): employed on at least one
+/// day of the period by [`crate::metrics::is_employed_on`]'s definition (hired on or before the day, not terminated on or before
+/// it), so a run calculated late pays who worked the period, not who works today. A status that has ended employment
+/// (`offboarding`, `terminated`, `retired`) counts only with a termination date to judge it by; `onboarding` never does.
+/// An inverted period matches no one.
+#[must_use]
+pub fn on_payroll_roster(
+    status: &str,
+    hired_on: Date,
+    terminated_on: Option<Date>,
+    period_start: Date,
+    period_end: Date,
+) -> bool {
+    let status_allows = match status {
+        "active" | "on_leave" => true,
+        "offboarding" | "terminated" | "retired" => terminated_on.is_some(),
+        _ => false,
+    };
+    // The first day of the period on which the worker could be employed.
+    let first = hired_on.max(period_start);
+    status_allows
+        && period_start <= period_end
+        && first <= period_end
+        && terminated_on.is_none_or(|t| t > first)
+}
+
 /// The example stub's flat tax rate (percent) above the allowance: the
 /// UK's 20% basic rate, 2025-26 (WPM-T383).
 pub const TAX_RATE_PERCENT: i64 = 20;
@@ -579,6 +605,103 @@ mod tests {
             net_minor: 0,
         };
         assert_eq!(reconcile(&lie), Err("net overflows".to_string()));
+    }
+
+    #[test]
+    fn payroll_roster_follows_employment_in_the_period_not_today() {
+        let d = |y: i32, m: u32, day: u32| crate::dates::ymd(y, m, day).unwrap();
+        let (start, end) = (d(2026, 7, 1), d(2026, 7, 31));
+        // The audit's case: hired in August, active today -> not on July's run.
+        assert!(!on_payroll_roster(
+            "active",
+            d(2026, 8, 1),
+            None,
+            start,
+            end
+        ));
+        // Worked all July, left on 1 August (first day not employed) -> on July's run, whatever the status today.
+        for status in ["terminated", "retired", "offboarding", "active", "on_leave"] {
+            assert!(
+                on_payroll_roster(status, d(2026, 1, 5), Some(d(2026, 8, 1)), start, end),
+                "{status}"
+            );
+        }
+        // An ended status with no date cannot be judged -> not included.
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
+        assert!(!on_payroll_roster(
+            "onboarding",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
+        assert!(!on_payroll_roster(
+            "unknown",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
+        // Boundaries: hired on the last day, terminated on the day after the first.
+        assert!(on_payroll_roster("active", end, None, start, end));
+        assert!(!on_payroll_roster(
+            "active",
+            d(2026, 8, 1),
+            None,
+            start,
+            end
+        ));
+        assert!(on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            Some(d(2026, 7, 2)),
+            start,
+            end
+        ));
+        // Terminated on the first day of the period: employed on no day of it.
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            Some(start),
+            start,
+            end
+        ));
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 1, 5),
+            Some(d(2026, 6, 30)),
+            start,
+            end
+        ));
+        // Hired mid-period and terminated before that start (bad data) -> no employed day.
+        assert!(!on_payroll_roster(
+            "terminated",
+            d(2026, 7, 10),
+            Some(d(2026, 7, 10)),
+            start,
+            end
+        ));
+        assert!(on_payroll_roster(
+            "terminated",
+            d(2026, 7, 10),
+            Some(d(2026, 7, 11)),
+            start,
+            end
+        ));
+        // Inverted period.
+        assert!(!on_payroll_roster(
+            "active",
+            d(2026, 1, 5),
+            None,
+            end,
+            start
+        ));
     }
 
     #[test]

@@ -396,14 +396,26 @@ async fn calculate_run(
                   fte_percent, department, job_title, location, work_jurisdiction, manager_pid, salary_minor,
                   salary_currency, hired_on, terminated_on, engagement_ends_on, deleted_at AS "deleted_at: _"
              FROM workers
-            WHERE deleted_at IS NULL AND organization_ref = $1 AND status IN ('active', 'on_leave')
+            WHERE deleted_at IS NULL AND organization_ref = $1 AND status <> 'onboarding'
               AND salary_minor IS NOT NULL AND NOT (employment_type = ANY($2))
             ORDER BY id"#,
         run.organization_ref,
         &off_payroll,
     )
     .fetch_all(db::pool(&ctx))
-    .await?;
+    .await?
+    .into_iter()
+    // Who was employed in the period, not who is employed today (WPM-T740).
+    .filter(|w| {
+        rules::on_payroll_roster(
+            &w.status,
+            w.hired_on.get(),
+            w.terminated_on.map(SqlDate::get),
+            run.period_start.get(),
+            run.period_end.get(),
+        )
+    })
+    .collect::<Vec<_>>();
     // Jurisdiction parameters for the statutory overtime premium (WPM-D169), resolved once for the organization. Read before
     // the transaction: they are append-only and this run writes none.
     let profiles = super::jurisdictions::profiles_for(
