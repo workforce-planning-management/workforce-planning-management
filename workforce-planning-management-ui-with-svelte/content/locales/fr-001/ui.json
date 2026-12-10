@@ -58,7 +58,8 @@
     "qualifications": "Qualifications",
     "injuryRecords": "Registres des blessures",
     "help": "Aide",
-    "allocations": "Affectations"
+    "allocations": "Affectations",
+    "payrollCompliance": "Conformité de la paie"
   },
   "pr": {
     "retention": "Conservation",
@@ -3548,5 +3549,15 @@
       "available": "{fte} ETP libres",
       "assignmentOver": "Un poste dépasse son propre ETP de {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Décomptes anonymes pour un inspecteur de la conformité de la paie : uniquement les paies clôturées, sans personne ni montant.",
+    "note": "Indicatif. Chaque chiffre compte les bulletins d'une paie clôturée. Un décompte inférieur à {floor}, ou qui permettrait de le retrouver, est masqué. Un résultat correct n'atteste pas que l'employeur est en règle.",
+    "withheld": "Masqué",
+    "payslips": "Bulletins de paie",
+    "organization": "Organisation",
+    "reasons": "Raisons",
+    "total": "Total",
+    "back": "Toutes les paies clôturées"
   }
 }

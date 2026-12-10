@@ -58,7 +58,8 @@
     "qualifications": "Sifa",
     "injuryRecords": "Rekodi za majeraha",
     "help": "Msaada",
-    "allocations": "Mgawanyo wa kazi"
+    "allocations": "Mgawanyo wa kazi",
+    "payrollCompliance": "Uzingatiaji wa mishahara"
   },
   "pr": {
     "retention": "Uhifadhi",
@@ -3539,5 +3540,15 @@
       "available": "FTE {fte} ziko huru",
       "assignmentOver": "Kazi moja imezidi FTE yake yenyewe kwa {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Hesabu zisizo na majina kwa mkaguzi wa uzingatiaji wa mishahara: mizunguko ya mishahara iliyokamilika tu, bila mtu na bila malipo.",
+    "note": "Kielelezo tu. Kila tarakimu inahesabu hati za mishahara katika mzunguko uliokamilika. Hesabu iliyo chini ya {floor}, au inayoweza kuruhusu ikokotolewe, inazuiwa. Sawa si tamko kwamba mwajiri anatii sheria.",
+    "withheld": "Imezuiwa",
+    "payslips": "Hati za mishahara",
+    "organization": "Shirika",
+    "reasons": "Sababu",
+    "total": "Jumla",
+    "back": "Mizunguko yote iliyokamilika"
   }
 }

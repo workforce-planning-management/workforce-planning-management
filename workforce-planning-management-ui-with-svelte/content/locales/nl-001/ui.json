@@ -58,7 +58,8 @@
     "qualifications": "Kwalificaties",
     "injuryRecords": "Registratie van letsel",
     "help": "Help",
-    "allocations": "Toewijzingen"
+    "allocations": "Toewijzingen",
+    "payrollCompliance": "Loonnaleving"
   },
   "pr": {
     "retention": "Bewaartermijn",
@@ -3539,5 +3540,15 @@
       "available": "{fte} FTE vrij",
       "assignmentOver": "Eén functie zit {fte} boven haar eigen FTE"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Anonieme tellingen voor een inspecteur loonnaleving: alleen afgesloten salarisrondes, zonder personen en zonder bedragen.",
+    "note": "Indicatief. Elk getal telt loonstroken in een afgesloten ronde. Een aantal kleiner dan {floor}, of een dat het zou laten afleiden, wordt achtergehouden. Een ok is geen verklaring dat een werkgever zich aan de regels houdt.",
+    "withheld": "Achtergehouden",
+    "payslips": "Loonstroken",
+    "organization": "Organisatie",
+    "reasons": "Redenen",
+    "total": "Totaal",
+    "back": "Alle afgesloten rondes"
   }
 }

@@ -8181,5 +8181,13 @@ following the 2026-12-04 convention. Each finding was checked in source at `0f0c
       `compliance_counts_hide_small_groups_and_protect_the_total`; service `an_inspector_is_named_by_its_own_attribute_and_is_not_privileged`;
       enforcement `a_payroll_compliance_inspector_sees_anonymous_aggregates_and_nothing_else` (against the reference policy: the list and
       summary answer with no worker id and every count withheld for three payslips; a calculated run `404`; runs, payslips, both named
-      checks, workers and audits `403`; a write `403`; a caller with no right `403`). **Not done:** a UI screen for the inspector; a
+      checks, workers and audits `403`; a write `403`; a caller with no right `403`). **Not done:** a
       Keycloak realm role in the test realm (`wpm-payroll-compliance-inspector` is documented in [auth.md](auth.md), not provisioned).
+- [x] WPM-T745 (2026-12-10) **A UI screen for the payroll compliance inspector.** *(WPM-R316, WPM-T744)* `/payroll-compliance` lists the
+      finalised runs (period, organization, status; a link to each) and `/payroll-compliance/[pid]` shows one run's anonymous summary:
+      payslips, and minimum-wage and overtime outcomes and reasons as tables, a withheld count reading "Withheld", never 0, and the
+      small-group note with the floor filled in from the catalogue (not the service's English). A nav link; strings in every `-001`
+      locale (AI-written, not reviewed by native speakers) and `en-gb` spelling overrides. **Verified:** `pnpm check`, lint, 445 unit
+      tests (the path map included), build; Playwright `payroll-compliance.spec.ts` (list and link, counts and Withheld, axe on the
+      summary, a `403` in the catalogue's words, German), axe on both routes in light and dark, the title; screenshots at 390 px light
+      and dark and 1280 px dark, no horizontal overflow.

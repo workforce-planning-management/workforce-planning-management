@@ -58,7 +58,8 @@
     "qualifications": "Qualifikationen",
     "injuryRecords": "Verletzungsmeldungen",
     "help": "Hilfe",
-    "allocations": "Zuordnungen"
+    "allocations": "Zuordnungen",
+    "payrollCompliance": "Lohnabrechnungs-Compliance"
   },
   "pr": {
     "retention": "Aufbewahrung",
@@ -3539,5 +3540,15 @@
       "available": "{fte} VZÄ frei",
       "assignmentOver": "Eine Stelle liegt um {fte} über ihrem eigenen VZÄ"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Anonyme Zählungen für eine Prüfstelle der Lohnabrechnung: nur abgeschlossene Abrechnungsläufe, ohne Personen und ohne Beträge.",
+    "note": "Richtwert. Jede Zahl zählt Lohnabrechnungen eines abgeschlossenen Laufs. Eine Zahl unter {floor} oder eine, aus der sie sich errechnen ließe, wird zurückgehalten. Ein Ok ist keine Aussage, dass ein Arbeitgeber die Vorschriften einhält.",
+    "withheld": "Zurückgehalten",
+    "payslips": "Lohnabrechnungen",
+    "organization": "Organisation",
+    "reasons": "Gründe",
+    "total": "Gesamt",
+    "back": "Alle abgeschlossenen Läufe"
   }
 }

@@ -32,5 +32,11 @@
   },
   "values": {
     "reorganization": "Reorganisation"
+  },
+  "payrollCompliance": {
+    "organization": "Organisation",
+    "intro": "Anonymous counts for a payroll compliance inspector: finalised payroll runs only, with no person and no pay.",
+    "note": "Indicative. Each figure counts payslips in a finalised run. A count smaller than {floor}, or one that would let it be worked out, is withheld. An ok is not a statement that an employer complies.",
+    "back": "All finalised runs"
   }
 }

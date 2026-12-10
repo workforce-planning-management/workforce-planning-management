@@ -58,7 +58,8 @@
     "qualifications": "Cymwysterau",
     "injuryRecords": "Cofnodion anafiadau",
     "help": "Cymorth",
-    "allocations": "Dyraniadau"
+    "allocations": "Dyraniadau",
+    "payrollCompliance": "Cydymffurfio cyflogres"
   },
   "pr": {
     "retention": "Cadw data",
@@ -3575,5 +3576,15 @@
       "available": "{fte} CALl yn rhydd",
       "assignmentOver": "Mae un swydd dros ei CALl ei hun o {fte}"
     }
+  },
+  "payrollCompliance": {
+    "intro": "Cyfrifon dienw i arolygydd cydymffurfio cyflogres: rhediadau cyflogres terfynol yn unig, heb unrhyw berson na thâl.",
+    "note": "Dangosol. Mae pob ffigur yn cyfrif slipiau cyflog mewn rhediad terfynol. Mae cyfrif llai na {floor}, neu un a fyddai'n gadael i rywun ei gyfrifo, yn cael ei atal. Nid yw iawn yn ddatganiad bod cyflogwr yn cydymffurfio.",
+    "withheld": "Wedi'i atal",
+    "payslips": "Slipiau cyflog",
+    "organization": "Sefydliad",
+    "reasons": "Rhesymau",
+    "total": "Cyfanswm",
+    "back": "Pob rhediad terfynol"
   }
 }

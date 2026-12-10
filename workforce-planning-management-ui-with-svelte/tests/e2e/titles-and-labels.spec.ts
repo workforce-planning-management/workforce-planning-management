@@ -91,6 +91,7 @@ const TITLED: Array<[string, string]> = [
   ["/org-chart", "Org chart"],
   ["/payroll", "Payroll"],
   [`/payroll/${PID}`, "Payroll"],
+  ["/payroll-compliance", "Payroll compliance"],
   ["/privacy", "Privacy"],
   ["/requisitions", "Vacancies"],
   [`/requisitions/${PID}`, "Vacancies"],
