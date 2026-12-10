@@ -551,3 +551,8 @@ A run pays a salaried, on-payroll worker employed on at least one day of `[perio
 The musl build's global allocator is jemalloc through `tikv-jemallocator`, with its background purge thread turned on at start through
 `tikv-jemalloc-ctl`; other targets keep the system allocator. The owner's choice; it reverses the stack's earlier "MiMalloc not jemalloc".
 See [rust-axum-stack.md](rust-axum-stack.md).
+
+## WPM-D259 — Payroll checks stay deployment-wide for auditors (2026-12-10)
+
+A `payroll` persona runs the minimum-wage and overtime checks in every organization, because payroll must be auditable by government
+entities; each check is audit-logged. The owner's decision on WPM-T743. See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).

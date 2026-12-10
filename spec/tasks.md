@@ -8065,7 +8065,7 @@ No code change is part-done. What was in progress is the follow-up below; the ot
       (RUSTSEC-2026-0649 and -0650; fixed in 0.2.0). The first advisory's severity is a judgement: no CVSS score was computed.
 - [~] WPM-T732 (2026-12-07) **Repository housekeeping.** **Part done (2026-12-07):** Dependabot #60
       (`taiki-e/install-action` 2.90.11, commit `073e1fd0`) applied across `.github/workflows/ci.yml` as the project's own commit.
-      **Dependabot #60 closed 2026-12-10** as superseded by that commit. **Remaining (owner):** republish the documentation site (`make publish-github-pages`);
+      **Dependabot #60 closed 2026-12-10** as superseded by that commit; the documentation site was republished 2026-12-10 (export `4d9520e0`, Pages deploy green). **Remaining (owner):**
       set CodeFloe's default branch to `main` (currently `fix/atomic-database-restore`); delete merged remote branches; decide on
       the six unmerged `worktree-agent-*` branches (`a163334aa083a5da2`, `a3c6205486417fb13`, `a3d5ad7f52fec73ea`,
       `a472e9b9322b13c9d`, `ad9c3b5d4ecf094d1`, `afee2c2de5da3f33e`) and `stash@{0}`, and on the `wpm-mobile-apps` worktree, whose
@@ -8161,7 +8161,7 @@ following the 2026-12-04 convention. Each finding was checked in source at `0f0c
 - [x] WPM-T742 (2026-12-10) **jemalloc for the musl build.** *(WPM-D258)* `mimalloc` is replaced by `tikv-jemallocator` 0.8 as the
       global allocator, and `tikv-jemalloc-ctl` 0.8 turns on the background purge thread at start; both are musl-only dependencies, as
       `mimalloc` was. **Not verified:** a musl build (no workflow builds one; the container image is glibc and keeps the system allocator).
-- [ ] WPM-T743 (2026-12-10) **Decide whether the payroll checks that read pay are held to the run's organization.** *(WPM-R13, WPM-T666; owner)*
+- [x] WPM-T743 (2026-12-10) **Decide whether the payroll checks that read pay are held to the run's organization.** *(WPM-R13, WPM-T666; owner)*
       WPM-T666 made every payroll run endpoint follow one boundary, under which a `payroll`, `hr`, `svc` or `access=admin` persona acts
       across all organizations ([organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md)). Before it,
       `minimum-wage-check` and `overtime-check` used membership scope alone, and `tests/enforcement/payroll_checks.rs` still expected a
@@ -8169,3 +8169,5 @@ following the 2026-12-04 convention. Each finding was checked in source at `0f0c
       database suite; the test now follows the spec (`200`) and is renamed `the_checks_read_pay_so_only_payroll_may_run_them`.
       **Question for the owner:** keep the persona deployment-wide for these checks (as now), or hold every pay-reading payroll endpoint to
       membership in the run's organization, which would change the spec and the T666 test together.
+      **Decided by the owner, 2026-12-10 (WPM-D259): no.** Payroll must be auditable by government entities, so a `payroll` persona keeps
+      running the checks across organizations; the current code and both tests already say so.

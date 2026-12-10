@@ -140,8 +140,7 @@ async fn the_checks_read_pay_so_only_payroll_may_run_them() {
             let ok = get(payroll.clone()).await;
             assert_eq!(plain_code, 403, "{check}: someone who is not payroll");
             // A `payroll` attribute is a deployment-wide persona (spec/organization-scope-and-concurrent-writes.md, WPM-T666), so payroll
-            // whose own seat is in another organization still runs the check; WPM-T743 asks the owner whether checks that read pay
-            // should be held to the run's organization instead.
+            // whose own seat is in another organization still runs the check: payroll must be auditable by government entities (WPM-D259).
             assert_eq!(outsider_code, 200, "{check}: a payroll persona acts across organizations (WPM-T666)");
             assert_eq!(ok.status_code(), 200, "{check}: payroll in this organization");
         }
