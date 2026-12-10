@@ -1515,22 +1515,66 @@ fn statutory_outcome(
 /// configured weekly floor, or `null` where none is configured), and a post nobody recorded answers `unknown`, never "no overtime".
 /// The audit entry holds counts, never names.
 #[debug_handler]
-#[expect(
-    clippy::too_many_lines,
-    reason = "payslips → workers → posts → time → rules → outcome, linearly"
-)]
 async fn overtime_check(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     use serde_json::json;
-    use std::collections::BTreeMap;
 
     let run = scoped_run(&ctx, &caller, &pid).await?;
-    let slips = live_payslips(&ctx, Some(run.pid), None).await?;
+    let check = check_overtime(&ctx, &run).await?;
+    db::audit(
+        &mut *read_connection(&ctx).await?,
+        "payroll_run",
+        run.pid,
+        "overtime_checked",
+        caller.actor(),
+        Some(
+            json!({ "payslips": check.payslips, "counts": check.counts, "reasons": check.reasons }),
+        ),
+    )
+    .await?;
+    format::json(json!({
+        "run_pid": run.pid,
+        "period_start": run.period_start,
+        "period_end": run.period_end,
+        "indicative": true,
+        "note": OVERTIME_NOTE,
+        "payslips": check.payslips,
+        "counts": check.counts,
+        "reasons": check.reasons,
+        "workers": check.rows,
+    }))
+}
+
+/// One run's statutory-overtime derivation: what the check route answers, and the counts the compliance summary shows.
+pub(crate) struct OvertimeCheck {
+    /// Payslips derived.
+    pub payslips: usize,
+    /// Payslips by outcome, every outcome present.
+    pub counts: std::collections::BTreeMap<&'static str, u64>,
+    /// Why an outcome was not derived.
+    pub reasons: std::collections::BTreeMap<&'static str, u64>,
+    /// A row per payslip: worker, outcome, reason, and the derivation.
+    pub rows: Vec<serde_json::Value>,
+}
+
+/// Derive statutory overtime for each payslip's worker over a run's period. Authorizing and auditing are the caller's.
+#[expect(
+    clippy::too_many_lines,
+    reason = "payslips → workers → posts → time → rules → outcome, linearly"
+)]
+pub(crate) async fn check_overtime(
+    ctx: &AppContext,
+    run: &payroll_runs::Model,
+) -> Result<OvertimeCheck> {
+    use serde_json::json;
+    use std::collections::BTreeMap;
+
+    let slips = live_payslips(ctx, Some(run.pid), None).await?;
     let worker_pids: Vec<Uuid> = slips.iter().map(|slip| slip.worker_pid).collect();
-    let people: BTreeMap<Uuid, workers::Model> = workers_by_pid(&ctx, &worker_pids).await?;
+    let people: BTreeMap<Uuid, workers::Model> = workers_by_pid(ctx, &worker_pids).await?;
     // The status a person recorded on each seat a worker holds.
     let mut seats: BTreeMap<Uuid, Vec<String>> = BTreeMap::new();
     for seat in sqlx::query!(
@@ -1538,7 +1582,7 @@ async fn overtime_check(
           WHERE holder_worker_pid = ANY($1) AND state <> 'abolished' ORDER BY id",
         &worker_pids,
     )
-    .fetch_all(db::pool(&ctx))
+    .fetch_all(db::pool(ctx))
     .await?
     {
         if let Some(holder) = seat.holder_worker_pid {
@@ -1563,7 +1607,7 @@ async fn overtime_check(
         SqlDate(year_from),
         run.period_end,
     )
-    .fetch_all(db::pool(&ctx))
+    .fetch_all(db::pool(ctx))
     .await?;
     let mut days: BTreeMap<Uuid, BTreeMap<Date, u32>> = BTreeMap::new();
     let mut year_days: BTreeMap<Uuid, BTreeMap<Date, u32>> = BTreeMap::new();
@@ -1586,7 +1630,7 @@ async fn overtime_check(
         }
     }
     let profiles = super::jurisdictions::profiles_for(
-        crate::db::pool(&ctx),
+        crate::db::pool(ctx),
         std::slice::from_ref(&run.organization_ref),
     )
     .await?;
@@ -1612,7 +1656,7 @@ async fn overtime_check(
     let mut reasons: BTreeMap<&'static str, u64> = BTreeMap::new();
     let no_days = BTreeMap::new();
     let holidays = holiday_dates(
-        &mut *read_connection(&ctx).await?,
+        &mut *read_connection(ctx).await?,
         &run.organization_ref,
         year_from,
         run.period_end.get(),
@@ -1645,26 +1689,120 @@ async fn overtime_check(
         }
         rows.push(row);
     }
+    Ok(OvertimeCheck {
+        payslips: slips.len(),
+        counts,
+        reasons,
+        rows,
+    })
+}
+
+/// What the compliance summary says about itself on every answer (WPM-R316).
+const COMPLIANCE_NOTE: &str = "Anonymous and indicative. Counts of a finalised run's payslips by minimum-wage and statutory-overtime \
+     outcome; a count under the small-group floor is withheld, and so is any count or total that would let it be worked out. No \
+     person, pay figure or identifier is shown. An ok is not a statement that an employer complies.";
+
+/// The finalised states a compliance inspector may see: a draft or calculated run is still being worked on.
+const FINAL_STATES: &[&str] = &["approved", "paid"];
+
+/// `GET /api/payroll-compliance/runs` — the finalised payroll runs of every organization, for a payroll compliance inspector
+/// (WPM-R316): which run, where, when, and its state. Not the approver or the notes, which can name a person.
+#[debug_handler]
+async fn compliance_runs(State(ctx): State<AppContext>, page: super::Page) -> Result<Response> {
+    let window = super::window(&page)?;
+    let (limit, offset) = window.bounds();
+    let finals: Vec<String> = FINAL_STATES.iter().map(|s| (*s).to_string()).collect();
+    let rows = sqlx::query!(
+        r#"SELECT pid, organization_ref, period_start AS "period_start: SqlDate", period_end AS "period_end: SqlDate", status
+             FROM payroll_runs
+            WHERE deleted_at IS NULL AND status = ANY($1)
+            ORDER BY id LIMIT $2 OFFSET $3"#,
+        &finals,
+        limit,
+        offset,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    Ok(window.respond(
+        rows.iter()
+            .map(|r| {
+                serde_json::json!({
+                    "pid": r.pid,
+                    "organization_ref": r.organization_ref,
+                    "period_start": r.period_start,
+                    "period_end": r.period_end,
+                    "status": r.status,
+                })
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
+/// A suppressed table as JSON: each outcome's count or `null` where withheld, and the total or `null`.
+fn suppressed_json(
+    table: &crate::rules::suppression::Suppressed<&'static str>,
+) -> serde_json::Value {
+    let cells: serde_json::Map<String, serde_json::Value> = table
+        .cells
+        .iter()
+        .map(|(name, n)| ((*name).to_string(), serde_json::json!(n)))
+        .collect();
+    serde_json::json!({ "counts": cells, "total": table.total })
+}
+
+/// `GET /api/payroll-compliance/runs/{pid}` — one finalised run's anonymous compliance summary (WPM-R316, WPM-D259): payslips by
+/// minimum-wage outcome and by statutory-overtime outcome, and the reasons an outcome was unknown, each count under the small-group
+/// floor withheld with complementary suppression. A run that is not approved or paid is `404`. The read is audited, with counts.
+#[debug_handler]
+async fn compliance_summary(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    use serde_json::json;
+
+    let run = find_run(&ctx, records::parse_pid(&pid)?).await?;
+    if !FINAL_STATES.contains(&run.status.as_str()) {
+        return Err(Error::NotFound);
+    }
+    let floor = crate::rules::equality_monitoring::DEFAULT_FLOOR;
+    let wage = check_minimum_wage(&ctx, &run, &mut std::collections::BTreeMap::new()).await?;
+    let overtime = check_overtime(&ctx, &run).await?;
+    let table = |counts: &std::collections::BTreeMap<&'static str, u64>| {
+        let cells: Vec<(&'static str, u64)> = counts.iter().map(|(k, v)| (*k, *v)).collect();
+        suppressed_json(&rules::compliance_counts(&cells, floor))
+    };
+    let payslips = rules::compliance_counts(
+        &[("payslips", u64::try_from(wage.payslips).unwrap_or(u64::MAX))],
+        floor,
+    );
+    let minimum_wage =
+        json!({ "outcomes": table(&wage.counts), "unknown_reasons": table(&wage.reasons) });
+    let overtime_table =
+        json!({ "outcomes": table(&overtime.counts), "reasons": table(&overtime.reasons) });
+    let body = json!({
+        "run_pid": run.pid,
+        "organization_ref": run.organization_ref,
+        "period_start": run.period_start,
+        "period_end": run.period_end,
+        "status": run.status,
+        "indicative": true,
+        "note": COMPLIANCE_NOTE,
+        "small_group_floor": floor,
+        "payslips": payslips.total,
+        "minimum_wage": minimum_wage,
+        "overtime": overtime_table,
+    });
     db::audit(
         &mut *read_connection(&ctx).await?,
         "payroll_run",
         run.pid,
-        "overtime_checked",
+        "compliance_summarized",
         caller.actor(),
-        Some(json!({ "payslips": slips.len(), "counts": counts, "reasons": reasons })),
+        Some(json!({ "minimum_wage": minimum_wage, "overtime": overtime_table })),
     )
     .await?;
-    format::json(json!({
-        "run_pid": run.pid,
-        "period_start": run.period_start,
-        "period_end": run.period_end,
-        "indicative": true,
-        "note": OVERTIME_NOTE,
-        "payslips": slips.len(),
-        "counts": counts,
-        "reasons": reasons,
-        "workers": rows,
-    }))
+    format::json(body)
 }
 
 /// The payroll routes.
@@ -1684,6 +1822,8 @@ pub fn routes() -> Routes {
             get(minimum_wage_check),
         )
         .add("/payroll-runs/{pid}/overtime-check", get(overtime_check))
+        .add("/payroll-compliance/runs", get(compliance_runs))
+        .add("/payroll-compliance/runs/{pid}", get(compliance_summary))
         .add("/workers/{pid}/payslips", get(worker_payslips))
         .add("/benchmarks", post(create_benchmark))
         .add("/benchmarks", get(list_benchmarks))

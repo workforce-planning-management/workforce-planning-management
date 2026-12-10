@@ -19,6 +19,7 @@ One API; five typical policy personas expressed over `attrs`:
 | **manager** | read team records (salary masked), approve team leave, run team reviews — scoped by `resource.manager` / department |
 | **hr** | full employee lifecycle in their remit (`resource.department`), reviews, succession |
 | **payroll** | payroll runs + payslips + salary fields |
+| **payroll compliance inspector** | external, e.g. a government labour or tax inspectorate (WPM-R316): `GET /api/payroll-compliance/runs` and `GET /api/payroll-compliance/runs/{pid}`, anonymous aggregates of finalised runs only; every other route `403`, no write; not privileged for need-to-know |
 | **resource manager** | read and write people's allocations in the organization, not their own (WPM-R276); no salary, leave kind or other HR record; not privileged for need-to-know |
 
 ## Record-level attributes
@@ -285,6 +286,7 @@ Keycloak without re-deriving the realm-mapper configuration.
    | `hr` | realm role `wpm-hr` | role present ⇒ `attrs.hr = ["true"]` |
    | `payroll` | realm role `wpm-payroll` | role present ⇒ `attrs.payroll = ["true"]` |
    | `resource_manager` | realm role `wpm-resource-manager` | role present ⇒ `attrs.resource_manager = ["true"]` (WPM-R276); not an administrator and gets no `access` level; its allocation writes pass on the role itself |
+   | `payroll_compliance_inspector` | realm role `wpm-payroll-compliance-inspector` | role present ⇒ `attrs.payroll_compliance_inspector = ["true"]` (WPM-R316); give it no other role: with `hr`, `payroll`, `svc` or `access=admin` beside it the token is that persona, not an inspector |
    | `svc` | realm role `wpm-svc` | role present ⇒ `attrs.svc = ["true"]` (granted only to a service-account client, never a human realm user) |
    | `access` | realm roles `wpm-admin`, `wpm-hr` | `wpm-admin` ⇒ `attrs.access = ["admin"]`; else `wpm-hr` ⇒ `attrs.access = ["write"]`; otherwise no `access` attribute. A person's own writes go through the self-service routes, which do not read it |
    | `department` | group path, e.g. `/org/engineering` | group membership ⇒ the path's leaf segment, `attrs.department = ["engineering"]` (one row per department group the user is in) |

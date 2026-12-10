@@ -651,3 +651,7 @@ acceptance criteria and traces to the tasks that delivered it:
 - **WPM-R312–R314** (2026-12-04) the service's own outbound TLS offers the hybrid group `X25519MLKEM768` first; a cryptography inventory is kept and a check fails when it goes stale; no unaudited post-quantum package and no quantum-safety claim. See [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md).
 - **WPM-R315** (2026-12-05) an organization may be in multiple time zones (global companies, worldwide nonprofits, multinational
   agencies, nomad workers), so a time entry carries its own IANA time zone and "today" is judged in it. See [worldwide.md](worldwide.md).
+- **WPM-R316** (2026-12-10, the owner's decision) payroll is auditable by government entities through a **payroll compliance
+  inspector**, an external role (token attribute `payroll_compliance_inspector`) that sees anonymous compliance aggregates of finalised
+  payroll runs across the deployment (minimum-wage and statutory-overtime outcomes, with every small group withheld) and never sees
+  person-identifying information, pay, any other route, or a write. See [payroll-compensation.md](payroll-compensation.md).

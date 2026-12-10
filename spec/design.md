@@ -551,3 +551,8 @@ A run pays a salaried, on-payroll worker employed on at least one day of `[perio
 The musl build's global allocator is jemalloc through `tikv-jemallocator`, with its background purge thread turned on at start through
 `tikv-jemalloc-ctl`; other targets keep the system allocator. The owner's choice; it reverses the stack's earlier "MiMalloc not jemalloc".
 See [rust-axum-stack.md](rust-axum-stack.md).
+
+## WPM-D259 — Government audit through an anonymous compliance inspector (2026-12-10)
+
+Payroll is auditable by government entities through a payroll compliance inspector who sees only anonymous, small-group-suppressed
+aggregates of finalised runs; the `payroll` persona's reach is unchanged. The owner's decision on WPM-T743. See [payroll-compensation.md](payroll-compensation.md).

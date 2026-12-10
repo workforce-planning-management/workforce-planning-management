@@ -38,9 +38,12 @@ pub enum Audience {
     Worker(WorkerLevel),
     /// `/api/reviews/{pid}`: the review's worker decides, as for [`WorkerLevel::WithManagers`].
     ReviewRecord,
+    /// Anonymous payroll compliance aggregates (WPM-R316): HR, payroll, service and administrator callers by token, and a
+    /// [`PAYROLL_COMPLIANCE_INSPECTOR`]. Never a membership alone: the figures span every organization in the deployment.
+    Compliance,
 }
 
-use Audience::{ControllerDecides, Open, Privileged, ReviewRecord, Worker};
+use Audience::{Compliance, ControllerDecides, Open, Privileged, ReviewRecord, Worker};
 use WorkerLevel::{InScope, SelfOnly, WithManagers};
 
 /// Every `GET` route under `/api` (without the prefix), and who may read it. `{}` matches one
@@ -187,6 +190,8 @@ pub const READS: &[(&str, Audience)] = &[
     ("positions/critical-continuity", ControllerDecides),
     ("positions/establishment", ControllerDecides),
     ("positions/vacancy-age", ControllerDecides),
+    ("payroll-compliance/runs", Compliance),
+    ("payroll-compliance/runs/{}", Compliance),
     ("payroll-runs", Privileged),
     ("payroll-runs/{}", Privileged),
     ("payroll-runs/{}/payslips", Privileged),
@@ -457,6 +462,23 @@ pub fn partner_may(is_read: bool, path: &str) -> bool {
                 .is_some_and(|rest| !rest.is_empty() && !rest.contains('/')))
 }
 
+/// The token attribute (`"true"`) of an external payroll compliance inspector, such as a government labour or tax inspectorate
+/// (WPM-R316, WPM-D259). It sees anonymous compliance aggregates of finalised payroll runs (minimum wage, overtime) across the
+/// deployment and nothing else: no person, no pay, no other route, no write.
+pub const PAYROLL_COMPLIANCE_INSPECTOR: &str = "payroll_compliance_inspector";
+
+/// Whether a caller who is a payroll compliance inspector and holds no HR, payroll, service or administrator right may make this
+/// request: a read of the compliance run list or one run's compliance summary, and nothing else (WPM-R316).
+#[must_use]
+pub fn inspector_may(is_read: bool, path: &str) -> bool {
+    let path = path.trim_end_matches('/');
+    is_read
+        && (path == "/api/payroll-compliance/runs"
+            || path
+                .strip_prefix("/api/payroll-compliance/runs/")
+                .is_some_and(|rest| !rest.is_empty() && !rest.contains('/')))
+}
+
 /// Whether the roles held make the caller a partner and nothing else. No role at all is not a partner.
 #[must_use]
 pub fn is_partner_only(roles: &[&str]) -> bool {
@@ -466,6 +488,42 @@ pub fn is_partner_only(roles: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_inspector_reads_the_compliance_aggregates_and_nothing_else() {
+        assert!(inspector_may(true, "/api/payroll-compliance/runs"));
+        assert!(inspector_may(true, "/api/payroll-compliance/runs/"));
+        assert!(inspector_may(
+            true,
+            "/api/payroll-compliance/runs/0b7c0f43-6f9e-4a2b-9d7e-2f1a6c3d4e5f"
+        ));
+        // No write, even to its own routes.
+        assert!(!inspector_may(false, "/api/payroll-compliance/runs"));
+        assert!(!inspector_may(false, "/api/payroll-compliance/runs/x"));
+        // Nothing deeper, and nothing personal.
+        for path in [
+            "/api/payroll-compliance/runs/x/payslips",
+            "/api/payroll-compliance",
+            "/api/payroll-runs",
+            "/api/payroll-runs/x/minimum-wage-check",
+            "/api/payroll-runs/x/overtime-check",
+            "/api/payroll-runs/x/payslips",
+            "/api/workers",
+            "/api/workers/x",
+            "/api/me",
+            "/api/audits",
+        ] {
+            assert!(!inspector_may(true, path), "{path}");
+        }
+        assert_eq!(
+            classify_read("/api/payroll-compliance/runs"),
+            Some(Compliance)
+        );
+        assert_eq!(
+            classify_read("/api/payroll-compliance/runs/x"),
+            Some(Compliance)
+        );
+    }
 
     fn facts(privileged: bool, relation: Relation) -> Facts {
         Facts {

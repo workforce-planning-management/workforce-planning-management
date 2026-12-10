@@ -45,6 +45,15 @@ pub fn has_privileged_attrs(claims: &Claims) -> bool {
             .is_some_and(|values| values.iter().any(|v| v == "admin"))
 }
 
+/// Whether the verified token names an external payroll compliance inspector (WPM-R316).
+#[must_use]
+pub fn is_payroll_compliance_inspector(claims: &Claims) -> bool {
+    claims
+        .attrs
+        .get(access::PAYROLL_COMPLIANCE_INSPECTOR)
+        .is_some_and(|values| values.iter().any(|v| v == "true"))
+}
+
 fn denied(audience: &str) -> Response {
     tracing::warn!(audience, "need-to-know: read refused");
     (
@@ -172,6 +181,10 @@ async fn allowed(
         Audience::Privileged => {
             Ok(has_privileged_attrs(claims) || privileged_by_membership(ctx, claims, None).await?)
         }
+        // Deployment-wide aggregates: a token right, never a membership alone (WPM-R316).
+        Audience::Compliance => {
+            Ok(has_privileged_attrs(claims) || is_payroll_compliance_inspector(claims))
+        }
         Audience::Worker(level) => {
             if has_privileged_attrs(claims) {
                 return Ok(true);
@@ -231,6 +244,14 @@ pub async fn need_to_know_mw(
     }
     let path = req.uri().path().to_string();
     let is_read = matches!(*req.method(), Method::GET | Method::HEAD);
+    // An inspector with no other right reads the compliance aggregates and nothing else, and writes nothing (WPM-R316).
+    if let Some(claims) = caller.claims()
+        && is_payroll_compliance_inspector(claims)
+        && !has_privileged_attrs(claims)
+        && !access::inspector_may(is_read, &path)
+    {
+        return denied("PayrollComplianceInspector");
+    }
     // A caller who holds only the partner role reads the frozen packs and nothing else (WPM-R69).
     if path.starts_with("/api/")
         && let Some(claims) = caller.claims()
@@ -311,6 +332,24 @@ mod tests {
         assert!(!has_privileged_attrs(&claims(&[("hr", &["false"])])));
         assert!(!has_privileged_attrs(&claims(&[("hr", &["yes"])])));
         assert!(!has_privileged_attrs(&claims(&[("dept", &["cardiology"])])));
+    }
+
+    #[test]
+    fn an_inspector_is_named_by_its_own_attribute_and_is_not_privileged() {
+        let inspector = claims(&[(access::PAYROLL_COMPLIANCE_INSPECTOR, &["true"])]);
+        assert!(is_payroll_compliance_inspector(&inspector));
+        assert!(
+            !has_privileged_attrs(&inspector),
+            "an inspector reads no person"
+        );
+        assert!(!is_payroll_compliance_inspector(&claims(&[(
+            access::PAYROLL_COMPLIANCE_INSPECTOR,
+            &["false"]
+        )])));
+        assert!(!is_payroll_compliance_inspector(&claims(&[(
+            "payroll",
+            &["true"]
+        )])));
     }
 
     #[test]

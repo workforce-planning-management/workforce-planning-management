@@ -88,6 +88,21 @@ pub fn on_payroll_roster(
         && terminated_on.is_none_or(|t| t > first)
 }
 
+/// A run's compliance counts as an inspector may see them (WPM-R316): each outcome's count, hidden under the small-group
+/// `floor` with the total protected from subtraction ([`crate::suppression::with_total`]), so a figure about one or two people is
+/// never shown. A count too large for the platform is hidden rather than wrapped.
+#[must_use]
+pub fn compliance_counts(
+    cells: &[(&'static str, u64)],
+    floor: usize,
+) -> crate::suppression::Suppressed<&'static str> {
+    let cells: Vec<(&'static str, usize)> = cells
+        .iter()
+        .map(|(name, n)| (*name, usize::try_from(*n).unwrap_or(usize::MAX)))
+        .collect();
+    crate::suppression::with_total(&cells, floor)
+}
+
 /// The example stub's flat tax rate (percent) above the allowance: the
 /// UK's 20% basic rate, 2025-26 (WPM-T383).
 pub const TAX_RATE_PERCENT: i64 = 20;
@@ -605,6 +620,34 @@ mod tests {
             net_minor: 0,
         };
         assert_eq!(reconcile(&lie), Err("net overflows".to_string()));
+    }
+
+    #[test]
+    fn compliance_counts_hide_small_groups_and_protect_the_total() {
+        // Three below the minimum wage among forty: the three are hidden, and so is the next smallest, so 3 cannot be
+        // recovered by subtraction from the total.
+        let shown = compliance_counts(
+            &[("below", 3), ("near", 12), ("ok", 25), ("unknown", 0)],
+            10,
+        );
+        let cell = |name: &str| {
+            shown
+                .cells
+                .iter()
+                .find(|(k, _)| *k == name)
+                .and_then(|(_, n)| *n)
+        };
+        assert_eq!(cell("below"), None);
+        assert_eq!(cell("unknown"), Some(0), "a zero names nobody");
+        assert!(cell("near").is_none() || shown.total.is_none(), "{shown:?}");
+        // Every count at or above the floor, and the total, shown as they are.
+        let all = compliance_counts(&[("below", 10), ("ok", 30)], 10);
+        assert_eq!(all.total, Some(40));
+        assert_eq!(all.cells, vec![("below", Some(10)), ("ok", Some(30))]);
+        // A run of three people shows no count but zeros.
+        let tiny = compliance_counts(&[("below", 1), ("ok", 2)], 10);
+        assert!(tiny.cells.iter().all(|(_, n)| n.is_none()));
+        assert_eq!(tiny.total, None);
     }
 
     #[test]
