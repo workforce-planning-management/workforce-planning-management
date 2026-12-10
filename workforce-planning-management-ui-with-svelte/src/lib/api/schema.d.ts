@@ -12144,6 +12144,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payroll-compliance/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Finalised (approved or paid) payroll runs of every organization, for a payroll compliance inspector and HR, payroll, service and administrator tokens (WPM-R316): run, organization, period and state; never the approver or notes */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Finalised runs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll-compliance/runs/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One finalised run's anonymous compliance summary (WPM-R316, WPM-D259): payslips by minimum-wage and statutory-overtime outcome, and the reasons an outcome is unknown; a count under the small-group floor, or one that would reveal it, is null. No person, pay or identifier. Audited with the counts. A draft or calculated run is 404 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The anonymous compliance summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payroll-runs": {
         parameters: {
             query?: never;

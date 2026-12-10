@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pid, organization_ref, period_start AS \"period_start: SqlDate\", period_end AS \"period_end: SqlDate\", status\n             FROM payroll_runs\n            WHERE deleted_at IS NULL AND status = ANY($1)\n            ORDER BY id LIMIT $2 OFFSET $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "organization_ref",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "organization_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "period_start: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "period_start"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "period_end: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "period_end"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "81b3caa8a3d731d7164584fe69a46ddcb7feaabfbce77e57940da44e61ec7223"
+}

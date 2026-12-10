@@ -8169,5 +8169,17 @@ following the 2026-12-04 convention. Each finding was checked in source at `0f0c
       database suite; the test now follows the spec (`200`) and is renamed `the_checks_read_pay_so_only_payroll_may_run_them`.
       **Question for the owner:** keep the persona deployment-wide for these checks (as now), or hold every pay-reading payroll endpoint to
       membership in the run's organization, which would change the spec and the T666 test together.
-      **Decided by the owner, 2026-12-10 (WPM-D259): no.** Payroll must be auditable by government entities, so a `payroll` persona keeps
-      running the checks across organizations; the current code and both tests already say so.
+      **Decided by the owner, 2026-12-10 (WPM-D259): no.** Payroll must be auditable by government entities; that is done by a
+      separate role that sees only anonymous aggregates (WPM-R316, WPM-T744), and the `payroll` persona's reach is unchanged.
+- [x] WPM-T744 (2026-12-10) **A payroll compliance inspector for government audit.** *(WPM-R316, WPM-D259, WPM-D35)* Token attribute
+      `payroll_compliance_inspector`. `GET /api/payroll-compliance/runs` (finalised runs, no approver or notes) and
+      `GET /api/payroll-compliance/runs/{pid}` (minimum-wage and overtime outcome counts and reasons, each through
+      `rules::payroll::compliance_counts` at floor 10; `404` for a run that is not finalised; audited as `compliance_summarized`). The
+      overtime derivation moved into `check_overtime`, shared by the check and the summary. `access::inspector_may` and the need-to-know
+      guard refuse an inspector every other request; the `Compliance` audience admits privileged tokens and inspectors, never a
+      membership alone. **Verified:** domain `an_inspector_reads_the_compliance_aggregates_and_nothing_else` and
+      `compliance_counts_hide_small_groups_and_protect_the_total`; service `an_inspector_is_named_by_its_own_attribute_and_is_not_privileged`;
+      enforcement `a_payroll_compliance_inspector_sees_anonymous_aggregates_and_nothing_else` (against the reference policy: the list and
+      summary answer with no worker id and every count withheld for three payslips; a calculated run `404`; runs, payslips, both named
+      checks, workers and audits `403`; a write `403`; a caller with no right `403`). **Not done:** a UI screen for the inspector; a
+      Keycloak realm role in the test realm (`wpm-payroll-compliance-inspector` is documented in [auth.md](auth.md), not provisioned).

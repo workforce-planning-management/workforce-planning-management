@@ -147,3 +147,116 @@ async fn the_checks_read_pay_so_only_payroll_may_run_them() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+// A payroll compliance inspector (WPM-R316, WPM-D259): the finalised runs and each one's anonymous summary, with every small count
+// withheld, and nothing else — no person, no payslip, no check that names a worker, no other route, no write.
+async fn a_payroll_compliance_inspector_sees_anonymous_aggregates_and_nothing_else() {
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+            keys.to_string(),
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE",
+            REFERENCE_POLICY_FILE,
+        );
+    }
+    let bearer = |t: String| format!("Bearer {t}");
+    let svc = bearer(sign_as(&kid, "svc-user", &[("svc", &["true"])]));
+    let plain = bearer(sign_as(&kid, &uuid::Uuid::new_v4().to_string(), &[]));
+    let inspector = bearer(sign_as(
+        &kid,
+        &uuid::Uuid::new_v4().to_string(),
+        &[("payroll_compliance_inspector", &["true"])],
+    ));
+
+    request::<App, _, _>(|request, _ctx| async move {
+        let org = format!("organization:{}", uuid::Uuid::new_v4());
+        let mut workers = Vec::new();
+        for n in ["INSP-1", "INSP-2", "INSP-3"] {
+            let r = request.post("/api/workers").add_header("authorization", svc.clone()).json(&json!({
+                "person_ref": format!("person:{}", uuid::Uuid::new_v4()), "organization_ref": org, "worker_number": n,
+                "display_name": format!("Test Worker {n}"), "employment_type": "permanent", "department": "finance",
+                "job_title": "Analyst", "hired_on": "2023-01-05", "salary_minor": 3_600_000, "salary_currency": "GBP",
+            })).await;
+            assert_eq!(r.status_code(), 200, "{}", r.text());
+            let pid = r.json::<Value>()["pid"].as_str().unwrap().to_string();
+            request.post(&format!("/api/workers/{pid}/status")).add_header("authorization", svc.clone())
+                .json(&json!({ "to": "active" })).await.assert_status_ok();
+            workers.push(pid);
+        }
+        let new_run = |start: &'static str, end: &'static str| {
+            let (request, svc, org) = (&request, svc.clone(), org.clone());
+            async move {
+                let run: Value = request.post("/api/payroll-runs").add_header("authorization", svc.clone())
+                    .json(&json!({ "organization_ref": org, "period_start": start, "period_end": end })).await.json();
+                let pid = run["pid"].as_str().unwrap().to_string();
+                request.post(&format!("/api/payroll-runs/{pid}/calculate")).add_header("authorization", svc)
+                    .await.assert_status_ok();
+                pid
+            }
+        };
+        let approved = new_run("2026-07-01", "2026-07-31").await;
+        request.post(&format!("/api/payroll-runs/{approved}/approve")).add_header("authorization", svc.clone())
+            .await.assert_status_ok();
+        let calculated = new_run("2026-08-01", "2026-08-31").await;
+
+        // The list: finalised runs only, and nothing that can name a person.
+        let listed = request.get("/api/payroll-compliance/runs?limit=200").add_header("authorization", inspector.clone()).await;
+        assert_eq!(listed.status_code(), 200, "{}", listed.text());
+        let listed: Value = listed.json();
+        let runs = listed.as_array().unwrap();
+        assert!(runs.iter().any(|r| r["pid"] == approved.as_str()), "{listed}");
+        assert!(runs.iter().all(|r| r["pid"] != calculated.as_str()), "a run being worked on is not shown");
+        assert!(runs.iter().all(|r| r.get("approved_by").is_none() && r.get("notes").is_none()));
+
+        // The summary: three payslips, so every count but a zero is withheld, and no worker appears anywhere in it.
+        let summary = request.get(&format!("/api/payroll-compliance/runs/{approved}")).add_header("authorization", inspector.clone()).await;
+        assert_eq!(summary.status_code(), 200, "{}", summary.text());
+        let text = summary.text();
+        for w in &workers {
+            assert!(!text.contains(w.as_str()), "a worker pid in the summary: {text}");
+        }
+        let summary: Value = summary.json();
+        assert_eq!(summary["payslips"], Value::Null, "three is under the floor");
+        for table in [&summary["minimum_wage"]["outcomes"], &summary["overtime"]["outcomes"]] {
+            assert!(
+                table["counts"].as_object().unwrap().values().all(|n| n.is_null() || *n == json!(0)),
+                "{summary}"
+            );
+            assert_eq!(table["total"], Value::Null, "{summary}");
+        }
+        assert_eq!(
+            request.get(&format!("/api/payroll-compliance/runs/{calculated}")).add_header("authorization", inspector.clone()).await.status_code(),
+            404,
+            "a run that is not finalised"
+        );
+
+        // Nothing else: not the run, its payslips or the named checks, not a worker, and no write.
+        for path in [
+            "/api/payroll-runs".to_string(),
+            format!("/api/payroll-runs/{approved}"),
+            format!("/api/payroll-runs/{approved}/payslips"),
+            format!("/api/payroll-runs/{approved}/minimum-wage-check"),
+            format!("/api/payroll-runs/{approved}/overtime-check"),
+            "/api/workers".to_string(),
+            format!("/api/workers/{}", workers[0]),
+            "/api/audits".to_string(),
+        ] {
+            assert_eq!(request.get(&path).add_header("authorization", inspector.clone()).await.status_code(), 403, "{path}");
+        }
+        let write = request.post("/api/payroll-runs").add_header("authorization", inspector.clone())
+            .json(&json!({ "organization_ref": org, "period_start": "2026-09-01", "period_end": "2026-09-30" })).await;
+        assert_eq!(write.status_code(), 403, "an inspector writes nothing");
+
+        // Someone with no right does not see the aggregates; payroll by token does.
+        assert_eq!(request.get("/api/payroll-compliance/runs").add_header("authorization", plain.clone()).await.status_code(), 403);
+        assert_eq!(request.get(&format!("/api/payroll-compliance/runs/{approved}")).add_header("authorization", svc.clone()).await.status_code(), 200);
+    })
+    .await;
+}

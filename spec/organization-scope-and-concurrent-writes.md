@@ -27,10 +27,10 @@ of the record is not disclosed.
   deployment-wide token attribute personas (`is_org_unscoped`: `hr`, `payroll`, `svc`, `access=admin`) act across all organizations in list,
   detail, statutory checks, and transitions alike, while membership-scoped callers see and act only within their direct and inherited
   organizations (`404` outside; payslip masking and worker self-service unchanged). Sign-in off behaves as before: no scope.
-- **WPM-D259 — The payroll checks stay deployment-wide for a payroll persona (the owner's decision, 2026-12-10, WPM-T743).** The
-  minimum-wage and overtime checks are not held to the run's organization: payroll must be auditable by government entities, and an
-  auditor working with a `payroll` persona needs to run the statutory checks across every organization in the deployment. Each check
-  is still written to the audit log (`minimum_wage_checked`, `overtime_checked`), so who ran it on which run stays on record.
+- **WPM-D259 — Government audit goes through an anonymous compliance inspector, not a wider persona (the owner's decision,
+  2026-12-10, WPM-T743).** The minimum-wage and overtime checks keep this rule (a `payroll` persona acts across organizations). A
+  government entity audits through the separate `payroll_compliance_inspector` role (WPM-R316), which reads anonymous aggregates of
+  finalised runs across every organization and is refused every other route ([payroll-compensation.md](payroll-compensation.md)).
 - A deployment-wide stream, the audit trails, the retention report and sweep, and another person's organization memberships are
   for the unscoped personas, or for the person themselves; a membership-scoped caller is refused with `403`.
 

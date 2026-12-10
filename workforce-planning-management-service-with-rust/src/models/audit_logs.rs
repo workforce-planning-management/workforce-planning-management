@@ -73,6 +73,8 @@ mod tests {
         // A read: the overtime check changes nothing, and its entry holds counts (WPM-D157).
         ("controllers/payroll.rs", "overtime_checked"),
         ("controllers/payroll.rs", "comparison_read"),
+        // A read: an inspector's anonymous compliance summary, with suppressed counts (WPM-R316).
+        ("controllers/payroll.rs", "compliance_summarized"),
         // A read: another person's allocations, with a count (WPM-R275).
         ("controllers/allocations.rs", "allocations_read"),
     ];

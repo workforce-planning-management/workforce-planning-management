@@ -4,8 +4,8 @@
 
 A run covers one organization and period and is a strict state
 machine: `draft → calculated → approved → paid`, each transition
-audited with actor. **Calculate** produces one payslip per active
-employee from pure-core arithmetic. **A contractor is never on payroll** (WPM-D58): they are paid
+audited with actor. **Calculate** produces one payslip per worker
+employed during the period (WPM-D257) from pure-core arithmetic. **A contractor is never on payroll** (WPM-D58): they are paid
 against invoices through their supplier, so a run produces no payslip for an `employment_type` of
 `contractor` even when a rate is recorded in the salary field. A permanent, fixed-term or intern
 worker is paid as usual:
@@ -26,6 +26,25 @@ freezes the slips; `paid` is a record of fact, not a payment
 execution (bank-file export is roadmap). Payslips are visible to the
 payroll persona and to each employee (their own, via self-service);
 every payslip read is audited.
+
+### Compliance inspection (WPM-R316, WPM-D259)
+
+Payroll is auditable by government entities. A **payroll compliance inspector** (token attribute `payroll_compliance_inspector`,
+[auth.md](auth.md)) reads two routes and nothing else:
+
+- `GET /api/payroll-compliance/runs` — the approved and paid runs of every organization: `pid`, `organization_ref`, period and
+  status. Not `approved_by` (a person) or `notes` (free text that can name one). Drafts and calculated runs are still being worked
+  on and are not shown.
+- `GET /api/payroll-compliance/runs/{pid}` — one finalised run's anonymous summary: payslips by minimum-wage outcome (`below`,
+  `near`, `ok`, `none_by_law`, `unknown`) and by statutory-overtime outcome, and the reasons an outcome was unknown. Each table goes
+  through the small-group rule (`rules::payroll::compliance_counts`, floor 10, WPM-D35): a count under the floor is `null`, and so is
+  the next count or the total that would let it be worked out; the number of payslips is `null` under the floor too. No worker id,
+  name, age band or pay figure appears. A run that is not finalised is `404`. Each read is audited (`compliance_summarized`), with the
+  suppressed counts.
+
+The inspector is confined by the need-to-know guard (`access::inspector_may`): any other request, read or write, is `403`. HR,
+payroll, service and administrator tokens may read the two routes too; an organization membership alone may not, because the
+figures span the deployment.
 
 ## Salary benchmarking
 

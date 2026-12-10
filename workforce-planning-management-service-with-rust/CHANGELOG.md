@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — a payroll compliance inspector for government audit (WPM-R316, WPM-D259, WPM-T744, 2026-12-10)
+
+- Token attribute `payroll_compliance_inspector`: `GET /api/payroll-compliance/runs` and `GET /api/payroll-compliance/runs/{pid}` give
+  finalised runs and their anonymous minimum-wage and overtime outcome counts, each count under the small-group floor withheld. An
+  inspector is refused every other route and every write.
+
 ## [0.2.1] - 2026-12-10
 
 ### Fixed — a payroll run pays who was employed in its period (WPM-T740, WPM-D257, 2026-12-10)

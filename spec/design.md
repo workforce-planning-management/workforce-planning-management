@@ -552,7 +552,7 @@ The musl build's global allocator is jemalloc through `tikv-jemallocator`, with 
 `tikv-jemalloc-ctl`; other targets keep the system allocator. The owner's choice; it reverses the stack's earlier "MiMalloc not jemalloc".
 See [rust-axum-stack.md](rust-axum-stack.md).
 
-## WPM-D259 — Payroll checks stay deployment-wide for auditors (2026-12-10)
+## WPM-D259 — Government audit through an anonymous compliance inspector (2026-12-10)
 
-A `payroll` persona runs the minimum-wage and overtime checks in every organization, because payroll must be auditable by government
-entities; each check is audit-logged. The owner's decision on WPM-T743. See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
+Payroll is auditable by government entities through a payroll compliance inspector who sees only anonymous, small-group-suppressed
+aggregates of finalised runs; the `payroll` persona's reach is unchanged. The owner's decision on WPM-T743. See [payroll-compensation.md](payroll-compensation.md).
