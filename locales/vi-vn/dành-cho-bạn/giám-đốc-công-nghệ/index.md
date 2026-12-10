@@ -6,7 +6,7 @@
 
 | Mối quan tâm | Hiện có gì | Đọc |
 | --- | --- | --- |
-| Ngăn xếp | Rust + Axum + Axa + PostgreSQL 18 cho API; SvelteKit 2 với Svelte 5 và TypeScript cho ứng dụng khách | [architecture.md](../../../../spec/architecture.md) |
+| Ngăn xếp | Rust + Axum + Axa + PostgreSQL 19 cho API; SvelteKit 2 với Svelte 5 và TypeScript cho ứng dụng khách | [architecture.md](../../../../spec/architecture.md) |
 | Quy tắc thiết kế | Một lõi thuần túy: các quy tắc không phụ thuộc cơ sở dữ liệu và đồng hồ, được kiểm thử toàn diện, rồi mới nối vào các bộ điều khiển | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | Đặc tả trước | Một thay đổi gồm yêu cầu, quyết định, nhiệm vụ, mã và kiểm thử cùng nhau; mỗi mục nhiệm vụ nêu điều gì **chưa** được xác minh | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | Kiểm thử | Kiểm thử đơn vị cho các quy tắc, kiểm thử yêu cầu dựa trên cơ sở dữ liệu, các tệp thực thi kiểm tra cưỡng chế chạy với đăng nhập bật, kiểm thử đơn vị giao diện và kiểm thử trên trình duyệt. Kiểm tra đột biến: cố ý làm hỏng mã và xác nhận một bài kiểm thử thất bại | [testing.md](../../../../spec/testing.md) |

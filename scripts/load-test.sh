@@ -48,7 +48,7 @@ trap cleanup EXIT
 ! curl -fs "127.0.0.1:$port_api/_health/live" >/dev/null 2>&1 || { echo "something already answers on port $port_api; stop it first"; exit 1; }
 podman rm -f "$pg" >/dev/null 2>&1 || true
 podman run -d --shm-size=512m --name "$pg" -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=load \
-  -p "127.0.0.1:$port:5432" docker.io/library/postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4 >/dev/null
+  -p "127.0.0.1:$port:5432" docker.io/library/postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e >/dev/null
 for _ in $(seq 60); do podman exec "$pg" pg_isready -U postgres -d load >/dev/null 2>&1 && break; sleep 1; done
 sleep 2
 

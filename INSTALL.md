@@ -26,7 +26,7 @@ data: a demo session reaches only that service, with no authentication.
   `entity-ref` declare 1.98, the project's N-2 policy (see WPM-T390 for why the
   service is not there yet).
 - **Podman** (not Docker) — for the service's test database and Redis.
-- **PostgreSQL 18 and Redis 8** — provided by
+- **PostgreSQL 19 and Redis 8** — provided by
   `workforce-planning-management-service-with-rust/compose.test.yaml`;
   no host install needed for development.
 - **Node.js 26** and **pnpm** — for the SvelteKit front-end

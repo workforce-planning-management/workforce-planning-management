@@ -6,7 +6,7 @@
 
 | Emne | Hvad der findes | Læs |
 | --- | --- | --- |
-| Teknologistak | Rust + Axum + Axa + PostgreSQL 18 til API'et; SvelteKit 2 med Svelte 5 og TypeScript til klienten | [architecture.md](../../../../spec/architecture.md) |
+| Teknologistak | Rust + Axum + Axa + PostgreSQL 19 til API'et; SvelteKit 2 med Svelte 5 og TypeScript til klienten | [architecture.md](../../../../spec/architecture.md) |
 | Designregel | En ren kerne: regler er uden database og uden ur, testes udtømmende og kobles først derefter på controllerne | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | Specifikation først | En ændring er et krav, en beslutning, en opgave, kode og tests sammen; hver opgave siger, hvad der **ikke** er verificeret | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | Tests | Enhedstests af reglerne, anmodningstests med database, kørsel af håndhævende programmer med login slået til, enhedstests af frontenden og browsertests. Mutationstjek: bryd koden med vilje og bekræft, at en test fejler | [testing.md](../../../../spec/testing.md) |

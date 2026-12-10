@@ -20,7 +20,7 @@ The load testing suite provides comprehensive testing capabilities:
 ### Prerequisites
 
 - Rust 1.98+ (stable)
-- PostgreSQL 18 (for test database)
+- PostgreSQL 19 (for test database)
 - WPM service running
 
 ### Run a Basic Load Test
@@ -274,7 +274,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: postgres
         ports:

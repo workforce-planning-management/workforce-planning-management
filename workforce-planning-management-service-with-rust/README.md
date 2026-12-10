@@ -146,7 +146,7 @@ the default and is unaffected either way.
 ## Quick start
 
 ```bash
-# Postgres 18, then:
+# Postgres 19, then:
 export DATABASE_URL=postgres://postgres:postgres@localhost:5432/workforce_planning_management_development
 cargo run -- db migrate       # create the schema
 cargo run -- task seed        # synthetic demo org (40 workers)

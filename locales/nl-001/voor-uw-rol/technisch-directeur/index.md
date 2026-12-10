@@ -6,7 +6,7 @@
 
 | Aandachtspunt | Wat er is | Lees |
 | --- | --- | --- |
-| Stack | Rust + Axum + Axa + PostgreSQL 18 voor de API; SvelteKit 2 met Svelte 5 en TypeScript voor de client | [architecture.md](../../../../spec/architecture.md) |
+| Stack | Rust + Axum + Axa + PostgreSQL 19 voor de API; SvelteKit 2 met Svelte 5 en TypeScript voor de client | [architecture.md](../../../../spec/architecture.md) |
 | Ontwerpregel | Een pure kern: regels zijn vrij van database en klok, uitputtend getest en daarna in controllers aangesloten | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | Eerst de specificatie | Een wijziging is samen een eis, een beslissing, een taak, code en tests; elke taak zegt wat **niet** is geverifieerd | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | Tests | Eenheidstests op de regels, verzoektests met database, afdwingingsprogramma's die met aanmelden aan draaien, front-endeenheidstests en browsertests. Mutatiecontroles: breek de code met opzet en controleer dat een test faalt | [testing.md](../../../../spec/testing.md) |

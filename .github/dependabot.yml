@@ -64,7 +64,7 @@ updates:
       day: "monday"
     labels: ["dependencies", "containers"]
     # PostgreSQL's major version is a planned migration, not a bump: CI's eight Postgres jobs, INSTALL.md, the pinned `plpgsql_check` package, the
-    # PostgreSQL 18 client and the restore drill are all version 18, and a compose file on 19 would stop matching CI (WPM-T695).
+    # PostgreSQL client and the restore drill are all version 19 (WPM-T741), and a compose file on 20 would stop matching CI (WPM-T695).
     ignore:
       - dependency-name: "library/postgres"
         update-types: ["version-update:semver-major"]
@@ -78,7 +78,7 @@ updates:
       day: "monday"
     labels: ["dependencies", "containers"]
     # PostgreSQL's major version is a planned migration, not a bump: CI's eight Postgres jobs, INSTALL.md, the pinned `plpgsql_check` package, the
-    # PostgreSQL 18 client and the restore drill are all version 18, and a compose file on 19 would stop matching CI (WPM-T695).
+    # PostgreSQL client and the restore drill are all version 19 (WPM-T741), and a compose file on 20 would stop matching CI (WPM-T695).
     ignore:
       - dependency-name: "library/postgres"
         update-types: ["version-update:semver-major"]

@@ -6,7 +6,7 @@
 
 | Jambo linalokuhusu | Kinachopatikana | Soma |
 | --- | --- | --- |
-| Mfumo wa teknolojia | Rust + Axum + Axa + PostgreSQL 18 kwa API; SvelteKit 2 pamoja na Svelte 5 na TypeScript kwa kiteja | [architecture.md](../../../../spec/architecture.md) |
+| Mfumo wa teknolojia | Rust + Axum + Axa + PostgreSQL 19 kwa API; SvelteKit 2 pamoja na Svelte 5 na TypeScript kwa kiteja | [architecture.md](../../../../spec/architecture.md) |
 | Kanuni ya usanifu | Kiini safi: kanuni hazitegemei hifadhidata wala saa, hujaribiwa kikamilifu, kisha huunganishwa kwenye vidhibiti | [AGENTS/backend-rust.md](../../../../AGENTS/backend-rust.md) |
 | Maelezo kwanza | Mabadiliko ni hitaji, uamuzi, kazi, msimbo na majaribio kwa pamoja; kila ingizo la kazi linasema nini **hakikuthibitishwa** | [AGENTS/spec-driven-delivery.md](../../../../AGENTS/spec-driven-delivery.md) |
 | Majaribio | Majaribio ya vipimo kwenye kanuni, majaribio ya maombi yanayotumia hifadhidata, programu za kutekeleza masharti zinazoendeshwa na kuingia kumewashwa, majaribio ya vipimo ya sehemu ya mbele na majaribio ya kivinjari. Ukaguzi wa mabadiliko: vunja msimbo kwa makusudi na uhakikishe jaribio linashindwa | [testing.md](../../../../spec/testing.md) |

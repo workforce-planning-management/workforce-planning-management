@@ -104,7 +104,7 @@ their original checkpoints (`2026-10-07` / `2026-10-30`).
 
 `entity-ref` is vendored in `workforce-planning-management-service-with-rust/crates/`
 (WPM-T123) and `authentication-verifier` comes from crates.io, so a fresh clone
-builds and tests with no scratch workspace. Start a throwaway Postgres 18 and a
+builds and tests with no scratch workspace. Start a throwaway Postgres 19 and a
 Redis 8 under **Podman** (`podman compose -f compose.test.yaml up -d --wait`, which
 mounts `postgres-init/`; set `WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL=redis://localhost:6379` so the
 Redis-backed shared-cache tests run instead of skipping), then run `cargo test --lib`,
@@ -115,13 +115,13 @@ binaries, each in its own process. Sign-in enforcement is **on by default**
 `tests/requests/mod.rs::request_open`, which also turns the rate limits off; the
 `security` binary runs with the defaults and low limits to prove them.
 
-**Load** (`scripts/load-test.sh`, WPM-R120, WPM-D195): seeds one organization at 1k, 10k and 50k workers (or any size given) in a throwaway Postgres 18 and drives the routes that read an organization with `oha`. Scenarios on the same seed: every path alone, a concurrency ramp (`LOAD_RAMP`), reads and writes at once (`LOAD_MIX`), a soak that samples memory and database connections (`LOAD_SOAK`), and `LOAD_CHECK`, which exits 1 when a stream has a failed request or a p95 over `LOAD_BAR_MS` (2,000 by default, the bar of WPM-D95). CI's `load-smoke` job runs `LOAD_MIX` at 1,000 workers and fails on a failed request only; timings are measured by hand, since shared runners are too noisy to compare, and recorded in [`BENCHMARKS.md`](../BENCHMARKS.md). The ceiling it led to is checked by `tests/requests/scale.rs`.
+**Load** (`scripts/load-test.sh`, WPM-R120, WPM-D195): seeds one organization at 1k, 10k and 50k workers (or any size given) in a throwaway Postgres 19 and drives the routes that read an organization with `oha`. Scenarios on the same seed: every path alone, a concurrency ramp (`LOAD_RAMP`), reads and writes at once (`LOAD_MIX`), a soak that samples memory and database connections (`LOAD_SOAK`), and `LOAD_CHECK`, which exits 1 when a stream has a failed request or a p95 over `LOAD_BAR_MS` (2,000 by default, the bar of WPM-D95). CI's `load-smoke` job runs `LOAD_MIX` at 1,000 workers and fails on a failed request only; timings are measured by hand, since shared runners are too noisy to compare, and recorded in [`BENCHMARKS.md`](../BENCHMARKS.md). The ceiling it led to is checked by `tests/requests/scale.rs`.
 
 **Benchmarks** (Criterion, WPM-D195): `cargo bench -p workforce-planning-management-domain --bench rules` (the domain crate, from the service's directory; WPM-T538) and `cargo bench --bench matching` in the matcher measure the pure functions a view runs once per worker, at 1,000, 10,000 and 50,000; `cargo bench --bench requests` (WPM-T527) measures what a request pays apart from the database: the read classification, the directory search and its JSON, the CSV import and export, and a link token's hash. `scripts/bench-compare.py` reads Criterion's change estimates after `--baseline <name>` and exits 1 when the whole 95% interval of a benchmark's change is above a threshold (10% by default), for a comparison on one quiet machine; CI does not run it. CI runs each once with `cargo test --bench`, so a benchmark that panics or stops building fails; the timings are in [`BENCHMARKS.md`](../BENCHMARKS.md).
 
 **Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
 crate, the matcher and the complete default-feature service at 95% of lines or more. The service command includes every
-database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1`) against PostgreSQL 18 and Redis
+database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1`) against PostgreSQL 19 and Redis
 8; the five-minute per-test limit accommodates the deliberate service disruption in the chaos suite. **Measured on 2026-11-19:**
 the complete service is **95.71%** (35,770 of 37,374 lines), and **98.23%** (37,408 of 38,081) on 2026-11-21, with Redis (WPM-T602, run locally with `--timeout 1200`). Tests for the former low points moved `scheduler.rs` from 25.5% to
 67.21% (41/61), `tasks/seed.rs` from 34.0% to 68.00% (34/50), `auth/paseto.rs` from 64.9% to 72.62% (61/84), `compat.rs` from
