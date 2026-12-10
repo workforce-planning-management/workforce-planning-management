@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
 ### Fixed — a payroll run pays who was employed in its period (WPM-T740, WPM-D257, 2026-12-10)
 
 - `calculate_run` chose staff by today's status (`active`, `on_leave`), so a July run calculated in August paid the August hire and
