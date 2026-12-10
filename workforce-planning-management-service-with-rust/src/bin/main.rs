@@ -23,12 +23,16 @@
 
 #[cfg(target_env = "musl")]
 #[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use workforce_planning_management::{app::App, scheduler};
 
 #[tokio::main]
 async fn main() -> axa::Result<()> {
+    // jemalloc's background thread returns freed pages to the system between requests (WPM-D258). A build of jemalloc without
+    // the thread answers an error here, and the allocator then purges on its own allocation path, as it did before.
+    #[cfg(target_env = "musl")]
+    let _purge = tikv_jemalloc_ctl::background_thread::write(true);
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let Some((first, rest)) = arguments.split_first()
         && first == "scheduler"
