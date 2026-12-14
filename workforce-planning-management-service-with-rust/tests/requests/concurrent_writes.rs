@@ -269,7 +269,9 @@ async fn two_calculations_of_one_payroll_run_at_once_make_one_set_of_payslips() 
         for round in 0..10 {
             let run: serde_json::Value = request
                 .post("/api/payroll-runs")
-                .json(&json!({ "organization_ref": org, "period_start": format!("2026-{:02}-01", round + 1), "period_end": format!("2026-{:02}-28", round + 1) }))
+                .json(&json!({ "organization_ref": org, "period_start": format!("2026-{:02}-01", round + 1),
+                                // A run is one whole calendar month (WPM-T670).
+                                "period_end": jiff::civil::date(2026, round + 1, 1).last_of_month().to_string() }))
                 .await
                 .json();
             let pid = run["pid"].as_str().unwrap().to_string();

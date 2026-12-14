@@ -7,6 +7,8 @@
   as unavailable, never guessed. HR creates rotas and records swaps.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { todayIso } from "#lib/reader-calendar.js";
   import { arrow, formatDateRange } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
@@ -18,7 +20,6 @@
     createRota,
     getRota,
     listRotas,
-    listWorkers,
     decideSwap,
     listSwapRequests,
     removeRotaSwap,
@@ -68,8 +69,9 @@
   const viewWorkers = $derived(everyone.filter((w) => w.organization_ref === view?.organization_ref));
   const nameOf = (pid: string) => everyone.find((w) => w.pid === pid)?.display_name ?? pid;
 
+  const roster = createPeople();
   const loadList = guardedLoad(
-    () => Promise.all([listRotas(), listWorkers()]),
+    () => Promise.all([listRotas(), roster.load()]),
     ([list, workers]) => {
       rotas = list;
       everyone = workers;
@@ -297,6 +299,7 @@
           {#each viewWorkers.filter((w) => w.pid !== askRequester) as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
         </select>
       </label>
+      <MorePeople people={roster} onadded={(all) => (everyone = all)} />
       <label>{t("rota.from")} <input type="date" bind:value={askFrom} required /></label>
       <label>{t("rota.to")} <input type="date" bind:value={askUntil} required /></label>
       <label>{t("backups.note")} <input bind:value={askNote} maxlength="500" /></label>
@@ -346,6 +349,7 @@
       <label>{t("rota.startsOn")} <input type="date" bind:value={startsOn} required /></label>
       <fieldset>
         <legend>{t("rota.members")}</legend>
+        <MorePeople people={roster} onadded={(all) => (everyone = all)} />
         {#each orgWorkers as w (w.pid)}
           <label>
             <input type="checkbox" value={w.pid} bind:group={picked} />

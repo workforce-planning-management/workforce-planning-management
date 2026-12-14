@@ -13,10 +13,12 @@
 | Data | Synthetic | Whatever the deployer's own impact assessment permits |
 | Exposure | Bound to `127.0.0.1` only | Never expose the demo |
 
-The compose file starts PostgreSQL and the API. **The UI is not containerized**: it
-builds for Node (`adapter-node`, since WPM-T265): `pnpm build`, then `node build` with `WORKFORCE_PLANNING_MANAGEMENT_API_URL` pointing at the API. A
-deployer on another platform swaps the adapter. The image build and
-the compose file are written but were not built where this was written; try them first.
+The compose file starts PostgreSQL, Redis, a demo mail server, the API and the UI. **The UI has its own image**
+(`workforce-planning-management-ui-with-svelte/Containerfile`, WPM-T715; built by the compose file, not yet published by the release
+workflow): it builds for Node (`adapter-node`, since WPM-T265), `pnpm build`, then `node build` as a non-root user with
+`WORKFORCE_PLANNING_MANAGEMENT_API_URL` pointing at the API and `ORIGIN` set to the address people type. A
+deployer on another platform swaps the adapter. Both images and
+the compose file were built and started with Podman on one macOS (arm64) machine on 2026-12-10, and not on Linux; try them first.
 
 ## Required settings (production)
 
@@ -44,7 +46,7 @@ not a statement that your deployment is under that regime.
 | `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_PAY_RANGE` | no | on | A vacancy must state its pay range (a minimum and a maximum) before it is opened. **On by default** (Article 5 of the Pay Transparency Directive); turn it off (`0`, `false`, `no`, `off`) only where the Directive does not apply |
 | `WORKFORCE_PLANNING_MANAGEMENT_AI_ACT_APPLIES_FROM` | no | `2027-12-02` | The date the AI Act's Annex III duties apply to a deployer (`YYYY-MM-DD`); shown on the AI register. The date moved once already, so it is configuration, not code |
 | `WORKFORCE_PLANNING_MANAGEMENT_MCP_ALLOWED_ORIGINS` | no | none | Comma-separated `Origin` values that may call `POST /mcp` from a browser. An agent sends no `Origin` and is unaffected; any other `Origin` is refused (DNS-rebinding protection). `/mcp` is outside `axa`'s stack, so `CORS_ALLOWED_ORIGINS` does not apply to it |
-| `CORS_ALLOWED_ORIGINS` | no | none | Comma-separated origins that a browser page may call `/api` from; production refuses `*`. **From `axa` 0.13 it also lets them write:** a browser's `POST`, `PUT`, `PATCH` or `DELETE` that is marked `sec-fetch-site: cross-site`, or that has an `Origin` other than the service's own host and no `sec-fetch-site`, is refused with `403` unless its origin is listed here (WPM-T490). The UI needs no entry: it calls the service from its own server, which sends neither header |
+| `CORS_ALLOWED_ORIGINS` | no | none | Read only when `WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN` is unset or blank, and only in production and production-like environments. Comma-separated origins that a browser page may call `/api` from; production refuses `*`. **From `axa` 0.13 it also lets them write:** a browser's `POST`, `PUT`, `PATCH` or `DELETE` that is marked `sec-fetch-site: cross-site`, or that has an `Origin` other than the service's own host and no `sec-fetch-site`, is refused with `403` unless its origin is listed here (WPM-T490). The UI needs no entry: it calls the service from its own server, which sends neither header (its `handleFetch` hook sends those calls as plain server calls, WPM-T752; `scripts/demo-smoke.py` checks a save end to end) |
 | `WORKFORCE_PLANNING_MANAGEMENT_MCP_RESOURCE` | for MCP clients that discover OAuth | none | The URL of the MCP endpoint as clients reach it (`https`, or `http` to this machine), for example `https://wpm.example/mcp`. Set, `/mcp` also refuses any token whose audience is not this URL, so set `WORKFORCE_PLANNING_MANAGEMENT_TOKEN_AUDIENCE` (or the Keycloak audience) to the same value. With `WORKFORCE_PLANNING_MANAGEMENT_MCP_AUTHORIZATION_SERVERS` it turns on the OAuth protected-resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` and `.../mcp`, and the `401` from `/mcp` points at it. Unset, the metadata answers 404 |
 | `WORKFORCE_PLANNING_MANAGEMENT_MCP_AUTHORIZATION_SERVERS` | with `WORKFORCE_PLANNING_MANAGEMENT_MCP_RESOURCE` | none | Comma-separated issuer URLs (`https`) of the authorization servers whose tokens the deployment accepts. WPM is not an authorization server: this states what the deployer configured |
 | `WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL` | for `scim_push` | none | The identity provider's SCIM 2.0 base URL (`https`, or `http` to this machine). Run `cargo run -- task scim_push` on a schedule |
@@ -59,8 +61,11 @@ not a statement that your deployment is under that regime.
 | `WORKFORCE_PLANNING_MANAGEMENT_HEALTH_REQUIREMENTS_BASIS` | no | off | **Workplace health requirements are off unless this is set** to the lawful basis you rely on, in your words. It is health data: do your own impact assessment and agree the role with your occupational health provider first. Only a token with the attribute `occupational_health=true` can record a status |
 | `WORKFORCE_PLANNING_MANAGEMENT_HEALTH_FLOOR` | no | `10` | The smallest group the compliance counts may show (at least 5) |
 | `WORKFORCE_PLANNING_MANAGEMENT_REQUEST_TIMEOUT_MS` | no | `30000` | In production, a request running longer is answered `408`; rounded up to whole seconds. Production reads this and not `axa`'s `REQUEST_TIMEOUT_SECONDS`. Outside production there is no limit unless `REQUEST_TIMEOUT_SECONDS` sets one, and the container demo has none |
-| `WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN` | yes | none | The one browser origin allowed to call the API directly. Boot fails if unset |
+| `WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN` | yes | none | The browser origin allowed to call the API directly (several, separated by commas, are accepted; `*` never). A server does not start without it or `CORS_ALLOWED_ORIGINS`. **When both are set, this one is used and `CORS_ALLOWED_ORIGINS` is not read.** `db` and `task` commands do not need it. Outside production and production-like environments neither is read: no browser origin may call the API directly, and the demo's interface calls it from its own server |
 | `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_URL` or `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS` | one key source | none | The token keys (PASETO backend). Or `WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_URL` (OIDC backend, see [entra-sign-in.md](entra-sign-in.md)) |
+| `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` | in production | none | Names the deployment (WPM-R277): 1 to 64 characters from lower-case letters, digits and hyphens, starting with a letter. The first start with a name binds the database to it; after that a service with another name, or none, does not start and does not migrate. Production refuses to start unnamed. To rename on purpose: `task deployment_rename from:<old> to:<new>`, then change this setting |
+| `WORKFORCE_PLANNING_MANAGEMENT_ORGANIZATION_ALLOWLIST` | no | none | Pins the deployment to the organizations it serves (WPM-R268): organization references separated by commas. With it set, the service does not start over a database that holds another organization's rows, and refuses with `403` any token or request that names an organization off the list. A value that does not read stops the start. Do not seed a pinned deployment with the demo data, which creates organizations of its own |
+| `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT` | no | none | OIDC build only (WPM-R269). A comma-separated list of `amr:VALUE` and `acr:VALUE`, such as `amr:mfa` or `acr:urn:your:class`. A token is accepted only if its sign-in shows one of them; any other is `401`. A value that does not read stops the start, and so does setting it on the PASETO build, which cannot check it. Find what your provider states before you set it: a value it never sends locks everyone out |
 | `WORKFORCE_PLANNING_MANAGEMENT_TOKEN_ISSUER`, `WORKFORCE_PLANNING_MANAGEMENT_TOKEN_AUDIENCE` | no | `authentication-service`, `main-x-service` | Expected `iss` and `aud` (PASETO) |
 | `WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_ISSUER`, `WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_AUDIENCE` | with the OIDC backend | none | Expected `iss` and `aud` |
 | `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE` or `WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY` | recommended | built-in default | The authorization policy; start from `config/abac-policy.reference.json` (hot-reloads) |
@@ -98,6 +103,23 @@ not a statement that your deployment is under that regime.
 | `WORKFORCE_PLANNING_MANAGEMENT_UPSTREAM_MODE` | `stub` | Upstream identity lookups: `stub` or `http` |
 
 The UI reads `WORKFORCE_PLANNING_MANAGEMENT_API_URL`, `AUTH_API_URL` and `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL`.
+
+### The interface behind a TLS proxy
+
+The interface is a Node server (`@sveltejs/adapter-node`). Behind a proxy that ends TLS, its own settings matter as much as the
+service's. These are the adapter's, read at start (from the adapter's `handler.js`, version 6.0.6; **none was run behind a real proxy
+here**, WPM-T726):
+
+| Variable | Default | What it is for behind a proxy |
+| --- | --- | --- |
+| `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` | none; required when `APP_ENV=production` | The public `https` address. Sign-in returns, sign-out, the sitemap and the check that a state-changing request is the interface's own (WPM-R299) use it, and not the address the proxy connected to |
+| `ORIGIN` | none | The adapter's own idea of the public origin, for anything that reads the request URL. Set it to the same value as the public URL. Without it the adapter builds the origin from `PROTOCOL_HEADER` (or `https`) and the `Host` header |
+| `ADDRESS_HEADER`, `XFF_DEPTH` | none, `1` | **Set these, or every person shares one rate-limit bucket.** The interface passes the caller's address to the service as `X-Forwarded-For`; unset, that address is the proxy's. Use `ADDRESS_HEADER=x-forwarded-for` and set `XFF_DEPTH` to the number of proxies you run in front of the interface, so a header the caller wrote is not believed. Then list the interface's own address in the service's `TRUSTED_PROXIES` ([Proxy and TLS](#proxy-and-tls)) |
+| `PROTOCOL_HEADER`, `HOST_HEADER`, `PORT_HEADER` | none | Only where `ORIGIN` cannot be fixed (several public names). Set them only when your proxy overwrites these headers on every request |
+| `BODY_SIZE_LIMIT` | `512K` | The largest request body the interface accepts; a larger one is refused before it reaches the service |
+| `HOST`, `PORT` | `0.0.0.0`, `3000` | Where the interface listens. Bind it to the address the proxy reaches, not a public one |
+
+The proxy must also send `X-Forwarded-Proto: https` to the interface: its security headers send HSTS only for a request seen as TLS.
 
 ## Mail in the demo
 
@@ -212,6 +234,9 @@ test fails if a task is neither scheduled there nor named as run by hand. Or sch
 | `task engagement_end_reminders` | daily | Tells the manager and HR about an engagement ending within 60 calendar days (`days_ahead:N`), or ended with no decision; once per end date |
 | `task rota_reminders` | daily | Tells whoever's on-call turn starts tomorrow |
 | `task pay_progression_reminders` | daily | Tells who becomes eligible for a pay step within 30 calendar days |
+| `task qualification_expiry_reminders` | daily | Tells a person and their manager about a qualification expiring within 60 calendar days (`days_ahead:N`) or just expired |
+| `task coverage_expiry_reminders` | daily | Tells an organization's HR that workers' compensation or liability cover ends within 60 calendar days (`days_ahead:N`) or has ended |
+| `task idempotency_purge` | hourly | Deletes the stored replay copies of keyed requests once they are a calendar day old, even when nobody is calling ([retention-schedule](../governance/retention-schedule.md)); prints the count deleted, the count left and how long the oldest waited |
 | `task policy_reminders` | daily | Reminds workers who have not acknowledged a policy aimed at them, once the day due is within 3 calendar days (or past); once per version |
 | `POST /api/retention/sweep` | daily or weekly | Hard-deletes rows past their kind's retention horizon (an admin action) |
 | `scripts/backup.sh` | nightly or more often | [backup-and-restore.md](backup-and-restore.md) |

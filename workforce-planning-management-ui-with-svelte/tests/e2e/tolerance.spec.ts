@@ -1,7 +1,9 @@
 // Tolerances on a workforce plan (WPM-R140): red, amber, green shown as a colour, a shape and a word, with
 // an unknown shown as unknown. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { settled, useTheme } from "./support";
 
 const PLAN = "11111111-1111-4111-8111-111111111111";
 
@@ -73,10 +75,10 @@ async function stub(page: Page) {
   await page.route("**/api/proxy/**", (route) =>
     route.fulfill({ status: 404, body: "unstubbed: " + route.request().url() }),
   );
-  const json = (pattern: string, body: unknown) =>
+  const json = (pattern: string | RegExp, body: unknown) =>
     page.route(pattern, (route) => route.fulfill({ json: body }));
   await json("**/api/proxy/role-profiles**", []);
-  await json("**/api/proxy/workforce-plans", [
+  await json(/\/api\/proxy\/workforce-plans(\?.*)?$/, [
     {
       pid: PLAN,
       name: "FY27",
@@ -219,6 +221,64 @@ test.describe("tolerances", () => {
     await row.getByRole("button", { name: "Remove" }).click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.method).toBe("DELETE");
+  });
+
+  test("a blank amber share is not sent, and a dimension with no tolerance shows no number", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await stub(page);
+    const sent: unknown[] = [];
+    const unset = {
+      ...TOLERANCES,
+      dimensions: TOLERANCES.dimensions.map((d) =>
+        d.dimension === "cost"
+          ? {
+              ...d,
+              set: false,
+              limit: null,
+              amber_percent: null,
+              rag: "not_set",
+            }
+          : d,
+      ),
+    };
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN}/tolerances**`,
+      (route) => {
+        const request = route.request();
+        if (request.method() !== "GET") {
+          sent.push(request.postDataJSON());
+          return route.fulfill({ json: {} });
+        }
+        return route.fulfill({ json: unset });
+      },
+    );
+    await page.goto("/en-001/planning");
+    const row = page.getByTestId("tolerance-cost");
+    const limit = row.getByLabel(/Tolerance \(largest deviation allowed\)/);
+    const amber = row.getByLabel(/Amber from/);
+    // Nothing is saved for this dimension: neither field invents a number (WPM-T723).
+    await expect(limit).toHaveValue("");
+    await expect(amber).toHaveValue("");
+    // With no limit there is nothing to save.
+    await row.getByRole("button", { name: "Set tolerance" }).click();
+    await limit.fill("250");
+    await row.getByRole("button", { name: "Set tolerance" }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    // The amber share is left out, so the service applies its default: it is not 0, and not null.
+    expect(sent[0]).toEqual({ limit: 250 });
+
+    // The plan is read again after a save, which puts the saved values back in the rows: wait for that.
+    await expect(limit).toHaveValue("");
+
+    // Clearing a saved amber share sends the limit alone as well.
+    const time = page.getByTestId("tolerance-time");
+    await expect(time.getByLabel(/Amber from/)).toHaveValue("75");
+    await time.getByLabel(/Amber from/).fill("");
+    await time.getByRole("button", { name: "Set tolerance" }).click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toEqual({ limit: 120 });
   });
 
   test("a red breach with no escalation is flagged, can be escalated, raised and decided", async ({
@@ -458,5 +518,202 @@ test.describe("a plan's percentages (WPM-T375)", () => {
     await page.getByTestId("plan-create").click();
     await expect.poll(() => created.length).toBe(1);
     expect(created[0]).toMatchObject({ attrition_bp: 1250, on_cost_bp: 2830 });
+  });
+});
+
+const axeOf = async (page: Page) =>
+  (
+    await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()
+  ).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`);
+
+test.describe("a plan in the list that could not be read (WPM-T722)", () => {
+  test("is named, the others still show, and the selected plan is read once", async ({
+    page,
+  }) => {
+    const OTHER = "99999999-9999-4999-8999-999999999999";
+    await signIn(page);
+    await stub(page);
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN}/tolerances`,
+      (route) => route.fulfill({ json: TOLERANCES }),
+    );
+    const row = (pid: string, name: string) => ({
+      pid,
+      name,
+      organization_ref: "organization:33333333-3333-4333-8333-333333333333",
+      horizon_start: "2026-01-01",
+      horizon_end: "2027-12-31",
+      status: "active",
+      attrition_bp: 1000,
+      demand_lines: 2,
+    });
+    await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            json: [row(PLAN, "FY27"), row(OTHER, "Winter ward")],
+          })
+        : route.fallback(),
+    );
+    await page.route(`**/api/proxy/workforce-plans/${OTHER}`, (route) =>
+      route.fulfill({ status: 500, json: { description: "boom" } }),
+    );
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "GET" && /\/workforce-plans\/[^/]+$/.test(path))
+        reads.push(path.split("/").pop() ?? "");
+    });
+    await page.goto("/en-001/planning");
+
+    const note = page.getByTestId("plans-unread");
+    await expect(note).toHaveText(
+      "Plans that could not be read (1): Winter ward. They are not on the timeline, and their planned headcount is not known.",
+    );
+    // The plan that was read still shows, with its detail; the one that was not has no figure, not a zero.
+    const compare = page.getByTestId("plan-compare");
+    await expect(compare).toContainText("FY27");
+    await expect(page.getByTestId("plan-tolerances")).toBeVisible();
+    const unreadRow = compare
+      .getByRole("row")
+      .filter({ hasText: "Winter ward" });
+    await expect(unreadRow.getByRole("cell").last()).toHaveText("—");
+    // One read for each plan in the list, and none again for the plan that is open.
+    expect(reads.filter((pid) => pid === PLAN)).toHaveLength(1);
+    expect(reads.filter((pid) => pid === OTHER)).toHaveLength(1);
+
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await expect(note).toBeVisible();
+      await settled(page);
+      expect(await axeOf(page), `axe (${theme})`).toEqual([]);
+      await note.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/plans-unread-${theme}.png` });
+    }
+
+    await page.goto("/de-001/planning");
+    await expect(page.getByTestId("plans-unread")).toContainText(
+      "Pläne, die nicht gelesen werden konnten (1): Winter ward.",
+    );
+  });
+});
+
+test.describe("one read for every plan in the list (WPM-T722)", () => {
+  const ORG3 = "organization:33333333-3333-4333-8333-333333333333";
+  const pidOf = (n: number) => `9999999${n}-9999-4999-8999-999999999999`;
+  const line = (n: number, headcount: number) => ({
+    pid: `777777${String(n).padStart(2, "0")}-7777-4777-8777-777777777777`,
+    department: `Ward ${n}`,
+    role_profile_pid: null,
+    job_title: null,
+    target_on: "2026-06-01",
+    target_headcount: headcount,
+    target_fte: null,
+    basis: "permanent",
+    expected_ends_on: null,
+    programme_ref: null,
+    note: null,
+  });
+  const row = (
+    pid: string,
+    name: string,
+    lines: ReturnType<typeof line>[],
+  ) => ({
+    pid,
+    name,
+    organization_ref: ORG3,
+    horizon_start: "2026-01-01",
+    horizon_end: "2027-12-31",
+    status: "active",
+    attrition_bp: 1000,
+    demand_lines: lines.length,
+    target_headcount_total:
+      lines.length === 0
+        ? null
+        : lines.reduce((sum, l) => sum + l.target_headcount, 0),
+    demand_line_items: lines,
+  });
+  /** The open plan (the suite's own) and `others` more, each with two lines; the last has none. */
+  const rows = (others: number) => [
+    row(PLAN, "FY27", [line(0, 4)]),
+    ...Array.from({ length: others }, (_, i) =>
+      row(
+        pidOf(i + 1),
+        `Plan ${i + 1}`,
+        i === others - 1 ? [] : [line(2 * i + 1, 10 + i), line(2 * i + 2, 1)],
+      ),
+    ),
+  ];
+
+  async function open(page: Page, others: number) {
+    await signIn(page);
+    await stub(page);
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN}/tolerances`,
+      (route) => route.fulfill({ json: TOLERANCES }),
+    );
+    const calls = { list: [] as URL[], plan: [] as string[] };
+    await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      calls.list.push(new URL(route.request().url()));
+      return route.fulfill({ json: rows(others) });
+    });
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "GET" && /\/workforce-plans\/[^/]+$/.test(path))
+        calls.plan.push(path.split("/").pop() ?? "");
+    });
+    await page.goto("/en-001/planning");
+    await expect(page.getByTestId("plan-tolerances")).toBeVisible();
+    return calls;
+  }
+
+  for (const others of [2, 7])
+    test(`${others + 1} plans: one list read, and no plan read but the open one's`, async ({
+      page,
+    }) => {
+      const calls = await open(page, others);
+      const compare = page.getByTestId("plan-compare");
+      await expect(compare.getByRole("row")).toHaveCount(others + 2);
+      expect(calls.list).toHaveLength(1);
+      expect(calls.list[0]?.searchParams.get("include")).toBe("demand_lines");
+      // The open plan is read once, for its objectives; no other plan is read at all.
+      expect(calls.plan).toEqual([PLAN]);
+
+      // The headcount is the service's total; a plan with no lines has a dash, never 0.
+      const cellOf = (name: string) =>
+        compare
+          .getByRole("row")
+          .filter({ hasText: name })
+          .getByRole("cell")
+          .last();
+      await expect(cellOf("FY27")).toHaveText("4");
+      await expect(cellOf("Plan 1")).toHaveText("11");
+      await expect(cellOf(`Plan ${others}`)).toHaveText("—");
+      // The timeline is drawn from the lines the list carried.
+      await expect(page.getByText("Ward 1 · 10").first()).toBeAttached();
+      await expect(page.getByTestId("plans-unread")).toHaveCount(0);
+    });
+
+  test("a failed list read is an error, and no list or figure is drawn as empty", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await stub(page);
+    await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { description: "boom" } })
+        : route.fallback(),
+    );
+    await page.goto("/en-001/planning");
+    await expect(page.getByTestId("error")).toBeVisible();
+    // Not "No plans yet", and no table of figures: nothing is known about the list.
+    await expect(page.getByTestId("plan-compare")).toHaveCount(0);
+    await expect(page.getByText("No plans yet")).toHaveCount(0);
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await expect(page.getByTestId("error")).toBeVisible();
+      await settled(page);
+      expect(await axeOf(page), `axe (${theme})`).toEqual([]);
+    }
   });
 });

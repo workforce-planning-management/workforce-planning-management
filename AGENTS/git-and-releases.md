@@ -50,8 +50,8 @@ the branch.
 ## Dependabot
 
 Dependabot opens pull requests on GitHub for Cargo, npm, the actions and the compose images
-(`.github/dependabot.yml`); it does not read a `Containerfile` or a workflow's service images, so those
-digests are updated by hand. Sessions apply its changes by hand on `main` with the rest of a
+(`.github/dependabot.yml`); it does not read a `Containerfile`, a workflow's service images or the image scanner's
+pin in `scripts/scan-image.sh` (WPM-T580), so those digests are updated by hand. Sessions apply its changes by hand on `main` with the rest of a
 dependency pass, then close each pull request **with a comment naming the commit, once CI on that
 commit is green** (closing #14 to #16 before their commit's CI finished was a mistake, WPM-T306).
 A closed pull request's branch on `origin` is deleted if GitHub has not already done so.

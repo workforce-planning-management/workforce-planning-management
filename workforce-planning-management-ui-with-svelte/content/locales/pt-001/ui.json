@@ -80,7 +80,8 @@
     "balances": "Saldos de licença",
     "payslips": "Contracheques",
     "reviews": "Avaliações",
-    "training": "Treinamento"
+    "training": "Treinamento",
+    "eraseConfirm": "Apagar (anonimizar) este registo?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "Não, obrigado",
     "dismissed": "Dispensar",
     "rules": "Regras de direitos",
-    "uptake": "Adesão"
+    "uptake": "Adesão",
+    "pulseFailed": "Não foi possível ler os resultados deste inquérito.",
+    "pulseAllFailed": "Não foi possível ler os resultados dos inquéritos."
   },
   "ap": {
     "title": "Avaliações 360°",
@@ -166,7 +169,9 @@
     "pages": "Páginas",
     "search": "Pesquisar pessoas",
     "searchInput": "Nome, cargo ou departamento",
-    "searchSubmit": "Pesquisar"
+    "searchSubmit": "Pesquisar",
+    "skipToContent": "Saltar para o conteúdo principal",
+    "theme": "Tema"
   },
   "share": {
     "copy_link": "Copiar link",
@@ -222,7 +227,15 @@
     "overAverage": "Acima do limite médio de {limit} h ({from})",
     "restUnder": "Descanso inferior a {limit} h",
     "allClear": "Sem alertas de tempo de trabalho",
-    "notConfigured": "Sem limite configurado: a média semanal para {average} e o descanso para {rest} de {total} trabalhadores (nenhum perfil de jurisdição se aplica ao local onde trabalham)"
+    "notConfigured": "Sem limite configurado: a média semanal para {average} e o descanso para {rest} de {total} trabalhadores (nenhum perfil de jurisdição se aplica ao local onde trabalham)",
+    "gapHours": "{hours} h",
+    "gapHoursMinutes": "{hours} h {minutes} min",
+    "rotaWindow": "Turnos de hoje em diante",
+    "notAvailable": {
+      "one": "{count} pessoa atribuída não está disponível",
+      "many": "{count} pessoas atribuídas não estão disponíveis",
+      "other": "{count} pessoas atribuídas não estão disponíveis"
+    }
   },
   "dev": {
     "cycles": "Ciclos de avaliação",
@@ -238,7 +251,10 @@
     "employerUnresolved": "Taxa não determinada",
     "employerTotal": "Custo total do empregador nesta execução",
     "net": "Líquido",
-    "deductions": "Deduções"
+    "deductions": "Deduções",
+    "withheld": "Ocultado",
+    "approve": "Aprovar",
+    "reopen": "Reabrir"
   },
   "bench": {
     "flag": "Indicador"
@@ -1084,7 +1100,8 @@
       "confirm_withdraw": "Confirmar retirada (os registos são mantidos)",
       "requirements": "Requisitos",
       "skill": "Competência desenvolvida (opcional)",
-      "no_skill": "Nenhuma competência indicada"
+      "no_skill": "Nenhuma competência indicada",
+      "registrations_basis": "O estado resulta das datas de início e de validade registadas. Não é uma verificação no registo da entidade reguladora."
     },
     "development": {
       "criticality": "— {department} (criticidade {criticality})"
@@ -1285,7 +1302,9 @@
       "escalation_history": "Histórico de escalonamentos",
       "level": "Nível",
       "budget_needs_currency": "Um orçamento precisa da sua moeda: introduza o código de três letras, como EUR, JPY ou INR.",
-      "bad_budget": "Introduza o orçamento como um número, zero ou mais."
+      "bad_budget": "Introduza o orçamento como um número, zero ou mais.",
+      "plan_timeline_caption": "Horizontes dos planos e datas-alvo das linhas de procura",
+      "plans_unread": "Planos que não foi possível ler ({count}): {names}. Não estão na linha do tempo e o seu efetivo previsto não é conhecido."
     },
     "requisitionsPid": {
       "hired": "→ contratado"
@@ -1402,7 +1421,12 @@
       "merge_2": "Mesclar…",
       "delete": "Excluir",
       "no_skills_match": "Nenhuma habilidade encontrada.",
-      "showing_200_of_narrow_the_search": "Mostrando 200 de {shown}; restrinja a busca."
+      "showing_200_of_narrow_the_search": "Mostrando 200 de {shown}; restrinja a busca.",
+      "merge_confirm": "Fundir «{from}» em «{to}»? «{from}» é retirada.",
+      "merged_notice": "«{from}» foi fundida em «{to}». Registos movidos: {moved}. Registos combinados: {merged}.",
+      "delete_confirm": "Eliminar «{name}»? Só é possível se nada a utilizar.",
+      "deleted_notice": "«{name}» foi eliminada.",
+      "merge_into_label": "Fundir {name} em"
     },
     "verify": {
       "page_title": "Link de acesso — Workforce Planning Management",
@@ -1645,7 +1669,8 @@
     "padr": "Avaliação de desenvolvimento — WPM",
     "help": "Ajuda — WPM",
     "guides": "Guias passo a passo — WPM",
-    "required": "A minha formação obrigatória e certificações — WPM"
+    "required": "A minha formação obrigatória e certificações — WPM",
+    "admin": "Gestor de conteúdos — WPM"
   },
   "values": {
     "abandoned": "abandonado",
@@ -2253,7 +2278,9 @@
     "roleProfile": "Perfil de função",
     "course": "Referência do curso",
     "headcount": "Pessoas necessárias",
-    "addPool": "Adicionar um grupo de que depende"
+    "addPool": "Adicionar um grupo de que depende",
+    "notRead": "não foi possível ler",
+    "notReadHint": "Não foi possível ler as verificações desta transição, pelo que a sua prontidão não é conhecida. Desconhecido não é pronto."
   },
   "ew": {
     "title": "Alertas precoces",
@@ -2790,7 +2817,11 @@
     "consultation_ref": "Registo de consulta para uma pontuação nova ou alterada (opcional)"
   },
   "paging": {
-    "more": "Mostrar mais"
+    "more": "Mostrar mais",
+    "countPlus": "{count}+",
+    "firstCounted": "Só os primeiros {count} foram contados. Há mais.",
+    "peopleCut": "Esta lista tem as primeiras {count} pessoas. Há mais.",
+    "morePeople": "Mostrar mais pessoas"
   },
   "bargaining": {
     "intro": "Os sindicatos, comissões de trabalhadores e fóruns de pessoal que esta organização reconhece, e os grupos de funções que abrangem. Um órgão tem uma função de contacto, nunca uma pessoa com nome. Nada aqui indica quem pertence a um órgão ou o representa.",
@@ -3559,5 +3590,10 @@
     "reasons": "Motivos",
     "total": "Total",
     "back": "Todos os processamentos fechados"
+  },
+  "gantt": {
+    "expand": "Expandir {task}",
+    "collapse": "Recolher {task}",
+    "dependsOn": "Depende de: {tasks}"
   }
 }

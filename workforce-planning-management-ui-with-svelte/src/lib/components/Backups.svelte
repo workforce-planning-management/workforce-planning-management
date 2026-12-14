@@ -5,6 +5,8 @@
   says who is covering today, or that nobody can — never a guess.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { formatDateRange } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -12,7 +14,6 @@
   import {
     addBackup,
     listBackups,
-    listWorkers,
     removeBackup,
     workerCover,
   } from "#lib/api/wpm.js";
@@ -35,8 +36,9 @@
     everyone.filter((w) => w.pid !== workerPid && !backups.some((b) => b.backup_pid === w.pid)),
   );
 
+  const roster = createPeople();
   const load = guardedLoad(
-    () => Promise.all([listBackups(workerPid), workerCover(workerPid), listWorkers()]),
+    () => Promise.all([listBackups(workerPid), workerCover(workerPid), roster.load()]),
     ([rows, today, workers]) => {
       backups = rows;
       cover = today;
@@ -114,6 +116,7 @@
         {#each candidates as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
       </select>
     </label>
+    <MorePeople people={roster} onadded={(all) => (everyone = all)} />
     <label>{t("backups.from")} <input type="date" bind:value={from} /></label>
     <label>{t("backups.until")} <input type="date" bind:value={until} /></label>
     <label>{t("backups.note")} <input bind:value={note} maxlength="500" /></label>

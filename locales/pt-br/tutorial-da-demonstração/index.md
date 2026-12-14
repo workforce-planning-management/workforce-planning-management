@@ -28,7 +28,7 @@ O serviço lê `DATABASE_URL`. O valor por omissão é `postgres://postgres:post
 cd workforce-planning-management-service-with-rust
 cargo run -- db migrate
 cargo run -- task seed
-WORKFORCE_REQUIRE_AUTH=0 WORKFORCE_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
+WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
 ```
 
 ## Passo 3: Carregar os dados fictícios
@@ -36,7 +36,7 @@ WORKFORCE_REQUIRE_AUTH=0 WORKFORCE_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
 Num segundo terminal, a partir da raiz do repositório:
 
 ```sh
-workforce-demo-data http://localhost:1241
+python3 scripts/demo-data.py http://localhost:1241
 ```
 
 ## Passo 4: Iniciar a aplicação
@@ -44,7 +44,7 @@ workforce-demo-data http://localhost:1241
 ```sh
 cd workforce-planning-management-ui-with-svelte
 pnpm install
-WORKFORCE_DEMO_API_URL=http://localhost:1241 pnpm dev
+WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL=http://localhost:1241 pnpm dev
 ```
 
 ## Passo 5: Seguir a visita

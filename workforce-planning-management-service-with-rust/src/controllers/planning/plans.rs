@@ -6,6 +6,7 @@ use super::{
     State, Uuid, cost_rules, debug_handler, ensure_org_in_scope, ensure_valid, format, memberships,
     plan_demand_lines, records, rules, unprocessable, workforce_plans,
 };
+use crate::absent::AbsentIsEmpty as _;
 use crate::sql_time::SqlDate;
 use axa::extract::{Json, Path};
 use jiff::civil::Date;
@@ -123,6 +124,8 @@ pub(super) async fn create_plan(
 #[derive(Debug, Deserialize)]
 pub(super) struct PlanListQuery {
     organization: Option<String>,
+    /// `demand_lines`: each plan also carries its lines, so a screen that shows every plan's lines asks once (WPM-T722).
+    include: Option<String>,
 }
 
 /// `GET /api/workforce-plans?organization=` — live plans within the
@@ -133,11 +136,18 @@ pub(super) async fn list_plans(
     caller: MaybeAuthUser,
     axa::extract::Query(query): axa::extract::Query<PlanListQuery>,
 ) -> Result<Response> {
+    let with_lines = match query.include.as_deref() {
+        None | Some("") => false,
+        Some("demand_lines") => true,
+        Some(_) => return Err(unprocessable("include is demand_lines, or left out")),
+    };
     let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
-    // Each plan with its line count, counted by the database, where every line of every plan was read.
-    let out: Vec<serde_json::Value> = sqlx::query!(
+    // Each plan with its line count and planned headcount, worked out by the database. A plan with no line has no
+    // planned headcount: the sum is `null`, never 0 (WPM-T722).
+    let plans = sqlx::query!(
         r#"SELECT p.pid, p.name, p.organization_ref, p.horizon_start, p.horizon_end, p.status, p.attrition_bp,
-                  (SELECT COUNT(*) FROM plan_demand_lines l WHERE l.plan_pid = p.pid) AS "demand_lines!"
+                  (SELECT COUNT(*) FROM plan_demand_lines l WHERE l.plan_pid = p.pid) AS "demand_lines!",
+                  (SELECT SUM(l.target_headcount) FROM plan_demand_lines l WHERE l.plan_pid = p.pid) AS target_headcount_total
              FROM workforce_plans p
             WHERE p.deleted_at IS NULL AND ($1::text IS NULL OR p.organization_ref = $1)
               AND ($2::text[] IS NULL OR p.organization_ref = ANY($2))
@@ -146,21 +156,52 @@ pub(super) async fn list_plans(
         scope.as_deref(),
     )
     .fetch_all(crate::db::pool(&ctx))
-    .await?
-    .into_iter()
-    .map(|p| {
-        serde_json::json!({
-            "pid": p.pid,
-            "name": p.name,
-            "organization_ref": p.organization_ref,
-            "horizon_start": p.horizon_start,
-            "horizon_end": p.horizon_end,
-            "status": p.status,
-            "attrition_bp": p.attrition_bp,
-            "demand_lines": p.demand_lines,
+    .await?;
+    // The lines of every plan listed, in one read, only when asked for.
+    let mut lines_by_plan: BTreeMap<Uuid, Vec<serde_json::Value>> = BTreeMap::new();
+    if with_lines && !plans.is_empty() {
+        let titles = role_titles(&ctx).await?;
+        let plan_pids: Vec<Uuid> = plans.iter().map(|p| p.pid).collect();
+        for line in sqlx::query_as!(
+            plan_demand_lines::Model,
+            r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, plan_pid, department,
+                      role_profile_pid, target_on, target_headcount, note, programme_ref, target_fte_percent, basis,
+                      expected_ends_on
+                 FROM plan_demand_lines WHERE plan_pid = ANY($1) ORDER BY target_on, department, id"#,
+            &plan_pids,
+        )
+        .fetch_all(crate::db::pool(&ctx))
+        .await?
+        {
+            lines_by_plan
+                .entry(line.plan_pid)
+                .or_default()
+                .push(line_json(&line, &titles));
+        }
+    }
+    let out: Vec<serde_json::Value> = plans
+        .into_iter()
+        .map(|p| {
+            let mut plan = serde_json::json!({
+                "pid": p.pid,
+                "name": p.name,
+                "organization_ref": p.organization_ref,
+                "horizon_start": p.horizon_start,
+                "horizon_end": p.horizon_end,
+                "status": p.status,
+                "attrition_bp": p.attrition_bp,
+                "demand_lines": p.demand_lines,
+                "target_headcount_total": p.target_headcount_total,
+            });
+            if with_lines && let Some(fields) = plan.as_object_mut() {
+                fields.insert(
+                    "demand_line_items".to_string(),
+                    serde_json::Value::Array(lines_by_plan.remove(&p.pid).or_empty()),
+                );
+            }
+            plan
         })
-    })
-    .collect();
+        .collect();
     format::json(out)
 }
 

@@ -10,6 +10,7 @@ mod aspirations;
 mod course_requests;
 mod duplicates;
 mod engagements;
+mod field_separation;
 mod individual_goals;
 mod injury_record;
 mod learning_economics;

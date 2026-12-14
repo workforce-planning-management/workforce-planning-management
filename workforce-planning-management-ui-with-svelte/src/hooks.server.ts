@@ -1,4 +1,4 @@
-import type { Handle } from "@sveltejs/kit/hooks";
+import type { Handle, HandleFetch } from "@sveltejs/kit/hooks";
 
 // BFF entry point: read the httpOnly session cookie on every request
 // and expose the opaque session id to server endpoints via `locals`.
@@ -6,6 +6,12 @@ import type { Handle } from "@sveltejs/kit/hooks";
 // and only the server talks to the services (WPM-T18, per
 // `agents/share/authentication-sessions.md`).
 import { readSessionId } from "#lib/server/session.js";
+import {
+  AUTH_API_URL,
+  WORKFORCE_PLANNING_MANAGEMENT_API_URL,
+  WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL,
+} from "#lib/server/config.js";
+import { isUpstream } from "#lib/server/upstream.js";
 import { securityHeaders } from "#lib/security-headers.js";
 import {
   isRtl,
@@ -99,6 +105,20 @@ export const handle: Handle = async ({ event, resolve }) => {
     ),
   );
 };
+
+/**
+ * A call from this server to the API or the authentication service goes out as a plain server call: no `Origin` naming
+ * this site and none of the visitor's cookies, which SvelteKit's own `fetch` would add (WPM-T752, `upstream.ts`). Any
+ * other request is left to SvelteKit.
+ */
+export const handleFetch: HandleFetch = ({ request, fetch }) =>
+  isUpstream(request.url, [
+    WORKFORCE_PLANNING_MANAGEMENT_API_URL,
+    AUTH_API_URL,
+    WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL,
+  ])
+    ? globalThis.fetch(request)
+    : fetch(request);
 
 /** Add `headers` to `response`; a response whose headers are immutable (one
  *  passed straight through from `fetch`) is copied first. */

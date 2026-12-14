@@ -28,7 +28,7 @@ Tjenesten læser `DATABASE_URL`. Standardværdien er `postgres://postgres:postgr
 cd workforce-planning-management-service-with-rust
 cargo run -- db migrate
 cargo run -- task seed
-WORKFORCE_REQUIRE_AUTH=0 WORKFORCE_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
+WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
 ```
 
 ## Trin 3: Indlæs de fiktive data
@@ -36,7 +36,7 @@ WORKFORCE_REQUIRE_AUTH=0 WORKFORCE_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
 I en anden terminal, fra repositoriets rod:
 
 ```sh
-workforce-demo-data http://localhost:1241
+python3 scripts/demo-data.py http://localhost:1241
 ```
 
 ## Trin 4: Start applikationen
@@ -44,7 +44,7 @@ workforce-demo-data http://localhost:1241
 ```sh
 cd workforce-planning-management-ui-with-svelte
 pnpm install
-WORKFORCE_DEMO_API_URL=http://localhost:1241 pnpm dev
+WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL=http://localhost:1241 pnpm dev
 ```
 
 ## Trin 5: Følg rundturen

@@ -57,6 +57,7 @@
   } from "#lib/api/wpm.js";
   import { latestOnly, messageOf, settleEach, type Settled } from "#lib/loader.svelte.js";
   import { i18n, l, t, tf, tv } from "#lib/i18n.svelte.js";
+  import { payslipAmount, type PayslipAmountField } from "#lib/withheld.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import ReviewGoals from "#lib/components/ReviewGoals.svelte";
   import type {
@@ -210,20 +211,30 @@
     },
     { id: "status", header: t("common.status"), sortable: true, cell: statusChip },
   ]);
+  /** A payslip amount: the catalogue's word when it is withheld from this reader, never 0.00 (WPM-T723). */
+  const payslipMoney = (slip: Payslip, field: PayslipAmountField) => {
+    const minor = payslipAmount(slip, field);
+    return minor === null ? t("pay.withheld") : money(minor, slip.currency, i18n.locale);
+  };
   const payslipColumns = $derived<DataGridColumn[]>([
     {
       id: "gross_minor",
       header: t("pay.gross"),
       sortable: true,
       align: "end",
-      format: (_v, r) => money(Number(r.gross_minor), String(r.currency), i18n.locale),
+      // Sorts on the amount; a withheld one is missing, so it sorts last and is never 0 (WPM-D260).
+      accessor: (r) => payslipAmount(r as unknown as Payslip, "gross_minor"),
+      emptyValue: t("pay.withheld"),
+      format: (_v, r) => payslipMoney(r as unknown as Payslip, "gross_minor"),
     },
     {
       id: "net_minor",
       header: t("pay.net"),
       sortable: true,
       align: "end",
-      format: (_v, r) => money(Number(r.net_minor), String(r.currency), i18n.locale),
+      accessor: (r) => payslipAmount(r as unknown as Payslip, "net_minor"),
+      emptyValue: t("pay.withheld"),
+      format: (_v, r) => payslipMoney(r as unknown as Payslip, "net_minor"),
     },
   ]);
   const reviewColumns = $derived<DataGridColumn[]>([
@@ -296,7 +307,7 @@
         <button
           data-testid="erase"
           onclick={() => {
-            if (window.confirm(t("emp.erase") + "?")) {
+            if (window.confirm(t("emp.eraseConfirm"))) {
               void act(async () => {
                 await eraseWorker(pid);
                 window.location.assign(l("/workers"));

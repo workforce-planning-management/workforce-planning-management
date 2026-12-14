@@ -107,6 +107,12 @@ create a GitHub release with generated notes and the bill of materials attached.
 **Signed and attested (WPM-T195):** the image is signed by its digest with cosign (keyless: the signature names the release workflow run, and
 there is no key to keep or lose), carries SLSA build provenance (a GitHub attestation pushed to the registry), and the workflow verifies
 both before it creates the release. The `Containerfile`'s two base images are pinned by digest.
+**Scanned (WPM-T580):** before the image is pushed, `scripts/scan-image.sh` scans it for known vulnerabilities with Trivy (a container pinned by
+digest; the vulnerability database is downloaded at run time and is not pinned). A critical finding with a fix available stops the release; every
+high and critical finding is listed in the job log, and the release notes carry the counts by severity. CI's `demo-smoke` job runs the same
+script on the API image and the interface image on every push. Added 2026-12-11: the script ran on a developer machine, and the workflow steps
+have not yet run in CI or in a release. What the scan does not cover, and what the project does about a finding, is in
+[SECURITY.md](../SECURITY.md) §5.
 Before tagging, CI builds the same recipe and starts the image against an empty PostgreSQL database in demo mode.
 The baseline scan proceeds once the API is ready and an unsigned workers request receives HTTP 401 (WPM-T663).
 To check an image yourself:

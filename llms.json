@@ -14,13 +14,13 @@
     "api": "Rust, Axum, axa, sqlx, PostgreSQL 19",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1565,
-      "service_request_declared": 315,
-      "ui_unit_declared": 336,
-      "ui_e2e_declared": 351,
+      "service_unit_declared": 1594,
+      "service_request_declared": 320,
+      "ui_unit_declared": 394,
+      "ui_e2e_declared": 382,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
-    "migrations": 144,
+    "migrations": 145,
     "controllers": 98,
     "pages": 72
   },
@@ -245,6 +245,16 @@
         "title": "spec/governance/record-of-processing.md",
         "path": "spec/governance/record-of-processing.md",
         "description": "information governance: record of processing"
+      },
+      {
+        "title": "spec/governance/processor-inputs.md",
+        "path": "spec/governance/processor-inputs.md",
+        "description": "information governance: the processor's inputs to a buyer's DPIA and DPA (Article 28(3) controls, Article 9 data held, breach-scoping queries)"
+      },
+      {
+        "title": "spec/governance/penetration-test-scope.md",
+        "path": "spec/governance/penetration-test-scope.md",
+        "description": "information governance: the scope for an independent penetration test"
       },
       {
         "title": "spec/governance/retention-schedule.md",
@@ -619,6 +629,21 @@
         "title": "SECURITY.md",
         "path": "SECURITY.md",
         "description": "the formal security policy: how to report a vulnerability, scope, supported versions, target times, coordinated disclosure, safe harbour, and what deployers must configure"
+      },
+      {
+        "title": "docs/tutorials/index.md",
+        "path": "docs/tutorials/index.md",
+        "description": "the list of tutorials"
+      },
+      {
+        "title": "docs/tutorials/first-hour.md",
+        "path": "docs/tutorials/first-hour.md",
+        "description": "tutorial for a newcomer: start the container demo with podman compose, seed and fill it with fictitious data, open the interface, read a worker, a roll-up that hides a small group and the audit trail, call the API with curl, clean up; says what was run and what was not (WPM-T750)"
+      },
+      {
+        "title": "docs/tutorials/evaluating-for-health-and-government.md",
+        "path": "docs/tutorials/evaluating-for-health-and-government.md",
+        "description": "guide for an evaluator in a hospital, clinic or government body: what WPM does and does not do, where each assurance document is and what its own header says, what stays with the deployer, and the questions to answer before a pilot (WPM-T750)"
       },
       {
         "title": "docs/tutorials/family-bridges.md",

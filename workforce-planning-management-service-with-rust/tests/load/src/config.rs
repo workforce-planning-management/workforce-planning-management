@@ -1,105 +1,170 @@
-//! Load test configuration
+//! Load test configuration, and the phases a configuration asks for.
 
+use std::fmt;
+use std::num::NonZeroUsize;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
-
+use crate::pacing::Rate;
 use crate::scenarios::ScenarioType;
 
 /// Configuration for a load test
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct LoadTestConfig {
     /// Base URL of the WPM service (e.g., http://localhost:1241)
     pub base_url: String,
-    
-    /// Total duration of the test
+
+    /// Duration of the main phase
     pub duration: Duration,
-    
-    /// Target requests per second
-    pub target_rps: u32,
-    
-    /// Number of concurrent workers
-    pub num_workers: usize,
-    
-    /// Maximum requests per worker (0 = unlimited)
-    pub max_requests_per_worker: u64,
-    
-    /// Warmup period before main test
+
+    /// Target rate of request starts, shared by all workers
+    pub rate: Rate,
+
+    /// Number of concurrent workers: the most requests in flight at once
+    pub num_workers: NonZeroUsize,
+
+    /// Maximum requests per worker in each phase (None = no limit)
+    pub max_requests_per_worker: Option<u64>,
+
+    /// Warmup period before the main phase, at half the rate (zero = none)
     pub warmup: Duration,
-    
-    /// Rampup period to reach target RPS
+
+    /// Period at the full rate before the main phase, reported apart from it (zero = none)
     pub rampup: Duration,
-    
-    /// Rampdown period after main test
+
+    /// Rampdown period after the main phase, at half the rate (zero = none)
     pub rampdown: Duration,
-    
+
     /// Test scenario to run
     pub scenario: ScenarioType,
 }
 
-impl Default for LoadTestConfig {
-    fn default() -> Self {
+impl LoadTestConfig {
+    /// One main phase of the mixed scenario at a steady rate, with no warm-up and no limit on requests.
+    pub fn steady(
+        base_url: &str,
+        duration: Duration,
+        rate: Rate,
+        num_workers: NonZeroUsize,
+    ) -> Self {
         Self {
-            base_url: "http://localhost:1241".to_string(),
-            duration: Duration::from_secs(60),
-            target_rps: 100,
-            num_workers: 4,
-            max_requests_per_worker: 10000,
-            warmup: Duration::from_secs(10),
-            rampup: Duration::from_secs(20),
-            rampdown: Duration::from_secs(10),
+            base_url: base_url.to_string(),
+            duration,
+            rate,
+            num_workers,
+            max_requests_per_worker: None,
+            warmup: Duration::ZERO,
+            rampup: Duration::ZERO,
+            rampdown: Duration::ZERO,
             scenario: ScenarioType::Mixed,
         }
     }
 }
 
-impl LoadTestConfig {
-    /// Load configuration from environment variables
-    pub fn from_env() -> Self {
-        use std::env;
-        
-        Self {
-            base_url: env::var("WORKFORCE_PLANNING_MANAGEMENT_BASE_URL").unwrap_or_else(|_| "http://localhost:1241".to_string()),
-            duration: Duration::from_secs(
-                env::var("WORKFORCE_PLANNING_MANAGEMENT_LOAD_TEST_DURATION")
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(60),
-            ),
-            target_rps: env::var("WORKFORCE_PLANNING_MANAGEMENT_TARGET_RPS")
-                .ok()
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(100),
-            num_workers: env::var("WORKFORCE_PLANNING_MANAGEMENT_LOAD_TEST_WORKERS")
-                .ok()
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(4),
-            max_requests_per_worker: env::var("WORKFORCE_PLANNING_MANAGEMENT_MAX_REQUESTS")
-                .ok()
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(10000),
-            warmup: Duration::from_secs(
-                env::var("WORKFORCE_PLANNING_MANAGEMENT_WARMUP_SECONDS")
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(10),
-            ),
-            rampup: Duration::from_secs(
-                env::var("WORKFORCE_PLANNING_MANAGEMENT_RAMPUP_SECONDS")
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(20),
-            ),
-            rampdown: Duration::from_secs(
-                env::var("WORKFORCE_PLANNING_MANAGEMENT_RAMPDOWN_SECONDS")
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(10),
-            ),
-            scenario: env::var("WORKFORCE_PLANNING_MANAGEMENT_SCENARIO")
-                .ok()
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(ScenarioType::Mixed),
+/// One phase of a test: a name, how long it lasts, and the rate it runs at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Phase {
+    pub name: &'static str,
+    pub duration: Duration,
+    pub rate: Rate,
+}
+
+/// Why a configuration has no plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigError {
+    /// Half the rate cannot be represented.
+    HalfRateOutOfRange,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConfigError::HalfRateOutOfRange => write!(f, "half the requested rate is out of range"),
         }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// The phases of a test, in order: warm-up and ramp-down at half the rate, ramp-up and main at the full rate. A
+/// phase of zero length is left out, except the main phase, which is always present.
+pub fn phase_plan(config: &LoadTestConfig) -> Result<Vec<Phase>, ConfigError> {
+    let half = config
+        .rate
+        .halved()
+        .ok_or(ConfigError::HalfRateOutOfRange)?;
+    let mut plan = Vec::new();
+    if !config.warmup.is_zero() {
+        plan.push(Phase {
+            name: "warmup",
+            duration: config.warmup,
+            rate: half,
+        });
+    }
+    if !config.rampup.is_zero() {
+        plan.push(Phase {
+            name: "rampup",
+            duration: config.rampup,
+            rate: config.rate,
+        });
+    }
+    plan.push(Phase {
+        name: "main",
+        duration: config.duration,
+        rate: config.rate,
+    });
+    if !config.rampdown.is_zero() {
+        plan.push(Phase {
+            name: "rampdown",
+            duration: config.rampdown,
+            rate: half,
+        });
+    }
+    Ok(plan)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU32;
+
+    use super::*;
+
+    fn config(rate: u32) -> LoadTestConfig {
+        LoadTestConfig::steady(
+            "http://localhost:1241",
+            Duration::from_secs(60),
+            Rate::per_second(NonZeroU32::new(rate).expect("a non-zero rate")),
+            NonZeroUsize::new(4).expect("a non-zero worker count"),
+        )
+    }
+
+    #[test]
+    fn a_steady_test_is_one_main_phase() {
+        let config = config(100);
+        let plan = phase_plan(&config).expect("a plan");
+        assert_eq!(
+            plan,
+            vec![Phase {
+                name: "main",
+                duration: Duration::from_secs(60),
+                rate: config.rate
+            }]
+        );
+    }
+
+    #[test]
+    fn warm_up_and_ramp_down_run_at_half_the_rate_even_at_one_per_second() {
+        let mut config = config(1);
+        config.warmup = Duration::from_secs(10);
+        config.rampup = Duration::from_secs(20);
+        config.rampdown = Duration::from_secs(10);
+        let plan = phase_plan(&config).expect("a plan");
+        let names: Vec<&str> = plan.iter().map(|phase| phase.name).collect();
+        assert_eq!(names, ["warmup", "rampup", "main", "rampdown"]);
+        let planned: Vec<Option<u64>> = plan
+            .iter()
+            .map(|phase| phase.rate.starts_within(phase.duration))
+            .collect();
+        // Half of one per second for ten seconds is five requests, not none.
+        assert_eq!(planned, [Some(5), Some(20), Some(60), Some(5)]);
     }
 }

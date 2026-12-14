@@ -3,10 +3,12 @@
   missing input answers unknown and names it. An estimate for a person to weigh; WPM decides nothing.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { listWorkers, money, trainOrHire, type Position, type TrainOrHireView } from "#lib/api/wpm.js";
+  import { money, trainOrHire, type Position, type TrainOrHireView } from "#lib/api/wpm.js";
   import type { Worker } from "#lib/api/types.js";
   import { inputNames } from "#lib/economics.js";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -21,8 +23,9 @@
 
   const candidates = $derived(workers.filter((w) => w.organization_ref === organization));
 
+  const roster = createPeople();
   const load = guardedLoad(
-    () => listWorkers(),
+    () => roster.load(),
     (found) => {
       workers = found;
     },
@@ -66,6 +69,7 @@
         {#each candidates as worker (worker.pid)}<option value={worker.pid}>{worker.display_name}</option>{/each}
       </select>
     </label>
+    <MorePeople people={roster} onadded={(all) => (workers = all)} />
     <button type="submit" data-testid="toh-compare">{t("economics.compare")}</button>
   </form>
 

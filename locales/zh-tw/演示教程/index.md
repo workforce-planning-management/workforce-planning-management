@@ -28,7 +28,7 @@ cd workforce-planning-management
 cd workforce-planning-management-service-with-rust
 cargo run -- db migrate
 cargo run -- task seed
-WORKFORCE_REQUIRE_AUTH=0 WORKFORCE_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
+WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
 ```
 
 ## 第 3 步：載入虛構資料
@@ -36,7 +36,7 @@ WORKFORCE_REQUIRE_AUTH=0 WORKFORCE_RATE_LIMIT_PER_MINUTE=6000 cargo run -- start
 在第二個終端中，從倉庫根目錄執行：
 
 ```sh
-workforce-demo-data http://localhost:1241
+python3 scripts/demo-data.py http://localhost:1241
 ```
 
 ## 第 4 步：啟動應用
@@ -44,7 +44,7 @@ workforce-demo-data http://localhost:1241
 ```sh
 cd workforce-planning-management-ui-with-svelte
 pnpm install
-WORKFORCE_DEMO_API_URL=http://localhost:1241 pnpm dev
+WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL=http://localhost:1241 pnpm dev
 ```
 
 ## 第 5 步：按導覽檢視

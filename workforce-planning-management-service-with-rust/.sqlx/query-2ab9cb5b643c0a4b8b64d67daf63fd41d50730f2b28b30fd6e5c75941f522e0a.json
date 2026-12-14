@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT worked_on,\n                      COALESCE(SUM(minutes) FILTER (WHERE kind <> 'overtime'), 0) AS \"regular!\",\n                      COALESCE(SUM(minutes) FILTER (WHERE kind = 'overtime'), 0) AS \"explicit!\"\n                 FROM time_entries\n                WHERE worker_pid = $1 AND deleted_at IS NULL AND worked_on BETWEEN $2 AND $3\n                GROUP BY worked_on\n                ORDER BY worked_on",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "worked_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "worked_on"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "regular!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "explicit!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "2ab9cb5b643c0a4b8b64d67daf63fd41d50730f2b28b30fd6e5c75941f522e0a"
+}

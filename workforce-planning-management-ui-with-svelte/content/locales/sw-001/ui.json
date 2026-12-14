@@ -80,7 +80,8 @@
     "balances": "Salio la likizo",
     "payslips": "Hati za mshahara",
     "reviews": "Tathmini",
-    "training": "Mafunzo"
+    "training": "Mafunzo",
+    "eraseConfirm": "Futa (ficha utambulisho wa) rekodi hii?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "Hapana, asante",
     "dismissed": "Ondoa",
     "rules": "Kanuni za haki",
-    "uptake": "Matumizi"
+    "uptake": "Matumizi",
+    "pulseFailed": "Matokeo ya utafiti huu hayakuweza kusomwa.",
+    "pulseAllFailed": "Matokeo ya tafiti hayakuweza kusomwa."
   },
   "ap": {
     "title": "Tathmini za 360°",
@@ -166,7 +169,9 @@
     "pages": "Kurasa",
     "search": "Tafuta watu",
     "searchInput": "Jina, cheo au idara",
-    "searchSubmit": "Tafuta"
+    "searchSubmit": "Tafuta",
+    "skipToContent": "Ruka hadi maudhui makuu",
+    "theme": "Mandhari"
   },
   "share": {
     "copy_link": "Nakili kiungo",
@@ -222,7 +227,14 @@
     "overAverage": "Juu ya kikomo cha wastani cha saa {limit} ({from})",
     "restUnder": "Pengo la mapumziko chini ya saa {limit}",
     "allClear": "Hakuna tahadhari za muda wa kazi",
-    "notConfigured": "Hakuna kikomo kilichowekwa: wastani wa wiki kwa {average} na pengo la mapumziko kwa {rest} kati ya wafanyakazi {total} (hakuna wasifu wa mamlaka unaotumika mahali kazi yao inapofanyika)"
+    "notConfigured": "Hakuna kikomo kilichowekwa: wastani wa wiki kwa {average} na pengo la mapumziko kwa {rest} kati ya wafanyakazi {total} (hakuna wasifu wa mamlaka unaotumika mahali kazi yao inapofanyika)",
+    "gapHours": "saa {hours}",
+    "gapHoursMinutes": "saa {hours} dakika {minutes}",
+    "rotaWindow": "Zamu kuanzia leo na kuendelea",
+    "notAvailable": {
+      "one": "Mtu {count} aliyepangwa hapatikani",
+      "other": "Watu {count} waliopangwa hawapatikani"
+    }
   },
   "dev": {
     "cycles": "Mizunguko ya tathmini",
@@ -238,7 +250,10 @@
     "employerUnresolved": "Kiwango hakijabainishwa",
     "employerTotal": "Gharama ya mwajiri katika awamu hii, jumla",
     "net": "Halisi",
-    "deductions": "Makato"
+    "deductions": "Makato",
+    "withheld": "Imezuiwa",
+    "approve": "Idhinisha",
+    "reopen": "Fungua tena"
   },
   "bench": {
     "flag": "Alama"
@@ -1081,7 +1096,8 @@
       "confirm_withdraw": "Thibitisha kuondoa (rekodi zilizoandikwa zinahifadhiwa)",
       "requirements": "Mahitaji",
       "skill": "Ujuzi unaokuzwa (si lazima)",
-      "no_skill": "Hakuna ujuzi uliotajwa"
+      "no_skill": "Hakuna ujuzi uliotajwa",
+      "registrations_basis": "Hali hii inatokana na tarehe za kuanza na za kuisha zilizorekodiwa. Si ukaguzi dhidi ya rejista ya mdhibiti."
     },
     "development": {
       "criticality": "— {department} (umuhimu {criticality})"
@@ -1280,7 +1296,9 @@
       "escalation_history": "Historia ya kupeleka juu",
       "level": "Ngazi",
       "budget_needs_currency": "Bajeti inahitaji sarafu yake: weka msimbo wa herufi tatu, kama EUR, JPY au INR.",
-      "bad_budget": "Weka bajeti kama nambari, sifuri au zaidi."
+      "bad_budget": "Weka bajeti kama nambari, sifuri au zaidi.",
+      "plan_timeline_caption": "Vipindi vya mipango na tarehe lengwa za mistari ya mahitaji",
+      "plans_unread": "Mipango ambayo haikuweza kusomwa ({count}): {names}. Haipo kwenye ratiba, na idadi yake ya watu iliyopangwa haijulikani."
     },
     "requisitionsPid": {
       "hired": "→ ameajiriwa"
@@ -1395,7 +1413,12 @@
       "merge_2": "Unganisha…",
       "delete": "Futa",
       "no_skills_match": "Hakuna ujuzi unaolingana.",
-      "showing_200_of_narrow_the_search": "Inaonyesha 200 kati ya {shown}; punguza utafutaji."
+      "showing_200_of_narrow_the_search": "Inaonyesha 200 kati ya {shown}; punguza utafutaji.",
+      "merge_confirm": "Unganisha \"{from}\" na \"{to}\"? \"{from}\" itaondolewa.",
+      "merged_notice": "\"{from}\" imeunganishwa na \"{to}\". Rekodi zilizohamishwa: {moved}. Rekodi zilizounganishwa: {merged}.",
+      "delete_confirm": "Futa \"{name}\"? Inawezekana tu ikiwa hakuna kinachoitumia.",
+      "deleted_notice": "\"{name}\" imefutwa.",
+      "merge_into_label": "Unganisha {name} na"
     },
     "verify": {
       "page_title": "Kiungo cha kuingia — Usimamizi wa Mipango ya Wafanyakazi",
@@ -1638,7 +1661,8 @@
     "padr": "Mapitio ya maendeleo — WPM",
     "help": "Msaada — WPM",
     "guides": "Maelekezo — WPM",
-    "required": "Mafunzo yangu ya lazima na vyeti — WPM"
+    "required": "Mafunzo yangu ya lazima na vyeti — WPM",
+    "admin": "Msimamizi wa maudhui — WPM"
   },
   "values": {
     "abandoned": "imeachwa",
@@ -2245,7 +2269,9 @@
     "roleProfile": "Wasifu wa jukumu",
     "course": "Rejeleo la kozi",
     "headcount": "Watu wanaohitajika",
-    "addPool": "Ongeza kikundi inachokitegemea"
+    "addPool": "Ongeza kikundi inachokitegemea",
+    "notRead": "haikuweza kusomwa",
+    "notReadHint": "Ukaguzi wa uhamisho huu haukuweza kusomwa, kwa hivyo utayari wake haujulikani. Kutojulikana si kuwa tayari."
   },
   "ew": {
     "title": "Maonyo ya mapema",
@@ -2781,7 +2807,11 @@
     "consultation_ref": "Rekodi ya mashauriano kwa alama mpya au iliyobadilishwa (si lazima)"
   },
   "paging": {
-    "more": "Onyesha zaidi"
+    "more": "Onyesha zaidi",
+    "countPlus": "{count}+",
+    "firstCounted": "Ni {count} za kwanza tu zilizohesabiwa. Zipo zaidi.",
+    "peopleCut": "Orodha hii ina watu {count} wa kwanza. Wapo zaidi.",
+    "morePeople": "Onyesha watu zaidi"
   },
   "bargaining": {
     "intro": "Vyama vya wafanyakazi, mabaraza ya wafanyakazi na majukwaa ya wafanyakazi ambayo shirika hili linayatambua, na makundi ya majukumu wanayoyafunika. Chombo kina jukumu la mawasiliano, kamwe si mtu aliyetajwa. Hakuna hapa kinachosema nani ni mwanachama wa chombo au anakiwakilisha.",
@@ -3550,5 +3580,10 @@
     "reasons": "Sababu",
     "total": "Jumla",
     "back": "Mizunguko yote iliyokamilika"
+  },
+  "gantt": {
+    "expand": "Panua {task}",
+    "collapse": "Kunja {task}",
+    "dependsOn": "Inategemea: {tasks}"
   }
 }

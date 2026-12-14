@@ -274,7 +274,9 @@ th {
 .chip.rag {
   font-weight: 600;
   border-color: var(--rag, var(--line));
-  color: var(--rag, var(--muted));
+  /* The word is the state's colour drawn towards the reading colour: the plain red on its own tint fell under 4.5:1
+     in the light theme (found by axe, WPM-T722). The border and the tint keep the full colour. */
+  color: color-mix(in srgb, var(--rag, var(--muted)) 62%, var(--ink));
   background: color-mix(in srgb, var(--rag, transparent) 14%, transparent);
 }
 .chip.rag-green {

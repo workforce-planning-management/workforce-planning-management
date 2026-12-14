@@ -17,6 +17,12 @@ documentation page of the website
 - **[README.md](README.md)**: what WPM is, its status, the subprojects and how
   to run them.
 - **[INSTALL.md](INSTALL.md)**: install, build and test, step by step.
+- **[Your first hour](docs/tutorials/first-hour.md)**: start the container demo,
+  load fictitious data, and read a worker, a roll-up that hides a small group
+  and the audit trail, in the browser and with `curl`.
+- **[Evaluating WPM for a health or government body](docs/tutorials/evaluating-for-health-and-government.md)**:
+  what it does and does not do, where each assurance document is, and the
+  questions to answer before a pilot.
 - **[The family bridges tutorial](docs/tutorials/family-bridges.md)**: seven
   steps with `curl` through the bridges to the sibling project-portfolio-management
   and contact-relationship-management apps.

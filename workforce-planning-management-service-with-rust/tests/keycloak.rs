@@ -4,7 +4,7 @@
 //! A throwaway Keycloak container imports `tests/keycloak/realm-wpm.json`
 //! (realm `wpm`, public client `wpm-api` with the audience / realm-role /
 //! group / `organization_ref` mappers `spec/auth.md` documents, plus the
-//! users `hr-user` and `plain-user`). The test fetches real access tokens
+//! users `hr-user`, `inspector-user` and `plain-user`). The test fetches real access tokens
 //! with the password grant, points the service at the container's issuer
 //! and JWKS, boots the app, and hits secured routes with those tokens.
 //!
@@ -88,6 +88,20 @@ async fn token_for(issuer: &str, username: &str) -> String {
         .to_string()
 }
 
+/// One claim of a token's payload as text, without checking the signature: for a test to see what Keycloak states.
+fn token_claim(token: &str, name: &str) -> Option<String> {
+    use base64::Engine as _;
+    let payload = token.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload)
+        .ok()?;
+    let claims: Value = serde_json::from_slice(&bytes).ok()?;
+    match claims.get(name)? {
+        Value::String(text) => Some(text.clone()),
+        other => Some(other.to_string()),
+    }
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`) and a container runtime (Podman)"]
@@ -95,11 +109,24 @@ async fn keycloak_tokens_gate_and_authorise() {
     let (_keycloak, issuer) = start_keycloak().await;
     let hr = token_for(&issuer, "hr-user").await;
     let plain = token_for(&issuer, "plain-user").await;
+    let inspector = token_for(&issuer, "inspector-user").await;
+    // WPM-R269, WPM-T579: the service is told to require the assurance class this Keycloak gives a password sign-in, read
+    // from a real token, so every call below passes the check with a real token and a real claim. (That a token without
+    // it is refused is pinned by the unit tests: one process holds one setting.)
+    let acr = token_claim(&hr, "acr").expect("Keycloak states an acr on its access token");
+    eprintln!(
+        "Keycloak {KEYCLOAK_TAG} acr for a password sign-in: {acr}; amr: {:?}",
+        token_claim(&hr, "amr")
+    );
 
     // The auth OnceLocks read these on first use — set before boot.
     // `set_var` is `unsafe` in edition 2024; single-threaded setup step.
     unsafe {
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT",
+            format!("amr:not-a-method-keycloak-states,acr:{acr}"),
+        );
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_ISSUER", &issuer);
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_AUDIENCE", CLIENT_ID);
         std::env::set_var(
@@ -159,6 +186,35 @@ async fn keycloak_tokens_gate_and_authorise() {
             .status_code();
         assert_ne!(status, 401, "a valid Keycloak token authenticates");
         assert_ne!(status, 403, "wpm-hr role authorises the write");
+
+        // The `wpm-payroll-compliance-inspector` realm role maps to `attrs.payroll_compliance_inspector` (WPM-R316,
+        // WPM-T746): the anonymous compliance run list and nothing else. A plain user is refused that list.
+        let get = |path: &'static str, token: String| {
+            let request = &request;
+            async move {
+                request
+                    .get(path)
+                    .add_header("authorization", format!("Bearer {token}"))
+                    .await
+                    .status_code()
+            }
+        };
+        assert_eq!(get("/api/payroll-compliance/runs", inspector.clone()).await, 200);
+        assert_eq!(get("/api/payroll-compliance/runs", plain.clone()).await, 403);
+        for path in ["/api/workers", "/api/payroll-runs", "/api/directory", "/api/me"] {
+            assert_eq!(get(path, inspector.clone()).await, 403, "{path}: an inspector reads nothing else");
+        }
+        assert_eq!(
+            request
+                .post("/api/payroll-runs")
+                .add_header("authorization", bearer(&inspector))
+                .json(&json!({ "organization_ref": "organization:00000000-0000-0000-0000-000000000001",
+                               "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+                .await
+                .status_code(),
+            403,
+            "an inspector writes nothing"
+        );
     })
     .await;
 }

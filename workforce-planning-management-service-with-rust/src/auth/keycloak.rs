@@ -54,6 +54,7 @@
 //! | `hr` | realm role `wpm-hr` present ⇒ `["true"]` |
 //! | `payroll` | realm role `wpm-payroll` present ⇒ `["true"]` |
 //! | `resource_manager` | realm role `wpm-resource-manager` present ⇒ `["true"]` (WPM-R276) |
+//! | `payroll_compliance_inspector` | realm role `wpm-payroll-compliance-inspector` present ⇒ `["true"]` (WPM-R316); with `hr`, `payroll`, `svc` or `access=admin` beside it the token is that persona, not an inspector |
 //! | `svc` | realm role `wpm-svc` present ⇒ `["true"]` (service-account callers only) |
 //! | `access` | realm role `wpm-admin` ⇒ `["admin"]`; else `wpm-hr` ⇒ `["write"]`; else absent |
 //! | `department` | `groups` claim (group-membership mapper): each path's leaf segment |
@@ -129,6 +130,13 @@ struct KeycloakClaims {
     groups: Option<Vec<String>>,
     #[serde(default)]
     organization_ref: Option<Vec<String>>,
+    /// How the person signed in (RFC 8176): an array of method names; some providers send one string. Read only to
+    /// check [`KeyMaterial::auth_context`] (WPM-R269); never stored or logged.
+    #[serde(default)]
+    amr: Option<serde_json::Value>,
+    /// The assurance class the sign-in reached, as the provider names it.
+    #[serde(default)]
+    acr: Option<serde_json::Value>,
 }
 
 /// The `realm_access` claim's shape (a Keycloak default protocol
@@ -155,6 +163,23 @@ impl KeycloakClaims {
         roles
     }
 
+    /// The `amr` values the token shows: the strings of an array, or one string. Anything else shows nothing.
+    fn amr_values(&self) -> Vec<String> {
+        match &self.amr {
+            Some(serde_json::Value::Array(values)) => values
+                .iter()
+                .filter_map(|v| v.as_str().map(ToString::to_string))
+                .collect(),
+            Some(serde_json::Value::String(one)) => vec![one.clone()],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The `acr` the token shows, if it is a string.
+    fn acr_value(&self) -> Option<&str> {
+        self.acr.as_ref().and_then(serde_json::Value::as_str)
+    }
+
     /// The subject: `sub`, or the claim named by `selector` (`oid`).
     /// `None` when the selected claim is missing.
     fn subject(&self, selector: &str) -> Option<String> {
@@ -164,6 +189,9 @@ impl KeycloakClaims {
         }
     }
 }
+
+/// The realm role (Keycloak) or app role (Entra) of an external payroll compliance inspector (WPM-R316).
+const INSPECTOR_ROLE: &str = "wpm-payroll-compliance-inspector";
 
 /// Map a verified Keycloak JWT's claims to the ABAC `attrs` this
 /// crate's policy engine already reads. See the module docs' claim
@@ -183,6 +211,15 @@ fn attrs_from_keycloak_claims(claims: &KeycloakClaims) -> BTreeMap<String, Vec<S
     }
     if has_role("wpm-svc") {
         attrs.insert("svc".to_string(), vec!["true".to_string()]);
+    }
+    // An external payroll compliance inspector (WPM-R316). The role alone grants the two aggregate reads and nothing
+    // else, and no access level (WPM-T746: the mapping was documented and not made, so no Keycloak or Entra sign-in
+    // could be an inspector).
+    if has_role(INSPECTOR_ROLE) {
+        attrs.insert(
+            crate::rules::access::PAYROLL_COMPLIANCE_INSPECTOR.to_string(),
+            vec!["true".to_string()],
+        );
     }
     // The access level follows a role. Signing in alone grants none: a person's own writes go through the self-service
     // routes, which do not read it.
@@ -226,6 +263,8 @@ pub struct KeyMaterial {
     audience: String,
     /// Which claim is the subject: `sub` (default) or `oid` (Entra ID).
     subject_claim: String,
+    /// What a token must show of its sign-in (`amr`, `acr`), if the deployer requires it (WPM-R269).
+    auth_context: Option<crate::rules::auth_context::Requirement>,
 }
 
 /// A minimal hot-swappable holder, mirroring
@@ -276,6 +315,37 @@ fn build_from_env() -> KeyMaterial {
         issuer: env_or("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_ISSUER", ""),
         audience: env_or("WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_AUDIENCE", ""),
         subject_claim: env_or("WORKFORCE_PLANNING_MANAGEMENT_OIDC_SUBJECT_CLAIM", "sub"),
+        // The start refuses a setting that does not read (`check_auth_context`). If one is ever read here all the same,
+        // it admits no one.
+        auth_context: auth_context_from_env()
+            .unwrap_or_else(|_| Some(crate::rules::auth_context::Requirement::unsatisfiable())),
+    }
+}
+
+/// The setting that says what a token must show of its sign-in (WPM-R269).
+pub const AUTH_CONTEXT_SETTING: &str = "WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT";
+
+fn auth_context_from_env() -> Result<Option<crate::rules::auth_context::Requirement>, String> {
+    crate::rules::auth_context::parse(crate::compat::env_var(AUTH_CONTEXT_SETTING).as_deref())
+}
+
+/// Read the authentication-context setting at start, so one that does not read stops the service and is never taken
+/// as "no requirement" (WPM-R269). Says in the log what is required, once.
+///
+/// # Errors
+///
+/// The setting does not read.
+pub fn check_auth_context() -> Result<(), String> {
+    match auth_context_from_env() {
+        Ok(None) => Ok(()),
+        Ok(Some(requirement)) => {
+            tracing::info!(
+                requires = %requirement.describe(),
+                "a token is accepted only if its sign-in shows the required authentication context"
+            );
+            Ok(())
+        }
+        Err(problem) => Err(format!("{AUTH_CONTEXT_SETTING}: {problem}")),
     }
 }
 
@@ -520,6 +590,17 @@ pub fn bearer_claims(
         return Err(unauthorized("unexpected audience"));
     }
 
+    // The deployer's rule on how the person signed in (WPM-R269): after the signature, issuer and audience, so only a
+    // genuine token is told what is missing. The refusal names the requirement and nothing of the token.
+    if let Some(requirement) = &key_material.auth_context
+        && !requirement.satisfied_by(&claims.amr_values(), claims.acr_value())
+    {
+        return Err(unauthorized(&format!(
+            "this service accepts only a sign-in that shows {}",
+            requirement.describe()
+        )));
+    }
+
     // Derived before the fields move below: they borrow the whole struct.
     let attrs = attrs_from_keycloak_claims(&claims);
     let roles = claims.all_roles();
@@ -614,6 +695,8 @@ mod tests {
             groups: (!groups.is_empty()).then(|| groups.iter().map(ToString::to_string).collect()),
             organization_ref: (!organization_ref.is_empty())
                 .then(|| organization_ref.iter().map(ToString::to_string).collect()),
+            amr: None,
+            acr: None,
         }
     }
 
@@ -649,6 +732,33 @@ mod tests {
 
         let attrs = attrs_from_keycloak_claims(&claims(&["wpm-admin"], &[], &[]));
         assert_eq!(attrs["access"], vec!["admin".to_string()]);
+    }
+
+    /// WPM-T746: the inspector's role maps to its attribute and to nothing else; a near-miss name maps to nothing.
+    #[test]
+    fn the_inspector_role_maps_to_its_attribute_alone() {
+        let attrs =
+            attrs_from_keycloak_claims(&claims(&["wpm-payroll-compliance-inspector"], &[], &[]));
+        assert_eq!(
+            attrs["payroll_compliance_inspector"],
+            vec!["true".to_string()]
+        );
+        assert_eq!(
+            attrs.len(),
+            1,
+            "no access level, no other persona: {attrs:?}"
+        );
+        for near in [
+            "wpm-payroll-compliance",
+            "wpm-payroll-compliance-inspectors",
+            "payroll-compliance-inspector",
+        ] {
+            let attrs = attrs_from_keycloak_claims(&claims(&[near], &[], &[]));
+            assert!(attrs.is_empty(), "{near}: {attrs:?}");
+        }
+        // The payroll role is not the inspector's, and the inspector's is not payroll's.
+        let attrs = attrs_from_keycloak_claims(&claims(&["wpm-payroll"], &[], &[]));
+        assert!(!attrs.contains_key("payroll_compliance_inspector"));
     }
 
     #[test]
@@ -720,6 +830,7 @@ mod tests {
             issuer: issuer.to_string(),
             audience: audience.to_string(),
             subject_claim: "sub".to_string(),
+            auth_context: None,
         }
     }
 
@@ -750,6 +861,83 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert(AUTHORIZATION, format!("Bearer {token}").parse().unwrap());
         h
+    }
+
+    /// WPM-R269, WPM-T579: with a requirement set, a genuine token is accepted only if its sign-in shows it.
+    #[test]
+    fn a_token_must_show_the_required_authentication_context() {
+        let (pkcs8, x, y) = generate_es256_test_key();
+        let requiring = |setting: &str| KeyMaterial {
+            auth_context: crate::rules::auth_context::parse(Some(setting)).unwrap(),
+            ..key_material("test-key", &x, &y, ISSUER, AUDIENCE)
+        };
+        let token_with = |amr: Option<serde_json::Value>, acr: Option<serde_json::Value>| {
+            let mut claims = default_claims_json();
+            if let Some(amr) = amr {
+                claims["amr"] = amr;
+            }
+            if let Some(acr) = acr {
+                claims["acr"] = acr;
+            }
+            sign(&pkcs8, "test-key", &claims)
+        };
+        let verdict = |material: &KeyMaterial, token: &str| bearer_claims(&bearer(token), material);
+        let mfa = requiring("amr:mfa,acr:urn:example:loa:2");
+
+        // Shown as an array, as one string, or by the class: accepted.
+        for token in [
+            token_with(Some(serde_json::json!(["pwd", "mfa"])), None),
+            token_with(Some(serde_json::json!("mfa")), None),
+            token_with(None, Some(serde_json::json!("urn:example:loa:2"))),
+            token_with(
+                Some(serde_json::json!(["pwd"])),
+                Some(serde_json::json!("urn:example:loa:2")),
+            ),
+        ] {
+            assert!(verdict(&mfa, &token).is_ok());
+        }
+        // Not shown, a password only, another class, or a claim of the wrong shape: 401, and the refusal names the
+        // requirement, never what the token held.
+        for token in [
+            token_with(None, None),
+            token_with(
+                Some(serde_json::json!(["pwd"])),
+                Some(serde_json::json!("1")),
+            ),
+            token_with(Some(serde_json::json!(["secret-method-name"])), None),
+            token_with(Some(serde_json::json!({ "mfa": true })), None),
+            token_with(Some(serde_json::json!([["mfa"]])), None),
+            token_with(Some(serde_json::json!(true)), Some(serde_json::json!(2))),
+            token_with(Some(serde_json::json!(["MFA"])), None),
+        ] {
+            let (status, message) = verdict(&mfa, &token).unwrap_err();
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert!(
+                message.contains("an amr of mfa, or an acr of urn:example:loa:2"),
+                "{message}"
+            );
+            assert!(
+                !message.contains("secret-method-name") && !message.contains("pwd"),
+                "{message}"
+            );
+        }
+        // With no requirement the same tokens are accepted, as before.
+        let open = key_material("test-key", &x, &y, ISSUER, AUDIENCE);
+        assert!(verdict(&open, &token_with(None, None)).is_ok());
+        assert!(verdict(&open, &token_with(Some(serde_json::json!(["pwd"])), None)).is_ok());
+        // A forged token learns nothing about the requirement: its signature fails first.
+        let (other, _, _) = generate_es256_test_key();
+        let mut forged = default_claims_json();
+        forged["amr"] = serde_json::json!(["mfa"]);
+        let (status, message) = verdict(&mfa, &sign(&other, "test-key", &forged)).unwrap_err();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(!message.contains("amr"), "{message}");
+        // A setting that did not read admits no one.
+        let broken = KeyMaterial {
+            auth_context: Some(crate::rules::auth_context::Requirement::unsatisfiable()),
+            ..key_material("test-key", &x, &y, ISSUER, AUDIENCE)
+        };
+        assert!(verdict(&broken, &token_with(Some(serde_json::json!(["mfa"])), None)).is_err());
     }
 
     #[test]

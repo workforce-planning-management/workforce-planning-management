@@ -11,7 +11,7 @@ Start with the specification: it is the single source of truth, and no code
 lands without it. A change is a requirement (WPM-R*), a design decision
 (WPM-D*), a task (WPM-T*), code and tests.
 
-Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted in spec/implementation-status.md); requirements up to WPM-R217; decisions up to WPM-D150; 144 migrations, 98 controllers, 72 pages. Counts come from [spec/implementation-status.md](spec/implementation-status.md); they count what is declared, not what passes.
+Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted in spec/implementation-status.md); requirements up to WPM-R217; decisions up to WPM-D150; 145 migrations, 98 controllers, 72 pages. Counts come from [spec/implementation-status.md](spec/implementation-status.md); they count what is declared, not what passes.
 
 ## Specification
 
@@ -59,6 +59,8 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [spec/plan.md](spec/plan.md): the delivery plan for sections A to S (capacity, oversight, production readiness, programmes, ...), mostly built; its status line says what is not
 - [spec/governance/dpia.md](spec/governance/dpia.md): information governance: data protection impact assessment
 - [spec/governance/record-of-processing.md](spec/governance/record-of-processing.md): information governance: record of processing
+- [spec/governance/processor-inputs.md](spec/governance/processor-inputs.md): information governance: the processor's inputs to a buyer's DPIA and DPA (Article 28(3) controls, Article 9 data held, breach-scoping queries)
+- [spec/governance/penetration-test-scope.md](spec/governance/penetration-test-scope.md): information governance: the scope for an independent penetration test
 - [spec/governance/retention-schedule.md](spec/governance/retention-schedule.md): information governance: retention per record kind
 - [spec/governance/threat-model.md](spec/governance/threat-model.md): information governance: threat model
 - [spec/governance/data-flow.md](spec/governance/data-flow.md): information governance: data flows
@@ -157,6 +159,9 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [INSTALL.md](INSTALL.md): build, run and test both subprojects, the demo, the scheduled tasks (`config/scheduler.yaml`), translations, containers
 - [README.md](README.md): what WPM is, its status and subprojects, and where the documentation is
 - [SECURITY.md](SECURITY.md): the formal security policy: how to report a vulnerability, scope, supported versions, target times, coordinated disclosure, safe harbour, and what deployers must configure
+- [docs/tutorials/index.md](docs/tutorials/index.md): the list of tutorials
+- [docs/tutorials/first-hour.md](docs/tutorials/first-hour.md): tutorial for a newcomer: start the container demo with podman compose, seed and fill it with fictitious data, open the interface, read a worker, a roll-up that hides a small group and the audit trail, call the API with curl, clean up; says what was run and what was not (WPM-T750)
+- [docs/tutorials/evaluating-for-health-and-government.md](docs/tutorials/evaluating-for-health-and-government.md): guide for an evaluator in a hospital, clinic or government body: what WPM does and does not do, where each assurance document is and what its own header says, what stays with the deployer, and the questions to answer before a pilot (WPM-T750)
 - [docs/tutorials/family-bridges.md](docs/tutorials/family-bridges.md): tutorial: the bridges to PPM and CRM with curl (pool link, peer demand and supply, people impact, the hire webhook, the overlap check, the lean worker list)
 - [locales/en-001/privacy/index.md](locales/en-001/privacy/index.md): the privacy notice, in every locale (locales/<locale>/privacy/): what the website and the application keep in a browser (theme, text size, language, the sign-in cookie, SvelteKit's scroll positions), why, for how long and how to remove it; the application's footer links to it (WPM-R253)
 - [CONTRIBUTING.md](CONTRIBUTING.md): ground rules and how to contribute; the gates a change must pass

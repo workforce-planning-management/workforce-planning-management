@@ -28,14 +28,17 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 | `/docs/` | [`index.md`](../index.md) |
 | `/readme/` | [`README.md`](../README.md) |
 | `/install/` | [`INSTALL.md`](../INSTALL.md) |
+| `/tutorials/` | [`docs/tutorials/index.md`](../docs/tutorials/index.md), the list of tutorials; the header links to it on every page (WPM-T751) |
+| `/first-hour/` | [`docs/tutorials/first-hour.md`](../docs/tutorials/first-hour.md) |
+| `/evaluating-for-health-and-government/` | [`docs/tutorials/evaluating-for-health-and-government.md`](../docs/tutorials/evaluating-for-health-and-government.md) |
 | `/family-bridges/` | [`docs/tutorials/family-bridges.md`](../docs/tutorials/family-bridges.md) |
 | `/spec/` | [`spec/index.md`](../spec/index.md) |
 | `/worldwide/` | [`spec/worldwide.md`](../spec/worldwide.md) |
 | `/<locale>/privacy/` | the privacy notice, `locales/<locale>/privacy/index.md` (53 locales), linked from every page's footer and from the application's |
 | `/<locale>/for/` | a locale's list of role briefs (53 locales) |
 | `/<locale>/for/<role>/` | a role brief (11 roles in each locale; the directory name is translated) |
-| `/search/`, `/<locale>/search/` | search, in the browser, over the static `/search-index.json` |
-| `/sitemap.xml`, `/<locale>/sitemap.xml` | the whole site, and one locale |
+| `/search/`, `/<locale>/search/` | search, in the browser, over the static `/search-index/<language>.json` files (see "Search index" below) |
+| `/sitemap.xml`, `/sitemap-site.xml`, `/<locale>/sitemap.xml` | the index, the site's own documents, and one locale; canonical addresses only, so not `/` or `/search/` (WPM-T728) |
 | `/404.html` | the not-found page, in each catalogue's language |
 | `/.well-known/security.txt` | where to report a vulnerability (RFC 9116), pointing at [`SECURITY.md`](../SECURITY.md); `static/.well-known/` |
 
@@ -56,6 +59,23 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
   properties only (WPM-T377). An ISO date in running text is shown in the page's locale
   inside `<time datetime>`; a date in code is left as written.
 - The colour tokens hold 4.5:1 in all of Lily's themes; the tests sweep each one.
+
+## Search index, canonical addresses and head links (WPM-T728)
+
+- **What a search costs.** No page fetches the index until a search page has a query (`?q=`). It then fetches its own
+  language's file, `/search-index/<language>.json`, shows that language's hits, and fetches the other languages'
+  files, whose hits are listed below. A text that several locales share is stored once. Measured on 2026-12-11 from
+  the build, gzip as GitHub Pages sends it: 21 files, the English one 103,798 bytes (it holds the documents and the
+  comparisons), the others 19,308 to 37,600, and 567,300 together (2,360,153 before compression). The single
+  `/search-index.json` this replaced was 918,502 bytes (4,741,160), all of it before the first result.
+  `SEARCH_BUDGET` in `src/lib/search.ts` is the limit (125,000 for one file, 650,000 together); a unit test and an
+  end-to-end test fail above it.
+- **One canonical rule** (`canonicalRoute` in `src/lib/site.ts`): `/` shows `/en-001/` and `/search/` is
+  `/en-001/search/`, so those two name the `en-001` page as canonical; every other page is its own. The sitemaps
+  list canonical addresses only. `/404.html` has no canonical.
+- **Alternates.** A translated page lists every locale's copy of itself, itself included, and `x-default` (the
+  `en-001` copy), with percent-encoded addresses, as the sitemaps do. The English-only documents and comparisons list
+  none. End-to-end tests read these from the built pages and open every address they name.
 
 ## Content
 
@@ -133,9 +153,12 @@ Every later publish is step 4 again (and a `git pull` in the sibling export).
 - `/<locale>/path-to-production/` (WPM-R246): the readiness estimates are the author's, and the sliders keep nothing. In the 10
   locales without a site catalogue the note above the list and the slider's name prefix are English.
 
-- The site's own words are in English, Welsh and Mandarin only. The other 13 locales
-  have no landing page or tutorial, and README, Install, the specification and
+- The site's own words are in 23 catalogues (`src/content/locales/`), which cover the 21 languages of all 53 locales;
+  every locale has a landing page and a tutorial (counted 2026-12-11). README, Install, the specification and
   `/compare/` are English. Theme names are English.
+- The tutorials (`/tutorials/`, `/first-hour/`, `/evaluating-for-health-and-government/`, `/family-bridges/`) are English
+  only, like the other documents: a locale's header names them in its catalogue's language, and the page it opens is
+  English (`<html lang="en">`). The 23 catalogue titles were written by an AI assistant and are not reviewed (WPM-T751).
 - The Bengali briefs write their dates in Bengali digits, not ISO, so those dates
   are left as written.
 - Before the theme stylesheet loads (the first paint, or with JavaScript off) the

@@ -77,6 +77,9 @@ mod tests {
         ("controllers/payroll.rs", "compliance_summarized"),
         // A read: another person's allocations, with a count (WPM-R275).
         ("controllers/allocations.rs", "allocations_read"),
+        // A read: another person's leave, with the view and a count, never the kind (WPM-R114).
+        ("controllers/workforce.rs", "leave_read"),
+        ("controllers/workforce.rs", "leave_list_read"),
     ];
 
     /// The audit writer (WPM-D184).

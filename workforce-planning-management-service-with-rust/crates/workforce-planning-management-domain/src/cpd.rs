@@ -157,10 +157,22 @@ pub fn progress(entries: &[(i64, bool)], required: i64) -> Option<Progress> {
 /// The default warning window for an expiring registration (days).
 pub const DEFAULT_WARN_DAYS: i64 = 90;
 
-/// Status of a registration on `today`: `no_expiry`, `valid`, `expiring`
-/// (within `warn_days`), or `expired`.
+/// Status of a registration on `today`: `not_started` (its `registered_on` is after today), `no_expiry`, `valid`,
+/// `expiring` (within `warn_days`), or `expired`.
+///
+/// It is an **expiry status** from the two recorded dates, not a verification: nothing here has asked the regulator's
+/// register. A registration that has not begun is `not_started` whatever its expiry, because the person does not hold
+/// it today (WPM-T713); one with no `registered_on` is judged on its expiry alone.
 #[must_use]
-pub fn registration_status(expires_on: Option<Date>, today: Date, warn_days: i64) -> &'static str {
+pub fn registration_status(
+    registered_on: Option<Date>,
+    expires_on: Option<Date>,
+    today: Date,
+    warn_days: i64,
+) -> &'static str {
+    if registered_on.is_some_and(|start| start > today) {
+        return "not_started";
+    }
     match expires_on {
         None => "no_expiry",
         Some(date) if date < today => "expired",
@@ -353,30 +365,70 @@ mod tests {
     #[test]
     fn registration_bands() {
         let today = day(2026, 10, 2);
-        assert_eq!(registration_status(None, today, 90), "no_expiry");
+        assert_eq!(registration_status(None, None, today, 90), "no_expiry");
         assert_eq!(
-            registration_status(Some(day(2026, 10, 1)), today, 90),
+            registration_status(None, Some(day(2026, 10, 1)), today, 90),
             "expired"
         );
         assert_eq!(
-            registration_status(Some(today), today, 90),
+            registration_status(None, Some(today), today, 90),
             "expiring",
             "expires today: still valid but flagged"
         );
         assert_eq!(
-            registration_status(Some(day(2026, 12, 31)), today, 90),
+            registration_status(None, Some(day(2026, 12, 31)), today, 90),
             "expiring",
             "exactly 90 days is inside"
         );
         assert_eq!(
-            registration_status(Some(day(2027, 1, 1)), today, 90),
+            registration_status(None, Some(day(2027, 1, 1)), today, 90),
             "valid",
             "91 days is outside"
         );
         assert_eq!(
-            registration_status(Some(day(2027, 3, 1)), today, 90),
+            registration_status(None, Some(day(2027, 3, 1)), today, 90),
             "valid"
         );
+    }
+
+    /// A registration whose start is after today is not held today: `not_started`, whatever its expiry (WPM-T713).
+    #[test]
+    fn a_registration_that_has_not_started_is_not_valid() {
+        let today = day(2026, 10, 2);
+        let tomorrow = day(2026, 10, 3);
+        for expires_on in [
+            None,
+            Some(day(2026, 10, 3)),
+            Some(day(2026, 12, 31)),
+            Some(day(2029, 1, 1)),
+            // Dates in the wrong order are refused when recorded; a stored pair still never reads as held.
+            Some(day(2026, 10, 1)),
+        ] {
+            assert_eq!(
+                registration_status(Some(tomorrow), expires_on, today, 90),
+                "not_started",
+                "{expires_on:?}"
+            );
+        }
+        // Starting today, or earlier, is started: the expiry decides.
+        for start in [today, day(2020, 1, 1)] {
+            assert_eq!(
+                registration_status(Some(start), None, today, 90),
+                "no_expiry"
+            );
+            assert_eq!(
+                registration_status(Some(start), Some(day(2027, 3, 1)), today, 90),
+                "valid"
+            );
+            assert_eq!(
+                registration_status(Some(start), Some(day(2026, 11, 1)), today, 90),
+                "expiring"
+            );
+            assert_eq!(
+                registration_status(Some(start), Some(day(2026, 10, 1)), today, 90),
+                "expired"
+            );
+        }
     }
 
     fn d(m: u32, day: u32) -> Date {

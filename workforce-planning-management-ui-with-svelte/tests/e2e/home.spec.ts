@@ -139,6 +139,37 @@ test("signed in: the headline, six tiles with their figures, and Sign out (not S
   ).toHaveCount(0);
 });
 
+test("a tile counted on a first page says so when more follow, and is never passed off as a total", async ({
+  page,
+}) => {
+  await signIn(page);
+  await stubHome(page);
+  // The service names a next page for the workers (the Link header); the open requisitions are all on one page.
+  await page.route("**/api/proxy/workers**", (route) =>
+    route.fulfill({
+      json: [{ pid: "w1" }, { pid: "w2" }, { pid: "w3" }],
+      headers: {
+        link: '</api/workers?status=active&limit=500&cursor=C2>; rel="next"',
+      },
+    }),
+  );
+  await page.goto("/");
+  const active = page.getByTestId("tile-active");
+  await expect(active.locator("strong")).toHaveText("3+");
+  await expect(active.getByTestId("tile-first-only")).toHaveText(
+    "Only the first 3 were counted. More exist.",
+  );
+  const open = page.getByTestId("tile-open");
+  await expect(open.locator("strong")).toHaveText("1");
+  await expect(open.getByTestId("tile-first-only")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/home-first-only.png" });
+
+  await page.goto("/de-001/");
+  await expect(
+    page.getByTestId("tile-active").getByTestId("tile-first-only"),
+  ).toHaveText("Nur die ersten 3 wurden gezählt. Es gibt weitere.");
+});
+
 test("a tile that cannot be read shows a dash, never 0", async ({ page }) => {
   await signIn(page);
   await stubHome(page, { warnings: "fail" });

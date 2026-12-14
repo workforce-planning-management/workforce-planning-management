@@ -41,8 +41,11 @@ end; that is not built: an ended allocation is kept, not deleted, until the work
 - **Covers** the 56 soft-deleting tables, and **candidates whose consent has expired**
   (scrubbed after the `recruitment` horizon, then removed by the next sweep).
 - **Does not cover** idempotency keys (`idempotency_keys`), which are not a record of a person: a key and the
-  response it earned are kept for **one calendar day** and deleted by the request that next arrives with any key
-  (WPM-R132). The stored response may repeat what the first response held, which is why it is kept so briefly.
+  response it earned are kept for **one calendar day**. They are deleted by the scheduled task `idempotency_purge` (hourly in the
+  service's scheduler, [deployment](../operations/deployment.md#scheduled-tasks); it must be running, since nothing else
+  runs it) and also by the request that next arrives with any key, so the longest a copy can stay is a calendar day plus the
+  time to the next run (WPM-R132, WPM-T669). An expired copy is never replayed even before it is deleted. A copy that was in a
+  backup when it was taken returns with a restore and goes at the next run. The stored response may repeat what the first response held, which is why it is kept so briefly.
   It is not exported with a worker or erased with one; it is gone within a calendar day.
 - **Does not cover** post funding (`post_fundings`), which is not soft-deleted: clearing it deletes the row at once, and
   erasing the worker deletes it with them, so there is no deleted state to hold and sweep (WPM-T109, WPM-T161). It holds a kind,

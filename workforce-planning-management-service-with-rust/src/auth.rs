@@ -7,7 +7,7 @@
 //! `authentication-verifier` crate) and hand it to the *same*
 //! downstream code in this module — the ABAC policy engine
 //! ([`policy`], [`authorize_record`]), masking ([`mask_worker`],
-//! [`mask_payslip`]), and the [`AuthUser`]/[`MaybeAuthUser`] extractors
+//! [`payslip_view`]), and the [`AuthUser`]/[`MaybeAuthUser`] extractors
 //! — so no controller, and nothing below this point in the file, knows
 //! or cares which backend is active.
 //!
@@ -70,7 +70,7 @@ use jiff::Timestamp;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use crate::models::_entities::{payslips, workers};
+use crate::models::_entities::workers;
 use authentication_verifier::{Action, Claims, Policy, ReloadablePolicy};
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
@@ -595,17 +595,30 @@ pub fn mask_worker(mut worker: workers::Model) -> workers::Model {
     worker
 }
 
-/// Apply the `mask` obligation to a payslip: zero the amounts and
-/// drop the deduction lines, leaving the run/worker linkage (a
-/// masked caller can see a payslip *exists*, not what it pays).
+/// The payslip fields the `mask` obligation withholds: the four amounts and the two lists of lines.
+pub const WITHHELD_PAYSLIP_FIELDS: [&str; 6] = [
+    "gross_minor",
+    "net_minor",
+    "statutory_overtime_minor",
+    "employer_cost_minor",
+    "deductions",
+    "employer_costs",
+];
+
+/// A payslip as a reader is answered, from its serialized row. Every payslip says whether it is `withheld`. Under the
+/// `mask` obligation each amount and each list of lines is `null`, never `0` or an empty list: a masked caller can
+/// see that a payslip *exists*, not what it pays, and cannot mistake a hidden amount for pay of nothing (WPM-D260).
+/// The run and worker linkage and the currency stay.
 #[must_use]
-pub fn mask_payslip(mut payslip: payslips::Model) -> payslips::Model {
-    payslip.gross_minor = 0;
-    payslip.net_minor = 0;
-    payslip.statutory_overtime_minor = 0;
-    payslip.employer_cost_minor = 0;
-    payslip.employer_costs = serde_json::json!([]);
-    payslip.deductions = serde_json::json!([]);
+pub fn payslip_view(mut payslip: serde_json::Value, masked: bool) -> serde_json::Value {
+    if let Some(fields) = payslip.as_object_mut() {
+        if masked {
+            for field in WITHHELD_PAYSLIP_FIELDS {
+                fields.insert(field.to_string(), serde_json::Value::Null);
+            }
+        }
+        fields.insert("withheld".to_string(), serde_json::Value::Bool(masked));
+    }
     payslip
 }
 
@@ -1199,7 +1212,7 @@ mod tests {
     }
 
     /// `mask_worker` redacts the salary and keeps employment facts;
-    /// `mask_payslip` zeroes the money and drops the lines.
+    /// `payslip_view` withholds the money and the lines as `null`, never as zero, and says so.
     #[test]
     fn mask_redacts_money_and_keeps_structure() {
         let masked = mask_worker(an_worker(uuid::Uuid::new_v4(), "engineering", "active"));
@@ -1223,11 +1236,23 @@ mod tests {
             employer_costs: serde_json::json!([]),
             deleted_at: None,
         };
-        let slip = mask_payslip(slip);
-        assert_eq!(slip.gross_minor, 0);
-        assert_eq!(slip.net_minor, 0);
-        assert_eq!(slip.deductions, serde_json::json!([]));
-        assert_eq!(slip.currency, "GBP");
+        let row = serde_json::to_value(&slip).unwrap();
+        let masked = payslip_view(row.clone(), true);
+        for field in WITHHELD_PAYSLIP_FIELDS {
+            assert!(masked[field].is_null(), "{field} is withheld, not zero");
+        }
+        assert_eq!(masked["withheld"], true);
+        assert_eq!(masked["currency"], "GBP");
+        assert_eq!(masked["run_pid"], row["run_pid"]);
+        assert_eq!(masked["worker_pid"], row["worker_pid"]);
+        // Unmasked: every field as stored, a real zero included, and the flag says it is not withheld.
+        let open = payslip_view(row.clone(), false);
+        assert_eq!(open["withheld"], false);
+        assert_eq!(open["gross_minor"], 300_000);
+        assert_eq!(open["statutory_overtime_minor"], 0);
+        for (field, value) in row.as_object().unwrap() {
+            assert_eq!(&open[field], value, "{field}");
+        }
     }
 
     #[tokio::test]

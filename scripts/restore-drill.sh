@@ -6,7 +6,7 @@
 #     scripts/restore-drill.sh
 #
 # ADMIN_DATABASE_URL names a server where the role may create databases; the
-# drill makes two scratch databases there and drops them at the end (or leaves
+# drill makes three scratch databases there and drops them at the end (or leaves
 # them with KEEP=1). WORKFORCE_PLANNING_MANAGEMENT_BIN is the built service binary.
 #
 # What it does:
@@ -14,13 +14,19 @@
 #   2. back it up, and fingerprint every table at that moment;
 #   3. start the service on the source, terminate and ERASE a worker (an erasure
 #      made AFTER the backup), and export the erasure ledger as the cron job would;
-#   4. restore the backup into a second, empty database;
+#   4. check restore.sh refuses a missing ledger and each kind of non-empty target (a table in
+#      public or in another schema, a partitioned table, a view, a sequence, a type, a function), cut an archive short
+#      so its import fails part way and check nothing is left behind, then restore the backup into
+#      that same, empty database WITHOUT the replay (--skip-replay);
 #   5. check the restored tables match the fingerprints (row counts and a checksum
 #      of every row), that the audit hash chain is intact with the same head hash,
 #      that the migrations are all recorded, and that the erased
 #      person is back (the problem the replay exists to solve);
-#   6. replay the exported ledger, and check the person is erased again;
-#   7. start the real service on the restored database and check it answers with
+#   6. restore the backup again, into a third database that holds only an extension and an
+#      empty schema (neither makes a target non-empty), this time as an operator would: with
+#      the exported ledger, so that restore.sh ITSELF replays the erasures (WPM-T719); check
+#      the person is erased again;
+#   7. start the real service on that restored and replayed database and check it answers with
 #      the same worker count and treats the erased person as gone.
 # It prints how long the restore took, to compare with the recovery time target.
 # It is a smoke test of the restored data, NOT the request test suite (that suite
@@ -35,11 +41,13 @@ work="$(mktemp -d)"
 suffix="$$"
 src="wpm_drill_src_$suffix"
 dst="wpm_drill_dst_$suffix"
+rep="wpm_drill_rep_$suffix"
 
 # Swap the database name in a URL: postgres://u:p@h:5432/old?x → …/NEW?x
 with_db() { printf '%s' "$ADMIN_DATABASE_URL" | sed -E "s#(://[^/]*)/[^?]*#\\1/$1#"; }
 SRC_URL="$(with_db "$src")"
 DST_URL="$(with_db "$dst")"
+REP_URL="$(with_db "$rep")"
 pid=""
 
 cleanup() {
@@ -47,9 +55,10 @@ cleanup() {
   if [ "${KEEP:-0}" != "1" ]; then
     psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $src" 2>/dev/null || true
     psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $dst" 2>/dev/null || true
+    psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $rep" 2>/dev/null || true
     rm -rf "$work"
   else
-    echo "kept: $src $dst $work" >&2
+    echo "kept: $src $dst $rep $work" >&2
   fi
 }
 trap cleanup EXIT
@@ -93,6 +102,9 @@ src_workers="$(psql "$SRC_URL" -Atc 'select count(*) from workers where deleted_
 psql "$SRC_URL" -qc "insert into audit_logs (entity, entity_pid, action, actor) select 'drill', gen_random_uuid(), 'seeded', 'drill' from generate_series(1, 5)" >/dev/null
 
 step "2. back up, and fingerprint every table at that moment"
+# An unencrypted archive of the same moment, to cut short in step 4. It is made first, with no
+# key in the environment; backup.sh writes one only when told that plaintext is accepted.
+plain="$(DATABASE_URL="$SRC_URL" WORKFORCE_PLANNING_MANAGEMENT_BACKUP_ALLOW_PLAINTEXT=1 "$here/backup.sh" "$work/plain")"
 # The drill runs the real, encrypted path (WPM-R117) with a key made for the run.
 ( umask 077; openssl rand -base64 48 > "$work/backup.key" )
 export WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE="$work/backup.key"
@@ -118,23 +130,47 @@ stop_service
 DATABASE_URL="$SRC_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null
 grep -q "$victim" "$work/ledger.csv" || fail "the erasure is not in the exported ledger"
 
-step "4. refuse a missing ledger, roll back a failed import, and retry on the same target ($dst)"
+step "4. refuse a missing ledger and a non-empty target, roll back a failed import, and retry on the same target ($dst)"
 psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $dst"
 if "$here/restore.sh" "$dump" "$DST_URL" "$work/missing-ledger.csv"; then
   fail "restore accepted a missing erasure ledger"
 fi
-# This sequence passes the empty-table check but conflicts with an index created after loading table data.
-psql "$DST_URL" -qc 'CREATE SEQUENCE groups_name_live'
-if "$here/restore.sh" --skip-replay "$dump" "$DST_URL" > "$work/failed-restore.log" 2>&1; then
-  fail "restore accepted a conflicting index name"
+# The empty-target check (WPM-T719): each of these alone must be refused with exit code 3, named
+# in the message, and before anything is decrypted or imported.
+refused() { # what-the-message-names  sql-to-make-it  sql-to-remove-it
+  local status=0
+  psql "$DST_URL" -qc "$2" >/dev/null
+  "$here/restore.sh" --skip-replay "$dump" "$DST_URL" > "$work/refused.log" 2>&1 || status=$?
+  [ "$status" = "3" ] || { cat "$work/refused.log" >&2; fail "a target with a $1 was not refused with exit code 3 (got $status)"; }
+  grep -q "refusing: the target database is not empty.*$1" "$work/refused.log" \
+    || { cat "$work/refused.log" >&2; fail "the refusal does not name the $1"; }
+  psql "$DST_URL" -qc "$3" >/dev/null
+  echo "refused: a target with a $1" >&2
+}
+refused 'table public.drill_t' 'CREATE TABLE drill_t (id int)' 'DROP TABLE drill_t'
+refused 'table drill_other.drill_t' 'CREATE SCHEMA drill_other; CREATE TABLE drill_other.drill_t (id int)' 'DROP TABLE drill_other.drill_t; DROP SCHEMA drill_other'
+refused 'table public.drill_p' 'CREATE TABLE drill_p (id int) PARTITION BY RANGE (id)' 'DROP TABLE drill_p'
+refused 'view public.drill_v' 'CREATE VIEW drill_v AS SELECT 1 AS one' 'DROP VIEW drill_v'
+refused 'sequence public.drill_s' 'CREATE SEQUENCE drill_s' 'DROP SEQUENCE drill_s'
+refused 'type public.drill_e' "CREATE TYPE drill_e AS ENUM ('a', 'b')" 'DROP TYPE drill_e'
+refused 'function public.drill_f' 'CREATE FUNCTION drill_f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$' 'DROP FUNCTION drill_f()'
+# A failed import: an archive whose listing is whole but whose data is cut short, so pg_restore
+# makes the tables, starts loading them and then fails. The one transaction must leave nothing.
+size="$(wc -c < "$plain" | tr -d ' ')"
+head -c "$(( size - 4096 ))" "$plain" > "$work/cut.dump"
+pg_restore --list "$work/cut.dump" > /dev/null || fail "the cut removed the archive's listing; cut less"
+if "$here/restore.sh" --skip-replay "$work/cut.dump" "$DST_URL" > "$work/failed-restore.log" 2>&1; then
+  fail "restore accepted an archive that was cut short"
 fi
-grep -q 'groups_name_live' "$work/failed-restore.log" || { cat "$work/failed-restore.log" >&2; fail "restore failed before index creation"; }
-remaining="$(psql "$DST_URL" -Atc "select count(*) from information_schema.tables where table_schema = 'public'")"
-[ "$remaining" = "0" ] || fail "the failed import left $remaining tables in the target"
-psql "$DST_URL" -qc 'DROP SEQUENCE groups_name_live'
+grep -q '^pg_restore: error' "$work/failed-restore.log" || { cat "$work/failed-restore.log" >&2; fail "the cut archive was refused before the import started"; }
+remaining="$(psql "$DST_URL" -Atc "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'")"
+[ "$remaining" = "0" ] || fail "the failed import left $remaining relations in the target"
+echo "a failed import left nothing behind: $(grep -m1 '^pg_restore: error' "$work/failed-restore.log")" >&2
 t0="$(date +%s)"
-"$here/restore.sh" --skip-replay "$dump" "$DST_URL" 2>&1 | sed 's/^/   /' >&2
+"$here/restore.sh" --skip-replay "$dump" "$DST_URL" > "$work/skip-restore.log" 2>&1 || { cat "$work/skip-restore.log" >&2; fail "the restore failed"; }
 restore_secs=$(( $(date +%s) - t0 ))
+sed 's/^/   /' "$work/skip-restore.log" >&2
+grep -q 'erasures were NOT replayed' "$work/skip-restore.log" || fail "--skip-replay did not warn that erasures were not replayed"
 
 step "5. the restored database matches the backup"
 checksums "$DST_URL" > "$work/after.sums"
@@ -152,14 +188,21 @@ back="$(psql "$DST_URL" -Atc "select count(*) from workers where pid = '$victim'
 [ "$back" = "1" ] || fail "expected the erased person to be back in the restored copy"
 echo "the person erased after the backup is back (as expected before the replay)" >&2
 
-step "6. replay the exported ledger"
-DATABASE_URL="$DST_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures "file:$work/ledger.csv" 2>&1 | tail -2 >&2
-gone="$(psql "$DST_URL" -Atc "select count(*) from workers where pid = '$victim' and display_name = '[erased]' and salary_minor is null")"
-[ "$gone" = "1" ] || fail "the replay did not erase the person again"
-echo "erased again" >&2
+step "6. restore again as an operator would: restore.sh replays the exported ledger itself ($rep)"
+psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $rep"
+# Neither of these makes a target non-empty: what an extension owns, and a schema with nothing in it.
+psql "$REP_URL" -qc 'CREATE EXTENSION hstore' -c 'CREATE SCHEMA drill_empty' >/dev/null
+# APP_ENV is unset for this one so the replay runs as restore.sh runs it by default (production).
+env -u APP_ENV "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
+  || { cat "$work/replay-restore.log" >&2; fail "the restore with its replay failed"; }
+grep -v '^{' "$work/replay-restore.log" | sed 's/^/   /' >&2
+grep -q '^erasures replayed$' "$work/replay-restore.log" || fail "restore.sh did not say it replayed the erasures"
+gone="$(psql "$REP_URL" -Atc "select count(*) from workers where pid = '$victim' and display_name = '[erased]' and salary_minor is null")"
+[ "$gone" = "1" ] || fail "restore.sh's replay did not erase the person again"
+echo "erased again, by restore.sh's own replay" >&2
 
-step "7. the real service, on the restored database"
-start_service "$DST_URL"
+step "7. the real service, on the restored and replayed database"
+start_service "$REP_URL"
 posture="$(api "http://localhost:$port/_posture")"
 echo "posture: $posture" >&2
 code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$port/api/workers/$victim")"

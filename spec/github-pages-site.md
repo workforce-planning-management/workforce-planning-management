@@ -22,7 +22,10 @@ Acceptance criteria:
    site shows no times.
 2. Pages from the root [`index.md`](../index.md) (at `/docs/`; the home page is
    WPM-R231's), `README.md`,
-   `INSTALL.md`, [`docs/tutorials/family-bridges.md`](../docs/tutorials/family-bridges.md),
+   `INSTALL.md`, the tutorials (WPM-T751: [`docs/tutorials/index.md`](../docs/tutorials/index.md) at `/tutorials/`,
+   [`first-hour.md`](../docs/tutorials/first-hour.md) at `/first-hour/`,
+   [`evaluating-for-health-and-government.md`](../docs/tutorials/evaluating-for-health-and-government.md) at
+   `/evaluating-for-health-and-government/` and [`family-bridges.md`](../docs/tutorials/family-bridges.md) at `/family-bridges/`),
    [`spec/index.md`](index.md), [`spec/worldwide.md`](worldwide.md), each locale's privacy notice
    (`locales/<locale>/privacy/index.md` at `/<locale>/privacy/`, WPM-R253), and every
    locale's list and role briefs under `locales/<locale>/for/` (53 locales as of
@@ -108,7 +111,10 @@ Acceptance criteria:
 - **Content is Markdown, not a template.** A translator edits `locales/<code>/index.md`;
   CSS makes a section's list cards, and the renderer marks a paragraph of only links as a
   row of buttons.
-- **The header names four or five places**; the pages picker lists them all.
+- **The header names four or five places**; the pages picker lists them all. Five since WPM-T751: the demo tutorial, the
+  tutorials (`/tutorials/`), the role briefs, the comparisons and the documentation, so a newcomer reaches the tutorials from
+  the home page of any locale. The tutorials are English documents: the link is in the catalogue's language and the page it
+  opens is English, as for the documentation and the comparisons.
 - **A filled control is the theme's text and panel colours inverted**, and link and muted
   text are mostly the text colour, because a theme's own primary does not hold 4.5:1 in
   all 63 themes.
@@ -243,6 +249,18 @@ the protocol's limits (50,000 URLs and 50 MB; the largest is about 170 KB). The 
 alternates are complete for a locale's home, tutorial, path to production, privacy notice and search; the limits hold); an end-to-end test
 (`tests/e2e/site.spec.ts`: the index, every file it names, no repeated address, hreflang and `x-default`); `sync-sitemaps.mjs --check` in CI.
 
+**Canonical addresses only (WPM-T728).** A sitemap lists a page only if the page is its own canonical. `/` shows `/en-001/` and `/search/` is
+`/en-001/search/`; each names the `en-001` page as its canonical (`canonicalRoute` in the site's `src/lib/site.ts`), because that is the page
+every translation lists as an alternate and as `x-default`. So `/sitemap-site.xml` lists neither `/` nor `/search/`, and `en-001`'s file lists
+both canonical pages. In a page's `<head>`: one canonical link (none on `/404.html`, which is served at any address); on a translated page an
+alternate for every locale's copy, itself included, and `x-default`; none on the English-only documents and comparisons; every address
+percent-encoded, as in the sitemaps.
+
+*Acceptance (WPM-T728):* a unit test (every listed route is its own canonical; `/` and `/search/` are absent and their canonical pages present
+once); end-to-end tests over the built pages (a default-locale page, the root, non-default locales, right-to-left locales, the search pages,
+English-only documents and the not-found page: one canonical that exists and names itself, every alternate a page of the build in the locale it
+is named for that lists the same alternates back, `x-default` the `en-001` page; every address a sitemap lists is the canonical of its page).
+
 ## WPM-D249 — The index points at the existing per-locale files, and the repository copy is generated
 
 A second set of locale files under another name (as the shared `tools/gen_sitemap.py` writes) would be two sources for one list. The locale's
@@ -267,10 +285,29 @@ The names are the slug of each locale's own page title (lower case where the scr
 for the folder and each is as formal as the page. **Rejected:** translated addresses for the four sections (`/de-de/demo-tutorial/`), which would
 move every existing link and need a per-locale route table; romanized folder names, which the requirement forbids.
 
+## The search index is one file per language, fetched for a query, with a size budget (WPM-T728)
+
+No page fetches the search index until a search page has a query. It then fetches its own language's file,
+`/search-index/<language>.json` (the English documents and comparisons are in English's), shows that language's hits, and fetches the other
+languages' files, whose hits are listed after them: a reader's own language first, then every other, each ranked as before (title matches, then
+the count of matches). No page is left out of the results. A text that several locales share word for word is stored once with every page that
+shows it (502 of 975 pages on 2026-12-11). Measured from the build on 2026-12-11, gzip as GitHub Pages sends it: 21 files, 103,798 bytes for
+English, 19,308 to 37,600 for each other language, 567,300 together; the single `/search-index.json` this replaced was 918,502 bytes, all of
+it before the first result. `SEARCH_BUDGET` in the site's `src/lib/search.ts` holds one file under 125,000 bytes and all of them under 650,000.
+
+*Acceptance:* unit tests (the files together give back every page in the index's order; the page asks for exactly the files that exist; the
+budget, compressed; a reader's language first); an end-to-end test (no index request on a page or on a search page without a query; with a
+query the reader's language's file is the first request; the built files are within the budget; `/search-index.json` is gone).
+
+**Rejected:** one file with each text once (half the bytes, but still all of them before the first result); a file per locale (regional locales
+repeat their language's text, and 53 requests); searching only the reader's language (a query in another language, or for an English document,
+would find nothing, which the existing tests forbid).
+
 ## Not done
 
 Machine translations (Welsh, Mandarin, Arabic, Hindi) have had no native-speaker review. The other 10
 locales have no landing page or tutorial, and English chrome around their briefs; README,
-Install, the specification and `/compare/` are English. Theme names are English.
+Install, the tutorials in `docs/tutorials/`, the specification and `/compare/` are English. The tutorials' titles in the 23
+catalogues were written by an AI assistant and are not reviewed (WPM-T751). Theme names are English.
 
 See the site's README, "Not done", and WPM-T392 in [tasks.md](tasks.md).

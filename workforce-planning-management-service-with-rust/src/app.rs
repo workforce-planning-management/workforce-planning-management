@@ -92,6 +92,7 @@ fn warn_auth_off() {
 
 /// The tables a test boot empties, children before parents.
 const TRUNCATED: &[&str] = &[
+    "deployment",
     "idempotency_keys",
     "event_outbox",
     "post_fundings",
@@ -594,11 +595,35 @@ impl App {
         config.apply_cli(&cli);
         let ctx = Self::context(environment, config).await?;
         axa::logger::init(env!("CARGO_CRATE_NAME"), &ctx.config.logger);
+        // One deployment, one database (WPM-R277): before any migration and before the port opens, the service's name is
+        // compared with the name the database holds, so another deployment's database is neither changed nor served. Every
+        // command is held to it but the rename, which is run exactly when the two are about to differ.
+        let renaming = matches!(&cli.command, Command::Task { name: Some(name), .. } if name == tasks::deployment_rename::NAME);
+        let binds = if renaming {
+            None
+        } else {
+            let configured =
+                crate::deployment::configured().map_err(|message| Error::string(&message))?;
+            let decision = crate::deployment::check(
+                crate::db::pool(&ctx),
+                configured.as_deref(),
+                is_hardened_env(&ctx.environment),
+            )
+            .await
+            .map_err(|message| Error::string(&message))?;
+            configured.filter(|_| decision == crate::deployment::Decision::Bind)
+        };
         if ctx.config.database.auto_migrate && !matches!(cli.command, Command::Db { .. }) {
             crate::migrations::up(crate::db::pool(&ctx)).await?;
         }
         match cli.command {
             Command::Start { .. } => {
+                // The first start with a name binds the database to it. Only a start binds: a migration or a task does not.
+                if let Some(name) = &binds {
+                    crate::deployment::bind(crate::db::pool(&ctx), name)
+                        .await
+                        .map_err(|message| Error::string(&message))?;
+                }
                 let router = Self::router(&ctx).await?;
                 server::serve(router, &ctx.config.server).await
             }
@@ -741,6 +766,24 @@ impl App {
         ) {
             tracing::warn!("{warning}");
         }
+        // A requirement on how people sign in that cannot be read, or cannot be checked by this build, stops the start (WPM-R269).
+        auth::check_auth_context().map_err(|message| Error::string(&message))?;
+        // A pinned deployment serves its own organizations only (WPM-R268): a list that does not read, or a database that
+        // holds another's rows, stops the start.
+        let pin = crate::tenant_pin::from_env().map_err(|message| Error::string(&message))?;
+        if let Some(pin) = &pin {
+            crate::tenant_pin::check_database(crate::db::pool(ctx), pin)
+                .await
+                .map_err(|message| Error::string(&message))?;
+        }
+        let pin = pin.map(std::sync::Arc::new);
+        let pinned = |router: AxumRouter| match &pin {
+            Some(pin) => router.layer(axum::middleware::from_fn_with_state(
+                pin.clone(),
+                crate::tenant_pin::tenant_pin_mw,
+            )),
+            None => router,
+        };
         auth::init().await;
         auth::spawn_key_refresh().map_err(|message| Error::string(&message))?;
         auth::init_key_refetch().map_err(|message| Error::string(&message))?;
@@ -752,30 +795,32 @@ impl App {
         // past need-to-know, so a replay is only ever of the caller's own earlier success.
         // The MCP endpoint calls the API through a copy of it that has the sign-in and need-to-know layers, so a tool is
         // refused exactly as the route is.
-        let api = router
-            .clone()
-            .layer(axum::middleware::from_fn_with_state(
-                ctx.clone(),
-                crate::need_to_know::need_to_know_mw,
-            ))
-            .layer(axum::middleware::from_fn(require_auth_mw))
-            .layer(axum::middleware::from_fn(crate::problem::problem_mw));
+        let api = pinned(router.clone().layer(axum::middleware::from_fn_with_state(
+            ctx.clone(),
+            crate::need_to_know::need_to_know_mw,
+        )))
+        .layer(axum::middleware::from_fn(require_auth_mw))
+        .layer(axum::middleware::from_fn(crate::problem::problem_mw));
         let router = controllers::mcp::mount(router, api, ctx.clone());
-        let router = router
-            .layer(axum::middleware::from_fn_with_state(
-                ctx.clone(),
-                crate::idempotency::idempotency_mw,
-            ))
-            .layer(axum::middleware::from_fn_with_state(
-                ctx.clone(),
-                crate::need_to_know::need_to_know_mw,
-            ))
-            .layer(axum::middleware::from_fn(require_auth_mw))
-            // A 401 says it wants a bearer token (RFC 6750) and, on /mcp, where the OAuth metadata is (WPM-T304).
-            .layer(axum::middleware::from_fn(controllers::mcp::challenge_mw))
-            .layer(axum::middleware::from_fn(
-                crate::version::require_version_mw,
-            ));
+        // The organization pin (WPM-R268) sits just inside the sign-in guard: it reads a verified token, and refuses before
+        // need-to-know or a handler reads anything.
+        let router = pinned(
+            router
+                .layer(axum::middleware::from_fn_with_state(
+                    ctx.clone(),
+                    crate::idempotency::idempotency_mw,
+                ))
+                .layer(axum::middleware::from_fn_with_state(
+                    ctx.clone(),
+                    crate::need_to_know::need_to_know_mw,
+                )),
+        )
+        .layer(axum::middleware::from_fn(require_auth_mw))
+        // A 401 says it wants a bearer token (RFC 6750) and, on /mcp, where the OAuth metadata is (WPM-T304).
+        .layer(axum::middleware::from_fn(controllers::mcp::challenge_mw))
+        .layer(axum::middleware::from_fn(
+            crate::version::require_version_mw,
+        ));
         // Outside sign-in, so it sees every 401, and inside the rate limit, which puts the address on the request
         // (WPM-R242, WPM-D190). Off unless a count is set.
         let router = match lockout {
@@ -827,6 +872,7 @@ impl App {
         tasks.register(tasks::import_sfiaplus::ImportSfiaplus);
         tasks.register(tasks::verify_audit_chain::VerifyAuditChain);
         tasks.register(tasks::idempotency_purge::IdempotencyPurge);
+        tasks.register(tasks::deployment_rename::DeploymentRename);
         // tasks-inject (do not remove)
     }
 
@@ -1090,6 +1136,22 @@ mod tests {
             staging.http.cors_origins,
             ["https://staging.example", "https://admin.example"]
         );
+        // Both set: the service's own setting is used and the general one is not read (WPM-T726).
+        let both = config_from(&Environment::Production, true, |name| {
+            [
+                ("DB_URL", "postgres://example/wpm?sslmode=require"),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN",
+                    "https://hr.example",
+                ),
+                ("CORS_ALLOWED_ORIGINS", "https://other.example"),
+            ]
+            .into_iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| value.to_string())
+        })
+        .unwrap();
+        assert_eq!(both.http.cors_origins, ["https://hr.example"]);
         let task = config_from(&Environment::Production, false, database_only).unwrap();
         assert_eq!(task.http.cors_origins, Vec::<String>::new());
 

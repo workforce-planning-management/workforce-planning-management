@@ -77,102 +77,123 @@ cargo run --release --manifest-path tests/load/Cargo.toml -- run -s write-heavy
 
 ## Configuration
 
-### Environment Variables
+Every setting is a command-line flag; `--help` on each subcommand lists them. This version reads no environment
+variables. A rate of 0, a worker count of 0 and an unknown scenario name are refused, not replaced by a default.
 
-```bash
-# Service URL (default: http://localhost:1241)
-export WORKFORCE_PLANNING_MANAGEMENT_BASE_URL=http://localhost:1241
+## What the figures mean
 
-# Test duration in seconds (default: 60)
-export WORKFORCE_PLANNING_MANAGEMENT_LOAD_TEST_DURATION=300
+- **Rate** (`-r`) is request starts per second for the whole test, shared by all workers. Request number *k* of a
+  phase is due at *k* ÷ rate seconds after the phase starts. Warm-up and ramp-down run at exactly half the rate (1
+  per second becomes 1 every 2 seconds). `--rampup` is a period at the full rate before the main phase, reported
+  apart from it; it is not a gradual ramp.
+- **Workers** (`-w`) is the most requests in flight at once. When all workers are busy the schedule falls behind,
+  and the next free worker starts at once until it has caught up. Each phase reports the starts planned, the starts
+  made and the achieved rate, so a service too slow for the rate shows.
+- **A phase lasts its whole window** and ends at its deadline. A request still in flight then is dropped and counted
+  as *unfinished*; it is in no other count and has no latency. A phase ends early only when every worker reached
+  `--max-requests`.
+- **Success** means the response had a status the request expects: any 2xx, except for requests that carry the
+  false bearer token (`api/auth/…`), which expect exactly 401. Any other status is an error (*unexpected status*);
+  a refused, reset or timed-out request is an error with no status (*no response*).
+- **Latency** is the time to the response's status and headers, for every completed request, failed ones included.
+  Percentiles are **nearest-rank**: with the samples sorted, the p-th percentile is the sample at position
+  ⌈p ÷ 100 × n⌉. It is always a recorded sample, so min ≤ P50 ≤ P95 ≤ P99 ≤ max. One 16-byte sample is kept for
+  each completed request until the summary is printed (about 138 MB for 24 hours at 100 per second).
+- **Not measured** (text) or `null` (JSON) means there is nothing to report, for example a percentile of a phase in
+  which no request completed. It is never shown as 0.
+- **Stress** runs one step for each rate and warns at a step where more than 10% of completed requests failed. It
+  does not stop at the first such step.
 
-# Target RPS (default: 100)
-export WORKFORCE_PLANNING_MANAGEMENT_TARGET_RPS=500
-
-# Number of workers (default: 4)
-export WORKFORCE_PLANNING_MANAGEMENT_LOAD_TEST_WORKERS=8
-
-# Maximum requests per worker (default: 10000)
-export WORKFORCE_PLANNING_MANAGEMENT_MAX_REQUESTS=100000
-
-# Warmup seconds (default: 10)
-export WORKFORCE_PLANNING_MANAGEMENT_WARMUP_SECONDS=30
-
-# Rampup seconds (default: 20)
-export WORKFORCE_PLANNING_MANAGEMENT_RAMPUP_SECONDS=60
-
-# Rampdown seconds (default: 10)
-export WORKFORCE_PLANNING_MANAGEMENT_RAMPDOWN_SECONDS=30
-
-# Scenario (default: mixed)
-export WORKFORCE_PLANNING_MANAGEMENT_SCENARIO=mixed
-```
+The scenarios send no valid credentials and some send placeholder bodies and paths (`api/workers/{pid}`), so
+against a service that requires sign-in most requests will be reported as errors. That is the true result of those
+requests; the scenarios need real credentials and payloads before their figures say anything about capacity.
 
 ## Output
 
 ### Console Output
+
+The figures below show the layout only; they are not measurements.
 
 ```
 ================================================================================
 LOAD TEST SUMMARY
 ================================================================================
 
-Total Duration: 60.00s
-Total Requests: 24000
-Total Success: 23950
-Total Errors: 50
-Success Rate: 99.79%
+Total Duration: 14.00s
+Total Requests: 950
+Total Success: 941
+Total Errors: 9
+Total Unfinished: 1
+Success Rate: 99.05%
 
 --------------------------------------------------------------------------------
 PHASE METRICS
 --------------------------------------------------------------------------------
 
 Phase: warmup
-  Requests: 1200
-  Success: 1198 (99.83%)
-  Errors: 2
+  Duration: 4.00s
+  Starts: 200 of 200 planned (50.00 requests per second achieved)
+  Requests: 200
+  Success: 198 (99.00%)
+  Errors: 2 (2 unexpected status, 0 no response)
+  Unfinished at the deadline: 0
   Avg Latency: 15.23ms
+  Min Latency: 3.10ms
   P50 Latency: 14.56ms
   P95 Latency: 25.89ms
   P99 Latency: 45.12ms
+  Max Latency: 61.40ms
+  Status Codes:
+    200: 198
+    500: 2
+  Endpoints with errors:
+    api/shifts: 2 of 31
 
-Phase: rampup
-  Requests: 2400
-  Success: 2395 (99.79%)
-  Errors: 5
+Phase: main
   ...
 ```
 
 ### JSON Output
 
+With `--json` (before the subcommand) the summary is printed as one JSON object on standard output, in place of the
+text summary. Logs go to standard error, so standard output can be redirected to a file. `stress` and `spike` print
+one object for each step.
+
 ```bash
-# Enable JSON output
-cargo run --release --manifest-path tests/load/Cargo.toml -- run --json
+cargo run --release --manifest-path tests/load/Cargo.toml -- --json run > load-test-results.json
 ```
 
 ```json
 {
-  "total_duration_secs": 60.0,
-  "total_requests": 24000,
-  "total_success": 23950,
-  "total_errors": 50,
-  "success_rate": 99.79,
+  "total_duration_secs": 14.0,
+  "total_requests": 950,
+  "total_success": 941,
+  "total_errors": 9,
+  "total_unfinished": 1,
+  "success_rate": 99.05,
+  "phase_order": ["warmup", "main"],
   "phases": {
     "warmup": {
-      "total_requests": 1200,
-      "success_count": 1198,
+      "total_requests": 200,
+      "success_count": 198,
       "error_count": 2,
-      "success_rate": 99.83,
+      "unexpected_status_count": 2,
+      "no_response_count": 0,
+      "unfinished_count": 0,
+      "success_rate": 99.0,
+      "planned_starts": 200,
+      "started": 200,
+      "duration_secs": 4.0,
+      "achieved_rps": 50.0,
+      "min_latency_ms": 3.1,
+      "max_latency_ms": 61.4,
       "avg_latency_ms": 15.23,
       "p50_latency_ms": 14.56,
       "p95_latency_ms": 25.89,
       "p99_latency_ms": 45.12,
-      "status_codes": {
-        "200": 1198,
-        "500": 2
-      }
-    },
-    ...
+      "status_codes": { "200": 198, "500": 2 },
+      "endpoints": { "api/shifts": { "count": 31, "success": 29, "errors": 2 } }
+    }
   }
 }
 ```
@@ -195,22 +216,15 @@ sudo apt install k6
 choco install k6
 ```
 
-Create a k6 script (see `k6/` directory):
+Write a k6 script (this repository does not ship one) and run it:
 ```bash
-k6 run -e WORKFORCE_PLANNING_MANAGEMENT_BASE_URL=http://localhost:1241 k6/load-test.js
+k6 run -e BASE_URL=http://localhost:1241 your-load-test.js
 ```
 
-### Option 2: Distributed Rust Workers
+### Option 2: Local workers
 
-The Rust load tester can coordinate multiple workers:
-
-```bash
-# On each worker machine, run in worker mode
-cargo run --release --manifest-path tests/load/Cargo.toml -- distributed-worker \
-  --worker-id 1 \
-  --coordinator http://coordinator:8080 \
-  --base-url http://wpm-service:1241
-```
+The `distributed` subcommand runs its workers in this one process. It does not coordinate workers on other
+machines; there is no worker mode in this version.
 
 ## Long-Running Tests
 
@@ -288,7 +302,7 @@ jobs:
       - run: cargo build --release --manifest-path tests/load/Cargo.toml
       - run: |
           cargo run --release --manifest-path tests/load/Cargo.toml -- \
-            run -d 60 -r 100 -w 4 --json > load-test-results.json
+            --json run -d 60 -r 100 -w 4 > load-test-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: load-test-results
@@ -310,7 +324,7 @@ jobs:
 ### Common Problems
 
 1. **Connection Refused** - Service not running or wrong URL
-   - Check `WORKFORCE_PLANNING_MANAGEMENT_BASE_URL`
+   - Check the `--base-url` flag
    - Verify service is running: `curl http://localhost:1241/_health/live`
 
 2. **High Error Rate** - Service returning errors
@@ -319,12 +333,12 @@ jobs:
    - Check connection pool settings
 
 3. **Timeout Errors** - Requests timing out
-   - Increase timeout in config
+   - The request timeout is fixed at 30 seconds in this version
    - Check for slow queries
    - Verify database performance
 
-4. **Low RPS** - Not reaching target RPS
-   - Check worker count
+4. **Low RPS** - Starts made are below starts planned
+   - Raise the worker count (`-w`): it caps the requests in flight
    - Verify system resources
    - Check for bottlenecks
 

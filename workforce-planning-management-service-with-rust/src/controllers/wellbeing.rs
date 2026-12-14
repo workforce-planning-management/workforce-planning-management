@@ -821,19 +821,75 @@ async fn survey_results(
         return Err(super::unauthorized("sign in to read pulse results"));
     }
     let survey = find_survey(&ctx, &pid).await?;
-    let responses = sqlx::query!(
+    let responses: Vec<(String, i32)> = sqlx::query!(
         "SELECT department, score FROM pulse_responses WHERE survey_pid = $1 ORDER BY id",
         survey.pid
     )
     .fetch_all(db::pool(&ctx))
+    .await?
+    .into_iter()
+    .map(|r| (r.department, r.score))
+    .collect();
+    format::json(results_json(&survey, &responses))
+}
+
+/// `GET /api/pulse-surveys/results` — the results of every survey in one answer, each exactly as
+/// `GET /api/pulse-surveys/{pid}/results` gives it and floored the same way, survey by survey (WPM-T722). A survey with
+/// no response is in the answer, suppressed: a survey the answer leaves out does not exist.
+#[debug_handler]
+async fn all_survey_results(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    if auth::require_auth() && caller.claims().is_none() {
+        return Err(super::unauthorized("sign in to read pulse results"));
+    }
+    let surveys = sqlx::query_as!(
+        Survey,
+        "SELECT pid, name, question, active_from, active_until FROM pulse_surveys
+          WHERE deleted_at IS NULL ORDER BY name, id"
+    )
+    .fetch_all(db::pool(&ctx))
     .await?;
+    let pids: Vec<Uuid> = surveys.iter().map(|s| s.pid).collect();
+    let mut by_survey: std::collections::HashMap<Uuid, Vec<(String, i32)>> =
+        std::collections::HashMap::new();
+    if !pids.is_empty() {
+        for response in sqlx::query!(
+            "SELECT survey_pid, department, score FROM pulse_responses WHERE survey_pid = ANY($1) ORDER BY id",
+            &pids,
+        )
+        .fetch_all(db::pool(&ctx))
+        .await?
+        {
+            by_survey
+                .entry(response.survey_pid)
+                .or_default()
+                .push((response.department, response.score));
+        }
+    }
+    let out: Vec<serde_json::Value> = surveys
+        .iter()
+        .map(|survey| {
+            results_json(
+                survey,
+                by_survey.get(&survey.pid).map_or(&[], Vec::as_slice),
+            )
+        })
+        .collect();
+    format::json(out)
+}
+
+/// One survey's k-floored aggregate from its responses (department, score): the one place the floor is applied, for
+/// the single read and for the read of all.
+fn results_json(survey: &Survey, responses: &[(String, i32)]) -> serde_json::Value {
     let mut by_department: std::collections::BTreeMap<&str, Vec<i32>> =
         std::collections::BTreeMap::new();
-    for response in &responses {
+    for (department, score) in responses {
         by_department
-            .entry(response.department.as_str())
+            .entry(department.as_str())
             .or_default()
-            .push(response.score);
+            .push(*score);
     }
     let cell_json = |cell: &pulse::Cell| match cell {
         pulse::Cell::Suppressed => serde_json::json!({ "suppressed": true }),
@@ -868,13 +924,13 @@ async fn survey_results(
             cell
         })
         .collect();
-    let all_scores: Vec<i32> = responses.iter().map(|r| r.score).collect();
+    let all_scores: Vec<i32> = responses.iter().map(|(_, score)| *score).collect();
     let overall = if suppressed.total.is_some() {
         cell_json(&pulse::aggregate_cell(&all_scores))
     } else {
         cell_json(&pulse::Cell::Suppressed)
     };
-    format::json(serde_json::json!({
+    serde_json::json!({
         "as_of": Timestamp::now(),
         "survey": { "pid": survey.pid, "name": survey.name, "question": survey.question },
         "overall": overall,
@@ -886,7 +942,7 @@ async fn survey_results(
              suppression so that what overall holds beyond the shown departments reaches the floor",
             pulse::K_ANONYMITY
         ),
-    }))
+    })
 }
 
 /// Find one live entitlement rule by pid, or 404.
@@ -922,5 +978,6 @@ pub fn routes() -> Routes {
         .add("/pulse-surveys", post(create_survey))
         .add("/pulse-surveys", get(list_surveys))
         .add("/pulse-surveys/{pid}/responses", post(submit_response))
+        .add("/pulse-surveys/results", get(all_survey_results))
         .add("/pulse-surveys/{pid}/results", get(survey_results))
 }

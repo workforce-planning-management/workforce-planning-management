@@ -80,7 +80,8 @@
     "balances": "Urlaubskonten",
     "payslips": "Gehaltsabrechnungen",
     "reviews": "Beurteilungen",
-    "training": "Schulung"
+    "training": "Schulung",
+    "eraseConfirm": "Diesen Datensatz löschen (anonymisieren)?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "Nein danke",
     "dismissed": "Ausblenden",
     "rules": "Anspruchsregeln",
-    "uptake": "Inanspruchnahme"
+    "uptake": "Inanspruchnahme",
+    "pulseFailed": "Die Ergebnisse dieser Umfrage konnten nicht gelesen werden.",
+    "pulseAllFailed": "Die Umfrageergebnisse konnten nicht gelesen werden."
   },
   "ap": {
     "title": "360°-Beurteilungen",
@@ -166,7 +169,9 @@
     "pages": "Seiten",
     "search": "Personen suchen",
     "searchInput": "Name, Titel oder Abteilung",
-    "searchSubmit": "Suchen"
+    "searchSubmit": "Suchen",
+    "skipToContent": "Zum Hauptinhalt springen",
+    "theme": "Design"
   },
   "share": {
     "copy_link": "Link kopieren",
@@ -222,7 +227,14 @@
     "overAverage": "Über dem Durchschnittslimit von {limit} h ({from})",
     "restUnder": "Ruhezeit unter {limit} h",
     "allClear": "Keine Arbeitszeit-Hinweise",
-    "notConfigured": "Kein Limit konfiguriert: der Wochendurchschnitt für {average} und die Ruhezeit für {rest} von {total} Beschäftigten (für ihren Arbeitsort gilt kein Rechtsraumprofil)"
+    "notConfigured": "Kein Limit konfiguriert: der Wochendurchschnitt für {average} und die Ruhezeit für {rest} von {total} Beschäftigten (für ihren Arbeitsort gilt kein Rechtsraumprofil)",
+    "gapHours": "{hours} h",
+    "gapHoursMinutes": "{hours} h {minutes} min",
+    "rotaWindow": "Schichten ab heute",
+    "notAvailable": {
+      "one": "{count} eingeteilte Person ist nicht verfügbar",
+      "other": "{count} eingeteilte Personen sind nicht verfügbar"
+    }
   },
   "dev": {
     "cycles": "Beurteilungszyklen",
@@ -238,7 +250,10 @@
     "employerUnresolved": "Satz nicht ermittelt",
     "employerTotal": "Arbeitgeberkosten in diesem Lauf, gesamt",
     "net": "Netto",
-    "deductions": "Abzüge"
+    "deductions": "Abzüge",
+    "withheld": "Zurückgehalten",
+    "approve": "Genehmigen",
+    "reopen": "Wieder öffnen"
   },
   "bench": {
     "flag": "Kennzeichen"
@@ -1081,7 +1096,8 @@
       "confirm_withdraw": "Rückzug bestätigen (erfasste Einträge bleiben erhalten)",
       "requirements": "Anforderungen",
       "skill": "Entwickelte Kompetenz (optional)",
-      "no_skill": "Keine Kompetenz genannt"
+      "no_skill": "Keine Kompetenz genannt",
+      "registrations_basis": "Der Status ergibt sich aus dem erfassten Beginn- und Ablaufdatum. Er ist keine Prüfung gegen das Register der Aufsichtsstelle."
     },
     "development": {
       "criticality": "— {department} (Kritikalität {criticality})"
@@ -1280,7 +1296,9 @@
       "escalation_history": "Eskalationsverlauf",
       "level": "Stufe",
       "budget_needs_currency": "Ein Budget braucht seine Währung: Geben Sie den dreistelligen Code ein, etwa EUR, JPY oder INR.",
-      "bad_budget": "Geben Sie das Budget als Zahl ein, null oder mehr."
+      "bad_budget": "Geben Sie das Budget als Zahl ein, null oder mehr.",
+      "plan_timeline_caption": "Planungshorizonte und Zieltermine der Bedarfspositionen",
+      "plans_unread": "Pläne, die nicht gelesen werden konnten ({count}): {names}. Sie stehen nicht auf der Zeitleiste, und ihre geplante Personenzahl ist nicht bekannt."
     },
     "requisitionsPid": {
       "hired": "→ eingestellt"
@@ -1395,7 +1413,12 @@
       "merge_2": "Zusammenführen…",
       "delete": "Löschen",
       "no_skills_match": "Keine Fähigkeiten gefunden.",
-      "showing_200_of_narrow_the_search": "Zeigt 200 von {shown}; grenzen Sie die Suche ein."
+      "showing_200_of_narrow_the_search": "Zeigt 200 von {shown}; grenzen Sie die Suche ein.",
+      "merge_confirm": "„{from}“ mit „{to}“ zusammenführen? „{from}“ wird stillgelegt.",
+      "merged_notice": "„{from}“ wurde mit „{to}“ zusammengeführt. Verschobene Einträge: {moved}. Zusammengelegte Einträge: {merged}.",
+      "delete_confirm": "„{name}“ löschen? Nur möglich, wenn nichts sie verwendet.",
+      "deleted_notice": "„{name}“ wurde gelöscht.",
+      "merge_into_label": "{name} zusammenführen mit"
     },
     "verify": {
       "page_title": "Anmeldelink — Workforce Planning Management",
@@ -1638,7 +1661,8 @@
     "padr": "Entwicklungsgespräch — WPM",
     "help": "Hilfe — WPM",
     "guides": "Anleitungen — WPM",
-    "required": "Meine Pflichtschulungen und Zertifizierungen — WPM"
+    "required": "Meine Pflichtschulungen und Zertifizierungen — WPM",
+    "admin": "Inhaltsverwaltung — WPM"
   },
   "values": {
     "abandoned": "abgebrochen",
@@ -2245,7 +2269,9 @@
     "roleProfile": "Rollenprofil",
     "course": "Kursreferenz",
     "headcount": "Erforderliche Personen",
-    "addPool": "Abhängigen Pool hinzufügen"
+    "addPool": "Abhängigen Pool hinzufügen",
+    "notRead": "konnte nicht gelesen werden",
+    "notReadHint": "Die Prüfungen für diese Umstellung konnten nicht gelesen werden, daher ist ihre Bereitschaft nicht bekannt. Nicht bekannt ist nicht bereit."
   },
   "ew": {
     "title": "Frühwarnungen",
@@ -2781,7 +2807,11 @@
     "consultation_ref": "Konsultationseintrag für einen neuen oder geänderten Score (optional)"
   },
   "paging": {
-    "more": "Mehr anzeigen"
+    "more": "Mehr anzeigen",
+    "countPlus": "{count}+",
+    "firstCounted": "Nur die ersten {count} wurden gezählt. Es gibt weitere.",
+    "peopleCut": "Diese Liste enthält die ersten {count} Personen. Es gibt weitere.",
+    "morePeople": "Weitere Personen anzeigen"
   },
   "bargaining": {
     "intro": "Die Gewerkschaften, Betriebsräte und Belegschaftsforen, die diese Organisation anerkennt, und die Gruppen von Stellen, die sie abdecken. Eine Stelle hat eine Kontaktrolle, nie eine namentlich genannte Person. Nichts hier sagt, wer zu einer Vertretung gehört oder sie vertritt.",
@@ -3550,5 +3580,10 @@
     "reasons": "Gründe",
     "total": "Gesamt",
     "back": "Alle abgeschlossenen Läufe"
+  },
+  "gantt": {
+    "expand": "{task} aufklappen",
+    "collapse": "{task} zuklappen",
+    "dependsOn": "Abhängig von: {tasks}"
   }
 }

@@ -53,6 +53,103 @@ async fn time_caps_and_overtime() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T709: the timesheet is paged, and a date the page boundary splits shows the same overtime on both pages as when
+// it is asked for alone. Monday has one entry; Tuesday has 300 and 200 regular minutes and 60 of explicit overtime, so
+// against the 450-minute day it is 50 + 60 = 110. A page of two cuts Tuesday after its first entry: derived from the
+// rows kept, that page said Tuesday had no overtime at all.
+async fn a_timesheet_page_shows_a_split_dates_whole_overtime() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1009", None).await;
+        activate!(&request, &worker).await;
+        for body in [
+            json!({ "worked_on": "2026-07-06", "minutes": 400 }),
+            json!({ "worked_on": "2026-07-07", "minutes": 300 }),
+            json!({ "worked_on": "2026-07-07", "minutes": 200 }),
+            json!({ "worked_on": "2026-07-07", "minutes": 60, "kind": "overtime" }),
+        ] {
+            request
+                .post(&format!("/api/workers/{worker}/time-entries"))
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        let overtime = |listed: &Value| -> Vec<(String, i64)> {
+            listed["overtime"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| {
+                    (
+                        d["worked_on"].as_str().unwrap().to_string(),
+                        d["overtime_minutes"].as_i64().unwrap(),
+                    )
+                })
+                .collect()
+        };
+        let monday = ("2026-07-06".to_string(), 0);
+        let tuesday = ("2026-07-07".to_string(), 110);
+
+        // Asked for alone, and with everything on one page.
+        let base = format!("/api/workers/{worker}/time-entries");
+        let alone: Value = request
+            .get(&format!("{base}?from=2026-07-07&to=2026-07-07"))
+            .await
+            .json();
+        assert_eq!(overtime(&alone), vec![tuesday.clone()]);
+        let whole = request.get(&base).await;
+        assert!(whole.headers().get("link").is_none(), "one page: no next");
+        let whole: Value = whole.json();
+        assert_eq!(whole["entries"].as_array().unwrap().len(), 4);
+        assert_eq!(overtime(&whole), vec![monday.clone(), tuesday.clone()]);
+
+        // A page of two: Monday's entry and Tuesday's first. Tuesday's figure is the whole day's.
+        let first = request.get(&format!("{base}?limit=2")).await;
+        let link = first
+            .headers()
+            .get("link")
+            .and_then(|l| l.to_str().ok())
+            .expect("more follow, and the page says so")
+            .to_string();
+        let first: Value = first.json();
+        assert_eq!(first["entries"].as_array().unwrap().len(), 2);
+        assert_eq!(overtime(&first), vec![monday, tuesday.clone()]);
+
+        // The next page holds the rest of Tuesday, with the same figure, and ends the list.
+        let cursor = &link[link.find("cursor=").unwrap() + 7..link.find('>').unwrap()];
+        let second = request
+            .get(&format!("{base}?limit=2&cursor={cursor}"))
+            .await;
+        assert!(second.headers().get("link").is_none(), "the last page");
+        let second: Value = second.json();
+        assert_eq!(second["entries"].as_array().unwrap().len(), 2);
+        assert_eq!(overtime(&second), vec![tuesday]);
+        let mut seen: Vec<&str> = first["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(second["entries"].as_array().unwrap())
+            .map(|e| e["pid"].as_str().unwrap())
+            .collect();
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), 4, "every entry once across the pages");
+
+        // A limit over the most one request reads is refused, not silently lowered.
+        assert_eq!(
+            request
+                .get(&format!("{base}?limit=1000"))
+                .await
+                .status_code(),
+            422
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 // Leave: annual over-balance 422; sick goes negative flagged;
 // approval decrements the balance in-tx; the second approver loses;
 // cancelling an approved request restores the balance.
@@ -570,6 +667,222 @@ async fn entitlements_shifts_and_a_rejection_are_checked() {
         assert_eq!(rota[0]["assignments"].as_array().map(Vec::len), Some(1), "{rota:?}");
         let other_day: Value = request.get(&format!("/api/shifts?department={department}&date=2026-07-09")).await.json();
         assert_eq!(other_day.as_array().map(Vec::len), Some(0));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T711: leave approved after an assignment leaves the assignment in place, and the rota shows the seat as not
+// covered: the person is "not available" (never why), and the shift counts a gap. Cancelling the leave closes it.
+// Sickness approval proceeds. In the other order the assignment is refused, as before. A duty that ends at midnight
+// and leave from the next day are back to back.
+async fn leave_approved_after_assignment_shows_as_a_gap() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let first = seed_worker!(&request, &org, "E-1011", None).await;
+        let second = seed_worker!(&request, &org, "E-1012", None).await;
+        for worker in [&first, &second] {
+            activate!(&request, worker).await;
+        }
+        request
+            .post(&format!("/api/workers/{first}/leave-entitlements"))
+            .json(&json!({ "kind": "annual", "year": 2026, "entitled_days": 20 }))
+            .await
+            .assert_status_ok();
+        let department = format!("gap-{}", uuid::Uuid::new_v4().simple());
+        let shift = |starts_at: &'static str, ends_at: &'static str| {
+            let (request, department) = (&request, department.clone());
+            async move {
+                let made: Value = request
+                    .post("/api/shifts")
+                    .json(&json!({ "department": department, "starts_at": starts_at, "ends_at": ends_at,
+                                   "required_headcount": 2 }))
+                    .await
+                    .json();
+                made["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let assign = |shift: String, worker: String| {
+            let request = &request;
+            async move {
+                request
+                    .post(&format!("/api/shifts/{shift}/assignments"))
+                    .json(&json!({ "worker_pid": worker }))
+                    .await
+            }
+        };
+        let leave = |worker: String, kind: &'static str, start: &'static str, end: &'static str| {
+            let request = &request;
+            async move {
+                let asked: Value = request
+                    .post(&format!("/api/workers/{worker}/leave-requests"))
+                    .json(&json!({ "kind": kind, "start_on": start, "end_on": end }))
+                    .await
+                    .json();
+                asked["pid"].as_str().expect("a leave request").to_string()
+            }
+        };
+        let rota = |date: &'static str| {
+            let (request, department) = (&request, department.clone());
+            async move {
+                let rows: Value = request
+                    .get(&format!("/api/shifts?department={department}&date={date}"))
+                    .await
+                    .json();
+                rows.as_array().unwrap()[0].clone()
+            }
+        };
+        let available = |row: &Value, worker: &str| {
+            row["assignments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|a| a["worker_pid"] == worker)
+                .map(|a| a["available"].clone())
+        };
+
+        // Assignment first, then annual leave over the day: the approval goes through.
+        let day_shift = shift("2026-07-14T08:00:00Z", "2026-07-14T16:00:00Z").await;
+        for worker in [&first, &second] {
+            assign(day_shift.clone(), worker.clone()).await.assert_status_ok();
+        }
+        let before = rota("2026-07-14").await;
+        assert_eq!(before["cover"], json!({ "assigned": 2, "available": 2, "gap": 0 }));
+        let annual = leave(first.clone(), "annual", "2026-07-14", "2026-07-15").await;
+        request
+            .post(&format!("/api/leave-requests/{annual}/approve"))
+            .await
+            .assert_status_ok();
+        let after = rota("2026-07-14").await;
+        assert_eq!(after["cover"], json!({ "assigned": 2, "available": 1, "gap": 1 }), "{after}");
+        assert_eq!(available(&after, &first), Some(json!(false)), "the assignment is kept and says so");
+        assert_eq!(available(&after, &second), Some(json!(true)));
+        let text = after.to_string();
+        assert!(
+            !text.contains("annual") && !text.contains("kind") && !text.contains("2026-07-15"),
+            "neither the kind of leave nor its dates: {text}"
+        );
+
+        // Cancelling the leave closes the gap; the assignment was never touched.
+        request
+            .post(&format!("/api/leave-requests/{annual}/cancel"))
+            .await
+            .assert_status_ok();
+        let restored = rota("2026-07-14").await;
+        assert_eq!(restored["cover"], json!({ "assigned": 2, "available": 2, "gap": 0 }));
+        assert_eq!(
+            restored["assignments"].as_array().unwrap().len(),
+            before["assignments"].as_array().unwrap().len()
+        );
+
+        // Sickness reported for a day someone is on the rota is approved all the same, and the seat shows as a gap.
+        let sick = leave(second.clone(), "sick", "2026-07-14", "2026-07-14").await;
+        let approved = request.post(&format!("/api/leave-requests/{sick}/approve")).await;
+        assert_eq!(approved.status_code(), 200, "{}", approved.text());
+        let sick_day = rota("2026-07-14").await;
+        assert_eq!(sick_day["cover"]["gap"], 1);
+        assert_eq!(available(&sick_day, &second), Some(json!(false)));
+        assert!(!sick_day.to_string().contains("sick"), "{sick_day}");
+
+        // The other order: leave first, then the assignment is refused, without saying why.
+        let later = leave(first.clone(), "annual", "2026-07-21", "2026-07-21").await;
+        request
+            .post(&format!("/api/leave-requests/{later}/approve"))
+            .await
+            .assert_status_ok();
+        let on_leave_day = shift("2026-07-21T08:00:00Z", "2026-07-21T16:00:00Z").await;
+        let refused = assign(on_leave_day, first.clone()).await;
+        assert_eq!(refused.status_code(), 422);
+        assert!(!refused.text().contains("annual"), "{}", refused.text());
+
+        // Back to back: a duty that ends at midnight as the leave day begins is not in conflict, and its seat is covered.
+        let evening = shift("2026-07-20T16:00:00Z", "2026-07-21T00:00:00Z").await;
+        let allowed = assign(evening, first.clone()).await;
+        assert_eq!(allowed.status_code(), 200, "{}", allowed.text());
+        let evening_row = rota("2026-07-20").await;
+        assert_eq!(available(&evening_row, &first), Some(json!(true)));
+        assert_eq!(evening_row["cover"], json!({ "assigned": 1, "available": 1, "gap": 1 }));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T710: the rota is asked for by a window of days and read a page at a time. A night shift that began the evening
+// before the window is in it; one that ended exactly as the window opens, and one that starts the day after it closes,
+// are not; two shifts that start together keep their order across pages; nothing is cut off without a next link.
+async fn the_rota_window_holds_every_shift_in_it_a_page_at_a_time() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let department = format!("rota-{}", uuid::Uuid::new_v4().simple());
+        let mut made = std::collections::BTreeMap::new();
+        for (name, starts_at, ends_at) in [
+            ("ended-at-midnight", "2026-07-09T16:00:00Z", "2026-07-10T00:00:00Z"),
+            ("under-way", "2026-07-09T22:00:00Z", "2026-07-10T06:00:00Z"),
+            ("day-a", "2026-07-10T08:00:00Z", "2026-07-10T16:00:00Z"),
+            ("day-b", "2026-07-10T08:00:00Z", "2026-07-10T16:00:00Z"),
+            ("last-minute", "2026-07-11T23:00:00Z", "2026-07-12T07:00:00Z"),
+            ("day-after", "2026-07-12T00:00:00Z", "2026-07-12T08:00:00Z"),
+        ] {
+            let shift: Value = request
+                .post("/api/shifts")
+                .json(&json!({ "department": department, "starts_at": starts_at, "ends_at": ends_at }))
+                .await
+                .json();
+            made.insert(shift["pid"].as_str().unwrap().to_string(), name);
+        }
+        let names = |rows: &Value| -> Vec<&str> {
+            rows.as_array()
+                .unwrap()
+                .iter()
+                .map(|row| made[row["shift"]["pid"].as_str().unwrap()])
+                .collect()
+        };
+        let base = format!("/api/shifts?department={department}&from=2026-07-10&to=2026-07-11");
+        let whole = request.get(&base).await;
+        assert!(whole.headers().get("link").is_none(), "one page: no next");
+        let whole: Value = whole.json();
+        let in_window = names(&whole);
+        assert_eq!(in_window.len(), 4, "{in_window:?}");
+        assert_eq!(in_window[0], "under-way");
+        assert_eq!(in_window[3], "last-minute");
+        assert!(in_window[1..3].contains(&"day-a") && in_window[1..3].contains(&"day-b"), "{in_window:?}");
+
+        // A page of one at a time, following the link: the same four, in the same order, each once.
+        let mut url = format!("{base}&limit=1");
+        let mut paged = Vec::new();
+        loop {
+            let page = request.get(&url).await;
+            assert_eq!(page.status_code(), 200, "{}", page.text());
+            let next = page
+                .headers()
+                .get("link")
+                .and_then(|l| l.to_str().ok())
+                .map(|link| link[link.find("cursor=").unwrap() + 7..link.find('>').unwrap()].to_string());
+            let rows: Value = page.json();
+            assert!(rows.as_array().unwrap().len() <= 1, "the limit holds");
+            paged.extend(names(&rows).into_iter().map(str::to_string));
+            match next {
+                Some(cursor) => url = format!("{base}&limit=1&cursor={cursor}"),
+                None => break,
+            }
+            assert!(paged.len() <= 6, "the pages end");
+        }
+        assert_eq!(paged, in_window);
+
+        // An open-ended window, as the shift board asks: from a day on, with no end.
+        let onward: Value = request
+            .get(&format!("/api/shifts?department={department}&from=2026-07-12"))
+            .await
+            .json();
+        assert_eq!(names(&onward), vec!["last-minute", "day-after"]);
+        // A window that ends before it starts is refused.
+        let backwards = request
+            .get(&format!("/api/shifts?department={department}&from=2026-07-11&to=2026-07-10"))
+            .await;
+        assert_eq!(backwards.status_code(), 422);
     })
     .await;
 }

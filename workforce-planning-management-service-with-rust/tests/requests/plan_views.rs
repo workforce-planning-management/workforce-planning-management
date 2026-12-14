@@ -88,6 +88,55 @@ async fn plan_views_count_every_kind_of_person_once() {
             .await
             .assert_status_ok();
 
+        // WPM-T722: the list carries each plan's planned headcount, and on request its lines, so a screen that shows
+        // every plan asks once. A plan with no line has no planned headcount: null, never 0.
+        request
+            .put(&format!("/api/workforce-plans/{pid}/demand-lines"))
+            .json(&json!({ "department": format!("other-{tag}"), "target_on": "2027-03-31", "target_headcount": 4 }))
+            .await
+            .assert_status_ok();
+        let empty: Value = request
+            .post("/api/workforce-plans")
+            .json(&json!({ "name": format!("Empty {tag}"), "organization_ref": org,
+                           "horizon_start": "2026-01-01", "horizon_end": "2026-12-31" }))
+            .await
+            .json();
+        let of = |listed: &Value, pid: &str| {
+            listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["pid"] == pid)
+                .unwrap_or_else(|| panic!("{pid} not in {listed}"))
+                .clone()
+        };
+        let listed: Value = request.get(&format!("/api/workforce-plans?organization={org}")).await.json();
+        let row = of(&listed, pid);
+        assert_eq!((row["demand_lines"].as_i64(), row["target_headcount_total"].as_i64()), (Some(2), Some(13)));
+        assert!(row.get("demand_line_items").is_none(), "lines only when asked for");
+        let none = of(&listed, empty["pid"].as_str().unwrap());
+        assert_eq!(none["demand_lines"], 0);
+        assert!(none["target_headcount_total"].is_null(), "no line is no planned headcount, not 0: {none}");
+        let with_lines: Value = request
+            .get(&format!("/api/workforce-plans?organization={org}&include=demand_lines"))
+            .await
+            .json();
+        let single: Value = request.get(&format!("/api/workforce-plans/{pid}")).await.json();
+        let mut expected = single["demand_lines"].as_array().unwrap().clone();
+        for line in &mut expected {
+            line.as_object_mut().unwrap().remove("objective_pids");
+        }
+        assert_eq!(expected.len(), 2);
+        assert_eq!(of(&with_lines, pid)["demand_line_items"], json!(expected), "the lines the single read gives, in its order");
+        assert_eq!(of(&with_lines, empty["pid"].as_str().unwrap())["demand_line_items"], json!([]));
+        assert_eq!(
+            request.get(&format!("/api/workforce-plans?organization={org}&include=everything")).await.status_code(),
+            422
+        );
+        request
+            .delete(&format!("/api/workforce-plans/{pid}/demand-lines/{}", expected[0]["pid"].as_str().unwrap()))
+            .await;
+
         let forecast: Value = request.get(&format!("/api/workforce-plans/{pid}/forecast")).await.json();
         let d = &forecast["departments"][0];
         assert_eq!(d["opening_headcount"], 6, "those who left and those not yet started are not employed");

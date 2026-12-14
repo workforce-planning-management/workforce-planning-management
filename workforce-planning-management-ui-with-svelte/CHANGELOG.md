@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — withheld or blank is not zero (WPM-T723, WPM-D260, 2026-12-10)
+
+A payslip amount the reader may not see reads "Withheld" on the payroll run page and the worker page, never 0.00; a withheld row sorts
+last, and an employer total with a withheld payslip in it reads "Withheld". The service's `withheld` flag decides; an older service's
+all-zero shape is still read as withheld. A blank "amber from" tolerance is left out of the request, and an unset tolerance shows blank.
+
+### Fixed — a save through the interface is not refused as another site's (WPM-T752, 2026-12-11)
+
+The interface's calls to the API and the authentication service go out as plain server calls (`handleFetch`); the framework had been
+adding an `Origin` header that the API refused wherever it lists no browser origin, so nothing could be saved in the container demo.
+
+### Changed — one read for the planning, wellbeing and cutover screens (WPM-T722, 2026-12-11)
+
+Each screen asks once for what it shows (falling back to bounded per-item reads on an older service), a failed item or batch says so,
+and the cutover list is paged.
+
+### Added — a container image for the interface (WPM-T715, part, 2026-12-10)
+
+`Containerfile` (digest-pinned Node, non-root, read-only root), built and run by the repository's `compose.yaml`.
+
+### Added — the shift board says when an assigned person is not available (WPM-T711, 2026-12-10)
+
+The filled figure counts who can come, and a shift with an assigned person away says so in words, never why. The calendar's agenda
+view now shows each event's fields after its title.
+
+### Fixed — no list stops without saying so (WPM-T721, 2026-12-10)
+
+Dashboard and chief-executive tiles that count one page read "3+" and say so when more exist; the directory is paged; every worker
+picker says when it holds only the first people and offers more. The skills page's confirmations are localized, and calendar days
+outside the month meet contrast.
+
+### Fixed — the shift board shows shifts from today onward, a page at a time (WPM-T710, 2026-12-10)
+
+The board asked for every shift and was cut at 1,000 without a word. It now asks from today (the UTC date), says so, and offers
+"Show more" while more follow.
+
+### Added — a skip link, and the remaining unlocalized labels (WPM-T724, 2026-12-10)
+
+"Skip to content" is the first focusable element and moves focus to the main landmark. "Theme", the Gantt's control labels and caption,
+the payroll approve and reopen names, the administration page's title and the erase confirmation come from the catalogue; the rota's
+counts and the rest-gap duration are formatted for the locale. Strings in every locale (AI-written, not reviewed by native speakers).
+
+### Changed — a registration's status is labelled as an expiry status (WPM-T713, WPM-R317, 2026-12-10)
+
+The CPD page shows `not_started` with its own chip and says, under the heading, that the status comes from the recorded dates and is
+not a check against the regulator's register.
+
 ### Added — a payroll compliance screen for the inspector (WPM-R316, WPM-T745, 2026-12-10)
 
 `/payroll-compliance` lists finalised payroll runs, and `/payroll-compliance/[pid]` shows one run's anonymous minimum-wage and overtime

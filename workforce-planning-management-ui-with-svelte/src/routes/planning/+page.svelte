@@ -8,8 +8,10 @@
 -->
 <script lang="ts">
   import { todayIso } from "#lib/reader-calendar.js";
-  import { arrow, formatDate, formatDateRange, numberToInput, parseScaled } from "#lib/locale-format.js";
+  import { arrow, formatDate, formatDateRange, formatList, numberToInput, parseScaled } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
+  import { readEach } from "#lib/bounded.js";
+  import { listCarriesLines, overviewFromList, overviewFromReads, type PlanOverview } from "#lib/plan-overview.js";
   import PlanForecast from "#lib/components/planning/PlanForecast.svelte";
   import PlanTolerances from "#lib/components/planning/PlanTolerances.svelte";
   import { errorText } from "#lib/write.js";
@@ -64,8 +66,15 @@
   let tolerances = $state<Tolerances | null>(null);
   let escalations = $state<Escalations>([]);
   let roles = $state<Awaited<ReturnType<typeof listRoleProfiles>>>([]);
-  let totals = $state<Record<string, number>>({});
+  // The headcount column and the timeline come with the list, in one read (WPM-T722). A service from before that
+  // gives neither; then each plan is read, a few at a time, and those reads are kept so the open plan is not read twice.
+  let overview = $state<PlanOverview>({ totals: {}, timeline: [], unread: [] });
   let details = $state<Plan[]>([]);
+  /** The list has been read at least once: until then "no plans yet" is not known, and is not said. */
+  let listRead = $state(false);
+  const totals = $derived(overview.totals);
+  /** Names of the plans in the list whose lines could not be read: not on the timeline, their headcount not known. */
+  const unread = $derived(overview.unread);
   let error = $state<string | null>(null);
 
   let name = $state("");
@@ -92,10 +101,10 @@
 
   /** The plans' horizons as bars, each demand line a milestone under its plan. */
   const timeline = $derived.by(() => {
-    if (details.length === 0) return null;
-    const tasks = details.flatMap((p) => [
+    if (overview.timeline.length === 0) return null;
+    const tasks = overview.timeline.flatMap((p) => [
       { id: p.pid, label: p.name, start: p.horizon_start, end: p.horizon_end },
-      ...p.demand_lines.map((l) => ({
+      ...p.lines.map((l) => ({
         id: l.pid,
         label: `${l.department}${l.job_title ? ` (${l.job_title})` : ""} · ${l.target_headcount}`,
         start: l.target_on,
@@ -129,7 +138,9 @@
   const readDetail = guardedLoad(
     () =>
       Promise.all([
-        getWorkforcePlan(selected),
+        // The open plan is read once: here, for its objectives. Only where an older service made the list read every
+        // plan is that copy, a moment old, used instead (WPM-T722).
+        details.find((d) => d.pid === selected) ?? getWorkforcePlan(selected),
         planForecast(selected),
         planAlignment(selected),
         planCost(selected),
@@ -156,25 +167,22 @@
 
   const readPlans = guardedLoad(
     async () => {
-      const found = await listWorkforcePlans();
-      const settled = await Promise.allSettled(
-        found.map((p) => getWorkforcePlan(p.pid)),
-      );
-      const full = settled
-        .filter(
-          (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof getWorkforcePlan>>> =>
-            r.status === "fulfilled",
-        )
-        .map((r) => r.value);
-      return { found, full };
+      const found = await listWorkforcePlans({ include: "demand_lines" });
+      if (listCarriesLines(found)) return { found, full: [] as Plan[], seen: overviewFromList(found) };
+      // An older service: each plan's lines, a few plans at a time; a plan that could not be read is named, not dropped.
+      const read = await readEach(found, (p) => getWorkforcePlan(p.pid));
+      return {
+        found,
+        full: read.flatMap((r) => (r.value ? [r.value] : [])),
+        seen: overviewFromReads(read),
+      };
     },
-    ({ found, full }) => {
+    ({ found, full, seen }) => {
       plans = found;
+      listRead = true;
       if (!selected && found.length > 0) selected = found[0]?.pid ?? "";
       details = full;
-      totals = Object.fromEntries(
-        full.map((d) => [d.pid, d.demand_lines.reduce((sum, l) => sum + l.target_headcount, 0)]),
-      );
+      overview = seen;
     },
     (cause) => {
       error = message(cause);
@@ -260,14 +268,22 @@
 {#if timeline}
   <LilyGantt
     label={t("pages.planning.plan_timeline")}
-    caption="Plan horizons and demand-line target dates"
+    caption={t("pages.planning.plan_timeline_caption")}
     range={timeline.range}
     tasks={timeline.tasks}
     {today}
     timeUnit="month"
   />
 {/if}
-{#if plans.length === 0}
+{#if unread.length > 0}
+  <ErrorNote
+    testid="plans-unread"
+    message={tf("pages.planning.plans_unread", { count: unread.length, names: formatList(unread) })}
+  />
+{/if}
+{#if !listRead}
+  <!-- Not read yet, or the read failed (the error is above): an empty list is not claimed. -->
+{:else if plans.length === 0}
   <p class="muted" data-testid="plan-compare">{t("pages.planning.no_plans_yet")}</p>
 {:else}
   <DataTable

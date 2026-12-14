@@ -152,6 +152,15 @@ export function nextCursor(link: string | null): string | null {
   return null;
 }
 
+/** A GET of a paged answer whose body is not a bare list: the body and the next page's cursor. */
+export async function apiBodyPage<B>(
+  path: string,
+  init?: { fetch?: typeof fetch },
+): Promise<{ body: B; next: string | null }> {
+  const { parsed, response } = await send<B>(path, init);
+  return { body: parsed, next: nextCursor(response.headers.get("link")) };
+}
+
 /** A GET of a paged list: the rows and the next page's cursor. */
 export async function apiPage<T>(
   path: string,

@@ -31,7 +31,7 @@ async function stub(page: Page, now = "2026-10-14T09:00:00Z") {
   await page.route("**/api/proxy/me/organizations**", (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route("**/api/proxy/workers", (route) =>
+  await page.route("**/api/proxy/workers?*", (route) =>
     route.fulfill({ json: [WORKER] }),
   );
   await page.route("**/api/proxy/cpd/overview", (route) =>

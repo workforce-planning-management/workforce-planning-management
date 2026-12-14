@@ -690,6 +690,101 @@ jobs:
             workforce-planning-management.github.io/test-results
           if-no-files-found: ignore
 
+  # WPM-T752, WPM-T715 and part of WPM-T679: the two release images, started as the container demo starts them, and one
+  # sign-in, read and save through the interface. Every stubbed test passed while the real interface could not save to
+  # the real service; this is the test that would have said so. Added 2026-12-11 and not yet seen green in CI: the same
+  # steps passed on a developer machine under `podman compose`, not as written here.
+  demo-smoke:
+    name: demo · both images, and a save through the interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workforce_planning_management_demo
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build the API image
+        id: build-api
+        working-directory: workforce-planning-management-service-with-rust
+        run: podman build -f Containerfile -t localhost/wpm-api:ci .
+      - name: build the interface image
+        id: build-ui
+        working-directory: workforce-planning-management-ui-with-svelte
+        run: podman build -f Containerfile -t localhost/wpm-ui:ci .
+      - name: the interface image refuses to start as production without its public address
+        run: |
+          # It must exit by itself with an error. Still running after 30 seconds means it started.
+          set +e
+          timeout 30 podman run --rm --name wpm-ui-refused --network host -e PORT=3999 localhost/wpm-ui:ci
+          code=$?
+          set -e
+          podman rm -f wpm-ui-refused 2>/dev/null || true
+          if [ "$code" -eq 0 ] || [ "$code" -eq 124 ]; then
+            echo "the image started with APP_ENV=production and no WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL (exit $code)" >&2
+            exit 1
+          fi
+      - name: start the API as the demo does, and seed it
+        id: api
+        env:
+          APP_ENV: demo
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/workforce_planning_management_demo
+          WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: '0'
+        run: |
+          podman run -d --name wpm-api --network host -e APP_ENV -e DATABASE_URL -e WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH localhost/wpm-api:ci
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 2 http://localhost:1241/_health/ready
+          podman exec -e APP_ENV=development wpm-api /app/workforce-planning-management task seed
+      - name: start the interface as the demo does
+        id: ui
+        env:
+          APP_ENV: demo
+          PORT: '3000'
+          ORIGIN: http://localhost:3000
+          WORKFORCE_PLANNING_MANAGEMENT_API_URL: http://localhost:1241
+          AUTH_API_URL: http://localhost:1241
+          WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: http://localhost:1241
+        run: |
+          podman run -d --name wpm-ui --network host --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
+            -e APP_ENV -e PORT -e ORIGIN -e WORKFORCE_PLANNING_MANAGEMENT_API_URL -e AUTH_API_URL \
+            -e WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL localhost/wpm-ui:ci
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 2 -o /dev/null http://localhost:3000/robots.txt
+      - name: sign in, read and save through the interface
+        run: python3 scripts/demo-smoke.py http://localhost:3000
+      # WPM-T580: both images, scanned for known vulnerabilities with Trivy (a container pinned by digest in the script). It lists
+      # and counts every HIGH and CRITICAL finding, and fails on a CRITICAL one that has a fix available. It runs here because
+      # this job has already built both images, and it runs even when a step above failed, so a red demo does not hide it.
+      # The vulnerability database is downloaded when this runs and is not pinned: this step can turn red on a commit that
+      # changed nothing, on the day a fix for a critical finding is published. The fix is then a newer base image digest
+      # in the Containerfile, or a newer package. Added 2026-12-11 and not yet run in CI: the script ran on a developer
+      # machine (Podman on macOS, arm64 images), not on a runner.
+      - name: scan both images for known vulnerabilities (Trivy)
+        if: ${{ !cancelled() && steps.build-api.outcome == 'success' && steps.build-ui.outcome == 'success' }}
+        run: scripts/scan-image.sh localhost/wpm-api:ci localhost/wpm-ui:ci
+      - name: show the logs if a step failed
+        if: failure()
+        run: |
+          podman logs wpm-api || true
+          podman logs wpm-ui || true
+
   zap:
     name: api · OWASP ZAP baseline on the defaults
     runs-on: ubuntu-latest

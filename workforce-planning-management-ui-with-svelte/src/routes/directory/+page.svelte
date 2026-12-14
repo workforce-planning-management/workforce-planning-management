@@ -5,11 +5,12 @@
   no pay, dates or person reference ever reach this page.
 -->
 <script lang="ts">
-  import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { createPagedLoader } from "#lib/paged.svelte.js";
+  import LoadMore from "#lib/components/LoadMore.svelte";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
-  import { employeeDirectory } from "#lib/api/wpm.js";
+  import { untrack } from "svelte";
+  import { employeeDirectoryPage } from "#lib/api/wpm.js";
   import { t, l, tf } from "#lib/i18n.svelte.js";
   import { compareText } from "#lib/locale-format.js";
   import type { DirectoryEntry } from "#lib/api/types.js";
@@ -19,8 +20,6 @@
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
 
-  /** Most rows asked for at once; the search narrows beyond that. */
-  const LIMIT = 100;
 
   // The header's search picker sends people here with `?q=`; typing in the box below takes over.
   let query = $state(page.url.searchParams.get("q") ?? "");
@@ -29,26 +28,24 @@
     if (asked !== null) query = asked;
   });
   let department = $state("");
-  let entries = $state<DirectoryEntry[] | null>(null);
   // Departments seen so far, so choosing one doesn't empty the picker.
   let departments = $state<string[]>([]);
-  let error = $state<string | null>(null);
 
-  // What the next read asks for; the read starts after a pause in typing, and the latest one wins.
+  // What the next read asks for; the read starts after a pause in typing, and the latest one wins. The directory comes
+  // a page at a time: when the service says more people follow, the page offers them, so the list never stops without
+  // saying so (WPM-T721). The search narrows it as before.
   let asked = { q: "", dept: "" };
-  const search = guardedLoad(
-    () => employeeDirectory({ q: asked.q, department: asked.dept, limit: LIMIT }),
-    (found) => {
-      entries = found;
-      error = null;
-      departments = [...new Set([...departments, ...found.map((e) => e.department)])].sort((a, b) =>
-        compareText(a, b),
-      );
-    },
-    (cause) => {
-      error = errorText(cause);
-    },
-  );
+  const list = createPagedLoader<DirectoryEntry>(() => {
+    const { q, dept } = asked;
+    return (limit, cursor) => employeeDirectoryPage({ q, department: dept, limit, cursor });
+  });
+  const entries = $derived(list.items);
+  const error = $derived(list.error);
+  $effect(() => {
+    const seen = (list.items ?? []).map((e) => e.department);
+    if (seen.some((name) => !untrack(() => departments).includes(name)))
+      departments = [...new Set([...untrack(() => departments), ...seen])].sort((a, b) => compareText(a, b));
+  });
 
   $effect(() => {
     const q = query.trim();
@@ -56,7 +53,9 @@
     // Debounce typing: one request per pause.
     const timer = setTimeout(() => {
       asked = { q, dept };
-      void search();
+      // A different search is a different list: it starts again from its first page.
+      list.reset();
+      void list.load();
     }, 200);
     return () => clearTimeout(timer);
   });
@@ -127,4 +126,6 @@
     rows={entries as unknown as DataGridRow[]}
     rowId={(row) => String(row.pid)}
   />
+  <LoadMore more={list.more} loading={list.loadingMore} onmore={() => list.showMore()} />
+  {#if list.moreError}<ErrorNote testid="more-error" message={list.moreError} />{/if}
 {/if}

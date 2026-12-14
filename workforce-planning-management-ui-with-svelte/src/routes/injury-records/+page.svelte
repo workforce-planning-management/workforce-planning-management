@@ -4,6 +4,8 @@
   the page has no description box, and a reference takes no spaces. It decides no duty and files nothing. The service decides who may.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { page } from "$app/state";
   import { attempt, errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -15,7 +17,6 @@
     addInjuryRecord,
     addInjuryReport,
     listInjuryRecords,
-    listWorkers,
     markInjuryReportSent,
   } from "#lib/api/wpm.js";
   import type { InjuryRecord, InjuryReport, Worker } from "#lib/api/types.js";
@@ -55,6 +56,8 @@
   let method = $state<Record<string, string>>({});
   let reference = $state<Record<string, string>>({});
 
+  const roster = createPeople();
+
   $effect(() => {
     const chosen = organization;
     void reads;
@@ -66,7 +69,7 @@
     let stale = false;
     void (async () => {
       try {
-        const [found, staff] = await Promise.all([listInjuryRecords(chosen), listWorkers()]);
+        const [found, staff] = await Promise.all([listInjuryRecords(chosen), roster.load()]);
         if (stale) return;
         records = found;
         people = staff.filter((w) => w.organization_ref === chosen);
@@ -259,6 +262,7 @@
           {#each people as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
         </select>
       </label>
+      <MorePeople people={roster} onadded={(all) => (people = all.filter((w) => w.organization_ref === organization))} />
       {#key incidentDraft}
         <InjuryTimeInput label={t("injuryRecords.occurredAt")} name="occurred_at" testid="inj-occurred" {zoneList} {initialZone} required />
         <InjuryTimeInput label={t("injuryRecords.learnedAt")} name="learned_at" testid="inj-learned" {zoneList} {initialZone} />

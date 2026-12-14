@@ -4012,6 +4012,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cutovers/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every cutover of an organization (?organization=) with its readiness, a page at a time (default 50; limit, cursor, Link rel=next) in the order of the cutover list: basis once, and items each as the single readiness read gives it. One call for a screen that shows them all */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The readiness of each cutover */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cutovers/{pid}": {
         parameters: {
             query?: never;
@@ -12242,7 +12277,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Open a draft run (organization URN + period) */
+        /** Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422 */
         post: {
             parameters: {
                 query?: never;
@@ -12371,7 +12406,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced) */
+        /** Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). 422 for a stored run whose period is not one complete calendar month */
         post: {
             parameters: {
                 query?: never;
@@ -12533,7 +12568,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The run's payslips (audited; mask honoured) */
+        /** The run's payslips (audited). Each says whether it is withheld; under the mask obligation the amounts and lines are null, never 0 */
         get: {
             parameters: {
                 query?: never;
@@ -13597,6 +13632,41 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pulse-surveys/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The k-floored results of every survey in one answer, each as the single results read gives it and floored survey by survey; a survey with no response is present and suppressed */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The results of each survey */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15975,7 +16045,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The rota (?department=&date=; assignments attached) */
+        /** The rota, a page at a time (default 500; Link rel=next while more follow), assignments attached. ?department=; ?date= is the shifts that start that day; ?from=&to= is every shift any part of which falls in those days, one already under way included (UTC dates). Each assignment says whether its person is available (false when they have approved leave on a day the shift touches; never the kind of leave), and each shift carries cover: assigned, available and gap (seats needed that no available person holds) */
         get: {
             parameters: {
                 query?: never;
@@ -20734,7 +20804,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One worker's payslips (self-service; audited; mask honoured) */
+        /** One worker's payslips (self-service; audited). Each says whether it is withheld; under the mask obligation the amounts and lines are null, never 0 */
         get: {
             parameters: {
                 query?: never;
@@ -20899,7 +20969,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Professional registrations with expiry status */
+        /** Professional registrations with an expiry status from the recorded dates (not_started, no_expiry, valid, expiring, expired); not a verification against the regulator's register */
         get: {
             parameters: {
                 query?: never;
@@ -21636,7 +21706,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Entries + derived per-day contractual overtime (minutes beyond the contracted day; not a statutory premium) (?from=&to=) */
+        /** Entries, a page at a time (?from=&to=&limit=, default and most 500; Link rel=next while more follow), + derived per-day contractual overtime for the dates on the page (minutes beyond the contracted day; not a statutory premium). Each date's overtime is from all of that date's entries, so a date the page boundary splits shows the same figure on both pages */
         get: {
             parameters: {
                 query?: never;
@@ -22457,7 +22527,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Workforce plans (scenarios) in the caller's organizations (?organization=) */
+        /** Workforce plans (scenarios) in the caller's organizations (?organization=), each with its count of demand lines and target_headcount_total (null for a plan with no line, never 0). ?include=demand_lines adds each plan's lines as demand_line_items, so a screen showing every plan asks once */
         get: {
             parameters: {
                 query?: never;

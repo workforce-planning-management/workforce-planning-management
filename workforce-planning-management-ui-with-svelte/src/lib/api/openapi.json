@@ -4621,6 +4621,22 @@
         ]
       }
     },
+    "/api/cutovers/readiness": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The readiness of each cutover"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Every cutover of an organization (?organization=) with its readiness, a page at a time (default 50; limit, cursor, Link rel=next) in the order of the cutover list: basis once, and items each as the single readiness read gives it. One call for a screen that shows them all",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/cutovers/{pid}": {
       "delete": {
         "parameters": [
@@ -10377,7 +10393,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Open a draft run (organization URN + period)",
+        "summary": "Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422",
         "tags": [
           "payroll"
         ]
@@ -10457,7 +10473,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced)",
+        "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). 422 for a stored run whose period is not one complete calendar month",
         "tags": [
           "payroll"
         ]
@@ -10537,7 +10553,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The run's payslips (audited; mask honoured)",
+        "summary": "The run's payslips (audited). Each says whether it is withheld; under the mask obligation the amounts and lines are null, never 0",
         "tags": [
           "payroll"
         ]
@@ -11260,6 +11276,22 @@
           }
         },
         "summary": "Open an anonymous pulse survey (name, question, window)",
+        "tags": [
+          "wellbeing"
+        ]
+      }
+    },
+    "/api/pulse-surveys/results": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The results of each survey"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The k-floored results of every survey in one answer, each as the single results read gives it and floored survey by survey; a survey with no response is present and suppressed",
         "tags": [
           "wellbeing"
         ]
@@ -12905,7 +12937,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The rota (?department=&date=; assignments attached)",
+        "summary": "The rota, a page at a time (default 500; Link rel=next while more follow), assignments attached. ?department=; ?date= is the shifts that start that day; ?from=&to= is every shift any part of which falls in those days, one already under way included (UTC dates). Each assignment says whether its person is available (false when they have approved leave on a day the shift touches; never the kind of leave), and each shift carries cover: assigned, available and gap (seats needed that no available person holds)",
         "tags": [
           "workforce"
         ]
@@ -16381,7 +16413,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "One worker's payslips (self-service; audited; mask honoured)",
+        "summary": "One worker's payslips (self-service; audited). Each says whether it is withheld; under the mask obligation the amounts and lines are null, never 0",
         "tags": [
           "payroll"
         ]
@@ -16475,7 +16507,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Professional registrations with expiry status",
+        "summary": "Professional registrations with an expiry status from the recorded dates (not_started, no_expiry, valid, expiring, expired); not a verification against the regulator's register",
         "tags": [
           "cpd"
         ]
@@ -16885,7 +16917,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Entries + derived per-day contractual overtime (minutes beyond the contracted day; not a statutory premium) (?from=&to=)",
+        "summary": "Entries, a page at a time (?from=&to=&limit=, default and most 500; Link rel=next while more follow), + derived per-day contractual overtime for the dates on the page (minutes beyond the contracted day; not a statutory premium). Each date's overtime is from all of that date's entries, so a date the page boundary splits shows the same figure on both pages",
         "tags": [
           "workforce"
         ]
@@ -17334,7 +17366,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Workforce plans (scenarios) in the caller's organizations (?organization=)",
+        "summary": "Workforce plans (scenarios) in the caller's organizations (?organization=), each with its count of demand lines and target_headcount_total (null for a plan with no line, never 0). ?include=demand_lines adds each plan's lines as demand_line_items, so a screen showing every plan asks once",
         "tags": [
           "planning"
         ]

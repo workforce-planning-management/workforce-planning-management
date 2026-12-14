@@ -2,7 +2,9 @@
 // stubbed per test; an unstubbed /api/proxy call 404s loudly. Screenshots go to test-results/ (light and
 // dark, desktop and phone) and should be looked at.
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { settled, useTheme } from "./support";
 
 const ORG = "organization:33333333-3333-4333-8333-333333333333";
 const POOL = "77777777-7777-4777-8777-777777777777";
@@ -1018,3 +1020,308 @@ for (const [scheme, size, label] of [
     }
   });
 }
+
+const axeOf = async (page: Page) =>
+  (
+    await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()
+  ).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`);
+
+test.describe("cutovers, a page at a time and a few reads at once (WPM-T721, WPM-T722)", () => {
+  const cutover = (n: number) => ({
+    ...READINESS("ready", "ready", "ready", "ready").cutover,
+    pid: `dddddddd-dddd-4ddd-8ddd-ddddddddddd${n}`,
+    name: `Go-live ${n}`,
+  });
+  const ready = (n: number) => ({
+    ...READINESS("ready", "ready", "ready", "ready"),
+    cutover: cutover(n),
+  });
+
+  test("a cutover whose readiness could not be read says so, and the others still show", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route("**/api/proxy/cutovers?**", (route) =>
+      route.fulfill({ json: [cutover(1), cutover(2), cutover(3)] }),
+    );
+    await page.route("**/api/proxy/cutovers/*/readiness", (route) => {
+      const n = Number(
+        route
+          .request()
+          .url()
+          .match(/(\d)\/readiness$/)?.[1],
+      );
+      return n === 2
+        ? route.fulfill({ status: 500, json: { description: "boom" } })
+        : route.fulfill({ json: ready(n) });
+    });
+    await page.goto("/en-001/cutover");
+    const panels = page.getByTestId("cutover");
+    await expect(panels).toHaveCount(3);
+    await expect(panels.nth(0).getByTestId("overall")).toContainText(
+      "Overall: ready",
+    );
+    await expect(panels.nth(2).getByTestId("overall")).toContainText(
+      "Overall: ready",
+    );
+    const failed = panels.nth(1);
+    await expect(failed).toContainText("Go-live 2");
+    await expect(failed.getByTestId("overall")).toHaveCount(0);
+    await expect(failed.getByTestId("overall-not-read")).toContainText(
+      "Overall: could not be read",
+    );
+    await expect(failed.getByTestId("readiness-not-read")).toHaveText(
+      "The checks for this cutover could not be read, so its readiness is not known. Not known is not ready.",
+    );
+    // No check is drawn for it, ready or otherwise, and the page as a whole is not an error.
+    await expect(failed.locator("[data-testid^='check-']")).toHaveCount(0);
+    await expect(page.getByTestId("error")).toHaveCount(0);
+
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await expect(page.getByTestId("readiness-not-read")).toBeVisible();
+      await settled(page);
+      expect(await axeOf(page), `axe (${theme})`).toEqual([]);
+      await page.getByTestId("overall-not-read").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: `test-results/cutover-not-read-${theme}.png`,
+      });
+    }
+
+    await page.goto("/cy-001/cutover");
+    await expect(page.getByTestId("readiness-not-read")).toContainText(
+      "Nid yw anhysbys yn golygu parod.",
+    );
+  });
+
+  test("a list longer than a page offers the rest, and reads readiness only for what it adds", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const asked: URL[] = [];
+    await page.route("**/api/proxy/cutovers?**", (route) => {
+      const url = new URL(route.request().url());
+      asked.push(url);
+      if (url.searchParams.get("cursor") === "C2")
+        return route.fulfill({ json: [cutover(3)] });
+      return route.fulfill({
+        json: [cutover(1), cutover(2)],
+        headers: {
+          link: '</api/cutovers?organization=x&limit=50&cursor=C2>; rel="next"',
+        },
+      });
+    });
+    const read: number[] = [];
+    await page.route("**/api/proxy/cutovers/*/readiness", (route) => {
+      const n = Number(
+        route
+          .request()
+          .url()
+          .match(/(\d)\/readiness$/)?.[1],
+      );
+      read.push(n);
+      return route.fulfill({ json: ready(n) });
+    });
+    await page.goto("/en-001/cutover");
+    const panels = page.getByTestId("cutover");
+    await expect(panels).toHaveCount(2);
+    expect(asked[0]?.searchParams.get("limit")).toBe("50");
+    expect(asked[0]?.searchParams.has("cursor")).toBe(false);
+    const more = page.getByTestId("load-more-button");
+    await expect(more).toBeVisible();
+    expect(await axeOf(page), "axe").toEqual([]);
+
+    await more.click();
+    await expect(panels).toHaveCount(3);
+    await expect(panels.nth(2)).toContainText("Go-live 3");
+    await expect(panels.nth(2).getByTestId("overall")).toContainText(
+      "Overall: ready",
+    );
+    await expect(page.getByTestId("load-more")).toHaveCount(0);
+    expect(asked.at(-1)?.searchParams.get("cursor")).toBe("C2");
+    // The two already shown were not read again for the third.
+    expect([...read].sort()).toEqual([1, 2, 3]);
+  });
+
+  test("no more than four readiness reads are in flight at once", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route("**/api/proxy/cutovers?**", (route) =>
+      route.fulfill({
+        json: Array.from({ length: 9 }, (_, i) => cutover(i + 1)),
+      }),
+    );
+    // Each read is held until the test lets it go, so what is in flight is counted, not timed.
+    let started = 0;
+    let running = 0;
+    let most = 0;
+    const held: Array<() => void> = [];
+    await page.route("**/api/proxy/cutovers/*/readiness", async (route) => {
+      const n = Number(
+        route
+          .request()
+          .url()
+          .match(/(\d)\/readiness$/)?.[1],
+      );
+      started += 1;
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise<void>((release) => held.push(release));
+      running -= 1;
+      await route.fulfill({ json: ready(n) });
+    });
+    await page.goto("/en-001/cutover");
+    // Four start, and the fifth waits for one of them to end.
+    await expect.poll(() => started).toBe(4);
+    for (let released = 1; released <= 9; released++) {
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      held.shift()?.();
+      await expect.poll(() => started).toBe(Math.min(9, 4 + released));
+    }
+    await expect(page.getByTestId("cutover")).toHaveCount(9);
+    await expect(page.getByTestId("overall")).toHaveCount(9);
+    expect(most).toBe(4);
+  });
+});
+
+test.describe("one read for a page of cutovers (WPM-T722)", () => {
+  const cutover = (n: number) => ({
+    ...READINESS("ready", "ready", "ready", "ready").cutover,
+    pid: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeee${String(n).padStart(2, "0")}`,
+    name: `Go-live ${n}`,
+  });
+  /** An item of the batch answer: the single read's body without `basis`, which the answer says once. */
+  const item = (n: number, readiness = "ready") => {
+    const { basis: _basis, ...rest } = READINESS(
+      readiness,
+      "ready",
+      "ready",
+      "ready",
+    );
+    return { ...rest, cutover: cutover(n) };
+  };
+  const BASIS = "The people side only.";
+
+  /** Count every cutover read the page makes, by kind. */
+  function counted(page: Page) {
+    const calls = { batch: [] as URL[], list: 0, single: 0 };
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (request.method() !== "GET") return;
+      if (url.pathname.endsWith("/api/proxy/cutovers/readiness"))
+        calls.batch.push(url);
+      else if (url.pathname.endsWith("/api/proxy/cutovers")) calls.list += 1;
+      else if (/\/cutovers\/[^/]+\/readiness$/.test(url.pathname))
+        calls.single += 1;
+    });
+    return calls;
+  }
+
+  for (const many of [3, 12])
+    test(`${many} cutovers on a page are one read, and the next page one more`, async ({
+      page,
+    }) => {
+      await signIn(page);
+      const calls = counted(page);
+      await page.route("**/api/proxy/cutovers/readiness?**", (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("cursor") === "C2")
+          return route.fulfill({
+            json: { basis: BASIS, items: [item(many + 1, "at_risk")] },
+          });
+        return route.fulfill({
+          json: {
+            basis: BASIS,
+            items: Array.from({ length: many }, (_, i) => item(i + 1)),
+          },
+          headers: {
+            link: '</api/cutovers/readiness?organization=x&limit=50&cursor=C2>; rel="next"',
+          },
+        });
+      });
+      await page.goto("/en-001/cutover");
+      const panels = page.getByTestId("cutover");
+      await expect(panels).toHaveCount(many);
+      await expect(page.getByTestId("overall")).toHaveCount(many);
+      await expect(panels.nth(0).getByTestId("overall")).toContainText(
+        "Overall: ready",
+      );
+      // One read for the page, however many cutovers are on it: no list read and none per cutover.
+      expect(calls.batch).toHaveLength(1);
+      expect(calls.batch[0]?.searchParams.get("limit")).toBe("50");
+      expect(calls.batch[0]?.searchParams.has("cursor")).toBe(false);
+      expect(calls.list).toBe(0);
+      expect(calls.single).toBe(0);
+      // The basis the answer says once is under each cutover.
+      await panels.nth(0).locator("details").first().locator("summary").click();
+      await expect(panels.nth(0)).toContainText(BASIS);
+
+      await page.getByTestId("load-more-button").click();
+      await expect(panels).toHaveCount(many + 1);
+      await expect(panels.nth(many).getByTestId("overall")).toContainText(
+        "Overall: at risk",
+      );
+      await expect(page.getByTestId("load-more")).toHaveCount(0);
+      expect(calls.batch).toHaveLength(2);
+      expect(calls.batch[1]?.searchParams.get("cursor")).toBe("C2");
+      expect(calls.list).toBe(0);
+      expect(calls.single).toBe(0);
+    });
+
+  test("a failed read is the page's error: no cutover, no figure and no 'none planned'", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const calls = counted(page);
+    await page.route("**/api/proxy/cutovers/readiness?**", (route) =>
+      route.fulfill({ status: 500, json: { description: "boom" } }),
+    );
+    await page.goto("/en-001/cutover");
+    await expect(page.getByTestId("error")).toBeVisible();
+    await expect(page.getByTestId("cutover")).toHaveCount(0);
+    await expect(page.getByTestId("no-cutovers")).toHaveCount(0);
+    await expect(page.getByTestId("overall")).toHaveCount(0);
+    // A failure is not a missing route: the page does not go on to read cutover by cutover.
+    expect(calls.list).toBe(0);
+    expect(calls.single).toBe(0);
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await expect(page.getByTestId("error")).toBeVisible();
+      await settled(page);
+      expect(await axeOf(page), `axe (${theme})`).toEqual([]);
+    }
+  });
+
+  for (const status of [404, 405])
+    test(`a service without the read (${status}) is read cutover by cutover instead`, async ({
+      page,
+    }) => {
+      await signIn(page);
+      const calls = counted(page);
+      await page.route("**/api/proxy/cutovers/readiness?**", (route) =>
+        route.fulfill({ status, json: { description: "no such route" } }),
+      );
+      await page.route("**/api/proxy/cutovers?**", (route) =>
+        route.fulfill({ json: [cutover(1), cutover(2)] }),
+      );
+      await page.route("**/api/proxy/cutovers/*/readiness", (route) => {
+        const n = Number(
+          route
+            .request()
+            .url()
+            .match(/(\d\d)\/readiness$/)?.[1],
+        );
+        return route.fulfill({
+          json: { ...item(n), basis: BASIS },
+        });
+      });
+      await page.goto("/en-001/cutover");
+      await expect(page.getByTestId("cutover")).toHaveCount(2);
+      await expect(page.getByTestId("overall")).toHaveCount(2);
+      await expect(page.getByTestId("error")).toHaveCount(0);
+      expect(calls.batch).toHaveLength(1);
+      expect(calls.list).toBe(1);
+      expect(calls.single).toBe(2);
+    });
+});

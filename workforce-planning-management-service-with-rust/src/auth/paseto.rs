@@ -58,6 +58,29 @@ pub fn verifier() -> &'static ReloadableVerifier {
     VERIFIER.get_or_init(|| ReloadableVerifier::new(build_from_env()))
 }
 
+/// The setting that says what a token must show of its sign-in (WPM-R269).
+pub const AUTH_CONTEXT_SETTING: &str = "WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT";
+
+/// This build verifies PASETO tokens from the family's authentication service, which carry no `amr` or `acr`. A
+/// requirement that cannot be checked must not be ignored, so a service set to require one does not start (WPM-R269).
+///
+/// # Errors
+///
+/// The setting is set to anything but blank.
+pub fn check_auth_context() -> Result<(), String> {
+    check_auth_context_setting(crate::compat::env_var(AUTH_CONTEXT_SETTING).as_deref())
+}
+
+fn check_auth_context_setting(setting: Option<&str>) -> Result<(), String> {
+    match setting.map(str::trim) {
+        None | Some("") => Ok(()),
+        Some(_) => Err(format!(
+            "{AUTH_CONTEXT_SETTING} is set, but this build verifies PASETO tokens, which carry no amr or acr to check. \
+             Use the OIDC build (the keycloak feature), or unset it and enforce multi-factor sign-in at the authentication service"
+        )),
+    }
+}
+
 /// Seed the process-wide [`verifier`] before the app serves traffic
 /// (called from `App::after_routes`). When `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_URL` is set
 /// (non-blank) the published key set is fetched over HTTP **once at boot**
@@ -343,6 +366,22 @@ pub fn enforce(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// WPM-R269: this build cannot check an authentication context, so it does not start when one is required.
+    #[test]
+    fn a_required_authentication_context_stops_the_paseto_build() {
+        assert!(check_auth_context_setting(None).is_ok());
+        assert!(check_auth_context_setting(Some("")).is_ok());
+        assert!(check_auth_context_setting(Some("  ")).is_ok());
+        for set in ["amr:mfa", "acr:2", "anything"] {
+            let refused = check_auth_context_setting(Some(set)).unwrap_err();
+            assert!(
+                refused.contains("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT"),
+                "{refused}"
+            );
+        }
+    }
+
     use base64::Engine;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use ed25519_dalek::SigningKey;

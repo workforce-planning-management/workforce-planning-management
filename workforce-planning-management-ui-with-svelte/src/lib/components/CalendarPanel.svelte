@@ -57,6 +57,9 @@
     new Intl.DateTimeFormat(i18n.locale, { weekday: style, timeZone: "UTC" }).format(
       new Date(Date.UTC(2023, 0, 1 + weekday)),
     );
+  /** Between an event's title and each of its values in the agenda. */
+  const BETWEEN = " · ";
+
   const fullDate = (iso: string) =>
     new Intl.DateTimeFormat(i18n.locale, { dateStyle: "full", timeZone: "UTC" }).format(
       new Date(`${iso}T00:00:00Z`),
@@ -104,7 +107,7 @@
     maxEvents={3}
     {labels}
   >
-    {#snippet day({ date, visibleEvents, hiddenCount, ranges: dayRanges })}
+    {#snippet day({ date, visibleEvents, hiddenCount, ranges: dayRanges, fieldText })}
       {#if view !== "agenda"}<span class="cx-calendar-date">{formatInteger(Number(date.slice(8)))}</span>{/if}
       {#each dayRanges as range (range.label ?? range.kind)}
         {#if range.label}
@@ -112,7 +115,10 @@
         {/if}
       {/each}
       {#each visibleEvents as event (event.id)}
-        <span class="cx-calendar-event">{event.title}</span>
+        <!-- The agenda has room for an event's typed values (a shift's cover, say); the grids keep to the title. -->
+        <span class="cx-calendar-event"
+          >{event.title}{#if view === "agenda"}{#each fields ?? [] as field (field.id)}{@const text = fieldText(event, field.id)}{#if text}{BETWEEN}{text}{/if}{/each}{/if}</span
+        >
       {/each}
       {#if hiddenCount > 0}
         <span class="cx-calendar-more">{tf("calendar.more", { count: hiddenCount })}</span>
@@ -155,8 +161,13 @@
     padding: 0.2rem 0.3rem;
     font-size: 0.8rem;
   }
+  /* A day outside the month is quieter, in the theme's muted reading colour: it used to be faded with opacity, which
+     took its date under WCAG's 4.5:1 in light and dark (WPM-T724). */
   .cx-calendar :global(td[data-outside-period]) {
-    opacity: 0.55;
+    color: var(--muted);
+  }
+  .cx-calendar :global(td[data-outside-period] .cx-calendar-date) {
+    font-weight: 400;
   }
   .cx-calendar :global(td[data-weekend]) {
     background: var(--panel);

@@ -192,9 +192,12 @@ async fn list_time_entries(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
     Query(params): Query<TimeListParams>,
+    page: Page,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    let window = super::resolve(&page, TIME_LIST_DEFAULT_LIMIT)?;
+    let (limit, offset) = window.bounds();
     let rows = sqlx::query_as!(
         time_entries::Model,
         r#"SELECT created_at, updated_at, id, pid, worker_pid, worked_on, minutes,
@@ -203,34 +206,62 @@ async fn list_time_entries(
             WHERE worker_pid = $1 AND deleted_at IS NULL AND ($2::date IS NULL OR worked_on >= $2)
               AND ($3::date IS NULL OR worked_on <= $3)
             ORDER BY worked_on, id
-            LIMIT 1000"#,
+            LIMIT $4 OFFSET $5"#,
         worker.pid,
         params.from.map(SqlDate),
         params.to.map(SqlDate),
+        limit,
+        offset,
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    // Per-day overtime derivation over the returned window, against the deployment's day (WPM-T383).
+    let (rows, more) = window.split(rows);
+    // Per-day overtime against the deployment's day (WPM-T383), for the dates on this page. Each date's minutes are
+    // totalled by the database over every live entry of that date, not over the rows this page kept, so a date the page
+    // boundary splits shows the same figure on both pages as when it is asked for alone (WPM-T709).
     let full_day = super::payroll::contracted_day().map_err(|message| Error::string(&message))?;
-    let mut days: std::collections::BTreeMap<Date, (i32, i32)> = std::collections::BTreeMap::new();
-    for entry in &rows {
-        let slot = days.entry(entry.worked_on.get()).or_default();
-        if entry.kind == "overtime" {
-            slot.1 = plus_minutes(slot.1, entry.minutes)?;
-        } else {
-            slot.0 = plus_minutes(slot.0, entry.minutes)?;
+    let mut overtime: Vec<serde_json::Value> = Vec::new();
+    if let (Some(first), Some(last)) = (rows.first(), rows.last()) {
+        let days = sqlx::query!(
+            r#"SELECT worked_on,
+                      COALESCE(SUM(minutes) FILTER (WHERE kind <> 'overtime'), 0) AS "regular!",
+                      COALESCE(SUM(minutes) FILTER (WHERE kind = 'overtime'), 0) AS "explicit!"
+                 FROM time_entries
+                WHERE worker_pid = $1 AND deleted_at IS NULL AND worked_on BETWEEN $2 AND $3
+                GROUP BY worked_on
+                ORDER BY worked_on"#,
+            worker.pid,
+            first.worked_on,
+            last.worked_on,
+        )
+        .fetch_all(db::pool(&ctx))
+        .await?;
+        for day in days {
+            overtime.push(serde_json::json!({
+                "worked_on": day.worked_on,
+                "overtime_minutes": workforce::overtime_minutes(
+                    day_minutes(day.regular)?,
+                    day_minutes(day.explicit)?,
+                    worker.fte_percent,
+                    full_day,
+                ),
+            }));
         }
     }
-    let overtime: Vec<serde_json::Value> = days
-        .iter()
-        .map(|(day, (regular, explicit))| {
-            serde_json::json!({
-                "worked_on": day,
-                "overtime_minutes": workforce::overtime_minutes(*regular, *explicit, worker.fte_percent, full_day),
-            })
-        })
-        .collect();
-    format::json(serde_json::json!({ "entries": rows, "overtime": overtime }))
+    Ok(super::with_next(
+        format::json(serde_json::json!({ "entries": rows, "overtime": overtime }))?,
+        &window,
+        more,
+    ))
+}
+
+/// Time entries per page, by default: the most one request reads ([`super::MAX_LIMIT`]).
+const TIME_LIST_DEFAULT_LIMIT: u64 = super::MAX_LIMIT;
+
+/// One day's total of recorded minutes as the rule takes it. A total that does not fit is refused, never capped.
+fn day_minutes(total: i64) -> Result<i32> {
+    i32::try_from(total)
+        .map_err(|_| unprocessable("the minutes recorded for one day exceed the supported range"))
 }
 
 /// `POST /api/time-entries/{pid}/approve` — manager approval; only
@@ -378,6 +409,7 @@ async fn lock_leave_balance(tx: &mut sqlx::PgConnection, worker_pid: Uuid) -> Re
 #[debug_handler]
 async fn list_entitlements(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
@@ -390,7 +422,33 @@ async fn list_entitlements(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    audit_leave_read(&ctx, &caller, &worker, "balances", rows.len()).await?;
     format::json(rows)
+}
+
+/// Another person's leave was read: who read whose, which view and how many rows, never the kind or the dates. Leave
+/// is a high-tier record (it says who is on sickness or parental leave), so the trail can answer "who learned this"
+/// (`spec/auth.md`). A person reading their own leave writes nothing, and nor does an empty answer.
+async fn audit_leave_read(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &crate::models::_entities::workers::Model,
+    view: &str,
+    count: usize,
+) -> Result<()> {
+    if count == 0 || !crate::auth::acting_for_other(caller, &worker.person_ref) {
+        return Ok(());
+    }
+    db::audit(
+        &mut *db::pool(ctx).acquire().await?,
+        "worker",
+        worker.pid,
+        "leave_read",
+        caller.actor(),
+        Some(serde_json::json!({ "view": view, "count": count })),
+    )
+    .await?;
+    Ok(())
 }
 
 /// `POST /api/workers/{pid}/leave-requests` — request leave. The
@@ -501,6 +559,7 @@ async fn balance_check(
 #[debug_handler]
 async fn list_leave_requests(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
@@ -514,6 +573,7 @@ async fn list_leave_requests(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    audit_leave_read(&ctx, &caller, &worker, "requests", rows.len()).await?;
     format::json(rows)
 }
 
@@ -585,6 +645,18 @@ async fn list_pending_leave(
     .fetch_all(db::pool(&ctx))
     .await?;
     let (rows, more) = window.split(rows);
+    // The approver's list names many people, so the entry names none: who read it, which status and how many.
+    if crate::auth::require_auth() && !rows.is_empty() {
+        db::audit(
+            &mut *db::pool(&ctx).acquire().await?,
+            "leave_request",
+            Uuid::new_v4(),
+            "leave_list_read",
+            caller.actor(),
+            Some(serde_json::json!({ "status": status, "count": rows.len() })),
+        )
+        .await?;
+    }
     Ok(super::with_next(
         axum::Json(rows).into_response(),
         &window,
@@ -823,21 +895,38 @@ async fn create_shift(
     })
 }
 
-/// `GET /api/shifts?department=&date=` — the day rota (WPM-R6).
+/// `GET /api/shifts?department=&date=&from=&to=` — the rota (WPM-R6), a page at a time (WPM-T710).
+///
+/// `date` is the shifts that start on that day. `from` and `to` are a window of days: every shift any part of which
+/// falls in it, so a shift that began before `from` and is still under way is there. All three are UTC dates, until a
+/// duty site has a time zone (WPM-T712).
 #[derive(Debug, Deserialize)]
 struct RotaParams {
     #[serde(default)]
     department: Option<String>,
     #[serde(default)]
     date: Option<Date>,
+    #[serde(default)]
+    from: Option<Date>,
+    #[serde(default)]
+    to: Option<Date>,
 }
 
 #[debug_handler]
 async fn list_shifts(
     State(ctx): State<AppContext>,
     Query(params): Query<RotaParams>,
+    page: Page,
 ) -> Result<Response> {
-    // Filter by date inside PostgreSQL before LIMIT so older shifts never hide the requested day.
+    if let (Some(from), Some(to)) = (params.from, params.to)
+        && to < from
+    {
+        return Err(unprocessable("to must not be before from"));
+    }
+    let window = super::window(&page)?;
+    let (limit, offset) = window.bounds();
+    // Every filter is in the statement, before the page is cut, so earlier shifts never hide the days asked for; the
+    // order ends in the row's id, so two shifts that start together keep their places from page to page.
     let rows: Vec<shifts::Model> = sqlx::query_as::<_, shifts::Model>(
         "SELECT created_at, updated_at, id, pid, department,
                 starts_at, ends_at, required_headcount, deleted_at
@@ -845,13 +934,20 @@ async fn list_shifts(
           WHERE deleted_at IS NULL
             AND ($1::text IS NULL OR department = $1)
             AND ($2::date IS NULL OR (starts_at AT TIME ZONE 'UTC')::date = $2)
+            AND ($3::date IS NULL OR ends_at > ($3::date)::timestamp AT TIME ZONE 'UTC')
+            AND ($4::date IS NULL OR starts_at < ($4::date + 1)::timestamp AT TIME ZONE 'UTC')
           ORDER BY starts_at, id
-          LIMIT 1000",
+          LIMIT $5 OFFSET $6",
     )
     .bind(&params.department)
     .bind(params.date.map(SqlDate))
+    .bind(params.from.map(SqlDate))
+    .bind(params.to.map(SqlDate))
+    .bind(limit)
+    .bind(offset)
     .fetch_all(db::pool(&ctx))
     .await?;
+    let (rows, more) = window.split(rows);
     // Attach assignments per shift, read in one statement.
     let shift_pids: Vec<Uuid> = rows.iter().map(|s| s.pid).collect();
     let mut by_shift: std::collections::HashMap<Uuid, Vec<shift_assignments::Model>> =
@@ -871,12 +967,60 @@ async fn list_shifts(
             .or_default()
             .push(assignment);
     }
+    // Approved leave of the people assigned, read once: leave approved after the assignment does not remove it, so the
+    // seat would still read as filled. Each assignment says whether its person is available, and each shift how many
+    // seats are still to fill (WPM-T711). Only "not available" is said, never the kind of leave or its dates (WPM-D29).
+    let assigned_workers: Vec<Uuid> = by_shift
+        .values()
+        .flatten()
+        .map(|assignment| assignment.worker_pid)
+        .collect();
+    let mut leave_by_worker: std::collections::HashMap<Uuid, Vec<(Date, Date)>> =
+        std::collections::HashMap::new();
+    if !assigned_workers.is_empty() {
+        for request in sqlx::query!(
+            "SELECT worker_pid, start_on, end_on FROM leave_requests
+              WHERE worker_pid = ANY($1) AND status = 'approved' AND deleted_at IS NULL",
+            &assigned_workers,
+        )
+        .fetch_all(db::pool(&ctx))
+        .await?
+        {
+            leave_by_worker
+                .entry(request.worker_pid)
+                .or_default()
+                .push((request.start_on.get(), request.end_on.get()));
+        }
+    }
     let mut out = Vec::with_capacity(rows.len());
     for shift in rows {
         let assignments = by_shift.remove(&shift.pid).or_empty();
-        out.push(serde_json::json!({ "shift": shift, "assignments": assignments }));
+        let mut available = Vec::with_capacity(assignments.len());
+        let mut seats = Vec::with_capacity(assignments.len());
+        for assignment in &assignments {
+            let on_leave = leave_by_worker
+                .get(&assignment.worker_pid)
+                .is_some_and(|ranges| {
+                    ranges.iter().any(|(start, end)| {
+                        workforce::leave_covers_shift(
+                            shift.starts_at.get(),
+                            shift.ends_at.get(),
+                            *start,
+                            *end,
+                        )
+                    })
+                });
+            available.push(!on_leave);
+            let mut seat = super::row_json(assignment)?;
+            if let Some(fields) = seat.as_object_mut() {
+                fields.insert("available".to_string(), serde_json::Value::Bool(!on_leave));
+            }
+            seats.push(seat);
+        }
+        let cover = workforce::cover(shift.required_headcount, &available);
+        out.push(serde_json::json!({ "shift": shift, "assignments": seats, "cover": cover }));
     }
-    format::json(out)
+    Ok(super::with_next(format::json(out)?, &window, more))
 }
 
 /// `POST /api/shifts/{pid}/assignments` — assign a worker. Refuses
@@ -941,12 +1085,12 @@ async fn assign_shift(
     )
     .fetch_all(&mut *tx)
     .await?;
-    let shift_start = crate::dates::date_of(shift.starts_at);
-    let shift_end = crate::dates::date_of(shift.ends_at);
     for request in &approved_leave {
-        if leave::ranges_overlap(
-            shift_start,
-            shift_end,
+        // The same rule the rota reads a covered seat by: a duty that ends at midnight and leave from the next day
+        // are back to back (WPM-T711).
+        if workforce::leave_covers_shift(
+            shift.starts_at.get(),
+            shift.ends_at.get(),
             request.start_on.get(),
             request.end_on.get(),
         ) {
@@ -1028,12 +1172,6 @@ async fn unassign_shift(
 struct WorkingTimeQuery {
     department: Option<String>,
     as_of: Option<Date>,
-}
-
-/// `a` plus `b` minutes, or an error when the sum does not fit: a total is never wrapped.
-fn plus_minutes(a: i32, b: i32) -> Result<i32> {
-    a.checked_add(b)
-        .ok_or_else(|| unprocessable("the minutes recorded for one day exceed the supported range"))
 }
 
 /// The change to a leave balance when a request moves to `to` from `was`: approving uses `days`, cancelling an approved
@@ -1362,9 +1500,10 @@ mod arithmetic_tests {
     use super::*;
 
     #[test]
-    fn minutes_add_and_refuse_overflow() {
-        assert_eq!(plus_minutes(60, 30).ok(), Some(90));
-        assert!(plus_minutes(i32::MAX, 1).is_err());
+    fn a_days_total_fits_or_is_refused() {
+        assert_eq!(day_minutes(90).ok(), Some(90));
+        assert_eq!(day_minutes(i64::from(i32::MAX)).ok(), Some(i32::MAX));
+        assert!(day_minutes(i64::from(i32::MAX) + 1).is_err());
     }
 
     #[test]

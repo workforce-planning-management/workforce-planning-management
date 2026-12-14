@@ -652,28 +652,36 @@ export interface PayrollRun {
   status: string;
 }
 
-/** One payslip (amounts zeroed when masked). */
+/**
+ * One payslip. It says whether it is `withheld` from this reader (WPM-D260); withheld, every amount and both lists of
+ * lines are `null`, never 0. Read amounts through `payslipAmount` in `#lib/withheld`, so a page never shows a
+ * withheld one as 0.00 (WPM-T723).
+ */
 export interface Payslip {
   pid: string;
   run_pid: string;
   worker_pid: string;
   currency: string;
-  gross_minor: number;
-  deductions: { label: string; amount_minor: number }[];
-  net_minor: number;
+  /** Absent from a service before 0.2.2. */
+  withheld?: boolean;
+  gross_minor: number | null;
+  deductions: { label: string; amount_minor: number }[] | null;
+  net_minor: number | null;
   /** The statutory overtime premium inside `gross_minor` (WPM-D169); 0 where none was derived. */
-  statutory_overtime_minor: number;
+  statutory_overtime_minor: number | null;
   /** The employer's stub cost lines: never deducted from net (WPM-D170). */
-  employer_cost_minor: number;
-  employer_costs: {
-    name: string;
-    class?: string;
-    rate_bp?: number;
-    base_minor?: number;
-    amount_minor?: number;
-    /** A class-keyed rate with no class set: costed at nothing and said. */
-    unresolved?: boolean;
-  }[];
+  employer_cost_minor: number | null;
+  employer_costs:
+    | {
+        name: string;
+        class?: string;
+        rate_bp?: number;
+        base_minor?: number;
+        amount_minor?: number;
+        /** A class-keyed rate with no class set: costed at nothing and said. */
+        unresolved?: boolean;
+      }[]
+    | null;
 }
 
 /** One benchmark band. */

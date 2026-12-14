@@ -52,7 +52,9 @@ test.describe("Workers and payroll", () => {
     );
     await page.goto(`/payroll/${run.pid}`);
     await expect(page.getByTestId("run-status")).toHaveText("calculated");
-    await expect(page.getByTestId("action-approve")).toBeVisible();
+    // The action names come from the catalogue, not from the service's tokens (WPM-T724).
+    await expect(page.getByTestId("action-approve")).toHaveText("Approve");
+    await expect(page.getByTestId("action-reopen")).toHaveText("Reopen");
     const payslips = page.getByTestId("payslips");
     await expect(payslips).toContainText("£3,000.00");
     await expect(payslips).toContainText("£2,609.50");
@@ -64,6 +66,132 @@ test.describe("Workers and payroll", () => {
     await expect(payslips).toContainText("pension: £90.00");
     await expect(payslips).toContainText("injury: Rate not resolved");
     await expect(page.getByTestId("employer-total")).toContainText("£120.00");
+  });
+
+  test("a withheld payslip reads Withheld, never 0.00, sorts last, and withholds the run's employer total", async ({
+    page,
+  }) => {
+    const run = {
+      pid: "66666666-6666-4666-8666-666666666667",
+      organization_ref: WORKER.organization_ref,
+      period_start: "2026-07-01",
+      period_end: "2026-07-31",
+      status: "approved",
+    };
+    const slip = (
+      n: number,
+      worker: string,
+      over: Record<string, unknown>,
+    ) => ({
+      pid: `77777777-7777-4777-8777-77777777777${n}`,
+      run_pid: run.pid,
+      worker_pid: worker,
+      currency: "GBP",
+      ...over,
+    });
+    await page.route(`**/api/proxy/payroll-runs/${run.pid}`, (route) =>
+      route.fulfill({ json: run }),
+    );
+    await page.route(`**/api/proxy/payroll-runs/${run.pid}/payslips`, (route) =>
+      route.fulfill({
+        json: [
+          slip(1, WORKER.pid, {
+            withheld: false,
+            gross_minor: 300000,
+            deductions: [{ label: "tax", amount_minor: 39050 }],
+            net_minor: 260950,
+            statutory_overtime_minor: 0,
+            employer_cost_minor: 12000,
+            employer_costs: [{ name: "pension", amount_minor: 12000 }],
+          }),
+          // The service's word on it (WPM-D260): withheld, and every amount and both lists of lines are null.
+          slip(2, "44444444-4444-4444-8444-444444444444", {
+            withheld: true,
+            gross_minor: null,
+            deductions: null,
+            net_minor: null,
+            statutory_overtime_minor: null,
+            employer_cost_minor: null,
+            employer_costs: null,
+          }),
+          // A service before the flag: a masked payslip arrives with every amount zeroed and no lines.
+          slip(3, "55555555-5555-4555-8555-555555555550", {
+            gross_minor: 0,
+            deductions: [],
+            net_minor: 0,
+            statutory_overtime_minor: 0,
+            employer_cost_minor: 0,
+            employer_costs: [],
+          }),
+          // The same zeros with the flag saying they are real: a payslip that pays nothing is 0.00, not withheld.
+          slip(4, "99999999-9999-4999-8999-999999999990", {
+            withheld: false,
+            gross_minor: 0,
+            deductions: [],
+            net_minor: 0,
+            statutory_overtime_minor: 0,
+            employer_cost_minor: 0,
+            employer_costs: [],
+          }),
+        ],
+      }),
+    );
+    await page.goto(`/payroll/${run.pid}`);
+    await expect(page.getByTestId("action-pay")).toHaveText("Mark paid");
+    const payslips = page.getByTestId("payslips");
+    await expect(payslips).toContainText("£3,000.00");
+    for (const worker of ["44444444", "55555555"]) {
+      const masked = payslips.getByRole("row").filter({ hasText: worker });
+      await expect(masked).toHaveCount(1);
+      // Gross, the overtime premium, deductions, employer cost and net: five cells say so.
+      await expect(masked.getByText("Withheld", { exact: true })).toHaveCount(
+        5,
+      );
+      await expect(masked).not.toContainText("£0.00");
+    }
+    // A real zero on a payslip that is shown stays a zero.
+    const shown = payslips.getByRole("row").filter({ hasText: "£3,000.00" });
+    await expect(shown).toContainText("£0.00");
+    await expect(shown).not.toContainText("Withheld");
+    // Flagged as not withheld, a payslip of nothing reads 0.00 in gross, the premium and net.
+    const nil = payslips.getByRole("row").filter({ hasText: "99999999" });
+    await expect(nil.getByText("£0.00", { exact: true })).toHaveCount(3);
+    await expect(nil).not.toContainText("Withheld");
+    // The total would leave the withheld payslips out, so it is withheld too.
+    await expect(page.getByTestId("employer-total")).toContainText("Withheld");
+    await expect(page.getByTestId("employer-total")).not.toContainText("£");
+
+    // A withheld amount is missing, not 0: it sorts after every amount, whichever way the column is sorted.
+    const order = async () =>
+      (await payslips.getByRole("row").allInnerTexts())
+        .map(
+          (text) => /\b(11111111|44444444|55555555|99999999)\b/.exec(text)?.[1],
+        )
+        .filter(Boolean);
+    const sortGross = payslips
+      .getByRole("columnheader", { name: /Gross/ })
+      .getByRole("button");
+    await sortGross.click();
+    await expect
+      .poll(order)
+      .toEqual(["99999999", "11111111", "44444444", "55555555"]);
+    await sortGross.click();
+    await expect
+      .poll(order)
+      .toEqual(["11111111", "99999999", "44444444", "55555555"]);
+    await page.screenshot({
+      path: "test-results/payslip-withheld.png",
+      fullPage: true,
+    });
+
+    await page.goto(`/de-001/payroll/${run.pid}`);
+    await expect(
+      page
+        .getByTestId("payslips")
+        .getByRole("row")
+        .filter({ hasText: "44444444" })
+        .getByText("Zurückgehalten", { exact: true }),
+    ).toHaveCount(5);
   });
 
   test("the minimum-wage check runs only when asked and shows no age", async ({

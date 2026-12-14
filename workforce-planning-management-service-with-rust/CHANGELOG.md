@@ -7,6 +7,92 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — a withheld payslip amount is `null`, never zero (WPM-T723, WPM-D260, 2026-12-10)
+
+- **Breaking for a client that reads a masked payslip.** `GET /api/payroll-runs/{pid}/payslips` and `GET /api/workers/{pid}/payslips`:
+  every payslip carries `withheld` (`true` or `false`). Under the `mask` obligation `gross_minor`, `net_minor`,
+  `statutory_overtime_minor`, `employer_cost_minor`, `deductions` and `employer_costs` are `null`; they were `0` and `[]`, which read as
+  pay of nothing. The internal `id` and `deleted_at` are no longer in these answers.
+
+### Fixed — a timesheet's daily overtime is from the whole day, and the list is paged (WPM-T709, 2026-12-10)
+
+- `GET /api/workers/{pid}/time-entries` took the first 1,000 entries and derived each day's overtime from the rows it kept, so a day cut
+  by the limit showed too little, with no sign of the cut. It now answers a page (`?limit=`, default and most 500; `Link: rel="next"`
+  while more follow; a larger limit is `422`), and each date's overtime is totalled over every entry of that date, so a date split by
+  the page boundary shows the same figure on both pages. **A caller that relied on 1,000 rows in one answer must follow the link.**
+
+### Changed — a payroll run's period is one whole calendar month (WPM-T670, WPM-D261, 2026-12-10)
+
+- `POST /api/payroll-runs` refuses a period that is not the first to the last day of one month (`422`), and `calculate` refuses a stored
+  run of another period: base pay is a monthly amount, so a seven-day run was paid a month. Calculated and finalised runs are untouched.
+  **Before upgrading**, list drafts that will no longer calculate:
+  `SELECT pid, period_start, period_end FROM payroll_runs WHERE deleted_at IS NULL AND status = 'draft' AND (period_start <> date_trunc('month', period_start)::date OR period_end <> (date_trunc('month', period_start) + interval '1 month')::date - 1);`
+
+### Added — a database knows which deployment it serves (WPM-T603, WPM-R277, WPM-D220, 2026-12-11)
+
+- `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID`: the first start with a name binds the database to it; a service with another name, or none,
+  does not start and does not migrate. Production refuses to start unnamed. `task deployment_rename from:<old> to:<new>`.
+  **Upgrading:** set the name in production before deploying this version.
+
+### Added — a read of another person's leave is audited (WPM-T753, WPM-R114, 2026-12-11)
+
+- `leave_read` (requests or balances of one person, read by someone else) and `leave_list_read` (the approver's list): who, which
+  view and how many rows; never the kind or the dates.
+
+### Added — a deployment can be pinned to its organizations (WPM-T578, WPM-R268, WPM-D263, 2026-12-11)
+
+- `WORKFORCE_PLANNING_MANAGEMENT_ORGANIZATION_ALLOWLIST`: with it set, the service does not start over a database that holds another
+  organization's rows, and answers `403` to a token or a request that names an organization off the list. Unset, nothing changes.
+
+### Tests — field separation, row by row (WPM-T586, 2026-12-11)
+
+- `tests/enforcement/field_separation.rs`: who learns that leave is sickness leave, who reads the salary and the payslips, and that
+  no table or column can hold a diagnosis or a disciplinary matter. No code changed. It records that a line manager sees the kind
+  of a report's leave.
+
+### Added — a token can be required to show a multi-factor sign-in (WPM-T579 part, WPM-R269, WPM-D262, 2026-12-11)
+
+- `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT` (OIDC build): a list of `amr:VALUE` and `acr:VALUE`; a token that shows none
+  is `401`. Unset, nothing changes. A value that does not read, or the setting on the PASETO build, stops the start.
+
+### Added — one read for a screen that shows every item (WPM-T722, 2026-12-11)
+
+- `GET /api/workforce-plans`: `target_headcount_total` on each plan (`null` with no lines), and `?include=demand_lines` for the lines.
+- `GET /api/pulse-surveys/results`: every survey's k-floored results, each as the single read gives it.
+- `GET /api/cutovers/readiness?organization=`: every cutover's readiness, paged, the basis once.
+
+### Fixed — an inspector can sign in through Keycloak or Entra (WPM-T746, WPM-R316, 2026-12-10)
+
+- The realm role `wpm-payroll-compliance-inspector` is now mapped to the inspector's token attribute, as `spec/auth.md` said it was.
+  Before, such a token was an ordinary signed-in caller and was refused the compliance reads.
+
+### Added — the rota says which seats are not covered (WPM-T711, part, 2026-12-10)
+
+- `GET /api/shifts`: each assignment carries `available` (false when its person has approved leave on a day the shift touches; never
+  the kind of leave), and each shift `cover: {assigned, available, gap}`. An assignment to a duty that ends at midnight before a leave
+  day is no longer refused. An assignment in this answer no longer carries the row's `id` and `deleted_at`.
+
+### Fixed — the rota is asked for by a window of days and paged (WPM-T710, 2026-12-10)
+
+- `GET /api/shifts` takes `?from=&to=` (every shift any part of which falls in those UTC days, one under way included) and answers a
+  page (default 500, `Link: rel="next"`). **A caller that read up to 1,000 shifts in one answer must follow the link.**
+
+### Fixed — a registration that has not started is not "valid" (WPM-T713, WPM-R317, 2026-12-10)
+
+- A professional registration whose `registered_on` is after today has the status `not_started` on
+  `GET /api/workers/{pid}/registrations` and in `cpd-progress`, and `GET /api/cpd/overview` counts it as neither expiring nor expired.
+  The status is an expiry status from the two recorded dates, not a verification against the regulator's register.
+
+### Fixed — the load tester counts failures, reports real percentiles and paces by rate (WPM-T706–T708, 2026-12-10)
+
+- `tests/load/`: a response is a failure unless its status is one the scenario expects; percentiles are nearest-rank over the recorded
+  samples and the duration is set; requests per second is a rate with a phase deadline, so 1 per second with a warm-up finishes. Its
+  scenarios still send no valid credentials, so its figures are not to be quoted (WPM-T749).
+
+### Fixed — the container build skips `target/` under a Docker-compatible builder (WPM-T750, 2026-12-10)
+
+- A `.dockerignore` beside `.containerignore`: `podman compose` through docker-compose read neither and sent `target/` to the build.
+
 ### Added — a payroll compliance inspector for government audit (WPM-R316, WPM-D259, WPM-T744, 2026-12-10)
 
 - Token attribute `payroll_compliance_inspector`: `GET /api/payroll-compliance/runs` and `GET /api/payroll-compliance/runs/{pid}` give

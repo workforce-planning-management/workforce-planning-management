@@ -261,9 +261,12 @@ async fn enforcement_personas_gate_and_mask() {
             response.json()
         };
         let slip = &masked_slips.as_array().unwrap()[0];
-        assert_eq!(slip["gross_minor"], 0, "masked payslip zeroes the money");
-        assert_eq!(slip["net_minor"], 0);
-        assert_eq!(slip["deductions"].as_array().map(Vec::len), Some(0));
+        // Withheld is null and says so, never zero (WPM-D260): a hidden amount cannot be read as pay of nothing.
+        assert_eq!(slip["withheld"], true);
+        for field in workforce_planning_management::auth::WITHHELD_PAYSLIP_FIELDS {
+            assert!(slip[field].is_null(), "{field}: {slip}");
+        }
+        assert_eq!(slip["worker_pid"], worker_pid.as_str());
         // The self-reader sees their real payslip.
         let my_slips: Value = {
             let response = request

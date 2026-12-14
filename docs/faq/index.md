@@ -19,7 +19,8 @@ terminal to run `python3 scripts/demo-data.py http://localhost:1241` and then
 `make run-demo-ui`. Open the address the UI prints and sign in as
 `example@example.com` to start the guided tour. This demo sign-in takes you
 straight into the app without an email link. [Prerequisites](../../INSTALL.md)
-and [demo commands](../../Makefile).
+and [demo commands](../../Makefile). To use containers for the database and the
+API instead, follow [your first hour](../tutorials/first-hour.md).
 
 ### Which walkthrough should I use?
 

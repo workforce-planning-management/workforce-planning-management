@@ -88,6 +88,18 @@ pub fn on_payroll_roster(
         && terminated_on.is_none_or(|t| t > first)
 }
 
+/// Why a run's period is refused when it is not one whole calendar month ([`is_whole_calendar_month`]).
+pub const WHOLE_MONTH_REASON: &str = "the period must be one complete calendar month, from its first day to its last: \
+base pay is a monthly amount and no other period is prorated";
+
+/// Whether `period_start`..=`period_end` is exactly one calendar month: the first day of a month to the last day of
+/// that same month (WPM-T670). Base pay is the annual salary over twelve, so this is the only period the calculation
+/// pays correctly: a week would be paid a month, and two months would be paid one. An inverted period is not a month.
+#[must_use]
+pub fn is_whole_calendar_month(period_start: Date, period_end: Date) -> bool {
+    period_start.day() == 1 && period_end == period_start.last_of_month()
+}
+
 /// A run's compliance counts as an inspector may see them (WPM-R316): each outcome's count, hidden under the small-group
 /// `floor` with the total protected from subtraction ([`crate::suppression::with_total`]), so a figure about one or two people is
 /// never shown. A count too large for the platform is hidden rather than wrapped.
@@ -648,6 +660,54 @@ mod tests {
         let tiny = compliance_counts(&[("below", 1), ("ok", 2)], 10);
         assert!(tiny.cells.iter().all(|(_, n)| n.is_none()));
         assert_eq!(tiny.total, None);
+    }
+
+    /// WPM-T670: only the first to the last day of one month is a period the monthly calculation pays correctly.
+    #[test]
+    fn a_pay_period_is_one_whole_calendar_month() {
+        let d = |y, m, day| crate::dates::ymd(y, m, day).expect("a date");
+        // Every month of a leap year and of a common year, first day to last.
+        for (year, february) in [(2028, 29), (2027, 28)] {
+            for (month, last) in [
+                (1, 31),
+                (2, february),
+                (3, 31),
+                (4, 30),
+                (5, 31),
+                (6, 30),
+                (7, 31),
+                (8, 31),
+                (9, 30),
+                (10, 31),
+                (11, 30),
+                (12, 31),
+            ] {
+                assert!(
+                    is_whole_calendar_month(d(year, month, 1), d(year, month, last)),
+                    "{year}-{month}"
+                );
+                // One day short at either end is a partial month.
+                assert!(!is_whole_calendar_month(
+                    d(year, month, 2),
+                    d(year, month, last)
+                ));
+                assert!(!is_whole_calendar_month(
+                    d(year, month, 1),
+                    d(year, month, last - 1)
+                ));
+            }
+        }
+        // February in a leap year ends on the 29th, not the 28th.
+        assert!(!is_whole_calendar_month(d(2028, 2, 1), d(2028, 2, 28)));
+        // Seven days, a period over a month end, two whole months, a whole year, one day, and an inverted period.
+        assert!(!is_whole_calendar_month(d(2026, 7, 1), d(2026, 7, 7)));
+        assert!(!is_whole_calendar_month(d(2026, 7, 15), d(2026, 8, 14)));
+        assert!(!is_whole_calendar_month(d(2026, 7, 1), d(2026, 8, 31)));
+        assert!(!is_whole_calendar_month(d(2026, 1, 1), d(2026, 12, 31)));
+        assert!(!is_whole_calendar_month(d(2026, 7, 1), d(2026, 7, 1)));
+        assert!(!is_whole_calendar_month(d(2026, 7, 31), d(2026, 7, 1)));
+        // The same day of the month in another year is not the same month.
+        assert!(!is_whole_calendar_month(d(2026, 7, 1), d(2027, 7, 31)));
     }
 
     #[test]

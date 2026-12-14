@@ -27,6 +27,15 @@ execution (bank-file export is roadmap). Payslips are visible to the
 payroll persona and to each employee (their own, via self-service);
 every payslip read is audited.
 
+### The pay period is one calendar month (WPM-D261, WPM-T670, 2026-12-10)
+
+Base pay is the annual salary over twelve, and nothing prorates it. So a run's period is **one complete calendar month, its first day
+to its last**: `POST /api/payroll-runs` refuses any other period with `422` and stores nothing, and `calculate` refuses a run already
+stored with another period rather than pay a month for a week. A stored run is otherwise left alone: it reads as before, and one
+already calculated or finalised keeps its payslips and its transitions. A worker who joins or leaves inside the month is still paid
+the whole month (WPM-T740's "not done"): proration, other pay frequencies (weekly, fortnightly, four-weekly) and their deduction
+rules are not built, and each is the owner's decision before it is.
+
 ### Compliance inspection (WPM-R316, WPM-D259)
 
 Payroll is auditable by government entities. A **payroll compliance inspector** (token attribute `payroll_compliance_inspector`,

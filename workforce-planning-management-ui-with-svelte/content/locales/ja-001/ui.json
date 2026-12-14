@@ -80,7 +80,8 @@
     "balances": "休暇残日数",
     "payslips": "給与明細",
     "reviews": "評価",
-    "training": "研修"
+    "training": "研修",
+    "eraseConfirm": "この記録を消去（匿名化）しますか？"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "結構です",
     "dismissed": "閉じる",
     "rules": "権利のルール",
-    "uptake": "利用状況"
+    "uptake": "利用状況",
+    "pulseFailed": "このアンケートの結果を読み込めませんでした。",
+    "pulseAllFailed": "アンケートの結果を読み込めませんでした。"
   },
   "ap": {
     "title": "360°評価",
@@ -166,7 +169,9 @@
     "pages": "ページ",
     "search": "人を検索",
     "searchInput": "氏名、役職、部署",
-    "searchSubmit": "検索"
+    "searchSubmit": "検索",
+    "skipToContent": "メインコンテンツへスキップ",
+    "theme": "テーマ"
   },
   "share": {
     "copy_link": "リンクをコピー",
@@ -222,7 +227,13 @@
     "overAverage": "平均{limit}時間の上限超過（{from}）",
     "restUnder": "休息間隔が{limit}時間未満",
     "allClear": "労働時間の警告はありません",
-    "notConfigured": "上限が設定されていません：週平均は{average}、休息間隔は{rest}（従業員{total}人中。勤務地に適用される法域プロファイルがありません）"
+    "notConfigured": "上限が設定されていません：週平均は{average}、休息間隔は{rest}（従業員{total}人中。勤務地に適用される法域プロファイルがありません）",
+    "gapHours": "{hours}時間",
+    "gapHoursMinutes": "{hours}時間{minutes}分",
+    "rotaWindow": "本日以降のシフト",
+    "notAvailable": {
+      "other": "割り当て済みの{count}人は対応できません"
+    }
   },
   "dev": {
     "cycles": "評価サイクル",
@@ -238,7 +249,10 @@
     "employerUnresolved": "料率が確定していません",
     "employerTotal": "今回の給与計算の雇用主負担、合計",
     "net": "手取り",
-    "deductions": "控除"
+    "deductions": "控除",
+    "withheld": "非表示",
+    "approve": "承認",
+    "reopen": "再開"
   },
   "bench": {
     "flag": "フラグ"
@@ -1078,7 +1092,8 @@
       "confirm_withdraw": "取り下げを確認（記録済みの項目は保持されます）",
       "requirements": "要件",
       "skill": "伸ばすスキル（任意）",
-      "no_skill": "スキルの指定なし"
+      "no_skill": "スキルの指定なし",
+      "registrations_basis": "この状態は、記録された開始日と有効期限から求めたものです。規制機関の登録簿と照合したものではありません。"
     },
     "development": {
       "criticality": "— {department}（重要度{criticality}）"
@@ -1275,7 +1290,9 @@
       "escalation_history": "エスカレーション履歴",
       "level": "レベル",
       "budget_needs_currency": "予算には通貨が必要です。EUR、JPY、INRなどの3文字のコードを入力してください。",
-      "bad_budget": "予算を0以上の数値で入力してください。"
+      "bad_budget": "予算を0以上の数値で入力してください。",
+      "plan_timeline_caption": "計画の期間と需要行の目標日",
+      "plans_unread": "読み込めなかった計画（{count}件）：{names}。タイムラインには表示されず、計画人数は不明です。"
     },
     "requisitionsPid": {
       "hired": "→ 採用済み"
@@ -1388,7 +1405,12 @@
       "merge_2": "統合…",
       "delete": "削除",
       "no_skills_match": "該当するスキルはありません。",
-      "showing_200_of_narrow_the_search": "{shown}件中200件を表示しています。検索を絞り込んでください。"
+      "showing_200_of_narrow_the_search": "{shown}件中200件を表示しています。検索を絞り込んでください。",
+      "merge_confirm": "「{from}」を「{to}」に統合しますか？「{from}」は廃止されます。",
+      "merged_notice": "「{from}」を「{to}」に統合しました。移動した記録：{moved}。まとめた記録：{merged}。",
+      "delete_confirm": "「{name}」を削除しますか？どこにも使われていない場合のみ可能です。",
+      "deleted_notice": "「{name}」を削除しました。",
+      "merge_into_label": "{name}の統合先"
     },
     "verify": {
       "page_title": "サインイン用リンク — ワークフォース・プランニング・マネジメント",
@@ -1631,7 +1653,8 @@
     "padr": "育成面談 — WPM",
     "help": "ヘルプ — WPM",
     "guides": "ウォークスルー — WPM",
-    "required": "自分の必須研修と認定資格 — WPM"
+    "required": "自分の必須研修と認定資格 — WPM",
+    "admin": "コンテンツ管理 — WPM"
   },
   "values": {
     "abandoned": "中止",
@@ -2237,7 +2260,9 @@
     "roleProfile": "役割プロファイル",
     "course": "講座参照",
     "headcount": "必要人数",
-    "addPool": "依存するプールを追加"
+    "addPool": "依存するプールを追加",
+    "notRead": "読み込めませんでした",
+    "notReadHint": "この切り替えのチェックを読み込めなかったため、準備状況は不明です。不明は準備完了ではありません。"
   },
   "ew": {
     "title": "早期警告",
@@ -2772,7 +2797,11 @@
     "consultation_ref": "新規または変更されたスコアに関する協議記録（任意）"
   },
   "paging": {
-    "more": "さらに表示"
+    "more": "さらに表示",
+    "countPlus": "{count}+",
+    "firstCounted": "最初の{count}件だけを数えています。ほかにもあります。",
+    "peopleCut": "この一覧は最初の{count}人です。ほかにもいます。",
+    "morePeople": "さらに表示"
   },
   "bargaining": {
     "intro": "この組織が承認している労働組合、従業員代表協議会、スタッフフォーラムと、それらがカバーする役割のグループです。組織には連絡担当の役割があり、個人名はありません。誰がどの組織に属するか、または代表しているかは、ここには表示されません。",
@@ -3541,5 +3570,10 @@
     "reasons": "理由",
     "total": "合計",
     "back": "確定したすべての給与計算"
+  },
+  "gantt": {
+    "expand": "{task}を展開",
+    "collapse": "{task}を折りたたむ",
+    "dependsOn": "依存先：{tasks}"
   }
 }

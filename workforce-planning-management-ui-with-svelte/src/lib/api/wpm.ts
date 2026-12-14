@@ -2,7 +2,7 @@
 // formatter. Paths mirror the service routes one-to-one — the
 // Playwright suite stubs these exact paths, so drift fails loudly.
 
-import { api, apiPage, type Page } from "#lib/api/client.js";
+import { api, apiBodyPage, apiPage, type Page } from "#lib/api/client.js";
 import type { paths } from "./schema";
 
 /**
@@ -167,19 +167,23 @@ export function changeStatus(pid: string, to: string): Promise<Worker> {
 }
 
 /**
- * The employee directory: employed workers in the caller's organizations,
- * by name. `q` searches name, title, department, location and manager.
+ * One page of the employee directory: employed workers in the caller's organizations, ordered by name. `q` searches
+ * name, title, department, location and manager; `cursor` is the last page's `next`, and must come with the
+ * same search and department.
  */
-export function employeeDirectory(
-  filters?: { q?: string; department?: string; limit?: number },
+export function employeeDirectoryPage(
+  opts: {
+    q?: string;
+    department?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {},
   init?: FetchLike,
-): Promise<DirectoryEntry[]> {
-  const params = new URLSearchParams();
-  if (filters?.q) params.set("q", filters.q);
-  if (filters?.department) params.set("department", filters.department);
-  if (filters?.limit) params.set("limit", String(filters.limit));
-  const qs = params.size ? `?${params}` : "";
-  return api(`/directory${qs}`, init);
+): Promise<Page<DirectoryEntry>> {
+  return apiPage(
+    `/directory${pageQuery({ q: opts.q, department: opts.department }, opts.limit, opts.cursor)}`,
+    init,
+  );
 }
 
 /** The job-level ladders the service knows (Google technical levels, …). */
@@ -520,27 +524,50 @@ export function decideLeave(
   return api(`/leave-requests/${pid}/${decision}`, { method: "POST" });
 }
 
-/** The rota (shifts + assignments). */
-export function listShifts(
-  filters?: { department?: string; date?: string },
+/** One shift on the board, with who is assigned to it. */
+export interface ShiftRow {
+  shift: {
+    pid: string;
+    department: string;
+    starts_at: string;
+    ends_at: string;
+    required_headcount: number;
+  };
+  /**
+   * `available` is false when the person cannot work the shift although still assigned (WPM-T711). The service sends
+   * no reason and no dates, and none may be guessed or shown. Absent from an older service.
+   */
+  assignments: { pid: string; worker_pid: string; available?: boolean }[];
+  /**
+   * How the shift is covered: people assigned, those of them available, and the seats needed that no available person
+   * holds. Absent from an older service.
+   */
+  cover?: { assigned: number; available: number; gap: number };
+}
+
+/**
+ * One page of the rota (shifts + assignments; WPM-T710). `from` and `to` are calendar dates (the service reads them
+ * as UTC days): every shift any part of which falls in them, one already under way included; either end may be left
+ * out. `cursor` is the last page's `next`, and must come with the same filters.
+ */
+export function listShiftsPage(
+  opts: {
+    from?: string;
+    to?: string;
+    department?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {},
   init?: FetchLike,
-): Promise<
-  {
-    shift: {
-      pid: string;
-      department: string;
-      starts_at: string;
-      ends_at: string;
-      required_headcount: number;
-    };
-    assignments: { pid: string; worker_pid: string }[];
-  }[]
-> {
-  const params = new URLSearchParams();
-  if (filters?.department) params.set("department", filters.department);
-  if (filters?.date) params.set("date", filters.date);
-  const qs = params.size ? `?${params}` : "";
-  return api(`/shifts${qs}`, init);
+): Promise<Page<ShiftRow>> {
+  return apiPage(
+    `/shifts${pageQuery(
+      { from: opts.from, to: opts.to, department: opts.department },
+      opts.limit,
+      opts.cursor,
+    )}`,
+    init,
+  );
 }
 
 /** A worker's reviews. */
@@ -1307,7 +1334,8 @@ export function cpdProgress(
   registrations: Array<{
     body: string;
     expires_on: string | null;
-    status: "no_expiry" | "valid" | "expiring" | "expired";
+    /** An expiry status from the two recorded dates (WPM-T713), not a check against the regulator's register. */
+    status: "not_started" | "no_expiry" | "valid" | "expiring" | "expired";
   }>;
 }> {
   return api(`/workers/${workerPid}/cpd-progress`, init);
@@ -2971,9 +2999,34 @@ export const PLAN_BASES = [
   "intern",
 ] as const;
 
-/** Workforce plans (scenarios) in the caller's organizations. */
-export function listWorkforcePlans(init?: FetchLike): Promise<
+/** A demand line as the plan list carries it (`include=demand_lines`): the single plan's line without its objectives. */
+export interface PlanListLine {
+  pid: string;
+  department: string;
+  role_profile_pid: string | null;
+  job_title: string | null;
+  target_on: string;
+  target_headcount: number;
+  target_fte: number | null;
+  basis: string;
+  expected_ends_on: string | null;
+  programme_ref: string | null;
+  note: string | null;
+}
+
+/**
+ * Workforce plans (scenarios) in the caller's organizations. With `include: "demand_lines"` each plan carries its
+ * lines, so a screen asks once and not once per plan (WPM-T722).
+ */
+export function listWorkforcePlans(
+  options?: { organization?: string; include?: "demand_lines" },
+  init?: FetchLike,
+): Promise<
   Array<{
+    /** The sum of the lines' target headcount; null for a plan with no lines. Absent from an older service. */
+    target_headcount_total?: number | null;
+    /** The plan's lines, when asked for. Absent from an older service. */
+    demand_line_items?: PlanListLine[];
     pid: string;
     name: string;
     organization_ref: string;
@@ -2984,7 +3037,10 @@ export function listWorkforcePlans(init?: FetchLike): Promise<
     demand_lines: number;
   }>
 > {
-  return api("/workforce-plans", init);
+  const params = new URLSearchParams();
+  if (options?.organization) params.set("organization", options.organization);
+  if (options?.include) params.set("include", options.include);
+  return api(`/workforce-plans${params.size ? `?${params}` : ""}`, init);
 }
 
 /** A plan with its demand lines and objectives. */
@@ -4063,6 +4119,16 @@ export function pulseResults(
   return api(`/pulse-surveys/${surveyPid}/results`, init);
 }
 
+/**
+ * The k-floored aggregate results of every survey in one answer, each exactly as `pulseResults` gives it (WPM-T722). A
+ * survey with no response is in the answer, suppressed.
+ */
+export function allPulseResults(
+  init?: FetchLike,
+): Promise<Awaited<ReturnType<typeof pulseResults>>[]> {
+  return api("/pulse-surveys/results", init);
+}
+
 /** HR aggregate uptake: counts only, no individuals. */
 export function wellbeingUptake(init?: FetchLike): Promise<{
   as_of: string;
@@ -4677,14 +4743,38 @@ export interface CutoverReadiness {
   basis: string;
 }
 
-export function listCutovers(
+/** One page of an organization's cutovers, soonest window first; `cursor` is the last page's `next`. */
+export function listCutoversPage(
   organization: string,
+  limit: number,
+  cursor: string | null,
   init?: FetchLike,
-): Promise<Cutover[]> {
-  return api(
-    `/cutovers?organization=${encodeURIComponent(organization)}`,
+): Promise<Page<Cutover>> {
+  return apiPage(
+    `/cutovers${pageQuery({ organization }, limit, cursor)}`,
     init,
   );
+}
+
+/**
+ * One page of an organization's cutovers with their readiness, in the order of `listCutoversPage` (WPM-T722): one read
+ * for the page, not one per cutover. The service says `basis` once; it is put on each item here, so each is what
+ * `cutoverReadiness` gives.
+ */
+export async function cutoverReadinessPage(
+  organization: string,
+  limit: number,
+  cursor: string | null,
+  init?: FetchLike,
+): Promise<Page<CutoverReadiness>> {
+  const { body, next } = await apiBodyPage<{
+    basis: string;
+    items: Omit<CutoverReadiness, "basis">[];
+  }>(`/cutovers/readiness${pageQuery({ organization }, limit, cursor)}`, init);
+  return {
+    items: body.items.map((item) => ({ ...item, basis: body.basis })),
+    next,
+  };
 }
 
 export function cutoverReadiness(

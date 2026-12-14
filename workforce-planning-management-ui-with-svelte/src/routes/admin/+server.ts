@@ -14,12 +14,21 @@
 
 import type { RequestHandler } from "./$types";
 import { CMS_SCRIPT, adminCsp, prefsScript } from "#lib/server/admin-page.js";
+import { pageTitle } from "#lib/title.js";
 import {
   CMS_UI_LOCALE,
   DEFAULT_LOCALE,
   isRtl,
   splitLocale,
 } from "#lib/locales.js";
+
+/** Catalogue text as HTML text: a translation is content, and is never markup here. */
+const escapeHtml = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 
 export const GET: RequestHandler = ({ url }) => {
   const locale = splitLocale(url.pathname).locale ?? DEFAULT_LOCALE;
@@ -31,7 +40,7 @@ export const GET: RequestHandler = ({ url }) => {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Content manager — WPM</title>
+    <title>${escapeHtml(pageTitle("titles.admin", url))}</title>
     <link href="/admin/config.yml" type="text/yaml" rel="cms-config-url" />
   </head>
   <body>

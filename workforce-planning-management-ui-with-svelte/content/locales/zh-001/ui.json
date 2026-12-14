@@ -80,7 +80,8 @@
     "balances": "休假余额",
     "payslips": "工资条",
     "reviews": "绩效评估",
-    "training": "培训"
+    "training": "培训",
+    "eraseConfirm": "要抹除（匿名化）此记录吗？"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "不需要",
     "dismissed": "忽略",
     "rules": "权益规则",
-    "uptake": "参与率"
+    "uptake": "参与率",
+    "pulseFailed": "无法读取此调查的结果。",
+    "pulseAllFailed": "无法读取调查结果。"
   },
   "ap": {
     "title": "360°评估",
@@ -166,7 +169,9 @@
     "pages": "页面",
     "search": "搜索人员",
     "searchInput": "姓名、职位或部门",
-    "searchSubmit": "搜索"
+    "searchSubmit": "搜索",
+    "skipToContent": "跳到主要内容",
+    "theme": "主题"
   },
   "share": {
     "copy_link": "复制链接",
@@ -222,7 +227,13 @@
     "overAverage": "超过平均上限{limit}小时（{from}）",
     "restUnder": "休息不足{limit}小时",
     "allClear": "无工时警示",
-    "notConfigured": "未配置上限：{total}名员工中{average}名的每周平均工时和{rest}名的休息间隔（其工作地点没有适用的司法辖区配置）"
+    "notConfigured": "未配置上限：{total}名员工中{average}名的每周平均工时和{rest}名的休息间隔（其工作地点没有适用的司法辖区配置）",
+    "gapHours": "{hours}小时",
+    "gapHoursMinutes": "{hours}小时{minutes}分钟",
+    "rotaWindow": "从今天起的班次",
+    "notAvailable": {
+      "other": "已安排的{count}人无法到岗"
+    }
   },
   "dev": {
     "cycles": "评估周期",
@@ -238,7 +249,10 @@
     "employerUnresolved": "费率未确定",
     "employerTotal": "本次运行的雇主成本合计",
     "net": "净额",
-    "deductions": "扣除"
+    "deductions": "扣除",
+    "withheld": "不显示",
+    "approve": "批准",
+    "reopen": "重新打开"
   },
   "bench": {
     "flag": "标记"
@@ -1078,7 +1092,8 @@
       "confirm_withdraw": "确认撤销（已记录的条目将保留）",
       "requirements": "要求",
       "skill": "所培养的技能（可选）",
-      "no_skill": "未指明技能"
+      "no_skill": "未指明技能",
+      "registrations_basis": "此状态根据已记录的开始日期和到期日期得出，并非与监管机构登记册的核对。"
     },
     "development": {
       "criticality": "— {department}（关键度 {criticality}）"
@@ -1275,7 +1290,9 @@
       "escalation_history": "上报历史",
       "level": "级别",
       "budget_needs_currency": "预算需要注明货币：请输入三个字母的代码，例如 EUR、JPY 或 INR。",
-      "bad_budget": "请以数字输入预算，零或以上。"
+      "bad_budget": "请以数字输入预算，零或以上。",
+      "plan_timeline_caption": "计划期限和需求行的目标日期",
+      "plans_unread": "无法读取的计划（{count}项）：{names}。它们不在时间线上，其计划人数未知。"
     },
     "requisitionsPid": {
       "hired": "→ 已录用"
@@ -1388,7 +1405,12 @@
       "merge_2": "合并…",
       "delete": "删除",
       "no_skills_match": "没有匹配的技能。",
-      "showing_200_of_narrow_the_search": "显示 {shown} 项中的 200 项；请缩小搜索范围。"
+      "showing_200_of_narrow_the_search": "显示 {shown} 项中的 200 项；请缩小搜索范围。",
+      "merge_confirm": "将“{from}”合并到“{to}”？“{from}”将停用。",
+      "merged_notice": "已将“{from}”合并到“{to}”。已移动记录：{moved}。已合并记录：{merged}。",
+      "delete_confirm": "删除“{name}”？仅在未被使用时才可删除。",
+      "deleted_notice": "已删除“{name}”。",
+      "merge_into_label": "{name}的合并目标"
     },
     "verify": {
       "page_title": "登录链接 — Workforce Planning Management",
@@ -1631,7 +1653,8 @@
     "padr": "发展评估 — WPM",
     "help": "帮助 — WPM",
     "guides": "操作指南 — WPM",
-    "required": "我的必修培训和证书 — WPM"
+    "required": "我的必修培训和证书 — WPM",
+    "admin": "内容管理 — WPM"
   },
   "values": {
     "abandoned": "已放弃",
@@ -2237,7 +2260,9 @@
     "roleProfile": "岗位档案",
     "course": "课程引用",
     "headcount": "所需人数",
-    "addPool": "添加其依赖的技能池"
+    "addPool": "添加其依赖的技能池",
+    "notRead": "无法读取",
+    "notReadHint": "无法读取此次切换的检查，因此其就绪情况未知。未知不等于就绪。"
   },
   "ew": {
     "title": "预警",
@@ -2772,7 +2797,11 @@
     "consultation_ref": "新增或变更评分的磋商记录（可选）"
   },
   "paging": {
-    "more": "显示更多"
+    "more": "显示更多",
+    "countPlus": "{count}+",
+    "firstCounted": "只统计了前{count}项，还有更多。",
+    "peopleCut": "此列表包含前{count}人，还有更多。",
+    "morePeople": "显示更多人员"
   },
   "bargaining": {
     "intro": "本组织承认的工会、职工委员会和员工论坛，以及它们所覆盖的岗位群体。每个机构只有联系角色，绝不记录具名个人。此处不显示谁属于某个机构或代表它。",
@@ -3541,5 +3570,10 @@
     "reasons": "原因",
     "total": "合计",
     "back": "所有已定稿批次"
+  },
+  "gantt": {
+    "expand": "展开{task}",
+    "collapse": "折叠{task}",
+    "dependsOn": "依赖于：{tasks}"
   }
 }

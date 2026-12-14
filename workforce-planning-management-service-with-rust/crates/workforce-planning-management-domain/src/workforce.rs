@@ -117,9 +117,192 @@ pub fn windows_overlap(
     a_start < b_end && b_start < a_end
 }
 
+/// The first and last UTC calendar day a shift touches. A shift is the half-open window `[starts_at, ends_at)`, so one
+/// that ends exactly at midnight does not touch the day that begins then: a night duty to 00:00 and leave from the next
+/// morning are back to back, not in conflict (WPM-T711). A shift with no length touches the day it starts on. The days
+/// are UTC days until a duty site has a time zone (WPM-T712).
+#[must_use]
+pub fn shift_days(starts_at: Timestamp, ends_at: Timestamp) -> (Date, Date) {
+    let first = crate::dates::date_of(starts_at);
+    let last = if ends_at > starts_at {
+        // The last instant inside the window. Stepping back cannot fail for an end after a start; if it ever did, the
+        // end's own day is the wider and safer answer.
+        crate::dates::date_of(
+            ends_at
+                .checked_sub(jiff::SignedDuration::from_nanos(1))
+                .unwrap_or(ends_at),
+        )
+    } else {
+        first
+    };
+    (first, last)
+}
+
+/// Whether approved leave from `leave_start` to `leave_end` (both days counted) falls on any day a shift touches
+/// ([`shift_days`]): the one rule for refusing an assignment and for showing an assigned seat as not covered (WPM-R6).
+#[must_use]
+pub fn leave_covers_shift(
+    starts_at: Timestamp,
+    ends_at: Timestamp,
+    leave_start: Date,
+    leave_end: Date,
+) -> bool {
+    let (first, last) = shift_days(starts_at, ends_at);
+    crate::leave::ranges_overlap(first, last, leave_start, leave_end)
+}
+
+/// A shift's cover: how many of its assigned people are available, and how many seats are still to fill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Cover {
+    /// People assigned, whether or not they can come.
+    pub assigned: usize,
+    /// Assigned people with no approved leave on a day the shift touches.
+    pub available: usize,
+    /// Seats needed that no available person holds: `required − available`, never below nothing.
+    pub gap: usize,
+}
+
+/// The cover of a shift that needs `required` people, from whether each assigned person is available. A required count
+/// below nothing is read as nothing: stored counts are positive, and a gap is never negative.
+#[must_use]
+pub fn cover(required: i32, assigned_available: &[bool]) -> Cover {
+    let available = assigned_available.iter().filter(|a| **a).count();
+    let required = usize::try_from(required).unwrap_or(0);
+    Cover {
+        assigned: assigned_available.len(),
+        available,
+        gap: required.saturating_sub(available),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn at(text: &str) -> Timestamp {
+        text.parse().expect("a timestamp")
+    }
+
+    fn on(year: i32, month: u32, day: u32) -> Date {
+        crate::dates::ymd(year, month, day).expect("a date")
+    }
+
+    /// WPM-T711: the days a shift touches, and back-to-back duty and leave.
+    #[test]
+    fn a_shift_touches_the_days_inside_its_window_and_not_the_midnight_it_ends_on() {
+        let day = on(2026, 7, 10);
+        let next = on(2026, 7, 11);
+        // A day shift is on one day.
+        assert_eq!(
+            shift_days(at("2026-07-10T08:00:00Z"), at("2026-07-10T16:00:00Z")),
+            (day, day)
+        );
+        // A night shift over midnight is on both.
+        assert_eq!(
+            shift_days(at("2026-07-10T22:00:00Z"), at("2026-07-11T06:00:00Z")),
+            (day, next)
+        );
+        // Ending exactly at midnight does not touch the next day; one nanosecond later does.
+        assert_eq!(
+            shift_days(at("2026-07-10T16:00:00Z"), at("2026-07-11T00:00:00Z")),
+            (day, day)
+        );
+        assert_eq!(
+            shift_days(
+                at("2026-07-10T16:00:00Z"),
+                at("2026-07-11T00:00:00.000000001Z")
+            ),
+            (day, next)
+        );
+        // Starting exactly at midnight is on that day.
+        assert_eq!(
+            shift_days(at("2026-07-11T00:00:00Z"), at("2026-07-11T08:00:00Z")),
+            (next, next)
+        );
+        // No length, or an inverted window: the day it starts on.
+        assert_eq!(
+            shift_days(at("2026-07-10T08:00:00Z"), at("2026-07-10T08:00:00Z")),
+            (day, day)
+        );
+        assert_eq!(
+            shift_days(at("2026-07-10T08:00:00Z"), at("2026-07-09T08:00:00Z")),
+            (day, day)
+        );
+
+        // Leave the day after a duty that ends at midnight is back to back, not a conflict.
+        let (start, end) = (at("2026-07-10T16:00:00Z"), at("2026-07-11T00:00:00Z"));
+        assert!(!leave_covers_shift(start, end, next, next));
+        assert!(leave_covers_shift(start, end, day, day));
+        // Leave that ends the day before, or starts the day after, a night shift does not cover it; either day does.
+        let (start, end) = (at("2026-07-10T22:00:00Z"), at("2026-07-11T06:00:00Z"));
+        assert!(!leave_covers_shift(
+            start,
+            end,
+            on(2026, 7, 1),
+            on(2026, 7, 9)
+        ));
+        assert!(!leave_covers_shift(
+            start,
+            end,
+            on(2026, 7, 12),
+            on(2026, 7, 20)
+        ));
+        assert!(leave_covers_shift(start, end, on(2026, 7, 1), day));
+        assert!(leave_covers_shift(start, end, next, on(2026, 7, 20)));
+    }
+
+    /// WPM-T711: a seat held by someone on leave is a gap; over-assignment is not a negative gap.
+    #[test]
+    fn cover_counts_who_can_come() {
+        assert_eq!(
+            cover(2, &[]),
+            Cover {
+                assigned: 0,
+                available: 0,
+                gap: 2
+            }
+        );
+        assert_eq!(
+            cover(2, &[true, true]),
+            Cover {
+                assigned: 2,
+                available: 2,
+                gap: 0
+            }
+        );
+        assert_eq!(
+            cover(2, &[true, false]),
+            Cover {
+                assigned: 2,
+                available: 1,
+                gap: 1
+            }
+        );
+        assert_eq!(
+            cover(1, &[false]),
+            Cover {
+                assigned: 1,
+                available: 0,
+                gap: 1
+            }
+        );
+        assert_eq!(
+            cover(1, &[true, true, false]),
+            Cover {
+                assigned: 3,
+                available: 2,
+                gap: 0
+            }
+        );
+        assert_eq!(
+            cover(-3, &[true]),
+            Cover {
+                assigned: 1,
+                available: 1,
+                gap: 0
+            }
+        );
+    }
 
     #[test]
     fn worked_time_is_not_recorded_before_it_is_worked() {

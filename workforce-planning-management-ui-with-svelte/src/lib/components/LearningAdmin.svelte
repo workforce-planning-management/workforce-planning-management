@@ -4,13 +4,14 @@
   must name its source. A completion holds a date and where it was done, never a certificate.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { attempt } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t } from "#lib/i18n.svelte.js";
   import {
     addLearningRequirement,
     listLearningRequirements,
-    listWorkers,
     recordLearningCompletion,
     retireLearningRequirement,
   } from "#lib/api/wpm.js";
@@ -38,10 +39,12 @@
   let completedOn = $state("");
   let whereDone = $state("");
 
+  const roster = createPeople({ status: "active" });
+
   async function reload() {
     const [reqs, workers] = await Promise.all([
       listLearningRequirements(organization),
-      listWorkers({ status: "active" }),
+      roster.load(),
     ]);
     requirements = reqs;
     people = workers.filter((w) => w.organization_ref === organization);
@@ -164,6 +167,7 @@
           {#each people as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
         </select>
       </label>
+      <MorePeople people={roster} onadded={(all) => (people = all.filter((w) => w.organization_ref === organization))} />
       <label>{t("mandatoryLearning.completedOn")} <input type="date" bind:value={completedOn} required data-testid="comp-date" /></label>
       <label>{t("mandatoryLearning.whereDone")} <input bind:value={whereDone} maxlength="120" /></label>
       <button type="submit" data-testid="comp-save">{t("mandatoryLearning.save")}</button>

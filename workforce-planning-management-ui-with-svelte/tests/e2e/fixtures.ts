@@ -6,7 +6,7 @@ import { WORKER, signIn } from "./support";
 
 export const ORG = WORKER.organization_ref;
 
-export const json = (page: Page, pattern: string, body: unknown) =>
+export const json = (page: Page, pattern: string | RegExp, body: unknown) =>
   page.route(pattern, (route) => route.fulfill({ json: body }));
 
 export async function base(page: Page) {
@@ -28,6 +28,8 @@ export async function base(page: Page) {
   ]);
   await json(page, "**/api/proxy/me/organizations/scope", [ORG]);
   await json(page, "**/api/proxy/workers", [WORKER]);
+  // The list as the pickers ask for it, a page at a time (WPM-T721).
+  await json(page, "**/api/proxy/workers?*", [WORKER]);
 }
 
 export async function stubWorkerPage(page: Page) {
@@ -178,7 +180,7 @@ export async function stubPlanning(page: Page) {
       role_name: null,
     },
   ]);
-  await json(page, "**/api/proxy/workforce-plans", [plan]);
+  await json(page, /\/api\/proxy\/workforce-plans(\?.*)?$/, [plan]);
   await json(page, `**/api/proxy/workforce-plans/${PLAN}`, {
     ...plan,
     rationale: "Grow support",
@@ -487,7 +489,7 @@ export async function stubOrgShape(page: Page) {
     target_departments: [],
     ...extra,
   });
-  await page.route("**/api/proxy/workforce-plans", (route) =>
+  await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) =>
     route.fulfill({ json: [plan] }),
   );
   await page.route(

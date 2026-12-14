@@ -537,7 +537,8 @@ async fn worker_registrations(
     .await?)
 }
 
-/// `GET /api/workers/{pid}/registrations` — with each one's expiry status.
+/// `GET /api/workers/{pid}/registrations` — with each one's expiry status, from its recorded dates: `not_started`,
+/// `no_expiry`, `valid`, `expiring` or `expired`. Not a verification against the regulator's register (WPM-T713).
 #[debug_handler]
 async fn list_registrations(
     State(ctx): State<AppContext>,
@@ -555,7 +556,7 @@ async fn list_registrations(
                 "reference": r.reference,
                 "registered_on": r.registered_on,
                 "expires_on": r.expires_on,
-                "status": rules::registration_status(r.expires_on.map(SqlDate::get), today, rules::DEFAULT_WARN_DAYS),
+                "status": rules::registration_status(r.registered_on.map(SqlDate::get), r.expires_on.map(SqlDate::get), today, rules::DEFAULT_WARN_DAYS),
             })
         })
         .collect();
@@ -623,7 +624,7 @@ async fn progress(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Res
             serde_json::json!({
                 "body": r.body,
                 "expires_on": r.expires_on,
-                "status": rules::registration_status(r.expires_on.map(SqlDate::get), today, rules::DEFAULT_WARN_DAYS),
+                "status": rules::registration_status(r.registered_on.map(SqlDate::get), r.expires_on.map(SqlDate::get), today, rules::DEFAULT_WARN_DAYS),
             })
         })
         .collect();
@@ -666,11 +667,12 @@ async fn overview(State(ctx): State<AppContext>) -> Result<Response> {
             "met_verified": ratio_json(ratio(met_verified, applicable)),
         }));
     }
-    // Only the registrations that need attention are read: expired, or expiring inside the warning window.
+    // Only the registrations that need attention are read: expired, or expiring inside the warning window. One that has not
+    // started is neither (WPM-T713): it is not held today, so it is not counted as about to lapse.
     let horizon = crate::controllers::tally::date_plus_days(today, rules::DEFAULT_WARN_DAYS)?;
     let (mut expiring, mut expired) = (0usize, 0usize);
-    for expires_on in sqlx::query_scalar!(
-        "SELECT r.expires_on FROM professional_registrations r
+    for registration in sqlx::query!(
+        "SELECT r.registered_on, r.expires_on FROM professional_registrations r
           WHERE r.deleted_at IS NULL AND r.expires_on <= $1
             AND r.worker_pid IN (SELECT w.pid FROM workers w
                                   WHERE w.deleted_at IS NULL AND w.hired_on <= $2
@@ -682,7 +684,8 @@ async fn overview(State(ctx): State<AppContext>) -> Result<Response> {
     .await?
     {
         match rules::registration_status(
-            expires_on.map(SqlDate::get),
+            registration.registered_on.map(SqlDate::get),
+            registration.expires_on.map(SqlDate::get),
             today,
             rules::DEFAULT_WARN_DAYS,
         ) {
@@ -694,7 +697,7 @@ async fn overview(State(ctx): State<AppContext>) -> Result<Response> {
     format::json(serde_json::json!({
         "derivation": "counts EMPLOYED workers (the shared employed-on-date definition) the \
                        requirement applies to; met_recorded uses all entries, met_verified only \
-                       verified ones; registrations expiring are within 90 days",
+                       verified ones; registrations expiring are within 90 days, and one that has not started is counted as neither",
         "headcount": headcount,
         "requirements": requirements,
         "registrations": { "expiring": expiring, "expired": expired },

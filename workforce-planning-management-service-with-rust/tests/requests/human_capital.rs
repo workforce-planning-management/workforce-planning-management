@@ -177,7 +177,9 @@ async fn the_report_counts_incidents_and_pay_periods_below_a_floor() {
             }
             let run: Value = request
                 .post("/api/payroll-runs")
-                .json(&json!({ "organization_ref": org, "period_start": format!("{year}-{month:02}-01"), "period_end": format!("{year}-{month:02}-20") }))
+                .json(&json!({ "organization_ref": org, "period_start": format!("{year}-{month:02}-01"),
+                               // A run is one whole calendar month (WPM-T670).
+                               "period_end": jiff::civil::date(year, month, 1).last_of_month().to_string() }))
                 .await
                 .json();
             let pid = run["pid"].as_str().unwrap();

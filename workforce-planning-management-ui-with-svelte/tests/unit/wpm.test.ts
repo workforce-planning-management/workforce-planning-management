@@ -172,6 +172,10 @@ describe("api path map", () => {
     await wpm.getChangeInitiative("c1");
     await wpm.changeReadiness("c1");
     await wpm.listWorkforcePlans();
+    await wpm.listWorkforcePlans({
+      organization: "organization:abc",
+      include: "demand_lines",
+    });
     await wpm.getWorkforcePlan("p1");
     await wpm.planForecast("p1");
     await wpm.planAlignment("p1");
@@ -346,11 +350,12 @@ describe("api path map", () => {
       step: 1,
       months_on_step: 24,
     });
-    await wpm.employeeDirectory();
-    await wpm.employeeDirectory({
+    await wpm.employeeDirectoryPage();
+    await wpm.employeeDirectoryPage({
       q: "ann lee",
       department: "Finance",
       limit: 100,
+      cursor: "C2",
     });
     await wpm.workforceInsights();
     await wpm.workforceInsights({ from: "2026-01-01", to: "2026-06-30" });
@@ -363,6 +368,7 @@ describe("api path map", () => {
     await wpm.workingTime("engineering");
     await wpm.listPulseSurveys();
     await wpm.pulseResults("s1");
+    await wpm.allPulseResults();
     await wpm.listAppraisals("p1");
     await wpm.appraisalRequests("p1");
     await wpm.getAppraisal("a1");
@@ -396,7 +402,7 @@ describe("api path map", () => {
     await wpm.getOversightPack("pack1");
     await wpm.freezeOversightPack("organization:abc");
     await wpm.withdrawOversightPack("pack1", "wrong month");
-    await wpm.listCutovers("organization:abc");
+    await wpm.listCutoversPage("organization:abc", 500, "C2");
     await wpm.cutoverReadiness("cut1");
     await wpm.createCutover({
       organization_ref: "organization:abc",
@@ -576,6 +582,7 @@ describe("api path map", () => {
       "/api/proxy/change-initiatives/c1",
       "/api/proxy/change-initiatives/c1/readiness",
       "/api/proxy/workforce-plans",
+      "/api/proxy/workforce-plans?organization=organization%3Aabc&include=demand_lines",
       "/api/proxy/workforce-plans/p1",
       "/api/proxy/workforce-plans/p1/forecast",
       "/api/proxy/workforce-plans/p1/alignment",
@@ -692,7 +699,7 @@ describe("api path map", () => {
       "/api/proxy/pay-scales/national-2026-27/position?band=5&salary_minor=3511400",
       "/api/proxy/pay-scales/national-2026-27/position?band=6&step=1&months_on_step=24",
       "/api/proxy/directory",
-      "/api/proxy/directory?q=ann+lee&department=Finance&limit=100",
+      "/api/proxy/directory?q=ann+lee&department=Finance&limit=100&cursor=C2",
       "/api/proxy/workforce-intelligence/insights",
       "/api/proxy/workforce-intelligence/insights?from=2026-01-01&to=2026-06-30",
       "/api/proxy/learning-paths",
@@ -704,6 +711,7 @@ describe("api path map", () => {
       "/api/proxy/workforce/working-time?department=engineering",
       "/api/proxy/pulse-surveys",
       "/api/proxy/pulse-surveys/s1/results",
+      "/api/proxy/pulse-surveys/results",
       "/api/proxy/workers/p1/appraisals",
       "/api/proxy/workers/p1/appraisal-requests",
       "/api/proxy/appraisals/a1",
@@ -734,7 +742,7 @@ describe("api path map", () => {
       "/api/proxy/oversight/packs/pack1",
       "/api/proxy/oversight/packs",
       "/api/proxy/oversight/packs/pack1/withdraw",
-      "/api/proxy/cutovers?organization=organization%3Aabc",
+      "/api/proxy/cutovers?organization=organization%3Aabc&limit=500&cursor=C2",
       "/api/proxy/cutovers/cut1/readiness",
       "/api/proxy/cutovers",
       "/api/proxy/cutovers/cut1/roles",

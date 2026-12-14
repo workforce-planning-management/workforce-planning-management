@@ -10,7 +10,8 @@
     runAction,
     runPayslips,
   } from "#lib/api/wpm.js";
-  import { i18n, t, l, tv } from "#lib/i18n.svelte.js";
+  import { i18n, t, l, tv, type StringKey } from "#lib/i18n.svelte.js";
+  import { payslipAmount, payslipWithheld, type PayslipAmountField } from "#lib/withheld.js";
   import { createLoader } from "#lib/loader.svelte.js";
   import type {
     MinimumWageCheck,
@@ -25,12 +26,20 @@
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
 
+  type Action = "calculate" | "approve" | "pay" | "reopen";
   /** The action(s) each run status offers (WPM-D5: derive, approve, pay). */
-  const ACTIONS: Record<string, ("calculate" | "approve" | "pay" | "reopen")[]> = {
+  const ACTIONS: Record<string, Action[]> = {
     draft: ["calculate"],
     calculated: ["approve", "reopen"],
     approved: ["pay"],
     paid: [],
+  };
+  /** Each action's name on its button, from the catalogue (WPM-T724). */
+  const ACTION_LABELS: Record<Action, StringKey> = {
+    calculate: "pay.calculate",
+    approve: "pay.approve",
+    pay: "pay.pay",
+    reopen: "pay.reopen",
   };
 
   let actionError = $state<string | null>(null);
@@ -51,11 +60,27 @@
   const payslips = $derived(loader.data?.payslips ?? []);
   // The employer cost of the run, per currency: a total never mixes currencies. A line that could not be resolved adds nothing, and the
   // payslip says so beside it.
+  // A payslip whose amounts are withheld from this reader adds nothing it could: the total is then withheld too, never a
+  // smaller sum (WPM-T723).
+  const anyWithheld = $derived(payslips.some((slip) => payslipWithheld(slip)));
+  /** One amount of a payslip: the catalogue's word when it is withheld, never 0.00. */
+  const amount = (slip: Payslip, field: PayslipAmountField) => {
+    const minor = payslipAmount(slip, field);
+    return minor === null ? t("pay.withheld") : money(minor, slip.currency, i18n.locale);
+  };
+  // A sortable amount column sorts on the amount itself, and a withheld one is missing, not 0: the table puts missing
+  // values last in both directions and writes the column's `emptyValue` for them (WPM-D260).
+  const amountColumn = (field: PayslipAmountField) => ({
+    accessor: (r: DataGridRow) => payslipAmount(r as unknown as Payslip, field),
+    emptyValue: t("pay.withheld"),
+    format: (_v: unknown, r: DataGridRow) => amount(r as unknown as Payslip, field),
+  });
   const employerTotals = $derived.by(() => {
     const totals = new Map<string, number>();
     for (const slip of payslips) {
-      if ((slip.employer_cost_minor ?? 0) > 0) {
-        totals.set(slip.currency, (totals.get(slip.currency) ?? 0) + slip.employer_cost_minor);
+      const cost = payslipAmount(slip, "employer_cost_minor");
+      if (cost !== null && cost > 0) {
+        totals.set(slip.currency, (totals.get(slip.currency) ?? 0) + cost);
       }
     }
     return [...totals];
@@ -90,7 +115,7 @@
   /** A reason or band the locale has no words for falls back to its own name, never to nothing. */
   const words = (value: string | null) => (value === null ? "—" : tv(value));
 
-  async function act(action: "calculate" | "approve" | "pay" | "reopen") {
+  async function act(action: Action) {
     actionError = null;
     try {
       await runAction(pid, action);
@@ -139,15 +164,13 @@
       header: t("pay.gross"),
       sortable: true,
       align: "end",
-      format: (v, r) =>
-        v == null ? "—" : money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
+      ...amountColumn("gross_minor"),
     },
     {
       id: "statutory_overtime_minor",
       header: t("pay.statutoryOvertime"),
       align: "end",
-      format: (v, r) =>
-        v == null ? "—" : money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
+      ...amountColumn("statutory_overtime_minor"),
     },
     { id: "deductions", header: t("pay.deductions"), cell: deductionsCell },
     { id: "employer_costs", header: t("pay.employerCost"), cell: employerCostCell },
@@ -156,8 +179,7 @@
       header: t("pay.net"),
       sortable: true,
       align: "end",
-      format: (v, r) =>
-        v == null ? "—" : money(Number(v), (r as unknown as Payslip).currency, i18n.locale),
+      ...amountColumn("net_minor"),
     },
   ]);
 </script>
@@ -176,22 +198,30 @@
 
 {#snippet employerCostCell({ row }: { row: DataGridRow })}
   {@const slip = row as unknown as Payslip}
-  {#each slip.employer_costs ?? [] as line (line.name)}
-    <span class="chip"
-      >{line.name}: {line.unresolved
-        ? t("pay.employerUnresolved")
-        : line.amount_minor == null
-          ? "—"
-          : money(line.amount_minor, slip.currency, i18n.locale)}</span
-    >
-  {/each}
+  {#if payslipWithheld(slip)}
+    <span class="muted">{t("pay.withheld")}</span>
+  {:else}
+    {#each slip.employer_costs ?? [] as line (line.name)}
+      <span class="chip"
+        >{line.name}: {line.unresolved
+          ? t("pay.employerUnresolved")
+          : line.amount_minor == null
+            ? "—"
+            : money(line.amount_minor, slip.currency, i18n.locale)}</span
+      >
+    {/each}
+  {/if}
 {/snippet}
 
 {#snippet deductionsCell({ row }: { row: DataGridRow })}
   {@const slip = row as unknown as Payslip}
-  {#each slip.deductions as deduction (deduction.label)}
-    <span class="chip">{deduction.label}: {money(deduction.amount_minor, slip.currency, i18n.locale)}</span>
-  {/each}
+  {#if payslipWithheld(slip)}
+    <span class="muted">{t("pay.withheld")}</span>
+  {:else}
+    {#each slip.deductions ?? [] as deduction (deduction.label)}
+      <span class="chip">{deduction.label}: {money(deduction.amount_minor, slip.currency, i18n.locale)}</span>
+    {/each}
+  {/if}
 {/snippet}
 
 {#if error}
@@ -206,7 +236,7 @@
   <div class="panel">
     {#each ACTIONS[run.status] ?? [] as action (action)}
       <button data-testid={`action-${action}`} onclick={() => void act(action)}>
-        {action === "calculate" ? t("pay.calculate") : action === "pay" ? t("pay.pay") : action}
+        {t(ACTION_LABELS[action])}
       </button>
     {/each}
     {#if actionError}
@@ -223,7 +253,9 @@
     rowId={(row) => String(row.pid)}
     pageSize={25}
   />
-  {#if employerTotals.length > 0}
+  {#if anyWithheld}
+    <p data-testid="employer-total">{t("pay.employerTotal")}: <span class="muted">{t("pay.withheld")}</span></p>
+  {:else if employerTotals.length > 0}
     <p data-testid="employer-total">
       {t("pay.employerTotal")}:
       {#each employerTotals as [currency, minor], i (currency)}{i > 0 ? ", " : ""}{money(minor, currency, i18n.locale)}{/each}

@@ -545,7 +545,7 @@ test.describe("planning by basis and programme", () => {
     await page.route("**/api/proxy/role-profiles", (route) =>
       route.fulfill({ json: [] }),
     );
-    await page.route("**/api/proxy/workforce-plans", (route) =>
+    await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) =>
       route.fulfill({
         json: [{ ...plan, demand_lines: 1 }],
       }),

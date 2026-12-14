@@ -1413,6 +1413,33 @@ async fn cutover_readiness_reports_the_people_side_and_never_reads_unknown_as_re
         // The list, then removal.
         let listed: Value = request.get(&format!("/api/cutovers?organization={org}")).await.json();
         assert_eq!(listed.as_array().unwrap().len(), 3);
+        // WPM-T722: every cutover's readiness in one read, in the list's order, each item what its own read gives,
+        // the basis said once; a page at a time.
+        let all: Value = request.get(&format!("/api/cutovers/readiness?organization={org}")).await.json();
+        assert!(all["basis"].as_str().unwrap().contains("human decision"));
+        let items = all["items"].as_array().unwrap();
+        assert_eq!(items.len(), 3);
+        for (item, row) in items.iter().zip(listed.as_array().unwrap()) {
+            assert_eq!(item["cutover"]["pid"], row["pid"], "the list's order");
+            let mut own: Value = request
+                .get(&format!("/api/cutovers/{}/readiness", row["pid"].as_str().unwrap()))
+                .await
+                .json();
+            own.as_object_mut().unwrap().remove("basis");
+            assert_eq!(item, &own);
+            assert!(item.get("basis").is_none());
+        }
+        let first_page = request.get(&format!("/api/cutovers/readiness?organization={org}&limit=2")).await;
+        let next = first_page.headers().get("link").expect("a next page").to_str().unwrap().to_string();
+        assert!(next.contains("rel=\"next\""), "{next}");
+        assert_eq!(first_page.json::<Value>()["items"].as_array().unwrap().len(), 2);
+        let whole = request.get(&format!("/api/cutovers/readiness?organization={org}&limit=3")).await;
+        assert!(whole.headers().get("link").is_none(), "nothing follows the last page");
+        assert_eq!(request.get("/api/cutovers/readiness").await.status_code(), 422);
+        assert_eq!(
+            request.get(&format!("/api/cutovers/readiness?organization=organization:{}", uuid::Uuid::new_v4())).await.json::<Value>()["items"],
+            json!([])
+        );
         request.delete(&format!("/api/cutovers/{id}")).await.assert_status_ok();
         assert_eq!(request.get(&format!("/api/cutovers/{id}/readiness")).await.status_code(), 404);
         assert_eq!(request.get("/api/cutovers").await.status_code(), 422);

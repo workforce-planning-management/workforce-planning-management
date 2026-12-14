@@ -1,7 +1,7 @@
 # Plan — delivery capacity, oversight readiness and production readiness
 
 Status: **proposed** (2026-10-09; sections N and O added 2026-10-21; sections P to S added 2026-10-27; section T added 2026-11-01), and **mostly built** as of
-2026-10-30. Delivery is queued in [tasks.md](tasks.md) as Phases 12 to 24, one phase per section or group of sections. Sections A to
+2026-10-30. **For what to do next toward health and government use, read section AB (2026-12-10) first.** Delivery is queued in [tasks.md](tasks.md) as Phases 12 to 24, one phase per section or group of sections. Sections A to
 O (Phases 12 to 23) are built except for the tasks still open or part done there: WPM-T103, T124, T129 to T133, T144, T155 to
 T157, T166 to T169, T178, T180, T186, T201 to T203, T254, T270, T271, T274 and T281 to T284. **Sections P to S (Phase 24) have
 only begun:** the two pure cores WPM-T310 and T314 are done, T311 to T313 and T317 are part done, and T315, T316 and T318 to T344
@@ -1276,3 +1276,44 @@ deployment and one database and identity belongs to the provider. Three faults a
 a protected environment (T687), the local-HTTP cookie as an explicit opt-in (T688), a scan for private identifiers (T689) and `plpgsql_check`
 (T690, optional). Advised order: T686 first (it closes a hang that T683's locks make possible), then T687, T688, T689; T690 only if the owner
 wants the image. **Built 2026-12-02:** T686 (deadlines set; the `503` answer needs `axa`), T688, T689, T690. **Open owner decisions:** the default deadlines, the `axa` classification, who approves a release (T687).
+
+## AB. Next for health and government use (2026-12-10)
+
+A pass against the goal "production use for medical, clinical, hospital and governmental organizations". It built seven open tasks
+and ordered the rest. The order below comes from reading the open entries in [tasks.md](tasks.md), not from a new assessment of each,
+and it changes no gate: WPM stays demonstration software ([the path to production](../locales/en-001/path-to-production/index.md)).
+
+**Built in this pass** (each entry in [tasks.md](tasks.md) says what was verified and what was not):
+
+| Task | What changed | Why it matters to this audience |
+| --- | --- | --- |
+| WPM-T709 | A worker's timesheet is paged, and a day's overtime is from the whole day | A long timesheet no longer under-reports overtime without a word |
+| WPM-T713 (WPM-R317) | A registration that has not started is `not_started`, and the screen says the status is an expiry status | A clinician's registration is not shown as valid before it begins, and nothing implies the register was checked |
+| WPM-T723 (WPM-D260) | A withheld payslip amount is `null` and flagged in the API, and "Withheld" on screen; a blank tolerance is not saved as 0 | Hidden pay cannot be read, totalled or exported as pay of nothing |
+| WPM-T724 | A skip-to-content link; the remaining unlocalized labels | Keyboard and screen-reader users reach the content; WCAG 2.2 AA bypass blocks |
+| WPM-T706–T708 | The load tester counts failures, reports real percentiles and paces by rate | A capacity figure can be trusted once its scenarios are repaired (WPM-T749) |
+| WPM-T750 | Two tutorials for a newcomer and an evaluator | A buyer can try the demo and find each assurance document |
+
+**Advised order for what is open.**
+
+1. **Records that can still be wrong.** WPM-T670 (the pay period matches the calculation), WPM-T710 and WPM-T711 (the shift board shows
+   every shift, and leave approved after assignment shows as a gap), WPM-T712 (a time zone for the duty site; the owner decides where
+   it lives), WPM-T668 and WPM-T669 (a committed action survives a lost response). A rota that reads as filled when it is not is the
+   nearest thing here to a patient-safety hazard.
+2. **Decisions before any healthcare use (the owner).** WPM-T714: site, role, competence and supervision per duty; the verification
+   source and date of a registration (WPM-R317 says what is missing); the downtime rota; clinical safety assurance where it applies.
+   Spec first; none is built.
+3. **Sign-in and the session.** WPM-T673 to WPM-T680 (the proxy's own-request proof, key rollover, one full-stack test with sign-in
+   on, an ended session), WPM-T579 (multi-factor context required in the token), WPM-T746 (the inspector's realm role).
+4. **What a health buyer's supplier assurance asks for.** WPM-T576 to WPM-T578 (support access approved by the buyer, a deployment
+   pinned to its organizations), WPM-T580 (scan the image), WPM-T687 (a release waits for an approver), WPM-T725 (the release gates),
+   WPM-T715 (a container image for the interface).
+5. **Operator documents that match the code.** WPM-T726, WPM-T718, WPM-T719, WPM-T727.
+6. **Lists and screens.** WPM-T721, WPM-T722, WPM-T751 (what this pass found and left), WPM-T728.
+7. **People other than the author.** WPM-T201 (penetration test), WPM-T202 (accessibility audit with assistive-technology users),
+   WPM-T155 (professional translation review). No software task replaces these, and each locale string added here is one more
+   unreviewed translation.
+
+**Open questions (section AB).** Should a masked payslip's `null` amounts be a breaking change note for integrators in the next
+release, or wait for a major version (WPM-D260 took the first)? Should the load tester be kept, given CI's `scripts/load-test.sh` is
+the tool whose figures are quoted (WPM-T749)?

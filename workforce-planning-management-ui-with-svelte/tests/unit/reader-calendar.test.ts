@@ -11,6 +11,7 @@ import {
   isoDateIn,
   readerRegion,
   todayIso,
+  utcDateIso,
   weekInfo,
 } from "../../src/lib/reader-calendar";
 
@@ -137,5 +138,41 @@ describe("no page takes today as the UTC date", () => {
       )
       .map((f) => relative(here, f));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('the UTC date a service is sent for "from now" (WPM-T710)', () => {
+  const before = new Date("2026-12-10T23:59:59.999Z");
+  const after = new Date("2026-12-11T00:00:00.000Z");
+
+  it("changes at UTC midnight, to the millisecond", () => {
+    expect(utcDateIso(before)).toBe("2026-12-10");
+    expect(utcDateIso(after)).toBe("2026-12-11");
+    expect(utcDateIso(new Date("2026-12-10T00:00:00Z"))).toBe("2026-12-10");
+  });
+
+  it("is not the reader's date: at +13:00 the reader is a day ahead, at -10:00 a day behind", () => {
+    // 23:30 UTC on the 10th: 12:30 on the 11th in Tongatapu (+13:00). A shift under way now started on the UTC 10th.
+    const lateUtc = new Date("2026-12-10T23:30:00Z");
+    expect(todayIso("Pacific/Tongatapu", lateUtc)).toBe("2026-12-11");
+    expect(utcDateIso(lateUtc)).toBe("2026-12-10");
+    // 00:30 UTC on the 11th: 14:30 on the 10th in Honolulu (-10:00).
+    const earlyUtc = new Date("2026-12-11T00:30:00Z");
+    expect(todayIso("Pacific/Honolulu", earlyUtc)).toBe("2026-12-10");
+    expect(utcDateIso(earlyUtc)).toBe("2026-12-11");
+  });
+
+  it("does not depend on the zone the code runs in", () => {
+    const zone = process.env.TZ;
+    try {
+      for (const tz of ["Pacific/Tongatapu", "Pacific/Honolulu", "UTC"]) {
+        process.env.TZ = tz;
+        expect(utcDateIso(before), tz).toBe("2026-12-10");
+        expect(utcDateIso(after), tz).toBe("2026-12-11");
+      }
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
 });

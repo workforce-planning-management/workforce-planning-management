@@ -29,6 +29,15 @@
   let navOpen = $state(false);
   let hamburgerButton: HTMLButtonElement | undefined = $state();
   let drawerNav: HTMLElement | undefined = $state();
+  let mainElement: HTMLElement | undefined = $state();
+
+  // The skip link (WPM-T724, WCAG 2.4.1): the first thing the Tab key reaches on every page. It moves focus to the main
+  // landmark itself, past the header and its pickers, without adding a fragment to the address.
+  function skipToMain(event: MouseEvent) {
+    event.preventDefault();
+    mainElement?.focus();
+    mainElement?.scrollIntoView();
+  }
 
   const NAV_LINKS = [
     ["/workers", "nav.workers"],
@@ -209,6 +218,9 @@
   });
 </script>
 
+<a class="skip-link" href="#main" data-testid="skip-link" onclick={skipToMain}
+  >{t("chrome.skipToContent")}</a
+>
 <nav class="top" aria-label={t("brand.name")}>
   <button
     bind:this={hamburgerButton}
@@ -265,7 +277,7 @@
         search: t("chrome.search"),
         searchInput: t("chrome.searchInput"),
         searchSubmit: t("chrome.searchSubmit"),
-        theme: "Theme",
+        theme: t("chrome.theme"),
         locale: t("chrome.language"),
         textSize: t("nav.text_size"),
         share: t("nav.share"),
@@ -368,7 +380,7 @@
   </nav>
 </Drawer>
 
-<main id="main">
+<main id="main" tabindex="-1" bind:this={mainElement}>
   {@render children()}
 </main>
 
@@ -383,6 +395,32 @@
 <style>
   .spacer {
     flex: 1;
+  }
+
+  /* The skip link is off the top of the page until the keyboard reaches it, then sits over the header's start corner
+     in the theme's reading colours (WPM-T724). Logical insets, so it is at the start edge in a right-to-left locale. */
+  .skip-link {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-start: 0.5rem;
+    z-index: 100;
+    padding: 0.5rem 0.9rem;
+    border: 2px solid var(--ink);
+    border-radius: 0.25rem;
+    background: var(--panel);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: underline;
+    transform: translateY(-300%);
+  }
+  .skip-link:focus {
+    transform: none;
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* The main landmark takes focus only from the skip link (tabindex="-1"); it is not a control, so it draws no ring. */
+  main:focus {
+    outline: none;
   }
 
   /* One line under every page: the privacy notice (WPM-R253). */

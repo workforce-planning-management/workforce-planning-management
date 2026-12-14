@@ -238,15 +238,15 @@
               onsubmit={(event) => {
                 event.preventDefault();
                 const target = skills.find((x) => x.pid === mergeInto);
-                if (!target || !confirm(`Merge "${s.name}" into "${target.name}"? "${s.name}" is retired.`)) return;
+                if (!target || !confirm(tf("pages.skills.merge_confirm", { from: s.name, to: target.name }))) return;
                 void run(async () => {
                   const r = await mergeSkill(s.pid, mergeInto);
-                  notice = `Merged "${s.name}" into "${target.name}": ${r.records_moved} moved, ${r.records_merged} combined.`;
+                  notice = tf("pages.skills.merged_notice", { from: s.name, to: target.name, moved: r.records_moved, merged: r.records_merged });
                   merging = null;
                 });
               }}
             >
-              <select aria-label={`Merge ${s.name} into`} bind:value={mergeInto} required>
+              <select aria-label={tf("pages.skills.merge_into_label", { name: s.name })} bind:value={mergeInto} required>
                 <option value="" disabled>{t("pages.skills.merge_into")}</option>
                 {#each skills.filter((x) => x.pid !== s.pid) as other (other.pid)}<option value={other.pid}>{other.name}</option>{/each}
               </select>
@@ -258,10 +258,10 @@
             <button
               type="button"
               onclick={() => {
-                if (confirm(`Delete "${s.name}"? Only possible when nothing uses it.`)) {
+                if (confirm(tf("pages.skills.delete_confirm", { name: s.name }))) {
                   void run(async () => {
                     await deleteSkill(s.pid);
-                    notice = `Deleted "${s.name}".`;
+                    notice = tf("pages.skills.deleted_notice", { name: s.name });
                   });
                 }
               }}

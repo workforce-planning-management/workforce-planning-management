@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { readNext, readPages, type PageReader } from "../../src/lib/paged";
+import {
+  counted,
+  readNext,
+  readPages,
+  type PageReader,
+} from "../../src/lib/paged";
 
 /** A service with `n` rows that hands out a cursor while more follow; `seen` records the cursors it was sent. */
 const service =
@@ -13,6 +18,32 @@ const service =
     );
     return { items, next: from + limit < n ? `c${from + limit}` : null };
   };
+
+describe("a count from a first page (WPM-T721)", () => {
+  it("is the whole only when the service says nothing follows", () => {
+    expect(counted({ items: [1, 2, 3], next: null })).toEqual({
+      count: 3,
+      more: false,
+    });
+    expect(counted({ items: [], next: null })).toEqual({
+      count: 0,
+      more: false,
+    });
+  });
+
+  it("says more exist when a next page is named, and never guesses how many", () => {
+    expect(counted({ items: [1, 2, 3], next: "C2" })).toEqual({
+      count: 3,
+      more: true,
+    });
+    // A full page with no next page is the whole list, not "more".
+    const full = Array.from({ length: 500 }, (_, i) => i);
+    expect(counted({ items: full, next: null })).toEqual({
+      count: 500,
+      more: false,
+    });
+  });
+});
 
 describe("paged lists", () => {
   it("reads the first page, and knows there is more from the cursor", async () => {

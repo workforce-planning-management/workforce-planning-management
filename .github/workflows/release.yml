@@ -7,6 +7,8 @@ name: Release
 # `ghcr.io/<owner>/<repo>-api:<version>` and `:<sha>`, attaches a CycloneDX
 # software bill of materials, and creates a GitHub release with generated notes.
 # From v0.1.2 the image is signed (cosign, keyless) and carries SLSA build provenance; both are verified before the release is created.
+# The image is scanned for known vulnerabilities before it is pushed (WPM-T580, `scripts/scan-image.sh`): a critical finding with a
+# fix available stops the release, and the counts of the rest go in the release notes. Added 2026-12-11; no release has run it yet.
 # First run: tag v0.1.0 (2026-10-19) succeeded and created the release with its SBOM.
 # v0.1.2 (2026-10-20) was the first run of the signing, provenance and verification steps; they passed.
 
@@ -70,15 +72,11 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}-api"
           echo "image=${image}" >> "$GITHUB_OUTPUT"
-      - name: build and push the API image (Podman)
-        id: image
+      - name: build the API image (Podman)
         env:
           IMAGE: ${{ steps.meta.outputs.image }}
           VERSION: ${{ needs.verify.outputs.version }}
-          REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "${REGISTRY_TOKEN}" | podman login ghcr.io --username "${REGISTRY_USER}" --password-stdin
           podman build -f workforce-planning-management-service-with-rust/Containerfile \
             --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${GITHUB_SHA}" \
             -t "${IMAGE}:${GITHUB_REF_NAME}" -t "${IMAGE}:${GITHUB_SHA}" \
@@ -88,6 +86,22 @@ jobs:
           label_revision=$(podman inspect "${IMAGE}:${GITHUB_REF_NAME}" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
           test "${label_version}" = "${VERSION}" || { echo "image label version ${label_version} != crate version ${VERSION}"; exit 1; }
           test "${label_revision}" = "${GITHUB_SHA}" || { echo "image label revision ${label_revision} != commit ${GITHUB_SHA}"; exit 1; }
+      # WPM-T580: nothing is pushed if the image has a critical finding with a fix available. Trivy runs as a container pinned
+      # by digest (in the script); the vulnerability database is downloaded now and is not pinned, so the answer is the one
+      # for the day of the release. The job log lists every HIGH and CRITICAL finding; the release notes carry the counts.
+      - name: scan the image for known vulnerabilities (Trivy)
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          SCAN_COUNTS_FILE: ${{ runner.temp }}/image-scan.txt
+        run: scripts/scan-image.sh "${IMAGE}:${GITHUB_REF_NAME}"
+      - name: push the API image
+        id: image
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${REGISTRY_TOKEN}" | podman login ghcr.io --username "${REGISTRY_USER}" --password-stdin
           podman push --digestfile "$RUNNER_TEMP/digest" "${IMAGE}:${GITHUB_REF_NAME}"
           podman push "${IMAGE}:${GITHUB_SHA}"
           echo "digest=$(cat "$RUNNER_TEMP/digest")" >> "$GITHUB_OUTPUT"
@@ -122,7 +136,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ${{ steps.meta.outputs.image }}
+          SCAN_COUNTS_FILE: ${{ runner.temp }}/image-scan.txt
         run: |
+          # The scan's line of counts by severity (WPM-T580); the findings themselves are in this run's log.
+          scan="$(cat "${SCAN_COUNTS_FILE}")"
           gh release create "${GITHUB_REF_NAME}" sbom.cdx.json \
             --title "${GITHUB_REF_NAME}" --generate-notes \
-            --notes "Image: ${IMAGE}:${GITHUB_REF_NAME} (also :${GITHUB_SHA}). Sign-in enforcement is on by default; see spec/auth.md."
+            --notes "Image: ${IMAGE}:${GITHUB_REF_NAME} (also :${GITHUB_SHA}). Sign-in enforcement is on by default; see spec/auth.md.
+
+          ${scan}"

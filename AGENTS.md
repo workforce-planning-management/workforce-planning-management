@@ -5,7 +5,7 @@ the short entry point; the detail is in [`AGENTS/`](AGENTS/). Each subproject
 also has its own [API](workforce-planning-management-service-with-rust/AGENTS.md)
 and [UI](workforce-planning-management-ui-with-svelte/AGENTS.md) guide for
 stack-level detail, and so do the two mobile apps, [iPhone](workforce-planning-management-mobile-app-with-swift/AGENTS.md)
-and [Android](workforce-planning-management-mobile-app-with-kotlin/AGENTS.md). (Updated 2026-12-07, through WPM-T739; the site, WPM-T392.)
+and [Android](workforce-planning-management-mobile-app-with-kotlin/AGENTS.md). (Updated 2026-12-10, through WPM-T751; the site, WPM-T392.)
 
 > ⚠️ **Demo software, not yet ready for production use.** Synthetic data only.
 > [The path to production](locales/en-001/path-to-production/index.md) says what
@@ -65,7 +65,7 @@ and [Android](workforce-planning-management-mobile-app-with-kotlin/AGENTS.md). (
   `status.py`, `llms.py`), the demo filler, backup and restore, and the least-privilege drill (`verify-db-roles.sh`).
 - `workforce-planning-management.github.io/` — the static documentation site (SvelteKit, Lily), exported with `git subtree` by
   `make publish-github-pages` (`bin/publish-github-pages`); published at <https://workforce-planning-management.github.io/> ([spec/github-pages-site.md](spec/github-pages-site.md)).
-- `docs/` — guides beside the spec: [the family bridges tutorial](docs/tutorials/family-bridges.md) and the UK NHS notes.
+- `docs/` — guides beside the spec: [the tutorials](docs/tutorials/index.md) (a first hour with the demo, an evaluator's guide for health and government, the family bridges) and the UK NHS notes.
 - `.github/workflows/` — `ci.yml` (every gate) and `release.yml`; every action and image pinned to a digest.
 - `.sota/` — the 2026-10-05 benchmark scan record (`last-scan.json`, the rubric).
 - [`llms.txt`](llms.txt) / [`llms.json`](llms.json) — a map of the repo for agents.

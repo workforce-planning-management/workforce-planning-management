@@ -12,7 +12,8 @@ import { catalogues, ui } from "../../src/lib/i18n.ts";
 /** A locale's page for a section, by the directory that holds it: the directories are named in each locale's language (WPM-R311). */
 const sectionFile = (locale: string, section: "for" | "start" | "path-to-production" | "privacy"): string =>
   `locales/${locale}/${(docs.sections as Record<string, Record<string, string>>)[locale]?.[section] ?? section}/index.md`;
-import { search } from "../../src/lib/search.ts";
+import { gzipSync } from "node:zlib";
+import { SEARCH_BUDGET, SEARCH_LANGUAGES, search } from "../../src/lib/search.ts";
 
 type Brief = { locale: string; slug: string; peer: string | null };
 const BRIEFS: Brief[] = docs.briefs;
@@ -353,6 +354,54 @@ test("the pages picker goes to a page without reloading", async ({ page }) => {
   await expect(page).toHaveURL(/\/install\/$/);
 });
 
+test("a newcomer reaches the tutorials from the home page, in English and from another locale, and their links lead somewhere (WPM-T751)", async ({ page, request }) => {
+  const tutorials = DOC_PAGES.filter((d) => d.path.startsWith("docs/tutorials/"));
+  expect(tutorials.map((d) => d.slug)).toEqual(["tutorials", "first-hour", "evaluating-for-health-and-government", "family-bridges"]);
+  // From the home page: the header names the tutorials, and the tutorials page lists each one.
+  await page.goto("/");
+  await page.locator(".site-header nav").getByRole("link", { name: ui(null).nav.tutorials, exact: true }).click();
+  await expect(page).toHaveURL(/\/tutorials\/$/);
+  await expect(page.locator("main h1")).toHaveText("Tutorials");
+  for (const d of tutorials.slice(1)) await expect(page.locator(`main table a[href$="/${d.slug}/"]`), d.slug).toHaveCount(1);
+  await page.locator('main table a[href$="/first-hour/"]').click();
+  await expect(page).toHaveURL(/\/first-hour\/$/);
+  await expect(page.locator("main h1")).toBeVisible();
+  // The pages picker lists the two tutorials the header does not name, by their catalogue titles.
+  await page.getByRole("button", { name: ui(null).pickers.pages, exact: true }).click();
+  await expect(page.locator(".link-picker-link").filter({ hasText: ui(null).nav.firstHour })).toBeVisible();
+  await expect(page.locator(".link-picker-link").filter({ hasText: ui(null).nav.evaluating })).toBeVisible();
+  // Each tutorial has its headings; a link to a page of the site answers, a link within the page names a heading there,
+  // and every other link goes to the repository or another site.
+  for (const d of tutorials) {
+    await page.goto(`/${d.slug}/`);
+    await expect(page.locator("main h1"), d.slug).toHaveCount(1);
+    expect(await page.locator("main h2").count(), d.slug).toBeGreaterThanOrEqual(d.slug === "tutorials" ? 0 : 3);
+    const links = await page.locator("main a").evaluateAll((all) =>
+      all.map((a) => ({ raw: a.getAttribute("href") ?? "", url: (a as HTMLAnchorElement).href, own: (a as HTMLAnchorElement).origin === location.origin })),
+    );
+    expect(links.length, d.slug).toBeGreaterThan(3);
+    for (const link of links) {
+      if (link.raw.startsWith("#")) {
+        expect(await page.locator(`[id="${decodeURIComponent(link.raw.slice(1))}"]`).count(), `${d.slug} ${link.raw}`).toBe(1);
+      } else if (link.own) {
+        expect((await request.get(link.url.replace(/#.*$/, ""))).status(), `${d.slug} ${link.raw}`).toBe(200);
+      } else {
+        expect(link.url, `${d.slug} ${link.raw}`).toMatch(/^(https:\/\/|http:\/\/localhost[:/]|mailto:)/);
+      }
+    }
+  }
+  // From another locale: the header names the tutorials in that language; the page itself is English and says so in its lang.
+  for (const locale of ["de-de", "ar-001"] as const) {
+    await page.goto(`/${locale}/`);
+    expect(ui(locale).nav.tutorials).not.toBe(ui(null).nav.tutorials);
+    await page.locator(".site-header nav").getByRole("link", { name: ui(locale).nav.tutorials, exact: true }).click();
+    await expect(page).toHaveURL(/\/tutorials\/$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(page.locator("main h1")).toHaveText("Tutorials");
+  }
+});
+
 test("the share picker copies the link and builds each destination", async ({ page, context }) => {
   await page.addInitScript(noShareSheet);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -382,6 +431,37 @@ test("a search from the bar lists the pages holding every word, in their own lan
   await expect(hit).toHaveAttribute("dir", "rtl");
   await page.goto("/search/?q=zzqqzz");
   await expect(page.getByTestId("search-count")).toHaveText(/: 0$/);
+});
+
+// WPM-T728: what a search costs a reader. No page asks for the index until there is a query; then the reader's own
+// language's file comes first, the others after it, and all of them stay within the budget.
+test("the search index is fetched only for a query, the reader's language first, and is within its size budget", async ({ page, request }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.includes("search-index")) asked.push(path);
+  });
+  for (const route of ["/", "/cy-001/", "/cy-001/search/"]) await page.goto(route, { waitUntil: "networkidle" });
+  expect(asked).toEqual([]);
+
+  await page.goto("/cy-001/search/?q=risg");
+  await expect(page.getByTestId("search-count")).toBeVisible();
+  expect(asked[0]).toBe("/search-index/cy.json");
+  expect([...asked].sort()).toEqual(SEARCH_LANGUAGES.map((l) => `/search-index/${l}.json`).sort());
+  // The reader's own language is listed first.
+  await expect(page.locator(".hits a").first()).toHaveAttribute("lang", /^cy-/);
+
+  let total = 0;
+  for (const l of SEARCH_LANGUAGES) {
+    const response = await request.get(`/search-index/${l}.json`);
+    expect(response.status(), l).toBe(200);
+    const bytes = gzipSync(await response.body()).length;
+    expect(bytes, `/search-index/${l}.json`).toBeLessThan(SEARCH_BUDGET.file);
+    total += bytes;
+  }
+  expect(total).toBeLessThan(SEARCH_BUDGET.total);
+  // The single file of every page's text is gone.
+  expect((await request.get("/search-index.json")).status()).toBe(404);
 });
 
 test("the search matches every word, title matches first", () => {
@@ -656,14 +736,123 @@ test("the sitemap index lists the site's own pages and one sitemap per locale, e
     urls.push(...[...text.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? ""));
   }
   expect(new Set(urls).size).toBe(urls.length);
-  // What the single sitemap held before, plus each locale's own search page.
-  expect(urls.length).toBe(docRoutes.length + homeRoutes.length + productionRoutes.length + privacyRoutes.length + listRoutes.length + briefRoutes.length + 1 + BRIEF_LOCALES.length);
+  // Every page and each locale's own search page, but not `/` (in `docRoutes`) or `/search/`: their canonical pages
+  // are `/en-001/` and `/en-001/search/`, and a sitemap lists canonical addresses only (WPM-T728).
+  expect(urls.length).toBe(docRoutes.length - 1 + homeRoutes.length + productionRoutes.length + privacyRoutes.length + listRoutes.length + briefRoutes.length + BRIEF_LOCALES.length);
+  expect(urls).not.toContain("https://workforce-planning-management.github.io/");
+  expect(urls).not.toContain("https://workforce-planning-management.github.io/search/");
+  expect(urls).toContain("https://workforce-planning-management.github.io/en-001/");
+  expect(urls).toContain("https://workforce-planning-management.github.io/en-001/search/");
+  // Every address a sitemap lists is a page whose own canonical link is that address.
+  for (const url of [...urls.filter((u) => !/\/for\/./.test(u)), ...urls.filter((u) => /\/for\/./.test(u)).filter((_, i) => i % 25 === 0)]) {
+    const html = await (await request.get(new URL(url).pathname)).text();
+    expect(html, url).toContain(`<link rel="canonical" href="${url}"/>`);
+  }
   const cy = await (await request.get("/cy-001/sitemap.xml")).text();
   expect(cy).toContain("/cy-001/</loc>");
   expect(cy).toContain("/cy-001/for/prif-swyddog-risg/</loc>");
   expect(cy).toContain('hreflang="ja-jp"');
   expect(cy).toContain('hreflang="x-default"');
   expect(cy).not.toContain("<loc>https://workforce-planning-management.github.io/zh-001/");
+});
+
+// WPM-T728: the canonical and alternate (hreflang) links in the head of the built pages. One canonical, which is a page
+// that exists and names itself; every alternate is a page that exists, is in the locale it is named for, and lists
+// the same alternates back; a translated page is among its own alternates; `x-default` is the `en-001` page.
+const SITE = "https://workforce-planning-management.github.io";
+type HeadLinks = { status: number; lang: string; dir: string; canonical: string[]; alternates: [string, string][] };
+const firstBrief = (locale: string): string => briefRoute(BRIEFS.find((b) => b.locale === locale) as Brief);
+const HEAD_PAGES: { name: string; route: string; canonical: string; locale: string | null; rtl?: boolean }[] = [
+  { name: "the root, which shows the default locale's home", route: "/", canonical: "/en-001/", locale: null },
+  { name: "the default locale's home", route: "/en-001/", canonical: "/en-001/", locale: "en-001" },
+  { name: "the default locale's tutorial", route: "/en-001/start/", canonical: "/en-001/start/", locale: "en-001" },
+  { name: "a non-default locale's privacy notice", route: "/de-de/privacy/", canonical: "/de-de/privacy/", locale: "de-de" },
+  { name: "a non-default locale's role brief, named in its own script", route: firstBrief("ja-jp"), canonical: firstBrief("ja-jp"), locale: "ja-jp" },
+  { name: "a right-to-left locale's home", route: "/ar-001/", canonical: "/ar-001/", locale: "ar-001", rtl: true },
+  { name: "a right-to-left locale's role brief", route: firstBrief("ar-001"), canonical: firstBrief("ar-001"), locale: "ar-001", rtl: true },
+  { name: "a second right-to-left locale's path to production", route: "/ur-001/path-to-production/", canonical: "/ur-001/path-to-production/", locale: "ur-001", rtl: true },
+  { name: "the locale-less search", route: "/search/", canonical: "/en-001/search/", locale: null },
+  { name: "a locale's search", route: "/cy-001/search/", canonical: "/cy-001/search/", locale: "cy-001" },
+];
+const ENGLISH_ONLY = ["/install/", "/docs/", "/first-hour/", "/compare/", "/compare/adp/"];
+
+test.describe("the canonical and hreflang links of the built pages", () => {
+  const seen = new Map<string, Promise<HeadLinks>>();
+  /** The head links of the page at an address path (percent-encoded), read from the built HTML. */
+  const head = (request: import("@playwright/test").APIRequestContext, path: string): Promise<HeadLinks> => {
+    let found = seen.get(path);
+    if (!found) {
+      found = request.get(path).then(async (response) => {
+        const html = await response.text();
+        const top = html.slice(0, html.indexOf("</head>"));
+        return {
+          status: response.status(),
+          lang: /<html lang="([^"]*)"/.exec(html)?.[1] ?? "",
+          dir: /<html lang="[^"]*" dir="([^"]*)"/.exec(html)?.[1] ?? "",
+          canonical: [...top.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1] ?? ""),
+          alternates: [...top.matchAll(/<link rel="alternate" hreflang="([^"]*)" href="([^"]*)"/g)].map((m) => [m[1] ?? "", m[2] ?? ""] as [string, string]),
+        };
+      });
+      seen.set(path, found);
+    }
+    return found;
+  };
+  const pathOf = (address: string): string => {
+    expect(address.startsWith(`${SITE}/`), address).toBe(true);
+    // An address in a link is percent-encoded: plain ASCII, whatever the script of the page's name.
+    expect(address, address).toMatch(/^[\x21-\x7e]+$/);
+    return address.slice(SITE.length);
+  };
+
+  for (const p of HEAD_PAGES)
+    test(`${p.name} (${p.route})`, async ({ request }) => {
+      const own = await head(request, encodeURI(p.route));
+      expect(own.status).toBe(200);
+      expect(own.lang).toBe(p.locale ?? "en");
+      expect(own.dir).toBe(p.rtl ? "rtl" : "ltr");
+
+      // One canonical: the page itself, or the en-001 page a locale-less twin shows. It exists and names itself.
+      expect(own.canonical).toEqual([`${SITE}${encodeURI(p.canonical)}`]);
+      const target = await head(request, pathOf(own.canonical[0] as string));
+      expect(target.status).toBe(200);
+      expect(target.canonical).toEqual(own.canonical);
+
+      // Each locale once, and x-default, which the site uses: the en-001 page.
+      const codes = own.alternates.map(([code]) => code);
+      expect(new Set(codes).size).toBe(codes.length);
+      expect([...codes].sort()).toEqual([...BRIEF_LOCALES, "x-default"].sort());
+      const byCode = new Map(own.alternates);
+      expect(byCode.get("x-default")).toBe(byCode.get("en-001"));
+      // The canonical page is among the alternates, under its own locale: hreflang must name the page itself.
+      expect(byCode.get(p.locale ?? "en-001")).toBe(own.canonical[0]);
+
+      // Every alternate is a page of the build, in the locale it is named for, that is its own canonical and lists
+      // the same alternates back.
+      for (const [code, address] of own.alternates) {
+        const other = await head(request, pathOf(address));
+        expect(other.status, `${code} ${address}`).toBe(200);
+        expect(other.canonical, `${code} ${address}`).toEqual([address]);
+        if (code !== "x-default") expect(other.lang, address).toBe(code);
+        expect(other.alternates, `${code} ${address}`).toEqual(own.alternates);
+      }
+    });
+
+  for (const route of ENGLISH_ONLY)
+    test(`an English-only document is its own canonical and names no alternate (${route})`, async ({ request }) => {
+      const own = await head(request, route);
+      expect(own.status).toBe(200);
+      expect(own.lang).toBe("en");
+      expect(own.canonical).toEqual([`${SITE}${route}`]);
+      // No translation of it exists, so it names none: not itself, and not an x-default.
+      expect(own.alternates).toEqual([]);
+    });
+
+  test("the not-found page has no canonical and no alternate, because it is served at any address", async ({ request }) => {
+    const own = await head(request, "/404.html");
+    expect(own.status).toBe(200);
+    expect(own.canonical).toEqual([]);
+    expect(own.alternates).toEqual([]);
+  });
 });
 
 // WPM-T525: RFC 9116. The file is served from /.well-known/, names a contact and the policy, and has not expired.

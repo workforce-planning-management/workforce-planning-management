@@ -80,7 +80,8 @@
     "balances": "휴가 잔여",
     "payslips": "급여명세서",
     "reviews": "평가",
-    "training": "교육"
+    "training": "교육",
+    "eraseConfirm": "이 기록을 삭제(익명화)할까요?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "괜찮습니다",
     "dismissed": "닫기",
     "rules": "권리 규칙",
-    "uptake": "이용 현황"
+    "uptake": "이용 현황",
+    "pulseFailed": "이 설문의 결과를 읽지 못했습니다.",
+    "pulseAllFailed": "설문 결과를 읽지 못했습니다."
   },
   "ap": {
     "title": "360° 평가",
@@ -166,7 +169,9 @@
     "pages": "페이지",
     "search": "사람 검색",
     "searchInput": "이름, 직함 또는 부서",
-    "searchSubmit": "검색"
+    "searchSubmit": "검색",
+    "skipToContent": "본문으로 건너뛰기",
+    "theme": "테마"
   },
   "share": {
     "copy_link": "링크 복사",
@@ -222,7 +227,13 @@
     "overAverage": "평균 {limit}시간 한도 초과({from})",
     "restUnder": "휴식 간격이 {limit}시간 미만",
     "allClear": "근로 시간 경고 없음",
-    "notConfigured": "설정된 한도가 없음: 직원 {total}명 중 주간 평균은 {average}, 휴식 간격은 {rest}(근무 지역에 적용되는 관할 프로필이 없음)"
+    "notConfigured": "설정된 한도가 없음: 직원 {total}명 중 주간 평균은 {average}, 휴식 간격은 {rest}(근무 지역에 적용되는 관할 프로필이 없음)",
+    "gapHours": "{hours}시간",
+    "gapHoursMinutes": "{hours}시간 {minutes}분",
+    "rotaWindow": "오늘 이후의 근무조",
+    "notAvailable": {
+      "other": "배정된 {count}명이 근무할 수 없습니다"
+    }
   },
   "dev": {
     "cycles": "평가 주기",
@@ -238,7 +249,10 @@
     "employerUnresolved": "요율이 확정되지 않음",
     "employerTotal": "이번 급여 실행의 고용주 비용 합계",
     "net": "실수령액",
-    "deductions": "공제"
+    "deductions": "공제",
+    "withheld": "숨김",
+    "approve": "승인",
+    "reopen": "다시 열기"
   },
   "bench": {
     "flag": "표시"
@@ -1078,7 +1092,8 @@
       "confirm_withdraw": "철회 확인(기록된 항목은 유지됨)",
       "requirements": "요건",
       "skill": "개발하는 기술(선택)",
-      "no_skill": "지정된 기술 없음"
+      "no_skill": "지정된 기술 없음",
+      "registrations_basis": "이 상태는 기록된 시작일과 만료일로 정한 것입니다. 규제 기관의 등록부와 대조한 것이 아닙니다."
     },
     "development": {
       "criticality": "— {department}(중요도 {criticality})"
@@ -1275,7 +1290,9 @@
       "escalation_history": "에스컬레이션 이력",
       "level": "단계",
       "budget_needs_currency": "예산에는 통화가 필요합니다. EUR, JPY, INR처럼 세 글자 코드를 입력하세요.",
-      "bad_budget": "예산을 0 이상의 숫자로 입력하세요."
+      "bad_budget": "예산을 0 이상의 숫자로 입력하세요.",
+      "plan_timeline_caption": "계획 기간과 수요 항목의 목표일",
+      "plans_unread": "읽지 못한 계획({count}건): {names}. 타임라인에 없으며 계획 인원은 알 수 없습니다."
     },
     "requisitionsPid": {
       "hired": "→ 채용됨"
@@ -1388,7 +1405,12 @@
       "merge_2": "병합…",
       "delete": "삭제",
       "no_skills_match": "일치하는 기술이 없습니다.",
-      "showing_200_of_narrow_the_search": "{shown}개 중 200개를 표시합니다. 검색 범위를 좁히세요."
+      "showing_200_of_narrow_the_search": "{shown}개 중 200개를 표시합니다. 검색 범위를 좁히세요.",
+      "merge_confirm": "\"{from}\"을(를) \"{to}\"에 병합할까요? \"{from}\"은(는) 폐기됩니다.",
+      "merged_notice": "\"{from}\"을(를) \"{to}\"에 병합했습니다. 옮긴 기록: {moved}. 합친 기록: {merged}.",
+      "delete_confirm": "\"{name}\"을(를) 삭제할까요? 아무 데도 쓰이지 않을 때만 가능합니다.",
+      "deleted_notice": "\"{name}\"을(를) 삭제했습니다.",
+      "merge_into_label": "{name}의 병합 대상"
     },
     "verify": {
       "page_title": "로그인 링크 — 인력 계획 관리",
@@ -1631,7 +1653,8 @@
     "padr": "성장 면담 — WPM",
     "help": "도움말 — WPM",
     "guides": "단계별 안내 — WPM",
-    "required": "내 필수 교육 및 인증 — WPM"
+    "required": "내 필수 교육 및 인증 — WPM",
+    "admin": "콘텐츠 관리자 — WPM"
   },
   "values": {
     "abandoned": "중단됨",
@@ -2237,7 +2260,9 @@
     "roleProfile": "직무 프로필",
     "course": "과정 참조",
     "headcount": "필요 인원",
-    "addPool": "의존하는 풀 추가"
+    "addPool": "의존하는 풀 추가",
+    "notRead": "읽지 못했습니다",
+    "notReadHint": "이 전환의 점검을 읽지 못해 준비 상태를 알 수 없습니다. 알 수 없음은 준비됨이 아닙니다."
   },
   "ew": {
     "title": "조기 경보",
@@ -2772,7 +2797,11 @@
     "consultation_ref": "새로 만들거나 변경된 점수에 대한 협의 기록(선택)"
   },
   "paging": {
-    "more": "더 보기"
+    "more": "더 보기",
+    "countPlus": "{count}+",
+    "firstCounted": "처음 {count}건만 세었습니다. 더 있습니다.",
+    "peopleCut": "이 목록에는 처음 {count}명이 있습니다. 더 있습니다.",
+    "morePeople": "더 많은 사람 보기"
   },
   "bargaining": {
     "intro": "이 조직이 인정하는 노동조합, 노사협의회, 직원 포럼과 그들이 포괄하는 직무 그룹입니다. 단체에는 연락 담당 직무가 있으며 지명된 개인은 없습니다. 누가 단체에 속해 있거나 대표하는지는 여기에 표시되지 않습니다.",
@@ -3541,5 +3570,10 @@
     "reasons": "사유",
     "total": "합계",
     "back": "확정된 모든 급여 처리"
+  },
+  "gantt": {
+    "expand": "{task} 펼치기",
+    "collapse": "{task} 접기",
+    "dependsOn": "선행 작업: {tasks}"
   }
 }

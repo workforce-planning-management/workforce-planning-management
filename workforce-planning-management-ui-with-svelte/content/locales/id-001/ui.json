@@ -80,7 +80,8 @@
     "balances": "Saldo cuti",
     "payslips": "Slip gaji",
     "reviews": "Penilaian",
-    "training": "Pelatihan"
+    "training": "Pelatihan",
+    "eraseConfirm": "Hapus (anonimkan) catatan ini?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "Tidak, terima kasih",
     "dismissed": "Abaikan",
     "rules": "Aturan hak",
-    "uptake": "Partisipasi"
+    "uptake": "Partisipasi",
+    "pulseFailed": "Hasil survei ini tidak dapat dibaca.",
+    "pulseAllFailed": "Hasil survei tidak dapat dibaca."
   },
   "ap": {
     "title": "Penilaian 360°",
@@ -166,7 +169,9 @@
     "pages": "Halaman",
     "search": "Cari orang",
     "searchInput": "Nama, jabatan, atau departemen",
-    "searchSubmit": "Cari"
+    "searchSubmit": "Cari",
+    "skipToContent": "Langsung ke konten utama",
+    "theme": "Tema"
   },
   "share": {
     "copy_link": "Salin tautan",
@@ -222,7 +227,13 @@
     "overAverage": "Di atas batas rata-rata {limit} jam ({from})",
     "restUnder": "Istirahat kurang dari {limit} jam",
     "allClear": "Tidak ada tanda waktu kerja",
-    "notConfigured": "Tidak ada batas yang dikonfigurasi: rata-rata mingguan untuk {average} dan jeda istirahat untuk {rest} dari {total} pekerja (tidak ada profil yurisdiksi yang berlaku untuk tempat mereka bekerja)"
+    "notConfigured": "Tidak ada batas yang dikonfigurasi: rata-rata mingguan untuk {average} dan jeda istirahat untuk {rest} dari {total} pekerja (tidak ada profil yurisdiksi yang berlaku untuk tempat mereka bekerja)",
+    "gapHours": "{hours} jam",
+    "gapHoursMinutes": "{hours} jam {minutes} mnt",
+    "rotaWindow": "Sif mulai hari ini dan seterusnya",
+    "notAvailable": {
+      "other": "{count} orang yang ditugaskan tidak tersedia"
+    }
   },
   "dev": {
     "cycles": "Siklus penilaian",
@@ -238,7 +249,10 @@
     "employerUnresolved": "Tarif belum ditentukan",
     "employerTotal": "Total biaya pemberi kerja dalam proses ini",
     "net": "Bersih",
-    "deductions": "Potongan"
+    "deductions": "Potongan",
+    "withheld": "Ditahan",
+    "approve": "Setujui",
+    "reopen": "Buka lagi"
   },
   "bench": {
     "flag": "Penanda"
@@ -1078,7 +1092,8 @@
       "confirm_withdraw": "Konfirmasi penarikan (entri yang tercatat tetap ada)",
       "requirements": "Persyaratan",
       "skill": "Keterampilan yang dikembangkan (opsional)",
-      "no_skill": "Tidak ada keterampilan disebut"
+      "no_skill": "Tidak ada keterampilan disebut",
+      "registrations_basis": "Status ini berasal dari tanggal mulai dan tanggal kedaluwarsa yang tercatat. Ini bukan pemeriksaan terhadap register badan pengatur."
     },
     "development": {
       "criticality": "— {department} (kekritisan {criticality})"
@@ -1275,7 +1290,9 @@
       "escalation_history": "Riwayat eskalasi",
       "level": "Tingkat",
       "budget_needs_currency": "Anggaran memerlukan mata uangnya: masukkan kode tiga huruf, misalnya EUR, JPY, atau INR.",
-      "bad_budget": "Masukkan anggaran sebagai angka, nol atau lebih."
+      "bad_budget": "Masukkan anggaran sebagai angka, nol atau lebih.",
+      "plan_timeline_caption": "Cakrawala rencana dan tanggal target baris kebutuhan",
+      "plans_unread": "Rencana yang tidak dapat dibaca ({count}): {names}. Rencana tersebut tidak ada di lini masa, dan jumlah orang yang direncanakan tidak diketahui."
     },
     "requisitionsPid": {
       "hired": "→ direkrut"
@@ -1388,7 +1405,12 @@
       "merge_2": "Gabungkan…",
       "delete": "Hapus",
       "no_skills_match": "Tidak ada keterampilan yang cocok.",
-      "showing_200_of_narrow_the_search": "Menampilkan 200 dari {shown}; persempit pencarian."
+      "showing_200_of_narrow_the_search": "Menampilkan 200 dari {shown}; persempit pencarian.",
+      "merge_confirm": "Gabungkan \"{from}\" ke \"{to}\"? \"{from}\" dipensiunkan.",
+      "merged_notice": "\"{from}\" digabungkan ke \"{to}\". Catatan dipindahkan: {moved}. Catatan disatukan: {merged}.",
+      "delete_confirm": "Hapus \"{name}\"? Hanya bisa jika tidak ada yang memakainya.",
+      "deleted_notice": "\"{name}\" dihapus.",
+      "merge_into_label": "Gabungkan {name} ke"
     },
     "verify": {
       "page_title": "Tautan masuk — Workforce Planning Management",
@@ -1631,7 +1653,8 @@
     "padr": "Penilaian pengembangan — WPM",
     "help": "Bantuan — WPM",
     "guides": "Panduan langkah demi langkah — WPM",
-    "required": "Pelatihan wajib dan sertifikasi saya — WPM"
+    "required": "Pelatihan wajib dan sertifikasi saya — WPM",
+    "admin": "Pengelola konten — WPM"
   },
   "values": {
     "abandoned": "ditinggalkan",
@@ -2237,7 +2260,9 @@
     "roleProfile": "Profil peran",
     "course": "Referensi kursus",
     "headcount": "Orang yang dibutuhkan",
-    "addPool": "Tambah kelompok yang menjadi ketergantungan"
+    "addPool": "Tambah kelompok yang menjadi ketergantungan",
+    "notRead": "tidak dapat dibaca",
+    "notReadHint": "Pemeriksaan untuk peralihan ini tidak dapat dibaca, sehingga kesiapannya tidak diketahui. Tidak diketahui bukan berarti siap."
   },
   "ew": {
     "title": "Peringatan dini",
@@ -2772,7 +2797,11 @@
     "consultation_ref": "Catatan konsultasi untuk skor baru atau yang diubah (opsional)"
   },
   "paging": {
-    "more": "Tampilkan lebih banyak"
+    "more": "Tampilkan lebih banyak",
+    "countPlus": "{count}+",
+    "firstCounted": "Hanya {count} yang pertama dihitung. Masih ada lagi.",
+    "peopleCut": "Daftar ini memuat {count} orang pertama. Masih ada lagi.",
+    "morePeople": "Tampilkan lebih banyak orang"
   },
   "bargaining": {
     "intro": "Serikat pekerja, dewan pekerja, dan forum karyawan yang diakui organisasi ini, beserta kelompok peran yang mereka cakup. Sebuah badan memiliki peran kontak, tidak pernah orang bernama. Tidak ada di sini yang menyebut siapa yang menjadi anggota atau mewakili sebuah badan.",
@@ -3541,5 +3570,10 @@
     "reasons": "Alasan",
     "total": "Total",
     "back": "Semua proses final"
+  },
+  "gantt": {
+    "expand": "Luaskan {task}",
+    "collapse": "Ciutkan {task}",
+    "dependsOn": "Bergantung pada: {tasks}"
   }
 }

@@ -16,6 +16,7 @@
     ROOT_HOME_LOCALE,
     SITE_LOCALE,
     SITE_URL,
+    canonicalRoute,
     hasHome,
     isBriefLocale,
     localeLanding,
@@ -88,16 +89,17 @@
   const privacyRoute = $derived(`/${locale ?? ROOT_HOME_LOCALE}/privacy/`);
   const nav = $derived([
     { label: s.nav.start, route: `/${locale && hasHome(locale) ? locale : ROOT_HOME_LOCALE}/start/` },
+    { label: s.nav.tutorials, route: "/tutorials/" },
     { label: s.nav.briefs, route: `/${locale ?? DEFAULT_BRIEF_LOCALE}/for/` },
     { label: s.nav.compare, route: "/compare/" },
     { label: s.nav.docs, route: "/docs/" },
   ]);
-  // The header names only the few places a newcomer wants; the pages picker lists them all.
+  // The header names only the few places a newcomer wants (the tutorials among them, WPM-T751); the pages picker lists them all.
   const allPages = $derived([
     ...nav,
     { label: s.nav.production, route: `/${locale ?? ROOT_HOME_LOCALE}/path-to-production/` },
     { label: s.nav.privacy, route: privacyRoute },
-    ...DOC_PAGES.filter((d) => d.key !== "docs").map((d) => ({ label: s.nav[d.key], route: `/${d.slug}/` })),
+    ...DOC_PAGES.filter((d) => d.key !== "docs" && d.key !== "tutorials").map((d) => ({ label: s.nav[d.key], route: `/${d.slug}/` })),
   ]);
   function current(route: string): boolean {
     if (route.endsWith("/for/")) return /\/for\//.test(page.url.pathname);
@@ -157,18 +159,22 @@
   const SITE_DIRECTORY = `${String.fromCodePoint(0x2066)}workforce-planning-management.github.io/${String.fromCodePoint(0x2069)}`;
 
   const themesUrl = $derived(`${href("/")}assets/themes/`.replace(/\/{2,}assets/, "/assets"));
-  const canonicalPath = $derived(page.url.pathname === "/" ? `/${ROOT_HOME_LOCALE}/` : page.url.pathname);
+  // The canonical address (`canonicalRoute`, WPM-T728). The not-found page has none: GitHub Pages serves it at
+  // whatever address was asked for. An address in a link is percent-encoded, as the canonical and the sitemaps are.
+  const canonicalPath = $derived(page.route.id === "/404" ? null : canonicalRoute(page.url.pathname));
 </script>
 
 <svelte:head>
-  <link rel="canonical" href={`${SITE_URL}${canonicalPath}`} />
+  {#if canonicalPath}
+    <link rel="canonical" href={`${SITE_URL}${canonicalPath}`} />
+  {/if}
   {#each Object.entries(alternates) as [l, route] (l)}
     {#if route}
-      <link rel="alternate" hreflang={l} href={`${SITE_URL}${route}`} />
+      <link rel="alternate" hreflang={l} href={`${SITE_URL}${encodeURI(route)}`} />
     {/if}
   {/each}
   {#if alternates[ROOT_HOME_LOCALE]}
-    <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${alternates[ROOT_HOME_LOCALE]}`} />
+    <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${encodeURI(alternates[ROOT_HOME_LOCALE])}`} />
   {/if}
 </svelte:head>
 

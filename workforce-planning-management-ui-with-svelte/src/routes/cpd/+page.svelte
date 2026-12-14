@@ -5,6 +5,8 @@
   units (hours or points).
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { todayIso } from "#lib/reader-calendar.js";
   import { formatDate, formatDateRange, numberToInput, parseNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
@@ -20,7 +22,6 @@
     listCpdEntries,
     listCpdRequirements,
     listSkills,
-    listWorkers,
     updateCpdRequirement,
     verifyCpdEntry,
     withdrawCpdRequirement,
@@ -102,10 +103,12 @@
     await readWorker();
   }
 
+  const roster = createPeople();
+
   $effect(() => {
     void (async () => {
       try {
-        workers = await listWorkers();
+        workers = await roster.load();
         skills = await listSkills();
       } catch (cause) {
         error = message(cause);
@@ -401,6 +404,7 @@
       {#each workers as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
     </select>
   </label>
+  <MorePeople people={roster} onadded={(all) => (workers = all)} />
 </p>
 
 {#if progress}
@@ -419,9 +423,15 @@
   {/if}
   {#if progress.registrations.length > 0}
     <h3>{t("pages.cpd.registrations")}</h3>
-    <ul>
+    <p class="muted" data-testid="cpd-registrations-basis">{t("pages.cpd.registrations_basis")}</p>
+    <ul data-testid="cpd-registration-list">
       {#each progress.registrations as r, index (index)}
-        <li>{r.body} — {r.expires_on ? formatDate(r.expires_on) : t("pages.cpd.no_expiry")} <span class="chip" class:warn={r.status === "expired" || r.status === "expiring"}>{tv(r.status)}</span></li>
+        <li>{r.body} — {r.expires_on ? formatDate(r.expires_on) : t("pages.cpd.no_expiry")} <span
+            class="chip"
+            class:warn={r.status === "expired" || r.status === "expiring"}
+            class:cpd-pending={r.status === "not_started"}
+            data-status={r.status}>{tv(r.status)}</span
+          ></li>
       {/each}
     </ul>
   {/if}
@@ -484,4 +494,10 @@
 
 <style>
   .warn, .chip.warn { color: #b45309; font-weight: 600; }
+  /* A registration that has not started yet is neither a warning nor in force: the word says so, and the chip is
+     drawn apart from both (a dashed edge and slanted text), never by colour alone (WPM-T713). */
+  .chip.cpd-pending {
+    border-style: dashed;
+    font-style: italic;
+  }
 </style>

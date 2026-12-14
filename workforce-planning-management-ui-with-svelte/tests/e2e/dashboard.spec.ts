@@ -125,7 +125,7 @@ test.describe("Dashboard (home page)", () => {
       await page.route("**/api/proxy/succession-plans/gaps", (route) =>
         route.fulfill({ json: { gaps: [{}, {}, {}] } }),
       );
-      await page.route("**/api/proxy/requisitions?status=open", (route) =>
+      await page.route("**/api/proxy/requisitions?status=open**", (route) =>
         route.fulfill({ json: [{}, {}, {}, {}, {}, {}] }),
       );
       await page.goto("/ceo");

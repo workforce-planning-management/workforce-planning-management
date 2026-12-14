@@ -559,9 +559,35 @@ async fn pulse_round_trip() {
         assert_eq!(results["overall"]["suppressed"], false);
         assert_eq!(results["overall"]["count"], 6);
 
+        // WPM-T722: the read of every survey's results gives each survey exactly what its own read gives, floored
+        // survey by survey, and a survey with no response is there and suppressed, not left out.
+        let all: Value = request.get("/api/pulse-surveys/results").await.json();
+        let without_time = |mut v: Value| {
+            v.as_object_mut().unwrap().remove("as_of");
+            v
+        };
+        let entry = |pid: &str| {
+            all.as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["survey"]["pid"] == pid)
+                .unwrap_or_else(|| panic!("{pid} not in {all}"))
+                .clone()
+        };
+        assert_eq!(without_time(entry(&open_pid)), without_time(results.clone()));
+        let closed_results = entry(&closed_pid);
+        assert_eq!(closed_results["overall"], json!({ "suppressed": true }));
+        assert_eq!(closed_results["departments"], json!([]));
+        let listed: Value = request.get("/api/pulse-surveys").await.json();
+        assert_eq!(all.as_array().unwrap().len(), listed.as_array().unwrap().len(), "one entry per survey listed");
+
         // No author anywhere: neither the results nor the audit trail
         // links a response to a worker.
         let raw = serde_json::to_string(&results).unwrap();
+        let raw_all = serde_json::to_string(&all).unwrap();
+        for worker in engineers.iter().chain([&accountant]) {
+            assert!(!raw_all.contains(worker.as_str()), "no worker pid in the results of all");
+        }
         for worker in engineers.iter().chain([&accountant]) {
             assert!(!raw.contains(worker.as_str()), "no worker pid in results");
         }

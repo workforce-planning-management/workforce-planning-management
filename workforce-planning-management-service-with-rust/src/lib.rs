@@ -93,6 +93,7 @@ pub mod controllers;
 /// The date helpers, from the domain crate (WPM-D203).
 pub use workforce_planning_management_domain::dates;
 pub mod db;
+pub mod deployment;
 pub mod hardening;
 pub mod idempotency;
 pub mod metrics;
@@ -113,6 +114,7 @@ pub mod sql_time;
 pub mod statutory_defaults;
 pub mod streaming;
 pub mod tasks;
+pub mod tenant_pin;
 pub mod validation;
 /// Header-based API versioning (`Accepts-version`) for the REST surface.
 pub mod version;

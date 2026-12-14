@@ -1,8 +1,9 @@
 // Workforce (`/workforce`): leave requests waiting for a decision, the shift rota, ergonomic issues and working-time
 // flags. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { WORKER, stubSignedIn } from "./support";
+import { WORKER, settled, stubSignedIn, useTheme } from "./support";
 
 const REQUEST = {
   pid: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -250,6 +251,214 @@ test.describe("Workforce", () => {
     );
   });
 
+  test("the board asks for shifts from today, says so, and offers the rest of a board longer than a page", async ({
+    page,
+  }) => {
+    await stubWorkforce(page);
+    const shift = (n: number, department: string) => ({
+      shift: {
+        ...SHIFT.shift,
+        pid: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb${n}`,
+        department,
+      },
+      assignments: [],
+    });
+    const asked: URL[] = [];
+    await page.route("**/api/proxy/shifts**", (route) => {
+      const url = new URL(route.request().url());
+      asked.push(url);
+      // The first page says another follows (the Link header, as the service sends it); the second is the last.
+      if (url.searchParams.get("cursor") === "C2")
+        return route.fulfill({ json: [shift(3, "pharmacy")] });
+      return route.fulfill({
+        json: [shift(1, "support"), shift(2, "theatres")],
+        headers: {
+          link: `</api/shifts?from=${url.searchParams.get("from")}&limit=500&cursor=C2>; rel="next"`,
+        },
+      });
+    });
+    await page.clock.setFixedTime(new Date("2026-12-10T12:00:00Z"));
+    await page.goto("/workforce");
+    const rota = page.getByTestId("rota");
+    await expect(rota).toContainText("theatres");
+    // The UTC date of the fixed instant: the service reads `from` as a UTC day.
+    const today = "2026-12-10";
+    expect(asked[0]?.searchParams.get("from")).toBe(today);
+    expect(asked[0]?.searchParams.has("to")).toBe(false);
+    expect(asked[0]?.searchParams.has("cursor")).toBe(false);
+    await expect(page.getByTestId("rota-window")).toHaveText(
+      "Shifts from today onward",
+    );
+
+    // More follow: the board says so, and is not passed off as whole.
+    const more = page.getByTestId("rota-more").getByTestId("load-more-button");
+    await expect(more).toBeVisible();
+    await expect(rota).not.toContainText("pharmacy");
+    // The whole page, in the app's real light and dark themes (the saved Lily theme, not the colour scheme alone).
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await expect(more).toBeVisible();
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(
+        result.violations.map(
+          (v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`,
+        ),
+        `axe (${theme} theme)`,
+      ).toEqual([]);
+      await page.getByTestId("rota-window").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: `test-results/rota-load-more-${theme}.png`,
+      });
+    }
+
+    await more.click();
+    await expect(rota).toContainText("pharmacy");
+    // The second page is added to the first: three shifts, each once.
+    for (const department of ["support", "theatres", "pharmacy"])
+      await expect(rota.getByText(department, { exact: true })).toHaveCount(1);
+    const second = asked.find((u) => u.searchParams.get("cursor") === "C2");
+    // The cursor is signed over the filters, so the next page sends the same window.
+    expect(second?.searchParams.get("from")).toBe(today);
+    // The last page: nothing more is offered.
+    await expect(
+      page.getByTestId("rota-more").getByTestId("load-more-button"),
+    ).toHaveCount(0);
+  });
+
+  test("a shift whose assigned person is not available counts who is, and says so in words (WPM-T711)", async ({
+    page,
+  }) => {
+    const seat = (n: number, available?: boolean) => ({
+      pid: `cccccccc-cccc-4ccc-8ccc-ccccccccccc${n}`,
+      worker_pid: WORKER.pid,
+      ...(available === undefined ? {} : { available }),
+    });
+    const shift = (n: number, department: string, rest: object) => ({
+      shift: {
+        ...SHIFT.shift,
+        pid: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb${n}`,
+        department,
+        required_headcount: 2,
+      },
+      ...rest,
+    });
+    await stubWorkforce(page);
+    await page.route("**/api/proxy/shifts**", (route) =>
+      route.fulfill({
+        json: [
+          // Two assigned, one of them not available: one seat is held, one is to fill.
+          shift(1, "theatres", {
+            assignments: [seat(1, true), seat(2, false)],
+            cover: { assigned: 2, available: 1, gap: 1 },
+          }),
+          // Fully covered.
+          shift(2, "pharmacy", {
+            assignments: [seat(3, true), seat(4, true)],
+            cover: { assigned: 2, available: 2, gap: 0 },
+          }),
+          // An older service: no cover, no availability.
+          shift(3, "support", { assignments: [seat(5), seat(6)] }),
+        ],
+      }),
+    );
+    // The morning of the shifts' day, so the calendar opens on their month.
+    await page.clock.setFixedTime(new Date("2026-11-02T06:00:00Z"));
+    await page.goto("/workforce");
+    const rota = page.getByTestId("rota");
+    const row = (department: string) =>
+      rota.getByRole("row").filter({ hasText: department });
+    await expect(row("theatres")).toContainText("1 / 2");
+    await expect(row("theatres").getByTestId("cover-note")).toHaveText(
+      "1 assigned person is not available",
+    );
+    // Not available is all that is said: no reason, in any wording.
+    expect(await row("theatres").innerText()).not.toMatch(
+      /leave|sick|holiday|absen/i,
+    );
+    await expect(row("pharmacy")).toContainText("2 / 2");
+    await expect(row("pharmacy").getByTestId("cover-note")).toHaveCount(0);
+    // With no cover, the figure is who is assigned and nothing is said of availability.
+    await expect(row("support")).toContainText("2 / 2");
+    await expect(row("support").getByTestId("cover-note")).toHaveCount(0);
+    await expect(page.getByTestId("cover-note")).toHaveCount(1);
+
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await expect(page.getByTestId("cover-note")).toBeVisible();
+      await settled(page);
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(
+        result.violations.map(
+          (v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`,
+        ),
+        `axe (${theme} theme)`,
+      ).toEqual([]);
+      await page.getByTestId("rota-window").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: `test-results/rota-not-available-${theme}.png`,
+      });
+    }
+
+    // The shift calendar's agenda carries the same figure and the same words.
+    const calendar = page.getByTestId("shift-calendar");
+    await calendar.getByRole("button", { name: "Agenda" }).click();
+    await expect(calendar).toContainText(
+      "theatres 8:00 am · 1 / 2 · 1 assigned person is not available",
+    );
+    await expect(calendar).toContainText("pharmacy 8:00 am · 2 / 2");
+    expect(await calendar.innerText()).not.toMatch(/leave|sick|holiday|absen/i);
+
+    await page.goto("/de-001/workforce");
+    await expect(page.getByTestId("cover-note")).toHaveText(
+      "1 eingeteilte Person ist nicht verfügbar",
+    );
+  });
+
+  test("a board that fits one page offers no more, and the window line is in the reader's language", async ({
+    page,
+  }) => {
+    await stubWorkforce(page);
+    await page.goto("/workforce");
+    await expect(page.getByTestId("rota")).toContainText("support");
+    await expect(page.getByTestId("rota-window")).toBeVisible();
+    await expect(page.getByTestId("load-more-button")).toHaveCount(0);
+
+    await page.goto("/de-001/workforce");
+    await expect(page.getByTestId("rota-window")).toHaveText(
+      "Schichten ab heute",
+    );
+    await page.goto("/cy-001/workforce");
+    await expect(page.getByTestId("rota-window")).toHaveText(
+      "Sifftiau o heddiw ymlaen",
+    );
+  });
+
+  test("a failed second page keeps the shifts already shown and says so", async ({
+    page,
+  }) => {
+    await stubWorkforce(page);
+    await page.route("**/api/proxy/shifts**", (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has("cursor"))
+        return route.fulfill({ status: 500, json: { description: "boom" } });
+      return route.fulfill({
+        json: [SHIFT],
+        headers: { link: '</api/shifts?limit=500&cursor=C2>; rel="next"' },
+      });
+    });
+    await page.goto("/workforce");
+    await page.getByTestId("rota-more").getByTestId("load-more-button").click();
+    await expect(page.getByTestId("rota-more-error")).toContainText(
+      "Something went wrong on our side",
+    );
+    await expect(page.getByTestId("rota-more-error")).not.toContainText("boom");
+    await expect(page.getByTestId("rota")).toContainText("support");
+  });
+
   test("one failed read is the page's error and nothing is drawn as empty", async ({
     page,
   }) => {
@@ -262,5 +471,42 @@ test.describe("Workforce", () => {
       "Something went wrong on our side",
     );
     await expect(page.getByTestId("pending-leave")).toHaveCount(0);
+    // The board is not drawn empty either: an unknown is never a zero.
+    await expect(page.getByTestId("rota")).toHaveCount(0);
+    await expect(page.getByTestId("rota-window")).toHaveCount(0);
   });
 });
+
+// The service reads `from` as a UTC day, so the board sends the UTC date of now, whatever the reader's own date is.
+for (const [zone, now, why] of [
+  // 23:30 UTC on the 10th is already the 11th here (+14:00): the reader's date would start the window in the future.
+  ["Pacific/Kiritimati", "2026-12-10T23:30:00Z", "a reader a day ahead of UTC"],
+  // 00:30 UTC on the 11th is still the 10th here (-10:00).
+  ["Pacific/Honolulu", "2026-12-11T00:30:00Z", "a reader a day behind UTC"],
+] as const)
+  test.describe(`Workforce, ${why}`, () => {
+    test.use({ timezoneId: zone });
+
+    test("the board asks from the UTC date of now, so a shift under way is not left off", async ({
+      page,
+    }) => {
+      await stubSignedIn(page);
+      await stubWorkforce(page);
+      const asked: URL[] = [];
+      await page.route("**/api/proxy/shifts**", (route) => {
+        asked.push(new URL(route.request().url()));
+        return route.fulfill({ json: [SHIFT] });
+      });
+      await page.clock.setFixedTime(new Date(now));
+      await page.goto("/workforce");
+      await expect(page.getByTestId("rota")).toContainText("support");
+      // The browser really is on another date than UTC, and the request carries UTC's.
+      const local = await page.evaluate(() => new Date().getDate());
+      const utc = now.slice(0, 10);
+      expect(local).not.toBe(Number(utc.slice(8)));
+      expect(asked[0]?.searchParams.get("from")).toBe(utc);
+      await expect(page.getByTestId("rota-window")).toHaveText(
+        "Shifts from today onward",
+      );
+    });
+  });

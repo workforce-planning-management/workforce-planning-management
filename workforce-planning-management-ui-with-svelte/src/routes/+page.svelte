@@ -9,12 +9,13 @@
     capacityView,
     keyPersonRisk,
     listEarlyWarnings,
-    listWorkers,
-    listRequisitions,
+    listWorkersPage,
+    listRequisitionsPage,
     successionGaps,
   } from "#lib/api/wpm.js";
-  import { t, l } from "#lib/i18n.svelte.js";
-  import type { Worker, Requisition, MyOrganization } from "#lib/api/types.js";
+  import { t, tf, l } from "#lib/i18n.svelte.js";
+  import type { MyOrganization } from "#lib/api/types.js";
+  import { PAGE_SIZE, counted, type Counted } from "#lib/paged.js";
 
   const signedIn = $derived(page.data.signedIn === true);
   // Fetched once in the root layout's server load and inherited here —
@@ -23,8 +24,10 @@
     (page.data.organizations ?? []) as MyOrganization[],
   );
 
-  let active = $state<Worker[] | null>(null);
-  let open = $state<Requisition[] | null>(null);
+  // The two tiles that count a list count its first page: the service gives no total, only whether more follow. A
+  // count that more follow is written "500+" with a line saying so, never as the whole (WPM-T721).
+  let active = $state<Counted | null>(null);
+  let open = $state<Counted | null>(null);
   let gapCount = $state<number | null>(null);
   let error = $state<string | null>(null);
   // The three tiles that read the capacity, resilience and early-warning pages. Each is `null` until it is
@@ -36,10 +39,15 @@
   // Only a signed-in visitor reaches the dashboard tiles; a signed-out
   // one gets the splash below and never touches the API.
   const loadTiles = guardedLoad(
-    () => Promise.all([listWorkers({ status: "active" }), listRequisitions("open"), successionGaps()]),
+    () =>
+      Promise.all([
+        listWorkersPage({ status: "active", limit: PAGE_SIZE }),
+        listRequisitionsPage({ status: "open", limit: PAGE_SIZE }),
+        successionGaps(),
+      ]),
     ([workers, requisitions, gaps]) => {
-      active = workers;
-      open = requisitions;
+      active = counted(workers);
+      open = counted(requisitions);
       gapCount = gaps.gaps.length;
     },
     (cause) => {
@@ -102,6 +110,14 @@
   ] as const;
 </script>
 
+{#snippet count(figure: Counted | null)}
+  {#if figure === null}{formatNumber(null)}{:else if figure.more}{tf("paging.countPlus", { count: figure.count })}{:else}{formatNumber(figure.count)}{/if}
+{/snippet}
+
+{#snippet firstOnly(figure: Counted | null)}
+  {#if figure?.more}<small class="muted" data-testid="tile-first-only">{tf("paging.firstCounted", { count: figure.count })}</small>{/if}
+{/snippet}
+
 {#if signedIn}
   <h1>{t("dash.title")}</h1>
 
@@ -112,12 +128,14 @@
   {:else}
     <div class="tiles">
       <a class="tile" href={l("/workers")} data-testid="tile-active">
-        <strong>{formatNumber(active.length)}</strong>
+        <strong>{@render count(active)}</strong>
         <span>{t("dash.activeWorkers")}</span>
+        {@render firstOnly(active)}
       </a>
       <a class="tile" href={l("/requisitions")} data-testid="tile-open">
-        <strong>{formatNumber(open?.length ?? null)}</strong>
+        <strong>{@render count(open)}</strong>
         <span>{t("dash.openRequisitions")}</span>
+        {@render firstOnly(open)}
       </a>
       <a class="tile" href={l("/development")} data-testid="tile-gaps">
         <strong>{formatNumber(gapCount)}</strong>

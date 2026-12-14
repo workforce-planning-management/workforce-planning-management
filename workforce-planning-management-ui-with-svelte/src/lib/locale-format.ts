@@ -41,6 +41,18 @@ export function formatNumber(
   return nf(locale(loc), options).format(n);
 }
 
+/** A list of names in the page's own way of joining them: "a, b and c", "a, b y c", "a、b和c". */
+export function formatList(items: readonly string[], loc?: string): string {
+  try {
+    return new Intl.ListFormat(locale(loc), {
+      style: "long",
+      type: "conjunction",
+    }).format(items);
+  } catch {
+    return items.join(", ");
+  }
+}
+
 /** A count or other whole number ("1,234"); a fraction is rounded. */
 export function formatInteger(n: Num, loc?: string): string {
   return formatNumber(n, { maximumFractionDigits: 0 }, loc);
