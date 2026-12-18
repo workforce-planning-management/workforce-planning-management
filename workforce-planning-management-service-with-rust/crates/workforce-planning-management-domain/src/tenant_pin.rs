@@ -230,6 +230,19 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_of_the_greatest_length_is_read_and_one_byte_more_is_not() {
+        // Spaces around an entry are allowed, so the length can be set exactly.
+        let of_length = |bytes: usize| {
+            let spaces = " ".repeat(bytes - A.len() - B.len() - 1);
+            format!("{A},{spaces}{B}")
+        };
+        let longest = of_length(MAX_SETTING_BYTES);
+        assert_eq!(longest.len(), MAX_SETTING_BYTES);
+        assert_eq!(parse(Some(&longest)), Ok(Some(pin())));
+        assert!(parse(Some(&of_length(MAX_SETTING_BYTES + 1))).is_err());
+    }
+
+    #[test]
     fn serving_is_by_exact_reference_in_any_case() {
         let pin = pin();
         assert!(pin.serves(A) && pin.serves(B) && pin.serves(&A.to_ascii_uppercase()));

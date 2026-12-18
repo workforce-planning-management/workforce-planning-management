@@ -171,11 +171,8 @@ pub fn cover(required: i32, assigned_available: &[bool]) -> Cover {
     Cover {
         assigned: assigned_available.len(),
         available,
-        gap: if required > available {
-            required.abs_diff(available)
-        } else {
-            0
-        },
+        // More people than seats is no gap, not a negative one.
+        gap: required.max(available).abs_diff(available),
     }
 }
 
@@ -227,6 +224,11 @@ mod tests {
         assert_eq!(
             shift_days(at("2026-07-10T08:00:00Z"), at("2026-07-10T08:00:00Z")),
             (day, day)
+        );
+        assert_eq!(
+            shift_days(at("2026-07-11T00:00:00Z"), at("2026-07-11T00:00:00Z")),
+            (next, next),
+            "no length at midnight is on the day that begins, not the one that ends"
         );
         assert_eq!(
             shift_days(at("2026-07-10T08:00:00Z"), at("2026-07-09T08:00:00Z")),

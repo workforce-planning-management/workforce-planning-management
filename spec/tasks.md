@@ -8533,7 +8533,11 @@ Nothing here is committed, released or published.
       run on the final code of this session: format; clippy on the default and the Keycloak builds; 1,620 library tests; all 393 database,
       enforcement and security tests, each in its own copy of a freshly migrated database; the chaos test; the restore drill (190 tables,
       145 migrations, erasure replayed by `restore.sh`). An earlier run of the database tests had three failures because the chaos test had
-      been pointed at their template and left rows in it: give it a database of its own. **Not checked:** the CI jobs themselves (nothing was pushed); `demo-smoke` and the image scan.
+      been pointed at their template and left rows in it: give it a database of its own. **In CI (run on `47f80500`):** every job passed, among them
+      the demo smoke test, the image scan and `cargo sqlx prepare --check`, except the mutation job, which found the tenant pin's length limit
+      untested at its edge. The job samples 1 mutant in 8, so all 108 in the changed lines were run locally; four more survived: the length
+      limit of the sign-in requirement (two), a shift with no length at midnight, and a comparison in `cover` that no test could tell apart,
+      now written without it. Tests added for the rest.
 - [x] WPM-T756 (2026-12-18) **Lily's current packages, and its record editor.** *The owner asked on 2026-12-18, and approved skipping the
       publish age for every `@lilydesignsystem` package from now on.* *(WPM-R40, [lily-design-system-svelte-with-picker-bar](lily-design-system-svelte-with-picker-bar/index.md))*
       Calendar 0.7.4, data grid 0.12.0, Gantt 0.8.4, headless 0.23.0, kanban 0.8.5, locale translations 0.10.0, picker bar 0.12.0, themes 0.16.0 and,
@@ -8577,7 +8581,8 @@ Nothing here is committed, released or published.
       rule to the policy; a rule that let a person write their whole record would include their salary.
 - [ ] WPM-T754 (2026-12-11) **Left open at the end of the 2026-12-11 overnight session.** The session was saved as a work-in-progress
       commit on `wip-2026-12-10` on 2026-12-14, not reviewed and not merged. In order:
-      *2026-12-18: items 1, 5 and 7 are done (WPM-T755, WPM-T758); of item 2, the CI jobs are still to be seen.*
+      *2026-12-18: items 1, 5 and 7 are done (WPM-T755, WPM-T758); of item 2, all were seen to pass in CI but the scan before the push in
+      `release.yml`, which runs only at a release.*
       1. **Run what was not run after the last changes:** the interface's whole suite (`pnpm check`, lint, unit, Playwright) after
          the `handleFetch` hook; the service's `main` and `enforcement` suites after WPM-T603 and WPM-T753 (each part was run
          alone); the site's `pnpm run sync` before committing.

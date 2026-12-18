@@ -134,6 +134,15 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_of_the_greatest_length_is_read_and_a_longer_one_is_not() {
+        // One well-formed entry, so only its length can refuse it.
+        let of_length = |bytes: usize| format!("acr:{}", "x".repeat(bytes - "acr:".len()));
+        assert!(parse(Some(&of_length(MAX_SETTING_BYTES))).is_ok());
+        assert!(parse(Some(&of_length(MAX_SETTING_BYTES + 1))).is_err());
+        assert!(parse(Some(&of_length(MAX_SETTING_BYTES + 2))).is_err());
+    }
+
+    #[test]
     fn any_listed_amr_or_any_listed_acr_is_enough() {
         let requirement = parse(Some(" amr:mfa , amr:hwk, acr:urn:example:loa:2 , amr:mfa "))
             .unwrap()
