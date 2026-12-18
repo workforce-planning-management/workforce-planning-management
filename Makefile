@@ -102,6 +102,20 @@ run-demo-ui:
 	cd $(UI) && make demo
 
 ##
+# make smoke: Run the cheap-first local smoke checks across all projects.
+##
+.PHONY: smoke
+smoke:
+	sh scripts/ci-local.sh --smoke
+
+##
+# make test-changed: Run local smoke checks for the changed projects only.
+##
+.PHONY: test-changed
+test-changed:
+	sh scripts/ci-local.sh --changed
+
+##
 # make test: Test everything.
 ##
 .PHONY: test

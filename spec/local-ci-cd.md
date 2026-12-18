@@ -1,6 +1,6 @@
 # Local-first CI/CD (WPM, proposed 2026-11-04)
 
-> **Status: proposed, not built.** This file is an assessment and a plan. Nothing in it changes how the build runs today, and every decision it lists is the owner's (WPM-D171). The owner's reason: GitHub-hosted CI is unreliable and costs money, so do more of it locally.
+> **Status: smoke-first local runner and pre-push gate built (WPM-T762, 2026-12-18); attestation, commit status posting, parallel database suites, and hosted workflow narrowing remain proposed.** Every decision below is the owner's (WPM-D171). The owner's reason: GitHub-hosted CI is unreliable and costs money, so do more of it locally.
 
 ## Advice, in one paragraph
 
@@ -39,6 +39,12 @@ Make **the local machine the place CI runs first and the place its result is rec
 4. **Hosted CI narrows** to `workflow_dispatch`, tags, and a weekly schedule. The weekly run is the clean room: a fresh clone building with the documented commands on `amd64`, which a laptop cannot be.
 5. **Release stays reproducible.** Build the Linux binaries on the host with the musl target the specs already describe, build and sign the images, and keep the hosted release workflow as the manual fallback.
 6. **Speed comes from the machine we have.** A shared `CARGO_TARGET_DIR`, `sccache` or equivalent, `cargo nextest` where it helps, and the database binaries in parallel. Measure first (WPM-T436); do not guess.
+
+### Implemented local smoke-first runner and pre-push gate (WPM-T762, 2026-12-18)
+
+- **Change classifier (`scripts/ci-changes.sh`)**: classifies changed paths into CI flags (`rust`, `service`, `ui`, `site`, `swift`, `kotlin`), local projects (`--local-projects`: `matcher service ui site swift kotlin docs`), and script/hook doc-test needs (`--needs-script-docs`). `scripts/test-ci-changes.sh` pins the mapping and scans cross-project file reads so shared spec/domain/UI/site inputs stay routed to every reader.
+- **Local gate runner (`scripts/ci-local.sh`, `make smoke`, `make test-changed`)**: runs `--smoke` (cheap-first, fail-fast by default; `--keep-going` overrides), `--changed [base]` (dirty working tree, else `HEAD~1..HEAD`, else `<base>..HEAD` plus working tree; defaults to `--smoke`), `--fast` (adds `--all-targets` clippy, `cargo test --locked`, Criterion `--bench` compile checks, `cargo doc`, UI `pnpm run build`, site unit tests and sitemaps, and `test-ci-*`), and `--list`, with `WPM_CI_ONLY`, `WPM_CI_KEEP_CACHE`, `WPM_CI_ALLOW_SKIP`, and `WPM_SMOKE_SCRIPT_TESTS`. Strips `kache/shims` from `PATH` and unsets `RUSTC_WRAPPER`, `CARGO_BUILD_RUSTC_WRAPPER`, `CC_KNOWN_WRAPPER_CUSTOM`, and `*kache*` compiler vars without setting `CC`. Integration binaries, PostgreSQL/Redis/Keycloak/Entra suites, MSRV, mutants, coverage, Playwright, load-smoke, and ZAP stay in CI.
+- **Deduplicated pre-push hook (`.githooks/pre-push`, `scripts/install-hooks.sh`)**: `sh scripts/install-hooks.sh` points `core.hooksPath` at `.githooks` (covering both `.githooks/pre-commit` and `.githooks/pre-push`). `pre-push` classifies pushed commits and runs `scripts/ci-local.sh --smoke` (`WPM_PRE_PUSH_MODE=smoke|fast|off`), caching a SHA-256 fingerprint of mode, script-test flag, `HEAD`, `git status --porcelain`, and `git diff HEAD` in `target/ci-local/pre-push.stamp` so pushing to all mirrored `pushurl` remotes checks the commit once and only runs missing deltas for older mirrors. Tested with `scripts/test-ci-local.sh`.
 
 ## Risks
 
