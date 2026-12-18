@@ -119,7 +119,7 @@ async function stub(
   await page.route("**/api/proxy/me/organizations/scope", (route) =>
     route.fulfill({ json: ["organization:acme"] }),
   );
-  await page.route("**/api/proxy/workers/w1/emergency-contacts", (route) =>
+  await page.route("**/api/proxy/me/emergency-contacts", (route) =>
     route.fulfill({ json: [] }),
   );
   await page.route("**/api/proxy/me/countries", (route) =>

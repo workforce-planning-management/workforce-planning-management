@@ -847,6 +847,13 @@ collections:
               - { name: "add", label: "Add", widget: string, required: false, i18n: true }
               - { name: "remove", label: "Remove", widget: string, required: false, i18n: true }
               - { name: "none", label: "None", widget: string, required: false, i18n: true }
+              - { name: "edit", label: "Edit", widget: string, required: false, i18n: true }
+              - { name: "editNamed", label: "Edit Named", widget: string, required: false, i18n: true }
+              - { name: "editTitle", label: "Edit Title", widget: string, required: false, i18n: true }
+              - { name: "nameNeeded", label: "Name Needed", widget: string, required: false, i18n: true }
+              - { name: "relationshipNeeded", label: "Relationship Needed", widget: string, required: false, i18n: true }
+              - { name: "phoneNeeded", label: "Phone Needed", widget: string, required: false, i18n: true }
+              - { name: "emailNeeded", label: "Email Needed", widget: string, required: false, i18n: true }
           - name: "backups"
             label: "Backups"
             widget: object

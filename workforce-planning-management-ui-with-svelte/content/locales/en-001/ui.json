@@ -480,7 +480,14 @@
     "note": "Note (optional)",
     "add": "Add contact",
     "remove": "Remove",
-    "none": "No emergency contacts yet."
+    "none": "No emergency contacts yet.",
+    "edit": "Edit",
+    "editNamed": "Edit {name}",
+    "editTitle": "Edit emergency contact",
+    "nameNeeded": "Enter a name",
+    "relationshipNeeded": "Enter a relationship",
+    "phoneNeeded": "Enter a phone number with 5 to 15 digits",
+    "emailNeeded": "Enter an email address like name@example.org"
   },
   "backups": {
     "title": "Backups",

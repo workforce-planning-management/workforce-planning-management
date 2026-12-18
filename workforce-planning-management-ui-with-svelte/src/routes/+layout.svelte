@@ -16,6 +16,7 @@
     LOCALE_LABELS,
   } from "#lib/i18n.svelte.js";
   import PickerBar from "@lilydesignsystem/svelte-picker-bar";
+  import { THEMES, THEME_LABELS } from "#lib/themes.js";
   import type { ComponentProps } from "svelte";
   import { stepAt } from "#lib/demoTour.js";
   import { Drawer } from "@lilydesignsystem/svelte-headless";
@@ -283,7 +284,9 @@
         share: t("nav.share"),
       }}
       themesUrl="/assets/themes/"
+      themes={THEMES}
       themeProps={{
+        themeLabels: THEME_LABELS, sortThemes: false,
         storageKey: THEME_KEY,
         detectFromSystem: true,
         defaultValue: "light",

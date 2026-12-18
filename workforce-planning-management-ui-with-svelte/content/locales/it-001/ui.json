@@ -481,7 +481,14 @@
     "note": "Nota (facoltativa)",
     "add": "Aggiungi un contatto",
     "remove": "Rimuovi",
-    "none": "Ancora nessun contatto di emergenza."
+    "none": "Ancora nessun contatto di emergenza.",
+    "edit": "Modifica",
+    "editNamed": "Modifica {name}",
+    "editTitle": "Modifica contatto di emergenza",
+    "nameNeeded": "Inserisci un nome",
+    "relationshipNeeded": "Inserisci una relazione",
+    "phoneNeeded": "Inserisci un numero di telefono da 5 a 15 cifre",
+    "emailNeeded": "Inserisci un indirizzo email come name@example.org"
   },
   "backups": {
     "title": "Sostituti",

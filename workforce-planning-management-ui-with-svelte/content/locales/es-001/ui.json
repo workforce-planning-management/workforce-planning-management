@@ -481,7 +481,14 @@
     "note": "Nota (opcional)",
     "add": "Añadir contacto",
     "remove": "Quitar",
-    "none": "Aún no hay contactos de emergencia."
+    "none": "Aún no hay contactos de emergencia.",
+    "edit": "Editar",
+    "editNamed": "Editar {name}",
+    "editTitle": "Editar contacto de emergencia",
+    "nameNeeded": "Introduzca un nombre",
+    "relationshipNeeded": "Introduzca una relación",
+    "phoneNeeded": "Introduzca un número de teléfono de 5 a 15 dígitos",
+    "emailNeeded": "Introduzca una dirección de correo como name@example.org"
   },
   "backups": {
     "title": "Suplentes",

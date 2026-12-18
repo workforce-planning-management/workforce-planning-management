@@ -9,6 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — Lily packages, themes and a record editor (WPM-T755–T758, 2026-12-18)
+
+- Interface and site: the current `@lilydesignsystem` packages (a standing publish-age exception for that scope, approved by the owner) and
+  every installed theme in the picker. Interface: an emergency contact can be edited. Service: six more kinds of read are audited. The
+  checks that failed on the 2026-12-11 work are fixed. Details in each subproject's changelog.
+
+### Added — supplier assurance: a pin, a name, a sign-in condition, read audits (WPM-T578, T579, T586, T603, T753, 2026-12-11)
+
+- Service: a deployment can be pinned to its organizations, and a database knows which deployment it serves (production does not start
+  unnamed); a token can be required to show a multi-factor sign-in (OIDC build); reads of another person's leave are audited; a test
+  holds who learns what, field by field. Details and upgrade notes in the service's changelog.
 ### Security — the images are scanned, and the policy says how advisories are handled (WPM-T580, WPM-T581, 2026-12-11)
 
 - `scripts/scan-image.sh` (Trivy from a digest-pinned image) runs in CI on both images and in the release before the push; a critical

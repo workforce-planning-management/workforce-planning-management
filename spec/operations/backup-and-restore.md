@@ -71,6 +71,9 @@ WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key WORKFORCE_PLAN
   (WPM-T719). Not counted: what an installed extension owns (a platform may install its own), and a schema with
   nothing in it. The archive import runs in one database transaction. If it fails, correct the cause and retry
   on the same target.
+- With `APP_ENV` unset or `production`, `restore.sh` refuses with exit code 2, before the import, when the replay is to run and
+  `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` is not set: the replay starts the service, which does not start unnamed in
+  production (WPM-R277). Set it to the name the deployment already has.
 - Erasure replay follows a successful import and requires `WORKFORCE_PLANNING_MANAGEMENT_BIN`. A supplied ledger
   must be a readable file before the import starts. An explicit `--skip-replay` prints a warning.
   If replay fails after import, keep the service offline, correct the error, and rerun the replay on the restored
@@ -114,7 +117,8 @@ least as long as the longest-kept backup.
    the target; then restores the backup into that same database with `--skip-replay`, and checks the warning;
 5. checks every restored table's checksum equals the backup's, that all migrations are
    recorded, and that the erased person is back (the problem being solved);
-6. restores the backup again as an operator would, with the exported ledger and `APP_ENV` unset, so that
+6. checks a production restore with no deployment name is refused, then restores the backup again as an operator would, with
+   the name, the exported ledger and `APP_ENV` unset, so that
    **`restore.sh` itself replays the erasures** (WPM-T719), into a database that already holds an extension
    and an empty schema (neither makes a target non-empty), and checks the person is erased again;
 7. starts the real service on that restored and replayed database and checks it answers, with the

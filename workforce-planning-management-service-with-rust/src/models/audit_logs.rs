@@ -80,6 +80,13 @@ mod tests {
         // A read: another person's leave, with the view and a count, never the kind (WPM-R114).
         ("controllers/workforce.rs", "leave_read"),
         ("controllers/workforce.rs", "leave_list_read"),
+        // Reads of another person's emergency contacts, expense claims and job level, and of who held a post (WPM-T758).
+        ("controllers/contacts.rs", "emergency_contacts_read"),
+        ("controllers/expenses.rs", "expense_claims_read"),
+        ("controllers/expenses.rs", "expense_claim_list_read"),
+        ("controllers/grades.rs", "job_level_read"),
+        ("controllers/pay_positions.rs", "pay_position_read"),
+        ("controllers/positions.rs", "position_holders_read"),
     ];
 
     /// The audit writer (WPM-D184).

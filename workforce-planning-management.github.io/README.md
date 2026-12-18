@@ -89,9 +89,9 @@ pnpm run sync          # rewrite src/content/docs.json
 pnpm run sync:check    # CI runs this: fails if the copy is stale
 ```
 
-All 57 Lily theme stylesheets are copied from the installed `@lilydesignsystem/themes`
+Every Lily theme stylesheet is copied from the installed `@lilydesignsystem/themes`
 into `static/assets/themes/` on every install (`scripts/sync-themes.mjs`, as in the
-UI) and are not committed.
+UI) and is not committed.
 
 ## Build and test
 

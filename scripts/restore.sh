@@ -16,7 +16,8 @@
 #   restore.sh of that release, as spec/operations/upgrade-and-migration.md describes (WPM-T718).
 # - Replays erasures before you start the service. WORKFORCE_PLANNING_MANAGEMENT_BIN is required for that;
 #   pass --skip-replay as the first argument to restore without it (the script
-#   then says loudly that erased people may have come back).
+#   then says loudly that erased people may have come back). In production (the default here) set
+#   WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID too: the name of the deployment the backup came from.
 # - LEDGER_FILE is an export from scripts/export-erasure-ledger.sh; without it
 #   only the ledger inside the dump is replayed.
 set -euo pipefail
@@ -32,6 +33,11 @@ if [ "$skip" != "1" ]; then
   : "${WORKFORCE_PLANNING_MANAGEMENT_BIN:?set WORKFORCE_PLANNING_MANAGEMENT_BIN to the service binary so erasures can be replayed (or pass --skip-replay)}"
   if [ -n "$ledger" ] && { [ ! -f "$ledger" ] || [ ! -r "$ledger" ]; }; then
     echo "refusing: cannot read erasure ledger $ledger" >&2
+    exit 2
+  fi
+  # In production the service refuses to run unnamed (WPM-R277), the replay included: say so before the import.
+  if [ "${APP_ENV:-production}" = "production" ] && [ -z "${WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID:-}" ]; then
+    echo "refusing: set WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID to the name of the deployment this backup came from, so erasures can be replayed" >&2
     exit 2
   fi
 fi

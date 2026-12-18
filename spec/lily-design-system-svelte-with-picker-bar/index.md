@@ -10,6 +10,7 @@ Use PNPM and Lily dependencies (not vendored):
 - https://www.npmjs.com/package/@lilydesignsystem/svelte-locale-picker
 - https://www.npmjs.com/package/@lilydesignsystem/svelte-share-picker
 - https://www.npmjs.com/package/@lilydesignsystem/svelte-picker-bar
+- https://www.npmjs.com/package/@lilydesignsystem/svelte-record-editor (the WPM UI: editing one record's fields)
 
 In global top header navigation area use:
 
@@ -20,6 +21,9 @@ In global top header navigation area use:
 - Use all Lily default themes (not any application-specific custom themes)
 - Sort themes alphabetetically
 - Sort UK & US themes at the end, after all the non-national themes
+- Offer every theme the installed `@lilydesignsystem/themes` holds, "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" included. The
+  picker bar's own list can be older than the theme package, so each app lists them in `src/lib/themes.ts`, in the order
+  above, and a unit test compares that list with the installed stylesheets (WPM-T757).
 - Light and dark must pass WCAG AA; every other theme stays on offer even if it does not pass, because the reader
   chose it ([themes-and-contrast.md](../themes-and-contrast.md), WPM-R247)
 

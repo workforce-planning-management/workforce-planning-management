@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — an emergency contact can be changed (WPM-T756, 2026-12-18)
+
+Each contact on the profile and worker pages has an Edit button that opens a side panel (Lily's record editor). It names the field to
+correct, sends only what changed, and keeps what was typed when a save fails. Strings in every locale (AI-written, not reviewed by
+native speakers).
+
+### Fixed — a person's own emergency contacts, job level and pay band (WPM-T756, WPM-T759, 2026-12-18)
+
+With sign-in on, these panels were missing from a person's own pages. The contacts use the person's own route; the level and the band
+are shown without a form when the person may not change them.
+
+### Changed — Lily packages updated; every installed theme is offered (WPM-T756, WPM-T757, 2026-12-18)
+
+The theme picker lists all 74 themes of `@lilydesignsystem/themes` 0.16.0, "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" included, with the
+United Kingdom and United States themes last. The data grid's `labels` property is now `messages`. The publish-age rule has a standing
+exception for `@lilydesignsystem` packages, approved by the owner.
 ### Fixed — withheld or blank is not zero (WPM-T723, WPM-D260, 2026-12-10)
 
 A payslip amount the reader may not see reads "Withheld" on the payroll run page and the worker page, never 0.00; a withheld row sorts

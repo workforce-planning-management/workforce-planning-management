@@ -8523,8 +8523,61 @@ Nothing here is committed, released or published.
       manager, HR and payroll; none for the worker or the refused callers; the snapshot holds no kind or date); the source guard.
       **Not done:** [processor-inputs.md](governance/processor-inputs.md) lists every read action that exists; a read that is not on
       that list leaves no entry, and whether each such record is high-tier is not yet gone through one by one.
+- [x] WPM-T755 (2026-12-18) **The 2026-12-11 work passes its checks.** *(WPM-T754 items 1 and 2)* Seven CI jobs had failed on the work-in-progress
+      commit. **Done:** checked arithmetic in the tenant pin and in shift cover; a neutral deployment name in a test; the migration
+      count; `deployment_rename` on the list of tasks run by hand; two false positives for the secret scan. **Two faults in the
+      product:** `restore.sh` replayed erasures by starting the service, which no longer starts unnamed in production, so an operator's
+      restore failed after the import: it now refuses before the import and says what to set, and the drill checks the refusal; an
+      emergency contact's length limit counted bytes, so a name in many scripts was refused early. Also: SCIM provisioning does not
+      follow a redirect, and five compiled Python files are no longer tracked. **Verified (2026-12-18, PostgreSQL 19; the drill on 18):**
+      run on the final code of this session: format; clippy on the default and the Keycloak builds; 1,620 library tests; all 393 database,
+      enforcement and security tests, each in its own copy of a freshly migrated database; the chaos test; the restore drill (190 tables,
+      145 migrations, erasure replayed by `restore.sh`). An earlier run of the database tests had three failures because the chaos test had
+      been pointed at their template and left rows in it: give it a database of its own. **Not checked:** the CI jobs themselves (nothing was pushed); `demo-smoke` and the image scan.
+- [x] WPM-T756 (2026-12-18) **Lily's current packages, and its record editor.** *The owner asked on 2026-12-18, and approved skipping the
+      publish age for every `@lilydesignsystem` package from now on.* *(WPM-R40, [lily-design-system-svelte-with-picker-bar](lily-design-system-svelte-with-picker-bar/index.md))*
+      Calendar 0.7.4, data grid 0.12.0, Gantt 0.8.4, headless 0.23.0, kanban 0.8.5, locale translations 0.10.0, picker bar 0.12.0, themes 0.16.0 and,
+      new, record editor 0.3.0. The editor is used where a change was possible in the service and nowhere on screen: an **emergency
+      contact** is edited in a side panel that sends only what changed. **Found on the way:** the data grid's `labels` property had
+      become `messages`; the old name passed the type check and every table lost its export, search and paging controls (the browser
+      suite caught it); and the profile pages read contacts by HR's route, which the reference policy refuses to the person, so with
+      sign-in on the panel vanished from a person's own pages: they now use `/api/me/emergency-contacts`. A person with several
+      records finds the panel on "My details" only. **Verified:** type check, lint, 523 unit tests and the whole browser suite (601 passed, 19 skipped).
+      The panel's tests cover what is sent, focus, errors, a failed save,
+      cancelling, HR's route and axe in light and dark; screenshots of the panel at phone width in light and dark, and
+      right to left in Arabic. **Not checked:** the panel against a running service with sign-in on; a screen reader; the seven new
+      strings in 20 locales are AI-written and unreviewed.
+- [x] WPM-T757 (2026-12-18) **Every installed theme is in the picker.** *The owner asked for "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" on the home
+      page.* *(WPM-R247)* The picker bar's own list has 67 themes and the theme package 74, so each app lists them in `src/lib/themes.ts`,
+      alphabetically with the United Kingdom and United States themes last (Lily now sorts them all together), and a unit test fails when an
+      update adds or drops one. **Verified:** in both apps, a browser test opens the home page, chooses each DHCW theme by name and waits for its
+      stylesheet; screenshots of all four; the site's whole browser suite (1,015 passed), its 99 unit tests and its type check. **Not checked:** the contrast of the DHCW themes in the interface (only light and dark
+      are held to it, WPM-R247); the published site, which was not republished.
+- [x] WPM-T758 (2026-12-18) **Reads of the other high-tier records are in the audit trail.** *(WPM-R114, WPM-T754 item 5)* Every row of
+      [auth.md](auth.md)'s map marked high or highest was compared with the read actions in the source. Six built records had none:
+      emergency contacts, expense claims (a person's, one claim, and the queue to decide), job level, pay band and step, and post holders. **Done:**
+      `emergency_contacts_read`, `expense_claims_read`, `expense_claim_list_read`, `job_level_read`, `pay_position_read`, `position_holders_read`; no content in any of
+      them, and nothing for a person's own read; the queries in [processor-inputs.md](governance/processor-inputs.md) know them.
+      **Verified:** `sickness_and_pay_are_separated_by_who_asks` and `nobody_decides_their_own_claim` (one entry per other reader, none
+      for the person or a refused caller, no content); the source guard. The four queries in that document were run against a migrated, empty
+      database without error. **Not checked:** those queries with data. The comparison was by the action names and the controllers that
+      hold each record, not by tracing every route. A date of birth is returned by no route today, so it has no read to audit.
+- [x] WPM-T759 (2026-12-18) **A person sees their own job level and pay band with sign-in on.** *(WPM-R53, WPM-R54)* Both reads asked for the
+      right to *write* the worker record. The reference policy lets a person read their own record and write none of it, so they were
+      refused what [auth.md](auth.md) says is theirs to see, and the two panels vanished from their profile. **Done:** a person's own read
+      is authorised as a read; the answer carries `may_change`, and the panels show no form to someone who may not use it. Nobody else's
+      access changed. **Verified:** `sickness_and_pay_are_separated_by_who_asks` (the person reads both and may change neither; a colleague is
+      refused; HR's read is audited and the person's is not) and a browser test that the panels show no form; the whole suites, as under
+      WPM-T755 and WPM-T756. **Not checked:** the pages against a running service with sign-in on.
+- [ ] WPM-T760 (2026-12-18) **Decide what a person may change about themselves under the reference policy (the owner).** *(WPM-T759)* It lets an
+      employee write nothing on the worker routes, and only some of these have a `/api/me` route. By reading the controllers, not by
+      running each: declaring a skill or a framework role, career history, aspirations, backups, joining a group, adding a qualification
+      and answering a rota swap ask for the right to write the worker record, so a person with no other role is refused, while the
+      profile page offers the controls. Either give each a `/api/me` route, as emergency contacts have, or add a narrow self-service
+      rule to the policy; a rule that let a person write their whole record would include their salary.
 - [ ] WPM-T754 (2026-12-11) **Left open at the end of the 2026-12-11 overnight session.** The session was saved as a work-in-progress
       commit on `wip-2026-12-10` on 2026-12-14, not reviewed and not merged. In order:
+      *2026-12-18: items 1, 5 and 7 are done (WPM-T755, WPM-T758); of item 2, the CI jobs are still to be seen.*
       1. **Run what was not run after the last changes:** the interface's whole suite (`pnpm check`, lint, unit, Playwright) after
          the `handleFetch` hook; the service's `main` and `enforcement` suites after WPM-T603 and WPM-T753 (each part was run
          alone); the site's `pnpm run sync` before committing.

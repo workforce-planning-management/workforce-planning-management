@@ -89,8 +89,9 @@ applied to HR.
 | per-person allocations (WPM-R275, WPM-D211; built WPM-T598) | high — named to the person (their own, through `/api/workers/{pid}/allocations`), their line managers, HR and resource managers (WPM-R276); a source's owner is never established, because WPM records no owner of a programme. Written by HR and by a resource manager holding the **token role** `wpm-resource-manager` (a membership role alone reads, and the policy refuses its writes), never by a resource manager for themselves. Payroll is not a reader. Everyone else sees counts with the floor (10) in the summary. Every read of another person's allocations is audited. No utilization rate exists to read |
 | acting assignments (WPM-R203–R205) | medium — as assignments; the pay treatment is salary-tier; fairness counts with the floor |
 
-Every read of a highest/high-tier record is **audited** (see
-[audit.md](audit.md)).
+Every read of a highest/high-tier record that names a person is **audited** when someone else reads it (see
+[audit.md](audit.md); the actions that exist are listed in [processor-inputs.md](governance/processor-inputs.md)). A row above
+that names a feature not yet built has no read to audit; the audit is part of building it.
 
 ## Need-to-know on reads (WPM-R114, WPM-D71)
 

@@ -19,7 +19,7 @@ Which scheme a buyer requires was not confirmed from a primary source (WPM-T574)
 | A **support** role for a supplier's engineer | **Does not exist.** WPM-R267 is not built (WPM-T576, WPM-T577). The reference policy has no rule for it. A token that calls itself support is a signed-in caller with no place in any organization |
 | A **support access grant** (requested, approved by the buyer, time-limited, break glass) | **Does not exist.** No table, no endpoint. There is nothing to bypass yet; section 2 says what to test instead, and what to test once it is built |
 | The **tenant pin** (`WORKFORCE_PLANNING_MANAGEMENT_ORGANIZATION_ALLOWLIST`, WPM-R268) | **Built on 2026-12-11** (WPM-T578): a guard on every request and a check of the database at start. What was tested and what was left out is in [tasks.md](../tasks.md) under WPM-T578 and in section 3 below |
-| One deployment, one database (`WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID`, WPM-R277) | **Specified, not built** (WPM-T603), as far as [tasks.md](../tasks.md) says on 2026-12-11 |
+| One deployment, one database (`WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID`, WPM-R277) | Built 2026-12-11 (WPM-T603): a service with another name, or none, does not start against a bound database |
 | Export endpoints | **Built**: six, listed in section 4. A whole-organization export (WPM-R273) is **not built** |
 | Requiring MFA in the token (WPM-R269) | **Part built** for every request on the OIDC build (WPM-T579); not checked against an Entra tenant |
 | The audit chain anchored outside the database (WPM-R271) | **Not built** (WPM-T588) |

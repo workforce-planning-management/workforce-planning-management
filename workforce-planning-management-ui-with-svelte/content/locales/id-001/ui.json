@@ -479,7 +479,14 @@
     "note": "Catatan (opsional)",
     "add": "Tambah kontak",
     "remove": "Hapus",
-    "none": "Belum ada kontak darurat."
+    "none": "Belum ada kontak darurat.",
+    "edit": "Ubah",
+    "editNamed": "Ubah {name}",
+    "editTitle": "Ubah kontak darurat",
+    "nameNeeded": "Masukkan nama",
+    "relationshipNeeded": "Masukkan hubungan",
+    "phoneNeeded": "Masukkan nomor telepon dengan 5 sampai 15 digit",
+    "emailNeeded": "Masukkan alamat email seperti name@example.org"
   },
   "backups": {
     "title": "Pengganti",

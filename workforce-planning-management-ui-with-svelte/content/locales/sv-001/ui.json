@@ -480,7 +480,14 @@
     "note": "Anmärkning (valfritt)",
     "add": "Lägg till kontakt",
     "remove": "Ta bort",
-    "none": "Inga nödkontakter ännu."
+    "none": "Inga nödkontakter ännu.",
+    "edit": "Redigera",
+    "editNamed": "Redigera {name}",
+    "editTitle": "Redigera nödkontakt",
+    "nameNeeded": "Ange ett namn",
+    "relationshipNeeded": "Ange en relation",
+    "phoneNeeded": "Ange ett telefonnummer med 5 till 15 siffror",
+    "emailNeeded": "Ange en e-postadress som name@example.org"
   },
   "backups": {
     "title": "Ersättare",

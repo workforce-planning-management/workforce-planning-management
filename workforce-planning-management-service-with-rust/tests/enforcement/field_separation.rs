@@ -281,6 +281,85 @@ async fn sickness_and_pay_are_separated_by_who_asks() {
         assert_eq!(count("leave_read", "balances").await, 1, "the manager's read of the balances, not the worker's own");
         assert_eq!(count("leave_list_read", "approved").await, 1);
 
+        // ── The other high-tier records: another person's read leaves one entry that holds no content; the person's own,
+        //    a refused one and an empty one leave nothing (WPM-T758). ──
+        let contacts = format!("/api/workers/{w}/emergency-contacts");
+        let level = format!("/api/workers/{w}/job-level");
+        let pay = format!("/api/workers/{w}/pay-position");
+        for path in [&contacts, &level, &pay] {
+            assert_eq!(get(path.clone(), hr.clone()).await.status_code(), 200, "{path}: nothing recorded yet");
+        }
+        ok(contacts.clone(), json!({ "name": "Zed Contact", "relationship": "Partner", "phone": "+44 7700 900123" })).await;
+        let framework: Value = get("/api/job-levels".into(), svc.clone()).await.json();
+        let code = framework[0]["levels"][0].clone();
+        let framework = framework[0]["id"].as_str().unwrap().to_string();
+        let put = request
+            .put(&level)
+            .add_header("authorization", svc.clone())
+            .json(&json!({ "framework": framework, "level": code }))
+            .await;
+        assert_eq!(put.status_code(), 200, "{}", put.text());
+        let put = request
+            .put(&pay)
+            .add_header("authorization", svc.clone())
+            .json(&json!({ "scale": "national-2026-27", "band": "6", "step": 1 }))
+            .await;
+        assert_eq!(put.status_code(), 200, "{}", put.text());
+        // A post is seen only by callers with a place in its organization.
+        for person in ["svc-user", "hr-user"] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO organization_memberships (pid, person_ref, organization_ref, role, starts_on) \
+                 VALUES ('{}', 'person:{person}', '{org}', 'member', '2026-01-05')",
+                uuid::Uuid::new_v4()
+            )))
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        }
+        let seat = ok("/api/positions".into(), json!({
+            "organization_ref": org, "cost_centre": "FS-1", "title": "Engineer", "budget_fte_percent": 100, "funding_kind": "core",
+        })).await["pid"].as_str().unwrap().to_string();
+        let holders = format!("/api/positions/{seat}/holders");
+        assert_eq!(get(holders.clone(), hr.clone()).await.status_code(), 200, "nobody has held it yet");
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO position_holders (position_pid, organization_ref, worker_pid, started_on, start_known) \
+             VALUES ('{seat}', '{org}', '{w}', '2026-01-05', true)"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        for (path, action, entity) in [
+            (&contacts, "emergency_contacts_read", &w),
+            (&level, "job_level_read", &w),
+            (&pay, "pay_position_read", &w),
+            (&holders, "position_holders_read", &seat),
+        ] {
+            assert_eq!(get(path.clone(), hr.clone()).await.status_code(), 200, "{path}");
+            assert_ne!(get(path.clone(), as_person(colleague_p)).await.status_code(), 200, "{path}: a colleague");
+            if [&level, &pay].contains(&path) {
+                // Theirs to see, and under the reference policy not theirs to change (WPM-T759).
+                let own = get(path.clone(), as_person(worker_p)).await;
+                assert_eq!(own.status_code(), 200, "{path}: their own: {}", own.text());
+                assert_eq!(own.json::<Value>()["may_change"], false, "{path}");
+            }
+            if action == "emergency_contacts_read" {
+                let own = get("/api/me/emergency-contacts".into(), as_person(worker_p)).await;
+                assert!(own.status_code() == 200 && own.text().contains("Zed Contact"), "their own: {}", own.text());
+            }
+            let trail = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "SELECT actor, coalesce(snapshot::text, '') AS snapshot FROM audit_logs WHERE entity_pid = '{entity}' AND action = '{action}'"
+            )))
+            .fetch_all(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+            assert_eq!(trail.len(), 1, "{action}: HR's read alone");
+            assert_eq!(trail[0].get::<Option<String>, _>("actor").as_deref(), Some("hr-user"), "{action}");
+            let snapshot: String = trail[0].get("snapshot");
+            for word in ["Zed", "Partner", "7700", framework.as_str(), "national", w.as_str()] {
+                assert!(!snapshot.contains(word), "{action} holds content: {snapshot}");
+            }
+        }
+
         // ── Those who plan around the absence learn only "not available". ──
         let rota = get(format!("/api/shifts?department={department}&date=2026-07-08"), as_person(colleague_p)).await;
         assert_eq!(rota.status_code(), 200);

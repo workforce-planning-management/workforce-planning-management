@@ -80,6 +80,13 @@ fn hex(byte: u8) -> Option<u8> {
         .and_then(|digit| u8::try_from(digit).ok())
 }
 
+/// The byte two hexadecimal digits write, or nothing when either is missing or is not one.
+fn hex_pair(bytes: &mut std::str::Bytes<'_>) -> Option<u8> {
+    let high = bytes.next().and_then(hex)?;
+    let low = bytes.next().and_then(hex)?;
+    high.checked_mul(16)?.checked_add(low)
+}
+
 /// A text with its percent-encoded bytes decoded (`%3A` to `:`) and `+` left alone, so a reference in a path or a
 /// query is seen as the handler will see it. Bytes that are not text are replaced, never dropped.
 #[must_use]
@@ -89,10 +96,8 @@ pub fn percent_decoded(text: &str) -> String {
     while let Some(byte) = bytes.next() {
         if byte == b'%' {
             let mut ahead = bytes.clone();
-            if let (Some(high), Some(low)) =
-                (ahead.next().and_then(hex), ahead.next().and_then(hex))
-            {
-                out.push(high.saturating_mul(16).saturating_add(low));
+            if let Some(decoded) = hex_pair(&mut ahead) {
+                out.push(decoded);
                 bytes = ahead;
                 continue;
             }
@@ -374,6 +379,6 @@ mod tests {
 
     #[test]
     fn the_refusal_names_no_organization() {
-        assert!(mentions(REFUSAL).is_empty());
+        assert_eq!(mentions(REFUSAL), Vec::<String>::new());
     }
 }

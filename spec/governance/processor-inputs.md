@@ -114,7 +114,7 @@ trail does not hold, the only other source is the supplier's proxy log, which th
 1. **Check the chain first.** Run `GET /api/audits/verify` or the `verify_audit_chain` task, and compare the head hash with the
    last one recorded outside the database. A cut-off tail is not detected by the chain alone ([audit.md](../audit.md)).
 2. **The trail answers only for the read actions that exist.** They are listed below, from every `db::audit` call in the service
-   source on 2026-12-11. A read with no action in this list writes no row, so an empty answer means "no audited read", never "no
+   source on 2026-12-18. A read with no action in this list writes no row, so an empty answer means "no audited read", never "no
    read". Check the question against the list.
 3. **An actor is a token subject.** A shared account defeats attribution (threat model, T8). A person who reads through direct
    database access leaves nothing here.
@@ -126,7 +126,7 @@ Read actions that name one person, and how the row points to that person:
 
 | `entity` | `entity_pid` is | Actions |
 | --- | --- | --- |
-| `worker` | the worker's pid | `salary_read`, `rate_read`, `payslips_read` (one worker), `my_payslips_read`, `review_content_read` (a worker's reviews), `contact_details_read`, `contact_details_found`, `health_record_read`, `conversion_plans_read`, `collective_agreements_read`, `leave_read` (another person's leave requests or balances; the snapshot says which view and how many rows, never the kind; since 2026-12-11), `subject_access_exported`, `subject_access_exported_masked` |
+| `worker` | the worker's pid | `salary_read`, `rate_read`, `payslips_read` (one worker), `my_payslips_read`, `review_content_read` (a worker's reviews), `contact_details_read`, `contact_details_found`, `health_record_read`, `conversion_plans_read`, `collective_agreements_read`, `leave_read` (another person's leave requests or balances; the snapshot says which view and how many rows, never the kind; since 2026-12-11), `emergency_contacts_read`, `expense_claims_read`, `job_level_read` and `pay_position_read` (another person's; since 2026-12-18), `subject_access_exported`, `subject_access_exported_masked` |
 | `adjustment_request` | **the worker's pid**, not a request's | `adjustments_read` |
 | `allocation` | the worker's pid, for one person's allocations | `allocations_read` |
 | `review`, `padr` | `reviews.pid` | `review_content_read`, `padr_read` |
@@ -136,12 +136,14 @@ Read actions that name one person, and how the row points to that person:
 | `pay_information_request` | `pay_information_requests.pid` | `pay_information_answer_read` |
 | `assessment` | `assessments.pid` (the subject is a worker or a candidate) | `results_read` |
 | `payroll_run` | `payroll_runs.pid`: **everyone with a payslip on the run** | `payslips_read` (a whole run) |
+| `position` | `positions.pid`: **everyone who has held the post** | `position_holders_read` (since 2026-12-18) |
 | `candidate` | `candidates.pid` | `subject_access_exported` |
 
 Read actions that cover many people and **name none of them** in the row (the pid is nil or random; the snapshot may hold an
 organization and a count): `succession_read`, `conversion_plans_listed`, `contingent_list_read`, `contingent_workforce_read`,
 `key_person_read`, `injury_records_read`, `separation_exported`, `policy_acknowledgements_read`, `payslip_queries_read`,
-`programme_rollup_read`, `leave_list_read` (the approver's list of leave requests, since 2026-12-11), and `allocations_read` for an
+`programme_rollup_read`, `leave_list_read` (the approver's list of leave requests, since 2026-12-11), `expense_claim_list_read`
+(the queue of claims to decide, since 2026-12-18), and `allocations_read` for an
 organization's list. For these the trail says who read and when, not
 whose records. Treat everyone in the scope the caller could read as possibly included.
 
@@ -150,7 +152,7 @@ Read actions over aggregates that name no one: `pay_gap_report_read`, `pay_gap_r
 `minimum_wage_checked`, `overtime_checked`, `compliance_summarized`, `information_pack_disclosed`, `mcp_tool_called`,
 `people_impact_asked`, `capacity_what_if_asked`, `bridge_overlap_checked`.
 
-The queries pick read actions by the ending of the action's name. On 2026-12-11 that pattern matched exactly the actions listed
+The queries pick read actions by the ending of the action's name. On 2026-12-18 that pattern matched exactly the actions listed
 above and no write. A new read action with another ending needs the pattern changed.
 
 ### 3.3 The queries
@@ -197,6 +199,9 @@ SELECT a.chain_seq, a.created_at, a.action, a.entity, a.entity_pid,
         SELECT 'worker', s.worker_pid FROM payslips s
          WHERE a.entity = 'payroll_run' AND a.action = 'payslips_read' AND s.run_pid = a.entity_pid
         UNION ALL
+        SELECT DISTINCT 'worker', h.worker_pid FROM position_holders h
+         WHERE a.entity = 'position' AND a.action = 'position_holders_read' AND h.position_pid = a.entity_pid
+        UNION ALL
         SELECT 'candidate', c.pid FROM candidates c
          WHERE a.entity = 'candidate' AND c.pid = a.entity_pid
        ) subject ON true
@@ -242,6 +247,9 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.entity_pid,
         SELECT 'worker', s.worker_pid FROM payslips s
          WHERE a.entity = 'payroll_run' AND a.action = 'payslips_read' AND s.run_pid = a.entity_pid
         UNION ALL
+        SELECT DISTINCT 'worker', h.worker_pid FROM position_holders h
+         WHERE a.entity = 'position' AND a.action = 'position_holders_read' AND h.position_pid = a.entity_pid
+        UNION ALL
         SELECT 'candidate', c.pid FROM candidates c
          WHERE a.entity = 'candidate' AND c.pid = a.entity_pid
        ) subject ON true
@@ -263,7 +271,8 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.snapshot
    AND (a.action IN ('succession_read', 'conversion_plans_listed', 'contingent_list_read',
                      'contingent_workforce_read', 'key_person_read', 'injury_records_read',
                      'separation_exported', 'policy_acknowledgements_read',
-                     'payslip_queries_read', 'programme_rollup_read', 'leave_list_read')
+                     'payslip_queries_read', 'programme_rollup_read', 'leave_list_read',
+                     'expense_claim_list_read')
         OR (a.action = 'allocations_read'
             AND NOT EXISTS (SELECT 1 FROM workers x WHERE x.pid = a.entity_pid)))
  ORDER BY a.chain_seq;

@@ -826,6 +826,18 @@ async fn holders(
             m.created_on.get()
         }
     });
+    // A view of one post names the people who held it (`spec/auth.md`): who read it and how many tenures.
+    if crate::auth::require_auth() && !tenures.is_empty() {
+        db::audit(
+            &mut *db::pool(&ctx).acquire().await?,
+            "position",
+            pid,
+            "position_holders_read",
+            caller.actor(),
+            Some(json!({ "count": tenures.len() })),
+        )
+        .await?;
+    }
     let today = crate::dates::today();
     let continuity = history::continuity(
         &tenures

@@ -480,7 +480,14 @@
     "note": "Opmerking (optioneel)",
     "add": "Contact toevoegen",
     "remove": "Verwijderen",
-    "none": "Nog geen noodcontacten."
+    "none": "Nog geen noodcontacten.",
+    "edit": "Bewerken",
+    "editNamed": "Bewerken: {name}",
+    "editTitle": "Noodcontact bewerken",
+    "nameNeeded": "Vul een naam in",
+    "relationshipNeeded": "Vul een relatie in",
+    "phoneNeeded": "Vul een telefoonnummer van 5 tot 15 cijfers in",
+    "emailNeeded": "Vul een e-mailadres in zoals name@example.org"
   },
   "backups": {
     "title": "Vervangers",

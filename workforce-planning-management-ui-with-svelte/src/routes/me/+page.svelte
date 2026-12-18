@@ -110,7 +110,8 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   <EquipmentPanel {workerPid} organizationRef={memberships.find((m) => m.worker_pid === workerPid)?.organization_ref ?? ""} />
   <MyCredentials {workerPid} />
   <ExpenseClaims {workerPid} />
-  <EmergencyContacts {workerPid} />
+  <!-- With several records, "My details" keeps them: the caller's own route picks the record, not the choice above. -->
+  {#if memberships.length === 1}<EmergencyContacts {workerPid} mine />{/if}
   <Backups {workerPid} />
   <OnCall {workerPid} />
   <DottedLinePanel {workerPid} />

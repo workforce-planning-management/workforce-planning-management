@@ -480,7 +480,14 @@
     "note": "Ghi chú (không bắt buộc)",
     "add": "Thêm người liên hệ",
     "remove": "Xóa",
-    "none": "Chưa có người liên hệ khẩn cấp."
+    "none": "Chưa có người liên hệ khẩn cấp.",
+    "edit": "Sửa",
+    "editNamed": "Sửa {name}",
+    "editTitle": "Sửa liên hệ khẩn cấp",
+    "nameNeeded": "Nhập tên",
+    "relationshipNeeded": "Nhập mối quan hệ",
+    "phoneNeeded": "Nhập số điện thoại có từ 5 đến 15 chữ số",
+    "emailNeeded": "Nhập địa chỉ email như name@example.org"
   },
   "backups": {
     "title": "Người thay thế",

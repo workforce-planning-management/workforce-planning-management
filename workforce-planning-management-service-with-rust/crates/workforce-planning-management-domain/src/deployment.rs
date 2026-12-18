@@ -99,7 +99,7 @@ mod tests {
         for good in [
             "a",
             "acme-example",
-            "nhs-wales-01",
+            "health-board-01",
             "a1",
             "a-",
             "a--b",

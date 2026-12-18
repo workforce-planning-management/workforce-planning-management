@@ -171,7 +171,11 @@ pub fn cover(required: i32, assigned_available: &[bool]) -> Cover {
     Cover {
         assigned: assigned_available.len(),
         available,
-        gap: required.saturating_sub(available),
+        gap: if required > available {
+            required.abs_diff(available)
+        } else {
+            0
+        },
     }
 }
 

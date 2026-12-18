@@ -484,7 +484,14 @@
     "note": "Nodyn (dewisol)",
     "add": "Ychwanegu cyswllt",
     "remove": "Tynnu",
-    "none": "Dim cysylltiadau brys eto."
+    "none": "Dim cysylltiadau brys eto.",
+    "edit": "Golygu",
+    "editNamed": "Golygu {name}",
+    "editTitle": "Golygu cyswllt brys",
+    "nameNeeded": "Rhowch enw",
+    "relationshipNeeded": "Rhowch berthynas",
+    "phoneNeeded": "Rhowch rif ffôn â 5 i 15 digid",
+    "emailNeeded": "Rhowch gyfeiriad e-bost fel name@example.org"
   },
   "backups": {
     "title": "Gwarchodwyr",

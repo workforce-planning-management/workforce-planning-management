@@ -479,7 +479,14 @@
     "note": "备注（选填）",
     "add": "添加联系人",
     "remove": "移除",
-    "none": "尚无紧急联系人。"
+    "none": "尚无紧急联系人。",
+    "edit": "编辑",
+    "editNamed": "编辑{name}",
+    "editTitle": "编辑紧急联系人",
+    "nameNeeded": "请输入姓名",
+    "relationshipNeeded": "请输入关系",
+    "phoneNeeded": "请输入5至15位数字的电话号码",
+    "emailNeeded": "请输入电子邮件地址，例如 name@example.org"
   },
   "backups": {
     "title": "代理人",

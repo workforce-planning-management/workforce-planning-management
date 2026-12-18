@@ -480,7 +480,14 @@
     "note": "Maelezo (si lazima)",
     "add": "Ongeza mtu wa kuwasiliana naye",
     "remove": "Ondoa",
-    "none": "Bado hakuna watu wa kuwasiliana nao wakati wa dharura."
+    "none": "Bado hakuna watu wa kuwasiliana nao wakati wa dharura.",
+    "edit": "Hariri",
+    "editNamed": "Hariri {name}",
+    "editTitle": "Hariri mtu wa kuwasiliana naye wakati wa dharura",
+    "nameNeeded": "Weka jina",
+    "relationshipNeeded": "Weka uhusiano",
+    "phoneNeeded": "Weka nambari ya simu yenye tarakimu 5 hadi 15",
+    "emailNeeded": "Weka anwani ya barua pepe kama name@example.org"
   },
   "backups": {
     "title": "Wanaoshikilia nafasi",

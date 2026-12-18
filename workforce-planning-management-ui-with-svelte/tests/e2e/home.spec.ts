@@ -216,3 +216,32 @@ test("the headline and the button are in the reader's language", async ({
   await expect(page.locator("h1")).toHaveText("Fy Nhudalen Hafan");
   await expect(page.getByTestId("signout")).toHaveText("Allgofnodi");
 });
+
+for (const [name, slug] of [
+  [
+    "NHS Wales DHCW Light",
+    "united-kingdom-national-health-service-wales-dhcw-design-system",
+  ],
+  [
+    "NHS Wales DHCW Dark",
+    "united-kingdom-national-health-service-wales-dhcw-design-system-dark",
+  ],
+] as const)
+  test(`the theme picker offers "${name}" and applies it (WPM-T757)`, async ({
+    page,
+  }) => {
+    await signIn(page);
+    await stubHome(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Theme", exact: true }).click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await page.waitForFunction(
+      (t) =>
+        document.documentElement.dataset.theme === t &&
+        [...document.styleSheets].some((s) =>
+          (s.href ?? "").endsWith(`/assets/themes/${t}.css`),
+        ),
+      slug,
+    );
+    await page.screenshot({ path: `test-results/home-${slug}.png` });
+  });

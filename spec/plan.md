@@ -1294,6 +1294,16 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
 | WPM-T706–T708 | The load tester counts failures, reports real percentiles and paces by rate | A capacity figure can be trusted once its scenarios are repaired (WPM-T749) |
 | WPM-T750 | Two tutorials for a newcomer and an evaluator | A buyer can try the demo and find each assurance document |
 
+**Built since** (2026-12-11 and 2026-12-18; again, each entry says what was verified):
+
+| Task | What changed | Why it matters to this audience |
+| --- | --- | --- |
+| WPM-T578 (WPM-R268) | A deployment can be pinned to the organizations it serves | One buyer's service refuses another organization's data and tokens |
+| WPM-T603 (WPM-R277) | A database knows which deployment it serves; production does not start unnamed | A service cannot be started against another buyer's database by mistake |
+| WPM-T579, part (WPM-R269) | A token can be required to show a multi-factor sign-in | The buyer's sign-in policy is enforced by the service too |
+| WPM-T586 | Tests hold who learns what, field by field | Evidence for a data protection impact assessment |
+| WPM-T753, WPM-T758 (WPM-R114) | Reads of leave, emergency contacts, expense claims, job level and post holders are audited | "Who looked at this person's record?" has an answer |
+
 **Advised order for what is open.**
 
 1. **Records that can still be wrong.** WPM-T670 (the pay period matches the calculation), WPM-T710 and WPM-T711 (the shift board shows

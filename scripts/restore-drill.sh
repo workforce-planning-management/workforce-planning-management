@@ -193,7 +193,11 @@ psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $rep"
 # Neither of these makes a target non-empty: what an extension owns, and a schema with nothing in it.
 psql "$REP_URL" -qc 'CREATE EXTENSION hstore' -c 'CREATE SCHEMA drill_empty' >/dev/null
 # APP_ENV is unset for this one so the replay runs as restore.sh runs it by default (production).
-env -u APP_ENV "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
+# Production refuses to run unnamed (WPM-R277), so without a name nothing may be imported.
+status=0
+env -u APP_ENV -u WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/unnamed-restore.log" 2>&1 || status=$?
+[ "$status" = "2" ] || { cat "$work/unnamed-restore.log" >&2; fail "an unnamed production restore was not refused with exit code 2 (got $status)"; }
+env -u APP_ENV WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID=drill "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
   || { cat "$work/replay-restore.log" >&2; fail "the restore with its replay failed"; }
 grep -v '^{' "$work/replay-restore.log" | sed 's/^/   /' >&2
 grep -q '^erasures replayed$' "$work/replay-restore.log" || fail "restore.sh did not say it replayed the erasures"

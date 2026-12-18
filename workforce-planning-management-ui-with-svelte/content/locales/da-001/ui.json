@@ -480,7 +480,14 @@
     "note": "Bemærkning (valgfri)",
     "add": "Tilføj kontakt",
     "remove": "Fjern",
-    "none": "Ingen nødkontakter endnu."
+    "none": "Ingen nødkontakter endnu.",
+    "edit": "Redigér",
+    "editNamed": "Redigér {name}",
+    "editTitle": "Redigér nødkontakt",
+    "nameNeeded": "Angiv et navn",
+    "relationshipNeeded": "Angiv en relation",
+    "phoneNeeded": "Angiv et telefonnummer med 5 til 15 cifre",
+    "emailNeeded": "Angiv en e-mailadresse som name@example.org"
   },
   "backups": {
     "title": "Stedfortrædere",

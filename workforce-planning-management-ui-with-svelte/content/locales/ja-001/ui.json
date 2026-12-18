@@ -479,7 +479,14 @@
     "note": "メモ（任意）",
     "add": "連絡先を追加",
     "remove": "削除",
-    "none": "緊急連絡先はまだありません。"
+    "none": "緊急連絡先はまだありません。",
+    "edit": "編集",
+    "editNamed": "{name}を編集",
+    "editTitle": "緊急連絡先を編集",
+    "nameNeeded": "氏名を入力してください",
+    "relationshipNeeded": "続柄・関係を入力してください",
+    "phoneNeeded": "5～15桁の電話番号を入力してください",
+    "emailNeeded": "name@example.org のようなメールアドレスを入力してください"
   },
   "backups": {
     "title": "代理担当",

@@ -6,6 +6,7 @@
   import type { ComponentProps } from "svelte";
   import PickerBar from "@lilydesignsystem/svelte-picker-bar";
   import { href } from "#lib/href.js";
+  import { THEMES, THEME_LABELS } from "#lib/themes.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { fill, ui } from "#lib/i18n.js";
   import {
@@ -206,7 +207,8 @@
         share: s.pickers.share,
       }}
       {themesUrl}
-      themeProps={{ storageKey: THEME_KEY, cookieName: THEME_COOKIE, detectFromSystem: true, defaultValue: "light" }}
+      themes={THEMES}
+      themeProps={{ themeLabels: THEME_LABELS, sortThemes: false, storageKey: THEME_KEY, cookieName: THEME_COOKIE, detectFromSystem: true, defaultValue: "light" }}
       locales={pickable}
       localeProps={{
         value: locale ?? SITE_LOCALE,

@@ -9,7 +9,7 @@
 /// The most contacts one worker can hold.
 pub const MAX_CONTACTS: usize = 5;
 
-/// Longest free-text field accepted.
+/// Longest free-text field accepted, in characters: a name in Bengali or Japanese has as many as one in English.
 const MAX_TEXT: usize = 200;
 
 /// Whether `phone` could be dialled: digits (ASCII or any set
@@ -58,10 +58,10 @@ pub fn validate_contact(
     email: Option<&str>,
     priority: i32,
 ) -> Result<(), String> {
-    if name.trim().is_empty() || name.len() > MAX_TEXT {
+    if name.trim().is_empty() || name.chars().count() > MAX_TEXT {
         return Err("name is required (up to 200 characters)".to_string());
     }
-    if relationship.trim().is_empty() || relationship.len() > MAX_TEXT {
+    if relationship.trim().is_empty() || relationship.chars().count() > MAX_TEXT {
         return Err("relationship is required (up to 200 characters)".to_string());
     }
     if !phone_ok(phone) {
@@ -118,6 +118,20 @@ mod tests {
         assert!(validate_contact("Sam", "", "+44 7700 900123", None, None, 1).is_err());
         assert!(validate_contact("Sam", "Partner", "n/a", None, None, 1).is_err());
         assert!(validate_contact("Sam", "Partner", "+44 7700 900123", None, None, 0).is_err());
+    }
+
+    #[test]
+    fn the_length_is_counted_in_characters_not_bytes() {
+        let ok = |name: &str, relationship: &str| {
+            validate_contact(name, relationship, "12345", None, None, 1).is_ok()
+        };
+        for letter in ["a", "é", "র", "鈴"] {
+            let longest = letter.repeat(200);
+            let too_long = letter.repeat(201);
+            assert!(ok(&longest, &longest), "200 of {letter}");
+            assert!(!ok(&too_long, "Partner"), "201 of {letter}");
+            assert!(!ok("Sam", &too_long), "201 of {letter}");
+        }
     }
 
     #[test]

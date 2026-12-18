@@ -305,22 +305,22 @@ test("hovering each picker button changes its colour", async ({ page }) => {
   }
 });
 
-test("the bar offers every Lily theme by its short name, in two alphabetical groups, and every text size", async ({ page }) => {
+test("the bar offers every Lily theme by its short name, alphabetically with the UK and US ones last, and every text size", async ({ page }) => {
   await open(page, "/readme/", "light");
   await page.getByRole("button", { name: "Theme", exact: true }).click();
   const themes = await page.locator(".theme-picker-option").allTextContents();
   expect(themes).toHaveLength(THEMES.length);
-  // Lily 0.8.0 names the NHS themes shortly ("NHS England (patients)"): the 36 generic themes alphabetically, then the
-  // 29 that follow a company's or a public body's design system, alphabetically by that name.
+  // Lily names the NHS themes shortly ("NHS England (patients)"). The order is WPM's own (src/lib/themes.ts).
   const names = themes.map((t) => t.trim());
   expect(names).toContain("NHS England (patients)");
   expect(names.some((t) => /^United Kingdom National Health Service/.test(t))).toBe(false);
   const byName = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
-  const generic = names.slice(0, 36);
-  const branded = names.slice(36);
-  expect(branded).toHaveLength(29);
-  expect(generic).toEqual([...generic].sort(byName));
-  expect(branded).toEqual([...branded].sort(byName));
+  const last = THEMES.filter((t) => /^united-(kingdom|states)-/.test(t)).length;
+  const [main, national] = [names.slice(0, -last), names.slice(-last)];
+  expect(main).toEqual([...main].sort(byName));
+  expect(national).toEqual([...national].sort(byName));
+  expect(national).toContain("GOV.UK Design System");
+  expect(national).toContain("U.S. Web Design System");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Text size", exact: true }).click();
   expect((await page.locator(".text-size-picker-option").allTextContents()).map((t) => t.trim())).toEqual([
@@ -333,6 +333,23 @@ test("the bar offers every Lily theme by its short name, in two alphabetical gro
     "Smallest",
   ]);
 });
+
+for (const [name, slug] of [
+  ["NHS Wales DHCW Light", "united-kingdom-national-health-service-wales-dhcw-design-system"],
+  ["NHS Wales DHCW Dark", "united-kingdom-national-health-service-wales-dhcw-design-system-dark"],
+] as const)
+  test(`the home page's theme picker offers "${name}" and applies it (WPM-T757)`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Theme", exact: true }).click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await page.waitForFunction(
+      (t) =>
+        document.documentElement.dataset.theme === t &&
+        [...document.styleSheets].some((s) => (s.href ?? "").endsWith(`/assets/themes/${t}.css`)),
+      slug,
+    );
+    await page.screenshot({ path: `test-results/home-${slug}.png` });
+  });
 
 test("the language list is sorted by code, has no parentheses, and offers cy-001 and not cy-gb", async ({ page }) => {
   await open(page, "/readme/", "light");

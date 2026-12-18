@@ -481,7 +481,14 @@
     "note": "Note (facultatif)",
     "add": "Ajouter un contact",
     "remove": "Retirer",
-    "none": "Aucun contact d'urgence pour l'instant."
+    "none": "Aucun contact d'urgence pour l'instant.",
+    "edit": "Modifier",
+    "editNamed": "Modifier {name}",
+    "editTitle": "Modifier le contact d'urgence",
+    "nameNeeded": "Saisissez un nom",
+    "relationshipNeeded": "Saisissez un lien",
+    "phoneNeeded": "Saisissez un numéro de téléphone de 5 à 15 chiffres",
+    "emailNeeded": "Saisissez une adresse e-mail comme name@example.org"
   },
   "backups": {
     "title": "Suppléants",

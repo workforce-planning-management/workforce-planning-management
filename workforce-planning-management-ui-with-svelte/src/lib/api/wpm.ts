@@ -205,7 +205,7 @@ export function getJobLevelFramework(
 export function getWorkerJobLevel(
   workerPid: string,
   init?: FetchLike,
-): Promise<{ job_level: WorkerJobLevel | null }> {
+): Promise<{ job_level: WorkerJobLevel | null; may_change?: boolean }> {
   return api(`/workers/${workerPid}/job-level`, init);
 }
 
@@ -307,7 +307,7 @@ export function moveExpenseClaim(
 export function getWorkerPayPosition(
   workerPid: string,
   init?: FetchLike,
-): Promise<{ pay_position: WorkerPayPosition | null }> {
+): Promise<{ pay_position: WorkerPayPosition | null; may_change?: boolean }> {
   return api(`/workers/${workerPid}/pay-position`, init);
 }
 
@@ -2063,6 +2063,26 @@ export function listEmergencyContacts(
 ): Promise<EmergencyContact[]> {
   return api(`/workers/${workerPid}/emergency-contacts`, init);
 }
+
+/**
+ * The signed-in person's own contacts. The worker routes above and below are for HR: the reference policy refuses them to the
+ * person, whose own record is reached by `/me` (WPM-T756).
+ */
+export const myEmergencyContacts = {
+  list: (init?: FetchLike): Promise<EmergencyContact[]> =>
+    api("/me/emergency-contacts", init),
+  add: (
+    contact: Parameters<typeof addEmergencyContact>[1],
+  ): ReturnType<typeof addEmergencyContact> =>
+    api("/me/emergency-contacts", { method: "POST", body: contact }),
+  update: (
+    pid: string,
+    changes: Parameters<typeof updateEmergencyContact>[1],
+  ): Promise<EmergencyContact> =>
+    api(`/me/emergency-contacts/${pid}`, { method: "PUT", body: changes }),
+  remove: (pid: string): ReturnType<typeof removeEmergencyContact> =>
+    api(`/me/emergency-contacts/${pid}`, { method: "DELETE" }),
+};
 
 /** Add an emergency contact (up to five). */
 export function addEmergencyContact(

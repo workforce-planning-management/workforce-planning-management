@@ -144,3 +144,8 @@ unreviewed. They carry meaning: a figure that could not be read is not known, an
 may soften that. `cut.notRead` follows the "Overall:" label, so its grammar should be checked against `cut.overall` in each
 locale. The word for a cutover follows what each locale's `cut.*` strings already use only loosely; a reviewer should align it.
 The count in `plans_unread` sits in brackets so that one sentence serves every number.
+
+The 2026-12-18 additions for editing an emergency contact (WPM-T756: `contacts.edit`, `contacts.editNamed`, `contacts.editTitle`,
+`contacts.nameNeeded`, `contacts.relationshipNeeded`, `contacts.phoneNeeded`, `contacts.emailNeeded`, in all 20 translated
+locales) were written by an AI assistant, also unreviewed. The last four tell a person how to correct a field, so a reviewer should
+read those first; `phoneNeeded` must keep the figures 5 and 15.

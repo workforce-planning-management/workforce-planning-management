@@ -1,6 +1,7 @@
 // Emergency contacts and backups. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 import { MASKED_WORKER, WORKER, stubSignedIn } from "./support";
 
 test.describe("Emergency contacts and backups", () => {
@@ -15,7 +16,7 @@ test.describe("Emergency contacts and backups", () => {
     const contacts: Array<Record<string, unknown>> = [];
     const backups: Array<Record<string, unknown>> = [];
     const colleague = MASKED_WORKER;
-    await page.route(`${base}/emergency-contacts`, async (route) => {
+    await page.route("**/api/proxy/me/emergency-contacts", async (route) => {
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON();
         contacts.push({
@@ -83,5 +84,172 @@ test.describe("Emergency contacts and backups", () => {
     await expect(page.getByTestId("cover-today")).toContainText(
       colleague.display_name,
     );
+  });
+
+  test.describe("changing an emergency contact (WPM-T756)", () => {
+    const CONTACT = {
+      pid: "c1",
+      name: "Sam Lee",
+      relationship: "Partner",
+      phone: "+44 7700 900123",
+      alt_phone: null,
+      email: "sam@example.org",
+      priority: 1,
+      note: null,
+      on_behalf: false,
+    };
+
+    /** The panel with one contact; `sent` collects each PUT body, and `refuse` answers the next one with a 500. */
+    async function open(page: Page) {
+      const state = {
+        sent: [] as Record<string, unknown>[],
+        refuse: false,
+        contact: { ...CONTACT } as Record<string, unknown>,
+      };
+      const base = `**/api/proxy/workers/${WORKER.pid}`;
+      await page.route("**/api/proxy/me/emergency-contacts", (route) =>
+        route.fulfill({ json: [state.contact] }),
+      );
+      await page.route(`${base}/backups`, (route) =>
+        route.fulfill({ json: [] }),
+      );
+      await page.route("**/api/proxy/me/emergency-contacts/c1", (route) => {
+        expect(route.request().method()).toBe("PUT");
+        const body = route.request().postDataJSON();
+        state.sent.push(body);
+        if (state.refuse) {
+          state.refuse = false;
+          return route.fulfill({ status: 500, json: {} });
+        }
+        state.contact = { ...state.contact, ...body };
+        return route.fulfill({ json: state.contact });
+      });
+      await page.goto("/me");
+      await page.getByRole("button", { name: "Edit Sam Lee" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "Edit emergency contact",
+      });
+      await expect(dialog).toBeVisible();
+      return { state, dialog };
+    }
+
+    test("sends only what changed, and gives focus back", async ({ page }) => {
+      const { state, dialog } = await open(page);
+      await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
+      await dialog.getByLabel("Phone", { exact: true }).fill("+44 7700 900456");
+      await dialog.getByLabel("Email (optional)").fill("");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(state.sent).toEqual([{ phone: "+44 7700 900456", email: "" }]);
+      await expect(page.getByTestId("contact-list")).toContainText(
+        "+44 7700 900456",
+      );
+      await expect(
+        page.getByRole("button", { name: "Edit Sam Lee" }),
+      ).toBeFocused();
+    });
+
+    test("HR changes one from the worker's page, by the worker's route", async ({
+      page,
+    }) => {
+      const sent: unknown[] = [];
+      await page.route(`**/api/proxy/workers/${WORKER.pid}`, (route) =>
+        route.fulfill({ json: WORKER }),
+      );
+      await page.route(
+        `**/api/proxy/workers/${WORKER.pid}/emergency-contacts`,
+        (route) => route.fulfill({ json: [CONTACT] }),
+      );
+      await page.route("**/api/proxy/emergency-contacts/c1", (route) => {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ json: CONTACT });
+      });
+      await page.goto(`/workers/${WORKER.pid}`);
+      await page.getByRole("button", { name: "Edit Sam Lee" }).click();
+      const dialog = page.getByTestId("contact-editor");
+      await dialog.getByLabel("Relationship").fill("Spouse");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(sent).toEqual([{ relationship: "Spouse" }]);
+    });
+
+    test("says which field to correct, and sends nothing until it is", async ({
+      page,
+    }) => {
+      const { state, dialog } = await open(page);
+      const phone = dialog.getByLabel("Phone", { exact: true });
+      await phone.fill("call me");
+      await phone.press("Enter");
+      await expect(phone).toBeFocused();
+      await expect(phone).toHaveAttribute("aria-invalid", "true");
+      await expect(dialog).toContainText(
+        "Enter a phone number with 5 to 15 digits",
+      );
+      expect(state.sent).toEqual([]);
+    });
+
+    test("keeps what was typed when the save fails, so it can be tried again", async ({
+      page,
+    }) => {
+      const { state, dialog } = await open(page);
+      state.refuse = true;
+      await dialog.getByLabel("Relationship").fill("Spouse");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog.getByTestId("contact-edit-error")).toBeVisible();
+      await expect(dialog.getByLabel("Relationship")).toHaveValue("Spouse");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(state.sent).toEqual([
+        { relationship: "Spouse" },
+        { relationship: "Spouse" },
+      ]);
+    });
+
+    test("Escape, Cancel and an unchanged save all send nothing", async ({
+      page,
+    }) => {
+      const { state, dialog } = await open(page);
+      const again = page.getByRole("button", { name: "Edit Sam Lee" });
+      await dialog.getByLabel("Relationship").fill("Spouse");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await again.click();
+      // A new draft: what was abandoned is not kept.
+      await expect(dialog.getByLabel("Relationship")).toHaveValue("Partner");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCount(0);
+      await again.click();
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(state.sent).toEqual([]);
+    });
+
+    for (const theme of ["light", "dark"])
+      test(`the editor passes axe at phone width, ${theme}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.addInitScript(
+          (value) => localStorage.setItem("mxi.wpm.theme", value),
+          theme,
+        );
+        const { dialog } = await open(page);
+        // With an error showing, so its colours are checked too.
+        await dialog.getByLabel("Name", { exact: true }).fill("");
+        await dialog.getByRole("button", { name: "Save" }).click();
+        await expect(dialog).toContainText("Enter a name");
+        const result = await new AxeBuilder({ page })
+          .include('[data-testid="contact-editor"]')
+          .withTags(["wcag2a", "wcag2aa"])
+          .analyze();
+        expect(result.violations).toEqual([]);
+        const overflow = await dialog.evaluate(
+          (node) => node.scrollWidth - node.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+        await page.screenshot({
+          path: `test-results/contact-editor-${theme}.png`,
+        });
+      });
   });
 });

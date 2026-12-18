@@ -479,7 +479,14 @@
     "note": "메모(선택)",
     "add": "연락처 추가",
     "remove": "제거",
-    "none": "아직 비상 연락처가 없습니다."
+    "none": "아직 비상 연락처가 없습니다.",
+    "edit": "편집",
+    "editNamed": "{name} 편집",
+    "editTitle": "비상 연락처 편집",
+    "nameNeeded": "이름을 입력하세요",
+    "relationshipNeeded": "관계를 입력하세요",
+    "phoneNeeded": "5~15자리 전화번호를 입력하세요",
+    "emailNeeded": "name@example.org와 같은 이메일 주소를 입력하세요"
   },
   "backups": {
     "title": "대행자",

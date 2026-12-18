@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — reads of more high-tier records are audited (WPM-T758, 2026-12-18)
+
+- `emergency_contacts_read`, `expense_claims_read`, `expense_claim_list_read`, `job_level_read`, `pay_position_read` and `position_holders_read`:
+  who read whose, and a count where it helps; never the content. A person's read of their own writes nothing.
+
+### Fixed — a person can read their own job level and pay position (WPM-T759, 2026-12-18)
+
+- `GET /api/workers/{pid}/job-level` and `…/pay-position` refused the person themselves under the reference policy. They now answer, and
+  carry `may_change`: whether the caller may set or clear the record.
+
+### Fixed — found by the checks on the 2026-12-11 work (WPM-T755, 2026-12-18)
+
+- An emergency contact's name and relationship are limited to 200 characters, as the message says; the limit had counted bytes, so a
+  name in many scripts was refused far earlier.
+- SCIM provisioning does not follow a redirect: an answer that points elsewhere counts as a failed push.
+- `scripts/restore.sh` refuses a production restore with no `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` before the import; the erasure
+  replay would otherwise have failed after it, since the service does not start unnamed in production.
 ### Changed — a withheld payslip amount is `null`, never zero (WPM-T723, WPM-D260, 2026-12-10)
 
 - **Breaking for a client that reads a masked payslip.** `GET /api/payroll-runs/{pid}/payslips` and `GET /api/workers/{pid}/payslips`:

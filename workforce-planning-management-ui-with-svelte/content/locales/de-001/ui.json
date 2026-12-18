@@ -480,7 +480,14 @@
     "note": "Notiz (optional)",
     "add": "Kontakt hinzufügen",
     "remove": "Entfernen",
-    "none": "Noch keine Notfallkontakte."
+    "none": "Noch keine Notfallkontakte.",
+    "edit": "Bearbeiten",
+    "editNamed": "Bearbeiten: {name}",
+    "editTitle": "Notfallkontakt bearbeiten",
+    "nameNeeded": "Geben Sie einen Namen ein",
+    "relationshipNeeded": "Geben Sie eine Beziehung ein",
+    "phoneNeeded": "Geben Sie eine Telefonnummer mit 5 bis 15 Ziffern ein",
+    "emailNeeded": "Geben Sie eine E-Mail-Adresse wie name@example.org ein"
   },
   "backups": {
     "title": "Vertretungen",

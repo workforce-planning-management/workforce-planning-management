@@ -73,10 +73,23 @@ async fn list_contacts(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = writable_worker(&ctx, &caller, &pid).await?;
-    list_contacts_for(&ctx, &worker).await
+    let rows = live_contacts(&ctx, worker.pid).await?;
+    // A high-tier record (`spec/auth.md`): who read whose and how many, never a detail. A person's own read writes nothing.
+    if !rows.is_empty() && auth::acting_for_other(&caller, &worker.person_ref) {
+        db::audit(
+            &mut *db::pool(&ctx).acquire().await?,
+            "worker",
+            worker.pid,
+            "emergency_contacts_read",
+            caller.actor(),
+            Some(serde_json::json!({ "count": rows.len() })),
+        )
+        .await?;
+    }
+    format::json(rows.iter().map(contact_row).collect::<Vec<_>>())
 }
 
-/// The worker's contacts, first-to-call first. Shared by the HR route and `/api/me`.
+/// The worker's contacts, first-to-call first, for `/api/me`: a person's own, so the read is not audited.
 pub(crate) async fn list_contacts_for(
     ctx: &AppContext,
     worker: &workers::Model,
