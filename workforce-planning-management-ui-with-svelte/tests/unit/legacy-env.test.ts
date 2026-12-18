@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The settings rename (WPM-R278, WPM-D221): the UI's server reads the new name, then WPM_, then HCM_, warning once.
 
 import { describe, expect, it, vi } from "vitest";

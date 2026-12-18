@@ -1,3 +1,4 @@
+// @vitest-environment node
 // No visible text outside the catalogue, and no locale that quietly repeats English (WPM-R94).
 //
 // 1. Every component's template: any literal text a person would read (or a literal

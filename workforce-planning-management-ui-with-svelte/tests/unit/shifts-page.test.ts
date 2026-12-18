@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The shift board's read (WPM-T710): a window and a page, on the exact proxy path, and the "more" flag from the Link header.
 
 import { afterEach, describe, expect, it, vi } from "vitest";

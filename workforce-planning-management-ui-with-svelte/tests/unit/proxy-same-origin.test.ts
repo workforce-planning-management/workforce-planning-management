@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The proxy refuses a state-changing request that does not prove it is from this site (WPM-R299, WPM-D238),
 // before it exchanges a token or forwards anything, and logs the method and path only.
 

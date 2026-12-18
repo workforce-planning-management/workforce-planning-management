@@ -1,3 +1,4 @@
+// @vitest-environment node
 // WPM-T373, WPM-T376 and WPM-T400: one money formatter and parser. No currency is built in, the minor unit is the
 // currency's own ISO 4217 one (JPY 0, EUR 2, HUF 2, KWD 3, CLF 4; never CLDR's display digits), and an amount is read
 // in the reader's own number format. The cases follow the sibling

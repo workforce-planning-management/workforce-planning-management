@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A call from this server to the services behind it is a plain server call (WPM-T752): which requests those are, and
 // that the hook sends them without SvelteKit's additions.
 

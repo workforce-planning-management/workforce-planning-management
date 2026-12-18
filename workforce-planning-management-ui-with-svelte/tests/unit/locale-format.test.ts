@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Numbers, percentages, FTE and dates in the page's locale (WPM-T375; spec/worldwide.md, WPM-R214, WPM-D143), and a scan
 // of `src/` that fails on new hand-rolled formatting: `toFixed`, `toLocale*`, a percent sign glued to a number, a
 // timestamp sliced to a date, an ISO date field put straight into markup or a `tf`/`tp` placeholder.

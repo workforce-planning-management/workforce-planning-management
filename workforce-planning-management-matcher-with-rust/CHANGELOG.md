@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cargo profiles (WPM-T761): `[profile.dev.package."*"] opt-level = 2` (keeping `debug = false`), `[profile.test] opt-level = 1` with `overflow-checks = true`, and `[profile.release] overflow-checks = true`.
+
 ## 0.3.0 (2026-12-10)
 
 - `jiff` 1.1.0.

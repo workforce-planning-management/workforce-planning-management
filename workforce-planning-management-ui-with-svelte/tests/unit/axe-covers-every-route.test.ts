@@ -1,3 +1,4 @@
+// @vitest-environment node
 // An accessibility (axe) check covers every page route. `tests/e2e/axe-routes.ts` lists the URL visited for each route and
 // `tests/e2e/a11y-routes.spec.ts` runs axe on all of them; this test keeps that list whole.
 

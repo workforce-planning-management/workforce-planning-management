@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The walkthroughs (WPM-R244) stay true to the app: every task has its words in English and starts from a page the app has.
 
 import { readFileSync } from "node:fs";

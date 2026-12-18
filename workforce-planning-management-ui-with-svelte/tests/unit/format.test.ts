@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Unit tests: WPM-T39's centralised null-not-zero ratio / percentage /
 // mean formatters (`#lib/format.ts`), extracted from the per-route
 // inline logic they replace.

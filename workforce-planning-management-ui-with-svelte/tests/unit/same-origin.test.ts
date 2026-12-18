@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The same-origin proof for the API proxy (WPM-R299, WPM-D238): the matrix over Fetch Metadata and Origin.
 
 import { describe, expect, it } from "vitest";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Withheld or blank is not zero (WPM-T723): the two decisions in `src/lib/withheld.ts`.
 
 import { describe, expect, it } from "vitest";

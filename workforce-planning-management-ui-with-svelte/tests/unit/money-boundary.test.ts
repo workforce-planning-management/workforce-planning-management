@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { api, assertExactMinorUnits } from "#lib/api/client.js";
 import { MAX_MINOR_UNITS } from "#lib/money.js";

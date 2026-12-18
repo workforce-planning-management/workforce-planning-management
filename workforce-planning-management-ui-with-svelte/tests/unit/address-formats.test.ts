@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The address order and label table (WPM-D152 question 1, WPM-T382): each country's lines, its labels, the neutral
 // order with no country, the free-text block for a country the table lacks, and nothing held is ever hidden.
 

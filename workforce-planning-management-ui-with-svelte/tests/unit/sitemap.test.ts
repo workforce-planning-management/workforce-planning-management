@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "../../src/lib/locales";
 import { INDEXABLE_PAGES, isPublicPath } from "../../src/lib/publicPages";

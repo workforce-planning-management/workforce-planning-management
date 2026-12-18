@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A shift's cover on the board (WPM-T711): who is available is counted, not who is assigned.
 import { describe, expect, it } from "vitest";
 import type { ShiftRow } from "../../src/lib/api/wpm";

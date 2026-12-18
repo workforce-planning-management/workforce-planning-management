@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Unit tests for the /verify BFF load function, run directly (no browser,
 // no server) — SvelteKit server `load` functions are plain async
 // functions, so this is the cheapest way to pin the error-branch

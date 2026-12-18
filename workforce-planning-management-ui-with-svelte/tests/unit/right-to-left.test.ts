@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Right-to-left (WPM-T377; spec/worldwide.md rows 28 to 30, WPM-R214, WPM-D143). Arabic and Urdu pages set
 // `<html dir="rtl">`, so a style that names a physical side (left, right) is on the wrong side there, and a literal
 // "→" between two things points backwards. This scan fails on a new physical left/right property in the UI's own

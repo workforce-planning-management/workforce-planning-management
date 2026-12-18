@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { apiPage, nextCursor } from "../../src/lib/api/client";
 

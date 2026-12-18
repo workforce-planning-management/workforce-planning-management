@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Plural rules (WPM-T374; spec/worldwide.md, WPM-R214, WPM-D143): a string that fills a count is a plural group chosen
 // with `Intl.PluralRules` in the page's locale, and every locale's file holds the CLDR categories its language uses.
 

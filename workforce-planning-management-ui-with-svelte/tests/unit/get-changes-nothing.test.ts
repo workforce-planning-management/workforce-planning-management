@@ -1,3 +1,4 @@
+// @vitest-environment node
 // WPM-R299: every GET and HEAD the interface serves changes nothing, with one named exception: the single-use sign-in return.
 // A static walk of the route table: each call that starts, finishes or ends a session is in a file listed here, and a file
 // listed as POST-only reaches it only from a POST handler or a form action, never from a GET or a load.

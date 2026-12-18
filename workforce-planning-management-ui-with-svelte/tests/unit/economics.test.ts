@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Every input the service can name as missing has words in the default locale (WPM-D172).
 
 import { describe, expect, it } from "vitest";

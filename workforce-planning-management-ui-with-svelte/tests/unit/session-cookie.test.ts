@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The session cookie on plain http on this machine (Safari refuses a Secure cookie set over http://localhost,
 // so a sign-in there looked like it did nothing) and everywhere else.
 

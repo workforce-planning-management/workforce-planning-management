@@ -152,6 +152,10 @@ at random during writes. It asserts every request ends soon as a plain `5xx` tha
 nothing behind, that every worker present has its one audit row, and that the service answers again once the database does. The seed is printed;
 `WORKFORCE_PLANNING_MANAGEMENT_CHAOS_SEED=<n>` replays a run. Its own binary, because it points `DATABASE_URL` at the proxy for the process.
 
+### Matcher crate (`workforce-planning-management-matcher-with-rust`)
+
+- **Cargo profiles (WPM-T761).** `[profile.dev]` keeps line-table debug info and unpacked split-debuginfo; `[profile.dev.package."*"]` builds dependencies at `opt-level = 2` with `debug = false`; `[profile.test]` runs at `opt-level = 1` with `overflow-checks = true`; and `[profile.release]` enables `overflow-checks = true`. `Cargo.lock` is unchanged.
+
 ## Front-end edition (`workforce-planning-management-ui-with-svelte`)
 
 The WPM-T550 regression in `tests/unit/money.test.ts` reads signed, grouped
@@ -174,7 +178,7 @@ that the largest CLF budget is sent unchanged and the next minor unit sends no
 request. Service unit tests drive the boundary middleware for request and
 response JSON and a query parameter. [Worldwide decision WPM-D206](worldwide.md)
 
-- **vitest — 313 tests / 37 files (as of 2026-10-30)**: the API client **path map** (every
+- **vitest — 523 tests / 62 files (as of 2026-12-18; historical 2026-10-30 checkpoint: 313 / 37)**: 55 pure non-DOM unit test files declare `// @vitest-environment node` so Vitest skips `jsdom` startup there, while the 7 DOM/component/SvelteKit-redirect suites (`career-components.test.ts`, `demo.test.ts`, `framework-role-panel.test.ts`, `lily-components.test.ts`, `rename-migration.test.ts`, `role-picker.test.ts`, `verify-sso.test.ts`) stay on `jsdom` (WPM-T761). Previously:  the API client **path map** (every
   function's exact proxied path), `money()` honesty and the money formatter and parser
   (`tests/unit/money.test.ts`: JPY, EUR, KWD and CLF exponents, a decimal comma, no built-in
   currency and no fixed 100 anywhere in `src/`, WPM-T373), numbers and dates in the page's locale and a scan for hand-rolled

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A batch answer joined to the list it answers (WPM-T722): omitted is unknown.
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../src/lib/api/client";

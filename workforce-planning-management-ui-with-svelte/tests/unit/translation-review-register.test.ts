@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The translation-review register (content/locales/REVIEW.md) names every locale and never claims a review nobody did.
 // Key parity (every locale holds every key) is pinned in `wpm.test.ts`; this keeps the register honest beside it.
 

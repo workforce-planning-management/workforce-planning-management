@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The reader's calendar (WPM-T378, WPM-D149): today in the reader's time zone, and the week's first day and weekend
 // from CLDR for the reader's region, with a fallback table that agrees with the runtime's CLDR data.
 
