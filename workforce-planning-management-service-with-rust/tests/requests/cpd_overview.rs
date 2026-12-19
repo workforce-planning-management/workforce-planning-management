@@ -98,6 +98,14 @@ async fn the_overview_counts_employed_workers_against_each_requirement_and_what_
         register(met_unverified.clone(), 30).await; // expiring
         register(short.clone(), 91).await; // valid
         register(not_yet.clone(), -3).await; // not employed: not counted
+        // One that starts in five days and ends inside the window is not held today, so it is not "expiring" (WPM-T713).
+        let span = workforce_planning_management::dates::days;
+        request
+            .post(&format!("/api/workers/{short}/registrations"))
+            .json(&json!({ "body": "Regulator", "registered_on": (today + span(5)).to_string(),
+                            "expires_on": (today + span(30)).to_string() }))
+            .await
+            .assert_status_ok();
 
         let overview: Value = request.get("/api/cpd/overview").await.json();
         let row = overview["requirements"]

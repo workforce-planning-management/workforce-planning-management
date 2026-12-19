@@ -27,7 +27,7 @@ The demo needs its **own** service instance with authentication off and fictitio
 2. From the repo root, `make run-demo-service` and `make run-demo-ui` (or `make run-demo` for both). `make help` lists the targets.
 3. In the UI, sign in as `example@example.com` (no email is sent). You land on `/demo`, a tour of every page, with a banner saying the data is fictitious.
 
-Manual route, if `make` does not suit: in the service directory run `cargo run -- db migrate`, `cargo run -- task seed`, then start it with `WORKFORCE_REQUIRE_AUTH=0`; load demo data with `workforce-load-demo-data http://localhost:1241`; start the UI with `WORKFORCE_DEMO_API_URL=http://localhost:1241`. Read `INSTALL.md` for the current commands rather than relying on this summary, since flags move.
+Manual route, if `make` does not suit: in the service directory run `cargo run -- db migrate`, `cargo run -- task seed`, then start it with `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0`; load demo data with `workforce-load-demo-data http://localhost:1241`; start the UI with `WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL=http://localhost:1241`. Read `INSTALL.md` for the current commands rather than relying on this summary, since flags move.
 
 ## Find the answer in the right place
 

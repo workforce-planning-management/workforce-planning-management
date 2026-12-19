@@ -1,6 +1,7 @@
 //! Command-line tasks.
 
 pub mod coverage_expiry_reminders;
+pub mod deployment_rename;
 pub mod early_warning_sweep;
 pub mod engagement_end_reminders;
 pub mod idempotency_purge;

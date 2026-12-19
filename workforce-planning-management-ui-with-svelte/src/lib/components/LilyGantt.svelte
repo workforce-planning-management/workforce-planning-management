@@ -7,7 +7,8 @@
 <script lang="ts">
   import GanttChart from "@lilydesignsystem/svelte-gantt-chart";
   import type { GanttTask, GanttTimeUnit } from "@lilydesignsystem/svelte-gantt-chart";
-  import { formatDate, formatMonth } from "#lib/locale-format.js";
+  import { formatDate, formatList, formatMonth } from "#lib/locale-format.js";
+  import { tf } from "#lib/i18n.svelte.js";
 
   let {
     label,
@@ -38,8 +39,8 @@
       columnLabel: (start) =>
         timeUnit === "month" ? formatMonth(start) : formatDate(start, "short"),
       collapseButton: (task, collapsed) =>
-        collapsed ? `Expand ${task.label}` : `Collapse ${task.label}`,
-      dependencySummary: (predecessors) => `Depends on: ${predecessors.join(", ")}`,
+        tf(collapsed ? "gantt.expand" : "gantt.collapse", { task: task.label }),
+      dependencySummary: (predecessors) => tf("gantt.dependsOn", { tasks: formatList(predecessors) }),
     }}
   />
 </div>

@@ -1,6 +1,6 @@
 # Security policy
 
-Version 2.2.0, status is active.
+Version 2.3.0, status is active.
 
 Canonical location is `SECURITY.md` at the repository root. A machine-readable
 pointer to it is at <https://workforce-planning-management.github.io/.well-known/security.txt>
@@ -12,7 +12,9 @@ version (§3).
 Abstract: this document says how to report a vulnerability in this software, what
 happens to a report, how long each step should take, what is in and out of scope,
 which versions receive fixes, how a fix is disclosed and credited, and what a
-good-faith researcher can rely on. It also says what a deployer must configure,
+good-faith researcher can rely on. It says how the project watches for known
+vulnerabilities in what it depends on, and that its response to one is best
+effort and not a contractual window. It also says what a deployer must configure,
 and which protections are built in. It is written for security researchers, for
 deployers, and for evaluators doing supplier due diligence. It changes in the same
 commit as the practice it describes.
@@ -37,6 +39,10 @@ Part 2 defines them: requirement, recommendation, permission.
 - **Maintainer:** the person named in [MAINTAINERS.md](MAINTAINERS.md).
 - **Deployer:** an organization that runs this software. A deployer is
   responsible for its own environment ([spec/governance/threat-model.md](spec/governance/threat-model.md)).
+- **Supplier:** an organization that provides this software, or a service built
+  on it, to a deployer under a contract
+  ([spec/supplier-assurance.md](spec/supplier-assurance.md)). The project is not
+  a supplier.
 - **Advisory:** a published GitHub security advisory for this repository.
 
 ## 2. Scope
@@ -133,6 +139,60 @@ Then:
   passes, with a reason and a new date.
 - A report that is not a vulnerability gets an answer saying why. With the
   reporter's agreement, it may become an ordinary public issue.
+
+### Known vulnerabilities in dependencies and in the images
+
+A vulnerability published against something this software depends on is not a
+report under §4. The project watches for one in these ways (checked against
+`.github/workflows/` and the repository's settings on 2026-12-11):
+
+| Watch | What it reads | When | What a finding does |
+| --- | --- | --- | --- |
+| `cargo deny check` (CI's `deny` job) | The RustSec advisory database, against `Cargo.lock` of the service and of the matcher crate | Every push to `main` and every pull request | Fails the build, unless `deny.toml` lists the advisory with its reason |
+| Dependabot alerts | GitHub's advisory database, against the manifests and lockfiles GitHub reads in this repository | When GitHub publishes or updates an advisory | Alerts the maintainer. Dependabot's security-update pull requests are off, so a person makes the change |
+| Dependabot version updates (`.github/dependabot.yml`) | Cargo, npm, the GitHub actions and the compose images | Weekly; a release shall be 7 calendar days old first | Opens a pull request. This keeps dependencies current; it is not an advisory watch |
+| `pnpm audit --audit-level high` (CI's `ui` job) | The npm advisory database, against the browser client's lockfile | Every push to `main` and every pull request | Printed in the job log. It does not fail the build |
+| The image scan (`scripts/scan-image.sh`: Trivy, pinned by digest) | The operating-system packages in the API image and in the interface image, and the Node packages in the interface image | Every push to `main` and every pull request; and the API image at a release, before it is pushed | A critical finding with a fix available fails the build, or stops the release. Every high and critical finding is listed in the job log, and the release notes carry the counts |
+
+What these do not cover:
+
+- No job runs on a schedule. The CI checks run only when something is pushed. On
+  a quiet repository a new advisory reaches the maintainer through Dependabot
+  alerts alone, and a new finding in an image's base is not seen until the next
+  push.
+- A published image is not scanned again after its release.
+- The image scan cannot see the crates inside the service binary; `cargo deny`
+  reads `Cargo.lock` for those. Its vulnerability database is downloaded each
+  time it runs and is not pinned.
+- Dependabot does not read a `Containerfile`. The base image digests are moved by
+  hand.
+- CI runs `pnpm audit` for the browser client only, not for the documentation
+  site, and it has no advisory check for the two mobile apps.
+- The image scan was added on 2026-12-11. It has run on a developer machine, and
+  not yet in CI or in a release.
+
+What the project does about one, as best effort:
+
+- The maintainer tries for the fix times in the table above, by severity,
+  counted from the day a fix is available upstream for a supported version (§3).
+  This is a target and not a promise, as the notice at the top says.
+- The fix is a new release: a new tag and a new image. An earlier image is not
+  rebuilt (§3).
+- Where upstream has no fix, the advisory is recorded with its reason, in
+  `deny.toml` for a crate, and removed from there when a fix arrives.
+- An advisory that is already public may be named in the commit that fixes it. A
+  way in which this software makes a dependency's weakness exploitable is a
+  finding under §6, and stays private until it is fixed.
+
+**A contractual window is the supplier's commitment, not the project's.** A
+buyer's contract may set a fixed window, for example a critical vulnerability
+fixed and deployed within 14 calendar days. The project makes no such
+commitment and cannot be held to one: it has one maintainer, no paid support and
+no service-level agreement. A supplier who signs such a window should be able to
+meet it without the project: watch the advisories itself, scan the image it
+deploys, and rebuild that image from its own copy of this repository with a
+newer base image or a patched dependency
+([spec/supplier-assurance.md](spec/supplier-assurance.md)).
 
 ## 6. Disclosure
 
@@ -235,6 +295,8 @@ complete its own threat model from [spec/governance/threat-model.md](spec/govern
 - Every push runs `cargo deny` (advisories, licences, sources), gitleaks over the
   whole history, zizmor on the workflows, and an OWASP ZAP baseline scan of the
   running service.
+- The API image and the interface image are scanned for known vulnerabilities on
+  every push, and the API image again at a release before it is pushed (§5).
 - The service's security, enforcement and least-privilege database suites run on
   every push. Many of their checks were mutation-checked: the code was broken on
   purpose to confirm a test fails ([spec/testing.md](spec/testing.md)).
@@ -286,6 +348,7 @@ disclose.io safe-harbour wording; the ISO/IEC Directives Part 2 verbal forms.
 | 1.0.0 | 2026-09-28 | First issue: the reporting address, the scope, what deployers must know, the protections in place, publishing. |
 | 2.0.0 | 2026-11-17 | Made formal (WPM-T525): terms; scope that covers the matcher crate, the site and the release, with what is out of scope; supported versions; what a report contains; target times and severity; coordinated disclosure, advisories, CVE ids and credit; safe harbour; the build and release protections; review; references; `security.txt`. Corrected "no CI-driven publish step": the release workflow publishes the container image, using only `GITHUB_TOKEN`. |
 | 2.1.0 | 2026-11-17 | GitHub's private vulnerability reporting is on, beside email (WPM-T537): §4, Annex B and `security.txt`. |
+| 2.3.0 | 2026-12-11 | Vulnerability handling for dependencies and images (WPM-T581, WPM-T580): how advisories are watched, what the watches do not cover, the best-effort response, and that a contractual window is the supplier's commitment (§5); the term "supplier" (§1); the image scan (§9). |
 | 2.2.0 | 2026-11-30 | Private-first reporting binds the maintainer and agents too: a newly found exploitable gap is not written in a commit, pull request, changelog, threat model or lessons file until fixed (§6, owner's decision). |
 
 ## Annex B. Machine-readable summary
@@ -294,8 +357,8 @@ The prose above is authoritative where the two could ever disagree.
 
 ```yaml
 security-policy:
-  version: 2.2.0
-  last-updated: 2026-11-30
+  version: 2.3.0
+  last-updated: 2026-12-11
   own-findings: private-first
   contact: mailto:joel@joelparkerhenderson.com
   subject-prefix: "Security:"
@@ -316,6 +379,11 @@ security-policy:
     fix-low: 90
     update-interval: 14
     disclosure-deadline: 90
+  dependency-advisories:
+    watched-by: [cargo-deny, dependabot-alerts, pnpm-audit, image-scan]
+    scheduled-scan: false
+    response: best-effort
+    contractual-window: none, a supplier's commitment
   severity: cvss-4.0-base, with masked-field, named-person and audit-tamper issues at least high
   disclosure: coordinated, iso-iec-29147
   advisories: github-security-advisories

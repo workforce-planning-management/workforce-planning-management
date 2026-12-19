@@ -187,6 +187,27 @@ async fn nobody_decides_their_own_claim() {
         assert_eq!(queue(peer).await, [] as [std::string::String; 0]);
         assert_eq!(queue(stranger).await, [] as [std::string::String; 0]);
 
+        // Each read of someone else's claim is in the audit trail, with no amount or word of it; the claimant's own and a
+        // refused read are not. The queue names many, so its entry names none (WPM-T758).
+        let trail: Vec<(Option<String>, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT actor, snapshot::text FROM audit_logs WHERE entity_pid = '{w_emp}' AND action = 'expense_claims_read' ORDER BY id"
+        )))
+        .fetch_all(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let actors: Vec<Option<String>> = trail.iter().map(|(actor, _)| actor.clone()).collect();
+        assert_eq!(actors, [mgr, hr, hr].map(|p| Some(p.to_string())), "the manager and HR read the claim, HR the list");
+        for (_, snapshot) in &trail {
+            assert!(!snapshot.contains("Train") && !snapshot.contains("4250"), "{snapshot}");
+        }
+        let queue_reads: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM audit_logs WHERE action = 'expense_claim_list_read' AND actor IN ('{mgr}', '{hr}')"
+        )))
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(queue_reads, 2);
+
         // Deciding: not the claimant, not a peer; the manager can.
         let approve = format!("/api/expense-claims/{pid}/approve");
         assert_eq!(request.post(&approve).add_header("authorization", as_(emp)).await.status_code(), 403, "the claimant cannot approve their own claim");

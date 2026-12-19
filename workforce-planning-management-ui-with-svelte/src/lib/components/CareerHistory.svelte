@@ -29,7 +29,8 @@
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   let roles = $state<RoleHistoryRow[]>([]);
   let history = $state<SkillHistoryRow[]>([]);
@@ -200,7 +201,7 @@
           ...(p.occupation_uri ? { occupation_uri: p.occupation_uri } : {}),
           started_on: roleFrom,
           ended_on: roleTo,
-        }),
+        }, mine),
         `Added ${p.label}.`,
       );
     }}
@@ -237,7 +238,7 @@
     onsubmit={(event) => {
       event.preventDefault();
       void run(
-        () => addPastSkill(workerPid, { skill_pid: skillPid, proficiency: skillLevel, started_on: skillFrom, ended_on: skillTo }),
+        () => addPastSkill(workerPid, { skill_pid: skillPid, proficiency: skillLevel, started_on: skillFrom, ended_on: skillTo }, mine),
         "Added the past level.",
       );
     }}

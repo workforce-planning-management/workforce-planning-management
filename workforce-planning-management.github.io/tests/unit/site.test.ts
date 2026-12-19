@@ -6,6 +6,7 @@ import {
   HOME_LOCALES,
   LOCALE_LABELS,
   briefRoute,
+  canonicalRoute,
   hasHome,
   isBriefLocale,
   isRtl,
@@ -70,6 +71,17 @@ describe("localeOfPath and briefRoute", () => {
   it("builds a brief route or the list route", () => {
     expect(briefRoute("it-001", "x")).toBe("/it-001/for/x/");
     expect(briefRoute("it-001", null)).toBe("/it-001/for/");
+  });
+});
+
+// WPM-T728: one rule for a page's canonical link and for what a sitemap lists.
+describe("canonicalRoute", () => {
+  it("sends the two locale-less twins to their en-001 page", () => {
+    expect(canonicalRoute("/")).toBe("/en-001/");
+    expect(canonicalRoute("/search/")).toBe("/en-001/search/");
+  });
+  it("leaves every other page as its own canonical", () => {
+    for (const r of ["/en-001/", "/en-001/search/", "/cy-001/search/", "/install/", "/compare/adp/", "/ar-001/for/x/"]) expect(canonicalRoute(r)).toBe(r);
   });
 });
 

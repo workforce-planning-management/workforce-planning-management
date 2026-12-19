@@ -53,6 +53,16 @@ export function isoDateIn(at: Date, timeZone?: string): string {
   return `${(part("year") ?? "").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * The UTC calendar date of an instant (now, when none is given): what a service that reads a date as a UTC day must be
+ * sent for "from now". It is not the reader's date: at 23:30 UTC a reader at +13:00 is already in tomorrow, and their
+ * date sent as a UTC day would start the window at a midnight still to come, leaving out what is under way (WPM-T710).
+ * No local-date arithmetic: the instant is read in UTC.
+ */
+export function utcDateIso(now: Date = new Date()): string {
+  return isoDateIn(now, "UTC");
+}
+
 /** Today's ISO date in the reader's time zone (or `timeZone`), not the UTC date. */
 export function todayIso(timeZone?: string, now: Date = new Date()): string {
   return isoDateIn(now, timeZone ?? readerTimeZone());

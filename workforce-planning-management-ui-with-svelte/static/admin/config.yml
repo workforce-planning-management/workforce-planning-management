@@ -123,6 +123,7 @@ collections:
               - { name: "payslips", label: "Payslips", widget: string, required: false, i18n: true }
               - { name: "reviews", label: "Reviews", widget: string, required: false, i18n: true }
               - { name: "training", label: "Training", widget: string, required: false, i18n: true }
+              - { name: "eraseConfirm", label: "Erase Confirm", widget: string, required: false, i18n: true }
           - name: "wb"
             label: "Wb"
             widget: object
@@ -155,6 +156,8 @@ collections:
               - { name: "dismissed", label: "Dismissed", widget: string, required: false, i18n: true }
               - { name: "rules", label: "Rules", widget: string, required: false, i18n: true }
               - { name: "uptake", label: "Uptake", widget: string, required: false, i18n: true }
+              - { name: "pulseFailed", label: "Pulse Failed", widget: string, required: false, i18n: true }
+              - { name: "pulseAllFailed", label: "Pulse All Failed", widget: string, required: false, i18n: true }
           - name: "ap"
             label: "Ap"
             widget: object
@@ -254,6 +257,8 @@ collections:
               - { name: "search", label: "Search", widget: string, required: false, i18n: true }
               - { name: "searchInput", label: "Search Input", widget: string, required: false, i18n: true }
               - { name: "searchSubmit", label: "Search Submit", widget: string, required: false, i18n: true }
+              - { name: "skipToContent", label: "Skip To Content", widget: string, required: false, i18n: true }
+              - { name: "theme", label: "Theme", widget: string, required: false, i18n: true }
           - name: "share"
             label: "Share"
             widget: object
@@ -335,6 +340,22 @@ collections:
               - { name: "restUnder", label: "Rest Under", widget: string, required: false, i18n: true }
               - { name: "allClear", label: "All Clear", widget: string, required: false, i18n: true }
               - { name: "notConfigured", label: "Not Configured", widget: text, required: false, i18n: true }
+              - { name: "gapHours", label: "Gap Hours", widget: string, required: false, i18n: true }
+              - { name: "gapHoursMinutes", label: "Gap Hours Minutes", widget: string, required: false, i18n: true }
+              - { name: "rotaWindow", label: "Rota Window", widget: string, required: false, i18n: true }
+              - name: "notAvailable"
+                label: "Not Available (plural forms)"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "zero", label: "Zero", widget: string, required: false, i18n: true }
+                  - { name: "one", label: "One", widget: string, required: false, i18n: true }
+                  - { name: "two", label: "Two", widget: string, required: false, i18n: true }
+                  - { name: "few", label: "Few", widget: string, required: false, i18n: true }
+                  - { name: "many", label: "Many", widget: string, required: false, i18n: true }
+                  - { name: "other", label: "Other", widget: string, required: false, i18n: true }
           - name: "dev"
             label: "Dev"
             widget: object
@@ -361,6 +382,9 @@ collections:
               - { name: "employerTotal", label: "Employer Total", widget: string, required: false, i18n: true }
               - { name: "net", label: "Net", widget: string, required: false, i18n: true }
               - { name: "deductions", label: "Deductions", widget: string, required: false, i18n: true }
+              - { name: "withheld", label: "Withheld", widget: string, required: false, i18n: true }
+              - { name: "approve", label: "Approve", widget: string, required: false, i18n: true }
+              - { name: "reopen", label: "Reopen", widget: string, required: false, i18n: true }
           - name: "bench"
             label: "Bench"
             widget: object
@@ -823,6 +847,13 @@ collections:
               - { name: "add", label: "Add", widget: string, required: false, i18n: true }
               - { name: "remove", label: "Remove", widget: string, required: false, i18n: true }
               - { name: "none", label: "None", widget: string, required: false, i18n: true }
+              - { name: "edit", label: "Edit", widget: string, required: false, i18n: true }
+              - { name: "editNamed", label: "Edit Named", widget: string, required: false, i18n: true }
+              - { name: "editTitle", label: "Edit Title", widget: string, required: false, i18n: true }
+              - { name: "nameNeeded", label: "Name Needed", widget: string, required: false, i18n: true }
+              - { name: "relationshipNeeded", label: "Relationship Needed", widget: string, required: false, i18n: true }
+              - { name: "phoneNeeded", label: "Phone Needed", widget: string, required: false, i18n: true }
+              - { name: "emailNeeded", label: "Email Needed", widget: string, required: false, i18n: true }
           - name: "backups"
             label: "Backups"
             widget: object
@@ -1632,6 +1663,7 @@ collections:
                   - { name: "requirements", label: "Requirements", widget: string, required: false, i18n: true }
                   - { name: "skill", label: "Skill", widget: string, required: false, i18n: true }
                   - { name: "no_skill", label: "No_skill", widget: string, required: false, i18n: true }
+                  - { name: "registrations_basis", label: "Registrations_basis", widget: text, required: false, i18n: true }
               - name: "development"
                 label: "Development"
                 widget: object
@@ -1914,6 +1946,8 @@ collections:
                   - { name: "level", label: "Level", widget: string, required: false, i18n: true }
                   - { name: "budget_needs_currency", label: "Budget_needs_currency", widget: text, required: false, i18n: true }
                   - { name: "bad_budget", label: "Bad_budget", widget: string, required: false, i18n: true }
+                  - { name: "plan_timeline_caption", label: "Plan_timeline_caption", widget: string, required: false, i18n: true }
+                  - { name: "plans_unread", label: "Plans_unread", widget: text, required: false, i18n: true }
               - name: "requisitionsPid"
                 label: "Requisitions Pid"
                 widget: object
@@ -2077,6 +2111,11 @@ collections:
                   - { name: "delete", label: "Delete", widget: string, required: false, i18n: true }
                   - { name: "no_skills_match", label: "No_skills_match", widget: string, required: false, i18n: true }
                   - { name: "showing_200_of_narrow_the_search", label: "Showing_200_of_narrow_the_search", widget: string, required: false, i18n: true }
+                  - { name: "merge_confirm", label: "Merge_confirm", widget: string, required: false, i18n: true }
+                  - { name: "merged_notice", label: "Merged_notice", widget: string, required: false, i18n: true }
+                  - { name: "delete_confirm", label: "Delete_confirm", widget: string, required: false, i18n: true }
+                  - { name: "deleted_notice", label: "Deleted_notice", widget: string, required: false, i18n: true }
+                  - { name: "merge_into_label", label: "Merge_into_label", widget: string, required: false, i18n: true }
               - name: "verify"
                 label: "Verify"
                 widget: object
@@ -2414,6 +2453,7 @@ collections:
               - { name: "help", label: "Help", widget: string, required: false, i18n: true }
               - { name: "guides", label: "Guides", widget: string, required: false, i18n: true }
               - { name: "required", label: "Required", widget: string, required: false, i18n: true }
+              - { name: "admin", label: "Admin", widget: string, required: false, i18n: true }
           - name: "values"
             label: "Values"
             widget: object
@@ -3075,6 +3115,8 @@ collections:
               - { name: "course", label: "Course", widget: string, required: false, i18n: true }
               - { name: "headcount", label: "Headcount", widget: string, required: false, i18n: true }
               - { name: "addPool", label: "Add Pool", widget: string, required: false, i18n: true }
+              - { name: "notRead", label: "Not Read", widget: string, required: false, i18n: true }
+              - { name: "notReadHint", label: "Not Read Hint", widget: text, required: false, i18n: true }
           - name: "ew"
             label: "Ew"
             widget: object
@@ -3790,6 +3832,10 @@ collections:
             i18n: true
             fields:
               - { name: "more", label: "More", widget: string, required: false, i18n: true }
+              - { name: "countPlus", label: "Count Plus", widget: string, required: false, i18n: true }
+              - { name: "firstCounted", label: "First Counted", widget: string, required: false, i18n: true }
+              - { name: "peopleCut", label: "People Cut", widget: string, required: false, i18n: true }
+              - { name: "morePeople", label: "More People", widget: string, required: false, i18n: true }
           - name: "bargaining"
             label: "Bargaining"
             widget: object
@@ -4813,3 +4859,13 @@ collections:
               - { name: "reasons", label: "Reasons", widget: string, required: false, i18n: true }
               - { name: "total", label: "Total", widget: string, required: false, i18n: true }
               - { name: "back", label: "Back", widget: string, required: false, i18n: true }
+          - name: "gantt"
+            label: "Gantt"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "expand", label: "Expand", widget: string, required: false, i18n: true }
+              - { name: "collapse", label: "Collapse", widget: string, required: false, i18n: true }
+              - { name: "dependsOn", label: "Depends On", widget: string, required: false, i18n: true }

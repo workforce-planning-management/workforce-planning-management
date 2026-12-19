@@ -1,7 +1,9 @@
-# A demo of the service from a fresh clone, with no sibling repositories:
+# A demo of the service and its web interface from a fresh clone, with no sibling repositories and nothing
+# but Podman installed:
 #
-#   podman compose up --build
+#   podman compose up --build -d --wait
 #   curl http://localhost:1241/_health/live
+#   open http://localhost:5173/                (the interface; sign in as example@example.com)
 #   open http://localhost:1241/swagger-ui/
 #
 # DEMO ONLY. The demo has no identity service, so it turns sign-in enforcement
@@ -12,8 +14,11 @@
 # WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_URL), remove the override and use APP_ENV=production
 # (see spec/auth.md).
 #
-# This file runs the API only; the SvelteKit UI is not containerized yet
-# (WPM-T123 notes this).
+# The interface (WPM-T715): the `ui` service is the SvelteKit app built for Node. Its server calls the API over
+# the compose network; the browser only ever talks to the interface. WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL makes
+# the address example@example.com open the guided tour with no email and no identity service: it must never name
+# a service that holds real data. To publish the interface on another host port, change ORIGIN to match, or
+# every form is refused (docs/tutorials/first-hour.md, "If a port is taken").
 #
 # Mail (WPM-D81): a Stalwart mail server takes the API's SMTP. It is a catch-all sink for the demo domain
 # wpm.test and refuses to relay anywhere else, so nothing leaves the machine. Read what arrived with
@@ -85,9 +90,39 @@ services:
     tmpfs:
       - /tmp
     healthcheck:
-      test: ["CMD", "workforce-planning-management", "health", "--ready"]
+      # The binary by its path: the image puts it in /app, which is not on PATH, so a bare name never passed (WPM-T750).
+      test: ["CMD", "/app/workforce-planning-management", "health", "--ready"]
       interval: 5s
       timeout: 5s
       retries: 20
     ports:
       - "127.0.0.1:1241:1241"
+
+  ui:
+    build:
+      context: ./workforce-planning-management-ui-with-svelte
+      dockerfile: Containerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      APP_ENV: demo   # explicit, demo only: lets the session cookie travel over plain http on this machine
+      ORIGIN: http://localhost:5173   # the address in the browser; must match the host port below
+      WORKFORCE_PLANNING_MANAGEMENT_API_URL: http://api:1241
+      AUTH_API_URL: http://api:1241   # the demo has no identity service; only the example address signs in
+      WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: http://api:1241   # demo only: see the header of this file
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      # The image has no curl; Node's own fetch asks the server for a page it renders itself.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:5173:3000"

@@ -301,7 +301,7 @@ for title, body, pinned in [("Welcome to the fictitious organization", "Everythi
     call("POST", "/announcements", {"organization_ref": ORG, "title": title, "body": body, "pinned": pinned, "publish_on": day(-2)})
 
 step("payroll and expenses")
-run = call("POST", "/payroll-runs", {"organization_ref": ORG, "period_start": str(TODAY.replace(day=1) - dt.timedelta(days=30)), "period_end": str(TODAY.replace(day=1) - dt.timedelta(days=1)), "notes": "Fictitious run"})
+run = call("POST", "/payroll-runs", {"organization_ref": ORG, "period_start": str((TODAY.replace(day=1) - dt.timedelta(days=1)).replace(day=1)), "period_end": str(TODAY.replace(day=1) - dt.timedelta(days=1)), "notes": "Fictitious run"})
 if run:
     call("POST", f"/payroll-runs/{run['pid']}/calculate")
 if perm:

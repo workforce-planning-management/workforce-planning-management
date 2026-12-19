@@ -13,9 +13,10 @@ export default defineConfig({
       adapter: adapter({ pages: "build", assets: "build", fallback: undefined, strict: true }),
       // Absolute, because GitHub Pages serves 404.html at whatever address was asked for, where a relative path breaks.
       paths: { base: (process.env.BASE_PATH ?? "") as "" | `/${string}`, relative: false },
-      // /search/, its index and the sitemap are reached by no link, so the crawl needs telling.
+      // /search/ and the sitemap are reached by no link, so the crawl needs telling. The search index files name
+      // themselves (`entries` in src/routes/search-index/[language].json/+server.ts).
       prerender: {
-        entries: ["*", "/404", "/search/", "/search-index.json", "/sitemap.xml"],
+        entries: ["*", "/404", "/search/", "/sitemap.xml"],
         handleHttpError: "fail",
         handleMissingId: "fail",
       },

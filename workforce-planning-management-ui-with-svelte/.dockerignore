@@ -1,0 +1,13 @@
+# The same list as .containerignore. Podman reads either; a Docker-compatible builder (docker-compose, which is what
+# `podman compose` runs on many machines) reads only this name.
+node_modules/
+build/
+.svelte-kit/
+test-results/
+playwright-report/
+# Made by `pnpm install` (scripts/sync-themes.mjs); the image build makes its own.
+static/assets/themes/
+# Local settings may hold addresses or secrets, and the image reads its settings when it starts.
+.env
+.env.*
+!.env.example

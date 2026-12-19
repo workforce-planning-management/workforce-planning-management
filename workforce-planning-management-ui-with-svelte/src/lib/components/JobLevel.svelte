@@ -26,6 +26,8 @@
   let ladder = $state<JobLevelFramework | null>(null);
   let ladders = $state<JobLevelFrameworkSummary[]>([]);
   let allowed = $state(true);
+  // A person may see their level and, under the reference policy, not change it (WPM-T759).
+  let mayChange = $state(true);
   let error = $state<string | null>(null);
   let choice = $state("");
   let since = $state("");
@@ -34,15 +36,16 @@
 
   const load = guardedLoad(
     async () => {
-      const level = (await getWorkerJobLevel(workerPid)).job_level;
+      const { job_level: level, may_change } = await getWorkerJobLevel(workerPid);
       const list = await listJobLevelFrameworks();
       // Keep the ladder the person chose; otherwise the one their level is on, otherwise the first.
       const wanted = ladder?.id ?? level?.framework ?? list[0]?.id;
       const framework = wanted ? await getJobLevelFramework(wanted) : null;
-      return { level, framework, list };
+      return { level, framework, list, may: may_change !== false };
     },
-    ({ level, framework, list }) => {
+    ({ level, framework, list, may }) => {
       held = level;
+      mayChange = may;
       allowed = true;
       ladder = framework;
       ladders = list;
@@ -106,13 +109,15 @@
         <strong>{held.level.code}</strong> — {held.level.title}
         <span class="muted">({held.framework_name}; {t("grades.since")} {formatDate(held.effective_on)})</span>
       </p>
-      <button data-testid="job-level-clear" onclick={() => run(() => clearWorkerJobLevel(workerPid))}>
-        {t("grades.clear")}
-      </button>
+      {#if mayChange}
+        <button data-testid="job-level-clear" onclick={() => run(() => clearWorkerJobLevel(workerPid))}>
+          {t("grades.clear")}
+        </button>
+      {/if}
     {:else}
       <p class="muted" data-testid="job-level-none">{t("grades.none")}</p>
     {/if}
-    {#if ladder}
+    {#if ladder && mayChange}
       <form class="cx-form" onsubmit={save} data-testid="job-level-form">
         {#if ladders.length > 1}
           <label>

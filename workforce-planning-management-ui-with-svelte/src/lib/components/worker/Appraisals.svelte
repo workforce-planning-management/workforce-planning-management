@@ -3,12 +3,13 @@
   their raters, responses and, once shared, the report. A group of fewer than three responses is withheld.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import {
     appraisalReport,
     appraisalStatus,
     createAppraisal,
     getAppraisal,
-    listWorkers,
     nominateRater,
     respondAppraisal,
     type AppraisalRequest,
@@ -41,6 +42,8 @@
     onfail: (message: string | null) => void;
   } = $props();
 
+  const roster = createPeople();
+
   let requestScores = $state<Record<string, number>>({});
   let requestComment = $state("");
   let openRequest = $state<string | null>(null);
@@ -72,7 +75,7 @@
     try {
       openAppraisal = await getAppraisal(appraisalPid);
       openReport = openAppraisal.status === "shared" ? await appraisalReport(appraisalPid) : null;
-      if (!colleagues.length) colleagues = await listWorkers();
+      if (!colleagues.length) colleagues = await roster.load();
       raterScores = Object.fromEntries(openAppraisal.competencies.map((c) => [c, 3]));
     } catch (cause) {
       onfail(errorText(cause));
@@ -184,6 +187,7 @@
               <option value={colleague.pid}>{colleague.display_name}</option>
             {/each}
           </select>
+          <MorePeople people={roster} onadded={(all) => (colleagues = all)} />
           <select aria-label={t("labels.nomineeGroup")} bind:value={nomineeGroup}>
             <option value="manager">{t("pages.workersPid.manager")}</option>
             <option value="peer">{t("pages.workersPid.peer")}</option>

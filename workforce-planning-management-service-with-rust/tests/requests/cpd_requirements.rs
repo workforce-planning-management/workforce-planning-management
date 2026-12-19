@@ -173,6 +173,31 @@ async fn evidence_registrations_and_the_live_list_are_checked() {
         assert_eq!(made.status_code(), 200, "{}", made.text());
         let progress: Value = request.get(&format!("/api/workers/{worker}/cpd-progress")).await.json();
         assert!(progress.to_string().contains("Example Council"), "{progress}");
+
+        // WPM-T713: a registration that starts tomorrow is `not_started`, in the list and in progress, never `valid`.
+        let tomorrow = (today + jiff::Span::new().days(1)).to_string();
+        let later = request
+            .post(&registrations)
+            .json(&json!({ "body": "Later Council", "registered_on": tomorrow,
+                            "expires_on": (today + jiff::Span::new().days(800)).to_string() }))
+            .await;
+        assert_eq!(later.status_code(), 200, "{}", later.text());
+        let status_of = |list: &Value, body: &str| {
+            list.as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["body"] == body)
+                .map(|r| r["status"].clone())
+        };
+        let listed: Value = request.get(&registrations).await.json();
+        assert_eq!(status_of(&listed, "Later Council"), Some(json!("not_started")), "{listed}");
+        assert_eq!(status_of(&listed, "Example Council"), Some(json!("valid")), "{listed}");
+        let progress: Value = request.get(&format!("/api/workers/{worker}/cpd-progress")).await.json();
+        assert_eq!(
+            status_of(&progress["registrations"], "Later Council"),
+            Some(json!("not_started")),
+            "{progress}"
+        );
     })
     .await;
 }

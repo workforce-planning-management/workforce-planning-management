@@ -52,16 +52,41 @@ WPM-T574 reads each primary source and corrects this table.
 | No shared vendor backdoor accounts | Sign-in only through the identity provider; no local passwords; production refuses to start without sign-in (WPM-R72) | None in the code; to evidence in the pack | WPM-T589 |
 | Single-tenant isolation | One database can hold several organizations, scoped per row | **Nothing pins a deployment to one buyer**, and **nothing stops a service starting against another buyer's database** | R268, R277, WPM-D215, WPM-D220 |
 | SSO with MFA through Entra ID, OIDC or SAML | OIDC with Entra, tested ([entra-sign-in](operations/entra-sign-in.md)); MFA is the identity provider's | **WPM does not check that MFA happened**; no SAML until a customer needs it (Entra serves OIDC; WPM-D222) | R269, WPM-D222 |
-| Field-level separation of sickness, disciplinary, and pay | A sick-leave request **cannot carry a reason** (WPM-D73); no diagnosis or condition column (WPM-D24); **no disciplinary case record exists**; pay masked by policy; leave readable only by the worker, line managers, and HR or payroll (WPM-R114); the enforcement persona matrix tests it | The strongest position: the field that does not exist cannot leak. The persona matrix has **no support persona** | R267, WPM-T586 |
+| Field-level separation of sickness, disciplinary, and pay | A sick-leave request **cannot carry a reason** (WPM-D73); no diagnosis or condition column (WPM-D24); **no disciplinary case record exists**; pay masked by policy; leave readable only by the worker, line managers, and HR or payroll (WPM-R114); the enforcement persona matrix tests it, and since 2026-12-11 one test names each row (`sickness_and_pay_are_separated_by_who_asks`, see "Field separation, row by row" below) | The strongest position: the field that does not exist cannot leak. **A line manager, and each manager above them, does learn that a leave is sickness leave** (its kind, dates and status; never why). There is **no support role**: the test shows a token that calls itself support reads nothing about a person | R267, WPM-T586 |
 | TLS 1.2 or 1.3, and AES-256 at rest | TLS at the deployer's proxy with HSTS; plaintext database connections refused in production (WPM-T191); encrypted backups (WPM-T192) | Encryption at rest is the platform's. **No application-level encryption** of the most sensitive columns | R270, WPM-D217 |
 | Tamper-evident logs of every read and export of sensitive records, to the buyer's SIEM | Append-only, hash-chained audit (WPM-R115); sensitive reads audited; `GET /api/audits/export` as JSON Lines (WPM-R122) | **A truncated tail goes undetected**, and a database owner can disable the triggers. No IP address is recorded (by design: WPM-D54 spirit) | R271, WPM-D218 |
 | Export of all records at exit, then certified erasure | Per-person subject-access export; erasure as anonymization; backups expire (WPM-D53) | **No whole-organization export, and no destruction record** | R273, R274 |
 | Retention aligned with the buyer's records code | A schedule per record kind with replaceable defaults, and a sweep ([retention-schedule](governance/retention-schedule.md)) | Not mapped to a Welsh code | WPM-T583 |
-| Patch SLA and automated dependency and container scanning | `cargo deny`, Dependabot, `pnpm audit`, a signed image with provenance, and an SBOM at release | **No container image scan**; no written SLA | WPM-T580, WPM-T581 |
-| An independent penetration test, including role bypass | Not done (WPM-T201) | The scope should name the support role and the tenant pin | WPM-T587 |
+| Patch SLA and automated dependency and container scanning | `cargo deny`, Dependabot, `pnpm audit`, a signed image with provenance, an SBOM at release, and an image scan in CI and before a release pushes the image (`scripts/scan-image.sh`, added 2026-12-11 and not yet run in CI) | The project gives **no SLA**, and its policy says so: a contractual patch window is the supplier's commitment ([SECURITY.md](../SECURITY.md) §5). Nothing scans on a schedule, and a published image is not rescanned | WPM-T580, WPM-T581 |
+| An independent penetration test, including role bypass | Not done (WPM-T201) | The scope should name the support role and the tenant pin | WPM-T587: [the scope](governance/penetration-test-scope.md) |
 | A 24/7 incident response plan, tested | A runbook section "A suspected breach" ([runbook](operations/runbook.md)) | Supplier's plan and rota; no exercise | WPM-T590 |
-| Inputs to the buyer's DPIA and DPA | A DPIA pack, a record of processing, a data flow ([governance](governance/dpia.md)) | No processor's view: what the supplier does with the data, where, and under which controls | WPM-T585 |
+| Inputs to the buyer's DPIA and DPA | A DPIA pack, a record of processing, a data flow ([governance](governance/dpia.md)) | No processor's view: what the supplier does with the data, where, and under which controls | WPM-T585: [processor inputs](governance/processor-inputs.md) |
 | Cyber Essentials Plus, ISO/IEC 27001, WIGTK onboarding, vetting, insurance | None (assessment checklist 4.14: not met) | **Supplier's tasks** | WPM-T591–T593 |
+
+## Field separation, row by row (WPM-T586, tested 2026-12-11)
+
+What each caller learns under the shipped reference policy, as `tests/enforcement/field_separation.rs` checks it:
+
+| Caller | Sickness leave | Salary | Payslips |
+| --- | --- | --- | --- |
+| The worker | Their own: kind, dates, status | Their own | Their own |
+| Line manager, and each manager above | **That it is sickness leave**, its dates and status | Withheld (null, never zero) | Refused |
+| Colleague in the same organization | Refused. On a rota: only "not available" | Withheld | Refused |
+| HR | Kind, dates, status | Withheld | Listed with the amounts withheld |
+| Payroll | Kind, dates, status | Read | Read |
+| A supplier's engineer (no support role exists) | Refused | Refused | Refused |
+
+- **Why is recorded nowhere.** A sickness request with a reason is refused whoever writes it (WPM-D73), and the test reads the
+  database's catalogue for any table or column that could hold a diagnosis, a condition or a disciplinary matter: there is none.
+- **The line manager's sight of the kind is how it works today, not a decision anyone recorded.** A manager who manages absence
+  usually needs to know that it is sickness; some buyers will want only "absent" shown above the line manager, or to everyone
+  but HR. **Owner to decide** whether the kind is withheld from managers, or from managers above the first.
+- **Each read of another person's leave is in the audit trail** (`leave_read`: who, which view, how many rows; never the
+  kind), so "who learned that this person was on sickness leave" has an answer. The same test checks it (WPM-T753).
+- A planner assigning a duty is told only that the worker is unavailable; the rota says "not available", never the kind or the
+  dates of the leave.
+- Not covered by this test: the interface (it shows what the API returns), the injury record, adjustments and equality data
+  (each has its own enforcement test), and a real support role, which waits for WPM-R267.
 
 ## Requirements
 
@@ -93,6 +118,20 @@ read they make is recorded where I can see it.*
 - The configuration check (WPM-R248) reports the pin. The supported model for a health buyer is **one deployment, one database,
   and one key set per buyer** (WPM-D215).
 
+**Built 2026-12-11 (WPM-T578, WPM-D263).** The list is organization references separated by commas. With it set:
+
+- **At start**, the service reads the database's own catalogue for every column that holds an organization reference (40
+  tables today; a table added later is checked without being named) and does not start if any holds a row of an organization
+  off the list, removed rows included. The message names the tables and how many organizations, never which. A list that does
+  not read stops the start too.
+- **On every request**, `403` when the token states an organization off the list (even beside one that is on it), when the
+  path or query names one, however it is encoded, or when the body of a write names one: in an `organization_ref` field
+  whatever its value, or mentioned anywhere in the body, JSON or not. The refusal names no organization.
+- **Not built:** the configuration check does not exist yet (WPM-R248 is proposed), so the pin is reported in the start-up log
+  only. **Limits:** a record of another organization named only by its own id is stopped by the start-up check, not the
+  guard; headers are not read; rows written past the API are found at the next start; the audit trail's JSON is not checked.
+  The demo seed creates its own organizations, so a pinned deployment is not seeded with it.
+
 ### WPM-R277 — One deployment, one database
 
 *As a supplier hosting WPM for several buyers, I know that a buyer's service can only start against that buyer's database.*
@@ -121,6 +160,10 @@ database"), and this one follows it so the family behaves alike.
 - **The check runs before migrations and before the port opens**, so a wrong database is never migrated, and never served even
   for one request. The configuration check (WPM-R248) reports the bound name. `GET /api/admin/processing-destinations`
   (WPM-R272) shows it beside the database destination.
+- **Built 2026-12-11 (WPM-T603).** Migration `20261211000145_deployment.sql` (one row; the name's form checked by the database
+  too); the check in the start-up sequence of every command but the rename, before migrations; `task deployment_rename
+  from:<old> to:<new>`; audit actions `deployment_bound` and `deployment_renamed`. **Not built:** the configuration check and
+  the processing-destinations route (WPM-R248, WPM-R272, both proposed), so the name is reported in the start-up log only.
 - **What it does not do:** it does not stop two deployments that share a name from sharing a database; naming them apart is the
   supplier's part. It does not authenticate the database server: TLS (WPM-T191) and the credentials do that. The organization
   pin (WPM-R268) is a separate check on what the rows contain, and the two together cover a wrong database and a wrong row.
@@ -132,6 +175,14 @@ database"), and this one follows it so the family behaves alike.
 - `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT` lists the `amr` values (for example `mfa`) or the `acr` value a token must carry. A token without it
   is refused with 401, naming the requirement but not the token. It can apply to every request or only to high-tier reads.
 - Entra's claims are checked against a real tenant before the setting is documented as working for Entra (WPM-T579).
+
+**Built 2026-12-11 (WPM-T579, WPM-D262), for every request, with the OIDC build.** The setting is a comma-separated list of
+`amr:VALUE` and `acr:VALUE`; a token is accepted when it shows any one of them, compared exactly. A token that shows neither
+claim meets nothing. The check runs after the signature, issuer and audience, so only a genuine token is told what is missing.
+A setting that does not read stops the start, and so does the setting on the PASETO build, whose tokens carry neither claim: a
+requirement that cannot be checked is never ignored. **Not built:** applying it to high-tier reads only. **Not checked:** an
+Entra tenant. What a provider means by a value is the deployer's to confirm with that provider's documents; Keycloak 26.0 was
+seen to state an `acr` on a password sign-in and the test uses it ([auth.md](auth.md)).
 
 ### WPM-R270 — The most sensitive columns are encrypted in the application
 

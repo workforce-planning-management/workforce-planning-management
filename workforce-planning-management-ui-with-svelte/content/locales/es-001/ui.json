@@ -80,7 +80,8 @@
     "balances": "Saldos de permisos",
     "payslips": "Nóminas",
     "reviews": "Evaluaciones",
-    "training": "Formación"
+    "training": "Formación",
+    "eraseConfirm": "¿Borrar (anonimizar) este registro?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "No, gracias",
     "dismissed": "Descartar",
     "rules": "Reglas de derechos",
-    "uptake": "Aceptación"
+    "uptake": "Aceptación",
+    "pulseFailed": "No se pudieron leer los resultados de esta encuesta.",
+    "pulseAllFailed": "No se pudieron leer los resultados de las encuestas."
   },
   "ap": {
     "title": "Evaluaciones 360°",
@@ -166,7 +169,9 @@
     "pages": "Páginas",
     "search": "Buscar personas",
     "searchInput": "Nombre, cargo o departamento",
-    "searchSubmit": "Buscar"
+    "searchSubmit": "Buscar",
+    "skipToContent": "Saltar al contenido principal",
+    "theme": "Tema"
   },
   "share": {
     "copy_link": "Copiar enlace",
@@ -222,7 +227,15 @@
     "overAverage": "Por encima del límite medio de {limit} h ({from})",
     "restUnder": "Descanso inferior a {limit} h",
     "allClear": "Sin alertas de tiempo de trabajo",
-    "notConfigured": "Sin límite configurado: la media semanal para {average} y el descanso para {rest} de {total} personas trabajadoras (ningún perfil de jurisdicción se aplica al lugar donde trabajan)"
+    "notConfigured": "Sin límite configurado: la media semanal para {average} y el descanso para {rest} de {total} personas trabajadoras (ningún perfil de jurisdicción se aplica al lugar donde trabajan)",
+    "gapHours": "{hours} h",
+    "gapHoursMinutes": "{hours} h {minutes} min",
+    "rotaWindow": "Turnos de hoy en adelante",
+    "notAvailable": {
+      "one": "{count} persona asignada no está disponible",
+      "many": "{count} personas asignadas no están disponibles",
+      "other": "{count} personas asignadas no están disponibles"
+    }
   },
   "dev": {
     "cycles": "Ciclos de evaluación",
@@ -238,7 +251,10 @@
     "employerUnresolved": "Tarifa sin determinar",
     "employerTotal": "Coste total del empleador en esta ejecución",
     "net": "Neto",
-    "deductions": "Deducciones"
+    "deductions": "Deducciones",
+    "withheld": "Oculto",
+    "approve": "Aprobar",
+    "reopen": "Reabrir"
   },
   "bench": {
     "flag": "Indicador"
@@ -465,7 +481,14 @@
     "note": "Nota (opcional)",
     "add": "Añadir contacto",
     "remove": "Quitar",
-    "none": "Aún no hay contactos de emergencia."
+    "none": "Aún no hay contactos de emergencia.",
+    "edit": "Editar",
+    "editNamed": "Editar {name}",
+    "editTitle": "Editar contacto de emergencia",
+    "nameNeeded": "Introduzca un nombre",
+    "relationshipNeeded": "Introduzca una relación",
+    "phoneNeeded": "Introduzca un número de teléfono de 5 a 15 dígitos",
+    "emailNeeded": "Introduzca una dirección de correo como name@example.org"
   },
   "backups": {
     "title": "Suplentes",
@@ -1084,7 +1107,8 @@
       "confirm_withdraw": "Confirmar retirada (los registros se conservan)",
       "requirements": "Requisitos",
       "skill": "Competencia desarrollada (opcional)",
-      "no_skill": "Ninguna competencia indicada"
+      "no_skill": "Ninguna competencia indicada",
+      "registrations_basis": "El estado procede de las fechas de inicio y de vencimiento registradas. No es una comprobación en el registro del organismo regulador."
     },
     "development": {
       "criticality": "— {department} (criticidad {criticality})"
@@ -1285,7 +1309,9 @@
       "escalation_history": "Historial de escalados",
       "level": "Nivel",
       "budget_needs_currency": "Un presupuesto necesita su moneda: introduzca el código de tres letras, como EUR, JPY o INR.",
-      "bad_budget": "Introduzca el presupuesto como un número, cero o más."
+      "bad_budget": "Introduzca el presupuesto como un número, cero o más.",
+      "plan_timeline_caption": "Horizontes de los planes y fechas objetivo de las líneas de demanda",
+      "plans_unread": "Planes que no se pudieron leer ({count}): {names}. No están en la línea de tiempo y no se conoce su plantilla prevista."
     },
     "requisitionsPid": {
       "hired": "→ contratado"
@@ -1402,7 +1428,12 @@
       "merge_2": "Fusionar…",
       "delete": "Eliminar",
       "no_skills_match": "Ninguna habilidad coincide.",
-      "showing_200_of_narrow_the_search": "Mostrando 200 de {shown}; acota la búsqueda."
+      "showing_200_of_narrow_the_search": "Mostrando 200 de {shown}; acota la búsqueda.",
+      "merge_confirm": "¿Fusionar «{from}» con «{to}»? «{from}» se retira.",
+      "merged_notice": "«{from}» se ha fusionado con «{to}». Registros movidos: {moved}. Registros combinados: {merged}.",
+      "delete_confirm": "¿Eliminar «{name}»? Solo es posible si nada la utiliza.",
+      "deleted_notice": "Se ha eliminado «{name}».",
+      "merge_into_label": "Fusionar {name} con"
     },
     "verify": {
       "page_title": "Enlace de acceso — Workforce Planning Management",
@@ -1645,7 +1676,8 @@
     "padr": "Evaluación de desarrollo — WPM",
     "help": "Ayuda — WPM",
     "guides": "Guías paso a paso — WPM",
-    "required": "Mi formación obligatoria y certificaciones — WPM"
+    "required": "Mi formación obligatoria y certificaciones — WPM",
+    "admin": "Gestor de contenidos — WPM"
   },
   "values": {
     "abandoned": "abandonado",
@@ -2253,7 +2285,9 @@
     "roleProfile": "Perfil de rol",
     "course": "Referencia del curso",
     "headcount": "Personas requeridas",
-    "addPool": "Añadir un grupo del que depende"
+    "addPool": "Añadir un grupo del que depende",
+    "notRead": "no se pudo leer",
+    "notReadHint": "No se pudieron leer las comprobaciones de esta puesta en marcha, por lo que no se conoce su preparación. Desconocido no es preparado."
   },
   "ew": {
     "title": "Alertas tempranas",
@@ -2790,7 +2824,11 @@
     "consultation_ref": "Registro de consulta para una puntuación nueva o modificada (opcional)"
   },
   "paging": {
-    "more": "Mostrar más"
+    "more": "Mostrar más",
+    "countPlus": "{count}+",
+    "firstCounted": "Solo se han contado los primeros {count}. Hay más.",
+    "peopleCut": "Esta lista contiene las primeras {count} personas. Hay más.",
+    "morePeople": "Mostrar más personas"
   },
   "bargaining": {
     "intro": "Los sindicatos, comités de empresa y foros de personal que esta organización reconoce, y los grupos de puestos que cubren. Un órgano tiene un rol de contacto, nunca una persona con nombre. Nada aquí indica quién pertenece a un órgano o lo representa.",
@@ -3559,5 +3597,10 @@
     "reasons": "Motivos",
     "total": "Total",
     "back": "Todos los procesos cerrados"
+  },
+  "gantt": {
+    "expand": "Expandir {task}",
+    "collapse": "Contraer {task}",
+    "dependsOn": "Depende de: {tasks}"
   }
 }

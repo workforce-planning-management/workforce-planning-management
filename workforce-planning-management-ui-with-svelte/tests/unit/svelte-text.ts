@@ -135,6 +135,33 @@ export interface Finding {
   text: string;
 }
 
+/**
+ * The literal text a component hands to the browser's own dialogs: a quoted string or a template string given straight
+ * to `confirm(`, `alert(` or `prompt(`, in the script or in a handler in the template. A reader reads it like any other
+ * text, so it belongs in the catalogue (`confirm(t("..."))`); a call whose argument is not a literal is not reported.
+ */
+export function dialogText(source: string): string[] {
+  const found: string[] = [];
+  for (const m of source.matchAll(
+    /(?<![\w.$])(?:window\.)?(confirm|alert|prompt)\(\s*(["'`])/g,
+  )) {
+    const quote = m[2]!;
+    const start = m.index + m[0].length;
+    let j = start;
+    while (j < source.length && source[j] !== quote) {
+      if (source[j] === "\\") j++;
+      else if (quote === "`" && source[j] === "$" && source[j + 1] === "{")
+        j = scanBraces(source, j + 1) - 1;
+      j++;
+    }
+    const text = source.slice(start, j);
+    // What a reader would read once each `${value}` is taken out.
+    if (hasWords(text.replace(/\$\{[^{}]*\}/g, " ")))
+      found.push(`${m[1]}(${quote}${text}${quote})`);
+  }
+  return found;
+}
+
 /** Every literal visible string in a component's template. */
 export function literalText(source: string): Finding[] {
   const found: Finding[] = [];

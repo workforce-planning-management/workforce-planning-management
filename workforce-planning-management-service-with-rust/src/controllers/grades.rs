@@ -11,7 +11,7 @@
 //!   level to a pay band *for that role* — a statement by whoever edits the role,
 //!   not a derived equivalence (see [`crate::rules::grade`]).
 
-use super::writable_worker;
+use super::{own_or_writable_worker, writable_worker};
 use axa::extract::{Json, Path};
 use axa::prelude::*;
 use jiff::civil::Date;
@@ -102,16 +102,28 @@ async fn current(ctx: &AppContext, worker: &workers::Model) -> Result<Option<Hel
     .await?)
 }
 
-/// `GET /api/workers/{pid}/job-level` — the worker's level, or `null`.
+/// `GET /api/workers/{pid}/job-level` — the worker's level, or `null`, and whether the caller may change it.
 #[debug_handler]
 async fn get_worker_level(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, may_change) = own_or_writable_worker(&ctx, &caller, &pid).await?;
     let view = match current(&ctx, &worker).await? {
         Some(row) => {
+            // A high-tier record (`spec/auth.md`): who read whose, never the level. A person's own read writes nothing.
+            if auth::acting_for_other(&caller, &worker.person_ref) {
+                db::audit(
+                    &mut *db::pool(&ctx).acquire().await?,
+                    "worker",
+                    worker.pid,
+                    "job_level_read",
+                    caller.actor(),
+                    None,
+                )
+                .await?;
+            }
             let mut v = level_view(&ctx, &row.framework, row.level_number).await?;
             if let Some(object) = v.as_object_mut() {
                 object.insert("effective_on".into(), json!(row.effective_on));
@@ -121,7 +133,7 @@ async fn get_worker_level(
         }
         None => None,
     };
-    format::json(json!({ "job_level": view }))
+    format::json(json!({ "job_level": view, "may_change": may_change }))
 }
 
 /// `PUT` body.

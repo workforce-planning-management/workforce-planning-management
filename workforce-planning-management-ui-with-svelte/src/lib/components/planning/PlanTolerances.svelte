@@ -15,6 +15,7 @@
   } from "#lib/api/wpm.js";
   import type { planEscalations, planTolerances } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
+  import { toleranceBody, wholeToInput } from "#lib/withheld.js";
 
   type Tolerances = Awaited<ReturnType<typeof planTolerances>>;
   type Escalations = Awaited<ReturnType<typeof planEscalations>>;
@@ -42,16 +43,18 @@
   let decisionPick = $state("accept_deviation");
   let decisionNote = $state("");
   /** What is typed in each tolerance row, by dimension, before it is saved. */
-  let draft = $state<Record<string, { limit: string; amber: string }>>({});
+  // A number field hands back a number, or null when it is empty.
+  let draft = $state<Record<string, { limit: string | number | null; amber: string | number | null }>>({});
 
-  // A fresh reading of the plan closes the forms and puts the saved limits back in the rows.
+  // A fresh reading of the plan closes the forms and puts the saved limits back in the rows. A dimension with no
+  // tolerance shows both fields blank: nothing is saved, so no number is shown (WPM-T723).
   $effect(() => {
     escalating = null;
     deciding = null;
     draft = Object.fromEntries(
       tolerances.dimensions.map((d) => [
         d.dimension,
-        { limit: d.limit === null ? "" : String(d.limit), amber: String(d.amber_percent ?? 75) },
+        { limit: wholeToInput(d.limit), amber: wholeToInput(d.amber_percent) },
       ]),
     );
   });
@@ -60,8 +63,10 @@
 
   async function saveTolerance(dimension: string) {
     const row = draft[dimension];
-    if (!row || String(row.limit).trim() === "") return;
-    await run(() => setPlanTolerance(planPid, dimension, { limit: Number(row.limit), amber_percent: Number(row.amber) }));
+    // A blank "amber from" is left out, so the service applies its default: it is never sent as 0 (WPM-T723).
+    const body = row ? toleranceBody(row.limit, row.amber) : null;
+    if (!body) return;
+    await run(() => setPlanTolerance(planPid, dimension, body));
   }
 
   async function escalate(dimension: string) {

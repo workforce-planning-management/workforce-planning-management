@@ -16,6 +16,17 @@ export type PageReader<T> = (
   cursor: string | null,
 ) => Promise<Page<T>>;
 
+/** How many rows a count rests on, and whether more exist beyond them: a count is never passed off as a total. */
+export type Counted = { count: number; more: boolean };
+
+/**
+ * The count a first page supports (WPM-T721). The service gives no total, only whether more rows follow, so a figure
+ * drawn from one page is "this many, and more" while `more` is true: never the page's length shown as the whole.
+ */
+export function counted<T>(page: Page<T>): Counted {
+  return { count: page.items.length, more: page.next !== null };
+}
+
 const held = <T>(items: T[], next: string | null): Paged<T> => ({
   items,
   next,

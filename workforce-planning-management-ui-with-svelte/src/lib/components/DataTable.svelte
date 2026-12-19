@@ -113,7 +113,7 @@
   {rowId}
   {rowAttrs}
   pageSize={pageSize && rows.length > pageSize ? pageSize : undefined}
-  {labels}
+  messages={labels}
   exportFilename={exportName}
   locale={i18n.locale}
   {empty}

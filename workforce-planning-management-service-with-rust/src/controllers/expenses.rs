@@ -81,6 +81,52 @@ async fn gate(ctx: &AppContext, caller: &MaybeAuthUser, claimant: &workers::Mode
     })))
 }
 
+/// Another person's claims were read: who read whose, which view and how many, never an amount or a word. A claim says where
+/// someone has been, so it is a high-tier record (`spec/auth.md`). A claimant's own read writes nothing, nor an empty answer.
+async fn audit_claims_read(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    claimant: &workers::Model,
+    view: &str,
+    count: usize,
+) -> Result<()> {
+    if count == 0 || !auth::acting_for_other(caller, &claimant.person_ref) {
+        return Ok(());
+    }
+    db::audit(
+        &mut *db::pool(ctx).acquire().await?,
+        "worker",
+        claimant.pid,
+        "expense_claims_read",
+        caller.actor(),
+        Some(json!({ "view": view, "count": count })),
+    )
+    .await?;
+    Ok(())
+}
+
+/// The queue of claims to decide was read. It names many people, so the entry names none: who read it, which status and how many.
+async fn audit_queue_read(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    status: &str,
+    count: usize,
+) -> Result<()> {
+    if count == 0 || !auth::require_auth() {
+        return Ok(());
+    }
+    db::audit(
+        &mut *db::pool(ctx).acquire().await?,
+        "expense_claim",
+        Uuid::new_v4(),
+        "expense_claim_list_read",
+        caller.actor(),
+        Some(json!({ "status": status, "count": count })),
+    )
+    .await?;
+    Ok(())
+}
+
 fn denied() -> Error {
     forbidden("not permitted on this expense claim")
 }
@@ -236,6 +282,7 @@ async fn list_claims(
         let items = items_of(&ctx, c.pid).await?;
         out.push(claim_row(c, total(&items)?, items.len()));
     }
+    audit_claims_read(&ctx, &caller, &worker, "list", out.len()).await?;
     format::json(out)
 }
 
@@ -295,6 +342,7 @@ async fn get_claim(
             }),
         );
     }
+    audit_claims_read(&ctx, &caller, &worker, "claim", 1).await?;
     format::json(view)
 }
 
@@ -812,6 +860,7 @@ async fn queue(
         }
         out.push(row);
     }
+    audit_queue_read(&ctx, &caller, &status, out.len()).await?;
     Ok(window.respond(out))
 }
 

@@ -657,6 +657,103 @@ async fn overtime_counts_from_a_configured_contracted_day() {
     .await;
 }
 
+// WPM-T670: base pay is a monthly amount, so a run's period is one whole calendar month. A week, a period over a month
+// end, two months and a short February are refused when the run is opened, and nothing is stored. A run stored before
+// the rule (put there directly) is not calculated as if it were a month, makes no payslip, and can still be read.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_payroll_run_is_one_whole_calendar_month() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-4701", Some(3_600_000)).await;
+        activate!(&request, &worker).await;
+        let open = |start: &'static str, end: &'static str| {
+            let (request, org) = (&request, org.clone());
+            async move {
+                request
+                    .post("/api/payroll-runs")
+                    .json(&json!({ "organization_ref": org, "period_start": start, "period_end": end }))
+                    .await
+            }
+        };
+        for (start, end, why) in [
+            ("2026-07-01", "2026-07-07", "seven days"),
+            ("2026-07-15", "2026-08-14", "over a month end"),
+            ("2026-07-01", "2026-08-31", "two months"),
+            ("2026-07-02", "2026-07-31", "a day late"),
+            ("2028-02-01", "2028-02-28", "February of a leap year, a day short"),
+        ] {
+            let refused = open(start, end).await;
+            assert_eq!(refused.status_code(), 422, "{why}: {}", refused.text());
+            assert!(refused.text().contains("one complete calendar month"), "{why}: {}", refused.text());
+        }
+        let listed: Value = request.get("/api/payroll-runs").await.json();
+        let ours = |listed: &Value| {
+            listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|run| run["organization_ref"] == org.as_str())
+                .count()
+        };
+        assert_eq!(ours(&listed), 0, "a refused run is not stored");
+
+        // Whole months are accepted: February in a leap year and in a common year, and a 31-day month.
+        for (start, end) in [("2028-02-01", "2028-02-29"), ("2027-02-01", "2027-02-28")] {
+            let made = open(start, end).await;
+            assert_eq!(made.status_code(), 200, "{start}: {}", made.text());
+        }
+        let run: Value = open("2026-07-01", "2026-07-31").await.json();
+        let run_pid = run["pid"].as_str().unwrap().to_string();
+
+        // A draft stored with a seven-day period before the rule: calculating it is refused, and no payslip is made.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE payroll_runs SET period_end = '2026-07-07' WHERE pid = '{run_pid}'"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let refused = request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(refused.text().contains("one complete calendar month"), "{}", refused.text());
+        let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        assert_eq!(slips.as_array().map(Vec::len), Some(0), "nothing was paid for the week");
+        let read: Value = request.get(&format!("/api/payroll-runs/{run_pid}")).await.json();
+        assert_eq!(read["status"], "draft", "the stored run is still there to read");
+        assert_eq!(read["period_end"], "2026-07-07");
+
+        // Put back to the whole month, the same run calculates, and the illustrative tax source is still named.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE payroll_runs SET period_end = '2026-07-31' WHERE pid = '{run_pid}'"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let calculated = request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await;
+        assert_eq!(calculated.status_code(), 200, "{}", calculated.text());
+        let calculated: Value = calculated.json();
+        assert_eq!(calculated["payslips"], 1);
+        assert_eq!(calculated["tax_stub"]["source"], "example");
+
+        // A calculated run whose stored period is not a month (finalised before the rule) is left as it is: it reads,
+        // its payslip stays, and it can still be approved.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE payroll_runs SET period_end = '2026-07-07' WHERE pid = '{run_pid}'"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        assert_eq!(slips.as_array().map(Vec::len), Some(1));
+        request
+            .post(&format!("/api/payroll-runs/{run_pid}/approve"))
+            .await
+            .assert_status_ok();
+    })
+    .await;
+}
+
 // WPM-R218, WPM-D156, WPM-D160 (WPM-T415): the advisory minimum-wage check follows each worker's place of work. Six payslips for July,
 // each with 160 recorded hours: pay well above, just above (inside the margin), and below the floor; a worker whose place of work is
 // not recorded; a jurisdiction recorded as setting no floor; and one that is recorded but configures nothing. Unknown is never ok,

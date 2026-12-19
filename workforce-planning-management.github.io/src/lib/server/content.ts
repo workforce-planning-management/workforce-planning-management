@@ -10,6 +10,7 @@ import {
   ROOT_HOME_LOCALE,
   SITE_LOCALE,
   briefRoute,
+  canonicalRoute,
   hasHome,
   isBriefLocale,
   localeLanding,
@@ -20,7 +21,7 @@ import {
   type ReadinessItem,
   type Segment,
 } from "#lib/site.js";
-import type { SearchDoc } from "#lib/search.js";
+import { packSearch, type SearchDoc, type SearchPack } from "#lib/search.js";
 import { formatDate, formatDateRange, isCivilDate } from "#lib/locale-format.js";
 import { ui } from "#lib/i18n.js";
 
@@ -387,7 +388,18 @@ export function searchDocs(): SearchDoc[] {
   ];
 }
 
-/** Every page's route for a sitemap: the whole site, or one locale's pages. */
+let packs: Record<string, SearchPack> | undefined;
+
+/** The index as the site serves it: one file per language, each text once (`/search-index/<language>.json`, WPM-T728). */
+export function searchPacks(): Record<string, SearchPack> {
+  return (packs ??= packSearch(searchDocs()));
+}
+
+/**
+ * Every page's route for a sitemap: the whole site, or one locale's pages. Canonical addresses only (`canonicalRoute`):
+ * `/` and `/search/` are left out, because `/en-001/` and `/en-001/search/` are their canonical pages and are in
+ * `en-001`'s file.
+ */
 export function sitemapRoutes(locale?: BriefLocale): string[] {
   const homes = HOME_LOCALES.filter((l) => !locale || l === locale);
   const routes = [
@@ -400,7 +412,7 @@ export function sitemapRoutes(locale?: BriefLocale): string[] {
   routes.push(...BRIEFS.filter((b) => !locale || b.locale === locale).map((b) => briefRoute(b.locale as BriefLocale, b.slug)));
   if (locale) return [...routes, `/${locale}/search/`];
   const compare = ["/compare/", ...COMPARE_SLUGS.map((c) => `/compare/${c}/`)];
-  return ["/", ...DOC_PAGES.map((d) => `/${d.slug}/`), ...compare, ...routes, "/search/"];
+  return ["/", ...DOC_PAGES.map((d) => `/${d.slug}/`), ...compare, ...routes, "/search/"].filter((r) => canonicalRoute(r) === r);
 }
 
 /**
@@ -449,7 +461,7 @@ export function sitemapXml(
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${namespaces}>\n${entries.join("\n")}\n</urlset>\n`;
 }
 
-/** The pages that belong to no locale: the site's own documents and comparisons, with the site search. */
+/** The pages that belong to no locale: the site's own documents and comparisons. */
 export function siteRoutes(): string[] {
   return sitemapRoutes().filter((route) => !isBriefLocale(route.split("/")[1] ?? ""));
 }

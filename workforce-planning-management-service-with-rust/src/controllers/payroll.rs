@@ -280,6 +280,9 @@ async fn create_run(
     );
     if payload.period_end < payload.period_start {
         problems.push("period_end is before period_start".to_string());
+    } else if !rules::is_whole_calendar_month(payload.period_start, payload.period_end) {
+        // Base pay is a monthly amount: any other period would be paid a whole month (WPM-T670).
+        problems.push(rules::WHOLE_MONTH_REASON.to_string());
     }
     problems.cap_opt("notes", payload.notes.as_deref());
     ensure_valid(&problems.into_vec())?;
@@ -384,6 +387,11 @@ async fn calculate_run(
     let run = scoped_run(&ctx, &caller, &pid).await?;
     lifecycle::check("payroll run", lifecycle::PAYROLL, &run.status, "calculated")
         .map_err(|e| unprocessable(&e))?;
+    // A run stored before periods were checked may span a week or a quarter. It is not calculated as if it were a
+    // month; it stays as it is, readable, and a finalised one is not touched (WPM-T670).
+    if !rules::is_whole_calendar_month(run.period_start.get(), run.period_end.get()) {
+        return Err(unprocessable(rules::WHOLE_MONTH_REASON));
+    }
     // Contractors are paid against invoices, not through payroll (WPM-D58).
     let off_payroll: Vec<String> = rules::OFF_PAYROLL_TYPES
         .iter()
@@ -815,7 +823,7 @@ async fn masked_payslips(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     rows: Vec<payslips::Model>,
-) -> Result<Vec<payslips::Model>> {
+) -> Result<Vec<serde_json::Value>> {
     let mut out = Vec::with_capacity(rows.len());
     for slip in rows {
         let worker = records::worker_by_pid(ctx, slip.worker_pid).await?;
@@ -825,11 +833,10 @@ async fn masked_payslips(
             &auth::worker_resource_attrs(&worker),
         )
         .map_err(record_rejection)?;
-        out.push(if obligations.iter().any(|o| o == "mask") {
-            auth::mask_payslip(slip)
-        } else {
-            slip
-        });
+        out.push(auth::payslip_view(
+            super::row_json(&slip)?,
+            obligations.iter().any(|o| o == "mask"),
+        ));
     }
     Ok(out)
 }

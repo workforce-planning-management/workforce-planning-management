@@ -124,6 +124,12 @@ counts, never a record. Walk-through: [docs/tutorials/family-bridges.md](docs/tu
   auth, audit, architecture, testing, regulatory posture, roadmap, glossary).
 - [INSTALL.md](INSTALL.md) — build, run, test, schedule the tasks, edit
   translations.
+- [docs/tutorials/](docs/tutorials/index.md) — the tutorials:
+  [your first hour](docs/tutorials/first-hour.md) (the container demo with
+  fictitious data, in the browser and with `curl`) and
+  [evaluating WPM for a health or government body](docs/tutorials/evaluating-for-health-and-government.md)
+  (where each assurance document is, what stays with the deployer, and the
+  questions to answer before a pilot).
 - [docs/tutorials/family-bridges.md](docs/tutorials/family-bridges.md) — a
   worked tour of the bridges to the sibling apps (pool link, peer demand and
   supply, people impact, the hire and leave webhooks, the overlap check, the

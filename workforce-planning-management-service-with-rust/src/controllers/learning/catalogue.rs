@@ -6,6 +6,7 @@ use super::{
     auth, db, debug_handler, ensure_valid, format, merge_rules, records, row_json, rules,
     unprocessable, worker_skills,
 };
+use crate::models::_entities::workers;
 use crate::sql_time::SqlDate;
 use axa::extract::{Json, Path};
 
@@ -711,7 +712,7 @@ pub(super) async fn remove_skill_ref(
 /// `PUT /api/workers/{pid}/skills` body — declare (upsert) an
 /// worker's proficiency in a skill (1–5, optional target).
 #[derive(Debug, Deserialize)]
-pub(super) struct WorkerSkillPayload {
+pub(crate) struct WorkerSkillPayload {
     skill_pid: Uuid,
     /// WPM's 1–5. May be left out when a framework level is given: it is then worked out by the stated mapping.
     #[serde(default)]
@@ -728,15 +729,26 @@ pub(super) struct WorkerSkillPayload {
 /// `PUT /api/workers/{pid}/skills` — declare or update the
 /// proficiency (one row per worker+skill).
 #[debug_handler]
-#[expect(
-    clippy::too_many_lines,
-    reason = "validate, map the framework level, upsert, history and audit, linearly"
-)]
 pub(super) async fn declare_skill(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
     Json(payload): Json<WorkerSkillPayload>,
+) -> Result<Response> {
+    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    declare_skill_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Declare or update this worker's level in a skill. Shared by HR's route and `/api/me`.
+#[expect(
+    clippy::too_many_lines,
+    reason = "validate, map the framework level, upsert, history and audit, linearly"
+)]
+async fn declare_skill_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: WorkerSkillPayload,
 ) -> Result<Response> {
     let mut problems = Problems::new();
     if let Some(p) = payload.proficiency
@@ -753,16 +765,15 @@ pub(super) async fn declare_skill(
         problems.push("target must be between 1 and 5");
     }
     ensure_valid(&problems.into_vec())?;
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
-    let skill = find_live_skill_by_pid(&ctx, payload.skill_pid).await?;
+    let skill = find_live_skill_by_pid(ctx, payload.skill_pid).await?;
     let native = crate::controllers::sfia::resolve_native(
-        &ctx,
+        ctx,
         payload.framework.as_deref(),
         payload.framework_level,
     )
     .await?;
     if let Some(n) = &native {
-        crate::controllers::sfia::check_defined(&ctx, skill.pid, n).await?;
+        crate::controllers::sfia::check_defined(ctx, skill.pid, n).await?;
     }
     // A stated 1–5 stands; otherwise the framework level is mapped, and the mapping is shown wherever it is read.
     let proficiency = payload
@@ -774,14 +785,14 @@ pub(super) async fn declare_skill(
         worker.pid,
         skill.pid,
     )
-    .fetch_optional(db::pool(&ctx))
+    .fetch_optional(db::pool(ctx))
     .await?;
     let today = crate::dates::today();
     let (source_framework, source_level, source_scale_max) =
         native.as_ref().map_or((None, None, None), |n| {
             (Some(n.framework.clone()), Some(n.level), Some(n.scale_max))
         });
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let row = match existing {
         Some(id) => {
             sqlx::query_as!(
@@ -835,7 +846,7 @@ pub(super) async fn declare_skill(
         Some(proficiency),
         "declared",
         caller.actor(),
-        auth::acting_for_other(&caller, &worker.person_ref),
+        auth::acting_for_other(caller, &worker.person_ref),
     )
     .await?;
     db::audit(
@@ -849,6 +860,17 @@ pub(super) async fn declare_skill(
     .await?;
     tx.commit().await?;
     format::json(row_json(&row)?)
+}
+
+/// `PUT /api/me/skills` — the caller's own level in a skill (WPM-T760).
+#[debug_handler]
+pub(crate) async fn declare_my_skill(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<WorkerSkillPayload>,
+) -> Result<Response> {
+    let worker = crate::controllers::me::me_worker(&ctx, &caller).await?;
+    declare_skill_for(&ctx, &caller, &worker, payload).await
 }
 
 /// `GET /api/workers/{pid}/skills` — one worker's declared skills.

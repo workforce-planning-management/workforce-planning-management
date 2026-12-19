@@ -12,6 +12,15 @@ async function page(path: string) {
 }
 
 describe("the content manager's page", () => {
+  it("has a title in the language of the address, from the catalogue (WPM-T724)", async () => {
+    const title = async (path: string) =>
+      (await page(path)).html.match(/<title>([^<]*)<\/title>/)?.[1];
+    expect(await title("/en-001/admin/")).toBe("Content manager — WPM");
+    expect(await title("/cy-001/admin/")).toBe("Rheolwr cynnwys — WPM");
+    expect(await title("/de-de/admin/")).toBe("Inhaltsverwaltung — WPM");
+    expect(await title("/admin/")).toBe("Content manager — WPM");
+  });
+
   it("loads the CMS at an exact version with its integrity hash", async () => {
     const { html } = await page("/en-001/admin/");
     const tag = html.match(

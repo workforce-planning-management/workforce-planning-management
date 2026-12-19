@@ -139,15 +139,27 @@ with a device pixel ratio of 2 to see it as intended.
 From a fresh clone, with no sibling repositories:
 
 ```sh
-podman compose up --build
+podman compose up --build -d --wait
 curl http://localhost:1241/_health/live
 ```
 
-This starts PostgreSQL, Redis, a demo mail server (Stalwart: a catch-all for `wpm.test` that delivers nothing
-outside; read it with `python3 scripts/demo-mailbox.py`) and the API. **It turns sign-in enforcement off**
-(`WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: "0"` in `compose.yaml`, with a warning in the log) because
-the demo has no identity service; use synthetic data only. The UI is not
-containerized.
+This needs Podman and nothing else: no Rust, Node.js or pnpm. It starts PostgreSQL, Redis, a demo mail server
+(Stalwart: a catch-all for `wpm.test` that delivers nothing outside; read it with
+`python3 scripts/demo-mailbox.py`), the API on port 1241 and the UI on port 5173, all bound to `127.0.0.1`.
+**It turns sign-in enforcement off** (`WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: "0"` in `compose.yaml`, with a
+warning in the log) because the demo has no identity service; use synthetic data only.
+
+The UI runs from its own image (`workforce-planning-management-ui-with-svelte/Containerfile`, WPM-T715): the
+SvelteKit app built for Node, as a non-root user on a read-only filesystem. Open
+`http://localhost:5173/en-001/signin` and sign in as **example@example.com**. The image is 353 MB (arm64,
+2026-12-10). It is built here, by the compose file; the release workflow does not publish it yet. One limit,
+found by running it: to publish the UI on another host port, set `ORIGIN` to the new address as well, or
+the sign-in form is refused. `python3 scripts/demo-smoke.py http://localhost:5173` checks the demo end to end
+through the UI: sign-in, a read, a save, and a save from another site refused. To work on the UI itself, stop that container
+(`podman compose stop ui`) and use `pnpm dev` as in "Build and run the front-end" above.
+
+[docs/tutorials/first-hour.md](docs/tutorials/first-hour.md) goes on from here, step by step: seed this
+demo, fill it with `scripts/demo-data.py`, open the UI, read the audit trail and clean up.
 
 ## Running the service tests
 
@@ -174,10 +186,12 @@ CI (`.github/workflows/ci.yml`) runs the same commands and every other enforceme
 binary, plus `cargo fmt`, `clippy -D warnings`, `cargo deny`, the MSRV check, the
 Keycloak and Entra suites, the front-end checks and Playwright.
 
-## Try the family bridges
+## Tutorials
 
-[docs/tutorials/family-bridges.md](docs/tutorials/family-bridges.md) walks through every bridge to
-the sibling apps with `curl` against a throwaway service.
+[docs/tutorials/](docs/tutorials/index.md) lists them. [family-bridges.md](docs/tutorials/family-bridges.md) walks through every bridge to
+the sibling apps with `curl` against a throwaway service; [first-hour.md](docs/tutorials/first-hour.md) is the first hour with the
+container demo; [evaluating-for-health-and-government.md](docs/tutorials/evaluating-for-health-and-government.md) is a reading
+list and a set of questions for an evaluator.
 
 ## Auth
 

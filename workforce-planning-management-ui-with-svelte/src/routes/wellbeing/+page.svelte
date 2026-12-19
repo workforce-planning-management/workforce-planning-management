@@ -9,6 +9,7 @@
   import {
     createWellbeingEntitlement,
     deleteWellbeingEntitlement,
+    allPulseResults,
     listPulseSurveys,
     listWellbeingEntitlements,
     pulseResults,
@@ -18,6 +19,8 @@
   import { mean, percentWithWorkings } from "#lib/format.js";
   import { t } from "#lib/i18n.svelte.js";
   import { createLoader } from "#lib/loader.svelte.js";
+  import { readEach } from "#lib/bounded.js";
+  import { joinByPid } from "#lib/batch.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type {
     DataGridColumn,
@@ -40,22 +43,27 @@
   let doses = $state("1");
 
   const loader = createLoader(async () => {
-    const [rules, uptake, surveys] = await Promise.all([
+    // Every survey's results come in one read (WPM-T722), asked for beside the list. Its failure is not the page's:
+    // it is caught here and answered by reading survey by survey.
+    const [rules, uptake, surveys, all] = await Promise.all([
       listWellbeingEntitlements(),
       wellbeingUptake(),
       listPulseSurveys(),
+      allPulseResults().catch(() => null),
     ]);
-    const settled = await Promise.allSettled(
-      surveys.map((survey) => pulseResults(survey.pid)),
-    );
-    const pulse = settled
-      .filter((r): r is PromiseFulfilledResult<PulseResult> => r.status === "fulfilled")
-      .map((r) => r.value);
+    // Joined to the list by pid: a survey the answer leaves out stays on the page and says its results could not be
+    // read (`value` is null: "not known", not "no responses"). Where the one read failed, or the service is from before
+    // it, each survey's results are read, a few surveys at a time.
+    const pulse = Array.isArray(all)
+      ? joinByPid(surveys, all, (survey) => survey.pid, (result) => result.survey?.pid)
+      : await readEach(surveys, (survey) => pulseResults(survey.pid));
     return { rules: rules as WellbeingEntitlement[], uptake: uptake as Uptake, pulse };
   });
   const rules = $derived(loader.data?.rules ?? []);
   const uptake = $derived(loader.data?.uptake ?? null);
   const pulse = $derived(loader.data?.pulse ?? []);
+  /** Every survey's results failed: one error for the section, not a line under each name. */
+  const pulseAllFailed = $derived(pulse.length > 0 && pulse.every((p) => p.value === null));
   const error = $derived(loader.error);
   const load = () => loader.load();
 
@@ -213,17 +221,24 @@
 
   {#if pulse.length}
     <h2>{t("wb.pulse")}</h2>
-    {#each pulse as result (result.survey.pid)}
+    {#if pulseAllFailed}
+      <ErrorNote testid="pulse-error" message={t("wb.pulseAllFailed")} />
+    {/if}
+    {#each pulse as { item: survey, value: result } (survey.pid)}
       <div class="panel" data-testid="pulse-results">
-        <strong>{result.survey.name}</strong> — {result.survey.question}<br />
-        <span data-testid="pulse-overall">{cell(result.overall)}</span>
-        <DataTable
-          label={t("columns.result")}
-          columns={departmentColumns}
-          rows={result.departments as unknown as DataGridRow[]}
-          rowId={(row) => String(row.department)}
-        />
-        <p class="muted">{result.derivation}</p>
+        <strong>{survey.name}</strong> — {survey.question}<br />
+        {#if result}
+          <span data-testid="pulse-overall">{cell(result.overall)}</span>
+          <DataTable
+            label={t("columns.result")}
+            columns={departmentColumns}
+            rows={result.departments as unknown as DataGridRow[]}
+            rowId={(row) => String(row.department)}
+          />
+          <p class="muted">{result.derivation}</p>
+        {:else if !pulseAllFailed}
+          <ErrorNote testid="pulse-not-read" message={t("wb.pulseFailed")} />
+        {/if}
       </div>
     {/each}
   {/if}

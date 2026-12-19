@@ -425,20 +425,31 @@ async fn join_group(
 ) -> Result<Response> {
     let group = find_group(&ctx, &caller, &pid).await?;
     let role = payload.role.unwrap_or_else(|| "member".to_string());
-    rules::validate_role(&role).map_err(|e| unprocessable(&e))?;
     let worker = writable_worker(&ctx, &caller, payload.worker_pid).await?;
+    join_group_for(&ctx, &caller, &worker, &group, role).await
+}
+
+/// Join this worker to a group, or change their part in it. Shared by HR's route and `/api/me`.
+async fn join_group_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    group: &groups::Model,
+    role: String,
+) -> Result<Response> {
+    rules::validate_role(&role).map_err(|e| unprocessable(&e))?;
     if !rules::is_open_to(
         &group.scope,
         &group.organization_ref,
         &worker.organization_ref,
-        &edges(&ctx).await?,
+        &edges(ctx).await?,
     ) {
         return Err(unprocessable(
             "a worker can only join groups open to their organization",
         ));
     }
-    let current = current_membership(&ctx, group.pid, worker.pid).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    let current = current_membership(ctx, group.pid, worker.pid).await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let row = if let Some(existing) = current {
         sqlx::query_as!(
             group_members::Model,
@@ -462,7 +473,7 @@ async fn join_group(
             worker.pid,
             role,
             caller.actor(),
-            auth::acting_for_other(&caller, &worker.person_ref),
+            auth::acting_for_other(caller, &worker.person_ref),
         )
         .fetch_one(&mut *tx)
         .await?
@@ -478,11 +489,27 @@ async fn join_group(
     .await?;
     tx.commit().await?;
     let shown = Shown {
-        display_name: worker.display_name,
-        job_title: worker.job_title,
-        department: worker.department,
+        display_name: worker.display_name.clone(),
+        job_title: worker.job_title.clone(),
+        department: worker.department.clone(),
     };
     format::json(member_json(&row, Some(&shown)))
+}
+
+/// `POST /api/me/groups/{pid}/membership` — the caller joins a group as a member. Naming a lead stays with HR; someone who already
+/// leads the group keeps that part (WPM-T760).
+#[debug_handler]
+pub(crate) async fn join_my_group(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let group = find_group(&ctx, &caller, &pid).await?;
+    let role = current_membership(&ctx, group.pid, worker.pid)
+        .await?
+        .map_or_else(|| "member".to_string(), |held| held.role);
+    join_group_for(&ctx, &caller, &worker, &group, role).await
 }
 
 /// `DELETE /api/groups/{pid}/members/{worker_pid}` — leave a group. The
@@ -495,10 +522,20 @@ async fn leave_group(
 ) -> Result<Response> {
     let group = find_group(&ctx, &caller, &pid).await?;
     let worker = writable_worker(&ctx, &caller, records::parse_pid(&worker_pid)?).await?;
-    let current = current_membership(&ctx, group.pid, worker.pid)
+    leave_group_for(&ctx, &caller, &worker, &group).await
+}
+
+/// Close this worker's membership of a group. Shared by HR's route and `/api/me`.
+async fn leave_group_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    group: &groups::Model,
+) -> Result<Response> {
+    let current = current_membership(ctx, group.pid, worker.pid)
         .await?
         .ok_or(Error::NotFound)?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "UPDATE group_members SET left_at = now() WHERE id = $1",
         current.id
@@ -516,6 +553,18 @@ async fn leave_group(
     .await?;
     tx.commit().await?;
     format::empty_json()
+}
+
+/// `DELETE /api/me/groups/{pid}/membership` — the caller leaves a group; it stays as past membership (WPM-T760).
+#[debug_handler]
+pub(crate) async fn leave_my_group(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let group = find_group(&ctx, &caller, &pid).await?;
+    leave_group_for(&ctx, &caller, &worker, &group).await
 }
 
 /// `GET /api/groups/{pid}/skills` — what the group knows, **in aggregate**:

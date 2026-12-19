@@ -7,6 +7,8 @@
   says what is left).
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { arrow, formatDate, formatDateTime } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -20,7 +22,6 @@
     handOverAll,
     handoverTrail,
     leaverHandover,
-    listWorkers,
     movementItemAction,
     reassignHeld,
     skipMovementItem,
@@ -48,10 +49,11 @@
     people.filter((p) => p.organization_ref === movement?.organization_ref && p.pid !== movement?.worker_pid),
   );
 
+  const roster = createPeople();
   const load = guardedLoad(
     async () => {
       const m = await getMovement(pid);
-      const everyone = await listWorkers();
+      const everyone = await roster.load();
       const handover = m.kind === "leaver" ? await Promise.all([leaverHandover(pid), handoverTrail(pid)]) : null;
       return { m, everyone, handover };
     },
@@ -234,6 +236,7 @@
             <option value="">{t("movements.handAll")}…</option>
             {#each colleagues as c (c.pid)}<option value={c.pid}>{c.display_name}</option>{/each}
           </select>
+          <MorePeople people={roster} onadded={(all) => (people = all)} />
           <button type="button" disabled={!successor} data-testid="hand-all" onclick={() => void run(() => handOverAll(pid, successor))}>
             {t("movements.handAll")}
           </button>

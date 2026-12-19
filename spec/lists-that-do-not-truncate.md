@@ -1,7 +1,8 @@
 # Lists that do not cut off or fan out (2026-12-02)
 
-> **Status: built for the approver's leave list and the workers page; the rest of the 2026-11-25 shift-board list is not done.**
-> Requirement **WPM-R306**, decision **WPM-D245** and task **WPM-T685** ([tasks.md](tasks.md)).
+> **Status: built for the approver's leave list, the workers page, a worker's timesheet (WPM-T709) and the shift board (WPM-T710,
+> both 2026-12-10); the other screens that show only a first page are not done (WPM-T721).**
+> Requirement **WPM-R306**, decision **WPM-D245** and tasks **WPM-T685**, **WPM-T709** and **WPM-T710** ([tasks.md](tasks.md)).
 
 ## Requirements
 
@@ -17,6 +18,29 @@ page reads it instead of fetching every worker and then each worker's requests; 
 *Acceptance:* `tests/requests/workforce.rs` (`pending_leave_is_one_paged_call_with_the_name`: a page of one follows the link until both
 requests are seen, each row carries the name, a decision moves a request between lists, a bad status is `422`);
 `tests/enforcement_gates.rs` (an operator and an HR admin by membership read it, a plain member does not); the UI type check, lint and unit tests.
+
+### A worker's timesheet is paged, and a day's overtime is from the whole day (WPM-T709, 2026-12-10)
+
+`GET /api/workers/{pid}/time-entries` used to take the first 1,000 entries of the window and derive each day's overtime from the rows
+it kept, with no sign that it had stopped: a day cut by the limit showed too little overtime, or none. It now answers a page
+(`?limit=`, default and most 500, ordered by date then entry) with `Link: rel="next"` while more follow, and a limit over 500 is
+`422`, not silently lowered. The `overtime` list covers the dates on the page, and each date's minutes are totalled by the database
+over **every** live entry of that date, so a date the page boundary splits shows the same figure on both pages as when it is asked for
+alone. A client that adds the pages together must take a date's overtime once, not once per page.
+
+*Acceptance:* `tests/requests/workforce.rs` (`a_timesheet_page_shows_a_split_dates_whole_overtime`: a page of two cuts a day of three
+entries; both pages and the day asked alone say 110 minutes; every entry is seen once; a limit of 1,000 is `422`).
+
+### The shift board asks for a window of days (WPM-T710, 2026-12-10)
+
+`GET /api/shifts` used to return the first 1,000 shifts by start, and the board asked for no date, so once 1,000 older shifts existed
+the later ones vanished without a word. It now takes `?from=&to=`: every shift any part of which falls in those days, so a night
+shift that began the evening before `from` is there and one that ended as `from` opened is not. Either end may be left out; `to`
+before `from` is `422`. The answer is a page (default 500, `Link: rel="next"`), ordered by start and then the row's id so two shifts
+that start together keep their places. The board asks from today with no end, says so, and offers the rest. **The days are UTC days**
+until a duty site has a time zone (WPM-T712): the board sends the UTC date of now, so a shift under way is never left off.
+
+*Acceptance:* `tests/requests/workforce.rs` (`the_rota_window_holds_every_shift_in_it_a_page_at_a_time`); `tests/e2e/workforce.spec.ts`.
 
 ## Design decisions
 

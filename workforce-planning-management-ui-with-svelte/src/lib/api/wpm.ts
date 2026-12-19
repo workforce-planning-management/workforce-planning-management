@@ -2,7 +2,7 @@
 // formatter. Paths mirror the service routes one-to-one — the
 // Playwright suite stubs these exact paths, so drift fails loudly.
 
-import { api, apiPage, type Page } from "#lib/api/client.js";
+import { api, apiBodyPage, apiPage, type Page } from "#lib/api/client.js";
 import type { paths } from "./schema";
 
 /**
@@ -167,19 +167,23 @@ export function changeStatus(pid: string, to: string): Promise<Worker> {
 }
 
 /**
- * The employee directory: employed workers in the caller's organizations,
- * by name. `q` searches name, title, department, location and manager.
+ * One page of the employee directory: employed workers in the caller's organizations, ordered by name. `q` searches
+ * name, title, department, location and manager; `cursor` is the last page's `next`, and must come with the
+ * same search and department.
  */
-export function employeeDirectory(
-  filters?: { q?: string; department?: string; limit?: number },
+export function employeeDirectoryPage(
+  opts: {
+    q?: string;
+    department?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {},
   init?: FetchLike,
-): Promise<DirectoryEntry[]> {
-  const params = new URLSearchParams();
-  if (filters?.q) params.set("q", filters.q);
-  if (filters?.department) params.set("department", filters.department);
-  if (filters?.limit) params.set("limit", String(filters.limit));
-  const qs = params.size ? `?${params}` : "";
-  return api(`/directory${qs}`, init);
+): Promise<Page<DirectoryEntry>> {
+  return apiPage(
+    `/directory${pageQuery({ q: opts.q, department: opts.department }, opts.limit, opts.cursor)}`,
+    init,
+  );
 }
 
 /** The job-level ladders the service knows (Google technical levels, …). */
@@ -201,7 +205,7 @@ export function getJobLevelFramework(
 export function getWorkerJobLevel(
   workerPid: string,
   init?: FetchLike,
-): Promise<{ job_level: WorkerJobLevel | null }> {
+): Promise<{ job_level: WorkerJobLevel | null; may_change?: boolean }> {
   return api(`/workers/${workerPid}/job-level`, init);
 }
 
@@ -303,7 +307,7 @@ export function moveExpenseClaim(
 export function getWorkerPayPosition(
   workerPid: string,
   init?: FetchLike,
-): Promise<{ pay_position: WorkerPayPosition | null }> {
+): Promise<{ pay_position: WorkerPayPosition | null; may_change?: boolean }> {
   return api(`/workers/${workerPid}/pay-position`, init);
 }
 
@@ -520,27 +524,50 @@ export function decideLeave(
   return api(`/leave-requests/${pid}/${decision}`, { method: "POST" });
 }
 
-/** The rota (shifts + assignments). */
-export function listShifts(
-  filters?: { department?: string; date?: string },
+/** One shift on the board, with who is assigned to it. */
+export interface ShiftRow {
+  shift: {
+    pid: string;
+    department: string;
+    starts_at: string;
+    ends_at: string;
+    required_headcount: number;
+  };
+  /**
+   * `available` is false when the person cannot work the shift although still assigned (WPM-T711). The service sends
+   * no reason and no dates, and none may be guessed or shown. Absent from an older service.
+   */
+  assignments: { pid: string; worker_pid: string; available?: boolean }[];
+  /**
+   * How the shift is covered: people assigned, those of them available, and the seats needed that no available person
+   * holds. Absent from an older service.
+   */
+  cover?: { assigned: number; available: number; gap: number };
+}
+
+/**
+ * One page of the rota (shifts + assignments; WPM-T710). `from` and `to` are calendar dates (the service reads them
+ * as UTC days): every shift any part of which falls in them, one already under way included; either end may be left
+ * out. `cursor` is the last page's `next`, and must come with the same filters.
+ */
+export function listShiftsPage(
+  opts: {
+    from?: string;
+    to?: string;
+    department?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {},
   init?: FetchLike,
-): Promise<
-  {
-    shift: {
-      pid: string;
-      department: string;
-      starts_at: string;
-      ends_at: string;
-      required_headcount: number;
-    };
-    assignments: { pid: string; worker_pid: string }[];
-  }[]
-> {
-  const params = new URLSearchParams();
-  if (filters?.department) params.set("department", filters.department);
-  if (filters?.date) params.set("date", filters.date);
-  const qs = params.size ? `?${params}` : "";
-  return api(`/shifts${qs}`, init);
+): Promise<Page<ShiftRow>> {
+  return apiPage(
+    `/shifts${pageQuery(
+      { from: opts.from, to: opts.to, department: opts.department },
+      opts.limit,
+      opts.cursor,
+    )}`,
+    init,
+  );
 }
 
 /** A worker's reviews. */
@@ -884,6 +911,13 @@ export function applyCategorySuggestions(
   });
 }
 
+/**
+ * Where a person's own record is written: `/me` for the signed-in person, the worker's route for HR, which the reference policy
+ * refuses to everyone else (WPM-T760). The functions below take `mine` for this.
+ */
+const ownRoot = (workerPid: string, mine: boolean): string =>
+  mine ? "/me" : `/workers/${workerPid}`;
+
 /** Declare (upsert) a worker's proficiency in a skill (1-5). */
 export function declareSkill(
   workerPid: string,
@@ -896,8 +930,9 @@ export function declareSkill(
     framework?: string;
     framework_level?: number;
   },
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/skills", "put">> {
-  return api(`/workers/${workerPid}/skills`, { method: "PUT", body });
+  return api(`${ownRoot(workerPid, mine)}/skills`, { method: "PUT", body });
 }
 
 /** A worker's declared skills; a level stated on a framework's own scale carries it, the mapping and the framework's wording. */
@@ -1307,7 +1342,8 @@ export function cpdProgress(
   registrations: Array<{
     body: string;
     expires_on: string | null;
-    status: "no_expiry" | "valid" | "expiring" | "expired";
+    /** An expiry status from the two recorded dates (WPM-T713), not a check against the regulator's register. */
+    status: "not_started" | "no_expiry" | "valid" | "expiring" | "expired";
   }>;
 }> {
   return api(`/workers/${workerPid}/cpd-progress`, init);
@@ -1371,8 +1407,9 @@ export function setFrameworkRole(
   workerPid: string,
   framework: string,
   body: { role_profile_pid?: string; occupation_uri?: string },
+  mine = false,
 ): Promise<FrameworkRole> {
-  return api(`/workers/${workerPid}/framework-roles/${framework}`, {
+  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}`, {
     method: "PUT",
     body,
   });
@@ -1382,8 +1419,9 @@ export function setFrameworkRole(
 export function clearFrameworkRole(
   workerPid: string,
   framework: string,
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/framework-roles/{framework}", "delete">> {
-  return api(`/workers/${workerPid}/framework-roles/${framework}`, {
+  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}`, {
     method: "DELETE",
   });
 }
@@ -1422,16 +1460,20 @@ export function setFrameworkSkills(
   workerPid: string,
   framework: string,
   selections: Array<{ ref: string; proficiency: number | null }>,
+  mine = false,
 ): Promise<{
   declared: number;
   removed: number;
   skills_created: number;
   skills_linked: number;
 }> {
-  return api(`/workers/${workerPid}/framework-roles/${framework}/skills`, {
-    method: "PUT",
-    body: { selections },
-  });
+  return api(
+    `${ownRoot(workerPid, mine)}/framework-roles/${framework}/skills`,
+    {
+      method: "PUT",
+      body: { selections },
+    },
+  );
 }
 
 /** One role a person has held (or holds) in a framework. */
@@ -1464,10 +1506,11 @@ export function addPastRole(
     started_on: string;
     ended_on: string;
   },
+  mine = false,
 ): Promise<
   Answer<"/api/workers/{pid}/framework-roles/{framework}/past", "post">
 > {
-  return api(`/workers/${workerPid}/framework-roles/${framework}/past`, {
+  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}/past`, {
     method: "POST",
     body,
   });
@@ -1506,8 +1549,9 @@ export function addPastSkill(
     started_on: string;
     ended_on: string;
   },
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/skill-history/past", "post">> {
-  return api(`/workers/${workerPid}/skill-history/past`, {
+  return api(`${ownRoot(workerPid, mine)}/skill-history/past`, {
     method: "POST",
     body,
   });
@@ -1593,8 +1637,12 @@ export function addAspiration(
     note?: string;
     visibility?: Visibility;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${workerPid}/aspirations`, { method: "POST", body });
+  return api(`${ownRoot(workerPid, mine)}/aspirations`, {
+    method: "POST",
+    body,
+  });
 }
 
 /** Update status, horizon, target, note, or sharing. */
@@ -1607,8 +1655,12 @@ export function updateAspiration(
     note?: string;
     visibility?: Visibility;
   },
+  mine = false,
 ): Promise<Answer<"/api/aspirations/{pid}", "put">> {
-  return api(`/aspirations/${pid}`, { method: "PUT", body });
+  return api(`${mine ? "/me" : ""}/aspirations/${pid}`, {
+    method: "PUT",
+    body,
+  });
 }
 
 /** One person in a reporting line. */
@@ -2036,6 +2088,26 @@ export function listEmergencyContacts(
   return api(`/workers/${workerPid}/emergency-contacts`, init);
 }
 
+/**
+ * The signed-in person's own contacts. The worker routes above and below are for HR: the reference policy refuses them to the
+ * person, whose own record is reached by `/me` (WPM-T756).
+ */
+export const myEmergencyContacts = {
+  list: (init?: FetchLike): Promise<EmergencyContact[]> =>
+    api("/me/emergency-contacts", init),
+  add: (
+    contact: Parameters<typeof addEmergencyContact>[1],
+  ): ReturnType<typeof addEmergencyContact> =>
+    api("/me/emergency-contacts", { method: "POST", body: contact }),
+  update: (
+    pid: string,
+    changes: Parameters<typeof updateEmergencyContact>[1],
+  ): Promise<EmergencyContact> =>
+    api(`/me/emergency-contacts/${pid}`, { method: "PUT", body: changes }),
+  remove: (pid: string): ReturnType<typeof removeEmergencyContact> =>
+    api(`/me/emergency-contacts/${pid}`, { method: "DELETE" }),
+};
+
 /** Add an emergency contact (up to five). */
 export function addEmergencyContact(
   workerPid: string,
@@ -2088,15 +2160,20 @@ export function addBackup(
     ends_on?: string;
     note?: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${workerPid}/backups`, { method: "POST", body: backup });
+  return api(`${ownRoot(workerPid, mine)}/backups`, {
+    method: "POST",
+    body: backup,
+  });
 }
 
 /** Stop naming a backup. */
 export function removeBackup(
   pid: string,
+  mine = false,
 ): Promise<Answer<"/api/backups/{pid}", "delete">> {
-  return api(`/backups/${pid}`, { method: "DELETE" });
+  return api(`${mine ? "/me" : ""}/backups/${pid}`, { method: "DELETE" });
 }
 
 /** Who covers for a worker on a day (default today). */
@@ -2514,7 +2591,16 @@ export function requestSwap(
     ends_on: string;
     note?: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
+  if (mine) {
+    // The requester is the caller, so it is not sent.
+    const { requester_pid: _, ...own } = swap;
+    return api(`/me/rotas/${rotaPid}/swap-requests`, {
+      method: "POST",
+      body: own,
+    });
+  }
   return api(`/rotas/${rotaPid}/swap-requests`, { method: "POST", body: swap });
 }
 
@@ -2522,8 +2608,12 @@ export function requestSwap(
 export function decideSwap(
   pid: string,
   decision: "accept" | "decline" | "cancel",
+  mine = false,
 ): Promise<{ status: string }> {
-  return api(`/rota-swap-requests/${pid}/${decision}`, { method: "POST" });
+  return api(
+    `/${mine ? "me/swap-requests" : "rota-swap-requests"}/${pid}/${decision}`,
+    { method: "POST" },
+  );
 }
 
 /** A person's open swap requests: asked of them, and asked by them. */
@@ -2583,15 +2673,22 @@ export function joinGroup(
 export function leaveGroup(
   groupPid: string,
   workerPid: string,
+  mine = false,
 ): Promise<Answer<"/api/groups/{pid}/members/{worker_pid}", "delete">> {
-  return api(`/groups/${groupPid}/members/${workerPid}`, { method: "DELETE" });
+  return api(
+    mine
+      ? `/me/groups/${groupPid}/membership`
+      : `/groups/${groupPid}/members/${workerPid}`,
+    { method: "DELETE" },
+  );
 }
 
 /** Drop an aspiration. */
 export function deleteAspiration(
   pid: string,
+  mine = false,
 ): Promise<Answer<"/api/aspirations/{pid}", "delete">> {
-  return api(`/aspirations/${pid}`, { method: "DELETE" });
+  return api(`${mine ? "/me" : ""}/aspirations/${pid}`, { method: "DELETE" });
 }
 
 /** Search the pinned ESCO occupations (needs at least 2 characters). */
@@ -2971,9 +3068,34 @@ export const PLAN_BASES = [
   "intern",
 ] as const;
 
-/** Workforce plans (scenarios) in the caller's organizations. */
-export function listWorkforcePlans(init?: FetchLike): Promise<
+/** A demand line as the plan list carries it (`include=demand_lines`): the single plan's line without its objectives. */
+export interface PlanListLine {
+  pid: string;
+  department: string;
+  role_profile_pid: string | null;
+  job_title: string | null;
+  target_on: string;
+  target_headcount: number;
+  target_fte: number | null;
+  basis: string;
+  expected_ends_on: string | null;
+  programme_ref: string | null;
+  note: string | null;
+}
+
+/**
+ * Workforce plans (scenarios) in the caller's organizations. With `include: "demand_lines"` each plan carries its
+ * lines, so a screen asks once and not once per plan (WPM-T722).
+ */
+export function listWorkforcePlans(
+  options?: { organization?: string; include?: "demand_lines" },
+  init?: FetchLike,
+): Promise<
   Array<{
+    /** The sum of the lines' target headcount; null for a plan with no lines. Absent from an older service. */
+    target_headcount_total?: number | null;
+    /** The plan's lines, when asked for. Absent from an older service. */
+    demand_line_items?: PlanListLine[];
     pid: string;
     name: string;
     organization_ref: string;
@@ -2984,7 +3106,10 @@ export function listWorkforcePlans(init?: FetchLike): Promise<
     demand_lines: number;
   }>
 > {
-  return api("/workforce-plans", init);
+  const params = new URLSearchParams();
+  if (options?.organization) params.set("organization", options.organization);
+  if (options?.include) params.set("include", options.include);
+  return api(`/workforce-plans${params.size ? `?${params}` : ""}`, init);
 }
 
 /** A plan with its demand lines and objectives. */
@@ -4063,6 +4188,16 @@ export function pulseResults(
   return api(`/pulse-surveys/${surveyPid}/results`, init);
 }
 
+/**
+ * The k-floored aggregate results of every survey in one answer, each exactly as `pulseResults` gives it (WPM-T722). A
+ * survey with no response is in the answer, suppressed.
+ */
+export function allPulseResults(
+  init?: FetchLike,
+): Promise<Awaited<ReturnType<typeof pulseResults>>[]> {
+  return api("/pulse-surveys/results", init);
+}
+
 /** HR aggregate uptake: counts only, no individuals. */
 export function wellbeingUptake(init?: FetchLike): Promise<{
   as_of: string;
@@ -4677,14 +4812,38 @@ export interface CutoverReadiness {
   basis: string;
 }
 
-export function listCutovers(
+/** One page of an organization's cutovers, soonest window first; `cursor` is the last page's `next`. */
+export function listCutoversPage(
   organization: string,
+  limit: number,
+  cursor: string | null,
   init?: FetchLike,
-): Promise<Cutover[]> {
-  return api(
-    `/cutovers?organization=${encodeURIComponent(organization)}`,
+): Promise<Page<Cutover>> {
+  return apiPage(
+    `/cutovers${pageQuery({ organization }, limit, cursor)}`,
     init,
   );
+}
+
+/**
+ * One page of an organization's cutovers with their readiness, in the order of `listCutoversPage` (WPM-T722): one read
+ * for the page, not one per cutover. The service says `basis` once; it is put on each item here, so each is what
+ * `cutoverReadiness` gives.
+ */
+export async function cutoverReadinessPage(
+  organization: string,
+  limit: number,
+  cursor: string | null,
+  init?: FetchLike,
+): Promise<Page<CutoverReadiness>> {
+  const { body, next } = await apiBodyPage<{
+    basis: string;
+    items: Omit<CutoverReadiness, "basis">[];
+  }>(`/cutovers/readiness${pageQuery({ organization }, limit, cursor)}`, init);
+  return {
+    items: body.items.map((item) => ({ ...item, basis: body.basis })),
+    next,
+  };
 }
 
 export function cutoverReadiness(
@@ -6915,6 +7074,18 @@ export function workerQualifications(
   return api(`/workers/${pid}/qualifications`, init);
 }
 
+/** The signed-in person's own qualifications (WPM-T760). */
+export function myQualifications(init?: FetchLike): Promise<QualificationList> {
+  return api("/me/qualifications", init);
+}
+
+/** The signed-in person joins a group, as a member; naming a lead stays with HR (WPM-T760). */
+export function joinMyGroup(
+  groupPid: string,
+): Promise<Answer<"/api/groups/{pid}/members", "post">> {
+  return api(`/me/groups/${groupPid}/membership`, { method: "POST" });
+}
+
 /** Add a qualification; it is declared until HR verifies it. */
 export function addQualification(
   pid: string,
@@ -6927,8 +7098,9 @@ export function addQualification(
     awarded_on?: string;
     expires_on?: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${pid}/qualifications`, {
+  return api(`${ownRoot(pid, mine)}/qualifications`, {
     method: "POST",
     body,
   });
@@ -6946,8 +7118,13 @@ export function verifyQualification(
 }
 
 /** Remove a qualification. */
-export function removeQualification(pid: string): Promise<{ pid: string }> {
-  return api(`/qualifications/${pid}`, { method: "DELETE" });
+export function removeQualification(
+  pid: string,
+  mine = false,
+): Promise<{ pid: string }> {
+  return api(`${mine ? "/me" : ""}/qualifications/${pid}`, {
+    method: "DELETE",
+  });
 }
 
 /** The qualifications a role profile asks for. */

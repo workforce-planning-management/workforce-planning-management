@@ -5,6 +5,8 @@
   says who is covering today, or that nobody can — never a guess.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { formatDateRange } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -12,14 +14,14 @@
   import {
     addBackup,
     listBackups,
-    listWorkers,
     removeBackup,
     workerCover,
   } from "#lib/api/wpm.js";
   import type { Backup, Cover } from "#lib/api/types.js";
   import { t } from "#lib/i18n.svelte.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   let backups = $state<Backup[]>([]);
   let cover = $state<Cover | null>(null);
@@ -35,8 +37,9 @@
     everyone.filter((w) => w.pid !== workerPid && !backups.some((b) => b.backup_pid === w.pid)),
   );
 
+  const roster = createPeople();
   const load = guardedLoad(
-    () => Promise.all([listBackups(workerPid), workerCover(workerPid), listWorkers()]),
+    () => Promise.all([listBackups(workerPid), workerCover(workerPid), roster.load()]),
     ([rows, today, workers]) => {
       backups = rows;
       cover = today;
@@ -85,7 +88,7 @@
           <span class="muted">({formatDateRange(b.starts_on, b.ends_on)})</span>
         {/if}
         {#if b.note}<span class="muted">— {b.note}</span>{/if}
-        <button type="button" onclick={() => void run(() => removeBackup(b.pid))}>
+        <button type="button" onclick={() => void run(() => removeBackup(b.pid, mine))}>
           {t("backups.remove")}
         </button>
       </li>
@@ -102,7 +105,7 @@
           ...(from ? { starts_on: from } : {}),
           ...(until ? { ends_on: until } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
-        });
+        }, mine);
         choice = from = until = note = "";
       });
     }}
@@ -114,6 +117,7 @@
         {#each candidates as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
       </select>
     </label>
+    <MorePeople people={roster} onadded={(all) => (everyone = all)} />
     <label>{t("backups.from")} <input type="date" bind:value={from} /></label>
     <label>{t("backups.until")} <input type="date" bind:value={until} /></label>
     <label>{t("backups.note")} <input bind:value={note} maxlength="500" /></label>

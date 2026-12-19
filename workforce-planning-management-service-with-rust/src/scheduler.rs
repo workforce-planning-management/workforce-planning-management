@@ -308,6 +308,28 @@ mod tests {
         assert_eq!(overlaps, [SECOND]);
     }
 
+    /// WPM-T726: the operator's guide names every scheduled task, so a task added here is not one nobody runs. Three
+    /// were missing when this test was written. Skipped where the guide is not beside the crate (a packaged copy).
+    #[test]
+    fn the_deployment_guide_names_every_scheduled_task() {
+        let guide = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../spec/operations/deployment.md"
+        );
+        let Ok(guide) = std::fs::read_to_string(guide) else {
+            return;
+        };
+        let missing: Vec<&str> = JOBS
+            .iter()
+            .map(|job| job.task)
+            .filter(|task| !guide.contains(&format!("`task {task}`")))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "not in spec/operations/deployment.md: {missing:?}"
+        );
+    }
+
     #[test]
     fn an_invalid_expression_names_its_job() {
         let invalid = Job {

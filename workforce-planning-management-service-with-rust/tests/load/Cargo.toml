@@ -40,6 +40,8 @@ tokio-stream = "0.1"
 
 [dev-dependencies]
 criterion = "0.8"
+# The paused clock for the pacing tests (WPM-T708); no new package, a feature of the runtime already used.
+tokio = { version = "1.54.1", features = ["test-util"] }
 
 [profile.dev]
 debug = "line-tables-only"

@@ -34,6 +34,10 @@ const BY_HAND: &[(&str, &str)] = &[
         "replay_erasures",
         "run after a restore, with the ledger file; never on a schedule",
     ),
+    (
+        "deployment_rename",
+        "an operator renames a deployment on purpose, from its old name to a new one",
+    ),
 ];
 
 fn job(name: &str) -> &'static Job {

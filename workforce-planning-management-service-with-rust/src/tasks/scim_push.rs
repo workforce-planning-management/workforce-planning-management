@@ -249,6 +249,8 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
     crate::shared_cache::install_tls_provider(); // see its doc: reqwest has no provider of its own
     let http = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
+        // The identity provider named in the settings is the only address a person's record is sent to.
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| super::super::controllers::internal(&e.to_string()))?;
 

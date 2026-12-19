@@ -25,7 +25,10 @@
    cursors (`?offset=` is refused with `422`); and the UI requires
    `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` when `APP_ENV=production` (WPM-R299).
 2. Take and verify a backup: `scripts/backup.sh` (the `.sha256` file is checked on
-   restore). Start the next restore drill on a copy if you can.
+   restore). Start the next restore drill on a copy if you can. When the upgrade crosses
+   release v0.1.6, read [encrypted backups made before
+   2026-11-30](#encrypted-backups-made-before-2026-11-30-wpm-t718) first: the new
+   `restore.sh` refuses a backup the old `backup.sh` made.
 3. Stop traffic (or put the proxy in maintenance) if the release says migrations lock
    tables. None of the migrations so far take long on a database of this size, but test
    yours.
@@ -44,8 +47,69 @@
 
 There is no automatic rollback. If the new version is bad **before** it has written data
 you need: stop it, restore the backup into an empty database with `scripts/restore.sh`
-(replaying erasures), and start the old version. If it has been running a while, work out
+(replaying erasures; a backup the old version made before 2026-11-30 needs that version's
+script, [below](#encrypted-backups-made-before-2026-11-30-wpm-t718)), and start the old version. If it has been running a while, work out
 what would be lost (the audit log shows what changed) before restoring.
+
+## Encrypted backups made before 2026-11-30 (WPM-T718)
+
+On 2026-11-30 (first released in v0.1.6) `backup.sh` changed how it makes the `.hmac`
+tag of an encrypted backup: the tag's key is now derived from the passphrase with
+PBKDF2 and the archive's own salt, where release v0.1.5 and earlier used one SHA-256 of
+the passphrase. `restore.sh` checks the current tag only and has **no fallback** to the
+older one. That is on purpose: the tag is the integrity check, and it is not weakened to
+take older files.
+
+**What is affected.** Every `.dump.enc` written by the `backup.sh` of release v0.1.5 or
+earlier. An unencrypted `.dump` has no tag and is not affected.
+
+**What you see.** The current `restore.sh` stops with exit code 4 before it decrypts
+anything, and the target database is left as it was. With the right key file it says:
+
+```text
+refusing: this backup carries the tag format that backup.sh wrote before 2026-11-30 (release v0.1.5 and earlier). The key is the right one and the file matches that older tag, but this script accepts only the current format
+To restore it, use the restore.sh of the release that made it, with the same arguments:
+  git show v0.1.5:scripts/restore.sh > restore-v0.1.5.sh && bash restore-v0.1.5.sh …
+then take a new backup with the current backup.sh. See spec/operations/upgrade-and-migration.md, "Encrypted backups made before 2026-11-30".
+```
+
+With the wrong key, or when the file was damaged or altered, it cannot tell an older
+backup from any other and says `refusing: the tag does not match. …`, with a line that
+points here. (Until 2026-12-10 that general message was the only one, whatever the cause.)
+
+**What an operator does.**
+
+1. **Take a new backup with the current `backup.sh` as soon as the new scripts are in
+   place.** That backup is the one the current `restore.sh` restores. This is the remedy;
+   the rest is for a restore from an older file.
+2. Keep the older backups until they age out (`BACKUP_RETENTION_DAYS`, 35 calendar days
+   by default), and note beside them that they need the older script.
+3. To restore an older backup, use the `restore.sh` of the release that made it. It
+   checks the older tag with the same key file before it decrypts, so the file is still
+   checked:
+
+   ```sh
+   git show v0.1.5:scripts/restore.sh > restore-v0.1.5.sh
+   APP_ENV=production WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key \
+     WORKFORCE_PLANNING_MANAGEMENT_BIN=/path/to/workforce-planning-management \
+     bash restore-v0.1.5.sh /path/to/backups/wpm-…dump.enc postgres://…/new_database \
+     /path/off-host/erasure-ledger.csv
+   ```
+
+   Set `APP_ENV=production` yourself: that release's script ran the erasure replay as
+   `demo` when `APP_ENV` was unset. It also looks only for tables in `public` when it
+   checks that the target is empty, so check the target yourself. Then take a new backup
+   of the restored database with the current `backup.sh`.
+4. **Do not make a new `.hmac` for an older file by hand** to get it past the current
+   script. A tag written without checking the older one says nothing about the file.
+
+**What was run (2026-12-10, PostgreSQL 19.0, OpenSSL 4.1.1).** A backup made by the
+v0.1.5 `backup.sh` was refused by the current `restore.sh` with exit code 4 and the
+target left empty; the v0.1.5 `restore.sh` restored the same file, and replayed an
+exported ledger with the current binary. **Not tried:** a backup whose schema is older
+than the binary that replays the erasures. The dump holds the schema as it was, so use
+the binary of the release that made the backup, or pass `--skip-replay`, run `db
+migrate`, and replay before the service starts.
 
 ## Migrations that change data
 

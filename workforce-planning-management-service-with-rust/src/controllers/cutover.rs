@@ -561,16 +561,15 @@ async fn readiness(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let c = cutover_in_scope(&ctx, &caller, &pid).await?;
-    let (trained, cover, risk) = assess(&ctx, &c).await?;
-    format::json(json!({
-        "cutover": cutover_json(&c),
-        "readiness": rules::overall(&[&trained, &cover, &risk]).as_str(),
-        "checks": {
-            "trained_staff": check_json(&trained),
-            "hypercare_cover": check_json(&cover),
-            "key_person_risk": check_json(&risk),
-        },
-        "basis": "The people side only. Trained staff are people of the role, employed on the first day \
+    let mut answer = readiness_json(&ctx, &c).await?;
+    if let Some(fields) = answer.as_object_mut() {
+        fields.insert("basis".to_string(), json!(READINESS_BASIS));
+    }
+    format::json(answer)
+}
+
+/// What `readiness` and `all_readiness` rest on, said once.
+const READINESS_BASIS: &str = "The people side only. Trained staff are people of the role, employed on the first day \
                   of the window and recorded at the site, who completed the named course on or before \
                   that day and whose certificate lasts through the window. A shortfall that people with no \
                   site recorded could close is unknown, not at risk. Hypercare is the on-call rota over \
@@ -578,8 +577,63 @@ async fn readiness(
                   declared skill levels, for the skills of the listed pools that are critical on a role \
                   profile; holders with no site recorded make a risk unknown. A site is matched by its \
                   name and aliases, without case or punctuation. An unknown is never ready. Whether to go live is a human \
-                  decision outside this service.",
+                  decision outside this service.";
+
+/// One cutover with its three checks and the worst of them.
+async fn readiness_json(ctx: &AppContext, c: &cutovers::Model) -> Result<serde_json::Value> {
+    let (trained, cover, risk) = assess(ctx, c).await?;
+    Ok(json!({
+        "cutover": cutover_json(c),
+        "readiness": rules::overall(&[&trained, &cover, &risk]).as_str(),
+        "checks": {
+            "trained_staff": check_json(&trained),
+            "hypercare_cover": check_json(&cover),
+            "key_person_risk": check_json(&risk),
+        },
     }))
+}
+
+/// The most cutovers one page of `all_readiness` assesses: each runs three checks, so a page is kept small.
+const READINESS_PAGE: u64 = 50;
+
+/// `GET /api/cutovers/readiness?organization=` — every cutover of the organization with its readiness, a page at a
+/// time and in the order of `GET /api/cutovers`, so a screen asks once and not once per cutover (WPM-T722). Each item is
+/// what `GET /api/cutovers/{pid}/readiness` gives; `basis` is said once. Counts, dates and names of roles and skills; no
+/// person.
+#[debug_handler]
+async fn all_readiness(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Query(q): axa::extract::Query<OrgQuery>,
+    page: super::Page,
+) -> Result<Response> {
+    let window = super::resolve(&page, READINESS_PAGE)?;
+    let org = q
+        .organization
+        .ok_or_else(|| unprocessable("organization is required"))?;
+    ensure_org_in_scope(&ctx, &caller, &org).await?;
+    let (limit, offset) = window.bounds();
+    let rows = sqlx::query_as!(
+        cutovers::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, organization_ref, programme_ref,
+                  name, site, window_start, window_end, rota_pid, site_aliases
+             FROM cutovers WHERE organization_ref = $1 ORDER BY window_start, id LIMIT $2 OFFSET $3"#,
+        org,
+        limit,
+        offset,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let (rows, more) = window.split(rows);
+    let mut items = Vec::with_capacity(rows.len());
+    for cutover in &rows {
+        items.push(readiness_json(&ctx, cutover).await?);
+    }
+    Ok(super::with_next(
+        format::json(json!({ "basis": READINESS_BASIS, "items": items }))?,
+        &window,
+        more,
+    ))
 }
 
 /// The cutover routes.
@@ -591,5 +645,6 @@ pub fn routes() -> Routes {
         .add("/cutovers/{pid}", delete(remove))
         .add("/cutovers/{pid}/roles", post(add_role))
         .add("/cutovers/{pid}/pools", post(add_pool))
+        .add("/cutovers/readiness", get(all_readiness))
         .add("/cutovers/{pid}/readiness", get(readiness))
 }

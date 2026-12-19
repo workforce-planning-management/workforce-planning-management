@@ -243,6 +243,35 @@ pub(crate) async fn writable_worker(
     Ok(worker)
 }
 
+/// A worker whose record the caller may read as their own, or change; with whether they may change it. For a record only the worker
+/// and HR see (a job level, a pay band): the reference policy lets a person read their own record and write none of it, so asking
+/// for the right to write would refuse a person what is theirs to see (WPM-T759).
+///
+/// # Errors
+///
+/// As [`writable_worker`], and `403` when the policy refuses a person their own record.
+pub(crate) async fn own_or_writable_worker(
+    ctx: &AppContext,
+    caller: &crate::auth::MaybeAuthUser,
+    pid: &str,
+) -> Result<(crate::models::_entities::workers::Model, bool)> {
+    let worker =
+        crate::models::records::worker_by_pid(ctx, crate::models::records::parse_pid(pid)?).await?;
+    let is_self = caller
+        .claims()
+        .is_some_and(|c| crate::rules::career::is_self(&c.sub, &worker.person_ref));
+    if !is_self {
+        return Ok((writable_worker(ctx, caller, pid).await?, true));
+    }
+    let resource = crate::auth::worker_resource_attrs(&worker);
+    crate::auth::authorize_record(caller, authentication_verifier::Action::Read, &resource)
+        .map_err(record_rejection)?;
+    let may_change =
+        crate::auth::authorize_record(caller, authentication_verifier::Action::Write, &resource)
+            .is_ok();
+    Ok((worker, may_change))
+}
+
 /// Whether the caller is outside organization scope by attribute: an HR, payroll, service or administrator persona
 /// in the token itself ([`crate::need_to_know::has_privileged_attrs`]; the reference policy gives them every record), or
 /// the occupational-health persona, which records health requirements across organizations.

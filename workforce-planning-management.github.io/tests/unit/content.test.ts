@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import docs from "../../src/content/docs.json" with { type: "json" };
 import {
@@ -16,6 +17,7 @@ import {
   renderSegments,
   rewriteHref,
   searchDocs,
+  searchPacks,
   SITEMAP_LIMITS,
   canonicalRepoPath,
   sectionPath,
@@ -30,7 +32,8 @@ import {
   startAlternates,
   titleOf,
 } from "../../src/lib/server/content.js";
-import { BRIEF_LOCALES, HOME_LOCALES, REPO_URL } from "../../src/lib/site.js";
+import { BRIEF_LOCALES, DOC_PAGES, HOME_LOCALES, REPO_URL, canonicalRoute } from "../../src/lib/site.js";
+import { SEARCH_BUDGET, SEARCH_LANGUAGES, unpackSearch } from "../../src/lib/search.js";
 
 // The module reads the files under `docs.files`; synthetic documents are added beside the real ones.
 const FILES = docs.files as Record<string, string>;
@@ -269,6 +272,44 @@ describe("sections whose directory is named in the locale's language", () => {
   });
 });
 
+describe("the document pages, the tutorials among them (WPM-T751)", () => {
+  const tutorials = DOC_PAGES.filter((d) => d.path.startsWith("docs/tutorials/"));
+  it("has every document page in the copy, with a level-one heading for its title", () => {
+    expect(tutorials.map((d) => d.slug)).toEqual(["tutorials", "first-hour", "evaluating-for-health-and-government", "family-bridges"]);
+    for (const d of DOC_PAGES) {
+      const { title, html } = render(d.path, same, "en-001");
+      expect(title, d.path).not.toBe(d.path);
+      expect(html, d.path).toContain("<h1");
+    }
+  });
+  it("keeps a link between two tutorials on the site, and sends any other repository file to GitHub", () => {
+    expect(rewriteHref("docs/tutorials/index.md", "first-hour.md", route)).toBe("/base/first-hour/");
+    expect(rewriteHref("docs/tutorials/index.md", "evaluating-for-health-and-government.md", route)).toBe("/base/evaluating-for-health-and-government/");
+    expect(rewriteHref("docs/tutorials/first-hour.md", "family-bridges.md", route)).toBe("/base/family-bridges/");
+    expect(rewriteHref("index.md", "docs/tutorials/index.md", route)).toBe("/base/tutorials/");
+    expect(rewriteHref("docs/tutorials/index.md", "../../locales/en-001/path-to-production/index.md", route)).toBe("/base/en-001/path-to-production/");
+    expect(rewriteHref("docs/tutorials/index.md", "../../locales/en-001/start/index.md", route)).toBe("/base/en-001/start/");
+    expect(rewriteHref("docs/tutorials/evaluating-for-health-and-government.md", "../../README.md#getting-help", route)).toBe("/base/readme/#getting-help");
+    expect(rewriteHref("docs/tutorials/index.md", "../faq/index.md", route)).toBe(`${REPO_URL}/blob/main/docs/faq/index.md`);
+  });
+  it("lists every tutorial on the tutorials page, and every link within a tutorial's own page names a heading there", () => {
+    const index = render("docs/tutorials/index.md", same, "en-001").html;
+    for (const d of tutorials.slice(1)) expect(index, d.slug).toContain(`href="/${d.slug}/"`);
+    for (const d of tutorials) {
+      const { html } = render(d.path, same, "en-001");
+      const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+      for (const m of html.matchAll(/href="#([^"]+)"/g)) expect(ids.has(m[1]), `${d.path} #${m[1]}`).toBe(true);
+    }
+  });
+  it("indexes each tutorial for the search and lists it in the site's own sitemap", () => {
+    const indexed = searchDocs().map((d) => d.route);
+    for (const d of tutorials) {
+      expect(indexed).toContain(`/${d.slug}/`);
+      expect(siteRoutes()).toContain(`/${d.slug}/`);
+    }
+  });
+});
+
 describe("the site's index and sitemaps", () => {
   it("indexes every page with plain text", () => {
     const all = searchDocs();
@@ -276,16 +317,47 @@ describe("the site's index and sitemaps", () => {
     expect(all[0]?.route).toBe("/docs/");
     for (const d of all) expect(d.text).not.toMatch(/<\/?(p|h[1-6]|div|pre|table|ul|li|a|code)[ >]/);
   });
+  // WPM-T728: the index is served as one file per language with each text once, and has a size budget.
+  it("serves the index as one file per language that together hold every page, in order", () => {
+    const packs = searchPacks();
+    expect(searchPacks()).toBe(packs);
+    // The page asks for exactly these files, so none may be missing and none may go unasked.
+    expect(Object.keys(packs).sort()).toEqual([...SEARCH_LANGUAGES].sort());
+    expect(unpackSearch(Object.values(packs))).toEqual(searchDocs());
+  });
+  it("keeps the search index within its size budget, as GitHub Pages sends it", () => {
+    const sizes = Object.entries(searchPacks()).map(([l, pack]) => [l, gzipSync(JSON.stringify(pack)).length] as const);
+    for (const [l, bytes] of sizes) expect(bytes, `/search-index/${l}.json`).toBeLessThan(SEARCH_BUDGET.file);
+    expect(sizes.reduce((n, [, bytes]) => n + bytes, 0)).toBeLessThan(SEARCH_BUDGET.total);
+    // The budget is a bound, not a licence: the single file this replaced was over 900,000 bytes.
+    expect(SEARCH_BUDGET.total).toBeLessThan(700_000);
+    // A text that several locales share is stored once: the files are well under the size of every page's text.
+    const packed = Object.values(searchPacks()).reduce((n, pack) => n + Buffer.byteLength(JSON.stringify(pack)), 0);
+    expect(packed).toBeLessThan(Buffer.byteLength(JSON.stringify(searchDocs())) * 0.6);
+  });
   it("lists the whole site, and one locale's pages", () => {
     const everything = sitemapRoutes();
-    expect(everything[0]).toBe("/");
-    expect(everything).toContain("/search/");
+    expect(everything[0]).toBe("/docs/");
     const one = sitemapRoutes("it-001");
     expect(one).toContain("/it-001/");
     expect(one).toContain("/it-001/search/");
     expect(one.every((r) => r.startsWith("/it-001/"))).toBe(true);
     const homeless = BRIEF_LOCALES.find((l) => !(HOME_LOCALES as readonly string[]).includes(l));
     if (homeless) expect(sitemapRoutes(homeless)).not.toContain(`/${homeless}/start/`);
+  });
+  // WPM-T728: `/` shows `/en-001/` and names it as its canonical, so only `/en-001/` is listed; `/search/` likewise.
+  it("lists canonical addresses only: not / or /search/, whose canonical pages are en-001's", () => {
+    const all = [...siteRoutes(), ...BRIEF_LOCALES.flatMap((l) => sitemapRoutes(l))];
+    for (const r of [...all, ...sitemapRoutes()]) expect(canonicalRoute(r), r).toBe(r);
+    for (const twin of ["/", "/search/"]) {
+      expect(all).not.toContain(twin);
+      expect(sitemapRoutes("en-001")).toContain(canonicalRoute(twin));
+      expect(all.filter((r) => r === canonicalRoute(twin)).length).toBe(1);
+    }
+    const xml = sitemapXml(siteRoutes(), "https://s.example");
+    expect(xml).not.toContain("<loc>https://s.example/</loc>");
+    expect(xml).not.toContain("<loc>https://s.example/search/</loc>");
+    expect(xml).toContain("<loc>https://s.example/docs/</loc>");
   });
   it("writes a sitemap with encoded, escaped addresses", () => {
     const xml = sitemapXml(["/a/", "/ü&x/"], "https://s.example");
@@ -301,7 +373,7 @@ describe("the site's index and sitemaps", () => {
     expect([...index.matchAll(/<sitemap>/g)].length).toBe(BRIEF_LOCALES.length + 1);
     // The site's own file holds no locale's page, and every page is in exactly one file.
     const own = siteRoutes();
-    expect(own).toContain("/");
+    expect(own).toContain("/docs/");
     expect(own.some((r) => BRIEF_LOCALES.some((l) => r.startsWith(`/${l}/`)))).toBe(false);
     const all = [...own, ...BRIEF_LOCALES.flatMap((l) => sitemapRoutes(l))];
     expect(new Set(all).size).toBe(all.length);

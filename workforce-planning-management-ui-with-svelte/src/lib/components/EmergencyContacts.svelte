@@ -5,19 +5,46 @@
   the read with 403).
 -->
 <script lang="ts">
+  import {
+    RecordEditor,
+    RecordEditorDialog,
+    createRecordDraft,
+    type RecordDraft,
+  } from "@lilydesignsystem/svelte-record-editor";
+  import { contactFields, contactValues, type ContactKey } from "#lib/emergency-contact.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     addEmergencyContact,
     listEmergencyContacts,
+    myEmergencyContacts,
     removeEmergencyContact,
+    updateEmergencyContact,
   } from "#lib/api/wpm.js";
   import { ApiError } from "#lib/api/client.js";
   import type { EmergencyContact } from "#lib/api/types.js";
-  import { t } from "#lib/i18n.svelte.js";
+  import { t, tf } from "#lib/i18n.svelte.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  let {
+    workerPid,
+    mine = false,
+  }: {
+    workerPid: string;
+    /** The panel is the signed-in person's own: read and change it by `/me`, which the policy lets a person do. */
+    mine?: boolean;
+  } = $props();
+  const contactsApi = $derived(
+    mine
+      ? myEmergencyContacts
+      : {
+          list: () => listEmergencyContacts(workerPid),
+          add: (contact: Parameters<typeof addEmergencyContact>[1]) =>
+            addEmergencyContact(workerPid, contact),
+          update: updateEmergencyContact,
+          remove: removeEmergencyContact,
+        },
+  );
 
   let contacts = $state<EmergencyContact[]>([]);
   let allowed = $state(true);
@@ -32,7 +59,7 @@
   const message = (cause: unknown) => (errorText(cause));
 
   const load = guardedLoad(
-    () => listEmergencyContacts(workerPid),
+    () => contactsApi.list(),
     (rows) => {
       contacts = rows;
       allowed = true;
@@ -61,6 +88,48 @@
       error = message(cause);
     }
   }
+
+  // Changing a contact (WPM-T756): a draft made when the editor opens, and a save that sends only what changed, so a
+  // field the person did not touch is never written back over a newer value.
+  let editing = $state.raw<{ pid: string; draft: RecordDraft<ContactKey> } | null>(null);
+  let editError = $state<string | null>(null);
+  let saving = $state(false);
+
+  function edit(c: EmergencyContact) {
+    const fields = contactFields({
+      name: t("common.name"),
+      relationship: t("contacts.relationship"),
+      phone: t("contacts.phone"),
+      altPhone: t("contacts.altPhone"),
+      email: t("contacts.email"),
+      note: t("contacts.note"),
+      nameNeeded: t("contacts.nameNeeded"),
+      relationshipNeeded: t("contacts.relationshipNeeded"),
+      phoneNeeded: t("contacts.phoneNeeded"),
+      emailNeeded: t("contacts.emailNeeded"),
+    });
+    editError = null;
+    editing = { pid: c.pid, draft: createRecordDraft(fields, contactValues(c)) };
+  }
+
+  async function save(pid: string, patch: Partial<Record<ContactKey, string>>) {
+    if (Object.keys(patch).length === 0) {
+      editing = null;
+      return;
+    }
+    saving = true;
+    editError = null;
+    try {
+      await contactsApi.update(pid, patch);
+      editing = null;
+      await load();
+    } catch (cause) {
+      // The editor stays open with what the person typed, so they can try again.
+      editError = message(cause);
+    } finally {
+      saving = false;
+    }
+  }
 </script>
 
 {#if allowed}
@@ -77,7 +146,15 @@
           {#if c.alt_phone}· <a href={`tel:${c.alt_phone.replace(/[^+\d]/g, "")}`}>{c.alt_phone}</a>{/if}
           {#if c.email}· <a href={`mailto:${c.email}`}>{c.email}</a>{/if}
           {#if c.note}<span class="muted">— {c.note}</span>{/if}
-          <button type="button" onclick={() => void run(() => removeEmergencyContact(c.pid))}>
+          <button
+            type="button"
+            data-testid="contact-edit"
+            aria-label={tf("contacts.editNamed", { name: c.name })}
+            onclick={() => edit(c)}
+          >
+            {t("contacts.edit")}
+          </button>
+          <button type="button" onclick={() => void run(() => contactsApi.remove(c.pid))}>
             {t("contacts.remove")}
           </button>
         </li>
@@ -89,7 +166,7 @@
       onsubmit={(event) => {
         event.preventDefault();
         void run(async () => {
-          await addEmergencyContact(workerPid, {
+          await contactsApi.add({
             name: name.trim(),
             relationship: relationship.trim(),
             phone: phone.trim(),
@@ -109,5 +186,28 @@
       <label>{t("contacts.note")} <input bind:value={note} maxlength="500" /></label>
       <button type="submit" data-testid="contact-add">{t("contacts.add")}</button>
     </form>
+    {#if editing}
+      {@const { pid, draft } = editing}
+      <RecordEditorDialog
+        open
+        heading={t("contacts.editTitle")}
+        closeLabel={t("ovs.close")}
+        placement="side"
+        busy={saving}
+        data-testid="contact-editor"
+        onrequestclose={() => (editing = null)}
+      >
+        {#if editError}<ErrorNote testid="contact-edit-error" message={editError} />{/if}
+        <RecordEditor
+          {draft}
+          label={t("contacts.editTitle")}
+          confirmLabel={t("common.save")}
+          cancelLabel={t("details.cancel")}
+          busy={saving}
+          onconfirm={({ patch }) => void save(pid, patch)}
+          oncancel={() => (editing = null)}
+        />
+      </RecordEditorDialog>
+    {/if}
   </section>
 {/if}

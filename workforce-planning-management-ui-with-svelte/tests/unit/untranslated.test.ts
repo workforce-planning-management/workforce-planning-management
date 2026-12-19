@@ -14,7 +14,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import allow from "./untranslated.allow.json";
-import { literalText } from "./svelte-text";
+import { dialogText, literalText } from "./svelte-text";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -75,6 +75,32 @@ describe("no visible text outside the catalogue", () => {
         '<button onclick={() => count > 1 && go()}>{t("a.b")}</button>',
       ).length,
     ).toBe(0);
+  });
+
+  it("finds literal text given to confirm, alert or prompt, and passes a catalogue call", () => {
+    expect(
+      dialogText(
+        'if (!confirm(`Merge "${a.name}" into "${b.name}"?`)) return; window.alert("Saved"); prompt(\'Name\');',
+      ),
+    ).toEqual([
+      'confirm(`Merge "${a.name}" into "${b.name}"?`)',
+      'alert("Saved")',
+      "prompt('Name')",
+    ]);
+    expect(
+      dialogText(
+        'confirm(t("emp.eraseConfirm")); window.confirm(tf("a.b", { name })); alert(message); confirm(`${n}`); onconfirm("Text here");',
+      ),
+    ).toEqual([]);
+  });
+
+  it("no dialog is given literal text", () => {
+    const offenders = files.flatMap((file) =>
+      dialogText(readFileSync(file, "utf8")).map(
+        (text) => `${relative(root, file)}: ${text.slice(0, 90)}`,
+      ),
+    );
+    expect(offenders, offenders.join("\n")).toEqual([]);
   });
 
   it("has none", () => {

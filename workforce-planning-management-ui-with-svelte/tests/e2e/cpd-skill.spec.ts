@@ -25,7 +25,7 @@ test("a CPD entry names its skill, the body carries it, and the row shows its na
   await page.route("**/api/proxy/**", (route) =>
     route.fulfill({ status: 404, body: "unstubbed: " + route.request().url() }),
   );
-  await page.route("**/api/proxy/workers", (route) =>
+  await page.route("**/api/proxy/workers?*", (route) =>
     route.fulfill({ json: [{ pid: WORKER, display_name: "Test Worker 001" }] }),
   );
   await page.route("**/api/proxy/skills", (route) =>

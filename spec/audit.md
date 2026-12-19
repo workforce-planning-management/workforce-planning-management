@@ -71,7 +71,14 @@ started, extended or ended; an acting opportunity's choice recorded. **Per-perso
 allocation `allocation_created`, `allocation_changed`, `allocation_status_changed` (tentative, confirmed, ended) and
 `allocation_deleted`, naming the allocation and the worker's pid, never the share or the source's words; and
 `allocations_read` when someone reads another person's allocations (with a count, as `injury_records_read`). A person's
-reads of their own allocations are not audited. **One deployment, one database (WPM-R277, proposed)** adds `deployment_bound`
+reads of their own allocations are not audited. **Leave (WPM-R114, WPM-T753, 2026-12-11)** adds `leave_read` on the worker when
+someone else reads a person's leave requests or balances (the view and a count, never the kind or the dates), and
+`leave_list_read` for the approver's list (the status asked for and a count, naming no one). A person's reads of their own
+leave are not audited. **Other high-tier reads (WPM-T758, 2026-12-18)** adds, when someone else reads them,
+`emergency_contacts_read` (a count), `expense_claims_read` (the view and a count) `job_level_read` and `pay_position_read` on the worker;
+`expense_claim_list_read` for the queue of claims to decide (the status and a count, naming no one); and `position_holders_read`
+on the post (how many tenures). None holds a name, a number, an amount, a level or a word of the record, and a person's read of
+their own writes nothing. **One deployment, one database (WPM-R277, built 2026-12-11, WPM-T603)** adds `deployment_bound`
 (first start) and `deployment_renamed` (the rename task), naming the deployment, never the connection string. A refused start
 writes nothing to the database it refused; it is logged.
 

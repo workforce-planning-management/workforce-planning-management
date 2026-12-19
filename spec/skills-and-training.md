@@ -1,4 +1,4 @@
-# Skills gaps and training time (WPM-R43–R44)
+# Skills gaps and training time (WPM-R43–R44, WPM-R139, WPM-R317)
 
 What people need against what they have declared, and how long it would take
 to close the gap. Builds on skills and learning paths
@@ -78,6 +78,26 @@ get from WPM to the course, every place that names a course also carries a link 
   period is over or the requirement is met) and `basis`, which says what the status rests on (WPM-D92).
 - **It names no one beyond the worker's own page:** the overview (HR's aggregate) is unchanged; pace is shown where the worker's progress
   already is, to whoever may already read it.
+
+## WPM-R317 — A registration's status is an expiry status, and one that has not started is not valid (2026-12-10)
+
+*As a manager or HR I can see which professional registrations need attention, without the screen claiming more than the record holds.*
+
+- **What is recorded.** `POST /api/workers/{pid}/registrations` takes the body (a regulator's register), an optional reference, and the
+  optional dates `registered_on` and `expires_on` (an expiry before the start is `422`).
+- **The status** (`rules::cpd::registration_status`, on `GET /api/workers/{pid}/registrations` and in `cpd-progress`) is one of
+  `not_started` (`registered_on` is after today), `no_expiry`, `valid`, `expiring` (it ends within 90 calendar days, today and the
+  90th day both counted) and `expired`. A registration that has not started is `not_started` whatever its expiry, because the person
+  does not hold it today; with no `registered_on`, the expiry alone decides.
+- **The overview** (`GET /api/cpd/overview`) counts `expiring` and `expired` registrations of employed workers; one that has not
+  started is counted as neither.
+- **It is not a verification.** The status rests on two dates someone typed. Nothing asks the regulator's register, and no field says
+  who checked or when; the screen says so beside the list. A deployment that must show a registration was verified at its source needs
+  the verification source and date proposed in WPM-T714, which is not built.
+
+*Acceptance:* `cpd::tests::a_registration_that_has_not_started_is_not_valid` and `registration_bands` (domain);
+`evidence_registrations_and_the_live_list_are_checked` and
+`the_overview_counts_employed_workers_against_each_requirement_and_what_needs_attention` (request tests).
 
 ## Design decisions
 

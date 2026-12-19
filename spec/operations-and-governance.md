@@ -83,6 +83,11 @@ can complete their own assessment from it:
   the deployer can answer marked **deployer to complete**.
 - [data-flow.md](governance/data-flow.md): a data-flow diagram (Mermaid) and the
   table behind it: what enters, where it is stored, who can read it, where it goes.
+- [processor-inputs.md](governance/processor-inputs.md): a supplier's inputs to a buyer's DPIA and data processing
+  agreement: Article 28(3) item by item, the special-category data WPM can hold, and queries that scope a breach from the
+  audit trail (WPM-T585).
+- [penetration-test-scope.md](governance/penetration-test-scope.md): the scope for an independent penetration test
+  (WPM-T587).
 - [record-of-processing.md](governance/record-of-processing.md): a record of
   processing activities, one row per purpose.
 - [retention-schedule.md](governance/retention-schedule.md): R91.

@@ -83,6 +83,38 @@ export async function chooseLocale(page: Page, label: string) {
 }
 
 /** Sign in, fail every unstubbed call loudly, and stub the people and memberships every page reads. */
+/**
+ * Put the app in its real light or dark theme: the Lily theme the picker loads from the saved choice, not the browser's
+ * colour scheme alone. Sets both, reads the page again, and waits until the theme's own stylesheet is the one in force
+ * (as a11y-routes.spec.ts does). The page is reloaded, so anything typed or chosen before is gone.
+ */
+/** Wait until no CSS transition or animation is under way, so axe reads the colours a reader ends up with. */
+export async function settled(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+}
+
+export async function useTheme(page: Page, theme: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.evaluate((t) => localStorage.setItem("mxi.wpm.theme", t), theme);
+  await page.reload();
+  await page.waitForFunction(
+    (t) =>
+      document.documentElement.dataset.theme === t &&
+      [...document.styleSheets].some((sheet) =>
+        (sheet.href ?? "").endsWith(`/assets/themes/${t}.css`),
+      ),
+    theme,
+  );
+  await settled(page);
+}
+
 export async function stubSignedIn(page: Page) {
   await signIn(page);
   // Unstubbed API calls fail loudly.
@@ -97,7 +129,7 @@ export async function stubSignedIn(page: Page) {
     (url) => url.pathname.endsWith("/api/proxy/workers"),
     (route) => route.fulfill({ json: [WORKER, MASKED_WORKER] }),
   );
-  await page.route("**/api/proxy/requisitions?status=open", (route) =>
+  await page.route("**/api/proxy/requisitions?status=open**", (route) =>
     route.fulfill({
       json: [
         {

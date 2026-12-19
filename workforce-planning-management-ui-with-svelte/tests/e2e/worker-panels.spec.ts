@@ -30,6 +30,52 @@ test.describe("Worker page panels", () => {
     await stubWorkerPage(page);
   });
 
+  test("a withheld payslip reads Withheld on the worker's page, and a flagged zero stays 0.00 (WPM-D260)", async ({
+    page,
+  }) => {
+    const slip = (n: number, over: Record<string, unknown>) => ({
+      pid: `77777777-7777-4777-8777-77777777777${n}`,
+      run_pid: "66666666-6666-4666-8666-666666666667",
+      worker_pid: WORKER.pid,
+      currency: "GBP",
+      ...over,
+    });
+    await json(page, `${W}/payslips`, [
+      slip(1, {
+        withheld: true,
+        gross_minor: null,
+        deductions: null,
+        net_minor: null,
+        statutory_overtime_minor: null,
+        employer_cost_minor: null,
+        employer_costs: null,
+      }),
+      slip(2, {
+        withheld: false,
+        gross_minor: 0,
+        deductions: [],
+        net_minor: 0,
+        statutory_overtime_minor: 0,
+        employer_cost_minor: 0,
+        employer_costs: [],
+      }),
+    ]);
+    await page.goto(`/workers/${WORKER.pid}`);
+    const table = page.getByRole("table", { name: "Payslips" });
+    await expect(table.getByText("Withheld", { exact: true })).toHaveCount(2);
+    await expect(table.getByText("£0.00", { exact: true })).toHaveCount(2);
+    // Sorted either way on gross, the withheld payslip is after the one with an amount.
+    const sortGross = table
+      .getByRole("columnheader", { name: /Gross/ })
+      .getByRole("button");
+    for (let i = 0; i < 2; i++) {
+      await sortGross.click();
+      const rows = table.getByRole("row");
+      await expect(rows.nth(1)).toContainText("£0.00");
+      await expect(rows.nth(2)).toContainText("Withheld");
+    }
+  });
+
   test("answers a health prompt and sends an anonymous pulse score", async ({
     page,
   }) => {
@@ -178,7 +224,7 @@ test.describe("Worker page panels", () => {
   }) => {
     const writes: string[] = [];
     // A colleague to nominate: the person themself is not offered.
-    await json(page, "**/api/proxy/workers", [
+    await json(page, "**/api/proxy/workers?*", [
       WORKER,
       {
         ...WORKER,

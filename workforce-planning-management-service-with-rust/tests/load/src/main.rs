@@ -8,35 +8,45 @@
 //! - Spike testing
 //! - Soak testing
 //!
+//! A rate is a rate of request starts shared by all workers (WPM-T708); a request succeeds only with a status its
+//! scenario expects (WPM-T706); percentiles are nearest-rank over the recorded latencies (WPM-T707).
+//!
 //! Usage:
 //!   cargo run --release -- --help
 //!
 //! Examples:
 //!   # Run a quick load test
-//!   cargo run --release -- -d 60 -r 100
+//!   cargo run --release -- run -d 60 -r 100
 //!
 //!   # Run distributed test with 4 workers
-//!   cargo run --release -- --distributed -w 4 -d 300 -r 500
+//!   cargo run --release -- distributed -w 4 -d 300 -r 500
 //!
 //!   # Run endurance test for 8 hours
-//!   cargo run --release -- --endurance -d 28800 -r 50
+//!   cargo run --release -- endurance -d 28800 -r 50
 
+#![deny(clippy::arithmetic_side_effects)]
+
+use std::num::{NonZeroU32, NonZeroUsize};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use reqwest::Client;
-use tokio::sync::Semaphore;
-use tokio::task;
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 
 mod config;
 mod metrics;
+mod pacing;
+mod runner;
 mod scenarios;
 
-use config::LoadTestConfig;
-use metrics::LoadTestMetrics;
-use scenarios::{Request, RequestGenerator, Scenario, ScenarioType, MixedScenario, ReadHeavyScenario, WriteHeavyScenario, AuthHeavyScenario, ApiHeavyScenario, StressScenario};
+use config::{LoadTestConfig, phase_plan};
+use metrics::{LoadTestMetrics, LoadTestSummary, StressVerdict, render_summary, stress_verdict};
+use pacing::Rate;
+use runner::{http_job, run_plan};
+use scenarios::ScenarioType;
+
+type AnyError = Box<dyn std::error::Error>;
 
 /// Workforce Planning Management Load Tester
 #[derive(Parser, Debug)]
@@ -49,11 +59,11 @@ struct Args {
     #[arg(short, long)]
     verbose: bool,
 
-    /// JSON output for metrics
+    /// Print the summary as JSON on standard output, in place of the text summary (logs go to standard error)
     #[arg(short, long)]
     json: bool,
 
-    /// Prometheus metrics endpoint (if enabled)
+    /// Prometheus metrics endpoint (not used by this version)
     #[arg(long, default_value = "0.0.0.0:9090")]
     prometheus: String,
 
@@ -69,19 +79,19 @@ enum Commands {
         #[arg(short, long, default_value = "http://localhost:1241")]
         base_url: String,
 
-        /// Duration of the test in seconds
+        /// Duration of the main phase in seconds
         #[arg(short, long, default_value = "60")]
         duration: u64,
 
-        /// Requests per second (target RPS)
+        /// Request starts per second, shared by all workers (at least 1)
         #[arg(short, long, default_value = "100")]
-        rate: u32,
+        rate: NonZeroU32,
 
-        /// Number of concurrent workers
+        /// Number of concurrent workers: the most requests in flight at once (at least 1)
         #[arg(short, long, default_value = "4")]
-        workers: usize,
+        workers: NonZeroUsize,
 
-        /// Maximum number of requests per worker
+        /// Maximum number of requests per worker in each phase
         #[arg(short, long, default_value = "10000")]
         max_requests: u64,
 
@@ -89,32 +99,32 @@ enum Commands {
         #[arg(short, long, default_value = "mixed")]
         scenario: String,
 
-        /// Warmup period in seconds
+        /// Warmup period in seconds, at half the rate
         #[arg(long, default_value = "10")]
         warmup: u64,
 
-        /// Ramp-up period in seconds
+        /// Period in seconds at the full rate before the main phase, reported apart from it
         #[arg(long, default_value = "20")]
         rampup: u64,
 
-        /// Ramp-down period in seconds
+        /// Ramp-down period in seconds, at half the rate
         #[arg(long, default_value = "10")]
         rampdown: u64,
     },
 
-    /// Run distributed load test across multiple machines
+    /// Run the mixed scenario with several local workers (no remote coordination in this version)
     Distributed {
-        /// Number of worker nodes
+        /// Number of workers
         #[arg(short, long, default_value = "4")]
-        workers: usize,
+        workers: NonZeroUsize,
 
-        /// Test duration per worker in seconds
+        /// Test duration in seconds
         #[arg(short, long, default_value = "300")]
         duration: u64,
 
-        /// Target requests per second
+        /// Request starts per second, shared by all workers
         #[arg(short, long, default_value = "500")]
-        rate: u32,
+        rate: NonZeroU32,
 
         /// Base URL of the WPM service
         #[arg(short, long, default_value = "http://localhost:1241")]
@@ -131,58 +141,58 @@ enum Commands {
         #[arg(short, long, default_value = "28800")]
         duration: u64,
 
-        /// Steady request rate
+        /// Steady request rate per second
         #[arg(short, long, default_value = "50")]
-        rate: u32,
+        rate: NonZeroU32,
 
         /// Number of workers
         #[arg(short, long, default_value = "2")]
-        workers: usize,
+        workers: NonZeroUsize,
     },
 
-    /// Run stress test (increasing load until failure)
+    /// Run stress test (increasing load; warns at each step where more than 10% of requests fail)
     Stress {
         /// Base URL of the WPM service
         #[arg(short, long, default_value = "http://localhost:1241")]
         base_url: String,
 
-        /// Starting RPS
+        /// Starting rate per second
         #[arg(short, long, default_value = "100")]
-        start_rate: u32,
+        start_rate: NonZeroU32,
 
-        /// Maximum RPS to attempt
+        /// Maximum rate per second to attempt
         #[arg(short, long, default_value = "5000")]
-        max_rate: u32,
+        max_rate: NonZeroU32,
 
-        /// RPS increment
+        /// Rate increment per step
         #[arg(short, long, default_value = "100")]
-        increment: u32,
+        increment: NonZeroU32,
 
-        /// Duration at each RPS level in seconds
-        #[arg(short, long, default_value = "60")]
+        /// Duration at each rate in seconds
+        #[arg(short = 'd', long, default_value = "60")]
         step_duration: u64,
 
         /// Number of workers
         #[arg(short, long, default_value = "4")]
-        workers: usize,
+        workers: NonZeroUsize,
     },
 
     /// Run spike test (sudden load spikes)
     Spike {
         /// Base URL of the WPM service
-        #[arg(short, long, default_value = "http://localhost:1241")]
+        #[arg(long, default_value = "http://localhost:1241")]
         base_url: String,
 
-        /// Base RPS
+        /// Base rate per second
         #[arg(short, long, default_value = "100")]
-        base_rate: u32,
+        base_rate: NonZeroU32,
 
-        /// Spike RPS
+        /// Spike rate per second
         #[arg(short, long, default_value = "2000")]
-        spike_rate: u32,
+        spike_rate: NonZeroU32,
 
         /// Spike duration in seconds
-        #[arg(short, long, default_value = "30")]
+        #[arg(short = 'd', long, default_value = "30")]
         spike_duration: u64,
 
         /// Recovery period in seconds
@@ -190,12 +200,12 @@ enum Commands {
         recovery: u64,
 
         /// Number of spikes to test
-        #[arg(short, long, default_value = "5")]
+        #[arg(short = 'k', long, default_value = "5")]
         spikes: u32,
 
         /// Number of workers
         #[arg(short, long, default_value = "4")]
-        workers: usize,
+        workers: NonZeroUsize,
     },
 
     /// Run soak test (sustained load over extended period)
@@ -208,37 +218,38 @@ enum Commands {
         #[arg(short, long, default_value = "86400")]
         duration: u64,
 
-        /// Steady request rate
+        /// Steady request rate per second
         #[arg(short, long, default_value = "100")]
-        rate: u32,
+        rate: NonZeroU32,
 
         /// Number of workers
         #[arg(short, long, default_value = "4")]
-        workers: usize,
+        workers: NonZeroUsize,
 
-        /// Check for memory leaks
+        /// Check for memory leaks (not implemented in this version)
         #[arg(long)]
         check_memory: bool,
     },
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<(), AnyError> {
     let args = Args::parse();
 
-    // Setup logging
-    if args.verbose {
-        tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::DEBUG)
-            .init();
+    // Logs go to standard error, so that standard output holds only the summary.
+    let level = if args.verbose {
+        tracing::Level::DEBUG
     } else {
-        tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::INFO)
-            .init();
-    }
+        tracing::Level::INFO
+    };
+    tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(std::io::stderr)
+        .init();
 
     info!("WPM Load Test v0.1.0");
     info!("Starting load test with command: {:?}", args.command);
+    let json = args.json;
 
     match args.command {
         Commands::Run {
@@ -252,19 +263,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             rampup,
             rampdown,
         } => {
-            run_load_test(
-                &base_url,
-                duration,
-                rate,
-                workers,
-                max_requests,
-                &scenario,
-                warmup,
-                rampup,
-                rampdown,
-                args.json,
-            )
-            .await?;
+            // An unknown scenario name is an error, not a reason to run a different scenario.
+            let scenario: ScenarioType = scenario.parse()?;
+            let config = LoadTestConfig {
+                base_url,
+                duration: Duration::from_secs(duration),
+                rate: Rate::per_second(rate),
+                num_workers: workers,
+                max_requests_per_worker: Some(max_requests),
+                warmup: Duration::from_secs(warmup),
+                rampup: Duration::from_secs(rampup),
+                rampdown: Duration::from_secs(rampdown),
+                scenario,
+            };
+            run_load_test(&config, json).await?;
         }
         Commands::Distributed {
             workers,
@@ -272,7 +284,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             rate,
             base_url,
         } => {
-            run_distributed_test(&base_url, duration, rate, workers, args.json).await?;
+            info!("Distributed test: local workers only");
+            run_steady(&base_url, duration, rate, workers, json).await?;
         }
         Commands::Endurance {
             base_url,
@@ -280,7 +293,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             rate,
             workers,
         } => {
-            run_endurance_test(&base_url, duration, rate, workers, args.json).await?;
+            info!("Endurance test");
+            run_steady(&base_url, duration, rate, workers, json).await?;
         }
         Commands::Stress {
             base_url,
@@ -290,16 +304,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             step_duration,
             workers,
         } => {
-            run_stress_test(
-                &base_url,
+            let steps = StressSteps {
                 start_rate,
                 max_rate,
                 increment,
-                step_duration,
-                workers,
-                args.json,
-            )
-            .await?;
+            };
+            run_stress_test(&base_url, steps, step_duration, workers, json).await?;
         }
         Commands::Spike {
             base_url,
@@ -310,17 +320,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             spikes,
             workers,
         } => {
-            run_spike_test(
-                &base_url,
+            let spike = Spike {
                 base_rate,
                 spike_rate,
-                spike_duration,
-                recovery,
-                spikes,
-                workers,
-                args.json,
-            )
-            .await?;
+                spike_duration_secs: spike_duration,
+                recovery_secs: recovery,
+                count: spikes,
+            };
+            run_spike_test(&base_url, spike, workers, json).await?;
         }
         Commands::Soak {
             base_url,
@@ -329,414 +336,183 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             workers,
             check_memory,
         } => {
-            run_soak_test(
-                &base_url,
-                duration,
-                rate,
-                workers,
-                check_memory,
-                args.json,
-            )
-            .await?;
+            info!("Soak test");
+            if check_memory {
+                warn!("Memory leak checking is enabled but not implemented in this version");
+            }
+            run_steady(&base_url, duration, rate, workers, json).await?;
         }
     }
 
-    info!("Load test completed successfully");
+    info!("Load test run ended; read the summary for failures");
     Ok(())
 }
 
+/// Run every phase of a configuration, print the summary, and return it.
 async fn run_load_test(
-    base_url: &str,
-    duration_secs: u64,
-    target_rps: u32,
-    num_workers: usize,
-    max_requests: u64,
-    scenario: &str,
-    warmup_secs: u64,
-    rampup_secs: u64,
-    rampdown_secs: u64,
-    json_output: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let config = LoadTestConfig {
-        base_url: base_url.to_string(),
-        duration: Duration::from_secs(duration_secs),
-        target_rps,
-        num_workers,
-        max_requests_per_worker: max_requests,
-        warmup: Duration::from_secs(warmup_secs),
-        rampup: Duration::from_secs(rampup_secs),
-        rampdown: Duration::from_secs(rampdown_secs),
-        scenario: scenario.parse().unwrap_or(ScenarioType::Mixed),
-    };
-
-    let metrics = Arc::new(LoadTestMetrics::new());
-    
-    if json_output {
-        metrics.set_json_output(true);
-    }
-
-    info!(
-        "Starting load test: {} RPS, {} workers, {} seconds",
-        target_rps, num_workers, duration_secs
-    );
-    info!("Scenario: {:?}", config.scenario);
-
-    // Warmup phase
-    if warmup_secs > 0 {
-        info!("Warmup phase: {} seconds", warmup_secs);
-        run_phase(
-            &config,
-            &metrics,
-            Duration::from_secs(warmup_secs),
-            target_rps / 2, // Half rate during warmup
-            "warmup",
-        )
-        .await?;
-    }
-
-    // Rampup phase
-    if rampup_secs > 0 {
-        info!("Rampup phase: {} seconds", rampup_secs);
-        run_phase(
-            &config,
-            &metrics,
-            Duration::from_secs(rampup_secs),
-            target_rps,
-            "rampup",
-        )
-        .await?;
-    }
-
-    // Main test phase
-    info!("Main test phase: {} seconds", duration_secs);
-    run_phase(
-        &config,
-        &metrics,
-        Duration::from_secs(duration_secs),
-        target_rps,
-        "main",
-    )
-    .await?;
-
-    // Rampdown phase
-    if rampdown_secs > 0 {
-        info!("Rampdown phase: {} seconds", rampdown_secs);
-        run_phase(
-            &config,
-            &metrics,
-            Duration::from_secs(rampdown_secs),
-            target_rps / 2, // Half rate during rampdown
-            "rampdown",
-        )
-        .await?;
-    }
-
-    // Print summary
-    metrics.print_summary();
-    
-    if json_output {
-        println!("{}", serde_json::to_string(&metrics.summary())?);
-    }
-
-    Ok(())
-}
-
-async fn run_phase(
     config: &LoadTestConfig,
-    metrics: &Arc<LoadTestMetrics>,
-    duration: Duration,
-    target_rps: u32,
-    phase_name: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()?;
-
-    let semaphore = Arc::new(Semaphore::new(target_rps as usize));
-    
-    let start = Instant::now();
-    let end = start + duration;
-
-    let mut handles = vec![];
-
-    for worker_id in 0..config.num_workers {
-        let client = client.clone();
-        let semaphore = semaphore.clone();
-        let metrics = metrics.clone();
-        let config = config.clone();
-        let phase_name = phase_name.to_string();
-
-        let handle = task::spawn(async move {
-            let mut requests = 0u64;
-            
-            while Instant::now() < end && requests < config.max_requests_per_worker {
-                let _permit = semaphore.acquire().await;
-                
-                let scenario_request = config.scenario.generate_request(&config.base_url);
-                
-                let start_req = Instant::now();
-                let response = client
-                    .request(scenario_request.method, &scenario_request.url)
-                    .headers(scenario_request.headers)
-                    .body(scenario_request.body)
-                    .send()
-                    .await;
-                
-                let latency = start_req.elapsed();
-                
-                match response {
-                    Ok(resp) => {
-                        let status = resp.status().as_u16();
-                        metrics.record_request(
-                            &phase_name,
-                            &scenario_request.endpoint,
-                            status,
-                            latency,
-                            true,
-                        );
-                        requests += 1;
-                    }
-                    Err(e) => {
-                        metrics.record_request(
-                            &phase_name,
-                            &scenario_request.endpoint,
-                            0,
-                            latency,
-                            false,
-                        );
-                        warn!("Request failed: {}: {}", scenario_request.endpoint, e);
-                        requests += 1;
-                    }
-                }
-            }
-            
-            requests
-        });
-        
-        handles.push(handle);
-    }
-
-    // Wait for all workers to complete
-    let mut total_requests = 0u64;
-    for handle in handles {
-        total_requests += handle.await?;
-    }
-
-    info!(
-        "Phase '{}' completed: {} requests in {:.2}s",
-        phase_name,
-        total_requests,
-        duration.as_secs_f64()
-    );
-
-    Ok(())
-}
-
-async fn run_distributed_test(
-    base_url: &str,
-    duration_secs: u64,
-    target_rps: u32,
-    num_workers: usize,
     json_output: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
-    info!(
-        "Distributed test: {} workers, {} RPS, {} seconds",
-        num_workers, target_rps, duration_secs
-    );
-    
-    // In a real distributed setup, this would coordinate with remote workers
-    // For now, we run multiple local workers
-    let config = LoadTestConfig {
-        base_url: base_url.to_string(),
-        duration: Duration::from_secs(duration_secs),
-        target_rps,
-        num_workers,
-        max_requests_per_worker: u64::MAX,
-        warmup: Duration::from_secs(0),
-        rampup: Duration::from_secs(0),
-        rampdown: Duration::from_secs(0),
-        scenario: ScenarioType::Mixed,
-    };
-
+) -> Result<LoadTestSummary, AnyError> {
+    let plan = phase_plan(config)?;
     let metrics = Arc::new(LoadTestMetrics::new());
-    
-    if json_output {
-        metrics.set_json_output(true);
-    }
+    let client = Client::builder().timeout(Duration::from_secs(30)).build()?;
 
-    run_load_test(
-        base_url,
-        duration_secs,
-        target_rps,
-        num_workers,
-        u64::MAX,
-        "mixed",
-        0,
-        0,
-        0,
-        json_output,
+    info!(
+        "Starting load test: {} requests, {} workers, {} seconds in the main phase",
+        config.rate,
+        config.num_workers,
+        config.duration.as_secs()
+    );
+    info!("Scenario: {}", config.scenario);
+
+    run_plan(
+        &plan,
+        config.num_workers,
+        config.max_requests_per_worker,
+        &metrics,
+        |phase| http_job(client.clone(), config, Arc::clone(&metrics), phase),
     )
     .await?;
 
-    Ok(())
+    let summary = metrics.summary()?;
+    if json_output {
+        println!("{}", serde_json::to_string(&summary)?);
+    } else {
+        println!("{}", render_summary(&summary));
+    }
+    Ok(summary)
 }
 
-async fn run_endurance_test(
+/// One main phase of the mixed scenario at a steady rate.
+async fn run_steady(
     base_url: &str,
     duration_secs: u64,
-    target_rps: u32,
-    num_workers: usize,
+    rate: NonZeroU32,
+    workers: NonZeroUsize,
     json_output: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
-    info!(
-        "Endurance test: {} RPS, {} workers, {} seconds ({} hours)",
-        target_rps,
-        num_workers,
-        duration_secs,
-        duration_secs / 3600
-    );
-
-    run_load_test(
+) -> Result<LoadTestSummary, AnyError> {
+    let config = LoadTestConfig::steady(
         base_url,
-        duration_secs,
-        target_rps,
-        num_workers,
-        u64::MAX,
-        "mixed",
-        0,
-        0,
-        0,
-        json_output,
-    )
-    .await?;
+        Duration::from_secs(duration_secs),
+        Rate::per_second(rate),
+        workers,
+    );
+    run_load_test(&config, json_output).await
+}
 
-    Ok(())
+/// The rates of a stress test.
+#[derive(Debug, Clone, Copy)]
+struct StressSteps {
+    start_rate: NonZeroU32,
+    max_rate: NonZeroU32,
+    increment: NonZeroU32,
+}
+
+/// The rates a stress test steps through: from the start, by the increment, up to and including the maximum. The
+/// sequence ends before a rate that would not fit, and is empty when the start is above the maximum.
+fn stress_rates(steps: StressSteps) -> impl Iterator<Item = NonZeroU32> {
+    std::iter::successors(Some(steps.start_rate), move |rate| {
+        rate.checked_add(steps.increment.get())
+    })
+    .take_while(move |rate| *rate <= steps.max_rate)
 }
 
 async fn run_stress_test(
     base_url: &str,
-    start_rate: u32,
-    max_rate: u32,
-    increment: u32,
+    steps: StressSteps,
     step_duration_secs: u64,
-    num_workers: usize,
+    workers: NonZeroUsize,
     json_output: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), AnyError> {
     info!(
         "Stress test: Start {} RPS, Max {} RPS, Increment {} RPS, Step {}s",
-        start_rate, max_rate, increment, step_duration_secs
+        steps.start_rate, steps.max_rate, steps.increment, step_duration_secs
     );
 
-    let metrics = Arc::new(LoadTestMetrics::new());
-    
-    if json_output {
-        metrics.set_json_output(true);
-    }
+    let mut last_tested = None;
+    for (step, rate) in stress_rates(steps).enumerate() {
+        info!("Step {}: Testing at {} RPS", step, rate);
 
-    let mut current_rate = start_rate;
-    let mut step = 0;
-    
-    while current_rate <= max_rate {
-        info!("Step {}: Testing at {} RPS", step, current_rate);
-        
-        run_load_test(
-            base_url,
-            step_duration_secs,
-            current_rate,
-            num_workers,
-            u64::MAX,
-            "mixed",
-            0,
-            0,
-            0,
-            json_output,
-        )
-        .await?;
-
-        // Check if system is failing
-        let summary = metrics.summary();
-        let error_rate = summary.total_errors as f64 / summary.total_requests as f64 * 100.0;
-        
-        if error_rate > 10.0 {
-            warn!(
+        // The verdict is read from this step's own summary (WPM-T706): the figures the step recorded.
+        let summary = run_steady(base_url, step_duration_secs, rate, workers, json_output).await?;
+        match stress_verdict(summary.total_requests, summary.total_errors) {
+            StressVerdict::HighErrorRate { error_percent } => warn!(
                 "High error rate ({:.2}%) at {} RPS - system under stress",
-                error_rate, current_rate
-            );
+                error_percent, rate
+            ),
+            StressVerdict::WithinThreshold { error_percent } => {
+                info!("Error rate {:.2}% at {} RPS", error_percent, rate)
+            }
+            StressVerdict::NoRequests => warn!(
+                "No request completed at {} RPS ({} unfinished) - no error rate for this step",
+                rate, summary.total_unfinished
+            ),
         }
-
-        current_rate += increment;
-        step += 1;
-        
-        // Reset metrics for next step
-        metrics.reset();
+        last_tested = Some(rate);
     }
 
-    info!("Stress test completed. Maximum tested RPS: {}", current_rate - increment);
-    
+    match last_tested {
+        Some(rate) => info!("Stress test completed. Maximum tested RPS: {}", rate),
+        None => warn!("Stress test ran no step: the starting rate is above the maximum rate"),
+    }
     Ok(())
 }
+
+/// The shape of a spike test.
+#[derive(Debug, Clone, Copy)]
+struct Spike {
+    base_rate: NonZeroU32,
+    spike_rate: NonZeroU32,
+    spike_duration_secs: u64,
+    recovery_secs: u64,
+    count: u32,
+}
+
+/// Seconds at the base rate before each spike.
+const SPIKE_BASE_SECS: u64 = 10;
 
 async fn run_spike_test(
     base_url: &str,
-    base_rate: u32,
-    spike_rate: u32,
-    spike_duration_secs: u64,
-    recovery_secs: u64,
-    num_spikes: u32,
-    num_workers: usize,
+    spike: Spike,
+    workers: NonZeroUsize,
     json_output: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), AnyError> {
     info!(
         "Spike test: Base {} RPS, Spike {} RPS, Duration {}s, Recovery {}s, Spikes {}",
-        base_rate, spike_rate, spike_duration_secs, recovery_secs, num_spikes
+        spike.base_rate,
+        spike.spike_rate,
+        spike.spike_duration_secs,
+        spike.recovery_secs,
+        spike.count
     );
 
-    for spike in 0..num_spikes {
-        info!("Spike {}: Starting", spike + 1);
-        
-        // Base load
-        run_load_test(
+    for number in (1..=spike.count).take_while(|number| *number <= spike.count) {
+        info!("Spike {}: Base load", number);
+        run_steady(
             base_url,
-            10, // Short base period
-            base_rate,
-            num_workers,
-            u64::MAX,
-            "mixed",
-            0,
-            0,
-            0,
+            SPIKE_BASE_SECS,
+            spike.base_rate,
+            workers,
             json_output,
         )
         .await?;
 
-        // Spike
-        info!("Spike {}: Spiking to {} RPS", spike + 1, spike_rate);
-        run_load_test(
+        info!("Spike {}: Spiking to {} RPS", number, spike.spike_rate);
+        run_steady(
             base_url,
-            spike_duration_secs,
-            spike_rate,
-            num_workers,
-            u64::MAX,
-            "mixed",
-            0,
-            0,
-            0,
+            spike.spike_duration_secs,
+            spike.spike_rate,
+            workers,
             json_output,
         )
         .await?;
 
-        // Recovery
-        info!("Spike {}: Recovery period", spike + 1);
-        run_load_test(
+        info!("Spike {}: Recovery period", number);
+        run_steady(
             base_url,
-            recovery_secs,
-            base_rate,
-            num_workers,
-            u64::MAX,
-            "mixed",
-            0,
-            0,
-            0,
+            spike.recovery_secs,
+            spike.base_rate,
+            workers,
             json_output,
         )
         .await?;
@@ -745,39 +521,63 @@ async fn run_spike_test(
     Ok(())
 }
 
-async fn run_soak_test(
-    base_url: &str,
-    duration_secs: u64,
-    target_rps: u32,
-    num_workers: usize,
-    check_memory: bool,
-    json_output: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
-    info!(
-        "Soak test: {} RPS, {} workers, {} seconds ({} hours)",
-        target_rps,
-        num_workers,
-        duration_secs,
-        duration_secs / 3600
-    );
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
 
-    if check_memory {
-        warn!("Memory leak checking is enabled but not implemented in this version");
+    use super::*;
+
+    fn rate(value: u32) -> NonZeroU32 {
+        NonZeroU32::new(value).expect("a non-zero rate")
     }
 
-    run_load_test(
-        base_url,
-        duration_secs,
-        target_rps,
-        num_workers,
-        u64::MAX,
-        "mixed",
-        0,
-        0,
-        0,
-        json_output,
-    )
-    .await?;
+    #[test]
+    fn the_command_line_is_well_formed() {
+        Args::command().debug_assert();
+    }
 
-    Ok(())
+    #[test]
+    fn a_zero_rate_or_no_workers_is_refused() {
+        assert!(Args::try_parse_from(["wpm-load-test", "run", "-r", "0"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-test", "run", "-w", "0"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-test", "stress", "-i", "0"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-test", "run", "-r", "1", "-w", "1"]).is_ok());
+    }
+
+    #[test]
+    fn the_documented_invocations_parse() {
+        for line in [
+            "run -d 60 -r 100",
+            "run -s read-heavy",
+            "distributed -w 4 -d 300 -r 500",
+            "endurance -d 28800 -r 50",
+            "stress -s 100 -m 5000 -i 100",
+            "spike -b 100 -s 2000 -k 5",
+            "soak -d 86400 -r 100 --check-memory",
+            "--json run -d 60 -r 100 -w 4",
+            "--verbose run",
+        ] {
+            let words = std::iter::once("wpm-load-test").chain(line.split(' '));
+            assert!(Args::try_parse_from(words).is_ok(), "{line}");
+        }
+    }
+
+    #[test]
+    fn stress_rates_step_to_the_maximum_and_stop() {
+        let rates = |start, max, increment| -> Vec<u32> {
+            stress_rates(StressSteps {
+                start_rate: rate(start),
+                max_rate: rate(max),
+                increment: rate(increment),
+            })
+            .map(NonZeroU32::get)
+            .collect()
+        };
+        assert_eq!(rates(100, 500, 100), [100, 200, 300, 400, 500]);
+        assert_eq!(rates(100, 450, 100), [100, 200, 300, 400]);
+        assert_eq!(rates(1, 1, 1), [1]);
+        assert_eq!(rates(600, 500, 100), Vec::<u32>::new());
+        // The last step does not wrap past the largest rate.
+        assert_eq!(rates(u32::MAX - 1, u32::MAX, 2), [u32::MAX - 1]);
+    }
 }

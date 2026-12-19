@@ -9,7 +9,7 @@
 //! and erased with the person. Progression is *eligibility by years on the step
 //! only*; nothing here says the employer will move anyone.
 
-use super::writable_worker;
+use super::{own_or_writable_worker, writable_worker};
 use crate::sql_time::SqlDate;
 use axa::extract::{Json, Path};
 use axa::prelude::*;
@@ -59,19 +59,31 @@ fn view(row: &worker_pay_positions::Model, today: Date) -> serde_json::Value {
     })
 }
 
-/// `GET /api/workers/{pid}/pay-position` — the worker's position, or `null`.
+/// `GET /api/workers/{pid}/pay-position` — the worker's position, or `null`, and whether the caller may change it.
 #[debug_handler]
 async fn get_position(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, may_change) = own_or_writable_worker(&ctx, &caller, &pid).await?;
     let today = crate::dates::today();
     let position = current(&ctx, worker.pid)
         .await?
         .map(|row| view(&row, today));
-    format::json(json!({ "pay_position": position }))
+    // A band and step are a salary (`spec/auth.md`): who read whose, never which. A person's own read writes nothing.
+    if position.is_some() && auth::acting_for_other(&caller, &worker.person_ref) {
+        db::audit(
+            &mut *db::pool(&ctx).acquire().await?,
+            "worker",
+            worker.pid,
+            "pay_position_read",
+            caller.actor(),
+            None,
+        )
+        .await?;
+    }
+    format::json(json!({ "pay_position": position, "may_change": may_change }))
 }
 
 /// `PUT` body.

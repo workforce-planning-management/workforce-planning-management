@@ -9,6 +9,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — Lily packages, themes and a record editor (WPM-T755–T758, 2026-12-18)
+
+- Interface and site: the current `@lilydesignsystem` packages (a standing publish-age exception for that scope, approved by the owner) and
+  every installed theme in the picker. Interface: an emergency contact can be edited. Service: six more kinds of read are audited. The
+  checks that failed on the 2026-12-11 work are fixed. Details in each subproject's changelog.
+
+### Added — supplier assurance: a pin, a name, a sign-in condition, read audits (WPM-T578, T579, T586, T603, T753, 2026-12-11)
+
+- Service: a deployment can be pinned to its organizations, and a database knows which deployment it serves (production does not start
+  unnamed); a token can be required to show a multi-factor sign-in (OIDC build); reads of another person's leave are audited; a test
+  holds who learns what, field by field. Details and upgrade notes in the service's changelog.
+### Security — the images are scanned, and the policy says how advisories are handled (WPM-T580, WPM-T581, 2026-12-11)
+
+- `scripts/scan-image.sh` (Trivy from a digest-pinned image) runs in CI on both images and in the release before the push; a critical
+  finding with a fix fails it. `SECURITY.md` 2.3.0 says what watches for advisories, what does not, and whose commitment a
+  contractual fix window is.
+
+### Added — the interface in the container demo, checked end to end (WPM-T715, WPM-T752, 2026-12-11)
+
+- `podman compose up --build -d --wait` now brings up the web interface with the API. `scripts/demo-smoke.py` signs in, reads and
+  saves through it; a `demo-smoke` CI job does the same with both images. A save through the interface had been refused (see the
+  interface's changelog).
+
+### Documentation — drift corrected (WPM-T727 part, WPM-T726, WPM-T718, WPM-T719, 2026-12-11)
+
+- Threat-model rows T1, T20 and T33 to T35; record-of-processing rows 30 to 40; the DTAC C3.3 note; the operator's guide on CORS
+  precedence, the interface behind a TLS proxy and three scheduled tasks it did not name; what happens to encrypted backups made before
+  2026-11-30; a restore drill that runs the restore script's own replay. The tutorials are pages of the documentation site.
+
+### Changed — toward health and government use, 2026-12-10 (WPM-T706–T709, T713, T723, T724, T750; WPM-R317, WPM-D260)
+
+- Service: a paged timesheet whose daily overtime is from the whole day; `not_started` for a registration that has not begun; a withheld
+  payslip amount is `null` and flagged, never `0`; the load tester's counts, percentiles and pacing. Details in the service's changelog.
+- Interface: "Withheld" in place of 0.00, a blank tolerance not saved as 0, a skip-to-content link, the remaining unlocalized labels.
+- Documents: two tutorials (`docs/tutorials/first-hour.md`, `docs/tutorials/evaluating-for-health-and-government.md`); the demo tutorial
+  under `locales/`, in every locale, named settings that do not exist (`WORKFORCE_REQUIRE_AUTH` for
+  `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH`, and others), so following it left sign-in on; corrected.
+- `compose.yaml`: the API's health check calls the binary by its path, so `podman compose up --wait` passes.
+- `spec/plan.md` section AB orders the open work for this audience.
+
 ### Changed — 2026-12-10 update pass (WPM-T740–T742)
 
 - Assessed `docs/audits/codex-2026-12-03.md` into `spec/tasks.md` and removed it; fixed its first finding (a payroll run's roster, WPM-T740).

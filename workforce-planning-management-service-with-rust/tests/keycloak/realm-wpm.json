@@ -9,6 +9,7 @@
       { "name": "wpm-hr" },
       { "name": "wpm-payroll" },
       { "name": "wpm-resource-manager" },
+      { "name": "wpm-payroll-compliance-inspector" },
       { "name": "wpm-admin" }
     ]
   },
@@ -82,6 +83,16 @@
       "realmRoles": ["wpm-hr", "wpm-payroll"],
       "groups": ["/org/engineering"],
       "attributes": { "organization_ref": ["organization:00000000-0000-0000-0000-000000000001"] }
+    },
+    {
+      "username": "inspector-user",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "inspector-user@example.com",
+      "firstName": "Ines",
+      "lastName": "Inspector",
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "realmRoles": ["wpm-payroll-compliance-inspector"]
     },
     {
       "username": "plain-user",

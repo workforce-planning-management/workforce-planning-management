@@ -27,6 +27,8 @@
   let held = $state<WorkerPayPosition | null>(null);
   let scale = $state<PayScale | null>(null);
   let allowed = $state(true);
+  // A person may see their band and step and, under the reference policy, not change them (WPM-T759).
+  let mayChange = $state(true);
   let error = $state<string | null>(null);
   let band = $state("");
   let step = $state("1");
@@ -37,13 +39,14 @@
 
   const load = guardedLoad(
     async () => {
-      const position = (await getWorkerPayPosition(workerPid)).pay_position;
+      const { pay_position: position, may_change } = await getWorkerPayPosition(workerPid);
       const [first] = await listPayScales();
       const found = first ? await getPayScale(first.id) : null;
-      return { position, found };
+      return { position, found, may: may_change !== false };
     },
-    ({ position, found }) => {
+    ({ position, found, may }) => {
       held = position;
+      mayChange = may;
       allowed = true;
       scale = found;
     },
@@ -122,13 +125,15 @@
           {/if}
         </p>
       {/if}
-      <button data-testid="pay-position-clear" onclick={() => run(() => clearWorkerPayPosition(workerPid))}>
-        {t("grades.clear")}
-      </button>
+      {#if mayChange}
+        <button data-testid="pay-position-clear" onclick={() => run(() => clearWorkerPayPosition(workerPid))}>
+          {t("grades.clear")}
+        </button>
+      {/if}
     {:else}
       <p class="muted" data-testid="pay-position-none">{t("payPosition.none")}</p>
     {/if}
-    {#if scale}
+    {#if scale && mayChange}
       <form class="cx-form" onsubmit={save} data-testid="pay-position-form">
         <label>
           {t("payScales.band")}

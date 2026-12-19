@@ -135,8 +135,36 @@ The allow-list of self-service write routes (WPM-D76), the rule that the handler
 the verified token, a test that lists every write route a plain signed-in caller can reach and fails when a
 new one appears, and a screen, **My details**, in the interface for R124–R129.
 
+## WPM-R318 — What a person keeps about their own work
+
+A person changes these about themselves without HR, each by a route of its own under `/api/me` (WPM-D264, WPM-T760):
+
+| What | Routes under `/api/me` |
+| --- | --- |
+| A declared skill | `PUT /skills` |
+| Current role in a framework, and its skills | `PUT` and `DELETE /framework-roles/{framework}`, `PUT …/skills` |
+| Career history | `POST /framework-roles/{framework}/past`, `POST /skill-history/past` |
+| Aspirations | `POST /aspirations`, `PUT` and `DELETE /aspirations/{pid}` |
+| Who covers for them | `POST /backups`, `PUT` and `DELETE /backups/{pid}` |
+| Groups | `POST` and `DELETE /groups/{pid}/membership` |
+| Qualifications | `GET` and `POST /qualifications`, `DELETE /qualifications/{pid}` |
+| Rota swaps | `POST /rotas/{pid}/swap-requests`, `POST /swap-requests/{pid}/accept`, `…/decline` and `…/cancel` |
+
+- The rules are those of HR's route for the same thing, and the code is the same; only who is asking differs. The entry is audited, and
+  says it was not made on the person's behalf.
+- A row that is not the caller's own is a `404`. In a swap, only the colleague asked may accept or decline, and only the person who
+  asked may cancel.
+- A person joins a group as a **member**. Naming a lead stays with HR; a lead who joins again stays one.
+- A qualification a person adds is **declared**. Only HR marks it verified.
+- A person with several worker records writes the earliest one still employed, as elsewhere under `/api/me`. So the interface uses these
+  routes only for someone with one record, and the worker's route, which the reference policy refuses them, for anyone with more.
+
 ## Decisions
 
+- **WPM-D264 Each thing a person may change about themselves has its own route; the policy is not widened (the owner, 2026-12-19).** A
+  rule that let a person write their own worker record would have been one line, and would have let them write their salary, grade and
+  manager: the policy sees an action on a record, not the field. The cost is a longer allow-list, which a test holds to the routes that
+  exist (WPM-D76).
 - **WPM-D74 Equality monitoring data is the one deliberate exception to "no demographics", and it is
   bounded.** Opt-in per worker and per deployment, self-declared, readable only by the worker,
   aggregate-only with a small-group floor, never an input to a person-level decision. It supersedes the

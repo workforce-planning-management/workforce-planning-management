@@ -5,6 +5,8 @@
   grants no extra access. Ending one keeps it as history.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -13,7 +15,6 @@
     addDottedManager,
     dottedLine,
     endDottedManager,
-    listWorkers,
     type DottedLink,
   } from "#lib/api/wpm.js";
 
@@ -31,8 +32,9 @@
     everyone.filter((w) => w.pid !== workerPid && !managers.some((m) => m.pid === w.pid)),
   );
 
+  const roster = createPeople();
   const load = guardedLoad(
-    () => Promise.all([dottedLine(workerPid), listWorkers()]),
+    () => Promise.all([dottedLine(workerPid), roster.load()]),
     ([line, workers]) => {
       managers = line.dotted_line_managers;
       reports = line.dotted_line_reports;
@@ -92,6 +94,7 @@
         {#each candidates as w (w.pid)}<option value={w.pid}>{w.display_name}</option>{/each}
       </select>
     </label>
+    <MorePeople people={roster} onadded={(all) => (everyone = all)} />
     <label>{t("comp.dottedLinePanel.why")} <input bind:value={note} maxlength="500" placeholder={t("comp.dottedLinePanel.project_function")} /></label>
     <button type="submit">{t("comp.dottedLinePanel.add")}</button>
   </form>

@@ -54,6 +54,7 @@
 | **Priority (skill gap)** | Importance weight (critical 3, important 2, useful 1) × levels short (WPM-R43)              |
 | **Read receipt**    | That a person read an announcement; the reader sees theirs, editors see a count (WPM-D35)         |
 | **Unknown (skill)** | An undeclared skill: no shortfall, no priority — assess, do not train (WPM-D32)                   |
+| **Withheld**        | A value the reader may not see: shown as the word, sent as `null` with a flag, never as 0 (WPM-D260, WPM-D209) |
 | **WPM**             | Workforce Planning Management — strategic workforce optimization on top of core HR               |
 | **LMS**             | Learning Management System; here, enrollments over the family course registry                    |
 | **Minor units**     | Money as integer cents/pence + ISO-4217 code (family posture)                                    |

@@ -16,6 +16,7 @@ use super::mandatory_learning::ensure_hr;
 use super::{ensure_valid, ensure_within_ceiling, writable_worker};
 use crate::auth::MaybeAuthUser;
 use crate::db;
+use crate::models::_entities::workers;
 use crate::models::_entities::{qualifications, role_qualification_requirements};
 use crate::models::records;
 use crate::rules::qualification as rules;
@@ -113,7 +114,7 @@ fn standing_name(s: rules::Standing) -> &'static str {
 }
 
 #[derive(Debug, Deserialize)]
-struct AddPayload {
+pub(crate) struct AddPayload {
     kind: String,
     title: String,
     awarding_body: Option<String>,
@@ -132,6 +133,16 @@ async fn add(
     Json(p): Json<AddPayload>,
 ) -> Result<Response> {
     let worker = writable_worker(&ctx, &caller, &pid).await?;
+    add_for(&ctx, &caller, &worker, p).await
+}
+
+/// Add a qualification to this worker; it is `declared`. Shared by HR's route and `/api/me`.
+async fn add_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    p: AddPayload,
+) -> Result<Response> {
     let title = p.title.trim().to_string();
     let body = trimmed(p.awarding_body.as_deref());
     let framework = trimmed(p.framework.as_deref());
@@ -164,7 +175,7 @@ async fn add(
     }
     ensure_valid(&problems)?;
     let id = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO qualifications (pid, worker_pid, kind, title, awarding_body, framework, level, awarded_on, expires_on,
                                      recorded_by)
@@ -193,6 +204,17 @@ async fn add(
     .await?;
     tx.commit().await?;
     format::json(json!({ "pid": id }))
+}
+
+/// `POST /api/me/qualifications` — the caller's own; it is `declared` until HR verifies it (WPM-T760).
+#[debug_handler]
+pub(crate) async fn add_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(p): Json<AddPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    add_for(&ctx, &caller, &worker, p).await
 }
 
 async fn find(ctx: &AppContext, pid: Uuid) -> Result<qualifications::Model> {
@@ -266,9 +288,27 @@ async fn remove(
     Path(pid): Path<Uuid>,
 ) -> Result<Response> {
     let q = find(&ctx, pid).await?;
-    let worker = records::worker_by_pid(&ctx, q.worker_pid).await?;
-    writable_worker(&ctx, &caller, &worker.pid.to_string()).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    writable_worker(&ctx, &caller, &q.worker_pid.to_string()).await?;
+    remove_row(&ctx, &caller, pid).await
+}
+
+/// `DELETE /api/me/qualifications/{pid}` — one of the caller's own; anyone else's is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn remove_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    if find(&ctx, pid).await?.worker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    remove_row(&ctx, &caller, pid).await
+}
+
+/// Remove a qualification, audited, once the caller is known to be allowed to.
+async fn remove_row(ctx: &AppContext, caller: &MaybeAuthUser, pid: Uuid) -> Result<Response> {
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!("DELETE FROM qualifications WHERE pid = $1", pid)
         .execute(&mut *tx)
         .await?;
@@ -403,15 +443,27 @@ async fn of_worker(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let worker = writable_worker(&ctx, &caller, &pid).await?;
+    of_worker_for(&ctx, &worker).await
+}
+
+/// This worker's qualifications and how each requirement of their current role stands. Shared by HR's route and `/api/me`.
+async fn of_worker_for(ctx: &AppContext, worker: &workers::Model) -> Result<Response> {
     let today = crate::dates::today();
-    let mine = held_by_any(&ctx, &[worker.pid]).await?;
+    let mine = held_by_any(ctx, &[worker.pid]).await?;
     let held: Vec<rules::Held> = mine.iter().map(held_of).collect();
-    let (role, gap) = role_and_gap(&ctx, worker.pid, &held, today).await?;
+    let (role, gap) = role_and_gap(ctx, worker.pid, &held, today).await?;
     format::json(json!({
         "worker_pid": worker.pid, "as_of": today,
         "qualifications": mine.iter().map(|q| row(q, today)).collect::<Vec<_>>(),
         "role": role, "gap": gap,
     }))
+}
+
+/// `GET /api/me/qualifications` — the caller's own, and how each requirement of their role stands (WPM-T760).
+#[debug_handler]
+pub(crate) async fn mine(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    of_worker_for(&ctx, &worker).await
 }
 
 #[derive(Debug, Deserialize)]

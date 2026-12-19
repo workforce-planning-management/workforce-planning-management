@@ -157,7 +157,7 @@ test.describe("Skills catalogue", () => {
       .selectOption({ label: "Rust" });
     await page.getByRole("button", { name: "Merge", exact: true }).click();
     await expect(page.getByTestId("notice")).toContainText(
-      "3 moved, 1 combined",
+      "Records moved: 3. Records combined: 1.",
     );
     expect(writes[0]).toContain("/merge");
   });

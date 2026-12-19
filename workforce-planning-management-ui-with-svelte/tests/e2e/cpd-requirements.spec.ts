@@ -36,7 +36,7 @@ test("a requirement is corrected with its unit unchanged, and withdrawn only aft
   await page.route("**/api/proxy/**", (route) =>
     route.fulfill({ status: 404, body: "unstubbed: " + route.request().url() }),
   );
-  await page.route("**/api/proxy/workers", (route) =>
+  await page.route("**/api/proxy/workers?*", (route) =>
     route.fulfill({ json: [] }),
   );
   await page.route("**/api/proxy/cpd/overview", (route) =>
@@ -114,7 +114,7 @@ test.describe("the requirement count's plural form", () => {
         body: "unstubbed: " + route.request().url(),
       }),
     );
-    await page.route("**/api/proxy/workers", (route) =>
+    await page.route("**/api/proxy/workers?*", (route) =>
       route.fulfill({ json: [] }),
     );
     await page.route("**/api/proxy/cpd/overview", (route) =>

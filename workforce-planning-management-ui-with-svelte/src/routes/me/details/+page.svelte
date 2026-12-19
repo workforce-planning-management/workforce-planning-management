@@ -30,7 +30,7 @@
   <p class="muted" data-testid="no-worker">{t("details.no_worker")}</p>
 {:else}
   <ContactDetailsPanel />
-  <EmergencyContacts {workerPid} />
+  <EmergencyContacts {workerPid} mine />
   <TimeOffPanel />
   <FlexibleWorkingPanel />
   <ResignationPanel />

@@ -1,0 +1,3 @@
+# The same list as .containerignore. Podman reads either; a Docker-compatible builder (docker-compose, which is what
+# `podman compose` runs on many machines) reads only this name, and without it sends target/ (many gigabytes) to the build.
+target/

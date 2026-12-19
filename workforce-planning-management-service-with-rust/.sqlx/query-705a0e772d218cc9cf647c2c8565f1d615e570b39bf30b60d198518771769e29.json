@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at, updated_at, id, pid, worker_pid, worked_on, minutes,\n                  kind, status, notes, deleted_at, time_zone\n             FROM time_entries\n            WHERE worker_pid = $1 AND deleted_at IS NULL AND ($2::date IS NULL OR worked_on >= $2)\n              AND ($3::date IS NULL OR worked_on <= $3)\n            ORDER BY worked_on, id\n            LIMIT 1000",
+  "query": "SELECT created_at, updated_at, id, pid, worker_pid, worked_on, minutes,\n                  kind, status, notes, deleted_at, time_zone\n             FROM time_entries\n            WHERE worker_pid = $1 AND deleted_at IS NULL AND ($2::date IS NULL OR worked_on >= $2)\n              AND ($3::date IS NULL OR worked_on <= $3)\n            ORDER BY worked_on, id\n            LIMIT $4 OFFSET $5",
   "describe": {
     "columns": [
       {
@@ -140,7 +140,9 @@
       "Left": [
         "Uuid",
         "Date",
-        "Date"
+        "Date",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -158,5 +160,5 @@
       true
     ]
   },
-  "hash": "d420dccf6aa77a7fec843e80233f0dd19f917620ee027749b3a7a2375331b193"
+  "hash": "705a0e772d218cc9cf647c2c8565f1d615e570b39bf30b60d198518771769e29"
 }

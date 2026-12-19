@@ -10,6 +10,7 @@
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     addQualification,
+    myQualifications,
     removeQualification,
     verifyQualification,
     workerQualifications,
@@ -17,7 +18,8 @@
   import type { QualificationList } from "#lib/api/types.js";
   import { t } from "#lib/i18n.svelte.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   let data = $state<QualificationList | null>(null);
   let error = $state<string | null>(null);
@@ -34,7 +36,7 @@
   let evidence = $state<Record<string, string>>({});
 
   const load = guardedLoad(
-    () => workerQualifications(workerPid),
+    () => (mine ? myQualifications() : workerQualifications(workerPid)),
     (answer) => {
       data = answer;
     },
@@ -69,7 +71,7 @@
         level: withLevel ? n : undefined,
         awarded_on: awardedOn || undefined,
         expires_on: expiresOn || undefined,
-      }),
+      }, mine),
     );
     if (ok) {
       title = awardingBody = framework = level = awardedOn = expiresOn = "";
@@ -124,7 +126,7 @@
                 >{t("qualifications.verify")}</button
               >
             {/if}
-            <button type="button" onclick={() => void done(() => removeQualification(q.pid))}
+            <button type="button" onclick={() => void done(() => removeQualification(q.pid, mine))}
               >{t("qualifications.remove")}</button
             >
           </li>

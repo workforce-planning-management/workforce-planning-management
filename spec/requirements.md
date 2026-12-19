@@ -89,6 +89,11 @@ without conflicts.*
 - Shift + ShiftAssignment CRUD; double-booking (overlapping
   assignment) refused `422`; assignment overlapping approved leave
   refused `422`; a day's rota view per department.
+- A seat whose person has approved leave on a day the shift touches is **not covered**: the assignment stays, each
+  assignment says whether its person is `available`, and each shift carries its `cover` (assigned, available, and the
+  `gap` of seats no available person holds). Being unavailable is said; why is not (WPM-D29). Approving sickness for
+  someone on the rota is never refused. A duty that ends at midnight and leave from the next day are back to back
+  (WPM-T711, 2026-12-10). The rota is asked for by a window of days and paged (WPM-T710).
 
 ## WPM-R7 — Employee records (core HR database)
 
@@ -184,7 +189,8 @@ persona policies without code changes.*
 - Family stack: offline PASETO verify, blanket `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH`
   guard (default on, WPM-D52), shared ABAC engine; record-level attrs
   (`resource.person`, `resource.department`, `resource.status`);
-  `mask` obligation redacts salary/payslip amounts/review content;
+  `mask` obligation redacts salary/payslip amounts/review content (a
+  withheld amount is `null` and the payslip says `withheld`, never `0`: WPM-D260);
   the four personas of [auth.md](auth.md) expressible as policy.
 
 ## WPM-R16 — Audit & events
@@ -655,3 +661,6 @@ acceptance criteria and traces to the tasks that delivered it:
   inspector**, an external role (token attribute `payroll_compliance_inspector`) that sees anonymous compliance aggregates of finalised
   payroll runs across the deployment (minimum-wage and statutory-overtime outcomes, with every small group withheld) and never sees
   person-identifying information, pay, any other route, or a write. See [payroll-compensation.md](payroll-compensation.md).
+- **WPM-R317** (2026-12-10) a professional registration's status is an **expiry status** worked out from its two recorded dates, and
+  says so: one whose start is after today is `not_started`, never `valid`, and is not counted as expiring; nothing claims the
+  regulator's register was checked. See [skills-and-training.md](skills-and-training.md).

@@ -105,3 +105,47 @@ also unreviewed.
 
 On 2026-11-17 the two `zh-001` strings that used the informal 你 (`home`'s "像你自己的" and the consultation intro's 你们的) were changed
 to the formal 您 and 贵组织, at the owner's request, so the Chinese catalogue is formal throughout. Still unreviewed.
+
+The 2026-12-10 additions (WPM-T723, WPM-T724: thirteen keys in all 20 translated locales) were written by an AI assistant, also
+unreviewed: `chrome.skipToContent`, `chrome.theme`, `titles.admin`, `emp.eraseConfirm`, `gantt.expand`, `gantt.collapse`,
+`gantt.dependsOn`, `pages.planning.plan_timeline_caption`, `wf.gapHours` and `wf.gapHoursMinutes` are new translations;
+`pay.withheld`, `pay.approve` and `pay.reopen` repeat each locale's existing words (`payrollCompliance.withheld`, `wf.approve`,
+`movements.reopen`). Read the skip link first: it is the first thing a keyboard or screen-reader user meets on every page. The
+"demand line" in the timeline caption may not match the word each locale uses elsewhere on the planning page, and the hour and minute
+abbreviations of the rest gap follow `pages.workforce.h_wk` in each locale.
+
+The 2026-12-10 addition for professional registrations (WPM-T713: `pages.cpd.registrations_basis`, one sentence pair in all 20
+translated locales) was written by an AI assistant, also unreviewed. It carries meaning: the status is worked out from two recorded dates
+and is not a check against the regulator's register. A reviewer should check the word each locale uses for "regulator" and "register"
+against the health and professional regulators of the place it serves.
+
+The 2026-12-10 addition for the shift board (WPM-T710: `wf.rotaWindow`, "Shifts from today onward", in all 20 translated locales) was
+written by an AI assistant, also unreviewed. The word for a shift should match the one each locale already uses on the workforce page
+(`columns.shift`, `calendar.shifts`); a reviewer should check that it does.
+
+The 2026-12-10 additions for lists that are cut (WPM-T721: `paging.firstCounted`, `paging.peopleCut`, `paging.morePeople`, and
+`paging.countPlus`, which is the figure and a plus sign in every locale) and for the skills page's dialogs and notices
+(`pages.skills.merge_confirm`, `pages.skills.merged_notice`, `pages.skills.delete_confirm`, `pages.skills.deleted_notice`,
+`pages.skills.merge_into_label`), in all 20 translated locales, were written by an AI assistant, also unreviewed. The first group
+carries meaning: a figure or a picker rests on the first page of a list and more exist; no locale may read as a total. The skills
+confirmations come before an act that cannot be undone, so a reviewer should read those first. The count in `paging.peopleCut` and
+`paging.firstCounted` is not pluralized per locale (one sentence for every number), and the word for a skill is left out of the
+skills sentences (the name stands alone), which avoids gender agreement in some locales but not all: check ar, ru, fr, es, it and pt.
+
+The 2026-12-10 addition for shift cover (WPM-T711: `wf.notAvailable`, "{count} assigned person is not available", with each
+locale's CLDR plural forms, in all 20 translated locales) was written by an AI assistant, also unreviewed. It carries meaning and a
+privacy rule: it may say only that a person is not available, never why, so no locale may use a word for leave, sickness, holiday or
+absence. A reviewer should check that first, then the plural forms (ar, cy and ru above all; the cy mutations after numbers are a
+guess), and that the word for "assigned" matches the one each locale's rota uses.
+
+The 2026-12-10 additions for a per-item read that failed (WPM-T722: `cut.notRead`, `cut.notReadHint`, `wb.pulseFailed`,
+`wb.pulseAllFailed` and `pages.planning.plans_unread`, in all 20 translated locales) were written by an AI assistant, also
+unreviewed. They carry meaning: a figure that could not be read is not known, and for a cutover "not known is not ready"; no locale
+may soften that. `cut.notRead` follows the "Overall:" label, so its grammar should be checked against `cut.overall` in each
+locale. The word for a cutover follows what each locale's `cut.*` strings already use only loosely; a reviewer should align it.
+The count in `plans_unread` sits in brackets so that one sentence serves every number.
+
+The 2026-12-18 additions for editing an emergency contact (WPM-T756: `contacts.edit`, `contacts.editNamed`, `contacts.editTitle`,
+`contacts.nameNeeded`, `contacts.relationshipNeeded`, `contacts.phoneNeeded`, `contacts.emailNeeded`, in all 20 translated
+locales) were written by an AI assistant, also unreviewed. The last four tell a person how to correct a field, so a reviewer should
+read those first; `phoneNeeded` must keep the figures 5 and 15.

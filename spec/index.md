@@ -91,7 +91,7 @@ identities by `EntityRef` URN, never duplicating them.
 | [cutover-readiness.md](cutover-readiness.md) | Built: the people side of a go-live at a site: trained staff per role, hypercare cover, key-person risk; ready, at_risk or unknown with reasons (WPM-R70) |
 | [pay-scales.md](pay-scales.md) | A national public-sector pay scale (2026/27), salary placement and progression lookup, a worker's band and step with eligibility reminders (WPM-R51, R54) |
 | [job-levels.md](job-levels.md) | Google technical job levels L3–L11 as reference data; a worker's level and a role's level and pay band (WPM-R52–R53) |
-| [skills-and-training.md](skills-and-training.md)   | Skills gap analysis and training time recommendations (WPM-R43–R44)                       |
+| [skills-and-training.md](skills-and-training.md)   | Skills gap analysis and training time recommendations (WPM-R43–R44); a registration's expiry status (WPM-R317) |
 | [joiners-and-leavers.md](joiners-and-leavers.md)   | Joiner / leaver records with dated checklists; a leaver's last-day handover and audit trail (WPM-R45–R46) |
 | [communication-and-leadership.md](communication-and-leadership.md) | Announcement feed, workforce insights, the CEO dashboard (WPM-R47–R49)         |
 | [locales-for-global-sharing-with-svelte/index.md](locales-for-global-sharing-with-svelte/index.md) | Locales end to end; **how WPM applies it** — content locales, `/en-001/` routes (one address per locale), Sveltia CMS (WPM-R50) |

@@ -57,6 +57,7 @@
   } from "#lib/api/wpm.js";
   import { latestOnly, messageOf, settleEach, type Settled } from "#lib/loader.svelte.js";
   import { i18n, l, t, tf, tv } from "#lib/i18n.svelte.js";
+  import { payslipAmount, type PayslipAmountField } from "#lib/withheld.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import ReviewGoals from "#lib/components/ReviewGoals.svelte";
   import type {
@@ -210,20 +211,30 @@
     },
     { id: "status", header: t("common.status"), sortable: true, cell: statusChip },
   ]);
+  /** A payslip amount: the catalogue's word when it is withheld from this reader, never 0.00 (WPM-T723). */
+  const payslipMoney = (slip: Payslip, field: PayslipAmountField) => {
+    const minor = payslipAmount(slip, field);
+    return minor === null ? t("pay.withheld") : money(minor, slip.currency, i18n.locale);
+  };
   const payslipColumns = $derived<DataGridColumn[]>([
     {
       id: "gross_minor",
       header: t("pay.gross"),
       sortable: true,
       align: "end",
-      format: (_v, r) => money(Number(r.gross_minor), String(r.currency), i18n.locale),
+      // Sorts on the amount; a withheld one is missing, so it sorts last and is never 0 (WPM-D260).
+      accessor: (r) => payslipAmount(r as unknown as Payslip, "gross_minor"),
+      emptyValue: t("pay.withheld"),
+      format: (_v, r) => payslipMoney(r as unknown as Payslip, "gross_minor"),
     },
     {
       id: "net_minor",
       header: t("pay.net"),
       sortable: true,
       align: "end",
-      format: (_v, r) => money(Number(r.net_minor), String(r.currency), i18n.locale),
+      accessor: (r) => payslipAmount(r as unknown as Payslip, "net_minor"),
+      emptyValue: t("pay.withheld"),
+      format: (_v, r) => payslipMoney(r as unknown as Payslip, "net_minor"),
     },
   ]);
   const reviewColumns = $derived<DataGridColumn[]>([
@@ -296,7 +307,7 @@
         <button
           data-testid="erase"
           onclick={() => {
-            if (window.confirm(t("emp.erase") + "?")) {
+            if (window.confirm(t("emp.eraseConfirm"))) {
               void act(async () => {
                 await eraseWorker(pid);
                 window.location.assign(l("/workers"));
@@ -440,23 +451,26 @@
   <RoleGap workerPid={worker.pid} />
   <Mobility workerPid={worker.pid} />
   {@const ownPid = worker.pid}
-  {@const mine = ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).some(
-    (m) => m.worker_pid === ownPid,
-  )}
+  {@const records = ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).filter((m) => m.worker_pid)}
+  {@const mine = records.some((m) => m.worker_pid === ownPid)}
+  <!-- The caller's own routes pick one record, so they are used only by someone who has one (WPM-T760). -->
+  {@const own = mine && records.length === 1}
   <FrameworkRolePanel
     workerPid={worker.pid}
     framework="uk-gdad-pcf"
     title={t("pages.workersPid.role_and_skills_uk_gdad_pcf")}
     actingFor={mine ? undefined : worker.display_name}
+    mine={own}
   />
   <FrameworkRolePanel
     workerPid={worker.pid}
     framework="esco"
     title={t("pages.workersPid.role_and_skills_esco")}
     actingFor={mine ? undefined : worker.display_name}
+    mine={own}
   />
-  <CareerHistory workerPid={worker.pid} />
-  <Aspirations workerPid={worker.pid} />
+  <CareerHistory workerPid={worker.pid} mine={own} />
+  <Aspirations workerPid={worker.pid} mine={own} />
   <SkillGaps workerPid={worker.pid} />
   <EngagementPanel workerPid={worker.pid} />
   <ConversionPanel
@@ -465,15 +479,15 @@
     terminated={worker.terminated_on !== null}
     own={mine}
   />
-  <DeclaredSkills workerPid={worker.pid} />
+  <DeclaredSkills workerPid={worker.pid} mine={own} />
   <JobLevel workerPid={worker.pid} />
   <PayPosition workerPid={worker.pid} />
   <MyAllocations workerPid={worker.pid} />
   <EquipmentPanel workerPid={worker.pid} organizationRef={worker.organization_ref} />
   <ExpenseClaims workerPid={worker.pid} />
   <EmergencyContacts workerPid={worker.pid} />
-  <Backups workerPid={worker.pid} />
+  <Backups workerPid={worker.pid} mine={own} />
   <DottedLinePanel workerPid={worker.pid} />
-  <GroupsPanel workerPid={worker.pid} />
+  <GroupsPanel workerPid={worker.pid} mine={own} />
   <TeamAspirations workerPid={worker.pid} />
 {/if}

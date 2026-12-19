@@ -556,3 +556,48 @@ See [rust-axum-stack.md](rust-axum-stack.md).
 
 Payroll is auditable by government entities through a payroll compliance inspector who sees only anonymous, small-group-suppressed
 aggregates of finalised runs; the `payroll` persona's reach is unchanged. The owner's decision on WPM-T743. See [payroll-compensation.md](payroll-compensation.md).
+
+## WPM-D260 — A withheld payslip amount is `null` and says so, never zero (2026-12-10)
+
+Under the `mask` obligation the service used to answer a payslip with every amount set to `0` and both lists of lines empty. A reader,
+a total or an export could take that for a payslip that pays nothing, which is what "an unknown is never a zero" forbids, and the
+interface could only guess from the shape. Every payslip in an answer now carries `withheld` (`true` or `false`), and a withheld one has
+`null` for `gross_minor`, `net_minor`, `statutory_overtime_minor`, `employer_cost_minor`, `deductions` and `employer_costs`; the
+run, the worker and the currency stay, so the reader still sees that a payslip exists. A masked salary was already `null`; this makes
+payslips the same. The row's internal `id` and `deleted_at` are no longer in the answer (as WPM-T252 intended for every row).
+**The cost:** a client that read a masked amount as a number must accept `null`; the bundled interface does, and keeps reading the older
+all-zero shape as withheld when no flag is sent. **Rejected:** leaving the amounts out (an absent field is easy to default to 0); a flag
+beside zeros (the zeros would still be summed). See [auth.md](auth.md) and WPM-T723 in [tasks.md](tasks.md).
+
+## WPM-D261 — A payroll run is one whole calendar month, until proration exists (2026-12-10)
+
+A run accepted any ordered dates and paid a monthly amount for them, so a seven-day run paid a month. Rather than invent proration
+and deduction rules for other frequencies, the period is held to the only one the calculation pays correctly: the first to the last day
+of one month (`rules::payroll::is_whole_calendar_month`). The refusal names the reason. **Rejected for now:** prorating by days (which
+days, calendar or working, is a rule of the place of work and of the contract, not ours to guess); silently widening a short period
+to its month. See [payroll-compensation.md](payroll-compensation.md).
+
+## WPM-D262 — The authentication context is an any-of list, checked for every request, and never ignored (2026-12-11)
+
+WPM-R269 lets a buyer make WPM refuse a token whose sign-in did not show what they require. The setting
+`WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT` is a list of `amr:VALUE` and `acr:VALUE`; any one is enough, compared
+exactly (`rules::auth_context`, pure). **Chosen:** one rule for every request, since a rule for some routes only needs a
+second list that can drift from the need-to-know table; fail closed three ways (a setting that does not read stops the start;
+the PASETO build, whose tokens carry neither claim, does not start with the setting; a token showing neither claim meets
+nothing); the refusal names the requirement and nothing of the token, and only after the signature is good. **Rejected:**
+all-of semantics (providers state one class, and a deployer who wants two methods names the class that means both); guessing
+`mfa` from other `amr` values; a default requirement (what a provider states differs, and a wrong default locks everyone out).
+See [supplier-assurance.md](supplier-assurance.md).
+
+## WPM-D263 — The organization pin judges the request's text, not its meaning (2026-12-11)
+
+WPM-R268 pins a deployment to its organizations. Forty tables hold an organization reference and about 150 handlers check
+scope, so a rule added handler by handler would miss one. **Chosen:** one guard, just inside the sign-in guard, that does not
+understand requests: every organization reference mentioned anywhere in the path, the query or a write's body, and every
+field named `…organization_ref`, must be on the list (`rules::tenant_pin`, pure); and one check at start that asks the
+database's catalogue which columns hold an organization and refuses to start over a row off the list. The two cover each
+other: the guard stops a foreign reference arriving, and the start-up check means no foreign record exists to be reached by
+its own id. **Rejected:** a check inside each handler (drifts); a database constraint per table (forty migrations, and the
+list is a deployment's setting, not schema); trusting row-level scope alone (it is what a pin is meant not to rest on).
+**Accepted cost:** a pinned deployment refuses a request that merely mentions another organization in free text. See
+[supplier-assurance.md](supplier-assurance.md).

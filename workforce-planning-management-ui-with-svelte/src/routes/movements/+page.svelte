@@ -5,6 +5,8 @@
   record to work its checklist and, for a leaver, hand over what they hold.
 -->
 <script lang="ts">
+  import { createPeople } from "#lib/people.svelte.js";
+  import MorePeople from "#lib/components/MorePeople.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { createPagedLoader } from "#lib/paged.svelte.js";
   import LoadMore from "#lib/components/LoadMore.svelte";
@@ -12,7 +14,7 @@
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import SeparationExport from "#lib/components/SeparationExport.svelte";
   import { goto } from "$app/navigation";
-  import { listMovementsPage, listWorkers, openMovement } from "#lib/api/wpm.js";
+  import { listMovementsPage, openMovement } from "#lib/api/wpm.js";
   import type { Movement } from "#lib/api/types.js";
   import { t, l, tf } from "#lib/i18n.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -42,8 +44,9 @@
 
   const message = (cause: unknown) => (errorText(cause));
 
+  const roster = createPeople();
   const load = guardedLoad(
-    () => listWorkers(),
+    () => roster.load(),
     (answer) => {
       people = answer;
     },
@@ -156,6 +159,7 @@
         {#each people as p (p.pid)}<option value={p.pid}>{p.display_name}</option>{/each}
       </select>
     </label>
+    <MorePeople people={roster} onadded={(all) => (people = all)} />
     <label>
       <select bind:value={kind} data-testid="movement-kind" aria-label={t("movements.start")}>
         <option value="leaver">{t("movements.kindLeaver")}</option>

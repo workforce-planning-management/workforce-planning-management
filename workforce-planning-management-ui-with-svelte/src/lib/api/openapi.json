@@ -4621,6 +4621,22 @@
         ]
       }
     },
+    "/api/cutovers/readiness": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The readiness of each cutover"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Every cutover of an organization (?organization=) with its readiness, a page at a time (default 50; limit, cursor, Link rel=next) in the order of the cutover list: basis once, and items each as the single readiness read gives it. One call for a screen that shows them all",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/cutovers/{pid}": {
       "delete": {
         "parameters": [
@@ -7263,6 +7279,208 @@
         ]
       }
     },
+    "/api/me/aspirations": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record the caller's own aspiration, private unless they share it; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/aspirations/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyObject"
+                }
+              }
+            },
+            "description": "Done",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Drop one of the caller's own aspirations; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aspiration",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Change one of the caller's own aspirations; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/backups": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Name who covers for the caller (up to 3), optionally for a dated window; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/backups/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyObject"
+                }
+              }
+            },
+            "description": "Done",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Stop naming one of the caller's own backups; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Backup",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Change one of the caller's own backups; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/contact-details": {
       "delete": {
         "parameters": [
@@ -7972,6 +8190,139 @@
         ]
       }
     },
+    "/api/me/framework-roles/{framework}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyObject"
+                }
+              }
+            },
+            "description": "Done",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Clear the caller's own role; declared skills stay; a self-service write",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FrameworkRole",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Set the caller's own current role in a framework; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/framework-roles/{framework}/past": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FrameworkRole",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record a role the caller held in the past, with its dates; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/framework-roles/{framework}/skills": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Declare the caller's own skills for their role in a framework; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/goals": {
       "post": {
         "parameters": [
@@ -8074,6 +8425,75 @@
         "summary": "Move a goal on: in progress, an outcome, or withdrawn.",
         "tags": [
           "development"
+        ]
+      }
+    },
+    "/api/me/groups/{pid}/membership": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyObject"
+                }
+              }
+            },
+            "description": "Done",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Leave a group; it stays as past membership; a self-service write",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Join a group as a member (naming a lead stays with HR; a lead who joins again stays one); a self-service write",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -8424,6 +8844,84 @@
         ]
       }
     },
+    "/api/me/qualifications": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Qualifications"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The caller's own qualifications and how each requirement of their current role stands",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Add the caller's own qualification; it is declared until HR verifies it; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/qualifications/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Remove one of the caller's own qualifications; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/reports/{pid}/goals": {
       "post": {
         "parameters": [
@@ -8576,6 +9074,198 @@
         "summary": "Record your own outcome for a goal in a review: the reviewer's and the reviewee's are kept apart. Refused once the review is shared.",
         "tags": [
           "development"
+        ]
+      }
+    },
+    "/api/me/rotas/{pid}/swap-requests": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Ask a colleague to take the caller's own on-call days (taker_pid, starts_on, ends_on, optional note); a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/skill-history/past": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record a skill level the caller held in the past, with its dates; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/skills": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WorkerSkill",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Declare the caller's own level in a skill, as HR's route takes it; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/swap-requests/{pid}/accept": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Accept a swap asked of the caller; any other is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/swap-requests/{pid}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Withdraw a swap the caller asked for; any other is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/swap-requests/{pid}/decline": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Decline a swap asked of the caller; any other is a 404; a self-service write",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -10377,7 +11067,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Open a draft run (organization URN + period)",
+        "summary": "Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422",
         "tags": [
           "payroll"
         ]
@@ -10457,7 +11147,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced)",
+        "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). 422 for a stored run whose period is not one complete calendar month",
         "tags": [
           "payroll"
         ]
@@ -10537,7 +11227,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The run's payslips (audited; mask honoured)",
+        "summary": "The run's payslips (audited). Each says whether it is withheld; under the mask obligation the amounts and lines are null, never 0",
         "tags": [
           "payroll"
         ]
@@ -11260,6 +11950,22 @@
           }
         },
         "summary": "Open an anonymous pulse survey (name, question, window)",
+        "tags": [
+          "wellbeing"
+        ]
+      }
+    },
+    "/api/pulse-surveys/results": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The results of each survey"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The k-floored results of every survey in one answer, each as the single results read gives it and floored survey by survey; a survey with no response is present and suppressed",
         "tags": [
           "wellbeing"
         ]
@@ -12905,7 +13611,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The rota (?department=&date=; assignments attached)",
+        "summary": "The rota, a page at a time (default 500; Link rel=next while more follow), assignments attached. ?department=; ?date= is the shifts that start that day; ?from=&to= is every shift any part of which falls in those days, one already under way included (UTC dates). Each assignment says whether its person is available (false when they have approved leave on a day the shift touches; never the kind of leave), and each shift carries cover: assigned, available and gap (seats needed that no available person holds)",
         "tags": [
           "workforce"
         ]
@@ -16381,7 +17087,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "One worker's payslips (self-service; audited; mask honoured)",
+        "summary": "One worker's payslips (self-service; audited). Each says whether it is withheld; under the mask obligation the amounts and lines are null, never 0",
         "tags": [
           "payroll"
         ]
@@ -16475,7 +17181,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Professional registrations with expiry status",
+        "summary": "Professional registrations with an expiry status from the recorded dates (not_started, no_expiry, valid, expiring, expired); not a verification against the regulator's register",
         "tags": [
           "cpd"
         ]
@@ -16885,7 +17591,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Entries + derived per-day contractual overtime (minutes beyond the contracted day; not a statutory premium) (?from=&to=)",
+        "summary": "Entries, a page at a time (?from=&to=&limit=, default and most 500; Link rel=next while more follow), + derived per-day contractual overtime for the dates on the page (minutes beyond the contracted day; not a statutory premium). Each date's overtime is from all of that date's entries, so a date the page boundary splits shows the same figure on both pages",
         "tags": [
           "workforce"
         ]
@@ -17334,7 +18040,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Workforce plans (scenarios) in the caller's organizations (?organization=)",
+        "summary": "Workforce plans (scenarios) in the caller's organizations (?organization=), each with its count of demand lines and target_headcount_total (null for a plan with no line, never 0). ?include=demand_lines adds each plan's lines as demand_line_items, so a screen showing every plan asks once",
         "tags": [
           "planning"
         ]

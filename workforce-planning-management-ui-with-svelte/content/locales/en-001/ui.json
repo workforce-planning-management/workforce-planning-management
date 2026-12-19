@@ -80,7 +80,8 @@
     "balances": "Leave balances",
     "payslips": "Payslips",
     "reviews": "Reviews",
-    "training": "Training"
+    "training": "Training",
+    "eraseConfirm": "Erase (anonymise) this record?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "No thanks",
     "dismissed": "Dismiss",
     "rules": "Entitlement rules",
-    "uptake": "Uptake"
+    "uptake": "Uptake",
+    "pulseFailed": "The results of this survey could not be read.",
+    "pulseAllFailed": "The survey results could not be read."
   },
   "ap": {
     "title": "360° appraisals",
@@ -166,7 +169,9 @@
     "pages": "Pages",
     "search": "Search people",
     "searchInput": "Name, title or department",
-    "searchSubmit": "Search"
+    "searchSubmit": "Search",
+    "skipToContent": "Skip to main content",
+    "theme": "Theme"
   },
   "share": {
     "copy_link": "Copy link",
@@ -222,7 +227,14 @@
     "overAverage": "Over the {limit}h average limit ({from})",
     "restUnder": "Rest gap under {limit}h",
     "allClear": "No working-time flags",
-    "notConfigured": "No limit configured: the weekly average for {average} and the rest gap for {rest} of {total} workers (no jurisdiction profile applies to where their work is done)"
+    "notConfigured": "No limit configured: the weekly average for {average} and the rest gap for {rest} of {total} workers (no jurisdiction profile applies to where their work is done)",
+    "gapHours": "{hours}h",
+    "gapHoursMinutes": "{hours}h {minutes}m",
+    "rotaWindow": "Shifts from today onward",
+    "notAvailable": {
+      "one": "{count} assigned person is not available",
+      "other": "{count} assigned people are not available"
+    }
   },
   "dev": {
     "cycles": "Review cycles",
@@ -238,7 +250,10 @@
     "employerUnresolved": "Rate not resolved",
     "employerTotal": "Employer cost in this run, total",
     "net": "Net",
-    "deductions": "Deductions"
+    "deductions": "Deductions",
+    "withheld": "Withheld",
+    "approve": "Approve",
+    "reopen": "Reopen"
   },
   "bench": {
     "flag": "Flag"
@@ -465,7 +480,14 @@
     "note": "Note (optional)",
     "add": "Add contact",
     "remove": "Remove",
-    "none": "No emergency contacts yet."
+    "none": "No emergency contacts yet.",
+    "edit": "Edit",
+    "editNamed": "Edit {name}",
+    "editTitle": "Edit emergency contact",
+    "nameNeeded": "Enter a name",
+    "relationshipNeeded": "Enter a relationship",
+    "phoneNeeded": "Enter a phone number with 5 to 15 digits",
+    "emailNeeded": "Enter an email address like name@example.org"
   },
   "backups": {
     "title": "Backups",
@@ -1081,7 +1103,8 @@
       "confirm_withdraw": "Confirm withdraw (recorded entries are kept)",
       "requirements": "Requirements",
       "skill": "Skill developed (optional)",
-      "no_skill": "No skill named"
+      "no_skill": "No skill named",
+      "registrations_basis": "The status comes from the recorded start and expiry dates. It is not a check against the regulator's register."
     },
     "development": {
       "criticality": "— {department} (criticality {criticality})"
@@ -1280,7 +1303,9 @@
       "escalation_history": "Escalation history",
       "level": "Level",
       "budget_needs_currency": "A budget needs its currency: enter the three-letter code, such as EUR, JPY or INR.",
-      "bad_budget": "Enter the budget as a number, zero or more."
+      "bad_budget": "Enter the budget as a number, zero or more.",
+      "plan_timeline_caption": "Plan horizons and demand-line target dates",
+      "plans_unread": "Plans that could not be read ({count}): {names}. They are not on the timeline, and their planned headcount is not known."
     },
     "requisitionsPid": {
       "hired": "→ hired"
@@ -1395,7 +1420,12 @@
       "merge_2": "Merge…",
       "delete": "Delete",
       "no_skills_match": "No skills match.",
-      "showing_200_of_narrow_the_search": "Showing 200 of {shown}; narrow the search."
+      "showing_200_of_narrow_the_search": "Showing 200 of {shown}; narrow the search.",
+      "merge_confirm": "Merge \"{from}\" into \"{to}\"? \"{from}\" is retired.",
+      "merged_notice": "Merged \"{from}\" into \"{to}\". Records moved: {moved}. Records combined: {merged}.",
+      "delete_confirm": "Delete \"{name}\"? Only possible when nothing uses it.",
+      "deleted_notice": "Deleted \"{name}\".",
+      "merge_into_label": "Merge {name} into"
     },
     "verify": {
       "page_title": "Sign-in link — Workforce Planning Management",
@@ -1638,7 +1668,8 @@
     "padr": "Development review — WPM",
     "help": "Help — WPM",
     "guides": "Walkthroughs — WPM",
-    "required": "My mandatory training and certifications — WPM"
+    "required": "My mandatory training and certifications — WPM",
+    "admin": "Content manager — WPM"
   },
   "values": {
     "abandoned": "abandoned",
@@ -2245,7 +2276,9 @@
     "roleProfile": "Role profile",
     "course": "Course reference",
     "headcount": "People required",
-    "addPool": "Add a pool it depends on"
+    "addPool": "Add a pool it depends on",
+    "notRead": "could not be read",
+    "notReadHint": "The checks for this cutover could not be read, so its readiness is not known. Not known is not ready."
   },
   "ew": {
     "title": "Early warnings",
@@ -2781,7 +2814,11 @@
     "consultation_ref": "Consultation record for a new or changed score (optional)"
   },
   "paging": {
-    "more": "Show more"
+    "more": "Show more",
+    "countPlus": "{count}+",
+    "firstCounted": "Only the first {count} were counted. More exist.",
+    "peopleCut": "This list holds the first {count} people. More exist.",
+    "morePeople": "Show more people"
   },
   "bargaining": {
     "intro": "The unions, works councils and staff forums this organization recognises, and the groups of roles they cover. A body has a contact role, never a named person. Nothing here says who belongs to a body or represents one.",
@@ -3550,5 +3587,10 @@
     "reasons": "Reasons",
     "total": "Total",
     "back": "All finalized runs"
+  },
+  "gantt": {
+    "expand": "Expand {task}",
+    "collapse": "Collapse {task}",
+    "dependsOn": "Depends on: {tasks}"
   }
 }

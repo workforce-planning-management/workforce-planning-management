@@ -80,7 +80,8 @@
     "balances": "Balansau absenoldeb",
     "payslips": "Slipiau cyflog",
     "reviews": "Adolygiadau",
-    "training": "Hyfforddiant"
+    "training": "Hyfforddiant",
+    "eraseConfirm": "Dileu (dienwi) y cofnod hwn?"
   },
   "wb": {
     "kind": {
@@ -102,7 +103,9 @@
     "declined": "Dim diolch",
     "dismissed": "Diystyru",
     "rules": "Rheolau hawliau",
-    "uptake": "Defnydd"
+    "uptake": "Defnydd",
+    "pulseFailed": "Ni fu modd darllen canlyniadau'r arolwg hwn.",
+    "pulseAllFailed": "Ni fu modd darllen canlyniadau'r arolygon."
   },
   "ap": {
     "title": "Arfarniadau 360°",
@@ -166,7 +169,9 @@
     "pages": "Tudalennau",
     "search": "Chwilio am bobl",
     "searchInput": "Enw, teitl neu adran",
-    "searchSubmit": "Chwilio"
+    "searchSubmit": "Chwilio",
+    "skipToContent": "Neidio i'r prif gynnwys",
+    "theme": "Thema"
   },
   "share": {
     "copy_link": "Copïo dolen",
@@ -222,7 +227,18 @@
     "overAverage": "Dros y terfyn cyfartalog o {limit} awr ({from})",
     "restUnder": "Bwlch gorffwys o dan {limit} awr",
     "allClear": "Dim rhybuddion oriau gwaith",
-    "notConfigured": "Dim terfyn wedi'i osod: y cyfartaledd wythnosol i {average} a'r bwlch gorffwys i {rest} o {total} o weithwyr (nid oes proffil awdurdodaeth yn berthnasol i ble mae eu gwaith yn cael ei wneud)"
+    "notConfigured": "Dim terfyn wedi'i osod: y cyfartaledd wythnosol i {average} a'r bwlch gorffwys i {rest} o {total} o weithwyr (nid oes proffil awdurdodaeth yn berthnasol i ble mae eu gwaith yn cael ei wneud)",
+    "gapHours": "{hours}a",
+    "gapHoursMinutes": "{hours}a {minutes}m",
+    "rotaWindow": "Sifftiau o heddiw ymlaen",
+    "notAvailable": {
+      "zero": "Nid yw {count} person a neilltuwyd ar gael",
+      "one": "Nid yw {count} person a neilltuwyd ar gael",
+      "two": "Nid yw {count} berson a neilltuwyd ar gael",
+      "few": "Nid yw {count} pherson a neilltuwyd ar gael",
+      "many": "Nid yw {count} pherson a neilltuwyd ar gael",
+      "other": "Nid yw {count} person a neilltuwyd ar gael"
+    }
   },
   "dev": {
     "cycles": "Cylchoedd adolygu",
@@ -238,7 +254,10 @@
     "employerUnresolved": "Cyfradd heb ei phenderfynu",
     "employerTotal": "Cyfanswm cost y cyflogwr yn y rhediad hwn",
     "net": "Net",
-    "deductions": "Didyniadau"
+    "deductions": "Didyniadau",
+    "withheld": "Wedi'i atal",
+    "approve": "Cymeradwyo",
+    "reopen": "Ailagor"
   },
   "bench": {
     "flag": "Fflag"
@@ -465,7 +484,14 @@
     "note": "Nodyn (dewisol)",
     "add": "Ychwanegu cyswllt",
     "remove": "Tynnu",
-    "none": "Dim cysylltiadau brys eto."
+    "none": "Dim cysylltiadau brys eto.",
+    "edit": "Golygu",
+    "editNamed": "Golygu {name}",
+    "editTitle": "Golygu cyswllt brys",
+    "nameNeeded": "Rhowch enw",
+    "relationshipNeeded": "Rhowch berthynas",
+    "phoneNeeded": "Rhowch rif ffôn â 5 i 15 digid",
+    "emailNeeded": "Rhowch gyfeiriad e-bost fel name@example.org"
   },
   "backups": {
     "title": "Gwarchodwyr",
@@ -1093,7 +1119,8 @@
       "confirm_withdraw": "Cadarnhau tynnu'n ôl (cedwir y cofnodion)",
       "requirements": "Gofynion",
       "skill": "Sgil a ddatblygwyd (dewisol)",
-      "no_skill": "Dim sgil wedi'i henwi"
+      "no_skill": "Dim sgil wedi'i henwi",
+      "registrations_basis": "Daw'r statws o'r dyddiadau dechrau a dod i ben a gofnodwyd. Nid yw'n wiriad yn erbyn cofrestr y rheoleiddiwr."
     },
     "development": {
       "criticality": "— {department} (hollbwysigrwydd {criticality})"
@@ -1300,7 +1327,9 @@
       "escalation_history": "Hanes uwchgyfeirio",
       "level": "Lefel",
       "budget_needs_currency": "Mae angen arian cyfred ar gyllideb: rhowch y cod tair llythyren, fel EUR, JPY neu INR.",
-      "bad_budget": "Rhowch y gyllideb fel rhif, sero neu fwy."
+      "bad_budget": "Rhowch y gyllideb fel rhif, sero neu fwy.",
+      "plan_timeline_caption": "Gorwelion y cynlluniau a dyddiadau targed y llinellau galw",
+      "plans_unread": "Cynlluniau na fu modd eu darllen ({count}): {names}. Nid ydynt ar y llinell amser, ac nid yw eu niferoedd arfaethedig yn hysbys."
     },
     "requisitionsPid": {
       "hired": "→ wedi'i gyflogi"
@@ -1423,7 +1452,12 @@
       "merge_2": "Uno…",
       "delete": "Dileu",
       "no_skills_match": "Dim sgiliau'n cyfateb.",
-      "showing_200_of_narrow_the_search": "Yn dangos 200 o {shown}; cyfyngwch y chwiliad."
+      "showing_200_of_narrow_the_search": "Yn dangos 200 o {shown}; cyfyngwch y chwiliad.",
+      "merge_confirm": "Cyfuno \"{from}\" â \"{to}\"? Caiff \"{from}\" ei ymddeol.",
+      "merged_notice": "Cyfunwyd \"{from}\" â \"{to}\". Cofnodion a symudwyd: {moved}. Cofnodion a gyfunwyd: {merged}.",
+      "delete_confirm": "Dileu \"{name}\"? Dim ond pan nad oes dim yn ei ddefnyddio y mae modd.",
+      "deleted_notice": "Dilëwyd \"{name}\".",
+      "merge_into_label": "Cyfuno {name} â"
     },
     "verify": {
       "page_title": "Dolen mewngofnodi — Rheoli Cynllunio'r Gweithlu",
@@ -1666,7 +1700,8 @@
     "padr": "Adolygiad datblygu — WPM",
     "help": "Cymorth — WPM",
     "guides": "Canllawiau cam wrth gam — WPM",
-    "required": "Fy hyfforddiant gorfodol a'm hardystiadau — WPM"
+    "required": "Fy hyfforddiant gorfodol a'm hardystiadau — WPM",
+    "admin": "Rheolwr cynnwys — WPM"
   },
   "values": {
     "abandoned": "wedi'i adael",
@@ -2277,7 +2312,9 @@
     "roleProfile": "Proffil rôl",
     "course": "Cyfeirnod y cwrs",
     "headcount": "Nifer o bobl sydd eu hangen",
-    "addPool": "Ychwanegu pwll y mae'n dibynnu arno"
+    "addPool": "Ychwanegu pwll y mae'n dibynnu arno",
+    "notRead": "ni fu modd ei ddarllen",
+    "notReadHint": "Ni fu modd darllen y gwiriadau ar gyfer y trosglwyddiad hwn, felly nid yw ei barodrwydd yn hysbys. Nid yw anhysbys yn golygu parod."
   },
   "ew": {
     "title": "Rhybuddion cynnar",
@@ -2817,7 +2854,11 @@
     "consultation_ref": "Cofnod ymgynghori ar gyfer sgôr newydd neu wedi'i newid (dewisol)"
   },
   "paging": {
-    "more": "Dangos mwy"
+    "more": "Dangos mwy",
+    "countPlus": "{count}+",
+    "firstCounted": "Dim ond y {count} cyntaf a gyfrifwyd. Mae rhagor.",
+    "peopleCut": "Mae'r rhestr hon yn dal y {count} person cyntaf. Mae rhagor.",
+    "morePeople": "Dangos rhagor o bobl"
   },
   "bargaining": {
     "intro": "Yr undebau, y cynghorau gwaith a'r fforymau staff y mae'r sefydliad hwn yn eu cydnabod, a'r grwpiau o rolau y maent yn eu cwmpasu. Mae gan gorff rôl gyswllt, byth unigolyn a enwir. Nid oes dim yma yn dweud pwy sy'n perthyn i gorff neu'n ei gynrychioli.",
@@ -3586,5 +3627,10 @@
     "reasons": "Rhesymau",
     "total": "Cyfanswm",
     "back": "Pob rhediad terfynol"
+  },
+  "gantt": {
+    "expand": "Ehangu {task}",
+    "collapse": "Crebachu {task}",
+    "dependsOn": "Yn dibynnu ar: {tasks}"
   }
 }

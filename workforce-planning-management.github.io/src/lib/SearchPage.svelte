@@ -2,7 +2,7 @@
   import { page } from "$app/state";
   import { href } from "#lib/href.js";
   import { formatInteger } from "#lib/locale-format.js";
-  import { search, type SearchDoc } from "#lib/search.js";
+  import { SEARCH_LANGUAGES, searchLanguage, searchLoaded, type SearchPack } from "#lib/search.js";
   import { fill, ui } from "#lib/i18n.js";
   import { LOCALE_LABELS, isBriefLocale, isRtl } from "#lib/site.js";
 
@@ -15,17 +15,31 @@
     query = page.url.searchParams.get("q")?.trim() ?? "";
   });
 
-  let docs = $state<SearchDoc[] | null>(null);
+  // The index is one file per language (WPM-T728). Nothing is fetched until there is a query; then the reader's own
+  // language first, whose hits are shown as soon as it arrives, and the other languages after it, listed below.
+  const language = $derived(searchLanguage(locale));
+  let packs = $state.raw<Record<string, SearchPack>>({});
   let failed = $state(false);
-  $effect(() => {
-    if (!query || docs || failed) return;
-    fetch(href("/search-index.json"))
+  let asked = false;
+  const load = (l: string): Promise<[string, SearchPack]> =>
+    fetch(href(`/search-index/${l}.json`))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: SearchDoc[]) => (docs = d))
+      .then((pack: SearchPack) => [l, pack]);
+  $effect(() => {
+    if (!query || asked) return;
+    asked = true;
+    const first = language;
+    load(first)
+      .then((own) => {
+        packs = Object.fromEntries([own]);
+        return Promise.all(SEARCH_LANGUAGES.filter((l) => l !== first).map(load));
+      })
+      .then((rest) => (packs = { ...packs, ...Object.fromEntries(rest) }))
       .catch(() => (failed = true));
   });
 
-  const hits = $derived(docs ? search(docs, query) : []);
+  const complete = $derived(SEARCH_LANGUAGES.every((l) => l in packs));
+  const hits = $derived(failed ? [] : searchLoaded(packs, language, query));
   const languageOf = (locale: string) => (isBriefLocale(locale) ? LOCALE_LABELS[locale] : "English");
 </script>
 
@@ -43,7 +57,7 @@
 <div aria-live="polite">
   {#if failed}
     <p data-testid="search-failed">{s.search.failed}</p>
-  {:else if query && docs}
+  {:else if query && complete}
     <p data-testid="search-count">
       {fill(s.search.count, { query, count: formatInteger(hits.length, s.locale) })}
     </p>

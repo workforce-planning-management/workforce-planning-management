@@ -15,13 +15,15 @@
     createGroup,
     getWorker,
     joinGroup,
+    joinMyGroup,
     leaveGroup,
     listGroups,
     workerGroups,
     type Group,
   } from "#lib/api/wpm.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine: own = false }: { workerPid: string; mine?: boolean } = $props();
 
   type Mine = Awaited<ReturnType<typeof workerGroups>>["groups"];
   let mine = $state<Mine>([]);
@@ -81,7 +83,7 @@
         {g.name} <span class="chip">{kindLabel(g.kind)}</span>
         {#if g.role === "lead"}<span class="chip ok">{t("comp.groupsPanel.lead")}</span>{/if}
         <span class="muted">{tf("comp.groupsPanel.since", { joined_at: formatDate(g.joined_at) })}</span>
-        <button type="button" onclick={() => void run(() => leaveGroup(g.group_pid, workerPid))}>{t("comp.groupsPanel.leave")}</button>
+        <button type="button" onclick={() => void run(() => leaveGroup(g.group_pid, workerPid, own))}>{t("comp.groupsPanel.leave")}</button>
       </li>
     {:else}
       <li class="muted">{t("comp.groupsPanel.not_in_any_group_yet")}</li>
@@ -92,7 +94,7 @@
       <option value="">{t("comp.groupsPanel.join_a_group")}</option>
       {#each joinable as g (g.pid)}<option value={g.pid}>{g.name} ({g.members})</option>{/each}
     </select>
-    <button type="button" disabled={!choice} onclick={() => void run(async () => { await joinGroup(choice, workerPid); choice = ""; })}>{t("comp.groupsPanel.join")}</button>
+    <button type="button" disabled={!choice} onclick={() => void run(async () => { await (own ? joinMyGroup(choice) : joinGroup(choice, workerPid)); choice = ""; })}>{t("comp.groupsPanel.join")}</button>
   </p>
   <form
     onsubmit={(event) => {

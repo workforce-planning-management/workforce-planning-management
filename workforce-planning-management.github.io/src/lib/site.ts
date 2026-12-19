@@ -4,12 +4,15 @@
 export const REPO_URL = "https://github.com/workforce-planning-management/workforce-planning-management";
 
 /** A page made from one repository document. `slug` is the route under the site root; `key` names its label in the catalogue (`#lib/i18n.ts`). */
-export type DocPage = { slug: string; path: string; key: "docs" | "readme" | "install" | "familyBridges" | "spec" | "worldwide" };
+export type DocPage = { slug: string; path: string; key: "docs" | "readme" | "install" | "tutorials" | "firstHour" | "evaluating" | "familyBridges" | "spec" | "worldwide" };
 
 export const DOC_PAGES: readonly DocPage[] = [
   { slug: "docs", path: "index.md", key: "docs" },
   { slug: "readme", path: "README.md", key: "readme" },
   { slug: "install", path: "INSTALL.md", key: "install" },
+  { slug: "tutorials", path: "docs/tutorials/index.md", key: "tutorials" },
+  { slug: "first-hour", path: "docs/tutorials/first-hour.md", key: "firstHour" },
+  { slug: "evaluating-for-health-and-government", path: "docs/tutorials/evaluating-for-health-and-government.md", key: "evaluating" },
   { slug: "family-bridges", path: "docs/tutorials/family-bridges.md", key: "familyBridges" },
   { slug: "spec", path: "spec/index.md", key: "spec" },
   { slug: "worldwide", path: "spec/worldwide.md", key: "worldwide" },
@@ -139,6 +142,18 @@ export const HOME_LOCALES = [
 
 /** The home the site's own root (`/`) shows: the world English landing page. */
 export const ROOT_HOME_LOCALE = "en-001";
+
+/**
+ * The canonical route of a page (WPM-T728). Two pages are a locale-less twin of an `en-001` page: `/` shows
+ * `/en-001/`, and `/search/` is `/en-001/search/`. The `en-001` page is the canonical one, because it is the one
+ * every translation names as its alternate and its `x-default`. Every other page is its own canonical. A page's
+ * `<link rel="canonical">` and the sitemaps both follow this, so a sitemap lists canonical addresses only.
+ */
+export function canonicalRoute(route: string): string {
+  if (route === "/") return `/${ROOT_HOME_LOCALE}/`;
+  if (route === "/search/") return `/${ROOT_HOME_LOCALE}/search/`;
+  return route;
+}
 
 /** The address of the site, for sitemaps. */
 export const SITE_URL = "https://workforce-planning-management.github.io";

@@ -31,7 +31,9 @@ covers for them.*
 
 - Up to **5** contacts per person, ranked (1 = first to call): name,
   relationship, a dialable phone (5–15 digits), optional alternate phone,
-  email and note.
+  email and note. Lengths are counted in characters, so a name in any script may be as long.
+- A contact is changed in a side-panel editor that keeps the rules above, names the field to correct, and sends only
+  what was changed (WPM-T756).
 - **Third-party personal data** (WPM-D30): only the person and whoever may
   write their record (HR) can read or change them — a manager cannot — and
   audit entries record *that* a contact changed, never its details.

@@ -175,6 +175,24 @@ test.describe("Job levels, pay bands and pay scales", () => {
     await expect(panel.getByTestId("pay-position-none")).toBeVisible();
   });
 
+  test("a person who may see these and not change them gets no form (WPM-T759)", async ({
+    page,
+  }) => {
+    for (const [path, key] of [
+      ["job-level", "job_level"],
+      ["pay-position", "pay_position"],
+    ])
+      await page.route(`**/api/proxy/workers/${WORKER.pid}/${path}`, (route) =>
+        route.fulfill({ json: { [key]: null, may_change: false } }),
+      );
+    await page.goto("/me");
+    for (const panel of ["job-level", "pay-position"]) {
+      await expect(page.getByTestId(`${panel}-none`)).toBeVisible();
+      await expect(page.getByTestId(`${panel}-form`)).toHaveCount(0);
+      await expect(page.getByTestId(`${panel}-clear`)).toHaveCount(0);
+    }
+  });
+
   test("the job-level and pay-position panels disappear for anyone who may not see them", async ({
     page,
   }) => {

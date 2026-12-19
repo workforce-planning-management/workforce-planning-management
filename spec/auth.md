@@ -89,8 +89,9 @@ applied to HR.
 | per-person allocations (WPM-R275, WPM-D211; built WPM-T598) | high — named to the person (their own, through `/api/workers/{pid}/allocations`), their line managers, HR and resource managers (WPM-R276); a source's owner is never established, because WPM records no owner of a programme. Written by HR and by a resource manager holding the **token role** `wpm-resource-manager` (a membership role alone reads, and the policy refuses its writes), never by a resource manager for themselves. Payroll is not a reader. Everyone else sees counts with the floor (10) in the summary. Every read of another person's allocations is audited. No utilization rate exists to read |
 | acting assignments (WPM-R203–R205) | medium — as assignments; the pay treatment is salary-tier; fairness counts with the floor |
 
-Every read of a highest/high-tier record is **audited** (see
-[audit.md](audit.md)).
+Every read of a highest/high-tier record that names a person is **audited** when someone else reads it (see
+[audit.md](audit.md); the actions that exist are listed in [processor-inputs.md](governance/processor-inputs.md)). A row above
+that names a feature not yet built has no read to audit; the audit is part of building it.
 
 ## Need-to-know on reads (WPM-R114, WPM-D71)
 
@@ -111,7 +112,7 @@ the sign-in guard and decides each `GET` under `/api` from a table in code
 
 **Organization scope on payroll runs (WPM-R13, WPM-R302, WPM-D242, WPM-T666):** callers holding a deployment-wide attribute (`hr`, `payroll`,
 `svc`, or `access=admin`, checked by `is_org_unscoped`) list, read, check, and act on payroll runs across organizations (subject to ABAC actions
-and payslip masking). Callers authorized by organization membership alone (`payroll_admin` or `hr_admin` in their organization or a confederation
+and payslip masking: a masked payslip says `withheld` and its amounts and lines are `null`, never `0`, WPM-D260). Callers authorized by organization membership alone (`payroll_admin` or `hr_admin` in their organization or a confederation
 parent) see only those organizations in `GET /api/payroll-runs` and get `404` on any out-of-scope run read, check, create, or transition; worker
 self-service payslips (`/api/me/payslips`, `/api/workers/{pid}/payslips`) remain unchanged.
 
@@ -131,7 +132,7 @@ The policy lets only HR, service and administrator callers write, and it cannot 
 record" because it sees an action and not the record. So a short list, `rules::self_service::WRITES`, names the
 routes under `/api/me` that skip the policy's action check (the caller must still hold a valid token), and each
 handler resolves the person from that token alone: there is no worker id in the path to change. Today the list is
-`PUT` and `DELETE /api/me/contact-details`, `POST`, `PUT`, `DELETE` on `/api/me/emergency-contacts`, `POST /api/me/leave-requests` with its `…/{pid}/cancel`, `POST /api/me/resignation` with its `…/withdraw`, `POST /api/me/pay-information-requests` (WPM-R145), and `POST /api/me/flexible-working` with its `…/withdraw`, `…/respond` and `…/appeal`. Deciding a flexible working request is an ordinary write: under the reference policy only HR can; a deployer gives line managers the power to decide with a policy rule, and the service then limits them to their own reports. A worker still cannot approve their own leave. A unit test
+`PUT` and `DELETE /api/me/contact-details`, `POST`, `PUT`, `DELETE` on `/api/me/emergency-contacts`, `POST /api/me/leave-requests` with its `…/{pid}/cancel`, `POST /api/me/resignation` with its `…/withdraw`, `POST /api/me/pay-information-requests` (WPM-R145), what a person keeps about their own work (WPM-R318: skills, current and past framework roles, skill history, aspirations, backups, group membership, qualifications and their own rota swaps), and `POST /api/me/flexible-working` with its `…/withdraw`, `…/respond` and `…/appeal`. Deciding a flexible working request is an ordinary write: under the reference policy only HR can; a deployer gives line managers the power to decide with a policy rule, and the service then limits them to their own reports. A worker still cannot approve their own leave. A unit test
 scans the `/api/me` controller so a write route not on the list, or a list entry with no route, fails the build.
 A second short list, `rules::self_service::ATTRIBUTE_WRITES`, names routes whose write passes the policy's action check for
 a token carrying a stated attribute, where the policy cannot name the role; today only `PUT` and `DELETE
@@ -329,6 +330,7 @@ added only when a customer needs it, and then as its own requirement, decision a
 Keycloak is not acceptable. Then the work starts from a requirement that names that customer's need. This decision is not
 amended quietly.
 
-**What it does not change.** Multi-factor sign-in stays the identity provider's to enforce; WPM-R269 proposes that WPM can
-require proof of it in the token. The tokens WPM accepts stay as they are (PASETO from the authentication service).
+**What it does not change.** Multi-factor sign-in stays the identity provider's to enforce; WPM-R269 lets WPM
+require proof of it in the token (built 2026-12-11 for the OIDC build, WPM-T579:
+`WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT`, [supplier-assurance.md](supplier-assurance.md)). The tokens WPM accepts stay as they are (PASETO from the authentication service).
 

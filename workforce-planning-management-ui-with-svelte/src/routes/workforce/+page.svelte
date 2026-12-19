@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { isoDateIn } from "#lib/reader-calendar.js";
-  import { formatDateRange, formatDateTimeRange, formatNumber, formatTime } from "#lib/locale-format.js";
+  import { isoDateIn, utcDateIso } from "#lib/reader-calendar.js";
+  import { formatDateRange, formatDateTimeRange, formatInteger, formatNumber, formatTime } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { decideLeave, ergonomicIssues, listLeaveRequestsPage, listShifts, workingTime } from "#lib/api/wpm.js";
-  import { t, tf, tv } from "#lib/i18n.svelte.js";
+  import { decideLeave, ergonomicIssues, listLeaveRequestsPage, listShiftsPage, workingTime, type ShiftRow } from "#lib/api/wpm.js";
+  import { t, tf, tn, tv } from "#lib/i18n.svelte.js";
+  import { shiftCover } from "#lib/shift-cover.js";
   import { ergonomicItemLabel } from "#lib/ergonomics.js";
   import { createLoader } from "#lib/loader.svelte.js";
   import { createPagedLoader } from "#lib/paged.svelte.js";
@@ -18,7 +19,6 @@
   } from "@lilydesignsystem/svelte-data-grid";
   import type { PendingLeave } from "#lib/api/types.js";
 
-  type ShiftRow = Awaited<ReturnType<typeof listShifts>>[number];
   type WorkingTimeSignals = Awaited<ReturnType<typeof workingTime>>;
 
   let actionError = $state<string | null>(null);
@@ -28,36 +28,42 @@
   const pendingList = createPagedLoader<PendingLeave>(() => (limit, cursor) =>
     listLeaveRequestsPage({ limit, cursor }),
   );
+  // The shift board asks for a window, from now with no end, and comes a page at a time: a board longer
+  // than a page says so and offers the rest, never a silent cut (WPM-T710). The page says which window it shows.
+  const shiftList = createPagedLoader<ShiftRow>(() => {
+    // The service reads `from` as a UTC day, so it is sent the UTC date of now, not the reader's own date: a reader
+    // ahead of UTC would otherwise ask from a midnight still to come and lose a shift under way.
+    const from = utcDateIso();
+    return (limit, cursor) => listShiftsPage({ from, limit, cursor });
+  });
   const loader = createLoader(async () => {
-    // The shift board, working-time signals and ergonomic issues are read in parallel.
-    const [shiftsResult, signalsResult, ergResult] = await Promise.allSettled([
-      listShifts(),
+    // The working-time signals and ergonomic issues are read in parallel.
+    const [signalsResult, ergResult] = await Promise.allSettled([
       workingTime(),
       ergonomicIssues(),
     ]);
     // One that failed is the page's error: nothing is drawn as empty for it (an unknown is never a zero).
-    for (const result of [shiftsResult, signalsResult, ergResult]) {
+    for (const result of [signalsResult, ergResult]) {
       if (result.status === "rejected") throw result.reason;
     }
     if (
-      shiftsResult.status !== "fulfilled" ||
       signalsResult.status !== "fulfilled" ||
       ergResult.status !== "fulfilled"
     ) {
       throw new Error("a read did not finish");
     }
     return {
-      shifts: shiftsResult.value as ShiftRow[],
       signals: signalsResult.value as WorkingTimeSignals,
       ergIssues: ergResult.value,
     };
   });
   const pending = $derived(pendingList.items);
-  const shifts = $derived(loader.data?.shifts ?? []);
+  const shifts = $derived(shiftList.items ?? []);
   const signals = $derived(loader.data?.signals ?? null);
   const ergIssues = $derived(loader.data?.ergIssues ?? null);
-  const error = $derived(loader.error ?? pendingList.error);
-  const load = () => Promise.all([loader.load(), pendingList.load()]);
+  // A failed read of the board is the page's error like any other: it is never drawn as an empty board.
+  const error = $derived(loader.error ?? pendingList.error ?? shiftList.error);
+  const load = () => Promise.all([loader.load(), pendingList.load(), shiftList.load()]);
 
   $effect(() => {
     void load();
@@ -73,6 +79,10 @@
     }
   }
 
+  /** Seats filled of seats needed, each in the page's digits ("1,200 / 1,500"; WPM-T724). */
+  const filled = (assigned: number, required: number) =>
+    `${formatInteger(assigned)} / ${formatInteger(required)}`;
+
   const leaveEvents = $derived(
     (pending ?? []).map((r) => ({
       id: r.pid,
@@ -81,12 +91,21 @@
       title: `${r.worker_display_name} · ${tv(r.kind)}`,
     })),
   );
+  /** "1 assigned person is not available", in the reader's plural form; never a reason (WPM-T711). */
+  const notAvailable = (people: number) => tn("wf.notAvailable", people, { count: people });
+
+  // Each shift with its cover: the seats held by someone available, not by someone merely assigned (WPM-T711).
+  const covered = $derived(shifts.map((s) => ({ ...s.shift, ...shiftCover(s) })));
   const shiftEvents = $derived(
-    shifts.map((s) => ({
-      id: s.shift.pid,
-      date: isoDateIn(new Date(s.shift.starts_at)),
-      title: `${s.shift.department} ${formatTime(s.shift.starts_at)}`,
-      values: { filled: `${s.assignments.length} / ${s.shift.required_headcount}` },
+    covered.map((s) => ({
+      id: s.pid,
+      date: isoDateIn(new Date(s.starts_at)),
+      title: `${s.department} ${formatTime(s.starts_at)}`,
+      values: {
+        filled: s.unavailable
+          ? `${filled(s.filled, s.required)} · ${notAvailable(s.unavailable)}`
+          : filled(s.filled, s.required),
+      },
     })),
   );
 
@@ -118,10 +137,10 @@
         formatDateTimeRange(String(r.starts_at), String(r.ends_at)),
     },
     {
-      id: "assigned",
+      id: "filled",
       header: t("columns.filled"),
       sortable: true,
-      format: (v, r) => `${v} / ${r.required_headcount}`,
+      cell: coverCell,
     },
   ]);
   const ergColumns = $derived<DataGridColumn[]>([
@@ -146,6 +165,13 @@
 </script>
 
 <svelte:head><title>{page.data.title}</title></svelte:head>
+
+{#snippet coverCell({ row }: { row: DataGridRow })}
+  {filled(Number(row.filled), Number(row.required))}
+  {#if row.unavailable}
+    <span class="chip warn" data-testid="cover-note">{notAvailable(Number(row.unavailable))}</span>
+  {/if}
+{/snippet}
 
 {#snippet decideCell({ row }: { row: DataGridRow })}
   {@const request = row as unknown as PendingLeave}
@@ -176,7 +202,9 @@
   {@const flag = row as unknown as NonNullable<typeof signals>["flagged"][number]}
   {@const floor = flag.limits.min_daily_rest_minutes}
   {#each flag.rest_breaches as breach (breach.prev_end)}
-    <span class="chip">{tf("wf.restUnder", { limit: floor.state === "resolved" && typeof floor.value === "number" ? Math.round(floor.value / 60) : "?" })}: {Math.floor(breach.gap_minutes / 60)}h{breach.gap_minutes % 60 ? ` ${breach.gap_minutes % 60}m` : ""}</span>
+    <span class="chip">{tf("wf.restUnder", { limit: floor.state === "resolved" && typeof floor.value === "number" ? Math.round(floor.value / 60) : "?" })}: {breach.gap_minutes % 60
+        ? tf("wf.gapHoursMinutes", { hours: Math.floor(breach.gap_minutes / 60), minutes: breach.gap_minutes % 60 })
+        : tf("wf.gapHours", { hours: Math.floor(breach.gap_minutes / 60) })}</span>
   {/each}
 {/snippet}
 
@@ -184,7 +212,7 @@
 
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
-{:else if pending === null || loader.data === null}
+{:else if pending === null || loader.data === null || shiftList.items === null}
   <p>{t("common.loading")}</p>
 {:else}
   <h2>{t("wf.leaveRequests")}</h2>
@@ -203,13 +231,18 @@
   <CalendarPanel testid="leave-calendar" label={t("calendar.leave")} events={leaveEvents} />
 
   <h2>{t("wf.rota")}</h2>
+  <p class="muted" data-testid="rota-window">{t("wf.rotaWindow")}</p>
   <DataTable
     testid="rota"
     label={t("wf.rota")}
     columns={rotaColumns}
-    rows={shifts.map((s) => ({ ...s.shift, assigned: s.assignments.length })) as unknown as DataGridRow[]}
+    rows={covered as unknown as DataGridRow[]}
     rowId={(row) => String(row.pid)}
   />
+  <div data-testid="rota-more">
+    <LoadMore more={shiftList.more} loading={shiftList.loadingMore} onmore={() => shiftList.showMore()} />
+  </div>
+  {#if shiftList.moreError}<ErrorNote testid="rota-more-error" message={shiftList.moreError} />{/if}
   <CalendarPanel testid="shift-calendar" label={t("calendar.shifts")} events={shiftEvents}
     fields={[{ id: "filled", header: t("columns.filled") }]} />
 

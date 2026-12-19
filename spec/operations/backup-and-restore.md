@@ -61,8 +61,19 @@ WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key WORKFORCE_PLAN
 - `restore.sh` checks the checksum when supplied. For an encrypted archive it also checks the `.hmac` tag
   with `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE` before decrypting into a private temporary directory
   that is removed on exit. A tag mismatch reports a wrong key or a damaged or altered file and exits with code 4.
-  It refuses a target that already has public tables. The archive import runs in one database transaction.
-  If it fails, correct the cause and retry on the same target.
+  **A backup made before 2026-11-30** (by the `backup.sh` of release v0.1.5 or earlier) has a tag in an older
+  format. `restore.sh` refuses it with code 4 and, when the key is the right one, says that this is the cause;
+  restore it with that release's `restore.sh` and take a new backup, as the
+  [upgrade guide](upgrade-and-migration.md#encrypted-backups-made-before-2026-11-30-wpm-t718) describes (WPM-T718).
+- `restore.sh` refuses a target that is not empty, with exit code 3, before it decrypts anything, and names
+  what it found (the first ten). Not empty means any table, view, materialized view, sequence, foreign table,
+  type, function, procedure or aggregate outside the system schemas, in `public` or in any other schema
+  (WPM-T719). Not counted: what an installed extension owns (a platform may install its own), and a schema with
+  nothing in it. The archive import runs in one database transaction. If it fails, correct the cause and retry
+  on the same target.
+- With `APP_ENV` unset or `production`, `restore.sh` refuses with exit code 2, before the import, when the replay is to run and
+  `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` is not set: the replay starts the service, which does not start unnamed in
+  production (WPM-R277). Set it to the name the deployment already has.
 - Erasure replay follows a successful import and requires `WORKFORCE_PLANNING_MANAGEMENT_BIN`. A supplied ledger
   must be a readable file before the import starts. An explicit `--skip-replay` prints a warning.
   If replay fails after import, keep the service offline, correct the error, and rerun the replay on the restored
@@ -100,15 +111,22 @@ least as long as the longest-kept backup.
 2. backs it up and records a row checksum for **every table**;
 3. starts the service, then terminates and **erases a worker after the backup**, and
    exports the ledger as the cron job would;
-4. checks a missing ledger is refused, introduces an index name conflict after the archive was made,
-   checks the failed import left no public tables, removes the conflict, and retries on the same database;
+4. checks `restore.sh` refuses a missing ledger and refuses each kind of non-empty target by name (a table in
+   `public`, a table in another schema, a partitioned table, a view, a sequence, a type, a function); cuts an
+   unencrypted archive short so that its import fails part way, and checks the failed import left nothing in
+   the target; then restores the backup into that same database with `--skip-replay`, and checks the warning;
 5. checks every restored table's checksum equals the backup's, that all migrations are
    recorded, and that the erased person is back (the problem being solved);
-6. replays the exported ledger and checks the person is erased again;
-7. starts the real service on the restored database and checks it answers, with the
+6. checks a production restore with no deployment name is refused, then restores the backup again as an operator would, with
+   the name, the exported ledger and `APP_ENV` unset, so that
+   **`restore.sh` itself replays the erasures** (WPM-T719), into a database that already holds an extension
+   and an empty schema (neither makes a target non-empty), and checks the person is erased again;
+7. starts the real service on that restored and replayed database and checks it answers, with the
    erased person a `404`.
 
-**What it does not prove**: that the *full* request test suite passes on restored data
+**What it does not prove**: that a backup in the older tag format is refused (run by hand on 2026-12-10, see the
+[upgrade guide](upgrade-and-migration.md#encrypted-backups-made-before-2026-11-30-wpm-t718)); what `restore.sh`
+says when the replay itself fails; that the *full* request test suite passes on restored data
 (that suite truncates its database when it boots, so it cannot run against a restore);
 that a deployer's own backup storage, encryption and access controls work; WAL archiving
 or point-in-time recovery; or restore time at the deployer's data size.

@@ -15,11 +15,12 @@
   import { todayIso } from "#lib/reader-calendar.js";
   import { formatNumber, formatPercentValue, formatSigned } from "#lib/locale-format.js";
   import { onMount } from "svelte";
+  import { PAGE_SIZE, counted, type Counted } from "#lib/paged.js";
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
   import {
     listOpenEscalations,
-    listRequisitions,
+    listRequisitionsPage,
     successionGaps,
     workforceInsights,
     workforceMetrics,
@@ -44,7 +45,8 @@
   let insights = $state<Insights | null>(null);
   let trend = $state<TrendPoint[]>([]);
   let gaps = $state<number | null>(null);
-  let openRoles = $state<number | null>(null);
+  /** Open vacancies counted on the first page of the list; `more` when the service says more follow (WPM-T721). */
+  let openRoles = $state<Counted | null>(null);
   /** Open escalations across the caller's organizations; null when they cannot be loaded. */
   let escalations = $state<{ count: number; oldest: number | null } | null>(null);
   const organizationRefs = $derived((page.data.scope ?? []) as string[]);
@@ -79,11 +81,11 @@
       const dates = trendDates(today);
       const [g, open, ...months] = await Promise.all([
         settle(successionGaps()),
-        settle(listRequisitions("open")),
+        settle(listRequisitionsPage({ status: "open", limit: PAGE_SIZE })),
         ...dates.map((d) => settle(workforceMetrics({ from: d, to: d }))),
       ]);
       gaps = g ? g.gaps.length : null;
-      openRoles = open ? open.length : null;
+      openRoles = open ? counted(open) : null;
       if (organizationRefs.length > 0) {
         const lists = await Promise.all(organizationRefs.map((o) => settle(listOpenEscalations(o))));
         if (lists.every((x) => x !== null)) {
@@ -164,9 +166,17 @@
 
   <a class="cx-tile cx-kpi" href={l("/requisitions")} data-testid="kpi-open">
     <span class="cx-label">{t("dash.openRequisitions")}</span>
-    <strong class="cx-hero">{formatNumber(openRoles)}</strong>
+    <strong class="cx-hero"
+      >{openRoles === null
+        ? formatNumber(null)
+        : openRoles.more
+          ? tf("paging.countPlus", { count: openRoles.count })
+          : formatNumber(openRoles.count)}</strong
+    >
     <span class="cx-sub">
-      {#if metrics?.time_to_fill}
+      {#if openRoles?.more}
+        <span data-testid="kpi-open-first-only">{tf("paging.firstCounted", { count: openRoles.count })}</span>
+      {:else if metrics?.time_to_fill}
         {mean(metrics.time_to_fill.median_days)} {t("metrics.days")} · {t("metrics.timeToFill")}
       {:else}{dash}{/if}
     </span>

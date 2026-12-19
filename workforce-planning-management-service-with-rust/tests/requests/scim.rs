@@ -280,3 +280,48 @@ async fn a_push_with_no_id_an_unresolved_conflict_or_no_provider_fails() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A person's record goes to the configured provider and nowhere else: an answer that points elsewhere is a failure.
+async fn a_redirect_is_a_failure_and_nothing_is_sent_to_where_it_points() {
+    crate::requests::request_open(|request, ctx| async move {
+        for code in [301, 302, 307, 308] {
+            let elsewhere: Shared = Arc::default();
+            let target = format!("{}/Users", serve(elsewhere.clone()).await);
+            let app = Router::new().route(
+                "/Users",
+                post(move || {
+                    let target = target.clone();
+                    async move {
+                        (
+                            StatusCode::from_u16(code).unwrap(),
+                            [(axum::http::header::LOCATION, target)],
+                        )
+                    }
+                }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base_url = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+            let org = an_org();
+            let number = format!("SR-{}", uuid::Uuid::new_v4().simple());
+            hire(&request, &org, &number, None, "2020-01-05").await;
+            let cfg = Config {
+                base_url,
+                token: "scim-secret".into(),
+                organization: Some(org),
+            };
+            let summary = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
+            assert_eq!(summary.failed, 1, "{code}: {summary:?}");
+            assert_eq!(summary.created, 0, "{code}: {summary:?}");
+            assert!(
+                elsewhere.calls.lock().unwrap().is_empty(),
+                "{code}: the record was sent on"
+            );
+        }
+    })
+    .await;
+}

@@ -11,7 +11,8 @@
     addCutoverRole,
     createCutover,
     cutoverReadiness,
-    listCutovers,
+    cutoverReadinessPage,
+    listCutoversPage,
     listRoleProfiles,
     listSkillPools,
     removeCutover,
@@ -23,49 +24,70 @@
   import OrgPicker from "#lib/components/OrgPicker.svelte";
   import WriteResult from "#lib/components/WriteResult.svelte";
   import { t, tf, tp } from "#lib/i18n.svelte.js";
-  import { attempt, errorText, type Failure } from "#lib/write.js";
+  import { attempt, type Failure } from "#lib/write.js";
   import { stateLabel } from "#lib/stateLabel.js";
+  import { readEach } from "#lib/bounded.js";
+  import { routeMissing } from "#lib/batch.js";
+  import { createPagedLoader } from "#lib/paged.svelte.js";
+  import LoadMore from "#lib/components/LoadMore.svelte";
 
   let org = $state("");
-  let cutovers = $state<Cutover[] | null>(null);
-  let readiness = $state<Record<string, CutoverReadiness>>({});
-  let error = $state<string | null>(null);
+  /** A cutover with its readiness; `null` when that read failed, which is "not known", never "ready". */
+  type Row = { cutover: Cutover; readiness: CutoverReadiness | null };
+
+  /** Cutovers to a page: each is three checks on the service, so a page is kept to the service's own size. */
+  const PAGE = 50;
+
+  // The cutovers come a page at a time with their readiness, in one read for the page (WPM-T722), so a long list says
+  // so and offers the rest (WPM-T721). A service from before that read answers that the route is not there; then the
+  // list is read, and each cutover's readiness with it, a few at a time, and one whose readiness could not be read
+  // says so. Which way an organization's list is read is settled on its first page and kept: the two reads' cursors
+  // are not each other's.
+  let together = true;
+  const list = createPagedLoader<Row>(() => {
+    const chosen = org;
+    return async (_limit, cursor) => {
+      if (together) {
+        try {
+          const page = await cutoverReadinessPage(chosen, PAGE, cursor);
+          return {
+            items: page.items.map((r) => ({ cutover: r.cutover, readiness: r })),
+            next: page.next,
+          };
+        } catch (cause) {
+          // Only a missing route, and only before any page of it was shown; any other failure is the page's error.
+          if (cursor !== null || !routeMissing(cause)) throw cause;
+          together = false;
+        }
+      }
+      const found = await listCutoversPage(chosen, PAGE, cursor);
+      const read = await readEach(found.items, (c) => cutoverReadiness(c.pid));
+      return {
+        items: read.map(({ item, value }) => ({ cutover: item, readiness: value })),
+        next: found.next,
+      };
+    };
+  });
+  const cutovers = $derived(list.items);
+  const error = $derived(list.error);
 
   let pools = $state<SkillPool[]>([]);
   let roleProfiles = $state<Array<{ pid: string; job_title: string }>>([]);
   let failed = $state<Failure | null>(null);
   let reload = $state(0);
 
-  const message = (cause: unknown) => (errorText(cause));
-
+  // Another organization is another list, from its first page; a write reads the pages already shown again.
+  let listed = "";
   $effect(() => {
     const chosen = org;
     void reload;
     if (!chosen) return;
-    let current = true;
-    void (async () => {
-      try {
-        const list = await listCutovers(chosen);
-        const settled = await Promise.allSettled(
-          list.map((c) => cutoverReadiness(c.pid)),
-        );
-        const loaded = settled
-          .filter(
-            (r): r is PromiseFulfilledResult<CutoverReadiness> =>
-              r.status === "fulfilled",
-          )
-          .map((r) => r.value);
-        if (!current) return;
-        cutovers = list;
-        readiness = Object.fromEntries(loaded.map((r) => [r.cutover.pid, r]));
-        error = null;
-      } catch (cause) {
-        if (current) error = message(cause);
-      }
-    })();
-    return () => {
-      current = false;
-    };
+    if (chosen !== listed) {
+      listed = chosen;
+      together = true;
+      list.reset();
+    }
+    void list.load();
   });
 
   // What the planning forms choose from; a caller who may not read them just gets empty lists.
@@ -149,11 +171,10 @@
 {:else if cutovers.length === 0}
   <p class="muted" data-testid="no-cutovers">{t("cut.none")}</p>
 {:else}
-  {#if cutovers.some((c) => CHECKS.some(([key]) => readiness[c.pid]?.checks[key].reasons.some((_, i) => !reasonText(readiness[c.pid]!.checks[key], i).translated)))}
+  {#if cutovers.some(({ readiness: r }) => r !== null && CHECKS.some(([key]) => r.checks[key].reasons.some((_, i) => !reasonText(r.checks[key], i).translated)))}
     <p class="muted small">{t("cut.reasonsEnglish")}</p>
   {/if}
-  {#each cutovers as c (c.pid)}
-    {@const r = readiness[c.pid]}
+  {#each cutovers as { cutover: c, readiness: r } (c.pid)}
     <section class="panel" data-testid="cutover">
       <h2>
         {c.name}
@@ -161,6 +182,12 @@
           <span class="state {r.readiness}" data-testid="overall" data-status={r.readiness}>
             <span aria-hidden="true">{MARK[r.readiness]}</span>
             {t("cut.overall")}: {stateLabel(r.readiness)}
+          </span>
+        {:else}
+          <!-- The read failed: said in words, with the mark and the dashed border of "unknown", never left blank. -->
+          <span class="state unknown" data-testid="overall-not-read">
+            <span aria-hidden="true">{MARK.unknown}</span>
+            {t("cut.overall")}: {t("cut.notRead")}
           </span>
         {/if}
       </h2>
@@ -196,6 +223,8 @@
           <p class="muted">{t("cut.basisText")}</p>
           <p class="muted small">{t("common.fromService")}: {r.basis}</p>
         </details>
+      {:else}
+        <ErrorNote testid="readiness-not-read" message={t("cut.notReadHint")} />
       {/if}
       <details>
         <summary>{t("cut.addRole")}</summary>
@@ -260,6 +289,8 @@
       </button>
     </section>
   {/each}
+  <LoadMore more={list.more} loading={list.loadingMore} onmore={() => list.showMore()} />
+  {#if list.moreError}<ErrorNote testid="more-error" message={list.moreError} />{/if}
 {/if}
 
 {#if org}

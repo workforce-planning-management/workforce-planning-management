@@ -885,3 +885,192 @@ async fn the_directory_search_stops_at_the_organizations_the_caller_can_read() {
     })
     .await;
 }
+
+/// WPM-T760: what a person may change about themselves beyond their details has a route of their own. Each works for the person under
+/// the shipped policy; HR's route for the same thing stays refused to them; and a neighbour cannot reach another's row.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one scenario read top to bottom
+async fn a_person_keeps_their_own_skills_career_cover_groups_and_swaps() {
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+            keys.to_string(),
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE",
+            REFERENCE_POLICY_FILE,
+        );
+    }
+    let (p1, p2, p3) = (
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+    );
+    let bearer = |t: String| format!("Bearer {t}");
+    let me = bearer(sign_as(&kid, &p1.to_string(), &[]));
+    let neighbour = bearer(sign_as(&kid, &p2.to_string(), &[]));
+    let no_record = bearer(sign_as(&kid, &p3.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-user", &[("svc", &["true"])]));
+
+    request::<App, _, _>(|request, ctx| async move {
+        let org = format!("organization:{}", uuid::Uuid::new_v4());
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let get = |url: String, token: String| {
+            let request = &request;
+            async move { request.get(&url).add_header("authorization", token).await }
+        };
+        let post = |url: String, token: String, body: Value| {
+            let request = &request;
+            async move { request.post(&url).add_header("authorization", token).json(&body).await }
+        };
+        let put = |url: String, token: String, body: Value| {
+            let request = &request;
+            async move { request.put(&url).add_header("authorization", token).json(&body).await }
+        };
+        let delete = |url: String, token: String| {
+            let request = &request;
+            async move { request.delete(&url).add_header("authorization", token).await }
+        };
+        let ok = |r: axum_test::TestResponse, what: &str| {
+            assert_eq!(r.status_code(), 200, "{what}: {}", r.text());
+            r.json::<Value>()
+        };
+        let pid_of = |v: &Value| v["pid"].as_str().expect("a pid").to_string();
+
+        let mut workers = Vec::new();
+        for (person, number) in [(p1, "OWN-1"), (p2, "OWN-2")] {
+            let made = ok(post("/api/workers".into(), svc.clone(), json!({
+                "person_ref": format!("person:{person}"), "organization_ref": org,
+                "worker_number": number, "display_name": format!("Test Worker {number}"),
+                "employment_type": "permanent", "department": "engineering",
+                "job_title": "Engineer", "hired_on": "2023-01-05",
+            })).await, number);
+            let pid = pid_of(&made);
+            ok(post(format!("/api/workers/{pid}/status"), svc.clone(), json!({ "to": "active" })).await, "active");
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO organization_memberships (pid, person_ref, organization_ref, role, starts_on) \
+                 VALUES ('{}', 'person:{person}', '{org}', 'member', '2023-01-05')", uuid::Uuid::new_v4())))
+                .execute(pool).await.unwrap();
+            workers.push(pid);
+        }
+        let (w1, w2) = (workers[0].clone(), workers[1].clone());
+        // Groups and rotas are made by someone who belongs to the organization, the service included.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO organization_memberships (pid, person_ref, organization_ref, role, starts_on) \
+             VALUES ('{}', 'person:svc-user', '{org}', 'hr_admin', '2023-01-05')", uuid::Uuid::new_v4())))
+            .execute(pool).await.unwrap();
+        let skill = pid_of(&ok(post("/api/skills".into(), svc.clone(), json!({ "name": format!("OWN {tag}"), "category": "technical" })).await, "skill"));
+        let role = pid_of(&ok(post("/api/role-profiles".into(), svc.clone(), json!({ "job_title": format!("OWN role {tag}") })).await, "role"));
+        sqlx::query("UPDATE role_profiles SET framework_slug = 'uk-gdad-pcf' WHERE pid = $1")
+            .bind(uuid::Uuid::parse_str(&role).unwrap()).execute(pool).await.unwrap();
+        sqlx::query(r#"INSERT INTO skill_external_refs (pid, skill_pid, framework_slug, "ref", label) VALUES ($1, $2, 'uk-gdad-pcf', $3, 'OWN')"#)
+            .bind(uuid::Uuid::new_v4()).bind(uuid::Uuid::parse_str(&skill).unwrap()).bind(format!("pcf:{tag}"))
+            .execute(pool).await.unwrap();
+
+        // ── HR's routes stay HR's, and the new ones need a person with a record ─────────────────────────
+        let declared = json!({ "skill_pid": skill, "proficiency": 3 });
+        let goal = json!({ "kind": "skill", "skill_pid": skill, "target_level": 4, "horizon": "within_1y" });
+        let cover = json!({ "backup_pid": w2 });
+        let award = json!({ "kind": "professional", "title": "Chartered Engineer" });
+        // Whole paths, so the route-coverage check does not read a `{name}` here as a call to every route.
+        for (own, body) in [
+            ("/api/me/skill-history/past", json!({ "skill_pid": skill, "proficiency": 2, "started_on": "2020-01-01", "ended_on": "2020-12-31" })),
+            ("/api/me/aspirations", goal.clone()),
+            ("/api/me/backups", cover.clone()),
+            ("/api/me/qualifications", award.clone()),
+        ] {
+            let hrs = own.replace("/api/me/", &format!("/api/workers/{w1}/"));
+            assert_eq!(post(hrs, me.clone(), body.clone()).await.status_code(), 403, "HR's route for {own}");
+            assert_eq!(post(own.to_string(), no_record.clone(), body.clone()).await.status_code(), 404, "{own} with no record");
+            assert_eq!(request.post(own).json(&body).await.status_code(), 401, "{own} with no token");
+        }
+        assert_eq!(put(format!("/api/workers/{w1}/skills"), me.clone(), declared.clone()).await.status_code(), 403);
+        assert_eq!(put("/api/me/skills".into(), no_record.clone(), declared.clone()).await.status_code(), 404);
+
+        // ── Skills, current role, history ───────────────────────────────────────────────────────────────
+        let mine = ok(put("/api/me/skills".into(), me.clone(), declared.clone()).await, "declare");
+        assert_eq!(mine["worker_pid"], w1.as_str(), "the person is the token's");
+        assert_eq!(mine["proficiency"], 3);
+        let selected = json!({ "selections": [{ "ref": skill, "proficiency": 4 }] });
+        assert_eq!(put("/api/me/framework-roles/uk-gdad-pcf/skills".into(), me.clone(), selected.clone()).await.status_code(), 422, "a role first");
+        let chosen = ok(put("/api/me/framework-roles/uk-gdad-pcf".into(), me.clone(), json!({ "role_profile_pid": role })).await, "role");
+        assert_eq!(chosen["role_label"], format!("OWN role {tag}"));
+        assert_eq!(put("/api/me/framework-roles/no-such".into(), me.clone(), json!({ "role_profile_pid": role })).await.status_code(), 422);
+        let saved = ok(put("/api/me/framework-roles/uk-gdad-pcf/skills".into(), me.clone(), selected).await, "role skills");
+        assert_eq!(saved["declared"], 1);
+        ok(post("/api/me/framework-roles/uk-gdad-pcf/past".into(), me.clone(),
+            json!({ "role_profile_pid": role, "started_on": "2019-01-01", "ended_on": "2019-12-31" })).await, "past role");
+        ok(post("/api/me/skill-history/past".into(), me.clone(),
+            json!({ "skill_pid": skill, "proficiency": 2, "started_on": "2020-01-01", "ended_on": "2020-12-31" })).await, "past skill");
+        delete("/api/me/framework-roles/uk-gdad-pcf".into(), me.clone()).await.assert_status_ok();
+        let roles = ok(get(format!("/api/workers/{w1}/role-history"), me.clone()).await, "role history");
+        let roles = roles.as_array().unwrap();
+        assert_eq!(roles.len(), 2);
+        assert!(roles.iter().all(|r| r["on_behalf"] == false && r["current"] == false), "{roles:?}");
+
+        // ── Aspirations: private unless shared, and nobody else's to touch ──────────────────────────────
+        let idea = pid_of(&ok(post("/api/me/aspirations".into(), me.clone(), goal).await, "aspiration"));
+        assert_eq!(put(format!("/api/me/aspirations/{idea}"), neighbour.clone(), json!({ "visibility": "everyone" })).await.status_code(), 404);
+        assert_eq!(delete(format!("/api/me/aspirations/{idea}"), neighbour.clone()).await.status_code(), 404);
+        assert_eq!(put(format!("/api/aspirations/{idea}"), me.clone(), json!({ "status": "active" })).await.status_code(), 403, "HR's route");
+        let shared = ok(put(format!("/api/me/aspirations/{idea}"), me.clone(), json!({ "visibility": "manager" })).await, "share");
+        assert_eq!(shared["visibility"], "manager");
+        delete(format!("/api/me/aspirations/{idea}"), me.clone()).await.assert_status_ok();
+
+        // ── Backups ─────────────────────────────────────────────────────────────────────────────────────
+        let backup = pid_of(&ok(post("/api/me/backups".into(), me.clone(), cover).await, "backup"));
+        assert_eq!(put(format!("/api/me/backups/{backup}"), neighbour.clone(), json!({ "note": "x" })).await.status_code(), 404);
+        assert_eq!(delete(format!("/api/me/backups/{backup}"), neighbour.clone()).await.status_code(), 404);
+        let noted = ok(put(format!("/api/me/backups/{backup}"), me.clone(), json!({ "note": "knows the rota" })).await, "note");
+        assert_eq!(noted["note"], "knows the rota");
+        delete(format!("/api/me/backups/{backup}"), me.clone()).await.assert_status_ok();
+
+        // ── Groups: a member, never a self-made lead; a lead HR named stays one ─────────────────────────
+        let group = pid_of(&ok(post("/api/groups".into(), svc.clone(), json!({ "organization_ref": org, "name": format!("Guild {tag}"), "kind": "practice" })).await, "group"));
+        assert_eq!(post(format!("/api/groups/{group}/members"), me.clone(), json!({ "worker_pid": w1, "role": "lead" })).await.status_code(), 403, "HR's route");
+        let joined = ok(post(format!("/api/me/groups/{group}/membership"), me.clone(), json!({ "role": "lead" })).await, "join");
+        assert_eq!(joined["role"], "member", "asking to lead is not a way to lead");
+        ok(post(format!("/api/groups/{group}/members"), svc.clone(), json!({ "worker_pid": w1, "role": "lead" })).await, "HR names a lead");
+        let again = ok(post(format!("/api/me/groups/{group}/membership"), me.clone(), json!({})).await, "join again");
+        assert_eq!(again["role"], "lead");
+        assert_eq!(delete(format!("/api/me/groups/{group}/membership"), neighbour.clone()).await.status_code(), 404, "not a member");
+        delete(format!("/api/me/groups/{group}/membership"), me.clone()).await.assert_status_ok();
+
+        // ── Qualifications: declared by the person, verified only by HR ─────────────────────────────────
+        let held = pid_of(&ok(post("/api/me/qualifications".into(), me.clone(), award).await, "qualification"));
+        let list = ok(get("/api/me/qualifications".into(), me.clone()).await, "my qualifications");
+        assert_eq!(list["qualifications"][0]["status"], "declared");
+        assert_eq!(ok(get("/api/me/qualifications".into(), neighbour.clone()).await, "theirs")["qualifications"], json!([]));
+        assert_eq!(post(format!("/api/qualifications/{held}/verify"), me.clone(), json!({ "evidence_ref": "x" })).await.status_code(), 403);
+        assert_eq!(delete(format!("/api/me/qualifications/{held}"), neighbour.clone()).await.status_code(), 404);
+        ok(delete(format!("/api/me/qualifications/{held}"), me.clone()).await, "remove");
+
+        // ── Rota swaps: each side answers for itself ────────────────────────────────────────────────────
+        let today = workforce_planning_management::dates::today();
+        let day = |n: i64| (today + workforce_planning_management::dates::days(n)).to_string();
+        let rota = pid_of(&ok(post("/api/rotas".into(), svc.clone(), json!({
+            "organization_ref": org, "name": format!("Own {tag}"), "period_days": 7,
+            "starts_on": today.to_string(), "members": [w1, w2] })).await, "rota"));
+        let ask = |from: i64, to: i64| json!({ "taker_pid": w2, "starts_on": day(from), "ends_on": day(to) });
+        // The neighbour is not on call this week, and cannot ask in another's name.
+        let posing = json!({ "requester_pid": w1, "taker_pid": w1, "starts_on": day(0), "ends_on": day(6) });
+        assert_eq!(post(format!("/api/me/rotas/{rota}/swap-requests"), neighbour.clone(), posing).await.status_code(), 422);
+        let first = pid_of(&ok(post(format!("/api/me/rotas/{rota}/swap-requests"), me.clone(), ask(0, 6)).await, "ask"));
+        for answer in ["accept", "decline"] {
+            assert_eq!(post(format!("/api/me/swap-requests/{first}/{answer}"), me.clone(), json!({})).await.status_code(), 404, "the asker cannot {answer}");
+        }
+        assert_eq!(post(format!("/api/me/swap-requests/{first}/cancel"), neighbour.clone(), json!({})).await.status_code(), 404, "the colleague cannot cancel");
+        ok(post(format!("/api/me/swap-requests/{first}/decline"), neighbour.clone(), json!({})).await, "decline");
+        let second = pid_of(&ok(post(format!("/api/me/rotas/{rota}/swap-requests"), me.clone(), ask(0, 6)).await, "ask again"));
+        ok(post(format!("/api/me/swap-requests/{second}/cancel"), me.clone(), json!({})).await, "cancel");
+        let third = pid_of(&ok(post(format!("/api/me/rotas/{rota}/swap-requests"), me.clone(), ask(0, 6)).await, "ask a third time"));
+        let taken = ok(post(format!("/api/me/swap-requests/{third}/accept"), neighbour.clone(), json!({})).await, "accept");
+        assert_eq!(taken["status"], "accepted");
+    })
+    .await;
+}

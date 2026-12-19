@@ -126,3 +126,22 @@ This repository cannot test that the identity provider enforces MFA: its tests s
 the token verification and the persona mapping only. An assessor (for example question C3.5 of the NHS Digital
 Technology Assessment Criteria, see [the assessment](../../docs/united-kingdom/national-health-service/digital-technology-assessment-criteria/2.0/index.md))
 will ask for the policy itself.
+
+### WPM can also refuse a token that does not show it (WPM-R269, built 2026-12-11)
+
+The provider's policy is the control. As a second check, the OIDC build can refuse any token whose sign-in does not show
+what you require: set `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT` to a comma-separated list of `amr:VALUE` and
+`acr:VALUE` ([deployment.md](deployment.md), [supplier-assurance.md](../supplier-assurance.md)). A token is accepted when it
+shows any one of them; one that shows neither claim is refused with `401`. A value that does not read stops the service at
+start.
+
+- **Keycloak** (run here, version 26.0): an access token from a password sign-in states `acr` `1` and no `amr`. So with
+  Keycloak, require the `acr` of the authentication flow that includes your second factor (Keycloak maps a flow's level
+  of authentication to an `acr` value; which value means two factors is your realm's setting, not WPM's), and check one
+  real token before relying on it.
+- **Microsoft Entra ID** (**not run against a tenant**; from Microsoft's access-token claims reference, read
+  2026-12-11): `amr` is an array of the methods used, and the value `mfa` indicates multi-factor authentication; `acr` is
+  `0` or `1` and only in v1.0 tokens, so it does not say whether a second factor was used. That points to `amr:mfa`.
+  Decode one access token issued to WPM's application by your tenant and confirm it carries `amr` with `mfa` after a
+  multi-factor sign-in before you set it: if your tokens do not carry the claim, everyone is refused.
+- Setting a value the provider never states locks every person out. Try it where you can still change the setting.
