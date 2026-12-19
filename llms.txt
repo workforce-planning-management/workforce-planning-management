@@ -96,6 +96,7 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [spec/regulatory.md](spec/regulatory.md): regulatory position: demo software, not yet ready for production use
 - [spec/roadmap.md](spec/roadmap.md): what is beyond the task queue: decisions, dependencies and follow-ups
 - [spec/testing.md](spec/testing.md): how to run each suite, the PostgreSQL and Podman setup
+- [spec/tests/optimizations/index.md](spec/tests/optimizations/index.md): WPM-T761, WPM-T762, WPM-T645, WPM-T646, WPM-T534, WPM-D171, WPM-D203: normative test and local CI optimization rules, smoke/changed/fast tiers, cache boundaries, 4-mirror pre-push deduplication, and measured timings
 - [spec/tolerances.md](spec/tolerances.md): WPM-R140 and WPM-D93: tolerances on a workforce plan in time, cost, resources and risk, red, amber or green, an unknown is never green
 - [spec/pay-transparency.md](spec/pay-transparency.md): WPM-R144–R146 and WPM-D99: the EU Pay Transparency Directive: seven pay gap indicators with a floor, pay information for the worker and none asked of the candidate, the joint pay assessment trigger, and what the spec round checked
 - [spec/statutory-pay-protections.md](spec/statutory-pay-protections.md): WPM-R218–R223 and WPM-D154–D162 (decisions confirmed 2026-11-01): minimum wage, overtime, workers' compensation and unemployment insurance: the research with its confidence, what WPM holds today, and the advice (check and record, never decide or file)

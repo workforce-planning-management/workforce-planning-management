@@ -9,6 +9,7 @@ their original checkpoints (`2026-10-07` / `2026-10-30`).
 - `sh scripts/ci-local.sh --changed` (or `make test-changed`) classifies changed files with `scripts/ci-changes.sh --local-projects` and runs `--smoke` on only the affected projects (`matcher`, `service`, `ui`, `site`, `swift`, `kotlin`, `docs`), fail-fast by default.
 - `sh scripts/ci-local.sh --smoke` (or `make smoke`) runs zero-build formatting, checked-arithmetic, UI lint, and docs checks first, then clippy/type-check, then unit tests (deferring integration binaries, database/Redis/Keycloak/Entra suites, MSRV, mutants, coverage, Playwright, load-smoke, and ZAP to `--fast` or CI).
 - `sh scripts/install-hooks.sh` activates `.githooks/pre-commit` and `.githooks/pre-push` (smoke-first, deduplicated across mirrored push URLs via `target/ci-local/pre-push.stamp`; `WPM_PRE_PUSH_MODE=smoke|fast|off`).
+- Normative optimization rules, cache boundaries, and measured timings live in [tests/optimizations/index.md](tests/optimizations/index.md).
 
 ## Service edition (`workforce-planning-management-service-with-rust`)
 
