@@ -451,23 +451,26 @@
   <RoleGap workerPid={worker.pid} />
   <Mobility workerPid={worker.pid} />
   {@const ownPid = worker.pid}
-  {@const mine = ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).some(
-    (m) => m.worker_pid === ownPid,
-  )}
+  {@const records = ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).filter((m) => m.worker_pid)}
+  {@const mine = records.some((m) => m.worker_pid === ownPid)}
+  <!-- The caller's own routes pick one record, so they are used only by someone who has one (WPM-T760). -->
+  {@const own = mine && records.length === 1}
   <FrameworkRolePanel
     workerPid={worker.pid}
     framework="uk-gdad-pcf"
     title={t("pages.workersPid.role_and_skills_uk_gdad_pcf")}
     actingFor={mine ? undefined : worker.display_name}
+    mine={own}
   />
   <FrameworkRolePanel
     workerPid={worker.pid}
     framework="esco"
     title={t("pages.workersPid.role_and_skills_esco")}
     actingFor={mine ? undefined : worker.display_name}
+    mine={own}
   />
-  <CareerHistory workerPid={worker.pid} />
-  <Aspirations workerPid={worker.pid} />
+  <CareerHistory workerPid={worker.pid} mine={own} />
+  <Aspirations workerPid={worker.pid} mine={own} />
   <SkillGaps workerPid={worker.pid} />
   <EngagementPanel workerPid={worker.pid} />
   <ConversionPanel
@@ -476,15 +479,15 @@
     terminated={worker.terminated_on !== null}
     own={mine}
   />
-  <DeclaredSkills workerPid={worker.pid} />
+  <DeclaredSkills workerPid={worker.pid} mine={own} />
   <JobLevel workerPid={worker.pid} />
   <PayPosition workerPid={worker.pid} />
   <MyAllocations workerPid={worker.pid} />
   <EquipmentPanel workerPid={worker.pid} organizationRef={worker.organization_ref} />
   <ExpenseClaims workerPid={worker.pid} />
   <EmergencyContacts workerPid={worker.pid} />
-  <Backups workerPid={worker.pid} />
+  <Backups workerPid={worker.pid} mine={own} />
   <DottedLinePanel workerPid={worker.pid} />
-  <GroupsPanel workerPid={worker.pid} />
+  <GroupsPanel workerPid={worker.pid} mine={own} />
   <TeamAspirations workerPid={worker.pid} />
 {/if}

@@ -9,7 +9,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { workerMandatoryLearning, workerQualifications } from "#lib/api/wpm.js";
+  import { myQualifications, workerMandatoryLearning, workerQualifications } from "#lib/api/wpm.js";
   import type { MyLearningRow, MyOrganization, QualificationList } from "#lib/api/types.js";
   import { formatDate } from "#lib/locale-format.js";
   import { todayIso } from "#lib/reader-calendar.js";
@@ -22,9 +22,8 @@
     orderLearning,
   } from "#lib/required.js";
 
-  const me = $derived(
-    ((page.data.organizations ?? []) as MyOrganization[]).find((m) => m.worker_pid !== null)?.worker_pid ?? null,
-  );
+  const records = $derived(((page.data.organizations ?? []) as MyOrganization[]).filter((m) => m.worker_pid !== null));
+  const me = $derived(records[0]?.worker_pid ?? null);
 
   let learning = $state<MyLearningRow[] | null>(null);
   let learningError = $state<string | null>(null);
@@ -41,7 +40,7 @@
     },
   );
   const loadQuals = guardedLoad(
-    () => workerQualifications(me ?? ""),
+    () => (records.length === 1 ? myQualifications() : workerQualifications(me ?? "")),
     (answer) => {
       quals = answer;
     },

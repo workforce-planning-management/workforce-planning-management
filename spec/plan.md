@@ -1302,6 +1302,7 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
 | WPM-T603 (WPM-R277) | A database knows which deployment it serves; production does not start unnamed | A service cannot be started against another buyer's database by mistake |
 | WPM-T579, part (WPM-R269) | A token can be required to show a multi-factor sign-in | The buyer's sign-in policy is enforced by the service too |
 | WPM-T586 | Tests hold who learns what, field by field | Evidence for a data protection impact assessment |
+| WPM-T760 (WPM-R318) | A person keeps their own skills, career history, aspirations, backups, groups, qualifications and swaps | The profile page works for an employee with sign-in on, and their pay and grade stay out of reach |
 | WPM-T753, WPM-T758 (WPM-R114) | Reads of leave, emergency contacts, expense claims, job level and post holders are audited | "Who looked at this person's record?" has an answer |
 
 **Advised order for what is open.**

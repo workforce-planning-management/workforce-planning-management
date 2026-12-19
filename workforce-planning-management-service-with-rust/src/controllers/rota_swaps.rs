@@ -104,6 +104,17 @@ async fn request_swap(
 ) -> Result<Response> {
     let rota = find_rota(&ctx, &caller, &pid).await?;
     let requester = writable_worker(&ctx, &caller, payload.requester_pid).await?;
+    request_swap_for(&ctx, &caller, &requester, &rota, payload).await
+}
+
+/// Ask a colleague to take this worker's on-call days. Shared by HR's route and `/api/me`.
+async fn request_swap_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    requester: &workers::Model,
+    rota: &rotas::Model,
+    payload: SwapPayload,
+) -> Result<Response> {
     let today = crate::dates::today();
     rules::validate_swap(
         payload.requester_pid,
@@ -113,8 +124,8 @@ async fn request_swap(
         today,
     )
     .map_err(|e| unprocessable(&e))?;
-    check_members(&ctx, &rota.organization_ref, &[payload.taker_pid]).await?;
-    let (_, _, assignments, _) = compute(&ctx, &rota, payload.starts_on, payload.ends_on).await?;
+    check_members(ctx, &rota.organization_ref, &[payload.taker_pid]).await?;
+    let (_, _, assignments, _) = compute(ctx, rota, payload.starts_on, payload.ends_on).await?;
     if rules::stretches_for(&assignments, requester.pid).is_empty() {
         return Err(unprocessable("the requester is not on call in that window"));
     }
@@ -128,13 +139,13 @@ async fn request_swap(
         SqlDate(payload.starts_on),
         SqlDate(payload.ends_on),
     )
-    .fetch_one(db::pool(&ctx))
+    .fetch_one(db::pool(ctx))
     .await?;
     if open {
         return Err(unprocessable("that swap has already been requested"));
     }
     let request = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO rota_swap_requests (pid, rota_pid, requester_pid, taker_pid, starts_on, ends_on, note, status, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'requested', $8)",
@@ -174,6 +185,36 @@ async fn request_swap(
     .await?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": request }))
+}
+
+/// `POST /api/me/rotas/{pid}/swap-requests` body: as HR's, without the requester, who is the caller.
+#[derive(Debug, Deserialize)]
+pub(crate) struct MySwapPayload {
+    taker_pid: Uuid,
+    starts_on: Date,
+    ends_on: Date,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+/// `POST /api/me/rotas/{pid}/swap-requests` — the caller asks a colleague to take their on-call days (WPM-T760).
+#[debug_handler]
+pub(crate) async fn request_my_swap(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<MySwapPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let rota = find_rota(&ctx, &caller, &pid).await?;
+    let payload = SwapPayload {
+        requester_pid: worker.pid,
+        taker_pid: payload.taker_pid,
+        starts_on: payload.starts_on,
+        ends_on: payload.ends_on,
+        note: payload.note,
+    };
+    request_swap_for(&ctx, &caller, &worker, &rota, payload).await
 }
 
 /// Tell the other party how a request ended.
@@ -233,16 +274,26 @@ async fn accept(
 ) -> Result<Response> {
     let request = find_request(&ctx, &pid).await?;
     let taker = writable_worker(&ctx, &caller, request.taker_pid).await?;
-    let rota = find_rota(&ctx, &caller, &request.rota_pid.to_string()).await?;
+    accept_for(&ctx, &caller, &taker, &request).await
+}
+
+/// This colleague takes the on-call days. Shared by HR's route and `/api/me`.
+async fn accept_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    taker: &workers::Model,
+    request: &rota_swap_requests::Model,
+) -> Result<Response> {
+    let rota = find_rota(ctx, caller, &request.rota_pid.to_string()).await?;
     if !rules::swap_can_move(&request.status, "accepted") {
         return Err(unprocessable(&format!(
             "that request is already {}",
             request.status
         )));
     }
-    check_members(&ctx, &rota.organization_ref, &[taker.pid]).await?;
+    check_members(ctx, &rota.organization_ref, &[taker.pid]).await?;
     let (_, _, assignments, people) =
-        compute(&ctx, &rota, request.starts_on.get(), request.ends_on.get()).await?;
+        compute(ctx, &rota, request.starts_on.get(), request.ends_on.get()).await?;
     let stretches = rules::stretches_for(&assignments, request.requester_pid);
     if stretches.is_empty() {
         return Err(unprocessable(
@@ -255,7 +306,7 @@ async fn accept(
     );
     let froms: Vec<Date> = stretches.iter().map(|run| run.from).collect();
     let tos: Vec<Date> = stretches.iter().map(|run| run.to).collect();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     // Lock and transition the swap request before inserting overrides so concurrent accepts
     // cannot duplicate overrides or race with a cancellation.
     let current_status: String =
@@ -314,6 +365,21 @@ async fn accept(
     format::json(serde_json::json!({ "status": "accepted", "days_moved": stretches.len() }))
 }
 
+/// `POST /api/me/swap-requests/{pid}/accept` — the colleague asked takes it; anyone else's request is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn accept_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let request = find_request(&ctx, &pid).await?;
+    if request.taker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    accept_for(&ctx, &caller, &worker, &request).await
+}
+
 /// `POST /api/rota-swap-requests/{pid}/decline` — the colleague says no.
 #[debug_handler]
 async fn decline(
@@ -323,9 +389,19 @@ async fn decline(
 ) -> Result<Response> {
     let request = find_request(&ctx, &pid).await?;
     let taker = writable_worker(&ctx, &caller, request.taker_pid).await?;
-    let rota = find_rota(&ctx, &caller, &request.rota_pid.to_string()).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
-    decide(&mut tx, &request, "declined").await?;
+    decline_for(&ctx, &caller, &taker, &request).await
+}
+
+/// This colleague says no. Shared by HR's route and `/api/me`.
+async fn decline_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    taker: &workers::Model,
+    request: &rota_swap_requests::Model,
+) -> Result<Response> {
+    let rota = find_rota(ctx, caller, &request.rota_pid.to_string()).await?;
+    let mut tx = db::pool(ctx).begin().await?;
+    decide(&mut tx, request, "declined").await?;
     tell(
         &mut tx,
         request.requester_pid,
@@ -350,6 +426,21 @@ async fn decline(
     format::json(serde_json::json!({ "status": "declined" }))
 }
 
+/// `POST /api/me/swap-requests/{pid}/decline` — the colleague asked says no; anyone else's request is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn decline_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let request = find_request(&ctx, &pid).await?;
+    if request.taker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    decline_for(&ctx, &caller, &worker, &request).await
+}
+
 /// `POST /api/rota-swap-requests/{pid}/cancel` — the requester withdraws it.
 #[debug_handler]
 async fn cancel(
@@ -359,9 +450,19 @@ async fn cancel(
 ) -> Result<Response> {
     let request = find_request(&ctx, &pid).await?;
     let requester = writable_worker(&ctx, &caller, request.requester_pid).await?;
-    let rota = find_rota(&ctx, &caller, &request.rota_pid.to_string()).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
-    decide(&mut tx, &request, "cancelled").await?;
+    cancel_for(&ctx, &caller, &requester, &request).await
+}
+
+/// This person withdraws their request. Shared by HR's route and `/api/me`.
+async fn cancel_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    requester: &workers::Model,
+    request: &rota_swap_requests::Model,
+) -> Result<Response> {
+    let rota = find_rota(ctx, caller, &request.rota_pid.to_string()).await?;
+    let mut tx = db::pool(ctx).begin().await?;
+    decide(&mut tx, request, "cancelled").await?;
     tell(
         &mut tx,
         request.taker_pid,
@@ -384,6 +485,21 @@ async fn cancel(
     .await?;
     tx.commit().await?;
     format::json(serde_json::json!({ "status": "cancelled" }))
+}
+
+/// `POST /api/me/swap-requests/{pid}/cancel` — the person who asked withdraws it; anyone else's request is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn cancel_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let request = find_request(&ctx, &pid).await?;
+    if request.requester_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    cancel_for(&ctx, &caller, &worker, &request).await
 }
 
 /// `GET /api/rotas/{pid}/swap-requests` — a rota's requests, newest first.

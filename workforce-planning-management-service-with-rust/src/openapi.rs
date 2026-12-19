@@ -991,6 +991,59 @@ fn add_integration_paths(document: &mut Value) {
         "/api/skill-mappings/{pid}": {
             "delete": { "tags": ["skills"], "summary": "Withdraw a mapping; gap analysis stops using it at once", "responses": ok("Removed") }
         },
+        "/api/me/skills": {
+            "put": { "tags": ["me"], "summary": "Declare the caller's own level in a skill, as HR's route takes it; a self-service write", "responses": ok("WorkerSkill") }
+        },
+        "/api/me/framework-roles/{framework}": {
+            "put": { "tags": ["me"], "summary": "Set the caller's own current role in a framework; a self-service write", "responses": ok("FrameworkRole") },
+            "delete": { "tags": ["me"], "summary": "Clear the caller's own role; declared skills stay; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/framework-roles/{framework}/skills": {
+            "put": { "tags": ["me"], "summary": "Declare the caller's own skills for their role in a framework; a self-service write", "responses": ok("Counts") }
+        },
+        "/api/me/framework-roles/{framework}/past": {
+            "post": { "tags": ["me"], "summary": "Record a role the caller held in the past, with its dates; a self-service write", "responses": ok("FrameworkRole") }
+        },
+        "/api/me/skill-history/past": {
+            "post": { "tags": ["me"], "summary": "Record a skill level the caller held in the past, with its dates; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/aspirations": {
+            "post": { "tags": ["me"], "summary": "Record the caller's own aspiration, private unless they share it; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/aspirations/{pid}": {
+            "put": { "tags": ["me"], "summary": "Change one of the caller's own aspirations; anyone else's is a 404; a self-service write", "responses": ok("Aspiration") },
+            "delete": { "tags": ["me"], "summary": "Drop one of the caller's own aspirations; anyone else's is a 404; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/backups": {
+            "post": { "tags": ["me"], "summary": "Name who covers for the caller (up to 3), optionally for a dated window; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/backups/{pid}": {
+            "put": { "tags": ["me"], "summary": "Change one of the caller's own backups; anyone else's is a 404; a self-service write", "responses": ok("Backup") },
+            "delete": { "tags": ["me"], "summary": "Stop naming one of the caller's own backups; anyone else's is a 404; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/groups/{pid}/membership": {
+            "post": { "tags": ["me"], "summary": "Join a group as a member (naming a lead stays with HR; a lead who joins again stays one); a self-service write", "responses": ok("Member") },
+            "delete": { "tags": ["me"], "summary": "Leave a group; it stays as past membership; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/qualifications": {
+            "get": { "tags": ["me"], "summary": "The caller's own qualifications and how each requirement of their current role stands", "responses": ok("Qualifications") },
+            "post": { "tags": ["me"], "summary": "Add the caller's own qualification; it is declared until HR verifies it; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/qualifications/{pid}": {
+            "delete": { "tags": ["me"], "summary": "Remove one of the caller's own qualifications; anyone else's is a 404; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/rotas/{pid}/swap-requests": {
+            "post": { "tags": ["me"], "summary": "Ask a colleague to take the caller's own on-call days (taker_pid, starts_on, ends_on, optional note); a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/swap-requests/{pid}/accept": {
+            "post": { "tags": ["me"], "summary": "Accept a swap asked of the caller; any other is a 404; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/swap-requests/{pid}/decline": {
+            "post": { "tags": ["me"], "summary": "Decline a swap asked of the caller; any other is a 404; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/swap-requests/{pid}/cancel": {
+            "post": { "tags": ["me"], "summary": "Withdraw a swap the caller asked for; any other is a 404; a self-service write", "responses": ok("Ok") }
+        },
         "/api/reports/pay-range": {
             "get": { "tags": ["reports"], "summary": "Pay position analysis (?organization=&as_of=&cutoff=): compa-ratio (pay over the band midpoint) and range penetration per band, level, department and location, and the groups far from everyone (cut-off in percentage points, default 10). Aggregates: groups under the floor are withheld with no count, a total that would reveal one is not shown, workers with no pay or no band are counted not zeroed. Needs an unmasked salary read; proposes no pay change. Audited", "responses": ok("The analysis") }
         },
@@ -1054,6 +1107,26 @@ const ANSWERS: &[(&str, &str, Answer)] = &[
         Answer::Schema("EmptyObject"),
     ),
     ("/api/backups/{}", "delete", Answer::Schema("EmptyObject")),
+    (
+        "/api/me/framework-roles/{}",
+        "delete",
+        Answer::Schema("EmptyObject"),
+    ),
+    (
+        "/api/me/aspirations/{}",
+        "delete",
+        Answer::Schema("EmptyObject"),
+    ),
+    (
+        "/api/me/backups/{}",
+        "delete",
+        Answer::Schema("EmptyObject"),
+    ),
+    (
+        "/api/me/groups/{}/membership",
+        "delete",
+        Answer::Schema("EmptyObject"),
+    ),
     (
         "/api/announcements/{}",
         "delete",

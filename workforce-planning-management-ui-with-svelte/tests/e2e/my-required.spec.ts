@@ -82,7 +82,7 @@ async function stubRequired(
       },
     }),
   );
-  await page.route(`${W}/qualifications`, (route) =>
+  await page.route("**/api/proxy/me/qualifications", (route) =>
     route.fulfill({
       json: {
         worker_pid: WORKER.pid,
@@ -229,7 +229,7 @@ test.describe("My mandatory training and certifications", () => {
     await page.route(`${W}/mandatory-learning`, (route) =>
       route.fulfill({ status: 500, body: "{}" }),
     );
-    await page.route(`${W}/qualifications`, (route) =>
+    await page.route("**/api/proxy/me/qualifications", (route) =>
       route.fulfill({ status: 403, body: "{}" }),
     );
     await page.goto("/me/required");

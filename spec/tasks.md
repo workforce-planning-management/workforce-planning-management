@@ -8573,12 +8573,23 @@ Nothing here is committed, released or published.
       access changed. **Verified:** `sickness_and_pay_are_separated_by_who_asks` (the person reads both and may change neither; a colleague is
       refused; HR's read is audited and the person's is not) and a browser test that the panels show no form; the whole suites, as under
       WPM-T755 and WPM-T756. **Not checked:** the pages against a running service with sign-in on.
-- [ ] WPM-T760 (2026-12-18) **Decide what a person may change about themselves under the reference policy (the owner).** *(WPM-T759)* It lets an
-      employee write nothing on the worker routes, and only some of these have a `/api/me` route. By reading the controllers, not by
-      running each: declaring a skill or a framework role, career history, aspirations, backups, joining a group, adding a qualification
-      and answering a rota swap ask for the right to write the worker record, so a person with no other role is refused, while the
-      profile page offers the controls. Either give each a `/api/me` route, as emergency contacts have, or add a narrow self-service
-      rule to the policy; a rule that let a person write their whole record would include their salary.
+- [x] WPM-T760 (2026-12-19) **What a person may change about themselves has routes of its own.** *(WPM-R318, WPM-D264)* The reference
+      policy lets an employee write nothing on the worker routes, so the profile page offered controls that were refused. *The owner chose a
+      separate route for each item over a self-service rule in the policy.* **Done:** 20 writes and one read under `/api/me`, each sharing
+      its code with HR's route; the allow-list; the panels on the profile and worker pages, the rota page and "what is required of me" use
+      them for a person with one record. **Verified:** `a_person_keeps_their_own_skills_career_cover_groups_and_swaps` under the shipped policy: each route works
+      for the person; HR's route is refused them (for every item but the rota swaps and the by-id backups and qualifications); no token is
+      `401`, no record `404`, a neighbour's row `404`. Clippy on both builds; 1,622 library tests; the chaos test; the restore drill. The
+      whole database run passed 393 of 394: the route-coverage check refused a generic URL in the new test, which was rewritten, and
+      that check and the enforcement suite then passed (31 tests). The interface's type check, lint, 523 unit tests and whole browser suite
+      (603 passed, 19 skipped). **Not checked:** the pages against a running service with sign-in on; the mobile apps, which do not use
+      the new routes.
+- [ ] WPM-T761 (2026-12-19) **The rest of the profile page's controls.** *(WPM-D264)* By reading, not by running: under the reference policy an
+      employee cannot start, fill in or submit their own **expense claim** (`POST /api/workers/{pid}/expense-claims` and the claim's own
+      routes; `enforcement_expenses.rs` tests the rule under a policy that lets everyone write). It needs routes under `/api/me` in the same way.
+      The page also offers everyone controls that are HR's: starting a group, verifying a qualification, issuing equipment, naming a
+      dotted-line manager. Show them only to someone who may use them. And a person with several worker records can still change none of
+      WPM-R318's items: the routes need a way to say which of the caller's own records is meant.
 - [ ] WPM-T754 (2026-12-11) **Left open at the end of the 2026-12-11 overnight session.** The session was saved as a work-in-progress
       commit on `wip-2026-12-10` on 2026-12-14, not reviewed and not merged. In order:
       *2026-12-18: items 1, 5 and 7 are done (WPM-T755, WPM-T758); of item 2, all were seen to pass in CI but the scan before the push in

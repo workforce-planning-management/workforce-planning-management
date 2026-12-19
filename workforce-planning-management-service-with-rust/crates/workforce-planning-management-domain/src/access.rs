@@ -152,6 +152,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("me/padrs", ControllerDecides),
     ("me/padrs/{}", ControllerDecides),
     ("me/policies", ControllerDecides),
+    ("me/qualifications", ControllerDecides),
     ("me/health-requirements", ControllerDecides),
     ("me/organizations", Open),
     ("me/resignation", ControllerDecides),

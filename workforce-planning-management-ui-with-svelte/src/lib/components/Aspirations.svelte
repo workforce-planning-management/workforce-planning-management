@@ -23,7 +23,8 @@
   } from "#lib/api/wpm.js";
   import RolePicker from "#lib/components/RolePicker.svelte";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   let items = $state<Aspiration[]>([]);
   let isPerson = $state(true);
@@ -104,7 +105,7 @@
             <select
               aria-label={t("comp.aspirations.status")}
               value={a.status}
-              onchange={(event) => void run(() => updateAspiration(a.pid, { status: event.currentTarget.value }))}
+              onchange={(event) => void run(() => updateAspiration(a.pid, { status: event.currentTarget.value }, mine))}
             >
               {#each ASPIRATION_STATUSES as s (s)}<option value={s}>{tv(s)}</option>{/each}
             </select>
@@ -115,7 +116,7 @@
               <select
                 aria-label={t("comp.aspirations.who_can_see_this")}
                 value={a.visibility}
-                onchange={(event) => void run(() => updateAspiration(a.pid, { visibility: event.currentTarget.value as Visibility }))}
+                onchange={(event) => void run(() => updateAspiration(a.pid, { visibility: event.currentTarget.value as Visibility }, mine))}
               >
                 {#each VISIBILITIES as v (v)}<option value={v}>{v === "manager" ? t("comp.aspirations.visibility_manager") : tv(v)}</option>{/each}
               </select>
@@ -123,7 +124,7 @@
               {a.visibility}
             {/if}
           </td>
-          <td><button type="button" onclick={() => void run(() => deleteAspiration(a.pid))}>{t("comp.aspirations.remove")}</button></td>
+          <td><button type="button" onclick={() => void run(() => deleteAspiration(a.pid, mine))}>{t("comp.aspirations.remove")}</button></td>
         </tr>
       {:else}
         <tr><td colspan="6" class="muted">{t("comp.aspirations.nothing_here_yet")}</td></tr>
@@ -143,7 +144,7 @@
             : null;
       if (!body) return;
       void run(async () => {
-        await addAspiration(workerPid, { ...body, horizon, visibility, ...(note.trim() ? { note: note.trim() } : {}) });
+        await addAspiration(workerPid, { ...body, horizon, visibility, ...(note.trim() ? { note: note.trim() } : {}) }, mine);
         note = "";
         picked = null;
       });

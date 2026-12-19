@@ -862,7 +862,7 @@ async fn my_health_requirements(
 
 /// The `/api/me` routes.
 pub fn routes() -> Routes {
-    course_routes(Routes::new().prefix("/api"))
+    own_work_routes(course_routes(Routes::new().prefix("/api")))
         .add("/me/contact-details", get(get_my_details))
         .add("/me/contact-details", put(set_my_details))
         .add("/me/contact-details", delete(clear_my_details))
@@ -951,6 +951,78 @@ pub fn routes() -> Routes {
         .add("/me/leave-requests/{pid}/cancel", post(cancel_my_leave))
         .add("/workers/{pid}/contact-details", get(get_worker_details))
         .add("/contact-details/search", get(search_by_phone))
+}
+
+/// What a person keeps about their own work (WPM-R318): skills, career, cover, groups, qualifications and swaps. Each shares its code with
+/// HR's route for the same thing.
+fn own_work_routes(routes: Routes) -> Routes {
+    routes
+        .add("/me/skills", put(super::learning::declare_my_skill))
+        .add(
+            "/me/framework-roles/{framework}",
+            put(super::framework_roles::set_my_selection),
+        )
+        .add(
+            "/me/framework-roles/{framework}",
+            delete(super::framework_roles::clear_my_selection),
+        )
+        .add(
+            "/me/framework-roles/{framework}/skills",
+            put(super::framework_roles::set_my_skills),
+        )
+        .add(
+            "/me/framework-roles/{framework}/past",
+            post(super::career::add_my_past_role),
+        )
+        .add(
+            "/me/skill-history/past",
+            post(super::career::add_my_past_skill),
+        )
+        .add("/me/aspirations", post(super::career::add_my_aspiration))
+        .add(
+            "/me/aspirations/{pid}",
+            put(super::career::update_my_aspiration),
+        )
+        .add(
+            "/me/aspirations/{pid}",
+            delete(super::career::delete_my_aspiration),
+        )
+        .add("/me/backups", post(super::contacts::add_my_backup))
+        .add("/me/backups/{pid}", put(super::contacts::update_my_backup))
+        .add(
+            "/me/backups/{pid}",
+            delete(super::contacts::delete_my_backup),
+        )
+        .add(
+            "/me/groups/{pid}/membership",
+            post(super::groups::join_my_group),
+        )
+        .add(
+            "/me/groups/{pid}/membership",
+            delete(super::groups::leave_my_group),
+        )
+        .add("/me/qualifications", get(super::qualifications::mine))
+        .add("/me/qualifications", post(super::qualifications::add_mine))
+        .add(
+            "/me/qualifications/{pid}",
+            delete(super::qualifications::remove_mine),
+        )
+        .add(
+            "/me/rotas/{pid}/swap-requests",
+            post(super::rota_swaps::request_my_swap),
+        )
+        .add(
+            "/me/swap-requests/{pid}/accept",
+            post(super::rota_swaps::accept_mine),
+        )
+        .add(
+            "/me/swap-requests/{pid}/decline",
+            post(super::rota_swaps::decline_mine),
+        )
+        .add(
+            "/me/swap-requests/{pid}/cancel",
+            post(super::rota_swaps::cancel_mine),
+        )
 }
 
 /// Starting a course (WPM-R236). Here and not in its controller, below `routes`, because the route guards scan what follows its prefix.

@@ -28,12 +28,15 @@
     framework,
     title,
     actingFor,
+    mine = false,
   }: {
     workerPid: string;
     framework: "uk-gdad-pcf" | "esco";
     title: string;
     /** Set when someone else is editing this person's record (HR). */
     actingFor?: string;
+    /** The signed-in person's own record, written by `/me` (WPM-T760). */
+    mine?: boolean;
   } = $props();
 
   type Profiles = Awaited<ReturnType<typeof listRoleProfiles>>;
@@ -104,7 +107,7 @@
     error = null;
     notice = null;
     try {
-      await setFrameworkRole(workerPid, framework, body);
+      await setFrameworkRole(workerPid, framework, body, mine);
       changing = false;
       occupationHits = [];
       occupationQuery = "";
@@ -117,7 +120,7 @@
   async function clear() {
     error = null;
     try {
-      await clearFrameworkRole(workerPid, framework);
+      await clearFrameworkRole(workerPid, framework, mine);
       notice = t("comp.frameworkRolePanel.role_cleared");
       await load();
     } catch (cause) {
@@ -173,7 +176,7 @@
     error = null;
     notice = null;
     try {
-      const result = await setFrameworkSkills(workerPid, framework, changes);
+      const result = await setFrameworkSkills(workerPid, framework, changes, mine);
       notice = tf("comp.frameworkRolePanel.saved", { declared: result.declared, removed: result.removed });
       await load();
     } catch (cause) {

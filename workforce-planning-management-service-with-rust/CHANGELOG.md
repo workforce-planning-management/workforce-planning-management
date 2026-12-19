@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `emergency_contacts_read`, `expense_claims_read`, `expense_claim_list_read`, `job_level_read`, `pay_position_read` and `position_holders_read`:
   who read whose, and a count where it helps; never the content. A person's read of their own writes nothing.
 
+### Added — own-record routes under `/api/me` (WPM-R318, WPM-D264, WPM-T760, 2026-12-19)
+
+- A person declares skills, sets and clears their framework role, records past roles and skills, keeps aspirations and backups, joins and
+  leaves groups, adds and removes qualifications, and asks for and answers rota swaps, each by a route under `/api/me`. HR's routes and the
+  reference policy are unchanged.
+
 ### Fixed — a person can read their own job level and pay position (WPM-T759, 2026-12-18)
 
 - `GET /api/workers/{pid}/job-level` and `…/pay-position` refused the person themselves under the reference policy. They now answer, and

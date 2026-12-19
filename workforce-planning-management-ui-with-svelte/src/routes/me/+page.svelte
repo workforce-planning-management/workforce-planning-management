@@ -43,6 +43,9 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   let chosen = $state("");
   const workerPid = $derived(chosen || memberships[0]?.worker_pid || "");
 
+  // With several records the caller's own routes pick one, not the choice below, so the worker's route is used (WPM-T760).
+  const mine = $derived(memberships.length === 1);
+
   const loader = createLoader(() => listSelectableFrameworks());
   const frameworks = $derived(loader.data ?? []);
   const error = $derived(loader.error);
@@ -87,22 +90,22 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
     {t("pages.me.say_what_you_do_now_in_each")}
   </p>
   {#if available("uk-gdad-pcf")?.available}
-    <FrameworkRolePanel {workerPid} framework="uk-gdad-pcf" title={t("pages.me.uk_government_digital_and_data")} />
+    <FrameworkRolePanel {workerPid} {mine} framework="uk-gdad-pcf" title={t("pages.me.uk_government_digital_and_data")} />
   {/if}
   {#if available("esco")?.available}
-    <FrameworkRolePanel {workerPid} framework="esco" title={t("pages.me.esco_european_skills_competences")} />
+    <FrameworkRolePanel {workerPid} {mine} framework="esco" title={t("pages.me.esco_european_skills_competences")} />
   {/if}
-  <CareerHistory {workerPid} />
-  <Aspirations {workerPid} />
+  <CareerHistory {workerPid} {mine} />
+  <Aspirations {workerPid} {mine} />
   <SkillGaps {workerPid} mine propose={proposeMyGoal} />
-  <DeclaredSkills {workerPid} />
+  <DeclaredSkills {workerPid} {mine} />
   <JobLevel {workerPid} />
   <PayPosition {workerPid} />
   <MyAllocations {workerPid} />
   <MyPayInformation {workerPid} />
   <MyPolicies {workerPid} />
   <MyMandatoryLearning {workerPid} />
-  <MyQualifications {workerPid} />
+  <MyQualifications {workerPid} {mine} />
   <TeamMandatoryLearning {workerPid} />
   <TeamQualifications {workerPid} />
   <TeamPolicies {workerPid} />
@@ -111,11 +114,11 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   <MyCredentials {workerPid} />
   <ExpenseClaims {workerPid} />
   <!-- With several records, "My details" keeps them: the caller's own route picks the record, not the choice above. -->
-  {#if memberships.length === 1}<EmergencyContacts {workerPid} mine />{/if}
-  <Backups {workerPid} />
-  <OnCall {workerPid} />
+  {#if mine}<EmergencyContacts {workerPid} mine />{/if}
+  <Backups {workerPid} {mine} />
+  <OnCall {workerPid} {mine} />
   <DottedLinePanel {workerPid} />
-  <GroupsPanel {workerPid} />
+  <GroupsPanel {workerPid} {mine} />
   <TeamAspirations {workerPid} />
   {#if frameworks.length > 0 && !frameworks.some((f) => f.available)}
     <p class="muted">{t("pages.me.no_framework_has_been_loaded_yet")}</p>

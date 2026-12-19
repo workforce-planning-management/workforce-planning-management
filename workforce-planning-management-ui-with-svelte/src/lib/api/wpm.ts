@@ -911,6 +911,13 @@ export function applyCategorySuggestions(
   });
 }
 
+/**
+ * Where a person's own record is written: `/me` for the signed-in person, the worker's route for HR, which the reference policy
+ * refuses to everyone else (WPM-T760). The functions below take `mine` for this.
+ */
+const ownRoot = (workerPid: string, mine: boolean): string =>
+  mine ? "/me" : `/workers/${workerPid}`;
+
 /** Declare (upsert) a worker's proficiency in a skill (1-5). */
 export function declareSkill(
   workerPid: string,
@@ -923,8 +930,9 @@ export function declareSkill(
     framework?: string;
     framework_level?: number;
   },
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/skills", "put">> {
-  return api(`/workers/${workerPid}/skills`, { method: "PUT", body });
+  return api(`${ownRoot(workerPid, mine)}/skills`, { method: "PUT", body });
 }
 
 /** A worker's declared skills; a level stated on a framework's own scale carries it, the mapping and the framework's wording. */
@@ -1399,8 +1407,9 @@ export function setFrameworkRole(
   workerPid: string,
   framework: string,
   body: { role_profile_pid?: string; occupation_uri?: string },
+  mine = false,
 ): Promise<FrameworkRole> {
-  return api(`/workers/${workerPid}/framework-roles/${framework}`, {
+  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}`, {
     method: "PUT",
     body,
   });
@@ -1410,8 +1419,9 @@ export function setFrameworkRole(
 export function clearFrameworkRole(
   workerPid: string,
   framework: string,
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/framework-roles/{framework}", "delete">> {
-  return api(`/workers/${workerPid}/framework-roles/${framework}`, {
+  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}`, {
     method: "DELETE",
   });
 }
@@ -1450,16 +1460,20 @@ export function setFrameworkSkills(
   workerPid: string,
   framework: string,
   selections: Array<{ ref: string; proficiency: number | null }>,
+  mine = false,
 ): Promise<{
   declared: number;
   removed: number;
   skills_created: number;
   skills_linked: number;
 }> {
-  return api(`/workers/${workerPid}/framework-roles/${framework}/skills`, {
-    method: "PUT",
-    body: { selections },
-  });
+  return api(
+    `${ownRoot(workerPid, mine)}/framework-roles/${framework}/skills`,
+    {
+      method: "PUT",
+      body: { selections },
+    },
+  );
 }
 
 /** One role a person has held (or holds) in a framework. */
@@ -1492,10 +1506,11 @@ export function addPastRole(
     started_on: string;
     ended_on: string;
   },
+  mine = false,
 ): Promise<
   Answer<"/api/workers/{pid}/framework-roles/{framework}/past", "post">
 > {
-  return api(`/workers/${workerPid}/framework-roles/${framework}/past`, {
+  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}/past`, {
     method: "POST",
     body,
   });
@@ -1534,8 +1549,9 @@ export function addPastSkill(
     started_on: string;
     ended_on: string;
   },
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/skill-history/past", "post">> {
-  return api(`/workers/${workerPid}/skill-history/past`, {
+  return api(`${ownRoot(workerPid, mine)}/skill-history/past`, {
     method: "POST",
     body,
   });
@@ -1621,8 +1637,12 @@ export function addAspiration(
     note?: string;
     visibility?: Visibility;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${workerPid}/aspirations`, { method: "POST", body });
+  return api(`${ownRoot(workerPid, mine)}/aspirations`, {
+    method: "POST",
+    body,
+  });
 }
 
 /** Update status, horizon, target, note, or sharing. */
@@ -1635,8 +1655,12 @@ export function updateAspiration(
     note?: string;
     visibility?: Visibility;
   },
+  mine = false,
 ): Promise<Answer<"/api/aspirations/{pid}", "put">> {
-  return api(`/aspirations/${pid}`, { method: "PUT", body });
+  return api(`${mine ? "/me" : ""}/aspirations/${pid}`, {
+    method: "PUT",
+    body,
+  });
 }
 
 /** One person in a reporting line. */
@@ -2136,15 +2160,20 @@ export function addBackup(
     ends_on?: string;
     note?: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${workerPid}/backups`, { method: "POST", body: backup });
+  return api(`${ownRoot(workerPid, mine)}/backups`, {
+    method: "POST",
+    body: backup,
+  });
 }
 
 /** Stop naming a backup. */
 export function removeBackup(
   pid: string,
+  mine = false,
 ): Promise<Answer<"/api/backups/{pid}", "delete">> {
-  return api(`/backups/${pid}`, { method: "DELETE" });
+  return api(`${mine ? "/me" : ""}/backups/${pid}`, { method: "DELETE" });
 }
 
 /** Who covers for a worker on a day (default today). */
@@ -2562,7 +2591,16 @@ export function requestSwap(
     ends_on: string;
     note?: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
+  if (mine) {
+    // The requester is the caller, so it is not sent.
+    const { requester_pid: _, ...own } = swap;
+    return api(`/me/rotas/${rotaPid}/swap-requests`, {
+      method: "POST",
+      body: own,
+    });
+  }
   return api(`/rotas/${rotaPid}/swap-requests`, { method: "POST", body: swap });
 }
 
@@ -2570,8 +2608,12 @@ export function requestSwap(
 export function decideSwap(
   pid: string,
   decision: "accept" | "decline" | "cancel",
+  mine = false,
 ): Promise<{ status: string }> {
-  return api(`/rota-swap-requests/${pid}/${decision}`, { method: "POST" });
+  return api(
+    `/${mine ? "me/swap-requests" : "rota-swap-requests"}/${pid}/${decision}`,
+    { method: "POST" },
+  );
 }
 
 /** A person's open swap requests: asked of them, and asked by them. */
@@ -2631,15 +2673,22 @@ export function joinGroup(
 export function leaveGroup(
   groupPid: string,
   workerPid: string,
+  mine = false,
 ): Promise<Answer<"/api/groups/{pid}/members/{worker_pid}", "delete">> {
-  return api(`/groups/${groupPid}/members/${workerPid}`, { method: "DELETE" });
+  return api(
+    mine
+      ? `/me/groups/${groupPid}/membership`
+      : `/groups/${groupPid}/members/${workerPid}`,
+    { method: "DELETE" },
+  );
 }
 
 /** Drop an aspiration. */
 export function deleteAspiration(
   pid: string,
+  mine = false,
 ): Promise<Answer<"/api/aspirations/{pid}", "delete">> {
-  return api(`/aspirations/${pid}`, { method: "DELETE" });
+  return api(`${mine ? "/me" : ""}/aspirations/${pid}`, { method: "DELETE" });
 }
 
 /** Search the pinned ESCO occupations (needs at least 2 characters). */
@@ -7025,6 +7074,18 @@ export function workerQualifications(
   return api(`/workers/${pid}/qualifications`, init);
 }
 
+/** The signed-in person's own qualifications (WPM-T760). */
+export function myQualifications(init?: FetchLike): Promise<QualificationList> {
+  return api("/me/qualifications", init);
+}
+
+/** The signed-in person joins a group, as a member; naming a lead stays with HR (WPM-T760). */
+export function joinMyGroup(
+  groupPid: string,
+): Promise<Answer<"/api/groups/{pid}/members", "post">> {
+  return api(`/me/groups/${groupPid}/membership`, { method: "POST" });
+}
+
 /** Add a qualification; it is declared until HR verifies it. */
 export function addQualification(
   pid: string,
@@ -7037,8 +7098,9 @@ export function addQualification(
     awarded_on?: string;
     expires_on?: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${pid}/qualifications`, {
+  return api(`${ownRoot(pid, mine)}/qualifications`, {
     method: "POST",
     body,
   });
@@ -7056,8 +7118,13 @@ export function verifyQualification(
 }
 
 /** Remove a qualification. */
-export function removeQualification(pid: string): Promise<{ pid: string }> {
-  return api(`/qualifications/${pid}`, { method: "DELETE" });
+export function removeQualification(
+  pid: string,
+  mine = false,
+): Promise<{ pid: string }> {
+  return api(`${mine ? "/me" : ""}/qualifications/${pid}`, {
+    method: "DELETE",
+  });
 }
 
 /** The qualifications a role profile asks for. */

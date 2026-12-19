@@ -32,7 +32,11 @@ test.describe("Emergency contacts and backups", () => {
       }
       return route.fulfill({ json: contacts });
     });
-    await page.route(`${base}/backups`, async (route) => {
+    await page.route(`${base}/backups`, (route) =>
+      route.fulfill({ json: backups }),
+    );
+    // Written by the person's own route (WPM-T760).
+    await page.route("**/api/proxy/me/backups", async (route) => {
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON();
         backups.push({

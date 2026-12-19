@@ -458,7 +458,7 @@ async fn list_backups(
 
 /// `POST` body.
 #[derive(Debug, Deserialize)]
-struct BackupPayload {
+pub(crate) struct BackupPayload {
     backup_pid: Uuid,
     /// 1 is the first backup to ask; default: after the existing ones.
     #[serde(default)]
@@ -482,7 +482,17 @@ async fn add_backup(
     Json(payload): Json<BackupPayload>,
 ) -> Result<Response> {
     let worker = writable_worker(&ctx, &caller, &pid).await?;
-    let existing = live_backups(&ctx, worker.pid).await?;
+    add_backup_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Name a backup for this worker. Shared by HR's route and `/api/me`.
+async fn add_backup_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: BackupPayload,
+) -> Result<Response> {
+    let existing = live_backups(ctx, worker.pid).await?;
     if existing.len() >= cover_rules::MAX_BACKUPS {
         return Err(unprocessable(&format!(
             "at most {} backups",
@@ -505,7 +515,7 @@ async fn add_backup(
         payload.ends_on,
     )
     .map_err(|e| unprocessable(&e))?;
-    let backup = live_worker(&ctx, payload.backup_pid).await?;
+    let backup = live_worker(ctx, payload.backup_pid).await?;
     let today = crate::dates::today();
     if !metric_rules::is_employed_on(
         today,
@@ -514,13 +524,13 @@ async fn add_backup(
     ) {
         return Err(unprocessable("that backup is not currently employed"));
     }
-    if let Some(refs) = memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    if let Some(refs) = memberships::scope_organization_refs(ctx, caller.claims()).await?
         && !refs.contains(&backup.organization_ref)
     {
         return Err(unprocessable("that backup is outside your organizations"));
     }
     let pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO worker_backups (pid, worker_pid, backup_pid, priority, starts_on, ends_on, note, recorded_by, on_behalf,
                                      deleted_at)
@@ -533,7 +543,7 @@ async fn add_backup(
         payload.ends_on.map(SqlDate),
         clean(payload.note),
         caller.actor(),
-        auth::acting_for_other(&caller, &worker.person_ref),
+        auth::acting_for_other(caller, &worker.person_ref),
     )
     .execute(&mut *tx)
     .await?;
@@ -550,9 +560,20 @@ async fn add_backup(
     format::json(serde_json::json!({ "pid": pid }))
 }
 
+/// `POST /api/me/backups` — name who covers for the caller (WPM-T760).
+#[debug_handler]
+pub(crate) async fn add_my_backup(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<BackupPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    add_backup_for(&ctx, &caller, &worker, payload).await
+}
+
 /// `PUT` body — rank, window or note.
 #[derive(Debug, Deserialize)]
-struct BackupUpdate {
+pub(crate) struct BackupUpdate {
     #[serde(default)]
     priority: Option<i32>,
     #[serde(default)]
@@ -586,6 +607,17 @@ async fn update_backup(
 ) -> Result<Response> {
     let row = find_backup(&ctx, &pid).await?;
     let worker = writable_worker(&ctx, &caller, &row.worker_pid.to_string()).await?;
+    update_backup_for(&ctx, &caller, &worker, row, payload).await
+}
+
+/// Change a backup of this worker's. Shared by HR's route and `/api/me`.
+async fn update_backup_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    row: worker_backups::Model,
+    payload: BackupUpdate,
+) -> Result<Response> {
     let priority = payload.priority.unwrap_or(row.priority);
     let starts_on = payload.starts_on.or(row.starts_on.map(SqlDate::get));
     let ends_on = payload.ends_on.or(row.ends_on.map(SqlDate::get));
@@ -594,7 +626,7 @@ async fn update_backup(
     let note = payload
         .note
         .map_or_else(|| row.note.clone(), |v| clean(Some(v)));
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let updated = sqlx::query_as!(
         worker_backups::Model,
         r#"UPDATE worker_backups SET priority = $2, starts_on = $3, ends_on = $4, note = $5
@@ -620,8 +652,24 @@ async fn update_backup(
     )
     .await?;
     tx.commit().await?;
-    let who = records::worker_by_pid(&ctx, updated.backup_pid).await.ok();
+    let who = records::worker_by_pid(ctx, updated.backup_pid).await.ok();
     format::json(backup_row(&updated, who.as_ref()))
+}
+
+/// `PUT /api/me/backups/{pid}` — one of the caller's own; anyone else's is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn update_my_backup(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<BackupUpdate>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let row = find_backup(&ctx, &pid).await?;
+    if row.worker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    update_backup_for(&ctx, &caller, &worker, row, payload).await
 }
 
 /// `DELETE /api/backups/{pid}` — stop naming this backup (soft-delete).
@@ -633,7 +681,17 @@ async fn delete_backup(
 ) -> Result<Response> {
     let row = find_backup(&ctx, &pid).await?;
     let worker = writable_worker(&ctx, &caller, &row.worker_pid.to_string()).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    delete_backup_for(&ctx, &caller, &worker, row).await
+}
+
+/// Stop naming a backup of this worker's. Shared by HR's route and `/api/me`.
+async fn delete_backup_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    row: worker_backups::Model,
+) -> Result<Response> {
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "UPDATE worker_backups SET deleted_at = now() WHERE id = $1",
         row.id
@@ -651,6 +709,21 @@ async fn delete_backup(
     .await?;
     tx.commit().await?;
     format::empty_json()
+}
+
+/// `DELETE /api/me/backups/{pid}` — one of the caller's own; anyone else's is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn delete_my_backup(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let row = find_backup(&ctx, &pid).await?;
+    if row.worker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    delete_backup_for(&ctx, &caller, &worker, row).await
 }
 
 /// Query for the cover view.

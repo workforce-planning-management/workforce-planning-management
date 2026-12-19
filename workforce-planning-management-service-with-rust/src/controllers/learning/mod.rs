@@ -34,6 +34,7 @@ impl PidRef {
 }
 
 mod catalogue;
+pub(crate) use catalogue::declare_my_skill;
 mod mentoring;
 mod paths;
 mod views;

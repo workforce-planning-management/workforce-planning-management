@@ -22,6 +22,7 @@ use super::esco::{Resolution, occupation_skills};
 use super::unprocessable;
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
+use crate::models::_entities::workers;
 use crate::models::_entities::{esco_skills, worker_framework_roles};
 use crate::models::records;
 use crate::rules::framework_roles::{self as rules, Choice};
@@ -101,7 +102,7 @@ async fn list_selections(
 /// `PUT /api/workers/{pid}/framework-roles/{framework}` body: a PCF role level
 /// (`role_profile_pid`) or an ESCO occupation (`occupation_uri`).
 #[derive(Debug, Deserialize)]
-struct RolePayload {
+pub(crate) struct RolePayload {
     #[serde(default)]
     role_profile_pid: Option<Uuid>,
     #[serde(default)]
@@ -117,8 +118,19 @@ async fn set_selection(
     Path((pid, framework)): Path<(String, String)>,
     Json(payload): Json<RolePayload>,
 ) -> Result<Response> {
-    check_framework(&framework)?;
     let worker = writable_worker(&ctx, &caller, &pid).await?;
+    set_selection_for(&ctx, &caller, &worker, framework, payload).await
+}
+
+/// Set this worker's current role in a framework. Shared by HR's route and `/api/me`.
+async fn set_selection_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    framework: String,
+    payload: RolePayload,
+) -> Result<Response> {
+    check_framework(&framework)?;
     let (profile_pid, occupation_uri, label) = if framework == PCF_SLUG {
         let profile_pid = payload
             .role_profile_pid
@@ -128,7 +140,7 @@ async fn set_selection(
             profile_pid,
             PCF_SLUG,
         )
-        .fetch_optional(db::pool(&ctx))
+        .fetch_optional(db::pool(ctx))
         .await?
         .ok_or_else(|| unprocessable("that is not a UK GDAD PCF role level"))?;
         (Some(profile.pid), None, profile.job_title)
@@ -136,20 +148,20 @@ async fn set_selection(
         let uri = payload
             .occupation_uri
             .ok_or_else(|| unprocessable("occupation_uri is required for ESCO"))?;
-        let occupation = super::esco::find_occupation(&ctx, &uri)
+        let occupation = super::esco::find_occupation(ctx, &uri)
             .await
             .map_err(|_| unprocessable("that is not an ESCO occupation in the pinned copy"))?;
         (None, Some(occupation.uri), occupation.label)
     };
-    let on_behalf = auth::acting_for_other(&caller, &worker.person_ref);
+    let on_behalf = auth::acting_for_other(caller, &worker.person_ref);
     // Choosing the role they already hold changes nothing.
-    if let Some(current) = current_selection(&ctx, worker.pid, &framework).await?
+    if let Some(current) = current_selection(ctx, worker.pid, &framework).await?
         && current.role_profile_pid == profile_pid
         && current.esco_occupation_uri == occupation_uri
     {
         return format::json(selection_json(&current));
     }
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     // The previous role ends now — that is what makes it a *past* role.
     close_current(&mut tx, worker.pid, &framework).await?;
     let now: Timestamp = Timestamp::now();
@@ -187,6 +199,18 @@ async fn set_selection(
     format::json(selection_json(&row))
 }
 
+/// `PUT /api/me/framework-roles/{framework}` — the caller's own current role in a framework (WPM-T760).
+#[debug_handler]
+pub(crate) async fn set_my_selection(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(framework): Path<String>,
+    Json(payload): Json<RolePayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    set_selection_for(&ctx, &caller, &worker, framework, payload).await
+}
+
 /// `DELETE /api/workers/{pid}/framework-roles/{framework}` — clear the
 /// selection. The skills the worker declared stay declared.
 #[debug_handler]
@@ -195,10 +219,20 @@ async fn clear_selection(
     caller: MaybeAuthUser,
     Path((pid, framework)): Path<(String, String)>,
 ) -> Result<Response> {
-    check_framework(&framework)?;
     let worker = writable_worker(&ctx, &caller, &pid).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
-    close_current(&mut tx, worker.pid, &framework).await?;
+    clear_selection_for(&ctx, &caller, &worker, &framework).await
+}
+
+/// Clear this worker's role in a framework. Shared by HR's route and `/api/me`.
+async fn clear_selection_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    framework: &str,
+) -> Result<Response> {
+    check_framework(framework)?;
+    let mut tx = db::pool(ctx).begin().await?;
+    close_current(&mut tx, worker.pid, framework).await?;
     db::audit(
         &mut tx,
         "worker",
@@ -210,6 +244,17 @@ async fn clear_selection(
     .await?;
     tx.commit().await?;
     format::empty_json()
+}
+
+/// `DELETE /api/me/framework-roles/{framework}` — clear the caller's own role (WPM-T760).
+#[debug_handler]
+pub(crate) async fn clear_my_selection(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(framework): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    clear_selection_for(&ctx, &caller, &worker, &framework).await
 }
 
 /// End the worker's current role in a framework, if they have one.
@@ -347,7 +392,7 @@ struct ChoicePayload {
 
 /// `PUT /api/workers/{pid}/framework-roles/{framework}/skills` body.
 #[derive(Debug, Deserialize)]
-struct ChoicesPayload {
+pub(crate) struct ChoicesPayload {
     selections: Vec<ChoicePayload>,
 }
 
@@ -425,19 +470,30 @@ async fn apply_declaration(
 /// ESCO refs are ESCO skill URIs, resolved to (or created and linked as)
 /// catalogue skills.
 #[debug_handler]
-#[expect(
-    clippy::too_many_lines,
-    reason = "validate → resolve → declare, per framework"
-)]
 async fn set_skills(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path((pid, framework)): Path<(String, String)>,
     Json(payload): Json<ChoicesPayload>,
 ) -> Result<Response> {
-    check_framework(&framework)?;
     let worker = writable_worker(&ctx, &caller, &pid).await?;
-    if current_selection(&ctx, worker.pid, &framework)
+    set_skills_for(&ctx, &caller, &worker, framework, payload).await
+}
+
+/// Declare the skills this worker chose for their role in a framework. Shared by HR's route and `/api/me`.
+#[expect(
+    clippy::too_many_lines,
+    reason = "validate → resolve → declare, per framework"
+)]
+async fn set_skills_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    framework: String,
+    payload: ChoicesPayload,
+) -> Result<Response> {
+    check_framework(&framework)?;
+    if current_selection(ctx, worker.pid, &framework)
         .await?
         .is_none()
     {
@@ -457,14 +513,14 @@ async fn set_skills(
             .iter()
             .all(|c| c.proficiency.is_none_or(valid_proficiency))
     );
-    let on_behalf = auth::acting_for_other(&caller, &worker.person_ref);
+    let on_behalf = auth::acting_for_other(caller, &worker.person_ref);
     let version = if framework == ESCO_SLUG {
-        super::esco::pinned_version_in(&ctx).await?
+        super::esco::pinned_version_in(ctx).await?
     } else {
         None
     };
 
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let (mut declared, mut removed, mut created, mut linked) = (0usize, 0usize, 0usize, 0usize);
     for choice in &choices {
         let skill_pid = if framework == PCF_SLUG {
@@ -550,6 +606,18 @@ async fn set_skills(
         "skills_created": created,
         "skills_linked": linked,
     }))
+}
+
+/// `PUT /api/me/framework-roles/{framework}/skills` — the caller's own skills for their role (WPM-T760).
+#[debug_handler]
+pub(crate) async fn set_my_skills(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(framework): Path<String>,
+    Json(payload): Json<ChoicesPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    set_skills_for(&ctx, &caller, &worker, framework, payload).await
 }
 
 /// `GET /api/frameworks/selectable` — the frameworks a person can choose a

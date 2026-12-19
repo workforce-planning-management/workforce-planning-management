@@ -13,6 +13,11 @@ Each contact on the profile and worker pages has an Edit button that opens a sid
 correct, sends only what changed, and keeps what was typed when a save fails. Strings in every locale (AI-written, not reviewed by
 native speakers).
 
+### Fixed — a person can use their own profile page (WPM-T760, 2026-12-19)
+
+With sign-in on, the controls for skills, roles, career history, aspirations, backups, groups, qualifications and rota swaps were
+refused to the person they belong to. They now use the person's own routes. Someone with several worker records is not helped yet (WPM-T761).
+
 ### Fixed — a person's own emergency contacts, job level and pay band (WPM-T756, WPM-T759, 2026-12-18)
 
 With sign-in on, these panels were missing from a person's own pages. The contacts use the person's own route; the level and the band

@@ -26,7 +26,7 @@
     requestSwap,
     retireRota,
   } from "#lib/api/wpm.js";
-  import type { RotaSummary, RotaView, SwapRequest } from "#lib/api/types.js";
+  import type { MyOrganization, RotaSummary, RotaView, SwapRequest } from "#lib/api/types.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
   import CalendarPanel from "#lib/components/CalendarPanel.svelte";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -36,6 +36,11 @@
   } from "@lilydesignsystem/svelte-data-grid";
 
   const organizationRefs = $derived((page.data.scope ?? []) as string[]);
+  // My own record, when I have exactly one: my own swaps go by my own routes, and HR's by the worker's (WPM-T760).
+  const ownPid = $derived.by(() => {
+    const records = ((page.data.organizations ?? []) as MyOrganization[]).filter((m) => m.worker_pid !== null);
+    return records.length === 1 ? (records[0]?.worker_pid ?? null) : null;
+  });
 
   let rotas = $state<RotaSummary[] | null>(null);
   let chosen = $state("");
@@ -258,9 +263,9 @@
           {r.requester_name ?? r.requester_pid} {arrow()} {r.taker_name ?? r.taker_pid}
           · {formatDateRange(r.starts_on, r.ends_on)} · <span class="chip">{tv(r.status)}</span>
           {#if r.status === "requested"}
-            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "accept"))}>{t("rota.accept")}</button>
-            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "decline"))}>{t("rota.decline")}</button>
-            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "cancel"))}>{t("rota.cancel")}</button>
+            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "accept", r.taker_pid === ownPid))}>{t("rota.accept")}</button>
+            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "decline", r.taker_pid === ownPid))}>{t("rota.decline")}</button>
+            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "cancel", r.requester_pid === ownPid))}>{t("rota.cancel")}</button>
           {/if}
         </li>
       {:else}
@@ -280,7 +285,7 @@
             starts_on: askFrom,
             ends_on: askUntil,
             ...(askNote.trim() ? { note: askNote.trim() } : {}),
-          });
+          }, askRequester === ownPid);
           askRequester = askTaker = askFrom = askUntil = askNote = "";
         });
       }}

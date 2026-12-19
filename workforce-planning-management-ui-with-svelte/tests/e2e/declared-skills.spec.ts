@@ -1,10 +1,16 @@
 // A person's declared skills (/me): a level stated on SFIA is kept as stated, counted on WPM's 1–5 by the stated rule, and shown
 // with the framework's name and wording. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 import { WORKER, stubSignedIn } from "./support";
 
 const SKILL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+// Read from the worker's route, written by the person's own (WPM-T760): a write anywhere else is answered as a read and fails the test.
+const OWN_OR_WORKER_SKILLS = new RegExp(
+  `/api/proxy/(me|workers/${WORKER.pid})/skills$`,
+);
+const isOwnWrite = (request: Request) =>
+  request.method() === "PUT" && request.url().endsWith("/me/skills");
 const sfia = {
   slug: "sfia",
   name: "SFIA — Skills Framework",
@@ -44,30 +50,27 @@ test.describe("Declared skills", () => {
     await page.route("**/api/proxy/capability-frameworks", (route) =>
       route.fulfill({ json: [sfia] }),
     );
-    await page.route(
-      `**/api/proxy/workers/${WORKER.pid}/skills`,
-      async (route) => {
-        if (route.request().method() === "PUT") {
-          sent.push(route.request().postDataJSON());
-          rows = [
-            {
-              skill_pid: SKILL,
-              proficiency: 4,
-              target: null,
-              assessed_on: "2026-10-27",
-              source_framework: "sfia",
-              source_framework_name: sfia.name,
-              source_level: 5,
-              source_scale_max: 7,
-              mapping: "linear",
-              native_description: "Invented words for level five",
-            },
-          ];
-          return route.fulfill({ json: rows[0] });
-        }
-        return route.fulfill({ json: rows });
-      },
-    );
+    await page.route(OWN_OR_WORKER_SKILLS, async (route) => {
+      if (isOwnWrite(route.request())) {
+        sent.push(route.request().postDataJSON());
+        rows = [
+          {
+            skill_pid: SKILL,
+            proficiency: 4,
+            target: null,
+            assessed_on: "2026-10-27",
+            source_framework: "sfia",
+            source_framework_name: sfia.name,
+            source_level: 5,
+            source_scale_max: 7,
+            mapping: "linear",
+            native_description: "Invented words for level five",
+          },
+        ];
+        return route.fulfill({ json: rows[0] });
+      }
+      return route.fulfill({ json: rows });
+    });
     await page.goto("/me");
     const panel = page.getByTestId("declared-skills");
     await expect(panel.getByTestId("declared-none")).toBeVisible();
@@ -95,16 +98,13 @@ test.describe("Declared skills", () => {
     await page.route("**/api/proxy/capability-frameworks", (route) =>
       route.fulfill({ json: [] }),
     );
-    await page.route(
-      `**/api/proxy/workers/${WORKER.pid}/skills`,
-      async (route) => {
-        if (route.request().method() === "PUT") {
-          sent.push(route.request().postDataJSON());
-          return route.fulfill({ json: {} });
-        }
-        return route.fulfill({ json: [] });
-      },
-    );
+    await page.route(OWN_OR_WORKER_SKILLS, async (route) => {
+      if (isOwnWrite(route.request())) {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ json: {} });
+      }
+      return route.fulfill({ json: [] });
+    });
     await page.goto("/me");
     const panel = page.getByTestId("declared-skills");
     await expect(panel.getByTestId("declared-scale")).toHaveCount(0);

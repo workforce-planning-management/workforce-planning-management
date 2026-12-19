@@ -95,22 +95,33 @@ test.describe("On-call rota", () => {
     });
 
     const asked: Array<Record<string, unknown>> = [];
-    await page.route(`**/api/proxy/rotas/${rotaPid}/swap-requests`, (route) => {
-      if (route.request().method() === "POST") {
-        asked.push({
-          pid: "q1",
-          rota_pid: rotaPid,
-          rota_name: "Platform on-call",
-          requester_name: WORKER.display_name,
-          taker_name: MASKED_WORKER.display_name,
-          note: null,
-          status: "requested",
-          ...route.request().postDataJSON(),
-        });
-        return route.fulfill({ json: { pid: "q1" } });
-      }
-      return route.fulfill({ json: asked });
-    });
+    await page.route(`**/api/proxy/rotas/${rotaPid}/swap-requests`, (route) =>
+      route.fulfill({ json: asked }),
+    );
+    // My own request goes by my own route, which takes the requester from the sign-in (WPM-T760).
+    await page.route(
+      `**/api/proxy/me/rotas/${rotaPid}/swap-requests`,
+      (route) => {
+        if (route.request().method() === "POST") {
+          expect(route.request().postDataJSON()).not.toHaveProperty(
+            "requester_pid",
+          );
+          asked.push({
+            pid: "q1",
+            rota_pid: rotaPid,
+            rota_name: "Platform on-call",
+            requester_pid: WORKER.pid,
+            requester_name: WORKER.display_name,
+            taker_name: MASKED_WORKER.display_name,
+            note: null,
+            status: "requested",
+            ...route.request().postDataJSON(),
+          });
+          return route.fulfill({ json: { pid: "q1" } });
+        }
+        return route.fulfill({ json: asked });
+      },
+    );
 
     await page.goto("/rota");
     await expect(page.getByTestId("on-call-now")).toContainText(

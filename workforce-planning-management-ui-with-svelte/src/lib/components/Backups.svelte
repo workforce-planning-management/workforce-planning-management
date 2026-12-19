@@ -20,7 +20,8 @@
   import type { Backup, Cover } from "#lib/api/types.js";
   import { t } from "#lib/i18n.svelte.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   let backups = $state<Backup[]>([]);
   let cover = $state<Cover | null>(null);
@@ -87,7 +88,7 @@
           <span class="muted">({formatDateRange(b.starts_on, b.ends_on)})</span>
         {/if}
         {#if b.note}<span class="muted">— {b.note}</span>{/if}
-        <button type="button" onclick={() => void run(() => removeBackup(b.pid))}>
+        <button type="button" onclick={() => void run(() => removeBackup(b.pid, mine))}>
           {t("backups.remove")}
         </button>
       </li>
@@ -104,7 +105,7 @@
           ...(from ? { starts_on: from } : {}),
           ...(until ? { ends_on: until } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
-        });
+        }, mine);
         choice = from = until = note = "";
       });
     }}

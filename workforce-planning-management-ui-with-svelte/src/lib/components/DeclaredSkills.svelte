@@ -17,7 +17,8 @@
   } from "#lib/api/wpm.js";
   import { t, tf } from "#lib/i18n.svelte.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   type Declared = Awaited<ReturnType<typeof listWorkerSkills>>;
   type Skills = Awaited<ReturnType<typeof listSkills>>;
@@ -71,6 +72,7 @@
         scale === "sfia"
           ? { skill_pid: skill, framework: "sfia", framework_level: level }
           : { skill_pid: skill, proficiency: level },
+        mine,
       );
       await load();
     } catch (cause) {

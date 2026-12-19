@@ -165,7 +165,7 @@ async fn role_history(
 
 /// `POST /api/workers/{pid}/framework-roles/{framework}/past` body.
 #[derive(Debug, Deserialize)]
-struct PastRolePayload {
+pub(crate) struct PastRolePayload {
     #[serde(default)]
     role_profile_pid: Option<Uuid>,
     #[serde(default)]
@@ -186,10 +186,21 @@ async fn add_past_role(
     Path((pid, framework)): Path<(String, String)>,
     Json(payload): Json<PastRolePayload>,
 ) -> Result<Response> {
+    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    add_past_role_for(&ctx, &caller, &worker, framework, payload).await
+}
+
+/// Record a role this worker held in the past. Shared by HR's route and `/api/me`.
+async fn add_past_role_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    framework: String,
+    payload: PastRolePayload,
+) -> Result<Response> {
     if !crate::rules::framework_roles::valid_framework(&framework) {
         return Err(unprocessable("unknown framework"));
     }
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
     let interval = rules::validate_past(
         start_of(payload.started_on),
         end_of(payload.ended_on).ok_or_else(|| unprocessable("ended_on is out of range"))?,
@@ -200,7 +211,7 @@ async fn add_past_role(
         let id = payload
             .role_profile_pid
             .ok_or_else(|| unprocessable("role_profile_pid is required for the UK GDAD PCF"))?;
-        let (profile_pid, job_title) = pcf_profile(&ctx, id)
+        let (profile_pid, job_title) = pcf_profile(ctx, id)
             .await?
             .ok_or_else(|| unprocessable("that is not a UK GDAD PCF role level"))?;
         (Some(profile_pid), None, job_title)
@@ -208,12 +219,12 @@ async fn add_past_role(
         let uri = payload
             .occupation_uri
             .ok_or_else(|| unprocessable("occupation_uri is required for ESCO"))?;
-        let occupation = super::esco::find_occupation(&ctx, &uri)
+        let occupation = super::esco::find_occupation(ctx, &uri)
             .await
             .map_err(|_| unprocessable("that is not an ESCO occupation in the pinned copy"))?;
         (None, Some(occupation.uri), occupation.label)
     };
-    let existing = roles_of(&ctx, worker.pid, Some(&framework)).await?;
+    let existing = roles_of(ctx, worker.pid, Some(&framework)).await?;
     let spans: Vec<Interval> = existing
         .iter()
         .map(|r| Interval {
@@ -228,7 +239,7 @@ async fn add_past_role(
             crate::dates::date_of(clash.started_at)
         )));
     }
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let row = sqlx::query_as!(
         worker_framework_roles::Model,
         r#"INSERT INTO worker_framework_roles (pid, worker_pid, framework_slug, role_profile_pid, esco_occupation_uri,
@@ -247,7 +258,7 @@ async fn add_past_role(
         SqlTimestamp(interval.start),
         interval.end.map(SqlTimestamp),
         caller.actor(),
-        auth::acting_for_other(&caller, &worker.person_ref),
+        auth::acting_for_other(caller, &worker.person_ref),
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -262,6 +273,18 @@ async fn add_past_role(
     .await?;
     tx.commit().await?;
     format::json(role_row(&row))
+}
+
+/// `POST /api/me/framework-roles/{framework}/past` — a role the caller held in the past (WPM-T760).
+#[debug_handler]
+pub(crate) async fn add_my_past_role(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(framework): Path<String>,
+    Json(payload): Json<PastRolePayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    add_past_role_for(&ctx, &caller, &worker, framework, payload).await
 }
 
 // ─── Skill history ──────────────────────────────────────────────────────────
@@ -326,7 +349,7 @@ async fn skill_history(
 
 /// `POST /api/workers/{pid}/skill-history/past` body.
 #[derive(Debug, Deserialize)]
-struct PastSkillPayload {
+pub(crate) struct PastSkillPayload {
     skill_pid: Uuid,
     proficiency: i32,
     started_on: Date,
@@ -343,11 +366,21 @@ async fn add_past_skill(
     Path(pid): Path<String>,
     Json(payload): Json<PastSkillPayload>,
 ) -> Result<Response> {
+    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    add_past_skill_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Record a skill level this worker held in the past. Shared by HR's route and `/api/me`.
+async fn add_past_skill_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: PastSkillPayload,
+) -> Result<Response> {
     if !crate::rules::learning::valid_proficiency(payload.proficiency) {
         return Err(unprocessable("proficiency must be between 1 and 5"));
     }
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
-    if !live_skill(&ctx, payload.skill_pid).await? {
+    if !live_skill(ctx, payload.skill_pid).await? {
         return Err(Error::NotFound);
     }
     let interval = rules::validate_past(
@@ -356,7 +389,7 @@ async fn add_past_skill(
         Timestamp::now(),
     )
     .map_err(|e| unprocessable(&e))?;
-    let existing = skill_intervals_of(&ctx, worker.pid, Some(payload.skill_pid)).await?;
+    let existing = skill_intervals_of(ctx, worker.pid, Some(payload.skill_pid)).await?;
     let spans: Vec<Interval> = existing
         .iter()
         .map(|r| Interval {
@@ -370,7 +403,7 @@ async fn add_past_skill(
         ));
     }
     let pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO worker_skill_history (pid, worker_pid, skill_pid, proficiency, started_at, ended_at, source,
                                            recorded_by, on_behalf)
@@ -382,7 +415,7 @@ async fn add_past_skill(
         SqlTimestamp(interval.start),
         interval.end.map(SqlTimestamp),
         caller.actor(),
-        auth::acting_for_other(&caller, &worker.person_ref),
+        auth::acting_for_other(caller, &worker.person_ref),
     )
     .execute(&mut *tx)
     .await?;
@@ -397,6 +430,17 @@ async fn add_past_skill(
     .await?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": pid }))
+}
+
+/// `POST /api/me/skill-history/past` — a skill level the caller held in the past (WPM-T760).
+#[debug_handler]
+pub(crate) async fn add_my_past_skill(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<PastSkillPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    add_past_skill_for(&ctx, &caller, &worker, payload).await
 }
 
 /// Query for the as-of view.
@@ -521,7 +565,7 @@ async fn aspiration_target(
 
 /// `POST /api/workers/{pid}/aspirations` body.
 #[derive(Debug, Deserialize)]
-struct AspirationPayload {
+pub(crate) struct AspirationPayload {
     /// `role` or `skill`.
     kind: String,
     /// For a role: the framework (`uk-gdad-pcf` / `esco`).
@@ -558,6 +602,16 @@ async fn add_aspiration(
     Json(payload): Json<AspirationPayload>,
 ) -> Result<Response> {
     let worker = writable_worker(&ctx, &caller, &pid).await?;
+    add_aspiration_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Record an aspiration for this worker. Shared by HR's route and `/api/me`.
+async fn add_aspiration_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: AspirationPayload,
+) -> Result<Response> {
     let status = payload.status.clone().unwrap_or_else(|| "idea".to_string());
     let visibility = payload
         .visibility
@@ -573,9 +627,9 @@ async fn add_aspiration(
     )
     .map_err(|e| unprocessable(&e))?;
     let (framework, profile, occupation, role_label, skill) =
-        aspiration_target(&ctx, &payload).await?;
+        aspiration_target(ctx, &payload).await?;
     let pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO worker_aspirations (pid, worker_pid, kind, framework_slug, role_profile_pid, esco_occupation_uri,
                                          role_label, skill_pid, target_level, horizon, status, note, visibility,
@@ -595,7 +649,7 @@ async fn add_aspiration(
         payload.note,
         visibility,
         caller.actor(),
-        auth::acting_for_other(&caller, &worker.person_ref),
+        auth::acting_for_other(caller, &worker.person_ref),
     )
     .execute(&mut *tx)
     .await?;
@@ -610,6 +664,17 @@ async fn add_aspiration(
     .await?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": pid }))
+}
+
+/// `POST /api/me/aspirations` — the caller's own aspiration, private unless they share it (WPM-T760).
+#[debug_handler]
+pub(crate) async fn add_my_aspiration(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<AspirationPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    add_aspiration_for(&ctx, &caller, &worker, payload).await
 }
 
 /// How the worker stands against an aspiration today.
@@ -865,7 +930,7 @@ async fn downline_aspirations(
 
 /// `PUT /api/aspirations/{pid}` body — any of these may change.
 #[derive(Debug, Deserialize)]
-struct AspirationUpdate {
+pub(crate) struct AspirationUpdate {
     #[serde(default)]
     status: Option<String>,
     #[serde(default)]
@@ -923,6 +988,17 @@ async fn update_aspiration(
 ) -> Result<Response> {
     let row = find_aspiration(&ctx, &pid).await?;
     let worker = writable_worker(&ctx, &caller, &row.worker_pid.to_string()).await?;
+    update_aspiration_for(&ctx, &caller, &worker, row, payload).await
+}
+
+/// Change an aspiration of this worker's. Shared by HR's route and `/api/me`.
+async fn update_aspiration_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    row: worker_aspirations::Model,
+    payload: AspirationUpdate,
+) -> Result<Response> {
     rules::validate_aspiration(
         &row.kind,
         payload.target_level.or(row.target_level),
@@ -934,7 +1010,7 @@ async fn update_aspiration(
     if let Some(visibility) = &payload.visibility {
         rules::validate_visibility(visibility).map_err(|e| unprocessable(&e))?;
     }
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let updated = sqlx::query!(
         "UPDATE worker_aspirations
             SET status = COALESCE($2, status), horizon = COALESCE($3, horizon),
@@ -966,6 +1042,22 @@ async fn update_aspiration(
     )
 }
 
+/// `PUT /api/me/aspirations/{pid}` — one of the caller's own; anyone else's is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn update_my_aspiration(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<AspirationUpdate>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let row = find_aspiration(&ctx, &pid).await?;
+    if row.worker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    update_aspiration_for(&ctx, &caller, &worker, row, payload).await
+}
+
 /// `DELETE /api/aspirations/{pid}` — drop an aspiration (soft-delete).
 #[debug_handler]
 async fn delete_aspiration(
@@ -975,7 +1067,17 @@ async fn delete_aspiration(
 ) -> Result<Response> {
     let row = find_aspiration(&ctx, &pid).await?;
     let worker = writable_worker(&ctx, &caller, &row.worker_pid.to_string()).await?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    delete_aspiration_for(&ctx, &caller, &worker, row).await
+}
+
+/// Drop an aspiration of this worker's. Shared by HR's route and `/api/me`.
+async fn delete_aspiration_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    row: worker_aspirations::Model,
+) -> Result<Response> {
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "UPDATE worker_aspirations SET deleted_at = now() WHERE id = $1",
         row.id
@@ -993,6 +1095,21 @@ async fn delete_aspiration(
     .await?;
     tx.commit().await?;
     format::empty_json()
+}
+
+/// `DELETE /api/me/aspirations/{pid}` — one of the caller's own; anyone else's is a 404 (WPM-T760).
+#[debug_handler]
+pub(crate) async fn delete_my_aspiration(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    let row = find_aspiration(&ctx, &pid).await?;
+    if row.worker_pid != worker.pid {
+        return Err(Error::NotFound);
+    }
+    delete_aspiration_for(&ctx, &caller, &worker, row).await
 }
 
 /// The career routes.

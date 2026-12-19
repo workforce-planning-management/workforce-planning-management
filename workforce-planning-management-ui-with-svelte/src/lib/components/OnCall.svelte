@@ -11,7 +11,8 @@
   import type { SwapRequest } from "#lib/api/types.js";
   import { t, l } from "#lib/i18n.svelte.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
+  let { workerPid, mine: own = false }: { workerPid: string; mine?: boolean } = $props();
 
   let stretches = $state<Awaited<ReturnType<typeof workerOnCall>> | null>(null);
   let incoming = $state<SwapRequest[]>([]);
@@ -40,7 +41,7 @@
   async function decide(pid: string, decision: "accept" | "decline" | "cancel") {
     error = null;
     try {
-      await decideSwap(pid, decision);
+      await decideSwap(pid, decision, own);
       await load();
     } catch (cause) {
       error = errorText(cause);
