@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The people a picker offers (WPM-T721): the first page, whether more follow, and the next page on request.
 import { describe, expect, it } from "vitest";
 import type { Worker } from "../../src/lib/api/types";

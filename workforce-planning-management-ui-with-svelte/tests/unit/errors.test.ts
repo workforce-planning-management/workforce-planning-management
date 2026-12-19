@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Unit tests: a failed call is described in the catalogue's words, by status (WPM-T261).
 
 import { describe, expect, it } from "vitest";

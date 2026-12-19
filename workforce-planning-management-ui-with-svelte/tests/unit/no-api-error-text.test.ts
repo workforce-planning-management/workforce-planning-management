@@ -1,3 +1,4 @@
+// @vitest-environment node
 // No page shows API error text. A failed call is described by the catalogue's words for its status (`errorText` in
 // `src/lib/write.ts`); the service's own message is English, written for developers, and may name a table or a rule. So a page,
 // a component or a loader must not read an error's message or body; reading an `ApiError`'s status to decide what to do is fine.

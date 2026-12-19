@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The data tables: every locale supplies every string the grid needs, and only the tables
 // named here offer an export (WPM-R133, WPM-D84).
 

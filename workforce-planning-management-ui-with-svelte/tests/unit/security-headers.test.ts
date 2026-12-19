@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { securityHeaders } from "#lib/security-headers.js";
 

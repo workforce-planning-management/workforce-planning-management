@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added — local smoke-first CI runner, change classifier, and pure-CPU test speed-ups (WPM-T762, WPM-T763, 2026-12-18)
+
+- Added `scripts/ci-changes.sh` (`--local-projects`, `--needs-script-docs`) and `scripts/test-ci-changes.sh`, `scripts/ci-local.sh` (`--smoke`, `--changed [base]`, `--fast`, `--list`, `make smoke`, `make test-changed`), `.githooks/pre-push` with 4-mirror `pushurl` deduplication (`target/ci-local/pre-push.stamp`), `scripts/install-hooks.sh`, and `scripts/test-ci-local.sh`.
+- Matcher `Cargo.toml` profiles (`[profile.dev.package."*"] opt-level = 2`, `[profile.test] opt-level = 1` + `overflow-checks = true`, `[profile.release] overflow-checks = true`) and Vitest `// @vitest-environment node` on 55 pure non-DOM UI unit test files (warm `vitest run` down from 7.00 s to 2.33 s across 62 files / 523 tests).
+- Added [spec/tests/optimizations/index.md](spec/tests/optimizations/index.md) and linked it from [spec/index.md](spec/index.md), [spec/testing.md](spec/testing.md), `llms.json`, and `llms.txt`.
+- **Not done / not verified:** `scripts/ci-local.sh --fast`, mobile `swift-test` / `kotlin-test` against a real Lily checkout, database/Playwright/container suites, and a live 4-mirror push were not run in this worktree (mirror deduplication was verified in throwaway repositories via `scripts/test-ci-local.sh`).
+
 ### Changed — Lily packages, themes and a record editor (WPM-T755–T758, 2026-12-18)
 
 - Interface and site: the current `@lilydesignsystem` packages (a standing publish-age exception for that scope, approved by the owner) and

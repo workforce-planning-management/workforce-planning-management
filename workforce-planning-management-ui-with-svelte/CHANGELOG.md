@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — Vitest Node environment for pure unit tests (WPM-T762, 2026-12-18)
+
+- Added `// @vitest-environment node` to the 55 pure non-DOM unit test files under `tests/unit/`, keeping the 7 component, `localStorage`, and SvelteKit-redirect suites on `jsdom`. Warm `vitest run` dropped from 7.00 s (7.55 s wall) to 2.33 s (2.87 s wall) across the same 62 files and 523 tests.
+
 ### Added — an emergency contact can be changed (WPM-T756, 2026-12-18)
 
 Each contact on the profile and worker pages has an Edit button that opens a side panel (Lily's record editor). It names the field to

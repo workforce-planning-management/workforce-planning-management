@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The workstation checklist as translatable content (WPM-T386; spec/worldwide.md): a default item is shown by its key in the
 // reader's language, a custom item as typed, and every shipped locale holds every default item's words.
 

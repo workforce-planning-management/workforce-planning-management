@@ -1,3 +1,4 @@
+// @vitest-environment node
 // What is required of me (WPM-R245, WPM-D192): the order, what needs attention, and which held qualification answers a
 // requirement of the role (mirroring the service's match, never deciding the standing).
 

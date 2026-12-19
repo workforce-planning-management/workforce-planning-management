@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Per-item reads, a few at a time (WPM-T722).
 import { describe, expect, it } from "vitest";
 import { READ_LIMIT, readEach, settleBounded } from "../../src/lib/bounded";

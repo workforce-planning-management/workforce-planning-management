@@ -38,6 +38,8 @@ three were clean across the repo; the ESLint half of `pnpm lint` was added 2026-
 changelog. Keep them clean; if you cannot run one, say so rather than claiming a
 green gate. A justified `#[allow(clippy::…)]` carries a reason comment.
 
+**Fast local smoke loop (WPM-T763):** `sh scripts/ci-local.sh --changed` (`make test-changed`) or `sh scripts/ci-local.sh --smoke` (`make smoke`) runs cheap-first format, checked-arithmetic, lint, doc, clippy/check, and unit checks (`--fast` adds `--all-targets` clippy, `cargo doc`, bench compile, `pnpm build`, and site unit/sitemaps). Run `sh scripts/install-hooks.sh` to enable `.githooks/pre-commit` and `.githooks/pre-push` (deduplicated across mirrored push URLs; `WPM_PRE_PUSH_MODE=smoke|fast|off`).
+
 **Run what CI runs before you push, not only the tests.** On 2026-10-25 a push of many commits turned CI red on four checks that no
 per-task test run had covered: `cargo fmt --check` (run `cargo fmt`, then clippy again: it can expose lints), `pnpm lint` (Prettier can need two
 `--write` passes), `gitleaks detect --redact` over the whole history (a reviewed test fixture goes in `.gitleaksignore` as

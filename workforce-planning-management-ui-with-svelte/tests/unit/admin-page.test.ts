@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The content manager's page (WPM-T249): a pinned script with its integrity hash, and a policy of its own.
 
 import { createHash } from "node:crypto";

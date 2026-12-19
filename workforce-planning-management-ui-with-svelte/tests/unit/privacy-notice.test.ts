@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The footer links every page to the privacy notice in the app's language (WPM-R253). The notice is on the website, one
 // per locale under the repository's `locales/<locale>/`, in the folder that carries the privacy notice's peer id; every app locale must have one there, or the link is
 // a dead end in that language.

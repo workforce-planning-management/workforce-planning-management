@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The public address is required in production and checked everywhere (WPM-R299).
 
 import { describe, expect, it } from "vitest";

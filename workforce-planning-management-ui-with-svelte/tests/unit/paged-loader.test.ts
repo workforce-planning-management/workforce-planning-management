@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The paged loader's own state (WPM-T705): a "show more" that a refresh overtakes leaves the button usable.
 
 import { describe, expect, it } from "vitest";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Unit tests: the loader keeps the newest answer, whatever order the responses arrive in
 // (WPM-T260).
 

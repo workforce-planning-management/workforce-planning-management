@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The proxy exchanges a session once for a page's worth of calls, forgets the token when the API refuses
 // it, and sign-out forgets it too (WPM-T264).
 

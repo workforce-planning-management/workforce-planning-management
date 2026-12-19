@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The emergency contact editor's fields (WPM-T756): what each accepts, and that only what changed is sent.
 import { createRecordDraft } from "@lilydesignsystem/svelte-record-editor";
 import { describe, expect, it } from "vitest";

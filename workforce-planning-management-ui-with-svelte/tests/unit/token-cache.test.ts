@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Unit tests: one exchange serves a page's worth of calls, and a token is dropped before it can run
 // out, on sign-out and when the API refuses it (WPM-T264).
 

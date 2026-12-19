@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The planning screen's headcount column and timeline, from the list or from one read per plan (WPM-T722).
 import { describe, expect, it } from "vitest";
 import {

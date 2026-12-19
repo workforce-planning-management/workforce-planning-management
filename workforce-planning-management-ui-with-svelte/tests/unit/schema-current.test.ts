@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The generated types match the OpenAPI document they come from (WPM-T263). The document itself is kept
 // current by a service test (`the_ui_copy_is_current`); this one keeps `schema.d.ts` current with it.
 // To fix a failure: `pnpm api:types`.

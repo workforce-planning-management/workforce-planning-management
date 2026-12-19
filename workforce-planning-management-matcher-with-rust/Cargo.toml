@@ -40,3 +40,11 @@ split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
+
+[profile.test]
+opt-level = 1
+overflow-checks = true
+
+[profile.release]
+overflow-checks = true

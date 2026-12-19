@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The theme picker offers exactly the installed Lily themes (WPM-R247, WPM-T757).
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";

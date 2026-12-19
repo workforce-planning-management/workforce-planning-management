@@ -100,6 +100,7 @@ identities by `EntityRef` URN, never duplicating them.
 | [audit.md](audit.md)                               | Audit trail, events, sensitive-read logging                                               |
 | [architecture.md](architecture.md)                 | Editions, layering, pure-core rules, persistence                                          |
 | [testing.md](testing.md)                           | Test strategy per edition                                                                 |
+| [tests/optimizations/index.md](tests/optimizations/index.md) | Test and local CI optimization rules, execution tiers, cache boundaries, and measured timings (WPM-T762, WPM-T763) |
 | [sfia.md](sfia.md) | Proposed: SFIA and SFIAplus as a capability framework, imported from the deployer's own licensed download and never shipped (WPM-R109–R113) |
 | [worker-unions.md](worker-unions.md) | Research and proposal: recognised bodies, collective agreements, consultation obligations and aggregate information, never individual membership (WPM-R102–R108) |
 | [equality-impact/template.md](equality-impact/template.md) | An equality impact template for any scoring, with the register of today's scores and a draft assessment for each ([register](equality-impact/register.md), WPM-R99–R101) |

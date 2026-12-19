@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Unit tests: the UI sends an Idempotency-Key on every request that changes
 // something, one key per action, never on a read (WPM-R132); and the proxy
 // forwards only plain keys.

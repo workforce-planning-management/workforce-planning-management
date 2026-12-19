@@ -1,3 +1,4 @@
+// @vitest-environment node
 // What the API proxy passes on (WPM-T248): an allow-list of headers, and no path that leaves `/api/`.
 
 import { afterEach, describe, expect, it, vi } from "vitest";

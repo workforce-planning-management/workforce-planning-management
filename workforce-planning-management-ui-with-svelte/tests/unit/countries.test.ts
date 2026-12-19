@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The country picker's list (WPM-D152 question 3, WPM-T382): the same 249 ISO 3166-1 codes as the service, named in the
 // page's locale by the browser, sorted in that locale, with the deployer's added codes and a held value never lost.
 

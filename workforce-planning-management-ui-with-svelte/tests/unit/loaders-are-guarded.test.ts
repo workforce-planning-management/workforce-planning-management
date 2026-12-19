@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A page or panel that reads again when something it depends on changes must not let a slow answer for the
 // earlier input overwrite the answer to the later one (WPM-T260). Every loader goes through `guardedLoad`,
 // `createLoader` or `latestOnly` (src/lib/loader.svelte.ts), or is listed here with the guard it has instead.
