@@ -872,6 +872,49 @@ test.describe("the canonical and hreflang links of the built pages", () => {
   });
 });
 
+// WPM-R319: Schema.org JSON-LD on canonical pages, FAQPage on /faq/, none on /404.html, and no CSP errors.
+test("canonical pages emit valid Schema.org JSON-LD, /faq/ emits FAQPage with 22 questions, and /404.html emits none", async ({ page }) => {
+  const readGraph = async (route: string): Promise<Record<string, unknown>[] | null> => {
+    const csp: string[] = [];
+    const listener = (m: import("@playwright/test").ConsoleMessage) => {
+      if (/Content Security Policy/i.test(m.text())) csp.push(m.text());
+    };
+    page.on("console", listener);
+    await page.goto(route, { waitUntil: "networkidle" });
+    const raw = await page.locator('head script[type="application/ld+json"]').allTextContents();
+    page.off("console", listener);
+    expect(csp, route).toEqual([]);
+    if (raw.length === 0) return null;
+    expect(raw, route).toHaveLength(1);
+    const parsed = JSON.parse(raw[0]!) as { "@context": string; "@graph": Record<string, unknown>[] };
+    expect(parsed["@context"]).toBe("https://schema.org");
+    return parsed["@graph"];
+  };
+
+  for (const [route, expectedUrl] of [
+    ["/", `${SITE}/en-001/`],
+    ["/ar-001/", `${SITE}/ar-001/`],
+    ["/docs/", `${SITE}/docs/`],
+  ] as const) {
+    const graph = await readGraph(route);
+    expect(graph, route).not.toBeNull();
+    const wp = graph!.find((n) => n["@type"] === "WebPage")!;
+    expect(wp.url).toBe(expectedUrl);
+    expect(graph!.find((n) => n["@type"] === "WebSite")).toBeTruthy();
+    expect(graph!.find((n) => n["@type"] === "SoftwareApplication")).toBeTruthy();
+    expect(graph!.find((n) => n["@type"] === "SoftwareSourceCode")).toBeTruthy();
+    expect(graph!.find((n) => n["@type"] === "Person")?.["@id"]).toBe("https://orcid.org/0009-0000-4681-282X");
+  }
+
+  const faqGraph = await readGraph("/faq/");
+  expect(faqGraph).not.toBeNull();
+  const faqPage = faqGraph!.find((n) => n["@type"] === "FAQPage")!;
+  expect(faqPage.url).toBe(`${SITE}/faq/`);
+  expect(faqPage.mainEntity as unknown[]).toHaveLength(22);
+
+  expect(await readGraph("/404.html")).toBeNull();
+});
+
 // WPM-T525: RFC 9116. The file is served from /.well-known/, names a contact and the policy, and has not expired.
 test("security.txt names the contact and the policy, and has not expired", async ({ request }) => {
   const response = await request.get("/.well-known/security.txt");

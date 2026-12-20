@@ -8,6 +8,8 @@ declare global {
       locale?: import("#lib/site.js").BriefLocale;
       /** The same page in each brief locale (locale → site route), for the locale switcher. */
       alternates?: Partial<Record<import("#lib/site.js").BriefLocale, string>>;
+      /** Extracted FAQ Q&A pairs for `FAQPage` JSON-LD on `/faq/`. */
+      faq?: readonly import("#lib/jsonld.js").FaqItem[];
     }
   }
 }

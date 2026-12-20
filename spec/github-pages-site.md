@@ -303,6 +303,23 @@ query the reader's language's file is the first request; the built files are wit
 repeat their language's text, and 53 requests); searching only the reader's language (a query in another language, or for an English document,
 would find nothing, which the existing tests forbid).
 
+## WPM-R319 — Structured data (Schema.org JSON-LD) and the FAQ page
+
+Every canonical page of the website carries a valid Schema.org JSON-LD `@graph` in `<head>` describing:
+
+1. the page (`WebPage`, or `FAQPage` on `/faq/` with `mainEntity` Q&A items extracted directly from [`docs/faq/index.md`](../docs/faq/index.md));
+2. the `WebSite` with a `SearchAction` pointing to `/search/?q={search_term_string}`;
+3. the `SoftwareApplication` and `SoftwareSourceCode` with honest demonstration-software status (`not yet ready for production use`), SPDX license URLs, and repository URL; and
+4. the author `Person` (Joel Parker Henderson, ORCID `https://orcid.org/0009-0000-4681-282X`).
+
+`/404.html` carries no JSON-LD because it is served at any missing address and has no canonical URL. [`docs/faq/index.md`](../docs/faq/index.md) is published as a document page at `/faq/`, listed in the pages picker and sitemap, and indexed for search.
+
+*Acceptance:* unit tests (`tests/unit/jsonld.test.ts` with 100% line, statement, and function coverage, and ≥ 95% branch coverage) cover `extractFaqItems` (including the real `docs/faq/index.md`), `buildPageJsonLd`, and `serializeJsonLdScript` (escaping `<` as `\u003c`); an end-to-end test (`tests/e2e/site.spec.ts`) parses the JSON-LD script on `/`, `/ar-001/`, `/docs/`, and `/faq/` (asserting 22 `Question` items), confirms its absence on `/404.html`, and verifies zero CSP console errors.
+
+## WPM-D265 — Build JSON-LD from page metadata and Markdown FAQ headings, never a duplicate file
+
+The structured data is built directly at prerender time by a pure module (`src/lib/jsonld.ts`) from the same canonical route, title, locale, brand, and `docs/faq/index.md` text that the page renders, so a change to a question or answer updates both the HTML and `FAQPage` JSON-LD together. Serializing with `<` escaped as `\u003c` prevents a `</script>` sequence from breaking out of the data block, and `<script type="application/ld+json">` is a non-executable data block so the strict hash-based CSP requires no extra `script-src` hash. **Rejected:** maintaining a hand-written JSON-LD copy of the FAQ (drifts from `docs/faq/index.md`); putting JSON-LD on `/404.html` (no canonical URL); claiming production readiness or commercial availability in `SoftwareApplication`.
+
 ## Not done
 
 Machine translations (Welsh, Mandarin, Arabic, Hindi) have had no native-speaker review. The other 10

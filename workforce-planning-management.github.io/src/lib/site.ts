@@ -4,7 +4,7 @@
 export const REPO_URL = "https://github.com/workforce-planning-management/workforce-planning-management";
 
 /** A page made from one repository document. `slug` is the route under the site root; `key` names its label in the catalogue (`#lib/i18n.ts`). */
-export type DocPage = { slug: string; path: string; key: "docs" | "readme" | "install" | "tutorials" | "firstHour" | "evaluating" | "familyBridges" | "spec" | "worldwide" };
+export type DocPage = { slug: string; path: string; key: "docs" | "readme" | "install" | "tutorials" | "firstHour" | "evaluating" | "familyBridges" | "faq" | "spec" | "worldwide" };
 
 export const DOC_PAGES: readonly DocPage[] = [
   { slug: "docs", path: "index.md", key: "docs" },
@@ -14,6 +14,7 @@ export const DOC_PAGES: readonly DocPage[] = [
   { slug: "first-hour", path: "docs/tutorials/first-hour.md", key: "firstHour" },
   { slug: "evaluating-for-health-and-government", path: "docs/tutorials/evaluating-for-health-and-government.md", key: "evaluating" },
   { slug: "family-bridges", path: "docs/tutorials/family-bridges.md", key: "familyBridges" },
+  { slug: "faq", path: "docs/faq/index.md", key: "faq" },
   { slug: "spec", path: "spec/index.md", key: "spec" },
   { slug: "worldwide", path: "spec/worldwide.md", key: "worldwide" },
 ];

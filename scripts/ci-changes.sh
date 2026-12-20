@@ -109,7 +109,7 @@ while IFS= read -r path; do
       l_service=true
       l_docs=true ;;
     # Documents synced by workforce-planning-management.github.io/scripts/sync-content.mjs.
-    index.md | README.md | INSTALL.md | docs/tutorials/* | docs/compare/*)
+    index.md | README.md | INSTALL.md | docs/tutorials/* | docs/compare/* | docs/faq/*)
       site=true
       l_site=true
       l_docs=true ;;
