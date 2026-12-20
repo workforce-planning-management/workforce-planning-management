@@ -664,3 +664,4 @@ acceptance criteria and traces to the tasks that delivered it:
 - **WPM-R317** (2026-12-10) a professional registration's status is an **expiry status** worked out from its two recorded dates, and
   says so: one whose start is after today is `not_started`, never `valid`, and is not counted as expiring; nothing claims the
   regulator's register was checked. See [skills-and-training.md](skills-and-training.md).
+- **WPM-R319** (2026-12-20) every canonical page of the documentation site carries a Schema.org JSON-LD `@graph` (including `WebSite` `SearchAction`, honest demo `SoftwareApplication` / `SoftwareSourceCode`, SPDX licenses, and author ORCID), `/404.html` carries none, and [`docs/faq/index.md`](../docs/faq/index.md) is published at `/faq/` with `FAQPage` Q&A structured data extracted from its Markdown. See [github-pages-site.md](github-pages-site.md).

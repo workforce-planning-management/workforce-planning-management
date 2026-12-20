@@ -11,12 +11,291 @@
 //! The gzip written here uses *stored* (uncompressed) blocks, which RFC 1952 and RFC 1951 allow; a list that is mostly zeroes is
 //! still 16 KiB, which is the minimum the specification asks for, so nothing is gained by compressing it.
 
+use std::fmt;
+
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde_json::{Map, Value, json};
 use sha2::Digest;
 use uuid::Uuid;
+
+/// Supported signing algorithms for issued credentials (WPM-D252, WPM-T699).
+///
+/// The verifier chooses which algorithms it allows; the token header cannot select one outside that list.
+/// Post-quantum signature algorithms (such as ML-DSA) are added here once standards and verifiers are ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignatureAlgorithm {
+    /// `EdDSA` over Ed25519 (RFC 8037).
+    EdDsa,
+}
+
+impl SignatureAlgorithm {
+    /// Every algorithm this build supports.
+    pub const ALL: &[Self] = &[Self::EdDsa];
+
+    /// Parse a JOSE `alg` header value. Unknown algorithms (including `none`) are refused.
+    ///
+    /// # Errors
+    /// When `name` is not a supported algorithm identifier.
+    pub fn parse(name: &str) -> Result<Self, String> {
+        match name.trim() {
+            "EdDSA" => Ok(Self::EdDsa),
+            _ => Err("unsupported signature algorithm".to_string()),
+        }
+    }
+
+    /// The JOSE `alg` identifier for this algorithm.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::EdDsa => "EdDSA",
+        }
+    }
+}
+
+#[derive(Clone)]
+enum SecretKeyInner {
+    EdDsa([u8; 32]),
+}
+
+/// Algorithm-tagged signing key material with no fixed key or signature size in its public API (WPM-T699).
+#[derive(Clone)]
+pub struct SigningKeyMaterial {
+    kid: String,
+    algorithm: SignatureAlgorithm,
+    secret: SecretKeyInner,
+}
+
+impl fmt::Debug for SigningKeyMaterial {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SigningKeyMaterial")
+            .field("kid", &self.kid)
+            .field("algorithm", &self.algorithm)
+            .field("secret", &"<redacted>")
+            .finish()
+    }
+}
+
+impl SigningKeyMaterial {
+    /// Parse base64url-encoded private key material for `algorithm` and associate it with `kid`.
+    ///
+    /// # Errors
+    /// When `kid` is blank, the text is not valid base64url, or the key length is invalid for `algorithm`.
+    pub fn from_base64url(
+        algorithm: SignatureAlgorithm,
+        kid: impl Into<String>,
+        text: &str,
+    ) -> Result<Self, String> {
+        let kid = kid.into();
+        let kid = kid.trim().to_string();
+        if kid.is_empty() {
+            return Err("the key id must not be blank".to_string());
+        }
+        let secret = match algorithm {
+            SignatureAlgorithm::EdDsa => SecretKeyInner::EdDsa(parse_seed(text)?),
+        };
+        Ok(Self {
+            kid,
+            algorithm,
+            secret,
+        })
+    }
+
+    /// The key identifier (`kid`).
+    #[must_use]
+    pub fn kid(&self) -> &str {
+        &self.kid
+    }
+
+    /// The algorithm this key signs with.
+    #[must_use]
+    pub const fn algorithm(&self) -> SignatureAlgorithm {
+        self.algorithm
+    }
+
+    /// The corresponding public verification key.
+    #[must_use]
+    pub fn public_key(&self) -> VerifyingKeyMaterial {
+        let public = match &self.secret {
+            SecretKeyInner::EdDsa(seed) => {
+                PublicKeyInner::EdDsa(SigningKey::from_bytes(seed).verifying_key())
+            }
+        };
+        VerifyingKeyMaterial {
+            kid: self.kid.clone(),
+            algorithm: self.algorithm,
+            public,
+        }
+    }
+
+    /// The public key as a JWK.
+    #[must_use]
+    pub fn jwk(&self) -> Value {
+        self.public_key().jwk()
+    }
+
+    fn sign_bytes(&self, input: &[u8]) -> Vec<u8> {
+        match &self.secret {
+            SecretKeyInner::EdDsa(seed) => {
+                SigningKey::from_bytes(seed).sign(input).to_bytes().to_vec()
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+enum PublicKeyInner {
+    EdDsa(VerifyingKey),
+}
+
+/// Algorithm-tagged verification key material with no fixed key or signature size in its public API (WPM-T699).
+#[derive(Debug, Clone)]
+pub struct VerifyingKeyMaterial {
+    kid: String,
+    algorithm: SignatureAlgorithm,
+    public: PublicKeyInner,
+}
+
+impl VerifyingKeyMaterial {
+    /// Parse base64url-encoded public key material for `algorithm` and associate it with `kid`.
+    ///
+    /// # Errors
+    /// When `kid` is blank, the text is not valid base64url, or the bytes are invalid for `algorithm`.
+    pub fn from_base64url(
+        algorithm: SignatureAlgorithm,
+        kid: impl Into<String>,
+        text: &str,
+    ) -> Result<Self, String> {
+        let kid = kid.into();
+        let kid = kid.trim().to_string();
+        if kid.is_empty() {
+            return Err("the key id must not be blank".to_string());
+        }
+        let raw = unb64(text)?;
+        let public = match algorithm {
+            SignatureAlgorithm::EdDsa => {
+                let bytes: [u8; 32] = raw
+                    .try_into()
+                    .map_err(|_| "the public key must be 32 bytes, base64url".to_string())?;
+                PublicKeyInner::EdDsa(
+                    VerifyingKey::from_bytes(&bytes).map_err(|_| "bad public key".to_string())?,
+                )
+            }
+        };
+        Ok(Self {
+            kid,
+            algorithm,
+            public,
+        })
+    }
+
+    /// The key identifier (`kid`).
+    #[must_use]
+    pub fn kid(&self) -> &str {
+        &self.kid
+    }
+
+    /// The algorithm this key verifies.
+    #[must_use]
+    pub const fn algorithm(&self) -> SignatureAlgorithm {
+        self.algorithm
+    }
+
+    /// The public key as a JWK.
+    #[must_use]
+    pub fn jwk(&self) -> Value {
+        match &self.public {
+            PublicKeyInner::EdDsa(key) => json!({
+                "kty": "OKP",
+                "crv": "Ed25519",
+                "x": b64(key.as_bytes()),
+                "kid": self.kid,
+                "use": "sig",
+                "alg": self.algorithm.as_str(),
+            }),
+        }
+    }
+
+    fn verify_bytes(&self, input: &[u8], signature: &[u8]) -> Result<(), String> {
+        match &self.public {
+            PublicKeyInner::EdDsa(key) => {
+                let sig = Signature::from_slice(signature).map_err(|_| "bad signature")?;
+                key.verify(input, &sig)
+                    .map_err(|_| "the signature does not verify".to_string())
+            }
+        }
+    }
+}
+
+/// A JWK Set publishing one or more verification keys (for example, an active key and a retiring key during rotation).
+#[must_use]
+pub fn jwks(keys: &[VerifyingKeyMaterial]) -> Value {
+    json!({
+        "keys": keys.iter().map(VerifyingKeyMaterial::jwk).collect::<Vec<_>>(),
+    })
+}
+
+/// Sign `payload` as a compact JWS (`vc+jwt`) using `key`'s algorithm and `kid`.
+#[must_use]
+pub fn sign_with(key: &SigningKeyMaterial, payload: &Value) -> String {
+    let header = json!({
+        "alg": key.algorithm().as_str(),
+        "kid": key.kid(),
+        "typ": "vc+jwt",
+        "cty": "vc",
+    });
+    let input = format!(
+        "{}.{}",
+        b64(header.to_string().as_bytes()),
+        b64(payload.to_string().as_bytes())
+    );
+    let signature = key.sign_bytes(input.as_bytes());
+    format!("{input}.{}", b64(&signature))
+}
+
+/// Verify a compact JWS against `keys`, accepting only algorithms listed in `allowed` by the verifier.
+///
+/// The token's `kid` selects the key from `keys`, and the key's algorithm must match the header's `alg`.
+///
+/// # Errors
+/// When the token is malformed, its algorithm is unknown or not in `allowed`, its `kid` is missing or unknown,
+/// its key algorithm disagrees with the header, or the signature does not verify.
+pub fn verify_with(
+    keys: &[VerifyingKeyMaterial],
+    allowed: &[SignatureAlgorithm],
+    token: &str,
+) -> Result<Value, String> {
+    let mut parts = token.split('.');
+    let (Some(h), Some(p), Some(s), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err("a compact JWS has three parts".to_string());
+    };
+    let header: Value = serde_json::from_slice(&unb64(h)?).map_err(|_| "bad header")?;
+    let alg_name = header
+        .get("alg")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing signature algorithm".to_string())?;
+    let alg = SignatureAlgorithm::parse(alg_name)?;
+    if !allowed.contains(&alg) {
+        return Err("signature algorithm is not allowed".to_string());
+    }
+    let kid = header
+        .get("kid")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing key id".to_string())?;
+    let key = keys
+        .iter()
+        .find(|k| k.kid() == kid)
+        .ok_or_else(|| "unknown key id".to_string())?;
+    if key.algorithm() != alg {
+        return Err("key algorithm does not match token header".to_string());
+    }
+    let sig_bytes = unb64(s)?;
+    key.verify_bytes(format!("{h}.{p}").as_bytes(), &sig_bytes)?;
+    serde_json::from_slice(&unb64(p)?).map_err(|_| "bad payload".to_string())
+}
 
 /// The Open Badges 3.0 context this module builds to.
 pub const OB_CONTEXT: &str = "https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json";
@@ -633,5 +912,157 @@ mod tests {
         assert!(verify(&pub_bytes, &format!("{h}.{p}.!!!")).is_err());
         let bad_sig = SigningKey::from_bytes(&seed).sign(format!("{h}.{p}").as_bytes());
         assert!(verify(&pub_bytes, &format!("{h}.{p}.{}", b64(&bad_sig.to_bytes()))).is_err());
+    }
+
+    #[test]
+    fn signature_agility_supports_two_key_rotation_and_verifier_allow_list() {
+        let seed_old = SEED;
+        let seed_new = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        let old_key = SigningKeyMaterial::from_base64url(
+            SignatureAlgorithm::EdDsa,
+            "https://hr.example.org/#key-1",
+            seed_old,
+        )
+        .unwrap();
+        let new_key = SigningKeyMaterial::from_base64url(
+            SignatureAlgorithm::EdDsa,
+            "https://hr.example.org/#key-2",
+            seed_new,
+        )
+        .unwrap();
+
+        // Debug redacts key material.
+        let dbg = format!("{new_key:?}");
+        assert!(dbg.contains("<redacted>"));
+        assert!(!dbg.contains(seed_new));
+
+        let published = vec![new_key.public_key(), old_key.public_key()];
+        let set = jwks(&published);
+        let keys_arr = set["keys"].as_array().unwrap();
+        assert_eq!(keys_arr.len(), 2);
+        for entry in keys_arr {
+            assert!(entry.get("d").is_none());
+            assert_eq!(entry["alg"], "EdDSA");
+        }
+
+        // Credentials signed by either active or retiring key verify cleanly.
+        let tok_old = sign_with(&old_key, &badge(&sample()));
+        let tok_new = sign_with(&new_key, &badge(&sample()));
+        assert_eq!(
+            verify_with(&published, SignatureAlgorithm::ALL, &tok_old).unwrap()["type"][1],
+            "OpenBadgeCredential"
+        );
+        assert_eq!(
+            verify_with(&published, SignatureAlgorithm::ALL, &tok_new).unwrap()["type"][1],
+            "OpenBadgeCredential"
+        );
+
+        // Once the retiring key is dropped, old tokens fail with unknown key id.
+        let active_only = vec![new_key.public_key()];
+        assert_eq!(
+            verify_with(&active_only, SignatureAlgorithm::ALL, &tok_old),
+            Err("unknown key id".to_string())
+        );
+
+        // Empty verifier allow-list refuses valid tokens.
+        assert_eq!(
+            verify_with(&published, &[], &tok_new),
+            Err("signature algorithm is not allowed".to_string())
+        );
+
+        // Unknown algorithms, including "none" and unimplemented ML-DSA, are refused.
+        assert!(SignatureAlgorithm::parse("none").is_err());
+        assert!(SignatureAlgorithm::parse("ML-DSA-65").is_err());
+        assert_eq!(
+            SignatureAlgorithm::parse("EdDSA"),
+            Ok(SignatureAlgorithm::EdDsa)
+        );
+
+        // Blank key id or bad public/private key material is refused.
+        assert!(
+            SigningKeyMaterial::from_base64url(SignatureAlgorithm::EdDsa, "  ", seed_old).is_err()
+        );
+        assert!(
+            VerifyingKeyMaterial::from_base64url(SignatureAlgorithm::EdDsa, "k", "AAAA").is_err()
+        );
+        let pub_b64 = b64(SigningKey::from_bytes(&parse_seed(seed_old).unwrap())
+            .verifying_key()
+            .as_bytes());
+        let parsed_pub =
+            VerifyingKeyMaterial::from_base64url(SignatureAlgorithm::EdDsa, "k-pub", &pub_b64)
+                .unwrap();
+        assert_eq!(parsed_pub.kid(), "k-pub");
+        assert_eq!(parsed_pub.algorithm(), SignatureAlgorithm::EdDsa);
+        assert_eq!(new_key.jwk()["kid"], "https://hr.example.org/#key-2");
+    }
+
+    #[test]
+    fn verify_with_refuses_missing_kid_missing_alg_and_bad_signature() {
+        let key = SigningKeyMaterial::from_base64url(
+            SignatureAlgorithm::EdDsa,
+            "https://hr.example.org/#key-1",
+            SEED,
+        )
+        .unwrap();
+        let pub_keys = vec![key.public_key()];
+
+        // Missing kid
+        let no_kid = sign(&parse_seed(SEED).unwrap(), "other", &json!({}));
+        assert_eq!(
+            verify_with(&pub_keys, SignatureAlgorithm::ALL, &no_kid),
+            Err("unknown key id".to_string())
+        );
+
+        let h_no_kid = b64(json!({ "alg": "EdDSA" }).to_string().as_bytes());
+        let p = b64(b"{}");
+        let sig = b64(&SigningKey::from_bytes(&parse_seed(SEED).unwrap())
+            .sign(format!("{h_no_kid}.{p}").as_bytes())
+            .to_bytes());
+        assert_eq!(
+            verify_with(
+                &pub_keys,
+                SignatureAlgorithm::ALL,
+                &format!("{h_no_kid}.{p}.{sig}")
+            ),
+            Err("missing key id".to_string())
+        );
+
+        // Missing alg
+        let h_no_alg = b64(json!({ "kid": "https://hr.example.org/#key-1" })
+            .to_string()
+            .as_bytes());
+        assert_eq!(
+            verify_with(
+                &pub_keys,
+                SignatureAlgorithm::ALL,
+                &format!("{h_no_alg}.{p}.{sig}")
+            ),
+            Err("missing signature algorithm".to_string())
+        );
+
+        // Wrong signature length or wrong key
+        assert!(verify_with(&pub_keys, SignatureAlgorithm::ALL, "a.b").is_err());
+        let h_ok = b64(
+            json!({ "alg": "EdDSA", "kid": "https://hr.example.org/#key-1" })
+                .to_string()
+                .as_bytes(),
+        );
+        assert_eq!(
+            verify_with(
+                &pub_keys,
+                SignatureAlgorithm::ALL,
+                &format!("{h_ok}.{p}.AAAA")
+            ),
+            Err("bad signature".to_string())
+        );
+        let bad_sig = b64(&[0_u8; 64]);
+        assert_eq!(
+            verify_with(
+                &pub_keys,
+                SignatureAlgorithm::ALL,
+                &format!("{h_ok}.{p}.{bad_sig}")
+            ),
+            Err("the signature does not verify".to_string())
+        );
     }
 }

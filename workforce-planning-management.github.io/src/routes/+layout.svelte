@@ -9,6 +9,7 @@
   import { THEMES, THEME_LABELS } from "#lib/themes.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { fill, ui } from "#lib/i18n.js";
+  import { buildPageJsonLd, serializeJsonLdScript } from "#lib/jsonld.js";
   import {
     DEFAULT_BRIEF_LOCALE,
     DOC_PAGES,
@@ -162,12 +163,33 @@
   const themesUrl = $derived(`${href("/")}assets/themes/`.replace(/\/{2,}assets/, "/assets"));
   // The canonical address (`canonicalRoute`, WPM-T728). The not-found page has none: GitHub Pages serves it at
   // whatever address was asked for. An address in a link is percent-encoded, as the canonical and the sitemaps are.
-  const canonicalPath = $derived(page.route.id === "/404" ? null : canonicalRoute(page.url.pathname));
+  const canonicalPath = $derived(
+    !page.route.id || page.route.id === "/404" || page.url.pathname.endsWith("/404.html")
+      ? null
+      : canonicalRoute(page.url.pathname),
+  );
+  const jsonLdScript = $derived(
+    canonicalPath
+      ? serializeJsonLdScript(
+          buildPageJsonLd({
+            canonicalPath,
+            title: pageTitle,
+            lang: locale ?? "en",
+            brand: s.brand,
+            faq: page.data.faq,
+          }),
+        )
+      : null,
+  );
 </script>
 
 <svelte:head>
   {#if canonicalPath}
     <link rel="canonical" href={`${SITE_URL}${canonicalPath}`} />
+  {/if}
+  {#if jsonLdScript}
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+    {@html jsonLdScript}
   {/if}
   {#each Object.entries(alternates) as [l, route] (l)}
     {#if route}

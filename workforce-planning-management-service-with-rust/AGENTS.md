@@ -117,7 +117,7 @@ URNs (`person:<uuid>`), never duplicated demographics
    `memberships::has_role_in` for editor roles. A thing outside the caller's
    organizations is a **404**, not a 403.
 10. **Known gotchas.** The older `create_table` pluralizes names (use plural names /
-    explicit SQL; migrations here are explicit SQL, `m<date>_<seq>_<name>.rs`);
+    explicit SQL; migrations here are explicit SQL, `migrations/<YYYYMMDD><seq>_<name>.sql`);
     `ModelError::EntityNotFound` is not mapped to 404 (return `Error::NotFound`);
     enforcement tests need their own binary (OnceLock); `active → terminated`
     routes via `offboarding`; **never read through `ctx.db` while a transaction
@@ -148,6 +148,7 @@ after a restore; and the imports `import_framework`, `import_esco`, `import_sfia
 [testing](../spec/testing.md) for running the suites (`entity-ref` is vendored in `crates/`;
 `authentication-verifier` comes from crates.io).
 
-**MSRV.** The policy is stable minus two (1.98 while stable is 1.100), checked by CI's `msrv` job for the
-matcher and `entity-ref`. This crate still declares 1.99 because the published matcher 0.1.0
-does; lower it when a matcher declaring 1.98 is published (WPM-T390).
+**MSRV.** The policy is stable minus two (`1.98` while stable is `1.100.1`, pinned in
+`rust-toolchain.toml`). The service workspace (including `entity-ref` and the domain
+crate) and the matcher crate all declare `rust-version = "1.98"`, checked by CI's
+`msrv` job.

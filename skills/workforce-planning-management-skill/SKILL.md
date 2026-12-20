@@ -10,8 +10,11 @@ WPM is an all-in-one HR platform that demonstrates the employee lifecycle from h
 | Directory | What it is |
 | --- | --- |
 | `workforce-planning-management-service-with-rust/` | JSON API: Rust, Axum, PostgreSQL |
-| `workforce-planning-management-ui-with-svelte/` | The UI for employees, managers and HR: SvelteKit, Svelte 5, TypeScript |
+| `workforce-planning-management-ui-with-svelte/` | The UI for employees, managers and HR: SvelteKit, Svelte 5, TypeScript (25 locales) |
 | `workforce-planning-management-matcher-with-rust/` | A worker-record matcher crate, published to crates.io |
+| `workforce-planning-management.github.io/` | Static documentation site (53 locales, tutorials, FAQ, comparisons) |
+| `workforce-planning-management-mobile-app-with-swift/` | iPhone and iPad app (Swift 6, SwiftUI, proposed) |
+| `workforce-planning-management-mobile-app-with-kotlin/` | Android app (Kotlin, Jetpack Compose, proposed) |
 
 ## Say this first, every time it matters
 
@@ -27,12 +30,12 @@ The demo needs its **own** service instance with authentication off and fictitio
 2. From the repo root, `make run-demo-service` and `make run-demo-ui` (or `make run-demo` for both). `make help` lists the targets.
 3. In the UI, sign in as `example@example.com` (no email is sent). You land on `/demo`, a tour of every page, with a banner saying the data is fictitious.
 
-Manual route, if `make` does not suit: in the service directory run `cargo run -- db migrate`, `cargo run -- task seed`, then start it with `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0`; load demo data with `workforce-load-demo-data http://localhost:1241`; start the UI with `WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL=http://localhost:1241`. Read `INSTALL.md` for the current commands rather than relying on this summary, since flags move.
+Manual route, if `make` does not suit: in the service directory run `cargo run -- db migrate`, `cargo run -- task seed`, then start it with `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0`; load demo data with `python3 scripts/demo-data.py http://localhost:1241`; start the UI with `WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL=http://localhost:1241`. Read `INSTALL.md` for the current commands rather than relying on this summary, since flags move.
 
 ## Find the answer in the right place
 
 - **What does it do, and why?** `spec/index.md` is the map; requirements are `WPM-R*`, decisions `WPM-D*`, tasks `WPM-T*`. `spec/tasks.md` says what is built, part done or only proposed, and `spec/implementation-status.md` has generated counts. **A requirement is not a feature that exists:** check its task's status before telling a user that WPM does something.
-- **How do I use a screen?** The in-app **Help** link, the walkthroughs at `/tour/employee`, `/tour/manager`, `/tour/hr`, and `locales/en-001/start/index.md`.
+- **How do I use a screen?** The in-app **Help** link, the walkthroughs at `/tour/employee`, `/tour/manager`, `/tour/hr`, `locales/en-001/start/index.md`, `docs/tutorials/index.md`, and `docs/faq/index.md`.
 - **How do I install or deploy?** `INSTALL.md`, `spec/operations/deployment.md`, `deploy/`.
 - **How does sign-in work?** `spec/auth.md`; Entra and Keycloak setup is in `spec/operations/entra-sign-in.md`.
 - **How does it compare to other systems?** `COMPARISONS.md`, with its stated limits.

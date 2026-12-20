@@ -10,12 +10,13 @@
 | Repo special files | `README.md`, `INSTALL.md`, `NEWS.md`, `CHANGELOG.md`, `COMPARISONS.md`, `BENCHMARKS.md`, `CONTRIBUTING.md`, `RFC.md`, `GOVERNANCE.md`, `SECURITY.md`, `MAINTAINERS.md`, `AI_STATEMENT.md`, `CODEOWNERS`, `CITATION.cff`, `LICENSE.md`, `LICENSES/` |
 | Agent files | `AGENTS.md` + `AGENTS/*.md` (this set), the two subproject `AGENTS.md`, `llms.txt`, `llms.json` |
 
-**Not present** (and not to be assumed, checked 2026-10-30): `*-skill` folders. The
+**Shipped skills:** `skills/workforce-planning-management-skill/SKILL.md` (using the project)
+and `skills/workforce-planning-management-maintainer-skill/SKILL.md` (maintaining it). The
 site is built in
 [`workforce-planning-management.github.io/`](../workforce-planning-management.github.io/README.md)
-([github-pages-site](../spec/github-pages-site.md), WPM-T392) and published to its
+([github-pages-site](../spec/github-pages-site.md), WPM-T392, WPM-T764) and published to its
 read-only exported repository with `make publish-github-pages` (WPM-T399). After editing a document the site shows (the root
-`index.md`, `README.md`, `INSTALL.md`, the tutorials in `docs/tutorials/`, `spec/index.md`,
+`index.md`, `README.md`, `INSTALL.md`, the tutorials in `docs/tutorials/`, `docs/faq/index.md`, `spec/index.md`,
 `spec/worldwide.md`, a locale's `index.md` or `start/index.md`, `docs/compare/`, any role brief), run `pnpm run sync` in that directory, or
 CI's `site` job fails. `.claude/settings.local.json` is a local tool file, not an
 agent file.

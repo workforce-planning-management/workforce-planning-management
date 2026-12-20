@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — credential signature agility and two-key rotation (WPM-T699, 2026-12-20)
+
+- Refactored `controllers/credentials.rs` issuer loading onto `SigningKeyMaterial` and `VerifyingKeyMaterial`, supporting optional `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM`, `_SIGNING_KEY_ID`, `_PREVIOUS_PUBLIC_KEY`, `_PREVIOUS_KEY_ID`, and `_PREVIOUS_ALGORITHM` (refusing invalid algorithms, half-configured rotation, and colliding `kid`s with `422`), and publishing `"alg"` and `"jwks"` on `GET /api/credentials/issuer` while preserving `"kid"` and `"jwk"`.
+- Updated dependencies (`workforce-planning-management-matcher 0.3.0`, `jiff 1.1.1`, `aws-lc-rs 1.20.0`, `croner 5.1.0`, `redis 1.8.5`, `rustls 0.23.49`, `sha2 0.11.3`, `tokio 1.54.2`, and `tests/load` `metrics 0.25.1` / `metrics-exporter-prometheus 0.19.0`) and added `overflow-checks = true` under `[profile.release]` in `tests/load/Cargo.toml`.
+
 ### Added — reads of more high-tier records are audited (WPM-T758, 2026-12-18)
 
 - `emergency_contacts_read`, `expense_claims_read`, `expense_claim_list_read`, `job_level_read`, `pay_position_read` and `position_holders_read`:

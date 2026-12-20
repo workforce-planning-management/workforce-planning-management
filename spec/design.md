@@ -601,3 +601,11 @@ its own id. **Rejected:** a check inside each handler (drifts); a database const
 list is a deployment's setting, not schema); trusting row-level scope alone (it is what a pin is meant not to rest on).
 **Accepted cost:** a pinned deployment refuses a request that merely mentions another organization in free text. See
 [supplier-assurance.md](supplier-assurance.md).
+
+## WPM-D265 — Build JSON-LD from page metadata and Markdown FAQ headings, never a duplicate file (2026-12-20)
+
+WPM-R319 adds Schema.org JSON-LD structured data and `/faq/` to the documentation site. **Chosen:** a pure `src/lib/jsonld.ts`
+module renders `@graph` at prerender time from each page's canonical route, title, locale, brand, and (on `/faq/`) Q&A items
+extracted directly from `docs/faq/index.md` via `marked`, escaping `<` as `\u003c`; omitted on `/404.html`. **Rejected:** a
+separate hand-written FAQ JSON file (drifts from the Markdown) or claiming production readiness. See
+[github-pages-site.md](github-pages-site.md).

@@ -10,14 +10,16 @@ requirement is [WPM-R134](../spec/worker-matching.md). Modelled on the sixarm
 `person-matcher` crate and narrowed to what WPM may hold: **no national
 identifiers and nothing about health.**
 
-> ⚠️ Demo software. The thresholds are defaults, tuned on no data. A score
-> proposes; a person decides ([WPM-D85](../spec/worker-matching.md)).
+> ⚠️ Demo software, not yet ready for production use. Synthetic data only. The
+> thresholds are defaults, tuned on no data. A score proposes; a person decides
+> ([WPM-D85](../spec/worker-matching.md)). See
+> [the path to production](../locales/en-001/path-to-production/index.md).
 
 ## Use
 
 ```toml
 [dependencies]
-workforce-planning-management-matcher = "0.1"
+workforce-planning-management-matcher = "0.3"
 ```
 
 ```rust
@@ -71,8 +73,7 @@ with a leading `0` be compared; without it such a number is unknown.
 ## Not done
 
 Address matching, transliteration across scripts, non-English nicknames, a
-fuzz or property test, a benchmark, wiring into the service, and tuning on data.
-See [WPM-T226](../spec/tasks.md).
+fuzz or property test, and tuning on data. See [WPM-T226](../spec/tasks.md).
 
 ## Licence
 

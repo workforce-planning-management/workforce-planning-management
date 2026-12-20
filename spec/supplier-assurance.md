@@ -1,7 +1,7 @@
 # Supplier assurance: hosting and supporting WPM for a health body (NHS Wales as the worked example)
 
 Proposed 2026-11-20 from security-audit preparation notes the owner supplied ([plan.md](plan.md) section Y). Requirements
-**WPM-R267–R274** and **WPM-R277**, decisions **WPM-D214–D220**, tasks **WPM-T574–T595** and **WPM-T603** in [tasks.md](tasks.md). **Nothing here is built;
+**WPM-R267–R274** and **WPM-R277**, decisions **WPM-D214–D220**, tasks **WPM-T574–T595** and **WPM-T603** in [tasks.md](tasks.md). **Partially built (2026-12-20):** WPM-T578, T580, T581, T585–T587, and T603 are done, WPM-T579 is part done, and the remaining tasks are open;
 every decision is the owner's to confirm.**
 
 > ⚠️ Demo software ([regulatory.md](regulatory.md), [the path to production](../locales/en-001/path-to-production/index.md)).

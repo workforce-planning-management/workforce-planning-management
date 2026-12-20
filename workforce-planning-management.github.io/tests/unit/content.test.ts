@@ -290,7 +290,8 @@ describe("the document pages, the tutorials among them (WPM-T751)", () => {
     expect(rewriteHref("docs/tutorials/index.md", "../../locales/en-001/path-to-production/index.md", route)).toBe("/base/en-001/path-to-production/");
     expect(rewriteHref("docs/tutorials/index.md", "../../locales/en-001/start/index.md", route)).toBe("/base/en-001/start/");
     expect(rewriteHref("docs/tutorials/evaluating-for-health-and-government.md", "../../README.md#getting-help", route)).toBe("/base/readme/#getting-help");
-    expect(rewriteHref("docs/tutorials/index.md", "../faq/index.md", route)).toBe(`${REPO_URL}/blob/main/docs/faq/index.md`);
+    expect(rewriteHref("docs/tutorials/index.md", "../faq/index.md", route)).toBe("/base/faq/");
+    expect(rewriteHref("docs/tutorials/index.md", "../uk-nhs/index.md", route)).toBe(`${REPO_URL}/blob/main/docs/uk-nhs/index.md`);
   });
   it("lists every tutorial on the tutorials page, and every link within a tutorial's own page names a heading there", () => {
     const index = render("docs/tutorials/index.md", same, "en-001").html;

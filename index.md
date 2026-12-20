@@ -26,6 +26,8 @@ documentation page of the website
 - **[The family bridges tutorial](docs/tutorials/family-bridges.md)**: seven
   steps with `curl` through the bridges to the sibling project-portfolio-management
   and contact-relationship-management apps.
+- **[FAQ](docs/faq/index.md)**: common questions about getting started,
+  planning and hiring, employee and manager tasks, and privacy and deployment.
 - **[The privacy notice](locales/en-001/privacy/index.md)**: what the website
   and the application keep in your browser (your theme, text size and language,
   the application's sign-in cookie, and scroll positions for a tab), why, and how
@@ -52,7 +54,7 @@ documentation page of the website
 
 ## Role briefs
 
-A page for each chief role and for governance, risk and compliance, in 21
+A page for each chief role and for governance, risk and compliance, in 53
 locales: start with the [English source](locales/en-gb-oxendict/for/index.md)
 or the [World English](locales/en-001/for/index.md) list, and see
 [locales-x-for-roles](spec/locales-x-for-roles/index.md) for how they are
@@ -67,6 +69,8 @@ reviewed by a native speaker.
   SvelteKit client.
 - [The matcher](workforce-planning-management-matcher-with-rust/README.md): the
   worker-record matcher crate.
+- [The mobile apps](spec/mobile-apps.md): native iPhone/iPad (Swift 6, SwiftUI)
+  and Android (Kotlin, Jetpack Compose) clients (proposed).
 
 ## For contributors and agents
 

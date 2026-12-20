@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added — credential signature agility (WPM-T699, 2026-12-20)
+
+- Added `SignatureAlgorithm` (`EdDsa`), redacted-`Debug` `SigningKeyMaterial`, `VerifyingKeyMaterial`, `jwks`, `sign_with`, and `verify_with` (enforcing verifier algorithm allow-list, required `kid` and `alg`, and key-algorithm match) in `credential.rs`, keeping legacy helpers.
+- Updated `workforce-planning-management-matcher` requirement from `0.2` to `0.3` and updated dependencies.
+
 ## [0.2.0] - 2026-12-05
 
 ### Changed — breaking

@@ -11,14 +11,14 @@ Start with the specification: it is the single source of truth, and no code
 lands without it. A change is a requirement (WPM-R*), a design decision
 (WPM-D*), a task (WPM-T*), code and tests.
 
-Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted in spec/implementation-status.md); requirements up to WPM-R217; decisions up to WPM-D150; 145 migrations, 98 controllers, 72 pages. Counts come from [spec/implementation-status.md](spec/implementation-status.md); they count what is declared, not what passes.
+Status as of 2026-12-20: tasks WPM-T1–T764 (done, open and part done counted in spec/implementation-status.md); requirements up to WPM-R319; decisions up to WPM-D265; 145 migrations, 98 controllers, 72 pages. Counts come from [spec/implementation-status.md](spec/implementation-status.md); they count what is declared, not what passes.
 
 ## Specification
 
 - [spec/index.md](spec/index.md): overview, topic map, status
-- [spec/tasks.md](spec/tasks.md): the live delivery checklist (WPM-T1–T398); each entry records what was verified and what was not; Phase 25 is the newest
-- [spec/requirements.md](spec/requirements.md): requirements (WPM-R1–R38 here; R39–R216 in the topic files, each pointed at from the end of this file)
-- [spec/design.md](spec/design.md): design decisions (WPM-D1–D28 here; D29–D149 in the topic files, each range pointed at from this file)
+- [spec/tasks.md](spec/tasks.md): the live delivery checklist (WPM-T1–T764); each entry records what was verified and what was not; Phase 25 is the newest
+- [spec/requirements.md](spec/requirements.md): requirements (WPM-R1–R38 here; R39–R319 in the topic files, each pointed at from the end of this file)
+- [spec/design.md](spec/design.md): design decisions (WPM-D1–D28 here; D29–D265 in the topic files, each range pointed at from this file)
 - [spec/domain-model.md](spec/domain-model.md): entities
 - [spec/auth.md](spec/auth.md): personas, ABAC, masking, the sensitivity map, the activation runbook
 - [spec/audit.md](spec/audit.md): what is audited, and the rule that a write without its audit row does not happen (WPM-D107)
@@ -90,7 +90,7 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [spec/post-quantum-cryptography/index.md](spec/post-quantum-cryptography/index.md): general post-quantum guidance: rules, standards, inventory, order of work, per language
 - [spec/post-quantum-cryptography-in-wpm.md](spec/post-quantum-cryptography-in-wpm.md): what WPM does about it, what is still classical, what a deployer must do (WPM-R312–R314)
 - [spec/worldwide.md](spec/worldwide.md): the target is worldwide, not US or UK; jurisdiction is data, standards are profiles (WPM-R214)
-- [spec/github-pages-site.md](spec/github-pages-site.md): The static documentation site: what it shows, the locale switcher, dates in the page's locale, the subtree export; published 2026-11-04 (WPM-R217, WPM-D150, WPM-T392, WPM-T399)
+- [spec/github-pages-site.md](spec/github-pages-site.md): The static documentation site: what it shows, the locale switcher, dates in the page's locale, JSON-LD structured data and /faq/, the subtree export; published 2026-11-04 (WPM-R217, WPM-R319, WPM-D150, WPM-D265, WPM-T392, WPM-T399, WPM-T764)
 - [spec/cross-app-bridges.md](spec/cross-app-bridges.md): bridges to CRM and PPM: the family contract (2026-10-30), references and counts only, the caller's token (WPM-R206 to R213)
 - [spec/mhra.md](spec/mhra.md): the MHRA as a named UK regulator; its workforce questions left open until its guidance is read (WPM-R212)
 - [spec/regulatory.md](spec/regulatory.md): regulatory position: demo software, not yet ready for production use
@@ -127,7 +127,7 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 
 ## Code
 
-- [workforce-planning-management-service-with-rust/index.md](workforce-planning-management-service-with-rust/index.md): the JSON API; pure rules in `crates/workforce-planning-management-domain/src/`, controllers in `src/controllers/`, migrations in `migration/`, request tests in `tests/requests/`
+- [workforce-planning-management-service-with-rust/index.md](workforce-planning-management-service-with-rust/index.md): the JSON API; pure rules in `crates/workforce-planning-management-domain/src/`, controllers in `src/controllers/`, migrations in `migrations/`, request tests in `tests/requests/`
 - [workforce-planning-management-ui-with-svelte/index.md](workforce-planning-management-ui-with-svelte/index.md): the browser client; strings in `content/locales/<locale>/ui.json`; money, numbers and dates through the page's locale
 - [workforce-planning-management-mobile-app-with-swift/index.md](workforce-planning-management-mobile-app-with-swift/index.md): the iPhone and iPad app (proposed): the pure `WPMCore` target in `Sources/WPMCore/`, the SwiftUI screens in `Sources/WPMUI/`, strings in `Localizable.xcstrings`, the Xcode project in `App/`
 - [workforce-planning-management-mobile-app-with-kotlin/index.md](workforce-planning-management-mobile-app-with-kotlin/index.md): the Android app (proposed): the pure `core` JVM module, the Compose `app` module, strings in `app/src/main/res/values/strings.xml`
@@ -164,6 +164,7 @@ Status as of 2026-10-30: tasks WPM-T1–T399 (done, open and part done counted i
 - [docs/tutorials/first-hour.md](docs/tutorials/first-hour.md): tutorial for a newcomer: start the container demo with podman compose, seed and fill it with fictitious data, open the interface, read a worker, a roll-up that hides a small group and the audit trail, call the API with curl, clean up; says what was run and what was not (WPM-T750)
 - [docs/tutorials/evaluating-for-health-and-government.md](docs/tutorials/evaluating-for-health-and-government.md): guide for an evaluator in a hospital, clinic or government body: what WPM does and does not do, where each assurance document is and what its own header says, what stays with the deployer, and the questions to answer before a pilot (WPM-T750)
 - [docs/tutorials/family-bridges.md](docs/tutorials/family-bridges.md): tutorial: the bridges to PPM and CRM with curl (pool link, peer demand and supply, people impact, the hire webhook, the overlap check, the lean worker list)
+- [docs/faq/index.md](docs/faq/index.md): frequently asked questions about getting started, planning and hiring, employee and manager tasks, and privacy and deployment (also served at /faq/ with FAQPage JSON-LD)
 - [locales/en-001/privacy/index.md](locales/en-001/privacy/index.md): the privacy notice, in every locale (locales/<locale>/privacy/): what the website and the application keep in a browser (theme, text size, language, the sign-in cookie, SvelteKit's scroll positions), why, for how long and how to remove it; the application's footer links to it (WPM-R253)
 - [CONTRIBUTING.md](CONTRIBUTING.md): ground rules and how to contribute; the gates a change must pass
 - [CHANGELOG.md](CHANGELOG.md): repo-level change summary; each subproject's CHANGELOG.md is the detailed history

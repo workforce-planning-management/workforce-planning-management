@@ -1,6 +1,6 @@
 # SFIA and SFIAplus (WPM-R109–R113)
 
-Status: **research and proposal, 2026-10-10.** Nothing here is built. Where a statement comes
+Status: **research and proposal, 2026-10-10; updated 2026-12-20.** Tasks WPM-T179, T181–T185, and T187 are built, WPM-T186 is part done, and WPM-T178 and T180 remain open (see [tasks.md](tasks.md)). Where a statement comes
 from my own knowledge rather than a source I read, it is marked *(unverified)*.
 
 > ⚠️ **Not legal advice.** SFIA and SFIAplus are licensed content. Read the **current** terms of

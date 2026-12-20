@@ -1,9 +1,7 @@
 # Delivery capacity: skill pools, programme demand, partners, start check (WPM-R56–R60)
 
 What is **built** of the delivery-capacity proposal in [plan.md](plan.md) section A:
-the pure arithmetic (WPM-T104, WPM-T105), the records (WPM-T106) and the view and start
-check (WPM-T107). The rest of that proposal (the spec round WPM-T103, key people, funding
-horizons, oversight levels, signals) is not built. No user interface exists yet.
+tasks WPM-T104–T119 (pure arithmetic, records, views, start check, and UI screens; see [tasks.md](tasks.md)). WPM-T103 remains open.
 
 ## The model in one paragraph
 

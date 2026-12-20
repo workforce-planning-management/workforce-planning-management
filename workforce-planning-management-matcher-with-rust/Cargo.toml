@@ -46,5 +46,10 @@ opt-level = 2
 opt-level = 1
 overflow-checks = true
 
+[profile.mutants]
+inherits = "test"
+debug = "none"
+incremental = false
+
 [profile.release]
 overflow-checks = true

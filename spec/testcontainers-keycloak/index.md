@@ -25,7 +25,7 @@ The Rust API's `keycloak` backend (`src/auth/keycloak.rs`) is tested against a
 real Keycloak, in `workforce-planning-management-service-with-rust/tests/keycloak.rs`:
 
 - Dependency: `testcontainers` (dev-dependency); the container is a
-  `GenericImage` for `quay.io/keycloak/keycloak:26.0` run as
+  `GenericImage` for `quay.io/keycloak/keycloak:26.8.3` run as
   `start-dev --import-realm`, so no extra Keycloak module crate is needed.
 - Realm: `tests/keycloak/realm-wpm.json` — realm `wpm`, public client
   `wpm-api` (password grant enabled for tests only) with the audience,

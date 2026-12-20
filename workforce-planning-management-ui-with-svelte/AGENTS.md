@@ -24,7 +24,7 @@ dashboard and, since WPM-T118, `/capacity`, `/resilience`, `/oversight` (with th
 pack), `/cutover` and `/warnings`; later the pay pages (`/pay-gap`, `/pay-information`,
 `/pay-range`, `/pay-scales`), `/positions`, `/job-levels`, `/bargaining`, `/consultations`,
 `/policies`, `/ai-register`, `/expenses`, `/contingent`, `/decision-gates`, `/statutory-defaults`
-and the `/demo` tour: 57 pages in all (2026-10-31). The bridges to the sibling apps have no screen; the UI
+and the `/demo` tour: 72 pages in all (2026-12-20). The bridges to the sibling apps have no screen; the UI
 calls none of their routes. Money, numbers, dates and plurals go through the page's locale
 (`src/lib/money.ts`, `src/lib/locale-format.ts`, `tn`; [worldwide](../spec/worldwide.md)). The app owns no data; every page round-trips through the API, and
 masked fields render as first-class masked states, never errors or fake zeros.
@@ -65,7 +65,7 @@ masked fields render as first-class masked states, never errors or fake zeros.
    and a calendar's week start and weekend come from `weekInfo()` in `src/lib/reader-calendar.ts`
    (WPM-T378, WPM-D149).
 6. **Localization is content, and the URL carries the locale** (WPM-R50,
-   WPM-D37). Strings live in `content/locales/<locale>/ui.json` (17 locales;
+   WPM-D37). Strings live in `content/locales/<locale>/ui.json` (25 locales;
    regional ones hold overrides only), loaded through `src/lib/i18n.svelte.ts`;
    `t(key)` for text, `tp(key, params)` for server-derived text with `{name}`
    placeholders. **Internal links and `goto` use `l("/path")`** (or

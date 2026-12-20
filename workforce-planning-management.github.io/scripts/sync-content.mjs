@@ -24,6 +24,7 @@ const DOCS = [
   "docs/tutorials/first-hour.md",
   "docs/tutorials/evaluating-for-health-and-government.md",
   "docs/tutorials/family-bridges.md",
+  "docs/faq/index.md",
   "spec/index.md",
   "spec/worldwide.md",
 ];

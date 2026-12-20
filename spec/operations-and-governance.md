@@ -171,7 +171,7 @@ can complete their own assessment from it:
 - **The pack fills only what the catalogue does not name.** `@lilydesignsystem/svelte-locale-translations` supplies the grid's other labels
   for the page's language (`de-de` uses `de-001`), so a grid feature added later is announced in the reader's language rather than left
   unnamed. A label the catalogue sets to "not offered" (export on a table without export) is never filled from the pack.
-- **Same status as the catalogue.** All 13 content locales have a pack, and every pack but English is an unreviewed machine draft (the
+- **Same status as the catalogue.** Every content locale (25 total, including regional overrides) can fall back to a Lily pack; every non-English pack is an unreviewed machine draft (the
   catalogue's translations are too: `content/locales/REVIEW.md`). Neither is presented as reviewed.
 
 ## Decisions
@@ -200,4 +200,4 @@ can complete their own assessment from it:
   the cheapest privacy control is that the button does not exist.
 - **WPM-D86 The pack is a fallback, not a replacement, and loads per language.** Replacing WPM's strings with the pack's would trade one
   unreviewed draft for another and take the strings out of the CMS. The pack is a separate chunk per language, fetched for the current
-  locale only, so the other 12 cost nothing.
+  locale only, so the other 24 cost nothing.

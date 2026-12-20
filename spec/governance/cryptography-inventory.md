@@ -25,7 +25,7 @@
 | List cursors, webhook signatures | `axa`, `src/tasks/webhook_deliver.rs` | `hmac`, `sha2` | HMAC-SHA-256 | No | WPM, webhook receiver | |
 | Sign-in tokens, default build | `src/auth/paseto.rs` | `rusty_paseto`, `ed25519-dalek` | PASETO v4.public (Ed25519) | Later | sibling authentication service | PASETO has no post-quantum version |
 | Sign-in tokens, `keycloak` build | `src/auth/keycloak.rs` | `jsonwebtoken` on `aws-lc-rs` | RS256, ES256 | Later | the identity provider | Verification only |
-| Credentials WPM issues (Open Badges, `vc+jwt`) | `crates/workforce-planning-management-domain/src/credential.rs` | `ed25519-dalek` | EdDSA, named in the header; others refused | Later; a credential may be shown for years | whoever verifies it | Not replaceable by setting yet (WPM-T699) |
+| Credentials WPM issues (Open Badges, `vc+jwt`) | `crates/workforce-planning-management-domain/src/credential.rs` | `ed25519-dalek` | EdDSA, named in the header; others refused | Later; a credential may be shown for years | whoever verifies it | Replaceable through `SignatureAlgorithm` / `kid` / `jwks` two-key rotation (WPM-T699); still `EdDSA` until verifiers support `ML-DSA` |
 | Release image signature and provenance | `.github/workflows/release.yml` | cosign, GitHub | theirs | Later | Sigstore, GitHub | |
 | Passwords | none stored | | | | | WPM holds no password |
 
