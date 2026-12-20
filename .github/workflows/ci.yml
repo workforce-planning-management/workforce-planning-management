@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: zizmor@1.31.1
       - run: zizmor --offline .github workforce-planning-management.github.io/.github
@@ -119,7 +119,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: workforce-planning-management-service-with-rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-nextest@0.9.149
       - run: cargo fmt --all --check
@@ -193,7 +193,7 @@ jobs:
           workspaces: |
             workforce-planning-management-service-with-rust
             workforce-planning-management-matcher-with-rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-llvm-cov
       - name: the domain crate, held at 95%
@@ -260,7 +260,7 @@ jobs:
           workspaces: |
             workforce-planning-management-service-with-rust
             workforce-planning-management-matcher-with-rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-mutants@27.1.0
       - name: test the mutants in the changed lines
@@ -269,10 +269,10 @@ jobs:
         run: scripts/mutants-diff.sh "$BASE"
 
   # spec/rust-msrv-n-minus-2: the MSRV is the current stable minus two (1.100 - 2 = 1.98 on 2026-11-15).
-  # The matcher and the vendored entity-ref declare 1.98 and are checked on it here. The service and the domain crate
-  # declare 1.98 too, now that matcher 0.2.0 does (WPM-T390); `bin/make-ci-minimum-supported-rust-version` checks all of them.
+  # The matcher, entity-ref, the domain crate, and the service all declare 1.98 and are checked here;
+  # `bin/make-ci-minimum-supported-rust-version` checks N-2 and N-1 locally across every workspace.
   msrv:
-    name: MSRV · matcher and entity-ref on their declared rust-version
+    name: MSRV · matcher, entity-ref, domain, and service on their declared rust-version
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -287,17 +287,20 @@ jobs:
           matcher=$(read_msrv workforce-planning-management-matcher-with-rust/Cargo.toml)
           entity_ref=$(read_msrv workforce-planning-management-service-with-rust/crates/entity-ref/Cargo.toml)
           domain=$(read_msrv workforce-planning-management-service-with-rust/crates/workforce-planning-management-domain/Cargo.toml)
-          test -n "$matcher" && test -n "$entity_ref" && test -n "$domain" || { echo "a crate declares no rust-version"; exit 1; }
+          service=$(read_msrv workforce-planning-management-service-with-rust/Cargo.toml)
+          test -n "$matcher" && test -n "$entity_ref" && test -n "$domain" && test -n "$service" || { echo "a crate declares no rust-version"; exit 1; }
           echo "matcher=$matcher" >> "$GITHUB_OUTPUT"
           echo "entity_ref=$entity_ref" >> "$GITHUB_OUTPUT"
           echo "domain=$domain" >> "$GITHUB_OUTPUT"
-          echo "matcher $matcher, entity-ref $entity_ref, domain $domain"
+          echo "service=$service" >> "$GITHUB_OUTPUT"
+          echo "matcher $matcher, entity-ref $entity_ref, domain $domain, service $service"
       - name: install those toolchains
         env:
           MATCHER_MSRV: ${{ steps.msrv.outputs.matcher }}
           ENTITY_REF_MSRV: ${{ steps.msrv.outputs.entity_ref }}
           DOMAIN_MSRV: ${{ steps.msrv.outputs.domain }}
-        run: rustup toolchain install "$MATCHER_MSRV" "$ENTITY_REF_MSRV" "$DOMAIN_MSRV" --profile minimal
+          SERVICE_MSRV: ${{ steps.msrv.outputs.service }}
+        run: rustup toolchain install "$MATCHER_MSRV" "$ENTITY_REF_MSRV" "$DOMAIN_MSRV" "$SERVICE_MSRV" --profile minimal
       - name: matcher
         working-directory: workforce-planning-management-matcher-with-rust
         env:
@@ -313,6 +316,11 @@ jobs:
         env:
           MSRV: ${{ steps.msrv.outputs.domain }}
         run: cargo "+$MSRV" check --locked -p workforce-planning-management-domain --lib
+      - name: service workspace
+        working-directory: workforce-planning-management-service-with-rust
+        env:
+          MSRV: ${{ steps.msrv.outputs.service }}
+        run: cargo "+$MSRV" check --locked --workspace --all-targets
 
   api-db:
     name: api · database, enforcement and security suites
@@ -353,7 +361,7 @@ jobs:
         with:
           workspaces: workforce-planning-management-service-with-rust
           key: db
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-nextest@0.9.149
       # The request suite turns sign-in and rate limits off explicitly; each
@@ -457,7 +465,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # pg_dump must be at least the server's version (18).
+      # pg_dump must be at least the server's version (19).
       - name: install the PostgreSQL 19 client
         run: |
           sudo apt-get update
@@ -496,7 +504,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: workforce-planning-management-service-with-rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: oha@1.16.0
       - name: build the service
@@ -631,7 +639,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 11.0.8
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -662,7 +670,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 11.0.8
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm

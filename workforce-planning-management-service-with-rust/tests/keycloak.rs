@@ -35,7 +35,7 @@ use axa_test::prelude::*;
 
 /// Fully qualified (Podman refuses short names).
 const KEYCLOAK_IMAGE: &str = "quay.io/keycloak/keycloak";
-const KEYCLOAK_TAG: &str = "26.0";
+const KEYCLOAK_TAG: &str = "26.8.3";
 const REALM: &str = "wpm";
 const CLIENT_ID: &str = "wpm-api";
 
