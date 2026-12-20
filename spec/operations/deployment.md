@@ -101,6 +101,14 @@ not a statement that your deployment is under that regime.
 | `WORKFORCE_PLANNING_MANAGEMENT_RETENTION_<KIND>_DAYS` | per kind | Retention per record kind; see [retention-schedule](../governance/retention-schedule.md) |
 | `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` | `memory` | Event transport |
 | `WORKFORCE_PLANNING_MANAGEMENT_UPSTREAM_MODE` | `stub` | Upstream identity lookups: `stub` or `http` |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER` | unset | Public issuer URL for Open Badges 3.0 credentials (`https` required, WPM-R157) |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY` | unset | Active base64url private signing key for credential issuing (never stored in the DB) |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER_NAME` | issuer URL | Display name published on credentials and `/api/credentials/issuer` |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM` | `EdDSA` | Active credential signing algorithm (`SignatureAlgorithm::parse`; unknown values refuse with `422`, WPM-T699) |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_ID` | `<issuer>#key-1` | Active key identifier (`kid`) published on tokens and `/api/credentials/issuer` |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY` | unset | Retiring base64url public key published beside the active key in `jwks` during rotation (requires `_PREVIOUS_KEY_ID`) |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID` | unset | Retiring key identifier (`kid`); must differ from the active `kid` (requires `_PREVIOUS_PUBLIC_KEY`) |
+| `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_ALGORITHM` | `EdDSA` | Algorithm of the retiring public key during rotation |
 
 The UI reads `WORKFORCE_PLANNING_MANAGEMENT_API_URL`, `AUTH_API_URL` and `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL`.
 
@@ -135,7 +143,7 @@ service (the table above).
 
 **Post-quantum key exchange** ([what WPM does and does not do](../post-quantum-cryptography-in-wpm.md)): prefer the group
 `X25519MLKEM768` at the proxy, and on PostgreSQL set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (its default has no hybrid). The
-service's own database connection does not offer the hybrid yet (WPM-T697). Measure what each hop negotiates.
+service's own database connection offers the hybrid with `aws-lc-rs` (`axa` 0.25.0, WPM-T697). Measure what each hop negotiates.
 
 Terminate TLS at a proxy. It must send `X-Forwarded-Proto: https` (for HSTS), and it must
 add the address it saw to `X-Forwarded-For`, by appending or by overwriting. **List every

@@ -165,11 +165,11 @@ refused. The achievement is **named by the activity title the worker typed**, so
 - The issuance record is: worker, kind, source entry, when, when revoked and by whom, and the SHA-256 of the signed credential. A
   place on the list is the row's id less one (`status_index`), so it is never reused; at 131 072 issuances a new list is needed (issuing
   refuses).
-- `GET /api/credentials/issuer` (the public key as a JWK, the issuer, the list's address) and `GET /api/credentials/status-list` (the
+- `GET /api/credentials/issuer` (the active public key as `jwk`, `alg`, `kid`, the two-key `jwks` set for rotation, the issuer, and the list's address) and `GET /api/credentials/status-list` (the
   list as a signed credential) are **public**: see WPM-D109.
 - Subject access lists the issuances. Erasure revokes a live credential and cuts the row from the person (worker and entry set to the
   nil id), keeping its place on the list.
-- Settings: `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER_NAME` (deployment.md).
+- Settings: `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER_NAME`, and optional rotation/agility settings `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM` (default `EdDSA`), `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_ID` (default `<issuer>#key-1`), `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID`, and `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_ALGORITHM` (deployment.md, WPM-T699).
 - **Skill alignment (WPM-T285, 2026-10-25).** A CPD entry may name the skill it developed (`skill_pid` on `POST
   /api/workers/{pid}/cpd-entries`, checked against the catalogue; migration `m20261025_000091_cpd_entry_skill`; optional). A
   credential issued from such an entry carries an Open Badges `alignment` for **every external reference the catalogue holds for that
@@ -178,8 +178,7 @@ refused. The achievement is **named by the activity title the worker typed**, so
   identifiers only, as elsewhere (WPM-D69). A skill that is only **self-declared** (a `worker_skills` row) is deliberately not
   issued as a credential: nobody has verified it, and an employer's credential is a statement that someone checked.
 - **Not built:** a credential from a verified skill assessment (there is none to issue from); the
-  Data Integrity proof form (`eddsa-rdfc-2022`, which needs RDF canonicalization; JWT is a form Open Badges 3.0 allows); a key
-  rotation (one `kid`, `#key-1`); a separate key per organization; a wallet or a presentation; verifying credentials from other issuers
+  Data Integrity proof form (`eddsa-rdfc-2022`, which needs RDF canonicalization; JWT is a form Open Badges 3.0 allows); a post-quantum signature algorithm (only `EdDSA` is enabled until verifiers support ML-DSA, WPM-D252); a separate key per organization; a wallet or a presentation; verifying credentials from other issuers
   (by design); a real verifier tried (the unit and enforcement tests verify with the published key; **no third-party OB or VC verifier
   was run against it**); a screen.
 

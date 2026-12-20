@@ -20,45 +20,97 @@ use crate::models::_entities::credential_issuances;
 use crate::rules::credential as rules;
 use crate::rules::webhook::check_url;
 
-/// How the issuer is set up: its URL, name and key. Read each time; the key is never stored or logged.
+/// How the issuer is set up: its URL, name, active signing key, and published verification keys (active first, optional retiring key second).
 struct Issuer {
     id: String,
     name: String,
-    seed: [u8; 32],
-    kid: String,
+    signing: rules::SigningKeyMaterial,
+    public_keys: Vec<rules::VerifyingKeyMaterial>,
     list_url: String,
 }
 
-fn issuer() -> Result<Issuer> {
-    let off = || {
-        unprocessable(
-            "credential issuing is not set up on this deployment (WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER and WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY)",
-        )
-    };
-    let id = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER")
-        .ok_or_else(off)?;
-    let id = check_url(&id).map_err(|e| {
-        unprocessable(&format!(
-            "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER: {e}"
-        ))
-    })?;
+fn issuer_from_lookup(get: impl Fn(&str) -> Option<String>) -> std::result::Result<Issuer, String> {
+    let off = "credential issuing is not set up on this deployment (WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER and WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY)";
+    let id =
+        get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER").ok_or_else(|| off.to_string())?;
+    let id = check_url(&id)
+        .map_err(|e| format!("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER: {e}"))?;
     let id = id.trim_end_matches('/').to_string();
-    let seed = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY")
-        .ok_or_else(off)?;
-    let seed = rules::parse_seed(&seed).map_err(|e| {
-        unprocessable(&format!(
-            "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY: {e}"
-        ))
-    })?;
-    let name = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER_NAME")
-        .unwrap_or_else(|| id.clone());
+    let alg_name = get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM")
+        .unwrap_or_else(|| rules::SignatureAlgorithm::EdDsa.as_str().to_string());
+    let alg = rules::SignatureAlgorithm::parse(&alg_name)
+        .map_err(|e| format!("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM: {e}"))?;
+    let kid = match get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_ID") {
+        Some(raw) => {
+            let trimmed = raw.trim().to_string();
+            if trimmed.is_empty() {
+                return Err(
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_ID: must not be blank"
+                        .to_string(),
+                );
+            }
+            trimmed
+        }
+        None => format!("{id}#key-1"),
+    };
+    let secret = get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY")
+        .ok_or_else(|| off.to_string())?;
+    let signing = rules::SigningKeyMaterial::from_base64url(alg, kid, &secret)
+        .map_err(|e| format!("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY: {e}"))?;
+    let mut public_keys = vec![signing.public_key()];
+
+    let prev_key = get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY");
+    let prev_kid = get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID");
+    match (prev_key, prev_kid) {
+        (Some(raw_key), Some(raw_kid)) => {
+            let prev_kid = raw_kid.trim().to_string();
+            if prev_kid.is_empty() {
+                return Err(
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID: must not be blank"
+                        .to_string(),
+                );
+            }
+            if prev_kid == signing.kid() {
+                return Err(
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID: must differ from the active key id"
+                        .to_string(),
+                );
+            }
+            let prev_alg_name = get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_ALGORITHM")
+                .unwrap_or_else(|| rules::SignatureAlgorithm::EdDsa.as_str().to_string());
+            let prev_alg = rules::SignatureAlgorithm::parse(&prev_alg_name).map_err(|e| {
+                format!("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_ALGORITHM: {e}")
+            })?;
+            let previous = rules::VerifyingKeyMaterial::from_base64url(
+                prev_alg, prev_kid, &raw_key,
+            )
+            .map_err(|e| {
+                format!("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY: {e}")
+            })?;
+            public_keys.push(previous);
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            return Err(
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY and WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID must be set together"
+                    .to_string(),
+            );
+        }
+        (None, None) => {}
+    }
+
+    let name =
+        get("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER_NAME").unwrap_or_else(|| id.clone());
     Ok(Issuer {
-        kid: format!("{id}#key-1"),
         list_url: format!("{id}/api/credentials/status-list"),
         id,
         name,
-        seed,
+        signing,
+        public_keys,
     })
+}
+
+fn issuer() -> Result<Issuer> {
+    issuer_from_lookup(crate::compat::env_var).map_err(|e| unprocessable(&e))
 }
 
 fn stamp(at: Timestamp) -> String {
@@ -201,7 +253,7 @@ pub(crate) async fn issue(
         status_index: index,
         alignments: &alignments,
     });
-    let token = rules::sign(&issuer.seed, &issuer.kid, &credential);
+    let token = rules::sign_with(&issuer.signing, &credential);
     sqlx::query!(
         "UPDATE credential_issuances SET sha256 = $2 WHERE id = $1",
         id,
@@ -315,7 +367,12 @@ async fn revoke(
 async fn issuer_key() -> Result<Response> {
     let issuer = issuer()?;
     format::json(json!({
-        "issuer": issuer.id, "name": issuer.name, "kid": issuer.kid, "jwk": rules::jwk(&issuer.seed, &issuer.kid),
+        "issuer": issuer.id,
+        "name": issuer.name,
+        "alg": issuer.signing.algorithm().as_str(),
+        "kid": issuer.signing.kid(),
+        "jwk": issuer.signing.jwk(),
+        "jwks": rules::jwks(&issuer.public_keys),
         "status_list": issuer.list_url,
         "formats": ["vc+jwt"], "credential_kind": "OpenBadgeCredential",
         "specifications": { "open_badges": rules::OB_CONTEXT, "verifiable_credentials": rules::VC_CONTEXT, "status_list": "Bitstring Status List v1.0" },
@@ -340,7 +397,7 @@ async fn status_list(State(ctx): State<AppContext>) -> Result<Response> {
         &stamp(Timestamp::now()),
         &encoded,
     );
-    let token = rules::sign(&issuer.seed, &issuer.kid, &credential);
+    let token = rules::sign_with(&issuer.signing, &credential);
     format::json(json!({ "credential": credential, "jwt": token }))
 }
 
@@ -355,7 +412,20 @@ pub fn routes() -> Routes {
 
 #[cfg(test)]
 mod status_index_tests {
-    use super::status_index;
+    use super::{issuer_from_lookup, status_index};
+    use crate::rules::credential as rules;
+    use std::collections::HashMap;
+
+    const SEED_A: &str = "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A";
+    const SEED_B: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+    fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect();
+        move |k| map.get(k).cloned()
+    }
 
     #[test]
     fn the_first_row_is_position_zero_and_an_impossible_id_has_none() {
@@ -363,5 +433,161 @@ mod status_index_tests {
         assert_eq!(status_index(i32::MAX), Some(2_147_483_646));
         assert_eq!(status_index(0), None);
         assert_eq!(status_index(i32::MIN), None);
+    }
+
+    #[test]
+    fn issuer_supports_default_single_key_and_two_key_rotation() {
+        let single = issuer_from_lookup(lookup(&[
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER",
+                "https://hr.example.org/",
+            ),
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY",
+                SEED_B,
+            ),
+        ]))
+        .unwrap();
+        assert_eq!(single.signing.kid(), "https://hr.example.org#key-1");
+        assert_eq!(single.signing.algorithm(), rules::SignatureAlgorithm::EdDsa);
+        assert_eq!(single.public_keys.len(), 1);
+
+        let old_key = rules::SigningKeyMaterial::from_base64url(
+            rules::SignatureAlgorithm::EdDsa,
+            "https://hr.example.org#key-1",
+            SEED_A,
+        )
+        .unwrap();
+        let old_pub = old_key.jwk()["x"].as_str().unwrap().to_string();
+
+        let rotated = issuer_from_lookup(lookup(&[
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER",
+                "https://hr.example.org",
+            ),
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY",
+                SEED_B,
+            ),
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_ID",
+                "https://hr.example.org#key-2",
+            ),
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM",
+                "EdDSA",
+            ),
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY",
+                &old_pub,
+            ),
+            (
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID",
+                "https://hr.example.org#key-1",
+            ),
+        ]))
+        .unwrap();
+        assert_eq!(rotated.signing.kid(), "https://hr.example.org#key-2");
+        assert_eq!(rotated.public_keys.len(), 2);
+        assert_eq!(rotated.public_keys[0].kid(), "https://hr.example.org#key-2");
+        assert_eq!(rotated.public_keys[1].kid(), "https://hr.example.org#key-1");
+    }
+
+    #[test]
+    fn issuer_refuses_invalid_algorithm_and_blank_key_id() {
+        assert!(
+            issuer_from_lookup(lookup(&[
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER",
+                    "https://hr.example.org"
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY",
+                    SEED_B
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM",
+                    "ML-DSA-65"
+                ),
+            ]))
+            .is_err()
+        );
+
+        assert!(
+            issuer_from_lookup(lookup(&[
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER",
+                    "https://hr.example.org"
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY",
+                    SEED_B
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_ID",
+                    "   "
+                ),
+            ]))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn issuer_refuses_half_rotation_and_colliding_kid() {
+        let old_key = rules::SigningKeyMaterial::from_base64url(
+            rules::SignatureAlgorithm::EdDsa,
+            "old",
+            SEED_A,
+        )
+        .unwrap();
+        let old_pub = old_key.jwk()["x"].as_str().unwrap().to_string();
+
+        for extra in [
+            vec![(
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY",
+                old_pub.as_str(),
+            )],
+            vec![(
+                "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID",
+                "https://hr.example.org#key-0",
+            )],
+            vec![
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY",
+                    old_pub.as_str(),
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID",
+                    "https://hr.example.org#key-1",
+                ),
+            ],
+            vec![
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_PUBLIC_KEY",
+                    old_pub.as_str(),
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_KEY_ID",
+                    "https://hr.example.org#key-0",
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_PREVIOUS_ALGORITHM",
+                    "none",
+                ),
+            ],
+        ] {
+            let mut vars = vec![
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER",
+                    "https://hr.example.org",
+                ),
+                (
+                    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY",
+                    SEED_B,
+                ),
+            ];
+            vars.extend(extra);
+            assert!(issuer_from_lookup(lookup(&vars)).is_err());
+        }
     }
 }
