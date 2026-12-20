@@ -981,12 +981,12 @@ test.describe("conversion plans (WPM-T164)", () => {
     });
 
     await page.getByTestId("conversion-done").click();
-    expect(moves).toEqual(["approve", "done"]);
     // A done plan is history; the form is back only for a worker still on a contract (this stub's worker is).
     await expect(page.getByTestId("conversion-history")).toContainText(
       "convert to permanent",
     );
     await expect(page.getByTestId("conversion-open")).toHaveCount(0);
+    expect(moves).toEqual(["approve", "done"]);
   });
 
   test("the refusal is said in the catalogue's words, and a caller who may not read plans sees no panel", async ({
