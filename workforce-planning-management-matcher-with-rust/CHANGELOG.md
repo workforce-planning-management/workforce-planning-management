@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.1 (2026-12-20)
+
 - Folded `tests/contract.rs` into `tests/main.rs` (`tests/contract/mod.rs`), added `[profile.mutants]` (`inherits = "test"`, `debug = "none"`, `incremental = false`), updated dependencies, and updated `README.md`.
 - Cargo profiles (WPM-T762): `[profile.dev.package."*"] opt-level = 2` (keeping `debug = false`), `[profile.test] opt-level = 1` with `overflow-checks = true`, and `[profile.release] overflow-checks = true`.
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
 ### Added — credential signature agility and two-key rotation (WPM-T699, 2026-12-20)
 
 - Refactored `controllers/credentials.rs` issuer loading onto `SigningKeyMaterial` and `VerifyingKeyMaterial`, supporting optional `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_ALGORITHM`, `_SIGNING_KEY_ID`, `_PREVIOUS_PUBLIC_KEY`, `_PREVIOUS_KEY_ID`, and `_PREVIOUS_ALGORITHM` (refusing invalid algorithms, half-configured rotation, and colliding `kid`s with `422`), and publishing `"alg"` and `"jwks"` on `GET /api/credentials/issuer` while preserving `"kid"` and `"jwk"`.
