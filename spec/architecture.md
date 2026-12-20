@@ -65,8 +65,8 @@ pluralization gotcha is documented family knowledge).
 
 ## Front-end edition
 
-SvelteKit 2 + Svelte 5 runes SPA + same-origin BFF proxy
-(patient-flow/PPM pattern), dependency-light, **17 content locales
+SvelteKit 3 + Svelte 5 runes SPA + same-origin BFF proxy
+(patient-flow/PPM pattern), dependency-light, **25 content locales
 served under `/<locale>/` routes** (one full-code address each; a bare
 `/` follows `navigator.languages`; a `reroute` hook; strings are
 content in `content/locales/<locale>/ui.json`, edited through Sveltia CMS —

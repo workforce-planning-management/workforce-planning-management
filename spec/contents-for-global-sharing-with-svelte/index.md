@@ -1,4 +1,4 @@
-# Contents for glbal sharing with Svelte
+# Contents for global sharing with Svelte
 
 a.k.a. table of contents
 

@@ -3,18 +3,18 @@
   "slug": "workforce-planning-management",
   "summary": "Open-source, spec-driven all-in-one HR platform demo (hiring to retirement) in Rust (Axum, axa) and SvelteKit, in 25 locales. Demo software; synthetic data only.",
   "status": {
-    "tasks_delivered": "WPM-T1–T399 (done, open and part done counted in spec/implementation-status.md)",
-    "highest_requirement": "WPM-R217",
-    "highest_decision": "WPM-D150",
+    "tasks_delivered": "WPM-T1–T764 (done, open and part done counted in spec/implementation-status.md)",
+    "highest_requirement": "WPM-R319",
+    "highest_decision": "WPM-D265",
     "deferred": [],
-    "as_of": "2026-10-30",
+    "as_of": "2026-12-20",
     "counts_from": "spec/implementation-status.md"
   },
   "stack": {
     "api": "Rust, Axum, axa, sqlx, PostgreSQL 19",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1597,
+      "service_unit_declared": 1602,
       "service_request_declared": 321,
       "ui_unit_declared": 402,
       "ui_e2e_declared": 392,
@@ -34,17 +34,17 @@
       {
         "title": "spec/tasks.md",
         "path": "spec/tasks.md",
-        "description": "the live delivery checklist (WPM-T1–T398); each entry records what was verified and what was not; Phase 25 is the newest"
+        "description": "the live delivery checklist (WPM-T1–T764); each entry records what was verified and what was not; Phase 25 is the newest"
       },
       {
         "title": "spec/requirements.md",
         "path": "spec/requirements.md",
-        "description": "requirements (WPM-R1–R38 here; R39–R216 in the topic files, each pointed at from the end of this file)"
+        "description": "requirements (WPM-R1–R38 here; R39–R319 in the topic files, each pointed at from the end of this file)"
       },
       {
         "title": "spec/design.md",
         "path": "spec/design.md",
-        "description": "design decisions (WPM-D1–D28 here; D29–D149 in the topic files, each range pointed at from this file)"
+        "description": "design decisions (WPM-D1–D28 here; D29–D265 in the topic files, each range pointed at from this file)"
       },
       {
         "title": "spec/domain-model.md",
@@ -404,7 +404,7 @@
       {
         "title": "github-pages-site.md",
         "path": "spec/github-pages-site.md",
-        "description": "The static documentation site: what it shows, the locale switcher, dates in the page's locale, the subtree export; published 2026-11-04 (WPM-R217, WPM-D150, WPM-T392, WPM-T399)"
+        "description": "The static documentation site: what it shows, the locale switcher, dates in the page's locale, JSON-LD structured data and /faq/, the subtree export; published 2026-11-04 (WPM-R217, WPM-R319, WPM-D150, WPM-D265, WPM-T392, WPM-T399, WPM-T764)"
       },
       {
         "title": "spec/cross-app-bridges.md",
@@ -576,7 +576,7 @@
       {
         "title": "workforce-planning-management-service-with-rust/",
         "path": "workforce-planning-management-service-with-rust/index.md",
-        "description": "the JSON API; pure rules in `crates/workforce-planning-management-domain/src/`, controllers in `src/controllers/`, migrations in `migration/`, request tests in `tests/requests/`"
+        "description": "the JSON API; pure rules in `crates/workforce-planning-management-domain/src/`, controllers in `src/controllers/`, migrations in `migrations/`, request tests in `tests/requests/`"
       },
       {
         "title": "workforce-planning-management-ui-with-svelte/",
@@ -654,6 +654,11 @@
         "title": "docs/tutorials/family-bridges.md",
         "path": "docs/tutorials/family-bridges.md",
         "description": "tutorial: the bridges to PPM and CRM with curl (pool link, peer demand and supply, people impact, the hire webhook, the overlap check, the lean worker list)"
+      },
+      {
+        "title": "docs/faq/index.md",
+        "path": "docs/faq/index.md",
+        "description": "frequently asked questions about getting started, planning and hiring, employee and manager tasks, and privacy and deployment (also served at /faq/ with FAQPage JSON-LD)"
       },
       {
         "title": "locales/en-001/privacy/index.md",

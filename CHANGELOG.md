@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added — PQC credential signature agility, JSON-LD, and `/faq/` (WPM-T699, WPM-R319, WPM-D265, WPM-T764, 2026-12-20)
+
+- Service / domain: algorithm-tagged `SignatureAlgorithm`, `SigningKeyMaterial`, `VerifyingKeyMaterial`, `jwks`, `sign_with`, and `verify_with` in `credential.rs`, plus two-key rotation env vars and `"alg"` / `"jwks"` on `GET /api/credentials/issuer` (WPM-T699).
+- Documentation site (`workforce-planning-management.github.io/`): published [`docs/faq/index.md`](docs/faq/index.md) at `/faq/` with `nav.faq` across all 23 catalogues (22 non-English labels AI-written and unreviewed) and Schema.org JSON-LD `@graph` (`WebPage` / `FAQPage`, `WebSite` `SearchAction`, honest demo `SoftwareApplication` / `SoftwareSourceCode`, SPDX licenses, author ORCID) omitted on `/404.html` (WPM-R319, WPM-D265, WPM-T764).
+- Dependencies, CI, and docs: updated Cargo and pnpm dependencies (`matcher 0.3.0`, `jiff 1.1.1`, `aws-lc-rs 1.20.0`, `croner 5.1.0`, `rustls 0.23.49`, `redis 1.8.5`, `sha2 0.11.3`, `tokio 1.54.2`, SvelteKit 3.5.3, Vite 8.4.4, `metrics 0.25.1`, `metrics-exporter-prometheus 0.19.0`), folded matcher contract tests into `tests/main.rs`, added `[profile.mutants]` to matcher and `overflow-checks = true` under release in `tests/load`, pinned `taiki-e/install-action` 2.90.16 and `actions/setup-node` 7.2.0, added `service` to the CI `msrv` job, bumped `SECURITY.md` to 2.3.1 (`v0.2.x`) and renewed `security.txt` expiry (`2027-12-01T00:00:00Z`), and harmonized specs, agent guides, skills, `llms.*`, and `spec/implementation-status.md`.
+
 ### Added — local smoke-first CI runner, change classifier, and pure-CPU test speed-ups (WPM-T762, WPM-T763, 2026-12-18)
 
 - Added `scripts/ci-changes.sh` (`--local-projects`, `--needs-script-docs`) and `scripts/test-ci-changes.sh`, `scripts/ci-local.sh` (`--smoke`, `--changed [base]`, `--fast`, `--list`, `make smoke`, `make test-changed`), `.githooks/pre-push` with 4-mirror `pushurl` deduplication (`target/ci-local/pre-push.stamp`), `scripts/install-hooks.sh`, and `scripts/test-ci-local.sh`.

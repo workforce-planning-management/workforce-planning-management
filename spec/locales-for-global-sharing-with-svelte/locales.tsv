@@ -1,4 +1,4 @@
-Locale ISO 639-1 code	Endodymn	English equivalent
+Locale ISO 639-1 code	Endonym	English equivalent
 ar	العربية	Arabic
 bg	Български	Bulgarian
 bh	भोजपुरी	Bhojpuri
@@ -21,7 +21,7 @@ ha	Harshen Hausa	Hausa
 hi	हिन्दी	Hindi
 hr	Hrvatski	Croatian
 hu	Magyar	Hungarian
-id	Bahasa Indonesia | Indonesian
+id	Bahasa Indonesia	Indonesian
 it	Italiano	Italian
 ja	日本語	Japanese
 jv	Basa Jawa	Javanese
@@ -39,6 +39,7 @@ ru	Русский	Russian
 sk	Slovenčina	Slovak
 sl	Slovenščina	Slovenian
 sv	Svenska	Swedish
+sw	Kiswahili	Swahili
 ta	தமிழ்	Tamil
 te	తెలుగు	Telugu
 tr	Türkçe	Turkish

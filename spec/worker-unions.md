@@ -1,6 +1,6 @@
 # Worker unions: the concept, and what a workforce planning tool should and should not do (WPM-R102–R108)
 
-Status: **research and proposal, 2026-10-10.** Nothing here is built. Generic by design: no real
+Status: **research and proposal, 2026-10-10; updated 2026-12-20.** Tasks WPM-T170–T177 are built; WPM-T168–T169 remain open (see [tasks.md](tasks.md)). Generic by design: no real
 union, employer, government or scheme is modelled, and the law below is cited as examples a
 deployer must check for their own jurisdiction. Where a statement comes from my own knowledge
 rather than a source I read, it is marked *(unverified)*.

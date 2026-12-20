@@ -18,9 +18,10 @@ Read `AGENTS.md` first, then the `AGENTS/` file for the area you touch. `AGENTS.
 ## Layout
 
 - `spec/`: source of truth. `requirements.md`, `design.md`, `tasks.md`, topic files, `governance/` (threat model), `operations/`, `lessons/`. `spec/implementation-status.md` is generated; never edit it.
-- `workforce-planning-management-service-with-rust/`: API (`src/controllers/`, `src/auth/`, `migration/`, `tests/`, vendored `crates/`).
+- `workforce-planning-management-service-with-rust/`: API (`src/controllers/`, `src/auth/`, `migrations/`, `tests/`, vendored `crates/`).
 - `workforce-planning-management-ui-with-svelte/`: UI (`src/routes/`, `src/lib/`, `content/locales/`, `tests/`). It is a backend-for-frontend: a `__Host-` session cookie is exchanged for a short-lived token the API proxy injects.
 - `workforce-planning-management-matcher-with-rust/`: published crate; the service uses the crates.io copy.
+- `workforce-planning-management-mobile-app-with-swift/` and `workforce-planning-management-mobile-app-with-kotlin/`: native iOS and Android apps (proposed; pure core first, taking Lily from `LILY_DESIGN_SYSTEM_DIR`).
 - `workforce-planning-management.github.io/`: the static docs site, exported by `make publish-github-pages`.
 - `scripts/`: the checks CI runs. `llms.json` is the source of `llms.txt`.
 - Siblings (PPM, CRM) are separate repositories. **Do not edit them from here**, and name them in plain text, not as links.
@@ -39,7 +40,8 @@ Read `AGENTS.md` first, then the `AGENTS/` file for the area you touch. `AGENTS.
 
 Run what CI runs, not only the tests you touched. The authoritative table is `AGENTS/testing-and-verification.md`; counts there date quickly, so read them from a run. In short:
 
-- **Service:** `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (pedantic; run again after fmt), `cargo test --lib`; database suites with a Postgres 19 test database via `cargo test --test <binary> -- --ignored --test-threads=1` (serial: they share a database) or nextest with the `parallel` profile. Auth is chosen by a Cargo feature (`paseto` default, or `keycloak`): test both when you touch `src/auth/`. Request tests that run DDL go through `crate::requests::ddl`.
+- **Service:** `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (pedantic; run again after fmt), `cargo test --lib`, `make ci-minimum-supported-rust-version`, `make test-benchmarks`, `make test-coverage`; database suites with a Postgres 19 test database via `cargo test --test <binary> -- --ignored --test-threads=1` (serial: they share a database) or nextest with the `parallel` profile. Auth is chosen by a Cargo feature (`paseto` default, or `keycloak`): test both when you touch `src/auth/`. Request tests that run DDL go through `crate::requests::ddl`. Pure domain code uses checked arithmetic and explicit error returns (the `RCA-*` rules: no panicking unwrap, expect, indexing, or unchecked arithmetic in production).
+- **Local fast gates:** `make smoke` (`scripts/ci-local.sh --smoke`), `make test-changed` (`scripts/ci-local.sh --changed`).
 - **UI:** `pnpm lint` (ESLint then Prettier), `pnpm check` (svelte-check), `pnpm test` (Vitest), `PW_PORT=<free port> pnpm exec playwright test` (stubbed API), `pnpm build`. A build or start with `APP_ENV=production` needs `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL`.
 - **Repo:** `python3 scripts/status.py --check`, `llms.py --check`, `check-links.py`, `check-days.py`, `check-licenses.py`, `check-actions-pinned.py`, `check-job-timeouts.py`; `gitleaks detect --redact` over history.
 - **Mutation check** a new guard: disable it and confirm the new tests fail, then restore. A test that cannot fail proves nothing. `scripts/mutants-diff.sh` is CI's version for the service's rules.

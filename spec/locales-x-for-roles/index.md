@@ -8,6 +8,7 @@ locale is `en-gb-oxendict` (British English with Oxford spelling): see
 | File                                                     | Role                       |
 | -------------------------------------------------------- | -------------------------- |
 | locales/<locale>/for/chief-executive-officer/index.md    | Chief Executive Officer    |
+| locales/<locale>/for/chief-finance-officer/index.md      | Chief Finance Officer      |
 | locales/<locale>/for/chief-operating-officer/index.md    | Chief Operating Officer    |
 | locales/<locale>/for/chief-technology-officer/index.md   | Chief Technology Officer   |
 | locales/<locale>/for/chief-information-officer/index.md  | Chief Information Officer  |
@@ -18,6 +19,7 @@ locale is `en-gb-oxendict` (British English with Oxford spelling): see
 | locales/<locale>/for/chief-security-officer/index.md     | Chief Security Officer     |
 | locales/<locale>/for/governance-risk-compliance/index.md | Governance, Risk, Compliance |
 | locales/<locale>/for/independent-security-tester/index.md | Independent security testing (a brief for commissioning it, not a role) |
+| locales/<locale>/for/workforce-planning-manager/index.md | Workforce Planning Manager |
 
 For each `index.md`, `README.md` is a symlink to it (the same convention as the rest of this repository).
 
@@ -51,15 +53,29 @@ For each `index.md`, `README.md` is a symlink to it (the same convention as the 
 | `fr-001`, `pt-001`, `id-001`, `ru-001` | Translated into French, Portuguese, Indonesian and Russian |
 | `ar-001`, `bn-001`, `ur-001` | Translated into Arabic, Bengali and Urdu (the Arabic and Urdu pages are right-to-left and were not rendered or checked on screen) |
 
-Each folder under `for/` (and `for/` itself) holds `index.md`, a `README.md` symlink to it, and a `.locale-peer-id` file:
-32 lowercase hexadecimal characters and a newline, **byte-identical in every locale** for the same page. Folder names
-(slugs) are **per locale**, following [locales-for-global-sharing-with-svelte](../locales-for-global-sharing-with-svelte/index.md):
-the English locales (`en-gb-oxendict`, `en-001`, `en-us`, `en-gb`) keep the English names in the table above, and every
-translated locale names each page folder in its own language and script (for example `首席执行官`, `geschäftsführung`,
-`الرئيس-التنفيذي`), lowercase, joined by hyphens, with no spaces. The folder of the security-testing brief takes the translation of the topic (Independent security testing), not of its English
-folder name `independent-security-tester`, in every translated locale. The `<role>` names in the table are therefore the English
-ones and the key of the page; the same page in another locale is found by its `.locale-peer-id`, not by its name. The folder
-`for/` is not translated. A copy locale (`zh-001`, `hi-001`, `cy-001`, `de-001`, `es-001`) has the same slugs as its source.
+As of 2026-12-20, there are **53 locales** (matching `BRIEF_LOCALES` in the
+documentation site's `src/lib/site.ts`), with 13 briefs per locale (689 total).
+Every non-English locale translates its section folder names (`for`, `start`,
+`path-to-production`, `privacy`) into that locale's language and script
+([WPM-R311](../github-pages-site.md)); the site locates each folder by its
+`.locale-peer-id` and keeps English URL segments (`/de-de/for/`).
+
+Each folder under the locale's role-briefs section (and the section folder
+itself) holds `index.md`, a `README.md` symlink to it, and a `.locale-peer-id`
+file: 32 lowercase hexadecimal characters and a newline, **byte-identical in every
+locale** for the same page. Folder names (slugs) are **per locale**, following
+[locales-for-global-sharing-with-svelte](../locales-for-global-sharing-with-svelte/index.md):
+the English locales (`en-gb-oxendict`, `en-001`, `en-us`, `en-gb`) keep the
+English names in the table above, and every translated locale names each page
+folder in its own language and script (for example `首席执行官`,
+`geschäftsführung`, `الرئيس-التنفيذي`), lowercase, joined by hyphens, with no
+spaces. The folder of the security-testing brief takes the translation of the
+topic (Independent security testing), not of its English folder name
+`independent-security-tester`, in every translated locale. The `<role>` names in
+the table are therefore the English ones and the key of the page; the same page
+in another locale is found by its `.locale-peer-id`, not by its name. A copy
+locale (`zh-001`, `hi-001`, `cy-001`, `de-001`, `es-001`, and the other `-001`
+bases) has the same slugs as its source.
 
 Each translated page keeps every link target, table row and heading of the source, and ends with a note that an AI wrote
 the translation and no native speaker has reviewed it. Code, paths, requirement ids and API routes are not translated.

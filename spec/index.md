@@ -43,7 +43,7 @@ backups, the on-call rota), **skills gaps and training time**,
 **CEO dashboard** and workforce insights, strategic workforce planning
 (WPM-R34–R38), job-capability frameworks (UK GDAD PCF, ESCO), reporting
 lines and groups, organization memberships and transfers, and
-**17 content locales** (13 languages at `-001`, 4 regional) served under `/<locale>/` routes.
+**25 content locales** served under `/<locale>/` routes (and **53 locales** for the documentation site and role briefs).
 
 It is a **consumer application** (the case-folder / patient-flow /
 project-portfolio-management shape): it does not register identities
@@ -63,7 +63,7 @@ identities by `EntityRef` URN, never duplicating them.
 | Subproject                                                                                                     | Role                           | Stack                                   |
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
 | [workforce-planning-management-service-with-rust](../workforce-planning-management-service-with-rust/)         | Back-end JSON API              | Rust + Axum + Axa, PostgreSQL   |
-| [workforce-planning-management-ui-with-svelte](../workforce-planning-management-ui-with-svelte/) | HR / manager / self-service UI | SvelteKit 2, Svelte 5 runes, TypeScript |
+| [workforce-planning-management-ui-with-svelte](../workforce-planning-management-ui-with-svelte/) | HR / manager / self-service UI | SvelteKit 3, Svelte 5 runes, TypeScript |
 
 ## Specification (topic files)
 

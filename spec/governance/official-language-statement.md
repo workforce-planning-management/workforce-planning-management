@@ -38,7 +38,7 @@ writing, **none is reviewed**.
 
 ## Coverage
 
-- **Every page and component** takes its text from the catalogue in all 13 languages (WPM-R94,
+- **Every page and component** takes its text from the catalogue in all 25 locales (WPM-R94,
   WPM-T153, T154): headings, labels, buttons, placeholders, page titles and messages; the
   statuses, kinds and categories the server sends as tokens are translated too.
 - A test pins that every language holds the same set of keys, that no template holds literal
@@ -48,8 +48,9 @@ writing, **none is reviewed**.
 - **Not translated**: the server's own error and validation messages (shown as the server sends
   them, in English); names, titles and anything a person typed; a token the catalogue does not
   know yet (shown in English until it is added); the third-party content manager at `/admin`.
-- **Not localized**: dates and numbers are shown in ISO form, not in the language's own style,
-  and plural forms are written "skill(s)" because the catalogue has no plural rules.
+- **Partially localized**: dates, numbers, and money use `Intl` in the page's locale
+  (`src/lib/locale-format.ts`, `src/lib/money.ts`); some legacy strings still need
+  full plural-rule review by native speakers.
 - **Not looked at**: the new text in right-to-left layout (Arabic, Urdu), and every page other
   than the Welsh mentorship page in another language.
 

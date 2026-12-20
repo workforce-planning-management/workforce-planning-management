@@ -21,10 +21,9 @@ data: a demo session reaches only that service, with no authentication.
 
 ## Prerequisites
 
-- **Rust** — stable. The service declares `rust-version = "1.99"` in
-  `workforce-planning-management-service-with-rust/Cargo.toml`; the matcher and
-  `entity-ref` declare 1.98, the project's N-2 policy (see WPM-T390 for why the
-  service is not there yet).
+- **Rust** — stable (pinned to `1.100.1` in `rust-toolchain.toml`). The service,
+  the matcher crate, and `entity-ref` all declare `rust-version = "1.98"`, the
+  project's N-2 policy.
 - **Podman** (not Docker) — for the service's test database and Redis.
 - **PostgreSQL 19 and Redis 8** — provided by
   `workforce-planning-management-service-with-rust/compose.test.yaml`;
@@ -117,8 +116,7 @@ pnpm build
 ```
 
 Open `http://localhost:5173/` — it redirects to your locale, e.g.
-`/en-001/`. Every page is served under its locale (`/cy-001/workers`); `/en/…`
-redirects to `/en-001/…`.
+`/en-001/`. Every page is served under its locale (`/cy-001/workers`).
 
 ### Edit the translations
 

@@ -1,8 +1,7 @@
 # Engagements: end dates, extensions and contractor details (WPM-R79, WPM-R80)
 
-What is **built** of the contingent-workforce proposal in [plan.md](plan.md) section D: the pure rules
-(WPM-T135) and the records and endpoints (WPM-T137), the end-of-engagement reminders (WPM-T138) and conversion plans (WPM-T162, T163). The
-snapshot split, programme links, the contingent workforce view and the user interface are not built.
+What is **built** of the contingent-workforce proposal in [plan.md](plan.md) section D:
+tasks WPM-T135–T140 and WPM-T162–T163 (pure rules, records, endpoints, reminders, conversion plans, and UI; see [tasks.md](tasks.md)).
 
 ## The basis decides the end date
 

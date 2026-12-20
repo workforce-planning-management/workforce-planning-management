@@ -1,6 +1,6 @@
 # Security policy
 
-Version 2.3.0, status is active.
+Version 2.3.1, status is active.
 
 Canonical location is `SECURITY.md` at the repository root. A machine-readable
 pointer to it is at <https://workforce-planning-management.github.io/.well-known/security.txt>
@@ -85,7 +85,7 @@ older version shall not receive a backported fix.
 
 | Component | Supported | Not supported |
 | --- | --- | --- |
-| The service and its container image | The latest `v0.1.x` tag, and `main` | Any earlier tag |
+| The service and its container image | The latest `v0.2.x` tag, and `main` | Any earlier tag |
 | The matcher crate | The latest version published on crates.io, and `main` | Any earlier version |
 | The browser client | `main` (it has no published release) | — |
 | The documentation site | The published site, and `main` | — |
@@ -348,6 +348,7 @@ disclose.io safe-harbour wording; the ISO/IEC Directives Part 2 verbal forms.
 | 1.0.0 | 2026-09-28 | First issue: the reporting address, the scope, what deployers must know, the protections in place, publishing. |
 | 2.0.0 | 2026-11-17 | Made formal (WPM-T525): terms; scope that covers the matcher crate, the site and the release, with what is out of scope; supported versions; what a report contains; target times and severity; coordinated disclosure, advisories, CVE ids and credit; safe harbour; the build and release protections; review; references; `security.txt`. Corrected "no CI-driven publish step": the release workflow publishes the container image, using only `GITHUB_TOKEN`. |
 | 2.1.0 | 2026-11-17 | GitHub's private vulnerability reporting is on, beside email (WPM-T537): §4, Annex B and `security.txt`. |
+| 2.3.1 | 2026-12-20 | Updated §3 and Annex B supported service tag line from `v0.1.x` to `v0.2.x`. |
 | 2.3.0 | 2026-12-11 | Vulnerability handling for dependencies and images (WPM-T581, WPM-T580): how advisories are watched, what the watches do not cover, the best-effort response, and that a contractual window is the supplier's commitment (§5); the term "supplier" (§1); the image scan (§9). |
 | 2.2.0 | 2026-11-30 | Private-first reporting binds the maintainer and agents too: a newly found exploitable gap is not written in a commit, pull request, changelog, threat model or lessons file until fixed (§6, owner's decision). |
 
@@ -357,8 +358,8 @@ The prose above is authoritative where the two could ever disagree.
 
 ```yaml
 security-policy:
-  version: 2.3.0
-  last-updated: 2026-12-11
+  version: 2.3.1
+  last-updated: 2026-12-20
   own-findings: private-first
   contact: mailto:joel@joelparkerhenderson.com
   subject-prefix: "Security:"
@@ -366,7 +367,7 @@ security-policy:
   encryption: none
   bug-bounty: false
   supported:
-    service: latest v0.1.x tag, and main
+    service: latest v0.2.x tag, and main
     matcher-crate: latest on crates.io, and main
     ui: main
     site: published, and main

@@ -46,7 +46,6 @@ Benchmark (job_title × currency)
 | `hire_date` | date | |
 | `termination_date` / `termination_reason` | date? / enum? | `resignation` \| `dismissal` \| `redundancy` \| `retirement` \| `end_of_contract` |
 | `salary_minor` / `currency` | i64 / text | **sensitive**: masked unless HR/payroll/self |
-| `location` | text? | scheduling + benchmarking dimension |
 
 ## Talent acquisition
 

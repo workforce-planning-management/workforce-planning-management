@@ -1,7 +1,7 @@
 # Workforce planning depth: configurable pay scales, analysis, services, and versioned scenarios
 
 Proposed 2026-11-20 from customer feedback ([plan.md](plan.md) section X). Requirements **WPM-R254–R266**, **WPM-R275** and **WPM-R276**,
-decisions **WPM-D207–D213**, tasks **WPM-T553–T573** and **WPM-T596–T601** in [tasks.md](tasks.md). **Nothing here is built.**
+decisions **WPM-D207–D213**, tasks **WPM-T553–T573** and **WPM-T596–T601** in [tasks.md](tasks.md). **Partially built (2026-12-20):** WPM-T596–T598 and T601 are done, WPM-T558 and T599 are part done, and the remaining tasks are open.
 The owner decided on 2026-11-20 that **WPM tracks per-person allocation** (WPM-D211, R275); the other decisions are still the
 owner's to confirm. It extends [strategic-workforce-planning.md](strategic-workforce-planning.md) (plans, forecast, gaps),
 [delivery-capacity.md](delivery-capacity.md) (pools, demand, start check), [positions.md](positions.md) (establishment,
