@@ -4723,7 +4723,7 @@ dependencies = [
 
 [[package]]
 name = "workforce-planning-management"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "async-trait",
  "authentication-verifier",
@@ -4764,7 +4764,7 @@ dependencies = [
 
 [[package]]
 name = "workforce-planning-management-domain"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64 0.23.1",
  "criterion",
