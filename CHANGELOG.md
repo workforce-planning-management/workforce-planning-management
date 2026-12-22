@@ -11,8 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added — an audit, and the work from it (WPM-T765–T807, 2026-12-22)
 
-- [docs/audits/2026-12-22.md](docs/audits/2026-12-22.md): 93 findings, test coverage against 99%, and an advised order. The specification gains the proposed
-  WPM-R320–R327 and WPM-D266–D268, plan section AC and 43 tasks. No code changed.
+- [docs/audits/2026-12-22.md](docs/audits/2026-12-22.md): 179 findings in two passes, test coverage against 99%, and an advised order. The specification gains the
+  proposed WPM-R320–R327 and WPM-D266–D268, plan section AC and 43 tasks, which cover the first pass. No code changed.
 
 ## Service 0.2.2, domain rules 0.2.2, and matcher 0.3.1 - 2026-12-20
 
