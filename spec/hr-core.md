@@ -10,6 +10,13 @@ salary (minor units — **sensitive**, masked by default). Terminating
 an employee stamps date + reason, cancels future shift assignments,
 and closes open enrollments (all audited).
 
+### WPM-R323 — Ending employment has a date and settles what is open (proposed)
+
+Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. Moving a worker to `terminated` or `retired` takes an **effective date**: not before the hire date, by
+default the leaver record's last day, else today. In the same transaction, shift assignments after that date are cancelled, open
+benefit enrolments end on it, and posts held are released, each audited. *Today:* the date is always today, and only the status
+and that date change, which is less than the paragraph above says. (WPM-T768)
+
 ## Org chart
 
 Derived from `manager_pid`: the tree is materialized per request

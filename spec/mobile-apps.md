@@ -193,6 +193,12 @@ and as a worker I know the same of my own record.*
   not blocked. The rule is that **the app writes no record text anywhere a second app, a person or a sync service could read
   it from the device**; it is not a claim that the person cannot remember or photograph what they see.
 
+## Audit of 2026-12-22 (open)
+
+The [audit](../docs/audits/2026-12-22.md) found that Android sign-in calls methods missing before Android 13, though the app supports Android 7
+(WPM-T792); that neither app sends an idempotency key (WPM-T778); and that the apps' models and platform code are not tested against the service
+(WPM-T793, WPM-T794). Not run on a device.
+
 ## Decisions
 
 ### WPM-D224 — The apps call the service directly with a bearer token; no mobile BFF

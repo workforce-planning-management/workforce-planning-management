@@ -148,3 +148,7 @@ on it; this repository does not.
    missed day is a gap in the headcount history, which the forecast reports as
    `insufficient_history` rather than guessing).
 6. Record the incident and the time taken in the runbook's log.
+
+**Known gap (2026-12-22, WPM-T800):** the backup holds no grants, and no step above reapplies them. Until the scripts do, run
+`postgres-roles/roles.sql` before step 3 where the service has its own database user. Before a restore, also copy the erasure ledger aside
+and stop its scheduled export, which could otherwise replace it.

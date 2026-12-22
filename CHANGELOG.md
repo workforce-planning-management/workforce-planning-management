@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added — an audit, and the work from it (WPM-T765–T807, 2026-12-22)
+
+- [docs/audits/2026-12-22.md](docs/audits/2026-12-22.md): 93 findings, test coverage against 99%, and an advised order. The specification gains the proposed
+  WPM-R320–R327 and WPM-D266–D268, plan section AC and 43 tasks. No code changed.
+
 ## Service 0.2.2, domain rules 0.2.2, and matcher 0.3.1 - 2026-12-20
 
 ### Added — PQC credential signature agility, JSON-LD, and `/faq/` (WPM-T699, WPM-R319, WPM-D265, WPM-T764, 2026-12-20)

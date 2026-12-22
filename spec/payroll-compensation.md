@@ -36,6 +36,18 @@ already calculated or finalised keeps its payslips and its transitions. A worker
 the whole month (WPM-T740's "not done"): proration, other pay frequencies (weekly, fortnightly, four-weekly) and their deduction
 rules are not built, and each is the owner's decision before it is.
 
+### Overtime rate, notice, and one run a month (WPM-R320–R322, proposed)
+
+Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. Until it is, the code behaves as described after "Today".
+
+- **WPM-R320 — Overtime pays the same hourly rate at every FTE.** The rate comes from the full-time salary (WPM-D266), for contractual overtime and the
+  statutory premium. *Today:* the rate is scaled by FTE, so a half-time worker is paid half. (WPM-T765)
+- **WPM-R321 — A run pays a person working their notice, and names who it leaves out.** `offboarding` with no `terminated_on` counts as employed, which
+  amends WPM-D257. The calculation's answer lists each worker of the organization left off the run, with a reason code. *Today:* they are left
+  off, without a word. (WPM-T766)
+- **WPM-R322 — An organization has one live run for a month.** A second is refused with `422` naming the first; the database enforces it. A
+  supplementary run would need its own kind and rules, and none is specified. *Today:* a second run can be paid. (WPM-T767)
+
 ### Compliance inspection (WPM-R316, WPM-D259)
 
 Payroll is auditable by government entities. A **payroll compliance inspector** (token attribute `payroll_compliance_inspector`,

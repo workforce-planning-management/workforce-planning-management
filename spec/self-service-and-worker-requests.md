@@ -159,6 +159,17 @@ A person changes these about themselves without HR, each by a route of its own u
 - A person with several worker records writes the earliest one still employed, as elsewhere under `/api/me`. So the interface uses these
   routes only for someone with one record, and the worker's route, which the reference policy refuses them, for anyone with more.
 
+## WPM-R326 — The interface does not lose or invent a person's data (proposed)
+
+Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. It holds for every screen, not only a person's own.
+
+- A form that replaces a whole record is not offered until that record has been read. (WPM-T775)
+- Dismissing a prompt or a dialog sends nothing. (WPM-T776)
+- Typed text stays after a reload or a refusal, and a write over a version the writer has not read is refused. (WPM-T777)
+- One action has one idempotency key until it succeeds, and its button is busy meanwhile. This holds for the mobile apps too. (WPM-T778)
+- A failed read says it failed. It is never shown as empty, none or zero. (WPM-T779)
+- A number that cannot be read is refused, never dropped or replaced. (WPM-T780)
+
 ## Decisions
 
 - **WPM-D264 Each thing a person may change about themselves has its own route; the policy is not widened (the owner, 2026-12-19).** A

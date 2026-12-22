@@ -31,6 +31,12 @@ refuses **double-booking** (overlapping assignments) and
 under-filled shifts. Views: a week board per department (shifts ×
 assignees, gaps highlighted) and a per-employee rota.
 
+### WPM-R325 — Leave does not overlap, and a handed-over shift is checked (proposed)
+
+Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. A leave request that shares a day with the same person's requested or approved leave is refused with `422` naming it,
+judged under the lock that guards the balance. A shift handed to another person passes the same double-booking and leave checks as one
+assigned to them; a bulk handover moves what it can and lists what it could not. *Today:* neither is checked. (WPM-T770)
+
 ## Working-time guardrails (WPM-R27 — WPM-D19)
 
 Advisory Working Time Regulations signals derived entirely from data
