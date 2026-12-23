@@ -222,6 +222,41 @@ PATH="$work/bin:$PATH" WORK_MARKER="$work/clippy_ran" WPM_CI_ONLY=matcher sh scr
 check "--smoke --keep-going exits 1" "1" "$rc"
 check "--smoke --keep-going runs subsequent gate" "yes" "$([ -e "$work/clippy_ran" ] && echo yes || echo no)"
 
+# 8. A path that is not ASCII reaches every check (WPM-T798). git quotes such a path unless asked not to, and half the Markdown was skipped.
+names="$work/names-repo"
+odd="locales/ar-001/دليل/index.md"
+mkdir -p "$names/scripts" "$names/.githooks" "$names/locales/ar-001/دليل"
+cd "$names"
+git init -q .
+cp "$root/scripts/check-links.py" "$root/scripts/check-days.py" "$root/scripts/ci-local.sh" "$root/scripts/ci-changes.sh" scripts/
+cp "$root/.githooks/pre-commit" .githooks/
+git add -A
+git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm base
+printf '[gone](missing.md)\n\nReply within 30 days.\n' >"$odd"
+check "a non-ASCII path is classified as documents only" "docs" \
+  "$(sh scripts/ci-local.sh --smoke --changed --list | sed 's/-.*//' | sort -u | paste -sd' ' -)"
+git add -A
+for script in check-links check-days; do
+  rc=0
+  out="$(python3 "scripts/$script.py" 2>&1)" || rc=$?
+  check "$script.py fails on a fault in a non-ASCII path" "1" "$rc"
+  check "$script.py names the file" "yes" "$(printf '%s\n' "$out" | grep -q "^$odd:[0-9]*:" && echo yes || echo no)"
+done
+cat >"$work/bin/rumdl" <<'EOF'
+#!/bin/sh
+for last; do :; done
+echo "$last" >>"$RUMDL_LOG"
+EOF
+chmod +x "$work/bin/rumdl"
+PATH="$work/bin:$PATH" RUMDL_LOG="$work/rumdl.log" bash .githooks/pre-commit >/dev/null 2>&1 || true
+check "pre-commit lints a staged non-ASCII path" "$odd" "$(cat "$work/rumdl.log" 2>/dev/null)"
+rm "$odd"
+for script in check-links check-days; do
+  out="$(python3 "scripts/$script.py" 2>&1)" || true
+  check "$script.py reports a listed file that is missing" "yes" \
+    "$(printf '%s\n' "$out" | grep -q "^$odd: listed by git but missing" && echo yes || echo no)"
+done
+
 if [ "$fails" -ne 0 ]; then
   echo "$fails check(s) failed" >&2
   exit 1

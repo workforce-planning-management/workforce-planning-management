@@ -107,9 +107,9 @@ site_direct=true
 
 collect_worktree_changes() {
   {
-    git -C "$root" diff --name-only HEAD 2>/dev/null || true
-    git -C "$root" diff --cached --name-only 2>/dev/null || true
-    git -C "$root" ls-files --others --exclude-standard 2>/dev/null || true
+    git -c core.quotePath=false -C "$root" diff --name-only HEAD 2>/dev/null || true
+    git -c core.quotePath=false -C "$root" diff --cached --name-only 2>/dev/null || true
+    git -c core.quotePath=false -C "$root" ls-files --others --exclude-standard 2>/dev/null || true
   } | awk 'NF && !seen[$0]++'
 }
 
@@ -133,7 +133,7 @@ if [ "$changed" = yes ]; then
       changed_scope="$changed_base..HEAD + working tree"
     fi
     changed_files="$({
-      git -C "$root" diff --name-only "$resolved_base" HEAD 2>/dev/null || true
+      git -c core.quotePath=false -C "$root" diff --name-only "$resolved_base" HEAD 2>/dev/null || true
       collect_worktree_changes
     } | awk 'NF && !seen[$0]++')"
   else
@@ -142,7 +142,7 @@ if [ "$changed" = yes ]; then
       changed_files="$wt"
       changed_scope="working tree"
     elif git -C "$root" rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-      changed_files="$(git -C "$root" diff --name-only HEAD~1 HEAD | awk 'NF && !seen[$0]++')"
+      changed_files="$(git -c core.quotePath=false -C "$root" diff --name-only HEAD~1 HEAD | awk 'NF && !seen[$0]++')"
       changed_scope="HEAD~1..HEAD"
     else
       [ "$list_only" = yes ] || echo "ci-local: no parent commit (HEAD~1) and working tree is clean; nothing to run." >&2

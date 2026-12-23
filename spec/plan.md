@@ -1336,6 +1336,7 @@ are handled privately and come before step 3. The tasks are WPM-T765 to WPM-T807
 WPM-R327. This order goes ahead of section AB's, whose open tasks keep their own order after it.
 
 **Advised order.** Step 1 was built on 2026-12-22, with WPM-T808 to T810 from the audit's second pass, whose other findings are not yet tasks.
+Step 2 was built on 2026-12-23.
 
 1. **Wrong pay and lost data.** WPM-T765 (overtime for part-time workers), T766 (people working their notice), T767 (one run a month), T775 (contact
    details), T776 (Cancel). Small changes, each with a test that fails first.

@@ -8744,11 +8744,15 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### Checks, CI and operations
 
-- [ ] WPM-T796 (2026-12-22) **`make test` fails when a test fails.** High. `bin/test-demo` exits with the first failure, and its options do what they say.
-- [ ] WPM-T797 (2026-12-22) **Dependabot can go green.** High. Allow the GitHub support address of Dependabot's sign-off in the identifier check, group `axa*`, and apply pull requests 78 to 81
-      by hand with their `Cargo.toml` changes and the full suites.
-- [ ] WPM-T798 (2026-12-22) **The document checks read every file.** Medium. `git ls-files -z` in `check-links.py` and `check-days.py`, the hooks and the change
-      classifier; fail on a listed file that is missing; print how many files were read. 1,274 of 2,253 are skipped today (run).
+- [x] WPM-T796 (2026-12-23) **`make test` fails when a test fails.** High. `bin/test-demo` exits with the first failure, and its options do what they say. It
+      starts the service and the interface and runs the two live specs that need no seed data (`oversight`, `bargaining`); the other live
+      specs are not run, and it says so. `bin/test-github-discussions` fails when a page is wrong or cannot be read.
+- [x] WPM-T797 (2026-12-23) **Dependabot can go green.** High. The identifier check allows the GitHub support address of Dependabot's sign-off, `axa*` is one update
+      group, and pull requests 78 to 81 are applied with their `Cargo.toml` changes: `axa` 0.26.1, `axa-test` 0.17.1,
+      `authentication-verifier` 0.10.0 and `testcontainers` 0.29.2. A Dependabot pull request itself has not been seen to pass yet.
+- [x] WPM-T798 (2026-12-22) **The document checks read every file.** Medium. `git ls-files -z` in `check-links.py` and `check-days.py`, the hooks and the change
+      classifier; fail on a listed file that is missing; print how many files were read. 1,274 of 2,253 were skipped. Read in full, they hold
+      no dead link and no bare number of days. `scripts/test-ci-local.sh` holds each of these with a non-ASCII path.
 - [ ] WPM-T799 (2026-12-22) **Every gate is required, and a release needs green CI.** *(WPM-R308)* Medium. One summary job that needs all the others; `release.yml`
       checks the commit's CI run; runs on `main` are not cancelled. With WPM-T687 and WPM-T725.
 - [ ] WPM-T800 (2026-12-22) **A restore ends with a service that can start, and a ledger that is whole.** *(WPM-R89)* Medium. Reapply the roles after a restore, and
@@ -8784,3 +8788,10 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       history already recorded is not corrected.
 - [x] WPM-T810 (2026-12-22) **The claim on screen is the claim approved, and deductions of one name both show.** *(WPM-R326)* Medium. A new view for each expense
       claim on the worker's page and My page; payslip lines are keyed by place, not by label.
+
+### Found while building WPM-T796 and WPM-T797
+
+- [ ] WPM-T811 (2026-12-23) **A refusal for too many requests says so.** Low. The interface shows a `429` as "Something went wrong"; say that there were too many
+      requests and to wait a minute, in every locale.
+- [ ] WPM-T812 (2026-12-23) **`rusty_paseto` 0.10.2.** Low. It fixes RUSTSEC-2026-0714, which does not affect the service: it uses only `core`, not the parsers.
+      Update on or after 2026-12-27, when the release is seven calendar days old, and remove the exception from the service's `deny.toml`.

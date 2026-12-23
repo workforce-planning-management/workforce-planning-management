@@ -40,6 +40,8 @@ CUSTOMER = re.compile(r"\bC0[0-9a-z]{7}\b")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
 OPT_OUT = re.compile(r"private-identifiers: ok \S")
 PUBLIC_EMAIL_DOMAINS = re.compile(r"(^|\.)(example|example\.com|example\.org|example\.net|localhost|invalid|test)$|noreply|^users\.noreply\.", re.I)
+# GitHub's support address, which Dependabot signs its own commits off with: it is GitHub's, not a deployment's (WPM-T797).
+PUBLIC_ADDRESSES = {"support@github.com"}
 DOC_SUFFIX = {".md", ".yml", ".yaml", ".toml", ".json", ".txt", ".sh", ".cff", ".env", ".example", ""}
 SKIP_SUFFIX = {".lock", ".png", ".jpg", ".svg", ".ico", ".woff", ".woff2", ".pdf"}
 SKIP_PATHS = ("workforce-planning-management.github.io/src/content/",)
@@ -79,7 +81,7 @@ def findings(text: str, contacts: set[str], emails: bool = True) -> list[tuple[s
         if address.lower().startswith("git@"):
             continue
         domain = address.rsplit("@", 1)[1]
-        if PUBLIC_EMAIL_DOMAINS.search(domain) or PUBLIC_EMAIL_DOMAINS.search(address) or address.lower() in contacts:
+        if PUBLIC_EMAIL_DOMAINS.search(domain) or PUBLIC_EMAIL_DOMAINS.search(address) or address.lower() in contacts | PUBLIC_ADDRESSES:
             continue
         out.append(("email", address))
     return out
@@ -118,6 +120,7 @@ def self_test() -> int:
         ("the service is at https://wpm-abc123-ew.a.run.app/", "service"),
         ("the customer id is C03abc12x", "customer"),
         ("write to someone@private-domain.org", "email"),
+        ("write to someone.else@github.com", "email"),
     ]
     bad = 0
     for text, kind in cases:
@@ -128,6 +131,7 @@ def self_test() -> int:
     clean = [
         "noreply@anthropic.com",
         "user@example.org and a@localhost",
+        "Signed-off-by: dependabot[bot] <support@github.com>",
         "a number 12345678901234 with no context",
         "maintainer@public.example.org",
         "project 123456789012 # private-identifiers: ok a synthetic fixture",

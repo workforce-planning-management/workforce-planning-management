@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — checks that passed without checking (WPM-T796–T798, 2026-12-23)
+
+- `make test` fails when a demo test fails: `bin/test-demo` stops at the first failure and each option does what it says.
+  `bin/test-github-discussions` fails when a page is wrong. The link and day-wording checks, the hooks and the change classifier read
+  files whose names are not ASCII; 1,274 Markdown files had been skipped, and none held a fault.
+- Dependabot: its own sign-off no longer fails the identifier check, and the `axa` crates update together. The four waiting service updates are applied.
+
 ### Fixed — wrong pay, lost data and a blocked upgrade, from the audit (WPM-T765–T767, T775, T776, T808–T810, 2026-12-22)
 
 - Service: overtime pays one rate at every FTE; people working their notice are paid, and a run names who it leaves out; one payroll run for an

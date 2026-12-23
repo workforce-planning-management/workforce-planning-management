@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — `axa` 0.26.1, `authentication-verifier` 0.10.0 (WPM-T797, 2026-12-23)
+
+- `axa` 0.25.0 to 0.26.1 with `axa-test` 0.17.1; `authentication-verifier` 0.9.4 to 0.10.0, whose key-set fetch now offers the post-quantum hybrid
+  first; `testcontainers` 0.29.2 (tests only). No code changed. RUSTSEC-2026-0714 (`rusty_paseto` 0.10.1) does not affect the service
+  and is excepted in `deny.toml` until 0.10.2 is seven calendar days old (WPM-T812).
+
 ### Fixed — payroll, upgrades and headcount history, from the audit of 2026-12-22
 
 - **Overtime pays the same hourly rate at every FTE** (WPM-R320, WPM-D266, WPM-T765). The rate was scaled by FTE, so a 50% worker was paid half of it,
