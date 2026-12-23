@@ -29,7 +29,7 @@
     {columns}
     {cards}
     {onMove}
-    labels={{
+    messages={{
       cardCount: (count) => tf("kanban.cardCount", { count }),
       overLimit: (count, limit) => tf("kanban.overLimit", { count, limit }),
       moveButton: (card) => tf("kanban.moveButton", { title: card.title }),

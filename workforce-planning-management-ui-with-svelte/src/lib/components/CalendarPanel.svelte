@@ -105,7 +105,7 @@
     {locale}
     weekendDays={week.weekend}
     maxEvents={3}
-    {labels}
+    messages={labels}
   >
     {#snippet day({ date, visibleEvents, hiddenCount, ranges: dayRanges, fieldText })}
       {#if view !== "agenda"}<span class="cx-calendar-date">{formatInteger(Number(date.slice(8)))}</span>{/if}
