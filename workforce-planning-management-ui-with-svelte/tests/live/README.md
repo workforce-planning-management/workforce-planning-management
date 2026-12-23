@@ -1,5 +1,7 @@
 # Live tests (real service, no stubs)
 
+`bin/test-demo`, from the repository root, starts a seeded demo and runs `oversight.spec.ts` and `bargaining.spec.ts` against it (WPM-T796). The rest is by hand:
+
 `live.spec.ts` drives the built UI against a running API. It is skipped unless `WORKFORCE_PLANNING_MANAGEMENT_LIVE_API=1`.
 
 1. Start Postgres and the API with enforcement off (a demo posture, never for production):
