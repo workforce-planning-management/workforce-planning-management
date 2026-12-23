@@ -32,12 +32,26 @@ const PERSON_COLUMNS: &[&str] = &[
     "subject_pid",
 ];
 
+/// Tables that hold a person's data under a general reference rather than one of the columns above.
+const ALSO_KEYED: &[(&str, &str)] = &[
+    ("event_outbox", "entity_pid"),
+    ("webhook_deliveries", "subject"),
+];
+
 /// Person-keyed tables that are **not** in the subject-access export, each with the reason. A table leaves this list when it is
 /// exported (the test fails if one is listed and is in the export).
 const NOT_EXPORTED: &[(&str, &str)] = &[
     (
         "erasure_ledger",
         "Records only that an erasure happened (a pid and a time, WPM-D63); it is not data about the person.",
+    ),
+    (
+        "event_outbox",
+        "Copies of changes waiting to be sent to other systems; the records they are about are exported from their own tables.",
+    ),
+    (
+        "webhook_deliveries",
+        "Copies of changes sent to other systems; the records they are about are exported from their own tables.",
     ),
     (
         "succession_candidates",
@@ -156,6 +170,12 @@ fn person_tables() -> Vec<Table> {
                             .is_some_and(|r| r.starts_with(char::is_whitespace))
                     })
                 })
+                .chain(
+                    ALSO_KEYED
+                        .iter()
+                        .filter(|(table, _)| *table == name)
+                        .map(|(_, column)| *column),
+                )
                 .collect();
             if !linked.is_empty() {
                 seen.entry(name).or_insert(linked);
