@@ -15,9 +15,12 @@ updates:
     labels: ["dependencies", "rust"]
     groups:
       # `axa` and its companions (`axa-test`, `axa-postgres-sqlx`) are built against each other, so they move together (WPM-T797).
+      # Named in full, and kept out of `routine`: Dependabot counts a group with no patterns as more specific than a wildcard, so
+      # with `axa-*` alone it gave `axa-test` to `routine` and opened two pull requests that each failed (#84, #85, 2026-12-23).
       axa:
-        patterns: ["axa", "axa-*"]
+        patterns: ["axa", "axa-test", "axa-postgres-sqlx", "axa-*"]
       routine:
+        exclude-patterns: ["axa", "axa-*"]
         update-types: ["minor", "patch"]
   - package-ecosystem: "npm"
     directory: "/workforce-planning-management-ui-with-svelte"
