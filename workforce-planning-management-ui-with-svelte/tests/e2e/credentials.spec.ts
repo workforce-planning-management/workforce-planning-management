@@ -33,31 +33,37 @@ test.describe("Credentials", () => {
       (route) =>
         route.fulfill({ json: [entry("e1", "2026-09-02"), entry("e2", null)] }),
     );
-    await page.route("**/api/proxy/me/credentials", (route) => {
-      if (route.request().method() === "POST") {
-        issued = {
-          pid: "c1",
-          source_pid: "e1",
-          kind: "cpd_entry",
-          issued_at: "2026-10-25T10:00:00Z",
-          revoked_at: null,
-          status_index: 0,
-        };
-        return route.fulfill({
-          json: {
+    await page.route(
+      `**/api/proxy/me/credentials?worker=${WORKER.pid}`,
+      (route) => {
+        if (route.request().method() === "POST") {
+          issued = {
             pid: "c1",
+            source_pid: "e1",
+            kind: "cpd_entry",
+            issued_at: "2026-10-25T10:00:00Z",
+            revoked_at: null,
             status_index: 0,
-            format: "vc+jwt",
-            credential: "aaa.bbb.ccc",
-          },
-        });
-      }
-      return route.fulfill({ json: { credentials: issued ? [issued] : [] } });
-    });
-    await page.route("**/api/proxy/me/credentials/c1/revoke", (route) => {
-      issued = { ...(issued as object), revoked_at: "2026-10-25T11:00:00Z" };
-      return route.fulfill({ json: { pid: "c1", revoked: true } });
-    });
+          };
+          return route.fulfill({
+            json: {
+              pid: "c1",
+              status_index: 0,
+              format: "vc+jwt",
+              credential: "aaa.bbb.ccc",
+            },
+          });
+        }
+        return route.fulfill({ json: { credentials: issued ? [issued] : [] } });
+      },
+    );
+    await page.route(
+      `**/api/proxy/me/credentials/c1/revoke?worker=${WORKER.pid}`,
+      (route) => {
+        issued = { ...(issued as object), revoked_at: "2026-10-25T11:00:00Z" };
+        return route.fulfill({ json: { pid: "c1", revoked: true } });
+      },
+    );
 
     await page.goto("/me");
     const panel = page.getByTestId("my-credentials");

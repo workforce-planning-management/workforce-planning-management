@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks for scripts/ci-local.sh and .githooks/pre-push (smoke, --changed, --list, WPM_CI_ONLY, and 4-mirror deduplication).
+# Checks for scripts/ci-local.sh and .githooks/pre-push (smoke, --changed, --list, WPM_CI_ONLY, and 3-mirror deduplication).
 set -eu
 unset WPM_CI_ONLY WPM_CI_ALLOW_SKIP WPM_SMOKE_SCRIPT_TESTS WPM_PRE_PUSH_DRY_RUN WPM_PRE_PUSH_MODE WPM_PRE_PUSH_STAMP WPM_PRE_PUSH_NO_CACHE WPM_PRE_PUSH_RUNNER 2>/dev/null || true
 unset $(git rev-parse --local-env-vars) 2>/dev/null || true
@@ -81,7 +81,7 @@ status=0
 WPM_CI_ONLY=bogus sh scripts/ci-local.sh --fast >/dev/null 2>&1 || status=$?
 check "unknown WPM_CI_ONLY project exits 64" "64" "$status"
 
-# Throwaway repository tests for --changed, fail-fast, and 4-mirror pre-push deduplication.
+# Throwaway repository tests for --changed, fail-fast, and 3-mirror pre-push deduplication.
 repo="$work/repo"
 git init -q -b main "$repo"
 cd "$repo"
@@ -138,7 +138,7 @@ check "pre-push dry-run docs" "docs" "$(echo "refs/heads/main $docs_sha refs/hea
 check "pre-push dry-run matcher" "matcher docs" "$(echo "refs/heads/main $matcher_sha refs/heads/main $docs_sha" | dry)"
 check "pre-push dry-run matcher+ui" "matcher ui docs" "$(echo "refs/heads/main $ui_sha refs/heads/main $docs_sha" | dry)"
 
-# Mirror deduplication and delta execution tests (4-mirror pushurls).
+# Mirror deduplication and delta execution tests (3-mirror pushurls).
 runs_log="$work/runs.log"
 fake_runner="$work/fake_runner.sh"
 cat >"$fake_runner" <<EOF
@@ -154,18 +154,18 @@ run_hook() { # remote_name remote_url base_sha local_sha
     WPM_PRE_PUSH_RUNNER="sh $fake_runner" sh .githooks/pre-push "$1" "$2" >/dev/null 2>&1
 }
 
-# 1. Four consecutive pushes of the same commit (4 pushurls on origin): runner executes once.
+# 1. Three consecutive pushes of the same commit (3 pushurls on origin): runner executes once.
 : >"$runs_log"
 rm -f "$stamp_file"
-for url in https://github.invalid/r.git https://gitlab.invalid/r.git https://codeberg.invalid/r.git https://codefloe.invalid/r.git; do
+for url in https://github.invalid/r.git https://gitlab.invalid/r.git https://codefloe.invalid/r.git; do
   run_hook origin "$url" "$docs_sha" "$matcher_sha"
 done
-check "4-mirror push runs gates only once" "1" "$(wc -l <"$runs_log" | tr -d ' ')"
+check "3-mirror push runs gates only once" "1" "$(wc -l <"$runs_log" | tr -d ' ')"
 check "default mode is --smoke with matcher docs" "--smoke|matcher docs" "$(sed -n '1p' "$runs_log")"
 check "stamp written to target/ci-local/pre-push.stamp" "yes" "$([ -f "$stamp_file" ] && echo yes || echo no)"
 
 # 2. A mirror at an older base commit requiring ui too runs only the missing delta (`ui`).
-run_hook origin https://codeberg.invalid/r.git "$matcher_sha" "$ui_sha"
+run_hook origin https://codefloe.invalid/r.git "$matcher_sha" "$ui_sha"
 check "older-mirror push runs only missing delta" "2" "$(wc -l <"$runs_log" | tr -d ' ')"
 check "delta run checks only ui" "--smoke|ui" "$(sed -n '2p' "$runs_log")"
 

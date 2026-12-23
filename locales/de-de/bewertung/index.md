@@ -43,7 +43,7 @@
 | KI-Sicherheitsprüfung aus der EU | Ja Mistral Large 4 |
 | KI-Sicherheitsprüfung mit eigenem Modell | Ja, bringen Sie Ihr eigenes Modell mit |
 | Code-Hinterlegung in den USA | Ja GitLab.com |
-| Code-Hinterlegung in der EU | Ja Codeberg.org |
+| Code-Hinterlegung in der EU | Ja Codefloe.com |
 | Sprachen | 25 ar cy en zh usw. |
 | Globale Barrierefreiheit, Ziel WCAG 2.2 AAA | Ja Lily Design System |
 | Modernes Front-End-Stack | Ja TypeScript Svelte |

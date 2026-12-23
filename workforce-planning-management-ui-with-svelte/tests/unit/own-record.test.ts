@@ -77,6 +77,42 @@ describe("a person's own record", () => {
     }
   });
 
+  it("is named by every call of My details and the profile's own panels (WPM-T814)", async () => {
+    const calls = await sent(async () => {
+      await wpm.getMyContactDetails("w2");
+      await wpm.setMyContactDetails("w2", {});
+      await wpm.clearMyContactDetails("w2");
+      await wpm.getMyCountries("w2");
+      await wpm.myEmergencyContacts.list("w2");
+      await wpm.getMyTimeOff("w2", 2026);
+      await wpm.requestMyLeave("w2", {
+        kind: "annual",
+        start_on: "2026-12-24",
+        end_on: "2026-12-24",
+      });
+      await wpm.cancelMyLeave("w2", "l1");
+      await wpm.listMyFlexibleRequests("w2");
+      await wpm.actOnFlexibleRequest("w2", "f1", "withdraw");
+      await wpm.getMyResignation("w2");
+      await wpm.logMyResignation("w2", { proposed_last_day: "2026-12-31" });
+      await wpm.withdrawMyResignation("w2");
+      await wpm.getMyEquality("w2");
+      await wpm.declareMyEquality("w2", {});
+      await wpm.withdrawMyEquality("w2", "age_band");
+      await wpm.getMyHealthRequirements("w2");
+      await wpm.getMyPolicies("w2");
+      await wpm.acknowledgePolicy("w2", "v1");
+      await wpm.listMyCredentials("w2");
+      await wpm.issueMyCredential("w2", "e1");
+      await wpm.revokeMyCredential("w2", "c1");
+      await wpm.listMyPayInformationRequests("w2");
+      await wpm.askForPayInformation("w2");
+    });
+    expect(calls).toHaveLength(24);
+    for (const call of calls)
+      expect(call).toMatch(/^[A-Z]+ \/me\/[^ ?]+\?worker=w2(&year=2026)?( |$)/);
+  });
+
   it("needs no naming for one row, which belongs to one record", async () => {
     expect(
       await sent(async () => {

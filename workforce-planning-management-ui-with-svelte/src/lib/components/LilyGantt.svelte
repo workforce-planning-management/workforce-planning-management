@@ -35,7 +35,7 @@
     {tasks}
     {today}
     {timeUnit}
-    labels={{
+    messages={{
       columnLabel: (start) =>
         timeUnit === "month" ? formatMonth(start) : formatDate(start, "short"),
       collapseButton: (task, collapsed) =>
