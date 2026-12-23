@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-23
+
 ### Security
 
 - **A review says nothing to its subject until it is shared** (WPM-R10). `GET /api/reviews/{pid}` gives the rating, text, goals and feedback of an

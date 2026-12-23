@@ -8795,3 +8795,7 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       requests and to wait a minute, in every locale.
 - [ ] WPM-T812 (2026-12-23) **`rusty_paseto` 0.10.2.** Low. It fixes RUSTSEC-2026-0714, which does not affect the service: it uses only `core`, not the parsers.
       Update on or after 2026-12-27, when the release is seven calendar days old, and remove the exception from the service's `deny.toml`.
+- [x] WPM-T813 (2026-12-23) **Reviews, pulse responses, erasure and locks keep to their requirements.** *(WPM-R10, WPM-R28, WPM-R30, WPM-R304, WPM-D20, WPM-D22)*
+      Migrations 000148 and 000149. Tests: `tests/enforcement/confidential_records.rs`, `tests/requests/erasure_complete.rs`, `tests/checks/one_connection.rs`,
+      and one-connection cases in `tests/requests/concurrent_writes.rs` and `tests/enforcement_org_scope.rs`. The changelog of service 0.2.3 has the details
+      and the upgrade notes.

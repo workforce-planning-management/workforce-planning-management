@@ -243,8 +243,8 @@ mod tests {
     #[test]
     fn a_released_migration_is_never_edited() {
         use sha2::{Digest, Sha384};
-        const RELEASED: i64 = 20_261_211_000_145; // v0.2.2
-        const DIGEST: &str = "397fbc5de67c68a8666aeb245f6bb26e230ca0f96b92433cc014f626a74c5d12435b122bd57f4ab988b90fb1e3767277";
+        const RELEASED: i64 = 20_261_223_000_149; // v0.2.3
+        const DIGEST: &str = "81c6fb2e172f5e78ffca4eda2a2eeffc584de8f6687af3cc3c7f24a115d35365642ad68f2b75108fb8d4cbf98721ce23";
         let mut all = Sha384::new();
         for m in MIGRATOR.iter().filter(|m| m.version <= RELEASED) {
             all.update(m.version.to_be_bytes());

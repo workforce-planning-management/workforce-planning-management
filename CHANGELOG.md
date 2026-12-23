@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.2.3 and domain rules 0.2.3 - 2026-12-23
+
 ### Security
 
 - Service: unshared reviews are withheld from their subject, pulse responses leave nothing that leads to their author, an erasure removes
