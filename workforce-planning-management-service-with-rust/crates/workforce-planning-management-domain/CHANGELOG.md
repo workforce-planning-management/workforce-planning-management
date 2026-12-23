@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-23
+
+### Added
+
+- `self_service::WRITES` has a person's own pulse, 360 and wellbeing answers, adjustment requests, mobility interests, announcements read and
+  expense claims (WPM-R318); `access::READS` has `workers/{}/access`.
+
+### Changed
+
+- `idempotency::author_is_not_kept` also covers a person's own pulse answer, `me/pulse-surveys/{}/responses` (WPM-R28, WPM-D20).
+
 ## [0.2.3] - 2026-12-23
 
 ### Added

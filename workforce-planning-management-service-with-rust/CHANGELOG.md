@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-23
+
+### Security
+
+- **An erasure removes the person's events** (WPM-R30, WPM-D22). With the `outbox` event transport the service keeps the events it published, and an
+  erasure left the ones that name the worker. It now deletes them, scrubs the employee number from the events about their time, leave,
+  shifts and development plans, and does the same to the events held in memory. *Upgrade:* **migration 000150 does the same for everyone
+  already erased**, and it cannot be undone. Subscribers that read an event earlier keep their copy, and so do backups taken before the upgrade.
+
 ### Added — what an employee does for themselves (WPM-R318, WPM-D269, WPM-T761, WPM-T783)
 
 - **An employee can answer, ask and claim for themselves under the reference policy**, which lets only HR use the older routes. New under

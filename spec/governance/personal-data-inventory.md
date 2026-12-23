@@ -43,6 +43,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `equality_declarations` | `worker_pid` | yes | yes | none |  |
 | `erasure_ledger` | `worker_pid` | no | no | none | Not exported: Records only that an erasure happened (a pid and a time, WPM-D63); it is not data about the person. Not erased or retained: Must stay: it is what makes a restore erase the person again (WPM-D63). It holds a pid and a time. |
 | `ergonomic_assessments` | `worker_pid` | yes | yes | wellbeing |  |
+| `event_outbox` | `entity_pid` | no | yes | none | Not exported: Copies of changes waiting to be sent to other systems; the records they are about are exported from their own tables. |
 | `expense_claims` | `worker_pid` | yes | yes | pay |  |
 | `expense_items` | `worker_pid` | yes | yes | none |  |
 | `flexible_working_requests` | `worker_pid` | yes | yes | none |  |
@@ -88,6 +89,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `time_entries` | `worker_pid` | yes | yes | timeandleave |  |
 | `time_entry_weeks` | `worker_pid` | yes | yes | none |  |
 | `training_enrollments` | `worker_pid` | yes | yes | learning |  |
+| `webhook_deliveries` | `subject` | no | yes | none | Not exported: Copies of changes sent to other systems; the records they are about are exported from their own tables. |
 | `worker_aspirations` | `worker_pid` | yes | yes | employment |  |
 | `worker_backups` | `worker_pid`, `backup_pid` | yes | yes | employment |  |
 | `worker_contact_details` | `worker_pid` | yes | yes | none |  |

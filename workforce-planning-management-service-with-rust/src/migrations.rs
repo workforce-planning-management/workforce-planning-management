@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn every_migration_file_has_a_seaorm_shaped_version() {
-        assert_eq!(MIGRATOR.iter().count(), 149);
+        assert_eq!(MIGRATOR.iter().count(), 150);
         for m in MIGRATOR.iter() {
             let name = format!(
                 "m{}_{}_x",
@@ -243,8 +243,8 @@ mod tests {
     #[test]
     fn a_released_migration_is_never_edited() {
         use sha2::{Digest, Sha384};
-        const RELEASED: i64 = 20_261_223_000_149; // v0.2.3
-        const DIGEST: &str = "81c6fb2e172f5e78ffca4eda2a2eeffc584de8f6687af3cc3c7f24a115d35365642ad68f2b75108fb8d4cbf98721ce23";
+        const RELEASED: i64 = 20_261_224_000_150; // v0.2.4
+        const DIGEST: &str = "959810b251aa524aa00a152d9e68521179e798c091425908377ed6f8a7a54a2f29dabd709c494cc70615eceb14d6a324";
         let mut all = Sha384::new();
         for m in MIGRATOR.iter().filter(|m| m.version <= RELEASED) {
             all.update(m.version.to_be_bytes());

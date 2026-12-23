@@ -698,6 +698,26 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
             "webhook_deliveries_deleted",
             format!("DELETE FROM webhook_deliveries WHERE subject = 'worker:{epid}'"),
         ),
+        // An event waiting for delivery is a copy of the change. One about the worker goes; one about a record of theirs keeps
+        // its reference and loses the employee number it is labelled with. Before the plans go: an event finds its plan by it.
+        (
+            "events_deleted",
+            format!("DELETE FROM event_outbox WHERE entity = 'worker' AND entity_pid = '{epid}'"),
+        ),
+        (
+            "event_labels_scrubbed",
+            format!(
+                "UPDATE event_outbox e SET payload = jsonb_set(e.payload, '{{name}}', '\"\"') \
+                  WHERE e.entity IN ('development_plan', 'time_entry', 'leave_request', 'shift_assignment') \
+                    AND e.payload->>'name' <> '' \
+                    AND (e.entity_pid IN (SELECT pid FROM development_plans WHERE worker_pid = '{epid}' \
+                                UNION ALL SELECT pid FROM time_entries WHERE worker_pid = '{epid}' \
+                                UNION ALL SELECT pid FROM leave_requests WHERE worker_pid = '{epid}' \
+                                UNION ALL SELECT pid FROM shift_assignments WHERE worker_pid = '{epid}') \
+                         OR EXISTS (SELECT 1 FROM workers w WHERE w.pid = '{epid}' AND w.worker_number = e.payload->>'name' \
+                                AND NOT EXISTS (SELECT 1 FROM workers o WHERE o.worker_number = w.worker_number AND o.pid <> w.pid)))"
+            ),
+        ),
         (
             "engagement_extensions_deleted",
             format!("DELETE FROM engagement_extensions WHERE worker_pid = '{epid}'"),
@@ -1043,6 +1063,7 @@ async fn erase(
     )
     .await?;
     tx.commit().await?;
+    crate::streaming::forget(epid, &worker.worker_number);
     format::json(serde_json::json!({
         "erased": epid,
         "note": "anonymised, not deleted: payroll/financial rows remain under statutory \

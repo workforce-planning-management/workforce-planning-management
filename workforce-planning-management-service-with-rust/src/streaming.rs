@@ -232,6 +232,31 @@ pub async fn emit_in(
     Ok(())
 }
 
+/// Remove an erased worker from this process's in-memory events (WPM-D22): events about them go, and an event labelled with their
+/// employee number keeps its reference and loses the label. Another process keeps its own until it restarts or they age out.
+pub fn forget(worker: Uuid, worker_number: &str) {
+    let pid = worker.to_string();
+    let mut events = publisher()
+        .events
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    events.retain(|e| !(e.entity == "worker" && e.pid == pid));
+    for event in events
+        .iter_mut()
+        .filter(|e| WORKER_LABELLED.contains(&e.entity.as_str()) && e.name == worker_number)
+    {
+        event.name.clear();
+    }
+}
+
+/// The records whose events are labelled with the employee number of the worker they belong to.
+const WORKER_LABELLED: [&str; 4] = [
+    "development_plan",
+    "time_entry",
+    "leave_request",
+    "shift_assignment",
+];
+
 /// The most recent in-memory events, newest first, capped at `limit`.
 /// (Under the `outbox` transport, `/events/recent` reads the outbox
 /// table instead — see the controller.)
@@ -275,6 +300,30 @@ mod tests {
         assert_eq!(EventTransport::parse(" OUTBOX "), EventTransport::Outbox);
         assert!(EventTransport::Outbox.is_outbox());
         assert!(!EventTransport::Memory.is_outbox());
+    }
+
+    /// An erased worker's events go and the labels that carry their number are cleared; nobody else's change.
+    #[test]
+    fn an_erased_worker_leaves_the_in_memory_events() {
+        let (gone, other) = (Uuid::new_v4(), Uuid::new_v4());
+        let (number, theirs) = (format!("N-{gone}"), format!("N-{other}"));
+        let (leave, their_leave) = (Uuid::new_v4().to_string(), Uuid::new_v4().to_string());
+        for (entity, pid, name) in [
+            ("worker", gone.to_string(), &number),
+            ("leave_request", leave.clone(), &number),
+            ("worker", other.to_string(), &theirs),
+            ("leave_request", their_leave.clone(), &theirs),
+        ] {
+            let event = envelope(entity, "created", &pid, name, None, None);
+            publisher().events.lock().unwrap().push(event);
+        }
+        forget(gone, &number);
+        let held = recent_envelopes(MEMORY_CAPACITY);
+        let name_of = |pid: &str| held.iter().find(|e| e.pid == pid).map(|e| e.name.as_str());
+        assert_eq!(name_of(&gone.to_string()), None);
+        assert_eq!(name_of(&leave), Some(""));
+        assert_eq!(name_of(&other.to_string()), Some(theirs.as_str()));
+        assert_eq!(name_of(&their_leave), Some(theirs.as_str()));
     }
 
     /// Envelopes carry the schema version, a fresh event id, and a
