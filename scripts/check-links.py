@@ -24,17 +24,19 @@ LINK = re.compile(r"\[([^\]]*)\]\(([^)\s#]+)(#[^)]*)?\)")
 
 def markdown_files():
     out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
-        capture_output=True, text=True, check=True, cwd=ROOT,
-    ).stdout.split()
-    return sorted(f for f in set(out) if not f.startswith(SKIP))
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.md"],
+        capture_output=True, encoding="utf-8", check=True, cwd=ROOT,
+    ).stdout.split("\0")  # -z: without it git quotes a path that is not ASCII, and the file is never found
+    return sorted(f for f in set(out) if f and not f.startswith(SKIP))
 
 
 def main():
     dead = []
-    for name in markdown_files():
+    names = markdown_files()
+    for name in names:
         path = os.path.join(ROOT, name)
         if not os.path.exists(path):
+            dead.append(f"{name}: listed by git but missing, so not checked (stage its deletion)")
             continue
         with open(path, encoding="utf-8") as handle:
             for number, line in enumerate(handle, 1):
@@ -47,7 +49,7 @@ def main():
                         dead.append(f"{name}:{number}: {target}")
     for item in dead:
         print(item)
-    print(f"{len(dead)} dead link(s)")
+    print(f"{len(dead)} dead link(s) in {len(names)} file(s)")
     return 1 if dead else 0
 
 

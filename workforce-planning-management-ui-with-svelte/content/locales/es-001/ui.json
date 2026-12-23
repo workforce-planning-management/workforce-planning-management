@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Cargando…",
+    "retry": "Volver a intentar",
     "error": "Error al cargar",
     "status": "Estado",
     "department": "Departamento",
@@ -243,6 +244,14 @@
     "expiring": "Certificados por vencer"
   },
   "pay": {
+    "leftOff": "Fuera de esta nómina",
+    "leftOffReason": {
+      "off_payroll": "Se paga fuera de la nómina",
+      "onboarding": "Aún no está activo",
+      "no_end_date": "El empleo terminó, pero no consta la fecha de fin",
+      "status_unknown": "Estado no reconocido",
+      "no_salary": "No consta ningún salario"
+    },
     "calculate": "Calcular",
     "pay": "Marcar pagado",
     "gross": "Bruto",

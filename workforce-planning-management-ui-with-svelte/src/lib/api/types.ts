@@ -652,6 +652,18 @@ export interface PayrollRun {
   status: string;
 }
 
+/** Someone employed in a run's month whom the calculation left without a payslip, and why (WPM-R321). */
+export interface PayrollLeftOff {
+  worker_pid: string;
+  worker_number: string;
+  reason:
+    | "off_payroll"
+    | "onboarding"
+    | "no_end_date"
+    | "status_unknown"
+    | "no_salary";
+}
+
 /**
  * One payslip. It says whether it is `withheld` from this reader (WPM-D260); withheld, every amount and both lists of
  * lines are `null`, never 0. Read amounts through `payslipAmount` in `#lib/withheld`, so a page never shows a

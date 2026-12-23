@@ -289,9 +289,12 @@ async fn create_run(
     ensure_payroll_org_in_scope(&ctx, &caller, &payload.organization_ref).await?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
-    sqlx::query!(
+    // One live run for an organization and month (WPM-R322). A request racing this one waits on the unique index, then inserts
+    // nothing.
+    let opened = sqlx::query!(
         "INSERT INTO payroll_runs (pid, organization_ref, period_start, period_end, status, approved_by, notes, deleted_at)
-         VALUES ($1, $2, $3, $4, 'draft', NULL, $5, NULL)",
+         VALUES ($1, $2, $3, $4, 'draft', NULL, $5, NULL)
+         ON CONFLICT DO NOTHING",
         pid,
         payload.organization_ref,
         SqlDate(payload.period_start),
@@ -299,7 +302,22 @@ async fn create_run(
         payload.notes,
     )
     .execute(&mut *tx)
-    .await?;
+    .await?
+    .rows_affected();
+    if opened == 0 {
+        let first = sqlx::query_scalar!(
+            "SELECT pid FROM payroll_runs
+              WHERE organization_ref = $1 AND period_start = $2 AND period_end = $3 AND deleted_at IS NULL AND NOT repeats_month",
+            payload.organization_ref,
+            SqlDate(payload.period_start),
+            SqlDate(payload.period_end),
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        return Err(unprocessable(&format!(
+            "the organization already has a payroll run for this month: {first}"
+        )));
+    }
     db::audit(&mut tx, "payroll_run", pid, "created", caller.actor(), None).await?;
     streaming::emit_in(
         &mut tx,
@@ -392,38 +410,42 @@ async fn calculate_run(
     if !rules::is_whole_calendar_month(run.period_start.get(), run.period_end.get()) {
         return Err(unprocessable(rules::WHOLE_MONTH_REASON));
     }
-    // Contractors are paid against invoices, not through payroll (WPM-D58).
-    let off_payroll: Vec<String> = rules::OFF_PAYROLL_TYPES
-        .iter()
-        .map(|t| (*t).to_string())
-        .collect();
-    let staff = sqlx::query_as!(
+    // Everyone of the organization is read, so that whoever is left off the run is named with a reason (WPM-R321).
+    let everyone = sqlx::query_as!(
         workers::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, person_ref,
                   upstream_worker_ref, organization_ref, worker_number, display_name, status, employment_type,
                   fte_percent, department, job_title, location, work_jurisdiction, manager_pid, salary_minor,
                   salary_currency, hired_on, terminated_on, engagement_ends_on, deleted_at AS "deleted_at: _"
              FROM workers
-            WHERE deleted_at IS NULL AND organization_ref = $1 AND status <> 'onboarding'
-              AND salary_minor IS NOT NULL AND NOT (employment_type = ANY($2))
+            WHERE deleted_at IS NULL AND organization_ref = $1
             ORDER BY id"#,
         run.organization_ref,
-        &off_payroll,
     )
     .fetch_all(db::pool(&ctx))
-    .await?
-    .into_iter()
-    // Who was employed in the period, not who is employed today (WPM-T740).
-    .filter(|w| {
-        rules::on_payroll_roster(
-            &w.status,
-            w.hired_on.get(),
-            w.terminated_on.map(SqlDate::get),
+    .await?;
+    let mut staff = Vec::new();
+    let mut left_off = Vec::new();
+    for worker in everyone {
+        // Who was employed in the period, not who is employed today (WPM-T740); never a contractor (WPM-D58).
+        match rules::run_standing(
+            &worker.status,
+            &worker.employment_type,
+            worker.salary_minor.is_some(),
+            worker.hired_on.get(),
+            worker.terminated_on.map(SqlDate::get),
             run.period_start.get(),
             run.period_end.get(),
-        )
-    })
-    .collect::<Vec<_>>();
+        ) {
+            rules::RunStanding::Paid => staff.push(worker),
+            rules::RunStanding::LeftOff(reason) => left_off.push(serde_json::json!({
+                "worker_pid": worker.pid,
+                "worker_number": worker.worker_number,
+                "reason": reason,
+            })),
+            rules::RunStanding::Outside => {}
+        }
+    }
     // Jurisdiction parameters for the statutory overtime premium (WPM-D169), resolved once for the organization. Read before
     // the transaction: they are append-only and this run writes none.
     let profiles = super::jurisdictions::profiles_for(
@@ -434,13 +456,16 @@ async fn calculate_run(
     let mut tx = db::pool(&ctx).begin().await?;
     // Serialize concurrent calculation and lifecycle transitions on the run row (WPM-T667):
     // re-check the status under `FOR UPDATE` before touching payslips.
-    let locked_status: String = sqlx::query_scalar(
-        "SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    let (locked_status, repeats_month): (String, bool) = sqlx::query_as(
+        "SELECT status, repeats_month FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(run.id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
+    if repeats_month {
+        return Err(unprocessable(REPEATS_MONTH_REASON));
+    }
     lifecycle::check(
         "payroll run",
         lifecycle::PAYROLL,
@@ -664,7 +689,7 @@ async fn calculate_run(
         run.pid,
         "payroll_run_calculated",
         caller.actor(),
-        Some(serde_json::json!({ "payslips": count })),
+        Some(serde_json::json!({ "payslips": count, "left_off": left_off.len() })),
     )
     .await?;
     streaming::emit_in(
@@ -683,6 +708,8 @@ async fn calculate_run(
         "pid": run.pid,
         "status": "calculated",
         "payslips": count,
+        // Who was employed in the period and has no payslip, each with a reason code (WPM-R321).
+        "left_off": left_off,
         // Whose figures the tax line used: the deployer's, or the example written for GBP (WPM-T383).
         "tax_stub": {
             "currency": stub.currency,
@@ -697,6 +724,10 @@ async fn calculate_run(
     }))
 }
 
+/// Why a run stored before one run a month was enforced goes no further (WPM-R322).
+const REPEATS_MONTH_REASON: &str = "another payroll run already covers this organization and month, so this one cannot be \
+calculated, approved or paid";
+
 /// One non-calculate run transition (`draft` reopen / `approved` /
 /// `paid`), via the lifecycle table.
 async fn run_transition(
@@ -710,13 +741,17 @@ async fn run_transition(
         .map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(ctx).begin().await?;
     // Lock the run row so concurrent approve / reopen / calculate calls serialize and cannot both commit (WPM-T667).
-    let from: String = sqlx::query_scalar(
-        "SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    let (from, repeats_month): (String, bool) = sqlx::query_as(
+        "SELECT status, repeats_month FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(run.id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
+    // Reopening is allowed: it moves the run away from being paid.
+    if repeats_month && to != "draft" {
+        return Err(unprocessable(REPEATS_MONTH_REASON));
+    }
     lifecycle::check("payroll run", lifecycle::PAYROLL, &from, to)
         .map_err(|e| unprocessable(&e))?;
     let row = sqlx::query_as!(
@@ -1456,9 +1491,8 @@ fn statutory_outcome(
         };
         match ot::derive_from(status, &rules, on_days, week_start, from, kind_of) {
             ot::Outcome::Derived(d) => {
-                let base =
-                    rules::monthly_base_minor(worker.salary_minor.unwrap_or(0), worker.fte_percent)
-                        .ok();
+                // One rate at every FTE: the full-time month's (WPM-R320, WPM-D266).
+                let base = rules::full_time_month_minor(worker.salary_minor.unwrap_or(0)).ok();
                 extra = json!({
                     "overtime_minutes": d.overtime_minutes(),
                     "minutes_at": d.minutes_at,

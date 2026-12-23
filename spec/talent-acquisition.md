@@ -21,6 +21,13 @@ record (`status = onboarding`) with the agreed salary, links back to
 the application for provenance, and counts toward the requisition's
 headcount.
 
+### WPM-R324 — Hiring obeys the requisition and the worker rules (proposed)
+
+Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. The requisition is locked and judged when the worker is created: a hire is refused when the requisition is not in a
+hiring state or its headcount is used. A candidate has one live application for a requisition. The worker created passes the same
+checks as one created directly: FTE from 1 to 100, a salary that is not negative, and a currency beside it. *Today:* none of these is
+checked at the hire. (WPM-T769)
+
 ## Selection testing
 
 Hiring decisions lean on **selection tests** — job simulations, skills

@@ -62,25 +62,39 @@ ORG_URL="https://github.com/orgs/$SLUG/discussions"
 # Use curl to check if the page contains "View All Discussions"
 if command -v curl &> /dev/null; then
     # Check for "View All Discussions" text
-    if curl -s -L "$ORG_URL" | grep -q "View All Discussions"; then
-        echo "PASS: $ORG_URL contains 'View All Discussions'"
-    else
-        echo "WARN: $ORG_URL does not contain 'View All Discussions' (page may have changed)"
+    # Read the whole page first: with pipefail, a grep that stops early would fail the pipe.
+    if ! page=$(curl -fsS -L "$ORG_URL"); then
+        echo "FAIL: $ORG_URL could not be read"
+        exit 1
     fi
+    case "$page" in
+        *"View All Discussions"* | *"View all discussions"*) echo "PASS: $ORG_URL contains 'View all discussions'" ;;
+        *)
+            echo "FAIL: $ORG_URL does not contain 'View all discussions'"
+            exit 1
+            ;;
+    esac
     
-    # Check redirect from /[slug]/[slug]/discussions to /orgs/[slug]/discussions
+    # The repository's own discussions address loads, or goes to the organization's: GitHub has done both. Anywhere else is wrong.
     REPO_URL="https://github.com/$SLUG/$SLUG/discussions"
-    echo "Checking redirect from $REPO_URL to $ORG_URL..."
+    echo "Checking $REPO_URL..."
     
     # Get the final URL after redirects
-    FINAL_URL=$(curl -s -L -o /dev/null -w '%{url_effective}' "$REPO_URL")
+    if ! FINAL_URL=$(curl -fsS -L -o /dev/null -w '%{url_effective}' "$REPO_URL"); then
+        echo "FAIL: $REPO_URL could not be read"
+        exit 1
+    fi
     if [ "$FINAL_URL" = "$ORG_URL" ] || [ "$FINAL_URL" = "$ORG_URL/" ]; then
         echo "PASS: $REPO_URL redirects to $ORG_URL"
+    elif [ "$FINAL_URL" = "$REPO_URL" ] || [ "$FINAL_URL" = "$REPO_URL/" ]; then
+        echo "PASS: $REPO_URL loads"
     else
-        echo "WARN: $REPO_URL redirects to $FINAL_URL (expected $ORG_URL)"
+        echo "FAIL: $REPO_URL redirects to $FINAL_URL (expected $ORG_URL)"
+        exit 1
     fi
 else
-    echo "WARN: curl is not installed, skipping link verification"
+    echo "FAIL: curl is needed to check the links"
+    exit 1
 fi
 
 echo ""

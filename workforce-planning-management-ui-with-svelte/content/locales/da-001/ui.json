@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Indlæser…",
+    "retry": "Prøv igen",
     "error": "Kunne ikke indlæses",
     "status": "Status",
     "department": "Afdeling",
@@ -242,6 +243,14 @@
     "expiring": "Certifikater, der udløber"
   },
   "pay": {
+    "leftOff": "Ikke med i denne kørsel",
+    "leftOffReason": {
+      "off_payroll": "Betales uden for lønkørslen",
+      "onboarding": "Endnu ikke aktiv",
+      "no_end_date": "Ansættelsen er ophørt, men der er ingen slutdato",
+      "status_unknown": "Ukendt status",
+      "no_salary": "Ingen løn registreret"
+    },
     "calculate": "Beregn",
     "pay": "Markér som udbetalt",
     "gross": "Brutto",

@@ -132,10 +132,6 @@ test.describe("Worker page panels", () => {
       writes,
       {},
     );
-    page.on(
-      "dialog",
-      (dialog) => void dialog.accept("Agreed with the manager"),
-    );
     await page.goto(`/workers/${WORKER.pid}`);
     const panel = page.getByTestId("adjustments");
     const ask = panel.getByRole("button", { name: "Ask for a change" });
@@ -154,7 +150,21 @@ test.describe("Worker page panels", () => {
       impact: "Cannot focus",
       adjustment: "A quiet desk",
     });
+    // Cancel sends nothing (WPM-R326).
     await panel.getByRole("button", { name: "Agree" }).click();
+    await panel.getByLabel("Practical note (optional)").fill("Not yet");
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(panel.getByTestId("adjustment-agree")).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+    // Asked again, the abandoned note is gone.
+    await panel.getByRole("button", { name: "Agree" }).click();
+    const note = panel.getByLabel("Practical note (optional)");
+    await expect(note).toHaveValue("");
+    await note.fill("Agreed with the manager");
+    await panel
+      .getByTestId("adjustment-agree")
+      .getByRole("button", { name: "Agree" })
+      .click();
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1]).toContain('"to":"agreed"');
     expect(writes[1]).toContain("Agreed with the manager");
@@ -182,6 +192,37 @@ test.describe("Worker page panels", () => {
     await expect(panel).toContainText("Desk 4");
     await panel.getByRole("button", { name: "Complete" }).click();
     await expect.poll(() => writes.length).toBe(2);
+  });
+
+  test("an ergonomic issue is sent only when it is saved (WPM-R326)", async ({
+    page,
+  }) => {
+    const writes: string[] = [];
+    await json(page, `${W}/ergonomic-assessments`, [
+      {
+        pid: "g3",
+        workstation: "Desk 8",
+        status: "open",
+        assessed_on: null,
+        open_issues: 0,
+        items: [
+          { pid: "i1", name: "Lamp", item_key: null, ok: null, note: null },
+        ],
+      },
+    ]);
+    await record(page, "**/api/proxy/ergonomic-items/**", writes, {});
+    await page.goto(`/workers/${WORKER.pid}`);
+    const panel = page.getByTestId("ergonomics");
+    await panel.getByRole("button", { name: "Issue" }).click();
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(panel.getByTestId("ergonomic-issue")).toHaveCount(0);
+    expect(writes).toHaveLength(0);
+    await panel.getByRole("button", { name: "Issue" }).click();
+    await panel.getByLabel("Issue").fill("Glare");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toContain('"ok":false');
+    expect(writes[0]).toContain("Glare");
   });
 
   test("shows a default checklist item in the reader's language and a custom one as typed (WPM-T386)", async ({

@@ -80,6 +80,9 @@ scheduler (WPM-D29, WPM-D73).
 enrolment, leave approval, expense claim submission, swap acceptance and payroll calculation. Not raced: a swap's cancellation
 against its acceptance, an expense item added against a submission, and a payroll approval against a calculation.
 
+**To extend (proposed 2026-12-22, WPM-T771):** flexible-working decisions and their yearly limit, resignations, individual goals, and a position's
+holder and requisition are not yet on this list, and their handlers do not re-read under a lock.
+
 ### WPM-R305 — A webhook endpoint is https and not local in production
 
 Creating or changing a webhook subscription refuses an endpoint that is not `https`, or whose host is `localhost`, `127.0.0.1` or

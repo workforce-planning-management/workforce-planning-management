@@ -14,6 +14,9 @@ updates:
     open-pull-requests-limit: 5
     labels: ["dependencies", "rust"]
     groups:
+      # `axa` and its companions (`axa-test`, `axa-postgres-sqlx`) are built against each other, so they move together (WPM-T797).
+      axa:
+        patterns: ["axa", "axa-*"]
       routine:
         update-types: ["minor", "patch"]
   - package-ecosystem: "npm"

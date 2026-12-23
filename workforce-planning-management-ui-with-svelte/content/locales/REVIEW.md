@@ -149,3 +149,7 @@ The 2026-12-18 additions for editing an emergency contact (WPM-T756: `contacts.e
 `contacts.nameNeeded`, `contacts.relationshipNeeded`, `contacts.phoneNeeded`, `contacts.emailNeeded`, in all 20 translated
 locales) were written by an AI assistant, also unreviewed. The last four tell a person how to correct a field, so a reviewer should
 read those first; `phoneNeeded` must keep the figures 5 and 15.
+
+The 2026-12-22 additions (WPM-T766, WPM-T775: `common.retry`, `pay.leftOff` and the five `pay.leftOffReason` sentences, in all 20 translated
+locales) were written by an AI assistant, also unreviewed. A reviewer should check that the word for a payroll run matches the one each locale
+uses on the payroll page.

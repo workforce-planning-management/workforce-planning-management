@@ -34,6 +34,9 @@
   let adjBarrier = $state("");
   let adjImpact = $state("");
   let adjChange = $state("");
+  // Agreeing asks for a note in the page. Nothing is sent until Agree is pressed there; Cancel sends nothing (WPM-R326).
+  let agreeing = $state<string | null>(null);
+  let agreeNote = $state("");
 
   async function act(action: () => Promise<unknown>) {
     onfail(null);
@@ -80,13 +83,29 @@
           {#if request.decision_note}<br /><span class="muted">{request.decision_note}</span>{/if}
         {/if}
         {#if request.status === "requested"}
-          <button
-            onclick={() => {
-              const note = window.prompt(t("adj.note")) ?? "";
-              void act(() => decideAdjustment(request.pid, "agreed", note.trim() || undefined));
-            }}
-          >{t("adj.agree")}</button>
-          <button onclick={() => void act(() => decideAdjustment(request.pid, "declined"))}>{t("adj.decline")}</button>
+          {#if agreeing === request.pid}
+            <form
+              data-testid="adjustment-agree"
+              onsubmit={(event) => {
+                event.preventDefault();
+                const note = agreeNote.trim() || undefined;
+                agreeing = null;
+                void act(() => decideAdjustment(request.pid, "agreed", note));
+              }}
+            >
+              <label>{t("adj.note")} <input bind:value={agreeNote} /></label>
+              <button type="submit">{t("adj.agree")}</button>
+              <button type="button" onclick={() => (agreeing = null)}>{t("comp.frameworkRolePanel.cancel")}</button>
+            </form>
+          {:else}
+            <button
+              onclick={() => {
+                agreeNote = "";
+                agreeing = request.pid;
+              }}
+            >{t("adj.agree")}</button>
+            <button onclick={() => void act(() => decideAdjustment(request.pid, "declined"))}>{t("adj.decline")}</button>
+          {/if}
         {:else if request.status === "agreed"}
           <button onclick={() => void act(() => decideAdjustment(request.pid, "in_place"))}>{t("adj.inPlace")}</button>
         {/if}

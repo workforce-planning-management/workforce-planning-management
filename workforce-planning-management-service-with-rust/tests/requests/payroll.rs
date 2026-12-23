@@ -641,7 +641,7 @@ async fn overtime_counts_from_a_configured_contracted_day() {
         let full_expected =
             full_base + rules::overtime_pay_minor(full_base, 270, rules::MONTH_MINUTES).unwrap();
         let half_expected =
-            half_base + rules::overtime_pay_minor(half_base, 120, rules::MONTH_MINUTES).unwrap();
+            half_base + rules::overtime_pay_minor(full_base, 120, rules::MONTH_MINUTES).unwrap();
         assert_eq!(gross(&full), full_expected);
         assert_eq!(gross(&half), half_expected);
         // Not what the example day would have paid (150 + 30 and 75 minutes).
@@ -651,8 +651,85 @@ async fn overtime_counts_from_a_configured_contracted_day() {
         );
         assert_ne!(
             gross(&half),
-            half_base + rules::overtime_pay_minor(half_base, 75, rules::MONTH_MINUTES).unwrap()
+            half_base + rules::overtime_pay_minor(full_base, 75, rules::MONTH_MINUTES).unwrap()
         );
+    })
+    .await;
+}
+
+// WPM-R321: a person working their notice is paid, and the answer names whoever was employed in the month and has no payslip.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_run_pays_notice_and_names_who_it_leaves_off() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let leaving = seed_worker!(&request, &org, "E-4801", Some(3_600_000)).await;
+        activate!(&request, &leaving).await;
+        request
+            .post(&format!("/api/workers/{leaving}/status"))
+            .json(&json!({ "to": "offboarding" }))
+            .await
+            .assert_status_ok();
+        let unpaid = seed_worker!(&request, &org, "E-4802", None).await;
+        activate!(&request, &unpaid).await;
+        let joining = seed_worker!(&request, &org, "E-4803", Some(3_600_000)).await;
+
+        let (run_pid, status, body) = calculate_july(&request, &org).await;
+        assert_eq!(status, 200, "{body}");
+        let calculated: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(calculated["payslips"], 1);
+        assert_eq!(
+            calculated["left_off"],
+            json!([
+                { "worker_pid": unpaid, "worker_number": "E-4802", "reason": "no_salary" },
+                { "worker_pid": joining, "worker_number": "E-4803", "reason": "onboarding" },
+            ])
+        );
+        let payslips: Value = request
+            .get(&format!("/api/payroll-runs/{run_pid}/payslips"))
+            .await
+            .json();
+        assert_eq!(payslips[0]["worker_pid"], json!(leaving));
+    })
+    .await;
+}
+
+// WPM-R322: one live run for an organization and month, whether the second request comes later or at the same moment.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn an_organization_has_one_payroll_run_a_month() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let open = |org: String, start: &'static str, end: &'static str| {
+            let request = &request;
+            async move {
+                let answer = request
+                    .post("/api/payroll-runs")
+                    .json(&json!({ "organization_ref": org, "period_start": start, "period_end": end }))
+                    .await;
+                (answer.status_code().as_u16(), answer.text())
+            }
+        };
+        let org = an_org();
+        let (status, first) = open(org.clone(), "2026-07-01", "2026-07-31").await;
+        assert_eq!(status, 200, "{first}");
+        let first: Value = serde_json::from_str(&first).unwrap();
+        let (status, second) = open(org.clone(), "2026-07-01", "2026-07-31").await;
+        assert_eq!(status, 422);
+        assert!(second.contains(first["pid"].as_str().unwrap()), "{second}");
+        // Another month, and the same month elsewhere, are their own runs.
+        assert_eq!(open(org, "2026-08-01", "2026-08-31").await.0, 200);
+        assert_eq!(open(an_org(), "2026-07-01", "2026-07-31").await.0, 200);
+
+        let raced = an_org();
+        let (a, b) = tokio::join!(
+            open(raced.clone(), "2026-07-01", "2026-07-31"),
+            open(raced, "2026-07-01", "2026-07-31"),
+        );
+        let mut statuses = [a.0, b.0];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 422], "{a:?} {b:?}");
     })
     .await;
 }
@@ -899,11 +976,12 @@ async fn the_minimum_wage_check_is_advisory_and_follows_the_place_of_work() {
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 #[allow(clippy::too_many_lines)] // one scenario read top to bottom
 async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the_place() {
-    crate::requests::request_open(|request, _ctx| async move {
+    crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
         let mut pids = std::collections::BTreeMap::new();
         for (number, salary, code, status) in [
             ("OT-NONEX", 3_600_000, "XA", Some("non_exempt")),
+            ("OT-HALF", 3_600_000, "XA", Some("non_exempt")),
             ("OT-EXEMPT", 2_400_000, "XA", Some("exempt")),
             ("OT-UNREC", 3_600_000, "XA", Some("unknown")),
             ("OT-NOSEAT", 3_600_000, "XA", None),
@@ -938,14 +1016,22 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
             }
             pids.insert(number, pid);
         }
+        // The same full-time salary at half time.
+        sqlx::query("UPDATE workers SET fte_percent = 50 WHERE pid = $1::uuid")
+            .bind(&pids["OT-HALF"])
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
         // Monday 2026-07-06 to Friday 2026-07-10: nine hours a day, forty-five in the week.
-        for day in 6..=10 {
-            approved_time(
-                &request,
-                &pids["OT-NONEX"],
-                json!({ "worked_on": format!("2026-07-{day:02}"), "minutes": 540 }),
-            )
-            .await;
+        for number in ["OT-NONEX", "OT-HALF"] {
+            for day in 6..=10 {
+                approved_time(
+                    &request,
+                    &pids[number],
+                    json!({ "worked_on": format!("2026-07-{day:02}"), "minutes": 540 }),
+                )
+                .await;
+            }
         }
         for body in [
             json!({ "organization_ref": org, "code": "XA", "layer": "national" }),
@@ -996,6 +1082,11 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
         let expected = rules::overtime_pay_minor(base, 300, rules::MONTH_MINUTES).unwrap() / 2;
         let premium = non_exempt["premium_minor"].as_i64().unwrap();
         assert!((premium - expected).abs() <= 1, "half the base rate on 300 minutes: {premium} vs {expected}");
+        assert_eq!(
+            of("OT-HALF")["premium_minor"].as_i64(),
+            Some(premium),
+            "the same premium at half time (WPM-R320)"
+        );
         let exempt = of("OT-EXEMPT");
         assert_eq!(exempt["outcome"], "exempt");
         assert_eq!(exempt["below_exempt_floor"], true, "461.54 a week is under 1000.00");
@@ -1004,7 +1095,7 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
         assert_eq!(of("OT-NOSEAT")["reason"], "no_position");
         assert_eq!(of("OT-NONE")["outcome"], "none_by_law");
         assert_eq!(of("OT-BLANK")["outcome"], "no_limit_configured");
-        assert_eq!(check["counts"]["derived"], 1);
+        assert_eq!(check["counts"]["derived"], 2);
         assert!(!check.to_string().contains("OT-NONEX"), "no worker number or name");
 
         // The check moves no payslip, and the calculation that came first already holds the premium (WPM-D169): in gross, shown as its

@@ -162,6 +162,9 @@ large (back pay, naming, an offence for missing records), and it needs no new pe
 is **indicative**; it does not model accommodation offsets, tips, piece work, apprentices' special rules or which pay counts, and a
 passing check is not a statement of compliance.
 
+**Proposed 2026-12-22 (WPM-D267, WPM-T773, for the owner):** for a run of one calendar month, compare a monthly floor with one twelfth of the yearly
+figure. Today the floor follows the number of calendar days, so pay of exactly the monthly minimum is `below` in a month of 31 calendar days.
+
 Parameters (registry, dated, one key per band, in minor units of the profile's currency): `minimum_wage.hourly_minor.adult`,
 `.age_18_to_20`, `.under_18` and `.apprentice`, with the age cut-offs as their own integer parameters, combined **strictest-min** (the
 highest floor across the layers wins, so a state or city floor above the federal one governs). The date of birth is used only to place a

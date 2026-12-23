@@ -280,6 +280,30 @@ async function stub(
   return sent;
 }
 
+test("a failed read of contact details offers no form, so nothing can be wiped (WPM-R326)", async ({
+  page,
+}) => {
+  await signIn(page);
+  const sent = await stub(page);
+  let fail = true;
+  await page.route("**/api/proxy/me/contact-details", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    if (fail) return route.fulfill({ status: 500, json: {} });
+    return route.fulfill({
+      json: { contact_details: { city: "Leeds", on_behalf: false } },
+    });
+  });
+  await page.goto("/en-001/me/details");
+  await expect(page.getByTestId("contact-error")).toBeVisible();
+  await expect(page.getByTestId("contact-save")).toHaveCount(0);
+  fail = false;
+  await page.getByTestId("contact-retry").click();
+  await expect(page.getByTestId("contact-city")).toHaveValue("Leeds");
+  await expect(page.getByTestId("contact-error")).toHaveCount(0);
+  await expect(page.getByTestId("contact-save")).toBeVisible();
+  expect(sent.filter((s) => s.method === "PUT")).toHaveLength(0);
+});
+
 test("contact details are replaced as a whole and can be removed", async ({
   page,
 }) => {

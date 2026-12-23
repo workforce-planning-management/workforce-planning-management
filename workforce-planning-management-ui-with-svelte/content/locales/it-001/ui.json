@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Caricamento…",
+    "retry": "Riprova",
     "error": "Caricamento non riuscito",
     "status": "Stato",
     "department": "Reparto",
@@ -243,6 +244,14 @@
     "expiring": "Certificati in scadenza"
   },
   "pay": {
+    "leftOff": "Esclusi da questa elaborazione",
+    "leftOffReason": {
+      "off_payroll": "Pagato fuori dalle buste paga",
+      "onboarding": "Non ancora attivo",
+      "no_end_date": "Rapporto terminato, ma senza data di fine registrata",
+      "status_unknown": "Stato non riconosciuto",
+      "no_salary": "Nessuno stipendio registrato"
+    },
     "calculate": "Calcola",
     "pay": "Segna come pagato",
     "gross": "Lordo",

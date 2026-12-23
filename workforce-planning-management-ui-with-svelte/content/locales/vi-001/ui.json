@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Đang tải…",
+    "retry": "Thử lại",
     "error": "Tải thất bại",
     "status": "Trạng thái",
     "department": "Phòng ban",
@@ -242,6 +243,14 @@
     "expiring": "Chứng chỉ sắp hết hạn"
   },
   "pay": {
+    "leftOff": "Không có trong kỳ lương này",
+    "leftOffReason": {
+      "off_payroll": "Được trả ngoài bảng lương",
+      "onboarding": "Chưa hoạt động",
+      "no_end_date": "Đã nghỉ việc nhưng chưa ghi ngày kết thúc",
+      "status_unknown": "Trạng thái không xác định",
+      "no_salary": "Chưa ghi mức lương"
+    },
     "calculate": "Tính toán",
     "pay": "Đánh dấu đã trả",
     "gross": "Tổng",

@@ -8640,3 +8640,158 @@ Nothing here is committed, released or published.
       84 unit tests, the whole site Playwright suite with axe (978 passed), `check-links.py`. Not published. "Tutorial" (the demo tour) and
       "Tutorials" now sit side by side in the header: the owner may want other wording. Still open, for the owner, the evaluate page under `locales/` states a hosting price and "AI security audit" rows that nothing else in
       the repository supports.
+
+## Audit of 2026-12-22 ([report](../docs/audits/2026-12-22.md), [plan.md](plan.md) section AC), proposed 2026-12-22
+
+From an audit of `08bb9d86`. Each entry's evidence and file references are in the report. The findings come from reading unless an entry
+says "run"; the high ones were read twice. Tick marks say what is built. Security and privacy findings are handled privately
+([SECURITY.md](../SECURITY.md) section 6) and are not listed.
+
+### Wrong pay, wrong records
+
+- [x] WPM-T765 (2026-12-22) **One overtime rate for full-time and part-time.** *(WPM-R320, WPM-D266)* High. The rate is taken from the base after
+      FTE scaling, so a 50% worker is paid half an hour's rate (run). Correct `compute_payslip_with_premium` and the statutory premium, and the
+      request test that expects the half rate. **Acceptance:** the same overtime at the same full-time salary pays the same at 100%, 50% and 1%.
+      **Owner:** arrears for runs already paid.
+      *Done 2026-12-22:* the rate is a full-time month's pay over its minutes (`full_time_month_minor`), for both kinds of overtime. Paid runs are
+      left as they are; whether arrears are owed stays with the owner.
+- [x] WPM-T766 (2026-12-22) **A person working their notice is paid, and a run names who it left out.** *(WPM-R321; amends WPM-D257)* High.
+      `offboarding` counts only with a `terminated_on`, which only termination sets. **Acceptance:** a worker moved to `offboarding` in the period
+      has a payslip; the calculation's answer lists each worker left off with a reason code.
+      *Done 2026-12-22:* `run_standing` decides who is paid and why not; the answer's `left_off` is shown on the run's page, in the 21 languages (AI-written,
+      unreviewed).
+- [x] WPM-T767 (2026-12-22) **One payroll run for an organization and month.** *(WPM-R322)* High. A partial unique index, and a `422` naming the
+      existing run. The migration must say what it does when duplicates already exist. **Acceptance:** two requests at once make one run.
+      *Done 2026-12-22:* migration 000147. Several runs already stored for one month are kept: the one that got furthest holds the month, the others are marked
+      `repeats_month` and cannot be calculated, approved or paid.
+- [ ] WPM-T768 (2026-12-22) **Ending employment has a date and does what the spec says.** *(WPM-R323)* Medium. An effective date, by default the
+      leaver record's last day; future shifts, open enrolments and posts held are dealt with in the same transaction, or [hr-core.md](hr-core.md)
+      is corrected. **Owner:** which.
+- [ ] WPM-T769 (2026-12-22) **Hiring follows the requisition and the worker rules.** *(WPM-R324, WPM-R1)* Medium. One validation for create, hire and
+      update; `CHECK` constraints on `workers`; the requisition is locked and judged at the hire; one live application for each candidate and
+      requisition.
+- [ ] WPM-T770 (2026-12-22) **No day of leave is charged twice, and a handed-over shift is checked.** *(WPM-R325, WPM-R5, WPM-R6)* Medium. Refuse a
+      request that overlaps a live one, under the existing leave lock. Use one overlap-and-leave check for assigning and handing over a shift;
+      the bulk handover reports the shifts that could not move.
+- [ ] WPM-T771 (2026-12-22) **The remaining decisions re-read under a lock.** *(WPM-R304, WPM-D244)* Medium. Flexible working (and its yearly limit),
+      resignations, individual goals, a position's holder and requisition. Notify inside the transaction. Refuse goal and feedback changes on a
+      shared review. **Acceptance:** a held-lock test for each in `concurrent_writes.rs` that fails without the lock.
+- [ ] WPM-T772 (2026-12-22) **A finalised payroll stays readable and complete.** *(WPM-R13)* Medium. A run's payslips are read in one query, deleted
+      workers included; a benefit in another currency is refused at enrolment or reported by the run; an absent salary is unknown, not 0.
+- [ ] WPM-T773 (2026-12-22) **A monthly minimum wage is compared by the month.** *(WPM-R218, WPM-D267)* Medium. Pay of exactly the monthly minimum is
+      `below` in a month of 31 calendar days, and pay 7.5% under it is `ok` in February (run). **Owner:** WPM-D267.
+- [ ] WPM-T774 (2026-12-22) **The start check and the what-if agree, and an unknown is not a fit.** *(WPM-D141)* Medium. A silent peer's pool answers
+      unknown in the start check (missed by WPM-T366); a shift past the horizon does not count; changes for one pool and month are added before the
+      limit (all run). **Acceptance:** a test that both give one answer for the same case.
+
+### The interface loses or misreports data
+
+- [x] WPM-T775 (2026-12-22) **Contact details cannot be wiped by a failed read.** *(WPM-R326)* High. No form until the first read succeeds; a retry when
+      it fails. **Acceptance:** component tests with a failed and a delayed read.
+      *Done 2026-12-22:* browser test with a failed read and a retry. A delayed read shows the loading text and no form (not tested on its own).
+- [x] WPM-T776 (2026-12-22) **Cancel cancels.** *(WPM-R326)* High. Dismissing the note prompt in `AdjustmentRequests` and `ErgonomicAssessments` sends
+      nothing; replace the prompt with a form in the page. **Acceptance:** a test that dismisses and sees no request.
+      *Done 2026-12-22:* both prompts are forms in the page.
+- [ ] WPM-T777 (2026-12-22) **Typed text survives a reload and a refusal.** *(WPM-R326)* Medium. The yearly review page and the planning notes. Block
+      signing while there are unsaved edits; the service refuses a write over a version the writer has not read (`409`).
+- [ ] WPM-T778 (2026-12-22) **One action, one key, on the web and on the phone.** *(WPM-R326, WPM-R132)* Medium. A shared submit helper holds a busy state
+      and one idempotency key until it succeeds; the two apps send a key for each draft of a leave request and for a cancellation.
+- [ ] WPM-T779 (2026-12-22) **A failed read is never shown as none.** *(WPM-R326)* Medium. Memberships, the workforce page and the home page by section,
+      the secondary reads listed in the report, and the proxy when the demo service is down.
+- [ ] WPM-T780 (2026-12-22) **Numbers are parsed or refused.** *(WPM-R326)* Medium. Wellbeing ages and doses through the shared parser, digits of other
+      scripts included; fees and budgets typed as ordinary amounts.
+- [ ] WPM-T781 (2026-12-22) **No English left in code.** *(WPM-R94)* Medium. Move the strings to the catalogues, extend the scan to expressions, label the
+      service's calculation notes with their language, use the locale formatter everywhere, and name the symbol-only buttons.
+- [ ] WPM-T782 (2026-12-22) **Load one language, and only what changed.** Medium. One locale's catalogue with `en-001` as fallback in place of a
+      3.4 MB chunk, with a size budget in CI; the worker profile reloads the section that changed.
+
+### Access and lists
+
+- [ ] WPM-T783 (2026-12-22) **The rest of what an employee may do has a route of its own.** *(WPM-R318, WPM-D264)* High. Pulse answers, 360 answers,
+      wellbeing acknowledgements, adjustment requests, mobility interests and announcement reads. Correct the `access=write` advice in
+      [auth.md](auth.md). Do it with WPM-T761. **Acceptance:** each works for a plain employee under the reference policy.
+- [ ] WPM-T784 (2026-12-22) **Subject access is whole, or says what it leaves out.** *(WPM-R30)* Medium. Feedback, assessment results, mentorship
+      sessions, ergonomic items, and the succession exclusion (WPM-D128). The inventory test follows links from child tables.
+- [ ] WPM-T785 (2026-12-22) **Lists filter before they cut.** *(WPM-R306, WPM-T254)* Medium. Candidates, expiring training and succession plans; one rule
+      for a token that is outside organization scope; the org chart keeps people whose manager is gone and leaves out leavers; no internal
+      `id` or `deleted_at` in a list (WPM-T252's guard misses them).
+
+### The service
+
+- [ ] WPM-T786 (2026-12-22) **Workforce gauges say something true.** Medium. Set them from the database when read, or remove them; count every hire.
+- [ ] WPM-T787 (2026-12-22) **Upstream names are right and expire.** Medium. Only a 2xx answer is a name; both process caches get a lifetime and a size
+      limit; one shared client.
+- [ ] WPM-T788 (2026-12-22) **Webhooks and provisioning recover.** *(WPM-R151, WPM-R150)* Medium. Bounded sending for each subscriber; the clock read at each send;
+      a lease longer than a run; retention for old deliveries, agreed with WPM-T517; a SCIM `404` creates again. Test the address refusal that
+      [integrations.md](integrations.md) wrongly calls unbuilt, and correct the text.
+- [ ] WPM-T789 (2026-12-22) **Payroll and audit at size.** *(WPM-R115)* Medium. Batch the payroll reads and inserts; add the missing indexes; insert a list
+      read's audit rows in one statement; verify the chain in ranges. Measure before and after with a stated number of workers.
+- [ ] WPM-T790 (2026-12-22) **The scheduler stops cleanly and catches up.** Low. Handle SIGTERM; store each job's last success, run a missed daily job at
+      start, and report the age of the last success.
+- [ ] WPM-T791 (2026-12-22) **Migrations at start, and foreign keys.** Low. Migrate on a connection without the server's time limits. Record why 183 of 189
+      tables declare no foreign key, or add them, payroll first.
+
+### The mobile apps and the site
+
+- [ ] WPM-T792 (2026-12-22) **Android sign-in works on every version the app supports.** *(WPM-R280, WPM-R281)* High. `URLEncoder` and `URLDecoder` with a
+      `Charset` need API level 33; the app supports 24. **Acceptance:** a test on the oldest supported version, and a check over `core` for later APIs.
+- [ ] WPM-T793 (2026-12-22) **The apps say what happened.** *(WPM-R283)* Medium. The iPhone app confirms a request and shows its year; both show the
+      below-balance warning; Android survives a Keystore failure.
+- [ ] WPM-T794 (2026-12-22) **The apps are tested against the service, and their platform code is tested.** *(WPM-R280)* Medium. A response schema and a golden
+      answer for time off that both cores decode (see WPM-T515), in the workflow's paths; tests for token storage and transport; coverage reported.
+- [ ] WPM-T795 (2026-12-22) **Site search and page descriptions.** *(WPM-R217, WPM-R310)* Medium. Keep results when one language fails; show a limited number; a
+      description for each page; check `hreflang` values against the search engines' current guidance.
+
+### Checks, CI and operations
+
+- [x] WPM-T796 (2026-12-23) **`make test` fails when a test fails.** High. `bin/test-demo` exits with the first failure, and its options do what they say. It
+      starts the service and the interface and runs the two live specs that need no seed data (`oversight`, `bargaining`); the other live
+      specs are not run, and it says so. `bin/test-github-discussions` fails when a page is wrong or cannot be read.
+- [x] WPM-T797 (2026-12-23) **Dependabot can go green.** High. The identifier check allows the GitHub support address of Dependabot's sign-off, `axa*` is one update
+      group, and pull requests 78 to 81 are applied with their `Cargo.toml` changes: `axa` 0.26.1, `axa-test` 0.17.1,
+      `authentication-verifier` 0.10.0 and `testcontainers` 0.29.2. A Dependabot pull request itself has not been seen to pass yet.
+- [x] WPM-T798 (2026-12-22) **The document checks read every file.** Medium. `git ls-files -z` in `check-links.py` and `check-days.py`, the hooks and the change
+      classifier; fail on a listed file that is missing; print how many files were read. 1,274 of 2,253 were skipped. Read in full, they hold
+      no dead link and no bare number of days. `scripts/test-ci-local.sh` holds each of these with a non-ASCII path.
+- [ ] WPM-T799 (2026-12-22) **Every gate is required, and a release needs green CI.** *(WPM-R308)* Medium. One summary job that needs all the others; `release.yml`
+      checks the commit's CI run; runs on `main` are not cancelled. With WPM-T687 and WPM-T725.
+- [ ] WPM-T800 (2026-12-22) **A restore ends with a service that can start, and a ledger that is whole.** *(WPM-R89)* Medium. Reapply the roles after a restore, and
+      have the drill start the service as its own user; the ledger export refuses to replace entries it would lose.
+- [ ] WPM-T801 (2026-12-22) **CI spends its time on tests.** Low. A prebuilt `rumdl`; one API image build; a weekly advisory and image scan (WPM-T443); a
+      mutation slice chosen from the commit; the load tester's unused dependencies.
+
+### Coverage and documents
+
+- [ ] WPM-T802 (2026-12-22) **Service coverage to 99% of lines.** *(WPM-R327, WPM-D268)* Now 98.01%: 872 more lines. Start with `app.rs`, `payroll.rs`,
+      `paseto.rs`, `assessments.rs`, `development.rs`, `scheduler.rs`, `organizations.rs` and `idempotency.rs`. Raise CI's floor to 98% at once, then with
+      each step. Domain and matcher floors go to 99%.
+- [ ] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Now 14.28% from unit tests; the browser tests' share is unknown.
+      Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
+      review and contact details (cancel, failure keeps input, double submit, reload keeps edits).
+- [ ] WPM-T804 (2026-12-22) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. A table-driven test over the 85 `ControllerDecides`
+      routes as an unrelated employee, with each exception listed and explained.
+- [ ] WPM-T805 (2026-12-22) **Documents say what is true today.** Medium. The lines in the report's last table: the image scan and branch protection, the test counts
+      in `AGENTS/` (link to [implementation-status.md](implementation-status.md)), the push addresses, the site's locale counts, WPM-T641, T736, T737 and
+      T716. With WPM-T727.
+- [ ] WPM-T806 (2026-12-22) **Open work can be found.** Medium. Move finished tasks to dated archive files that `status.py`, `trace.py` and `llms.py` read, and change
+      the instruction in `AGENTS.md` from every file in `spec/` to the index and the topic files for the change. **Owner:** the wording of that rule.
+- [ ] WPM-T807 (2026-12-22) **A rehire with new contact details is proposed.** *(WPM-R134)* Low. Full name and birth date agree, email and phone differ: 0.64, under the
+      review line (run). The service is not affected. Add the `(+44)` and `tel:` forms to WPM-T717.
+
+### From the second pass, built 2026-12-22
+
+- [x] WPM-T808 (2026-12-22) **A database migrated by v0.1.4 can be upgraded.** *(WPM-D193)* High. The settings rename (WPM-T604) reworded five migrations that
+      v0.1.4 had shipped, so the migrator refused such a database. `migrations::up` now accepts exactly those five earlier checksums and no
+      other; migration 000146 gives the webhook table one rule on every database; a test holds that a released migration is never edited.
+- [x] WPM-T809 (2026-12-22) **A headcount snapshot counts who left.** High. The daily task recorded today at 01:30, before anyone could leave that day, and the next
+      window began after it, so leavers were never counted. It records yesterday. The day of the upgrade itself is still missed, and
+      history already recorded is not corrected.
+- [x] WPM-T810 (2026-12-22) **The claim on screen is the claim approved, and deductions of one name both show.** *(WPM-R326)* Medium. A new view for each expense
+      claim on the worker's page and My page; payslip lines are keyed by place, not by label.
+
+### Found while building WPM-T796 and WPM-T797
+
+- [ ] WPM-T811 (2026-12-23) **A refusal for too many requests says so.** Low. The interface shows a `429` as "Something went wrong"; say that there were too many
+      requests and to wait a minute, in every locale.
+- [ ] WPM-T812 (2026-12-23) **`rusty_paseto` 0.10.2.** Low. It fixes RUSTSEC-2026-0714, which does not affect the service: it uses only `core`, not the parsers.
+      Update on or after 2026-12-27, when the release is seven calendar days old, and remove the exception from the service's `deny.toml`.

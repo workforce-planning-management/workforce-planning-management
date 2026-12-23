@@ -609,3 +609,26 @@ module renders `@graph` at prerender time from each page's canonical route, titl
 extracted directly from `docs/faq/index.md` via `marked`, escaping `<` as `\u003c`; omitted on `/404.html`. **Rejected:** a
 separate hand-written FAQ JSON file (drifts from the Markdown) or claiming production readiness. See
 [github-pages-site.md](github-pages-site.md).
+
+## WPM-D266 — The hourly rate comes from the full-time salary (2026-12-22)
+
+WPM-R320. The salary field is the full-time-equivalent figure, and the month's minutes are a full-time month's. Dividing a base already scaled by
+FTE by those minutes scales the rate twice. **Decided:** hourly rate = full-time annual salary / 12 / the full-time month's minutes, for contractual
+overtime and for the statutory premium; FTE scales base pay only. **Rejected:** scaling the month's minutes by FTE, which gives the same figure with
+more rounding. See [payroll-compensation.md](payroll-compensation.md).
+
+## WPM-D267 — A monthly minimum wage is compared by the month for a monthly run (proposed 2026-12-22, for the owner)
+
+WPM-R218. The floor for a period is a share of the year by calendar days, but a run is always one calendar month (WPM-D261) paid one twelfth of the
+year. So the same pay passes in February and fails in January. **Proposed:** for a whole calendar month, compare with one twelfth of the yearly
+floor, scaled by FTE; keep the share by calendar days for any other period. This changes what WPM-T414 described, so the owner decides. See
+[statutory-pay-protections.md](statutory-pay-protections.md).
+
+## WPM-D268 — Coverage floors only rise, and the interface is measured with all its tests (proposed 2026-12-22)
+
+WPM-R327. CI holds the service at 95% while it measures 98.01%, so three points could be lost unseen, and nothing measures the interface.
+**Proposed:** each floor is set just under the last measured figure and is raised, never lowered, until it is 99%; the interface's figure joins its
+unit and browser tests, since most screens are tested only in a browser; generated files are left out and named. **Rejected:** a 99% gate at once,
+which would block every change until 872 lines are covered; counting unit tests only, which would ask for tests that repeat the browser's.
+**Limit:** a covered line is not a correct one (WPM-T765 is on a covered line), so a fault still needs a test of its behaviour. See
+[testing.md](testing.md).

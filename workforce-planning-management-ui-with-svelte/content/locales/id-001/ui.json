@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Memuat…",
+    "retry": "Coba lagi",
     "error": "Gagal memuat",
     "status": "Status",
     "department": "Departemen",
@@ -241,6 +242,14 @@
     "expiring": "Sertifikat kedaluwarsa"
   },
   "pay": {
+    "leftOff": "Tidak termasuk dalam proses ini",
+    "leftOffReason": {
+      "off_payroll": "Dibayar di luar penggajian",
+      "onboarding": "Belum aktif",
+      "no_end_date": "Hubungan kerja berakhir, tetapi tanggal akhir tidak tercatat",
+      "status_unknown": "Status tidak dikenali",
+      "no_salary": "Tidak ada gaji yang tercatat"
+    },
     "calculate": "Hitung",
     "pay": "Tandai dibayar",
     "gross": "Bruto",

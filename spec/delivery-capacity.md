@@ -56,6 +56,9 @@ line past the horizon, or into a month that cannot be said, does not count), and
 the organization's limit. It is a capacity answer only; scheduling belongs to
 project-portfolio-management (WPM-D55).
 
+**Known faults (audit of 2026-12-22, WPM-T774, not fixed):** the start check answers "fits" for a linked pool whose demand is unknown, and the
+what-if's earliest start can put part of a programme past the horizon. Both go against the paragraph above.
+
 `POST /api/capacity/start-decisions` records a person's decision, `proceed` or `defer`, with a
 **required reason**. The check is re-run on the server. A decision to proceed is allowed when the
 check fails: the person decides, and the evidence is kept with the decision. `proceed` makes the

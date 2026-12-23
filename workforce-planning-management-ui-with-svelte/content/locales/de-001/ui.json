@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Wird geladen…",
+    "retry": "Erneut versuchen",
     "error": "Laden fehlgeschlagen",
     "status": "Status",
     "department": "Abteilung",
@@ -242,6 +243,14 @@
     "expiring": "Ablaufende Zertifikate"
   },
   "pay": {
+    "leftOff": "Nicht in diesem Lauf enthalten",
+    "leftOffReason": {
+      "off_payroll": "Wird außerhalb der Lohnabrechnung bezahlt",
+      "onboarding": "Noch nicht aktiv",
+      "no_end_date": "Beschäftigung beendet, aber kein Enddatum erfasst",
+      "status_unknown": "Status unbekannt",
+      "no_salary": "Kein Gehalt erfasst"
+    },
     "calculate": "Berechnen",
     "pay": "Als bezahlt markieren",
     "gross": "Brutto",

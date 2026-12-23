@@ -73,7 +73,7 @@
         <dl data-testid="payslips-ytd-year">
           <dt>{t("pay.gross")}</dt>
           <dd>{money(year.gross_minor, year.currency, i18n.locale)}</dd>
-          {#each year.deductions as line (line.label)}
+          {#each year.deductions as line, i (i)}
             <dt>{line.label}</dt>
             <dd>{money(line.amount_minor, year.currency, i18n.locale)}</dd>
           {/each}
@@ -101,7 +101,7 @@
           <dt>{t("pay.statutoryOvertime")}</dt>
           <dd>{money(slip.statutory_overtime_minor, slip.currency, i18n.locale)}</dd>
         {/if}
-        {#each slip.deductions as line (line.label)}
+        {#each slip.deductions as line, i (i)}
           <dt>{line.label}</dt>
           <dd>{money(line.amount_minor, slip.currency, i18n.locale)}</dd>
         {/each}

@@ -68,6 +68,70 @@ test.describe("Workers and payroll", () => {
     await expect(page.getByTestId("employer-total")).toContainText("£120.00");
   });
 
+  test("a calculation names who it left off, and two deductions of one name both show (WPM-R321)", async ({
+    page,
+  }) => {
+    const run = {
+      pid: "66666666-6666-4666-8666-666666666668",
+      organization_ref: WORKER.organization_ref,
+      period_start: "2026-07-01",
+      period_end: "2026-07-31",
+      status: "draft",
+    };
+    await page.route(`**/api/proxy/payroll-runs/${run.pid}`, (route) =>
+      route.fulfill({ json: run }),
+    );
+    await page.route(`**/api/proxy/payroll-runs/${run.pid}/payslips`, (route) =>
+      route.fulfill({
+        json: [
+          {
+            pid: "77777777-7777-4777-8777-777777777778",
+            run_pid: run.pid,
+            worker_pid: WORKER.pid,
+            currency: "GBP",
+            gross_minor: 300000,
+            deductions: [
+              { label: "Dental", amount_minor: 1000 },
+              { label: "Dental", amount_minor: 2500 },
+            ],
+            net_minor: 296500,
+            statutory_overtime_minor: 0,
+            employer_cost_minor: 0,
+            employer_costs: [],
+          },
+        ],
+      }),
+    );
+    await page.route(
+      `**/api/proxy/payroll-runs/${run.pid}/calculate`,
+      (route) => {
+        run.status = "calculated";
+        return route.fulfill({
+          json: {
+            pid: run.pid,
+            status: "calculated",
+            payslips: 1,
+            left_off: [
+              {
+                worker_pid: "44444444-4444-4444-8444-444444444444",
+                worker_number: "E-0044",
+                reason: "no_salary",
+              },
+            ],
+          },
+        });
+      },
+    );
+    await page.goto(`/payroll/${run.pid}`);
+    await expect(page.getByTestId("left-off")).toHaveCount(0);
+    await page.getByTestId("action-calculate").click();
+    await expect(page.getByTestId("left-off")).toContainText(
+      "E-0044: No salary recorded",
+    );
+    await expect(page.getByTestId("payslips")).toContainText("Dental: £10.00");
+    await expect(page.getByTestId("payslips")).toContainText("Dental: £25.00");
+  });
+
   test("a withheld payslip reads Withheld, never 0.00, sorts last, and withholds the run's employer total", async ({
     page,
   }) => {

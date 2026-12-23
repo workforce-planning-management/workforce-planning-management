@@ -30,6 +30,9 @@
   } = $props();
 
   let workstation = $state("");
+  // An issue is described in the page. Nothing is sent until Save is pressed; Cancel sends nothing (WPM-R326).
+  let describing = $state<string | null>(null);
+  let issue = $state("");
 
   async function act(action: () => Promise<unknown>) {
     onfail(null);
@@ -70,13 +73,29 @@
             {ergonomicItemLabel(item.item_key, item.name)}
             {#if item.ok === true}✓{:else if item.ok === false}✗ <span class="muted">{item.note}</span>{/if}
             {#if assessment.status === "open" && item.ok === null}
-              <button onclick={() => void act(() => answerErgonomicItem(item.pid, true))}>{t("erg.ok")}</button>
-              <button
-                onclick={() => {
-                  const note = window.prompt(t("erg.issue")) ?? "";
-                  void act(() => answerErgonomicItem(item.pid, false, note.trim() || undefined));
-                }}
-              >{t("erg.issue")}</button>
+              {#if describing === item.pid}
+                <form
+                  data-testid="ergonomic-issue"
+                  onsubmit={(event) => {
+                    event.preventDefault();
+                    const note = issue.trim() || undefined;
+                    describing = null;
+                    void act(() => answerErgonomicItem(item.pid, false, note));
+                  }}
+                >
+                  <label>{t("erg.issue")} <input bind:value={issue} /></label>
+                  <button type="submit">{t("common.save")}</button>
+                  <button type="button" onclick={() => (describing = null)}>{t("comp.frameworkRolePanel.cancel")}</button>
+                </form>
+              {:else}
+                <button onclick={() => void act(() => answerErgonomicItem(item.pid, true))}>{t("erg.ok")}</button>
+                <button
+                  onclick={() => {
+                    issue = "";
+                    describing = item.pid;
+                  }}
+                >{t("erg.issue")}</button>
+              {/if}
             {/if}
           </li>
         {/each}

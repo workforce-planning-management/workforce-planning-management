@@ -1,7 +1,7 @@
 # Plan — delivery capacity, oversight readiness and production readiness
 
 Status: **proposed** (2026-10-09; sections N and O added 2026-10-21; sections P to S added 2026-10-27; section T added 2026-11-01), and **mostly built** as of
-2026-10-30. **For what to do next toward health and government use, read section AB (2026-12-10) first.** Delivery is queued in [tasks.md](tasks.md) as Phases 12 to 24, one phase per section or group of sections. Sections A to
+2026-10-30. **For what to do next, read section AC (2026-12-22, after an audit) first, then section AB (2026-12-10, health and government use).** Delivery is queued in [tasks.md](tasks.md) as Phases 12 to 24, one phase per section or group of sections. Sections A to
 O (Phases 12 to 23) are built except for the tasks still open or part done there: WPM-T103, T124, T129 to T133, T144, T155 to
 T157, T166 to T169, T178, T180, T186, T201 to T203, T254, T270, T271, T274 and T281 to T284. **Sections P to S (Phase 24) have
 only begun:** the two pure cores WPM-T310 and T314 are done, T311 to T313 and T317 are part done, and T315, T316 and T318 to T344
@@ -1328,3 +1328,32 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
 **Open questions (section AB).** Should a masked payslip's `null` amounts be a breaking change note for integrators in the next
 release, or wait for a major version (WPM-D260 took the first)? Should the load tester be kept, given CI's `scripts/load-test.sh` is
 the tool whose figures are quoted (WPM-T749)?
+
+## AC. After the audit of 2026-12-22 (proposed 2026-12-22)
+
+The [audit](../docs/audits/2026-12-22.md) of `08bb9d86` found 93 things to correct: 9 high, 47 medium and 37 low. Security and privacy findings
+are handled privately and come before step 3. The tasks are WPM-T765 to WPM-T807 in [tasks.md](tasks.md); the new requirements are WPM-R320 to
+WPM-R327. This order goes ahead of section AB's, whose open tasks keep their own order after it.
+
+**Advised order.** Step 1 was built on 2026-12-22, with WPM-T808 to T810 from the audit's second pass, whose other findings are not yet tasks.
+Step 2 was built on 2026-12-23.
+
+1. **Wrong pay and lost data.** WPM-T765 (overtime for part-time workers), T766 (people working their notice), T767 (one run a month), T775 (contact
+   details), T776 (Cancel). Small changes, each with a test that fails first.
+2. **Checks that mislead.** WPM-T796 (`make test`), T797 (Dependabot), T798 (documents that are skipped). Small, and the rest relies on them.
+3. **People who are blocked.** WPM-T783 with T761 (what employees may do), T792 (Android sign-in).
+4. **Employment records.** WPM-T768 to T774 in the service, T777 to T780 in the interface.
+5. **Coverage to 99%.** WPM-T802 to T804. Each fault fixed in steps 1 to 4 brings its own tests, so measure again before starting.
+6. **Operations and speed.** WPM-T782, T786 to T791, T799 to T801.
+7. **The rest.** WPM-T781, T784, T785, T793 to T795, T805 to T807.
+
+**Open questions (section AC), for the owner.**
+
+| Question | Advice |
+| --- | --- |
+| Are arrears owed for part-time overtime in runs already paid (T765)? | This is demonstration data; say so in the changelog, and leave paid runs as they are |
+| Is a supplementary run for a month wanted (WPM-R322)? | Not until one is specified with its own kind |
+| Does ending employment cancel shifts and close enrolments (WPM-R323)? | Yes, as [hr-core.md](hr-core.md) already says |
+| May leave requests overlap (WPM-R325)? | No |
+| Is a monthly minimum wage compared by the month (WPM-D267)? | Yes, for a run of one calendar month |
+| Is 99% the floor for the interface, with unit and browser tests together (WPM-D268)? | As the goal, reached by a floor that only rises |

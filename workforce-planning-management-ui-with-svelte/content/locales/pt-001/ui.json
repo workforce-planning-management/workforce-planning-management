@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Carregando…",
+    "retry": "Tentar novamente",
     "error": "Falha ao carregar",
     "status": "Status",
     "department": "Departamento",
@@ -243,6 +244,14 @@
     "expiring": "Certificados a expirar"
   },
   "pay": {
+    "leftOff": "Fora deste processamento",
+    "leftOffReason": {
+      "off_payroll": "Pago fora da folha de pagamento",
+      "onboarding": "Ainda não está ativo",
+      "no_end_date": "O vínculo terminou, mas não há data de fim registada",
+      "status_unknown": "Estado não reconhecido",
+      "no_salary": "Nenhum salário registado"
+    },
     "calculate": "Calcular",
     "pay": "Marcar como pago",
     "gross": "Bruto",

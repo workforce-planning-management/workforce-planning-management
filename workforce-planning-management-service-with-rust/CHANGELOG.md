@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — `axa` 0.26.1, `authentication-verifier` 0.10.0 (WPM-T797, 2026-12-23)
+
+- `axa` 0.25.0 to 0.26.1 with `axa-test` 0.17.1; `authentication-verifier` 0.9.4 to 0.10.0, whose key-set fetch now offers the post-quantum hybrid
+  first; `testcontainers` 0.29.2 (tests only). No code changed. RUSTSEC-2026-0714 (`rusty_paseto` 0.10.1) does not affect the service
+  and is excepted in `deny.toml` until 0.10.2 is seven calendar days old (WPM-T812).
+
+### Fixed — payroll, upgrades and headcount history, from the audit of 2026-12-22
+
+- **Overtime pays the same hourly rate at every FTE** (WPM-R320, WPM-D266, WPM-T765). The rate was scaled by FTE, so a 50% worker was paid half of it,
+  in contractual overtime and in the statutory premium. Payslips already calculated are not changed.
+- **A person working their notice is paid** (WPM-R321, WPM-T766): `offboarding` with no termination date counts as employed.
+  `POST /api/payroll-runs/{pid}/calculate` answers with `left_off`: each worker employed in the month who has no payslip, with a reason code.
+- **An organization has one live payroll run for a month** (WPM-R322, WPM-T767). A second is refused with `422` naming the first.
+  *Upgrade:* migration 000147 deletes nothing. Where several runs share a month, the one that got furthest keeps it; the others are marked
+  `repeats_month` and cannot be calculated, approved or paid.
+- **A database migrated by v0.1.4 can be upgraded** (WPM-T808). Five of its migrations were reworded afterwards, and the migrator refused it. Exactly
+  those earlier checksums are now accepted. Migration 000146 moves stored webhook secret names to the current prefix.
+- **Headcount snapshots count leavers** (WPM-T809). With no `as_of`, `snapshot_headcount` records yesterday; recording today early in the
+  morning missed everyone who left later that day. History already recorded is not corrected, so attrition worked out from it stays too low.
+
 ## [0.2.2] - 2026-12-20
 
 ### Added — credential signature agility and two-key rotation (WPM-T699, 2026-12-20)

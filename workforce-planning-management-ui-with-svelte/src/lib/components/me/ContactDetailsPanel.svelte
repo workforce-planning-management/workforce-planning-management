@@ -5,6 +5,7 @@
   table lacks it is one free-text block in the person's own order. A field that holds a value is never hidden.
 -->
 <script lang="ts">
+  import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
@@ -43,6 +44,8 @@
   let stored = $state<MyContactDetails | null>(null);
   let saved = $state(false);
   let error = $state<string | null>(null);
+  // Saving replaces the whole record, so there is no form until what is held has been read (WPM-R326).
+  let read = $state(false);
 
   function blank(): Record<Field, string> {
     return Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>;
@@ -56,14 +59,20 @@
     if (details) for (const f of FIELDS) form[f] = details[f] ?? "";
   }
 
+  const load = guardedLoad(
+    getMyContactDetails,
+    (answer) => {
+      error = null;
+      fill(answer.contact_details);
+      read = true;
+    },
+    (cause) => {
+      error = message(cause);
+    },
+  );
+
   $effect(() => {
-    void (async () => {
-      try {
-        fill((await getMyContactDetails()).contact_details);
-      } catch (cause) {
-        error = message(cause);
-      }
-    })();
+    void load();
   });
 
   $effect(() => {
@@ -105,6 +114,13 @@
   <h2>{t("details.contact.title")}</h2>
   <p class="muted">{t("details.contact.hint")}</p>
   {#if error}<ErrorNote testid="contact-error" message={error} />{/if}
+  {#if !read}
+    {#if error}
+      <button type="button" data-testid="contact-retry" onclick={() => void load()}>{t("common.retry")}</button>
+    {:else}
+      <p>{t("common.loading")}</p>
+    {/if}
+  {:else}
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -169,6 +185,7 @@
     {/if}
     {#if saved}<span class="muted" role="status" data-testid="contact-saved">{t("details.saved")}</span>{/if}
   </form>
+  {/if}
 </section>
 
 <style>

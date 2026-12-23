@@ -665,3 +665,11 @@ acceptance criteria and traces to the tasks that delivered it:
   says so: one whose start is after today is `not_started`, never `valid`, and is not counted as expiring; nothing claims the
   regulator's register was checked. See [skills-and-training.md](skills-and-training.md).
 - **WPM-R319** (2026-12-20) every canonical page of the documentation site carries a Schema.org JSON-LD `@graph` (including `WebSite` `SearchAction`, honest demo `SoftwareApplication` / `SoftwareSourceCode`, SPDX licenses, and author ORCID), `/404.html` carries none, and [`docs/faq/index.md`](../docs/faq/index.md) is published at `/faq/` with `FAQPage` Q&A structured data extracted from its Markdown. See [github-pages-site.md](github-pages-site.md).
+- **WPM-R320–R327** (2026-12-22, from the [audit](../docs/audits/2026-12-22.md); R320–R322 built and R326 in part, the rest proposed) in short: **R320** overtime pays the same hourly rate
+  at every FTE; **R321** a payroll run pays a person working their notice and names everyone it leaves out; **R322** an organization has one live
+  run for a month — [payroll-compensation.md](payroll-compensation.md). **R323** ending employment has an effective date and settles shifts,
+  enrolments and posts — [hr-core.md](hr-core.md). **R324** a hire obeys its requisition and the worker rules —
+  [talent-acquisition.md](talent-acquisition.md). **R325** no day of leave is charged twice, and a handed-over shift passes the checks of an assigned
+  one — [workforce-management.md](workforce-management.md). **R326** the interface never saves what it has not read, sends nothing on Cancel, keeps
+  typed text, and never shows a failed read as none — [self-service-and-worker-requests.md](self-service-and-worker-requests.md). **R327** line
+  coverage is held at 99%, by floors that only rise — [testing.md](testing.md). (WPM-D266–D268; WPM-T765–T807, in [tasks.md](tasks.md))

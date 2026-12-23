@@ -98,7 +98,10 @@
       </ul>
     {/if}
     {#if open}
-      <ExpenseClaimView claimPid={open} onchange={load} />
+      <!-- A new view for each claim: one kept from the last claim could show it, and approve this one. -->
+      {#key open}
+        <ExpenseClaimView claimPid={open} onchange={load} />
+      {/key}
     {/if}
     <h3>{t("expenses.newClaim")}</h3>
     <form class="cx-form" onsubmit={start} data-testid="expense-new">

@@ -17,6 +17,7 @@
     MinimumWageCheck,
     MinimumWageRow,
     Payslip,
+    PayrollLeftOff,
     PayrollRun,
   } from "#lib/api/types.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -43,6 +44,8 @@
   };
 
   let actionError = $state<string | null>(null);
+  // Who the calculation left without a payslip, and why (WPM-R321). It comes with that answer only.
+  let leftOff = $state<PayrollLeftOff[]>([]);
   // The check is an audited read, so it runs only when asked, and is dropped when the run changes.
   let wage = $state<MinimumWageCheck | null>(null);
   let wageError = $state<string | null>(null);
@@ -94,6 +97,7 @@
 
   $effect(() => {
     void pid;
+    leftOff = [];
     wage = null;
     wageError = null;
   });
@@ -117,8 +121,10 @@
 
   async function act(action: Action) {
     actionError = null;
+    const asked = pid;
     try {
-      await runAction(pid, action);
+      const answer = await runAction(asked, action);
+      if (asked === pid) leftOff = answer?.left_off ?? [];
       await load();
     } catch (cause) {
       actionError = errorText(cause);
@@ -201,7 +207,7 @@
   {#if payslipWithheld(slip)}
     <span class="muted">{t("pay.withheld")}</span>
   {:else}
-    {#each slip.employer_costs ?? [] as line (line.name)}
+    {#each slip.employer_costs ?? [] as line, i (i)}
       <span class="chip"
         >{line.name}: {line.unresolved
           ? t("pay.employerUnresolved")
@@ -218,7 +224,7 @@
   {#if payslipWithheld(slip)}
     <span class="muted">{t("pay.withheld")}</span>
   {:else}
-    {#each slip.deductions ?? [] as deduction (deduction.label)}
+    {#each slip.deductions ?? [] as deduction, i (i)}
       <span class="chip">{deduction.label}: {money(deduction.amount_minor, slip.currency, i18n.locale)}</span>
     {/each}
   {/if}
@@ -241,6 +247,17 @@
     {/each}
     {#if actionError}
       <ErrorNote testid="action-error" message={actionError} />
+    {/if}
+    {#if leftOff.length > 0}
+      <h2>{t("pay.leftOff")}</h2>
+      <ul data-testid="left-off">
+        {#each leftOff as person (person.worker_pid)}
+          <li>
+            <a href={l(`/workers/${person.worker_pid}`)}>{person.worker_number}</a>:
+            {t(`pay.leftOffReason.${person.reason}`)}
+          </li>
+        {/each}
+      </ul>
     {/if}
   </div>
 

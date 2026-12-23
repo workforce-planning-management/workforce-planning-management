@@ -65,7 +65,8 @@ pub fn enrollment_covers_period(
 /// Whether a worker belongs on a payroll run for `period_start`..=`period_end` (WPM-R13, WPM-T740): employed on at least one
 /// day of the period by [`crate::metrics::is_employed_on`]'s definition (hired on or before the day, not terminated on or before
 /// it), so a run calculated late pays who worked the period, not who works today. A status that has ended employment
-/// (`offboarding`, `terminated`, `retired`) counts only with a termination date to judge it by; `onboarding` never does.
+/// (`terminated`, `retired`) counts only with a termination date to judge it by; `onboarding` never does. `offboarding` is a
+/// person working their notice, so with no termination date they are employed (WPM-R321).
 /// An inverted period matches no one.
 #[must_use]
 pub fn on_payroll_roster(
@@ -76,8 +77,8 @@ pub fn on_payroll_roster(
     period_end: Date,
 ) -> bool {
     let status_allows = match status {
-        "active" | "on_leave" => true,
-        "offboarding" | "terminated" | "retired" => terminated_on.is_some(),
+        "active" | "on_leave" | "offboarding" => true,
+        "terminated" | "retired" => terminated_on.is_some(),
         _ => false,
     };
     // The first day of the period on which the worker could be employed.
@@ -86,6 +87,52 @@ pub fn on_payroll_roster(
         && period_start <= period_end
         && first <= period_end
         && terminated_on.is_none_or(|t| t > first)
+}
+
+/// Where a worker stands on a payroll run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunStanding {
+    /// They get a payslip.
+    Paid,
+    /// They were, or may have been, employed in the period and get none; the code says why.
+    LeftOff(&'static str),
+    /// Their dates put them outside the period, so no one expects a payslip.
+    Outside,
+}
+
+/// Where a worker stands on a run for `period_start`..=`period_end`, and why not when they are left off (WPM-R321), so a missing
+/// payslip is reported instead of being found by the person who was not paid. The codes: `off_payroll` (paid against an invoice,
+/// WPM-D58), `onboarding` (not yet made active), `no_end_date` (employment ended with no date to judge it by), `status_unknown`
+/// and `no_salary`.
+#[must_use]
+pub fn run_standing(
+    status: &str,
+    employment_type: &str,
+    has_salary: bool,
+    hired_on: Date,
+    terminated_on: Option<Date>,
+    period_start: Date,
+    period_end: Date,
+) -> RunStanding {
+    // The dates alone, as if the status were an employed one.
+    if !on_payroll_roster("active", hired_on, terminated_on, period_start, period_end) {
+        return RunStanding::Outside;
+    }
+    if !on_payroll(employment_type) {
+        return RunStanding::LeftOff("off_payroll");
+    }
+    if !on_payroll_roster(status, hired_on, terminated_on, period_start, period_end) {
+        return RunStanding::LeftOff(match status {
+            "onboarding" => "onboarding",
+            "terminated" | "retired" => "no_end_date",
+            _ => "status_unknown",
+        });
+    }
+    if has_salary {
+        RunStanding::Paid
+    } else {
+        RunStanding::LeftOff("no_salary")
+    }
 }
 
 /// Why a run's period is refused when it is not one whole calendar month ([`is_whole_calendar_month`]).
@@ -223,14 +270,25 @@ pub fn monthly_base_minor(annual_salary_minor: i64, fte_percent: i32) -> Result<
         .ok_or_else(|| "salary arithmetic overflows".to_string())
 }
 
+/// A full-time month's pay, the figure every hourly rate is taken from (WPM-R320, WPM-D266): `annual / 12`, never scaled by FTE,
+/// so an hour of overtime pays the same to a part-time worker as to a full-time one on the same full-time salary.
+///
+/// # Errors
+///
+/// As [`monthly_base_minor`].
+pub fn full_time_month_minor(annual_salary_minor: i64) -> Result<i64, String> {
+    monthly_base_minor(annual_salary_minor, 100)
+}
+
 /// Overtime pay for the period: `minutes × hourly`, where hourly
-/// derives from the monthly base over `month_minutes`.
+/// derives from a full-time month's pay ([`full_time_month_minor`])
+/// over `month_minutes`.
 ///
 /// # Errors
 ///
 /// On arithmetic overflow, or `month_minutes` not positive.
 pub fn overtime_pay_minor(
-    monthly_base_minor: i64,
+    full_time_month_minor: i64,
     overtime_minutes: i64,
     month_minutes: i64,
 ) -> Result<i64, String> {
@@ -240,7 +298,7 @@ pub fn overtime_pay_minor(
     if month_minutes <= 0 {
         return Err("the minutes in a month must be positive".to_string());
     }
-    monthly_base_minor
+    full_time_month_minor
         .checked_mul(overtime_minutes)
         .and_then(|v| v.checked_div(month_minutes))
         .ok_or_else(|| "overtime arithmetic overflows".to_string())
@@ -315,7 +373,9 @@ pub fn compute_payslip_with_premium(
     }
     stub.accepts(currency)?;
     let base = monthly_base_minor(annual_salary_minor, fte_percent)?;
-    let overtime = overtime_pay_minor(base, overtime_minutes, stub.month_minutes)?;
+    // The rate comes from the full-time month, whatever the FTE: the month's minutes are a full-time month's (WPM-D266).
+    let full_time = full_time_month_minor(annual_salary_minor)?;
+    let overtime = overtime_pay_minor(full_time, overtime_minutes, stub.month_minutes)?;
     let gross = base
         .checked_add(overtime)
         .and_then(|v| v.checked_add(statutory_premium_minor))
@@ -427,6 +487,23 @@ mod tests {
         );
         assert!(compute_payslip_with_premium(&stub, "GBP", 3_600_000, 100, 0, -1, &[]).is_err());
         assert!(compute_payslip_with_premium(&stub, "GBP", i64::MAX, 100, 0, 1, &[]).is_err());
+    }
+
+    /// An hour of overtime pays the same at every FTE on the same full-time salary (WPM-R320).
+    #[test]
+    fn overtime_pays_one_rate_at_every_fte() {
+        let stub = TaxStub::example();
+        let extra = |fte: i32| {
+            let gross = |minutes| {
+                compute_payslip(&stub, "GBP", 3_600_000, fte, minutes, &[])
+                    .unwrap()
+                    .gross_minor
+            };
+            gross(60) - gross(0)
+        };
+        assert_eq!(extra(100), 1_846);
+        assert_eq!(extra(50), 1_846);
+        assert_eq!(extra(1), 1_846);
     }
 
     /// Overtime pay derives from the monthly rate; non-positive
@@ -711,6 +788,54 @@ mod tests {
     }
 
     #[test]
+    fn a_run_says_who_it_leaves_off_and_why() {
+        let d = |y: i32, m: u32, day: u32| crate::dates::ymd(y, m, day).unwrap();
+        let standing =
+            |status: &str, kind: &str, salary: bool, hired: Date, ended: Option<Date>| {
+                run_standing(
+                    status,
+                    kind,
+                    salary,
+                    hired,
+                    ended,
+                    d(2026, 7, 1),
+                    d(2026, 7, 31),
+                )
+            };
+        let hired = d(2026, 1, 5);
+        for status in ["active", "on_leave", "offboarding"] {
+            assert_eq!(
+                standing(status, "permanent", true, hired, None),
+                RunStanding::Paid,
+                "{status}"
+            );
+        }
+        for (status, kind, salary, why) in [
+            ("active", "permanent", false, "no_salary"),
+            ("active", "contractor", true, "off_payroll"),
+            ("onboarding", "permanent", true, "onboarding"),
+            ("terminated", "permanent", true, "no_end_date"),
+            ("retired", "permanent", true, "no_end_date"),
+            ("something", "permanent", true, "status_unknown"),
+        ] {
+            assert_eq!(
+                standing(status, kind, salary, hired, None),
+                RunStanding::LeftOff(why),
+                "{status} {kind}"
+            );
+        }
+        // Left before the period, or joins after it: no one expects a payslip, so no one is reported.
+        assert_eq!(
+            standing("terminated", "permanent", true, hired, Some(d(2026, 6, 30))),
+            RunStanding::Outside
+        );
+        assert_eq!(
+            standing("onboarding", "permanent", true, d(2026, 8, 1), None),
+            RunStanding::Outside
+        );
+    }
+
+    #[test]
     fn payroll_roster_follows_employment_in_the_period_not_today() {
         let d = |y: i32, m: u32, day: u32| crate::dates::ymd(y, m, day).unwrap();
         let (start, end) = (d(2026, 7, 1), d(2026, 7, 31));
@@ -729,6 +854,14 @@ mod tests {
                 "{status}"
             );
         }
+        // Working their notice, with no termination date yet -> employed (WPM-R321).
+        assert!(on_payroll_roster(
+            "offboarding",
+            d(2026, 1, 5),
+            None,
+            start,
+            end
+        ));
         // An ended status with no date cannot be judged -> not included.
         assert!(!on_payroll_roster(
             "terminated",
