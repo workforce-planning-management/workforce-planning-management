@@ -2111,12 +2111,16 @@ export function listEmergencyContacts(
  * person, whose own record is reached by `/me` (WPM-T756).
  */
 export const myEmergencyContacts = {
-  list: (init?: FetchLike): Promise<EmergencyContact[]> =>
-    api("/me/emergency-contacts", init),
+  list: (workerPid: string, init?: FetchLike): Promise<EmergencyContact[]> =>
+    api(ownPath(workerPid, true, "emergency-contacts"), init),
   add: (
+    workerPid: string,
     contact: Parameters<typeof addEmergencyContact>[1],
   ): ReturnType<typeof addEmergencyContact> =>
-    api("/me/emergency-contacts", { method: "POST", body: contact }),
+    api(ownPath(workerPid, true, "emergency-contacts"), {
+      method: "POST",
+      body: contact,
+    }),
   update: (
     pid: string,
     changes: Parameters<typeof updateEmergencyContact>[1],
@@ -5780,6 +5784,7 @@ export function setDevelopmentItemStatus(
 }
 
 // ─── My details: what a worker does about themself (WPM-R124–R130, WPM-T215) ───
+// Each call names which of the person's records is meant (WPM-D269, WPM-T814).
 
 export type MyContactDetails = {
   address_line1: string | null;
@@ -5803,30 +5808,38 @@ export type MyContactDetails = {
 
 /** The caller's own home address, telephone numbers and personal e-mail, or null. */
 export function getMyContactDetails(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<{ contact_details: MyContactDetails | null }> {
-  return api("/me/contact-details", init);
+  return api(ownPath(workerPid, true, "contact-details"), init);
 }
 
 /** Replace the caller's own contact details as a whole; a blank field is cleared. */
 export function setMyContactDetails(
+  workerPid: string,
   body: Partial<Omit<MyContactDetails, "on_behalf">>,
 ): Promise<{ contact_details: MyContactDetails }> {
-  return api("/me/contact-details", { method: "PUT", body });
+  return api(ownPath(workerPid, true, "contact-details"), {
+    method: "PUT",
+    body,
+  });
 }
 
 /** The country codes the caller's organization added that ISO 3166-1 lacks (WPM-D152), for the country picker. */
 export function getMyCountries(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<{ deployer_codes: Array<{ code: string; name: string | null }> }> {
-  return api("/me/countries", init);
+  return api(ownPath(workerPid, true, "countries"), init);
 }
 
 /** Remove every contact detail held for the caller. */
-export function clearMyContactDetails(): Promise<
-  Answer<"/api/me/contact-details", "delete">
-> {
-  return api("/me/contact-details", { method: "DELETE" });
+export function clearMyContactDetails(
+  workerPid: string,
+): Promise<Answer<"/api/me/contact-details", "delete">> {
+  return api(ownPath(workerPid, true, "contact-details"), {
+    method: "DELETE",
+  });
 }
 
 export type MyTimeOff = {
@@ -5859,27 +5872,40 @@ export type MyTimeOff = {
 
 /** The caller's allowances, requests and past absence for a year, in calendar days. */
 export function getMyTimeOff(
+  workerPid: string,
   year?: number,
   init?: FetchLike,
 ): Promise<MyTimeOff> {
-  return api(`/me/time-off${year ? `?year=${year}` : ""}`, init);
+  return api(
+    `${ownPath(workerPid, true, "time-off")}${year ? `&year=${year}` : ""}`,
+    init,
+  );
 }
 
 /** Request leave for the caller; a person with authority decides it. */
-export function requestMyLeave(body: {
-  kind: string;
-  start_on: string;
-  end_on: string;
-  reason?: string;
-}): Promise<Answer<"/api/me/leave-requests", "post">> {
-  return api("/me/leave-requests", { method: "POST", body });
+export function requestMyLeave(
+  workerPid: string,
+  body: {
+    kind: string;
+    start_on: string;
+    end_on: string;
+    reason?: string;
+  },
+): Promise<Answer<"/api/me/leave-requests", "post">> {
+  return api(ownPath(workerPid, true, "leave-requests"), {
+    method: "POST",
+    body,
+  });
 }
 
 /** Cancel one of the caller's own requests. */
 export function cancelMyLeave(
+  workerPid: string,
   pid: string,
 ): Promise<Answer<"/api/me/leave-requests/{pid}/cancel", "post">> {
-  return api(`/me/leave-requests/${pid}/cancel`, { method: "POST" });
+  return api(ownPath(workerPid, true, `leave-requests/${pid}/cancel`), {
+    method: "POST",
+  });
 }
 
 export type MyFlexibleRequest = {
@@ -5903,24 +5929,32 @@ export type MyFlexibleRequest = {
 
 /** The caller's flexible working requests, newest first. */
 export function listMyFlexibleRequests(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<MyFlexibleRequest[]> {
-  return api("/me/flexible-working", init);
+  return api(ownPath(workerPid, true, "flexible-working"), init);
 }
 
 /** Ask for a different working arrangement. */
-export function requestFlexibleWorking(body: {
-  kind: string;
-  proposed_start: string;
-  proposed_fte_percent?: number;
-  effect_on_team?: string;
-  how_to_manage?: string;
-}): Promise<Answer<"/api/me/flexible-working", "post">> {
-  return api("/me/flexible-working", { method: "POST", body });
+export function requestFlexibleWorking(
+  workerPid: string,
+  body: {
+    kind: string;
+    proposed_start: string;
+    proposed_fte_percent?: number;
+    effect_on_team?: string;
+    how_to_manage?: string;
+  },
+): Promise<Answer<"/api/me/flexible-working", "post">> {
+  return api(ownPath(workerPid, true, "flexible-working"), {
+    method: "POST",
+    body,
+  });
 }
 
 /** `withdraw`, `respond` (accept or decline a counter-proposal) or `appeal` a request. */
 export function actOnFlexibleRequest(
+  workerPid: string,
   pid: string,
   action: "withdraw" | "respond" | "appeal",
   body?: { response?: "accept" | "decline"; note?: string },
@@ -5932,7 +5966,7 @@ export function actOnFlexibleRequest(
     "post"
   >
 > {
-  return api(`/me/flexible-working/${pid}/${action}`, {
+  return api(ownPath(workerPid, true, `flexible-working/${pid}/${action}`), {
     method: "POST",
     body: body ?? {},
   });
@@ -5950,24 +5984,30 @@ export type MyResignation = {
 
 /** The caller's latest resignation, or null. */
 export function getMyResignation(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<{ resignation: MyResignation | null }> {
-  return api("/me/resignation", init);
+  return api(ownPath(workerPid, true, "resignation"), init);
 }
 
 /** Log an intent to resign; a person accepts it, nothing ends here. */
-export function logMyResignation(body: {
-  proposed_last_day: string;
-  reason?: string;
-}): Promise<Answer<"/api/me/resignation", "post">> {
-  return api("/me/resignation", { method: "POST", body });
+export function logMyResignation(
+  workerPid: string,
+  body: { proposed_last_day: string; reason?: string },
+): Promise<Answer<"/api/me/resignation", "post">> {
+  return api(ownPath(workerPid, true, "resignation"), {
+    method: "POST",
+    body,
+  });
 }
 
 /** Take the resignation back while it awaits acceptance. */
-export function withdrawMyResignation(): Promise<
-  Answer<"/api/me/resignation/withdraw", "post">
-> {
-  return api("/me/resignation/withdraw", { method: "POST" });
+export function withdrawMyResignation(
+  workerPid: string,
+): Promise<Answer<"/api/me/resignation/withdraw", "post">> {
+  return api(ownPath(workerPid, true, "resignation/withdraw"), {
+    method: "POST",
+  });
 }
 
 export type MyEquality =
@@ -5982,15 +6022,19 @@ export type MyEquality =
     };
 
 /** Whether equality monitoring is on, what is offered and the caller's own answers. */
-export function getMyEquality(init?: FetchLike): Promise<MyEquality> {
-  return api("/me/equality-monitoring", init);
+export function getMyEquality(
+  workerPid: string,
+  init?: FetchLike,
+): Promise<MyEquality> {
+  return api(ownPath(workerPid, true, "equality-monitoring"), init);
 }
 
 /** Declare or change answers for the categories given. */
 export function declareMyEquality(
+  workerPid: string,
   declarations: Record<string, string>,
 ): Promise<Answer<"/api/me/equality-monitoring", "put">> {
-  return api("/me/equality-monitoring", {
+  return api(ownPath(workerPid, true, "equality-monitoring"), {
     method: "PUT",
     body: { declarations },
   });
@@ -5998,6 +6042,7 @@ export function declareMyEquality(
 
 /** Take back one answer, or every answer. */
 export function withdrawMyEquality(
+  workerPid: string,
   category?: string,
 ): Promise<
   Answer<
@@ -6006,7 +6051,11 @@ export function withdrawMyEquality(
   >
 > {
   return api(
-    `/me/equality-monitoring${category ? `/${encodeURIComponent(category)}` : ""}`,
+    ownPath(
+      workerPid,
+      true,
+      `equality-monitoring${category ? `/${encodeURIComponent(category)}` : ""}`,
+    ),
     { method: "DELETE" },
   );
 }
@@ -6028,9 +6077,10 @@ export type MyHealthRequirements =
 
 /** Each workplace health requirement that applies to the caller, with their own standing. */
 export function getMyHealthRequirements(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<MyHealthRequirements> {
-  return api("/me/health-requirements", init);
+  return api(ownPath(workerPid, true, "health-requirements"), init);
 }
 
 /** Where the caller stands on one policy version (the service's `Standing`). */
@@ -6060,15 +6110,19 @@ export type MyPolicies = {
 };
 
 /** The policies the caller is asked to acknowledge, and their own standing on each. */
-export function getMyPolicies(init?: FetchLike): Promise<MyPolicies> {
-  return api("/me/policies", init);
+export function getMyPolicies(
+  workerPid: string,
+  init?: FetchLike,
+): Promise<MyPolicies> {
+  return api(ownPath(workerPid, true, "policies"), init);
 }
 
 /** The caller says they have read a version. Their own act; the first day is kept. */
 export function acknowledgePolicy(
+  workerPid: string,
   versionPid: string,
 ): Promise<{ acknowledged_on: string }> {
-  return api("/me/policy-acknowledgements", {
+  return api(ownPath(workerPid, true, "policy-acknowledgements"), {
     method: "POST",
     body: { version_pid: versionPid },
   });
@@ -6170,19 +6224,23 @@ export type CredentialIssuance = {
 
 /** The caller's own credential issuances. */
 export function listMyCredentials(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<{ credentials: CredentialIssuance[] }> {
-  return api("/me/credentials", init);
+  return api(ownPath(workerPid, true, "credentials"), init);
 }
 
 /** Issue a credential for one of the caller's own verified CPD entries. The signed credential comes back once. */
-export function issueMyCredential(cpdEntryPid: string): Promise<{
+export function issueMyCredential(
+  workerPid: string,
+  cpdEntryPid: string,
+): Promise<{
   pid: string;
   status_index: number;
   format: string;
   credential: string;
 }> {
-  return api("/me/credentials", {
+  return api(ownPath(workerPid, true, "credentials"), {
     method: "POST",
     body: { cpd_entry_pid: cpdEntryPid },
   });
@@ -6190,9 +6248,12 @@ export function issueMyCredential(cpdEntryPid: string): Promise<{
 
 /** The caller revokes one of their own credentials. */
 export function revokeMyCredential(
+  workerPid: string,
   pid: string,
 ): Promise<{ pid: string; revoked: boolean }> {
-  return api(`/me/credentials/${pid}/revoke`, { method: "POST" });
+  return api(ownPath(workerPid, true, `credentials/${pid}/revoke`), {
+    method: "POST",
+  });
 }
 
 /** How sure a skills mapping is, and what it rests on (mirror `rules::crosswalk`). */
@@ -6519,17 +6580,20 @@ export type PayInformationQueueItem = PayInformationRequest & {
 };
 
 export function listMyPayInformationRequests(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<PayInformationRequest[]> {
-  return api("/me/pay-information-requests", init);
+  return api(ownPath(workerPid, true, "pay-information-requests"), init);
 }
 
 /** Ask for your own pay level and the average pay, by sex, of your category of workers. One request waits at a time. */
-export function askForPayInformation(): Promise<{
+export function askForPayInformation(workerPid: string): Promise<{
   pid: string;
   due_on: string;
 }> {
-  return api("/me/pay-information-requests", { method: "POST" });
+  return api(ownPath(workerPid, true, "pay-information-requests"), {
+    method: "POST",
+  });
 }
 
 export function listPayInformationRequests(

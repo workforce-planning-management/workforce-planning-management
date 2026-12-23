@@ -19,6 +19,9 @@
   import { countryOptions } from "#lib/countries.js";
   import { addressLayout } from "#lib/address-formats.js";
 
+  /** Which of the person's own records (WPM-D269). */
+  let { workerPid }: { workerPid: string } = $props();
+
   const FIELDS = [
     "address_line1",
     "address_line2",
@@ -60,7 +63,7 @@
   }
 
   const load = guardedLoad(
-    getMyContactDetails,
+    () => getMyContactDetails(workerPid),
     (answer) => {
       error = null;
       fill(answer.contact_details);
@@ -77,7 +80,7 @@
 
   $effect(() => {
     let stale = false;
-    void getMyCountries()
+    void getMyCountries(workerPid)
       .then((r) => {
         if (!stale) added = r.deployer_codes;
       })
@@ -91,7 +94,7 @@
     error = null;
     saved = false;
     try {
-      fill((await setMyContactDetails({ ...form })).contact_details);
+      fill((await setMyContactDetails(workerPid, { ...form })).contact_details);
       saved = true;
     } catch (cause) {
       error = message(cause);
@@ -102,7 +105,7 @@
     error = null;
     saved = false;
     try {
-      await clearMyContactDetails();
+      await clearMyContactDetails(workerPid);
       fill(null);
     } catch (cause) {
       error = message(cause);

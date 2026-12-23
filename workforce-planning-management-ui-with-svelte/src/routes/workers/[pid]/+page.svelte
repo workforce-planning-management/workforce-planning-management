@@ -418,6 +418,7 @@
   <Appraisals
     {pid}
     {mine}
+    canSetUp={access.write}
     {appraisals}
     requests={myRequests}
     requestsError={panelErrors["requests"] ?? null}

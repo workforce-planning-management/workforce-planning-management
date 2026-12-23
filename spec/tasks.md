@@ -8806,13 +8806,17 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### Found while building WPM-T783
 
-- [ ] WPM-T814 (2026-12-23) **"My details" and the rest of a worker's page know which record and which person.** *(WPM-R318, WPM-D269)* Low. The panels of
-      `/me/details` name no record, so a person with several sees the default one's and is not told which. And the 360 panel offers everyone a new
-      appraisal, nominating a rater and moving it on, which the service refuses to an employee: show them by `access`, as WPM-T761 does.
+- [x] WPM-T814 (2026-12-23) **"My details" and the rest of a worker's page know which record and which person.** *(WPM-R318, WPM-D269)* Low. A person with
+      several records chooses one on `/me/details` as on `/me`, and every panel there names it, as do the policies, credentials and pay-information panels
+      of `/me`; changing the choice clears what was typed. The 360 panel offers setting up, nominating, moving on and answering for a rater only to
+      someone with `access.write`. Tests: `own-record.test.ts`, `my-details.spec.ts`, `worker-panels.spec.ts`. What is left is WPM-T817.
 - [~] WPM-T815 (2026-12-23) **Dependabot updates `axa` and `axa-test` together.** Each fails to build without the other, and they came as two pull requests:
       a group with no patterns counts as more specific than a wildcard, so `routine` took `axa-test`. The `axa` group names its crates and `routine`
       leaves them out. **Part done (2026-12-23):** Dependabot's next run opened one pull request for both (#87) but changed only `axa`: `axa-test` stayed at
-      0.17.1, so it cannot pass. **Not done:** apply the two together by hand, and find why Dependabot left one out.
+      0.17.1, so it cannot pass. Both are applied by hand (0.27.0 and 0.18.0, the
+      newest that were seven calendar days old). **Not done:** find why Dependabot left one out; until then, apply this pair by hand.
 - [x] WPM-T816 (2026-12-23) **Codefloe replaces Codeberg.** The owner's decision. The evaluation page in every locale, the push addresses, and the CI options in
       [local-ci-cd.md](local-ci-cd.md) name Codefloe; the mirrors are three, not four. Codefloe's own pages say that repositories are stored in Germany and
       backups in the Netherlands, so "code escrow in EU" still holds; its operator is Swiss. Entries that record past work keep the old name.
+- [ ] WPM-T817 (2026-12-23) **My payslips, goals, PADR and development say which record.** *(WPM-R318, WPM-D269)* Low. `/me/payslips`, `/me/goals`, `/me/padr`
+      and `/me/development` name no record, so a person with several sees the default one's and is not told which. The service accepts `?worker=` already.

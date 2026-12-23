@@ -2,7 +2,7 @@
 // The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
 import { expect, test } from "@playwright/test";
-import { stubSignedIn } from "./support";
+import { WORKER, stubSignedIn } from "./support";
 
 test.describe("Pay information", () => {
   test.beforeEach(async ({ page }) => {
@@ -13,25 +13,28 @@ test.describe("Pay information", () => {
     page,
   }) => {
     let asked = false;
-    await page.route("**/api/proxy/me/pay-information-requests", (route) => {
-      if (route.request().method() === "POST") {
-        asked = true;
-        return route.fulfill({ json: { pid: "r1", due_on: "2026-12-25" } });
-      }
-      return route.fulfill({
-        json: asked
-          ? [
-              {
-                pid: "r1",
-                asked_on: "2026-10-25",
-                due_on: "2026-12-25",
-                answered_on: null,
-                standing: "open",
-              },
-            ]
-          : [],
-      });
-    });
+    await page.route(
+      `**/api/proxy/me/pay-information-requests?worker=${WORKER.pid}`,
+      (route) => {
+        if (route.request().method() === "POST") {
+          asked = true;
+          return route.fulfill({ json: { pid: "r1", due_on: "2026-12-25" } });
+        }
+        return route.fulfill({
+          json: asked
+            ? [
+                {
+                  pid: "r1",
+                  asked_on: "2026-10-25",
+                  due_on: "2026-12-25",
+                  answered_on: null,
+                  standing: "open",
+                },
+              ]
+            : [],
+        });
+      },
+    );
     await page.goto("/me");
     const panel = page.getByTestId("my-pay-information");
     await expect(panel.getByTestId("pay-info-none")).toBeVisible();

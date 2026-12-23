@@ -36,7 +36,13 @@
   } = $props();
   const contactsApi = $derived(
     mine
-      ? myEmergencyContacts
+      ? {
+          list: () => myEmergencyContacts.list(workerPid),
+          add: (contact: Parameters<typeof addEmergencyContact>[1]) =>
+            myEmergencyContacts.add(workerPid, contact),
+          update: myEmergencyContacts.update,
+          remove: myEmergencyContacts.remove,
+        }
       : {
           list: () => listEmergencyContacts(workerPid),
           add: (contact: Parameters<typeof addEmergencyContact>[1]) =>

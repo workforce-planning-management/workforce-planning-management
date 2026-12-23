@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Codefloe replaces Codeberg as the code host in the EU: the evaluation page in every locale, the push addresses and the CI notes (WPM-T816).
+- Dependencies: `axa` 0.27.0, four Lily components, and `install-action` 2.91.3 in CI.
 
 ## Service 0.2.3 and domain rules 0.2.3 - 2026-12-23
 

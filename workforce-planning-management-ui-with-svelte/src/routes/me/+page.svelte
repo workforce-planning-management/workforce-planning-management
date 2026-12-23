@@ -10,6 +10,7 @@
   import { page } from "$app/state";
   import { listSelectableFrameworks, proposeMyGoal, workerAccess, type WorkerAccess } from "#lib/api/wpm.js";
   import Backups from "#lib/components/Backups.svelte";
+  import RecordChoice from "#lib/components/RecordChoice.svelte";
   import OnCall from "#lib/components/OnCall.svelte";
   import SkillGaps from "#lib/components/SkillGaps.svelte";
   import DottedLinePanel from "#lib/components/DottedLinePanel.svelte";
@@ -73,7 +74,7 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
 <p><a href={l("/me/goals")} data-testid="my-goals-link">{t("goals.link")}</a></p>
 <p><a href={l("/me/padr")} data-testid="my-padr-link">{t("padr.link")}</a></p>
 <p><a href={l("/me/development")} data-testid="my-development-link">{t("economics.link")}</a></p>
-<p><a href={l("/me/details")} data-testid="my-details-link">{t("details.link")}</a></p>
+<p><a href={l(memberships.length > 1 ? `/me/details?worker=${workerPid}` : "/me/details")} data-testid="my-details-link">{t("details.link")}</a></p>
 {#if error}<ErrorNote testid="error" message={error} />{/if}
 
 {#if memberships.length === 0}
@@ -81,16 +82,7 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
     {t("pages.me.you_do_not_have_a_worker_record_in")}
   </p>
 {:else}
-  {#if memberships.length > 1}
-    <p>
-      <label>
-        {t("pages.me.organization")}
-        <select bind:value={chosen}>
-          {#each memberships as m (m.pid)}<option value={m.worker_pid}>{m.organization_ref}</option>{/each}
-        </select>
-      </label>
-    </p>
-  {/if}
+  <RecordChoice {memberships} {workerPid} onchoose={(pid) => (chosen = pid)} />
   <p>
     <a href={l(`/workers/${workerPid}#appraisals`)} data-testid="my-record-link">{t("ap.recordLink")}</a>
   </p>
@@ -121,8 +113,7 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   <EquipmentPanel {workerPid} organizationRef={memberships.find((m) => m.worker_pid === workerPid)?.organization_ref ?? ""} />
   <MyCredentials {workerPid} />
   <ExpenseClaims {workerPid} {mine} />
-  <!-- With several records, "My details" keeps them: this panel does not name a record, so it is the default one's. -->
-  {#if memberships.length === 1}<EmergencyContacts {workerPid} mine />{/if}
+  <EmergencyContacts {workerPid} mine />
   <Backups {workerPid} {mine} />
   <OnCall {workerPid} {mine} />
   <DottedLinePanel {workerPid} canWrite={access.write} />

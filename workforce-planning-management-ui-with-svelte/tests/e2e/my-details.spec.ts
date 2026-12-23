@@ -119,15 +119,15 @@ async function stub(
   await page.route("**/api/proxy/me/organizations/scope", (route) =>
     route.fulfill({ json: ["organization:acme"] }),
   );
-  await page.route("**/api/proxy/me/emergency-contacts", (route) =>
+  await page.route("**/api/proxy/me/emergency-contacts?worker=w1", (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route("**/api/proxy/me/countries", (route) =>
+  await page.route("**/api/proxy/me/countries?worker=w1", (route) =>
     route.fulfill({
       json: { deployer_codes: [{ code: "XK", name: "Kosovo" }] },
     }),
   );
-  await page.route("**/api/proxy/me/contact-details", (route) => {
+  await page.route("**/api/proxy/me/contact-details?worker=w1", (route) => {
     record(route);
     const method = route.request().method();
     if (method === "PUT")
@@ -138,7 +138,7 @@ async function stub(
     }
     return route.fulfill({ json: { contact_details: contact } });
   });
-  await page.route("**/api/proxy/me/time-off**", (route) =>
+  await page.route("**/api/proxy/me/time-off?worker=w1", (route) =>
     route.fulfill({
       json: {
         as_of: "2026-10-21",
@@ -162,30 +162,36 @@ async function stub(
       },
     }),
   );
-  await page.route("**/api/proxy/me/leave-requests", (route) => {
+  await page.route("**/api/proxy/me/leave-requests?worker=w1", (route) => {
     record(route);
     return route.fulfill({ json: { pid: "l3" } });
   });
-  await page.route("**/api/proxy/me/leave-requests/l1/cancel", (route) => {
-    record(route);
-    leave = leave.filter((r) => r.pid !== "l1");
-    return route.fulfill({ json: {} });
-  });
-  await page.route("**/api/proxy/me/flexible-working", (route) => {
+  await page.route(
+    "**/api/proxy/me/leave-requests/l1/cancel?worker=w1",
+    (route) => {
+      record(route);
+      leave = leave.filter((r) => r.pid !== "l1");
+      return route.fulfill({ json: {} });
+    },
+  );
+  await page.route("**/api/proxy/me/flexible-working?worker=w1", (route) => {
     if (route.request().method() === "POST") {
       record(route);
       return route.fulfill({ json: { pid: "f3" } });
     }
     return route.fulfill({ json: flexible });
   });
-  await page.route("**/api/proxy/me/flexible-working/*/*", (route) => {
-    record(route);
-    flexible = flexible.filter(
-      (r) => !route.request().url().includes(`/${r.pid}/`),
-    );
-    return route.fulfill({ json: {} });
-  });
-  await page.route("**/api/proxy/me/resignation", (route) => {
+  await page.route(
+    "**/api/proxy/me/flexible-working/*/*?worker=w1",
+    (route) => {
+      record(route);
+      flexible = flexible.filter(
+        (r) => !route.request().url().includes(`/${r.pid}/`),
+      );
+      return route.fulfill({ json: {} });
+    },
+  );
+  await page.route("**/api/proxy/me/resignation?worker=w1", (route) => {
     if (route.request().method() === "POST") {
       record(route);
       resignation = {
@@ -201,11 +207,14 @@ async function stub(
     }
     return route.fulfill({ json: { resignation } });
   });
-  await page.route("**/api/proxy/me/resignation/withdraw", (route) => {
-    record(route);
-    resignation = null;
-    return route.fulfill({ json: {} });
-  });
+  await page.route(
+    "**/api/proxy/me/resignation/withdraw?worker=w1",
+    (route) => {
+      record(route);
+      resignation = null;
+      return route.fulfill({ json: {} });
+    },
+  );
   await page.route("**/api/proxy/me/equality-monitoring**", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -236,12 +245,12 @@ async function stub(
         ...declarations,
         ...request.postDataJSON().declarations,
       };
-    else if (request.url().endsWith("/disability"))
+    else if (new URL(request.url()).pathname.endsWith("/disability"))
       delete declarations.disability;
     else declarations = {};
     return route.fulfill({ json: {} });
   });
-  await page.route("**/api/proxy/me/health-requirements", (route) =>
+  await page.route("**/api/proxy/me/health-requirements?worker=w1", (route) =>
     route.fulfill({
       json: options.health
         ? {
@@ -286,7 +295,7 @@ test("a failed read of contact details offers no form, so nothing can be wiped (
   await signIn(page);
   const sent = await stub(page);
   let fail = true;
-  await page.route("**/api/proxy/me/contact-details", (route) => {
+  await page.route("**/api/proxy/me/contact-details?worker=w1", (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     if (fail) return route.fulfill({ status: 500, json: {} });
     return route.fulfill({
@@ -302,6 +311,64 @@ test("a failed read of contact details offers no form, so nothing can be wiped (
   await expect(page.getByTestId("contact-error")).toHaveCount(0);
   await expect(page.getByTestId("contact-save")).toBeVisible();
   expect(sent.filter((s) => s.method === "PUT")).toHaveLength(0);
+});
+
+test("someone with two records chooses which one the page is about (WPM-T814)", async ({
+  page,
+}) => {
+  await signIn(page);
+  await stub(page);
+  await page.route("**/api/proxy/me/organizations", (route) =>
+    route.fulfill({
+      json: ["w1", "w2"].map((worker_pid, i) => ({
+        pid: `m${i}`,
+        organization_ref: `organization:${worker_pid}`,
+        worker_pid,
+        employed: true,
+      })),
+    }),
+  );
+  const second: string[] = [];
+  await page.route("**/api/proxy/me/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("worker") !== "w2") return route.fallback();
+    const name = url.pathname.split("/me/")[1] ?? "";
+    second.push(`${route.request().method()} ${name}`);
+    if (name === "contact-details")
+      return route.fulfill({
+        json: { contact_details: { city: "Cardiff", on_behalf: false } },
+      });
+    url.searchParams.set("worker", "w1");
+    return route.fallback({ url: url.toString() });
+  });
+  await page.goto("/en-001/me/details");
+  const choice = page.getByTestId("record-choice");
+  await expect(choice).toHaveValue("w1");
+  await expect(page.getByTestId("contact-city")).toHaveValue("");
+  await page.getByTestId("contact-city").fill("typed for the first");
+  expect(second).toEqual([]);
+
+  await choice.selectOption("w2");
+  // What was typed for one record is not carried to the other.
+  await expect(page.getByTestId("contact-city")).toHaveValue("Cardiff");
+  await page.getByTestId("contact-save").click();
+  await expect.poll(() => second).toContain("PUT contact-details");
+  for (const read of [
+    "countries",
+    "emergency-contacts",
+    "time-off",
+    "flexible-working",
+    "resignation",
+    "equality-monitoring",
+    "health-requirements",
+  ])
+    expect(second).toContain(`GET ${read}`);
+
+  // The profile page's link names the record; one that is not the person's is ignored.
+  await page.goto("/en-001/me/details?worker=w2");
+  await expect(choice).toHaveValue("w2");
+  await page.goto("/en-001/me/details?worker=someone-else");
+  await expect(choice).toHaveValue("w1");
 });
 
 test("contact details are replaced as a whole and can be removed", async ({
@@ -397,7 +464,7 @@ test("a saved number shows its stored digits and its E.164 form, or says there i
   await signIn(page);
   await stub(page);
   let body: Record<string, unknown> | null = null;
-  await page.route("**/api/proxy/me/contact-details", (route) => {
+  await page.route("**/api/proxy/me/contact-details?worker=w1", (route) => {
     if (route.request().method() === "PUT") {
       body = route.request().postDataJSON() as Record<string, unknown>;
       return route.fulfill({

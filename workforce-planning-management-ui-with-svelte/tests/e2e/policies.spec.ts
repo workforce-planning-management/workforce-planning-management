@@ -115,7 +115,7 @@ test.describe("Policies", () => {
   test("a manager sees counts from the floor and nothing under it, and a non-manager sees no panel", async ({
     page,
   }) => {
-    await page.route("**/api/proxy/me/policies", (route) =>
+    await page.route(`**/api/proxy/me/policies?worker=${WORKER.pid}`, (route) =>
       route.fulfill({
         json: {
           worker_pid: WORKER.pid,

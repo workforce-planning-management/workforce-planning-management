@@ -1,7 +1,7 @@
 // My policies on /me. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
 import { expect, test } from "@playwright/test";
-import { stubSignedIn } from "./support";
+import { WORKER, stubSignedIn } from "./support";
 
 test.describe("My policies", () => {
   test.beforeEach(async ({ page }) => {
@@ -23,7 +23,7 @@ test.describe("My policies", () => {
       acknowledge_within_days: 14,
     });
     const sent: unknown[] = [];
-    await page.route("**/api/proxy/me/policies", (route) =>
+    await page.route(`**/api/proxy/me/policies?worker=${WORKER.pid}`, (route) =>
       route.fulfill({
         json: {
           worker_pid: "w",
@@ -49,11 +49,14 @@ test.describe("My policies", () => {
         },
       }),
     );
-    await page.route("**/api/proxy/me/policy-acknowledgements", (route) => {
-      sent.push(route.request().postDataJSON());
-      acknowledged = true;
-      return route.fulfill({ json: { acknowledged_on: "2026-10-25" } });
-    });
+    await page.route(
+      `**/api/proxy/me/policy-acknowledgements?worker=${WORKER.pid}`,
+      (route) => {
+        sent.push(route.request().postDataJSON());
+        acknowledged = true;
+        return route.fulfill({ json: { acknowledged_on: "2026-10-25" } });
+      },
+    );
 
     await page.goto("/me");
     const panel = page.getByTestId("my-policies");

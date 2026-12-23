@@ -16,6 +16,9 @@
   } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
 
+  /** Which of the person's own records (WPM-D269). */
+  let { workerPid }: { workerPid: string } = $props();
+
   const KINDS = ["hours", "times", "days", "place_of_work", "job_share", "compressed_hours", "other"];
 
   let requests = $state<MyFlexibleRequest[]>([]);
@@ -33,7 +36,7 @@
   const withdrawable = (s: string) => s === "requested" || s === "counter_proposed";
 
   const load = guardedLoad(
-    () => listMyFlexibleRequests(),
+    () => listMyFlexibleRequests(workerPid),
     (rows) => {
       requests = rows;
     },
@@ -76,12 +79,12 @@
         {#if r.status === "counter_proposed"}
           <p data-testid="flex-counter">
             {t("details.flex.counter")}: {r.counter_note ?? ""}{r.counter_fte_percent ? ` (${formatPercentValue(r.counter_fte_percent)})` : ""}
-            <button type="button" data-testid="flex-accept" onclick={() => void run(() => actOnFlexibleRequest(r.pid, "respond", { response: "accept" }))}>{t("details.flex.accept")}</button>
-            <button type="button" data-testid="flex-decline" onclick={() => void run(() => actOnFlexibleRequest(r.pid, "respond", { response: "decline" }))}>{t("details.flex.decline")}</button>
+            <button type="button" data-testid="flex-accept" onclick={() => void run(() => actOnFlexibleRequest(workerPid, r.pid, "respond", { response: "accept" }))}>{t("details.flex.accept")}</button>
+            <button type="button" data-testid="flex-decline" onclick={() => void run(() => actOnFlexibleRequest(workerPid, r.pid, "respond", { response: "decline" }))}>{t("details.flex.decline")}</button>
           </p>
         {/if}
         {#if withdrawable(r.status)}
-          <button type="button" data-testid="flex-withdraw" onclick={() => void run(() => actOnFlexibleRequest(r.pid, "withdraw"))}>{t("details.flex.withdraw")}</button>
+          <button type="button" data-testid="flex-withdraw" onclick={() => void run(() => actOnFlexibleRequest(workerPid, r.pid, "withdraw"))}>{t("details.flex.withdraw")}</button>
         {/if}
         {#if r.can_appeal}
           {#if appealing === r.pid}
@@ -89,7 +92,7 @@
               onsubmit={(event) => {
                 event.preventDefault();
                 void run(async () => {
-                  await actOnFlexibleRequest(r.pid, "appeal", { note: appealNote.trim() || undefined });
+                  await actOnFlexibleRequest(workerPid, r.pid, "appeal", { note: appealNote.trim() || undefined });
                   appealing = null;
                   appealNote = "";
                 });
@@ -113,7 +116,7 @@
     onsubmit={(event) => {
       event.preventDefault();
       void run(async () => {
-        await requestFlexibleWorking({
+        await requestFlexibleWorking(workerPid, {
           kind,
           proposed_start: start,
           ...(fte ? { proposed_fte_percent: Number(fte) } : {}),

@@ -16,6 +16,9 @@
   } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
 
+  /** Which of the person's own records (WPM-D269). */
+  let { workerPid }: { workerPid: string } = $props();
+
   const KINDS = ["annual", "public_holiday", "sick", "parental", "unpaid", "other"];
 
   let view = $state<MyTimeOff | null>(null);
@@ -31,7 +34,7 @@
     r.status === "requested" || (r.status === "approved" && view !== null && r.start_on > view.as_of);
 
   const load = guardedLoad(
-    () => getMyTimeOff(),
+    () => getMyTimeOff(workerPid),
     (answer) => {
       view = answer;
     },
@@ -91,7 +94,7 @@
           {tv(r.kind)}: {formatDateRange(r.start_on, r.end_on)} ({formatNumber(r.days)}) <span class="muted">— {tv(r.status)}</span>
           {#if r.reason}<span class="muted">— {r.reason}</span>{/if}
           {#if cancellable(r)}
-            <button type="button" data-testid="leave-cancel" onclick={() => void run(() => cancelMyLeave(r.pid))}>
+            <button type="button" data-testid="leave-cancel" onclick={() => void run(() => cancelMyLeave(workerPid, r.pid))}>
               {t("details.time.cancel")}
             </button>
           {/if}
@@ -117,7 +120,7 @@
     onsubmit={(event) => {
       event.preventDefault();
       void run(async () => {
-        await requestMyLeave({
+        await requestMyLeave(workerPid, {
           kind,
           start_on: startOn,
           end_on: endOn,

@@ -16,22 +16,25 @@ test.describe("Emergency contacts and backups", () => {
     const contacts: Array<Record<string, unknown>> = [];
     const backups: Array<Record<string, unknown>> = [];
     const colleague = MASKED_WORKER;
-    await page.route("**/api/proxy/me/emergency-contacts", async (route) => {
-      if (route.request().method() === "POST") {
-        const body = route.request().postDataJSON();
-        contacts.push({
-          pid: `c${contacts.length + 1}`,
-          priority: contacts.length + 1,
-          alt_phone: null,
-          email: null,
-          note: null,
-          on_behalf: false,
-          ...body,
-        });
-        return route.fulfill({ json: { pid: `c${contacts.length}` } });
-      }
-      return route.fulfill({ json: contacts });
-    });
+    await page.route(
+      `**/api/proxy/me/emergency-contacts?worker=${WORKER.pid}`,
+      async (route) => {
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON();
+          contacts.push({
+            pid: `c${contacts.length + 1}`,
+            priority: contacts.length + 1,
+            alt_phone: null,
+            email: null,
+            note: null,
+            on_behalf: false,
+            ...body,
+          });
+          return route.fulfill({ json: { pid: `c${contacts.length}` } });
+        }
+        return route.fulfill({ json: contacts });
+      },
+    );
     await page.route(`${base}/backups`, (route) =>
       route.fulfill({ json: backups }),
     );
@@ -114,8 +117,9 @@ test.describe("Emergency contacts and backups", () => {
         contact: { ...CONTACT } as Record<string, unknown>,
       };
       const base = `**/api/proxy/workers/${WORKER.pid}`;
-      await page.route("**/api/proxy/me/emergency-contacts", (route) =>
-        route.fulfill({ json: [state.contact] }),
+      await page.route(
+        `**/api/proxy/me/emergency-contacts?worker=${WORKER.pid}`,
+        (route) => route.fulfill({ json: [state.contact] }),
       );
       await page.route(`${base}/backups`, (route) =>
         route.fulfill({ json: [] }),
