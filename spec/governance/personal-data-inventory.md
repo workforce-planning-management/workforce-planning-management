@@ -18,20 +18,22 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `adjustment_requests` | `worker_pid` | yes | yes | wellbeing |  |
 | `allocations` | `worker_pid` | yes | yes | timeandleave |  |
 | `announcement_reads` | `worker_pid` | yes | yes | none |  |
-| `applications` | `candidate_pid` | yes | no | recruitment |  |
-| `appraisal_nominations` | `rater_pid` | yes | no | performance |  |
+| `applications` | `candidate_pid` | yes | no | recruitment | Kept on erasure: An applicant's record, on the recruitment schedule with its candidate; erasing an applicant is a separate route. |
+| `appraisal_nominations` | `rater_pid` | yes | no | performance | Kept on erasure: Who was asked for a 360 view: two pids that identify no one once the person is erased. The comment is scrubbed. |
 | `appraisals` | `worker_pid` | yes | yes | performance |  |
+| `assessments` | `subject_pid` | yes | yes | learning |  |
 | `asset_issues` | `worker_pid` | yes | yes | none |  |
 | `assignments` | `worker_pid` | yes | yes | none |  |
-| `benefit_enrollments` | `worker_pid` | yes | no | pay |  |
+| `benefit_enrollments` | `worker_pid` | yes | no | pay | Kept on erasure: A financial record (WPM-D22): plan, dates and a pid that identifies no one once the person is erased. |
 | `candidates` | `person_ref` | yes | yes | recruitment |  |
 | `conversion_plans` | `worker_pid` | yes | yes | none |  |
 | `course_requests` | `worker_pid` | yes | yes | learning |  |
 | `cpd_entries` | `worker_pid` | yes | yes | learning |  |
 | `credential_issuances` | `worker_pid` | yes | yes | none |  |
 | `development_plan_benefits` | `worker_pid` | yes | yes | performance |  |
-| `development_plans` | `worker_pid` | yes | no | performance |  |
+| `development_plans` | `worker_pid` | yes | yes | performance |  |
 | `dotted_line_reports` | `report_pid`, `manager_pid` | yes | yes | none |  |
+| `early_warnings` | `subject_pid` | no | no | none | Not exported: Its subject is a skill pool or an oversight measure, never a person (WPM-R68). Not erased or retained: Its subject is a skill pool or an oversight measure, never a person (WPM-R68). |
 | `emergency_contacts` | `worker_pid` | yes | yes | employment |  |
 | `engagement_decisions` | `worker_pid` | yes | yes | none |  |
 | `engagement_extensions` | `worker_pid` | yes | yes | none |  |
@@ -47,11 +49,12 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `goal_check_ins` | `worker_pid` | yes | yes | none |  |
 | `goal_measures` | `worker_pid` | yes | yes | none |  |
 | `group_members` | `worker_pid` | yes | yes | none |  |
-| `handover_actions` | `from_worker`, `to_worker` | yes | yes | none |  |
+| `handover_actions` | `from_worker`, `to_worker`, `subject_pid` | yes | yes | none |  |
 | `injury_records` | `worker_pid` | yes | yes | none |  |
 | `learning_completions` | `worker_pid` | yes | yes | none |  |
-| `leave_entitlements` | `worker_pid` | yes | no | timeandleave |  |
+| `leave_entitlements` | `worker_pid` | yes | no | timeandleave | Kept on erasure: Days by kind and year against a pid that identifies no one once the person is erased; no free text. |
 | `leave_requests` | `worker_pid` | yes | yes | timeandleave |  |
+| `link_tokens` | `subject_pid` | no | no | none | Not exported: Only the hash of a single-use token and its expiry; nothing here says anything about its subject. Not erased or retained: The hash of a single-use token, purged after its expiry. |
 | `mobility_interests` | `worker_pid` | yes | yes | performance |  |
 | `movement_items` | `assignee_pid` | no | yes | none | Not exported: A task assigned to a worker about someone else's move; the worker's own joiner and leaver record is exported. Erasure unassigns it. |
 | `movements` | `worker_pid` | yes | yes | none |  |
@@ -59,31 +62,32 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `onboarding_items` | `worker_pid` | yes | yes | recruitment |  |
 | `organization_memberships` | `worker_pid`, `person_ref` | yes | yes | none |  |
 | `padr_versions` | `worker_pid` | yes | yes | performance |  |
-| `path_enrollments` | `worker_pid` | yes | no | learning |  |
+| `path_enrollments` | `worker_pid` | yes | yes | learning |  |
 | `pay_information_requests` | `worker_pid` | yes | yes | pay |  |
 | `payslip_queries` | `worker_pid` | yes | yes | pay |  |
-| `payslips` | `worker_pid` | yes | no | pay |  |
+| `payslips` | `worker_pid` | yes | no | pay | Kept on erasure: A financial record under statutory retention (WPM-D22), against a pid that identifies no one once the person is erased. |
+| `pipeline_members` | `subject_pid` | yes | yes | performance |  |
 | `policy_acknowledgements` | `worker_pid` | yes | yes | none |  |
 | `position_holders` | `worker_pid` | yes | yes | none |  |
 | `positions` | `holder_worker_pid` | yes | yes | none |  |
 | `post_fundings` | `worker_pid` | yes | yes | none |  |
 | `professional_registrations` | `worker_pid` | yes | yes | learning |  |
-| `program_placements` | `worker_pid` | yes | no | performance |  |
+| `program_placements` | `worker_pid` | yes | yes | performance |  |
 | `qualification_reminders` | `worker_pid` | yes | yes | none |  |
 | `qualifications` | `worker_pid` | yes | yes | none |  |
 | `resignations` | `worker_pid` | yes | yes | none |  |
 | `review_goal_outcomes` | `worker_pid` | yes | yes | none |  |
-| `reviews` | `worker_pid` | yes | no | performance |  |
+| `reviews` | `worker_pid` | yes | yes | performance |  |
 | `rota_members` | `worker_pid` | yes | yes | none |  |
 | `rota_overrides` | `worker_pid` | yes | yes | none |  |
 | `rota_swap_requests` | `requester_pid`, `taker_pid` | yes | yes | none |  |
 | `scim_pushes` | `worker_pid` | yes | yes | none |  |
 | `separation_records` | `worker_pid` | yes | yes | none |  |
-| `shift_assignments` | `worker_pid` | yes | no | timeandleave |  |
+| `shift_assignments` | `worker_pid` | yes | no | timeandleave | Kept on erasure: Which shift was covered, against a pid that identifies no one once the person is erased; no free text. |
 | `succession_candidates` | `worker_pid` | no | yes | performance | Not exported: Readiness and rank are withheld from the person by design (WPM-D128); a redacted view of the person's own entry is not built yet. Erased with the worker. |
 | `time_entries` | `worker_pid` | yes | yes | timeandleave |  |
 | `time_entry_weeks` | `worker_pid` | yes | yes | none |  |
-| `training_enrollments` | `worker_pid` | yes | no | learning |  |
+| `training_enrollments` | `worker_pid` | yes | yes | learning |  |
 | `worker_aspirations` | `worker_pid` | yes | yes | employment |  |
 | `worker_backups` | `worker_pid`, `backup_pid` | yes | yes | employment |  |
 | `worker_contact_details` | `worker_pid` | yes | yes | none |  |
@@ -94,5 +98,5 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `worker_job_levels` | `worker_pid` | yes | yes | none |  |
 | `worker_pay_positions` | `worker_pid` | yes | yes | none |  |
 | `worker_skill_history` | `worker_pid` | yes | yes | none |  |
-| `worker_skills` | `worker_pid` | yes | no | learning |  |
+| `worker_skills` | `worker_pid` | yes | yes | learning |  |
 | `workers` | `person_ref`, `manager_pid` | yes | yes | employment |  |

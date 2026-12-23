@@ -192,7 +192,11 @@ be prevented (the results view counts *responses*, never
 *respondents*, and its derivation says so), and the submission audit
 row carries **no actor** — the WPM-R16 audit invariant records that a
 submission happened, not who made it, because an actor-stamped row
-would silently defeat the whole design. On the read side a
+would silently defeat the whole design. The same holds for what a
+submission leaves behind: its `Idempotency-Key` is held under no caller
+and without a fingerprint of the body, the response keeps the day and
+not the moment, and the audit row names the survey and not the response.
+On the read side a
 **k-anonymity floor (k = 5)** guards the small-cell attack: a
 department with fewer than 5 responses would make answers guessable by
 elimination, so the cell is marked suppressed and its statistics —
@@ -228,7 +232,9 @@ deletion in an HR system: payroll and right-to-work records carry
 multi-year statutory duties, so deleting them to honour one right
 would breach another. Erasure therefore **anonymises**: identity
 fields are scrubbed in place (display name, the `person:`/`worker:`
-URN links, salary), authored free text is scrubbed, the subject's
+URN links, employee number, salary), authored free text is scrubbed, what
+is about the person only is deleted (a retention horizon starts at a
+soft-delete, so a row nothing closes would stay for ever), the subject's
 appraisals are closed, and the employee row is soft-deleted — while
 payslips and payroll rows survive, keyed to an internal pid that no
 longer resolves to a person. It is refused while employment is

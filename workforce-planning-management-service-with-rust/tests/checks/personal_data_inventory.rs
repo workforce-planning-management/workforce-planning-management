@@ -29,6 +29,7 @@ const PERSON_COLUMNS: &[&str] = &[
     "report_pid",
     "manager_pid",
     "rater_pid",
+    "subject_pid",
 ];
 
 /// Person-keyed tables that are **not** in the subject-access export, each with the reason. A table leaves this list when it is
@@ -43,16 +44,63 @@ const NOT_EXPORTED: &[(&str, &str)] = &[
         "Readiness and rank are withheld from the person by design (WPM-D128); a redacted view of the person's own entry is not built yet. Erased with the worker.",
     ),
     (
+        "early_warnings",
+        "Its subject is a skill pool or an oversight measure, never a person (WPM-R68).",
+    ),
+    (
+        "link_tokens",
+        "Only the hash of a single-use token and its expiry; nothing here says anything about its subject.",
+    ),
+    (
         "movement_items",
         "A task assigned to a worker about someone else's move; the worker's own joiner and leaver record is exported. Erasure unassigns it.",
     ),
 ];
 
 /// Person-keyed tables that are neither erased by a statement nor on the retention schedule, each with the reason.
-const NOT_ERASED_OR_RETAINED: &[(&str, &str)] = &[(
-    "erasure_ledger",
-    "Must stay: it is what makes a restore erase the person again (WPM-D63). It holds a pid and a time.",
-)];
+const NOT_ERASED_OR_RETAINED: &[(&str, &str)] = &[
+    (
+        "erasure_ledger",
+        "Must stay: it is what makes a restore erase the person again (WPM-D63). It holds a pid and a time.",
+    ),
+    (
+        "early_warnings",
+        "Its subject is a skill pool or an oversight measure, never a person (WPM-R68).",
+    ),
+    (
+        "link_tokens",
+        "The hash of a single-use token, purged after its expiry.",
+    ),
+];
+
+/// Tables about a worker that an erasure leaves for the retention schedule, each with the reason. Retention removes only a
+/// **soft-deleted** row, so a table may rely on it only where a decision says the row stays; otherwise it needs a statement.
+const KEPT_ON_ERASURE: &[(&str, &str)] = &[
+    (
+        "applications",
+        "An applicant's record, on the recruitment schedule with its candidate; erasing an applicant is a separate route.",
+    ),
+    (
+        "appraisal_nominations",
+        "Who was asked for a 360 view: two pids that identify no one once the person is erased. The comment is scrubbed.",
+    ),
+    (
+        "benefit_enrollments",
+        "A financial record (WPM-D22): plan, dates and a pid that identifies no one once the person is erased.",
+    ),
+    (
+        "leave_entitlements",
+        "Days by kind and year against a pid that identifies no one once the person is erased; no free text.",
+    ),
+    (
+        "payslips",
+        "A financial record under statutory retention (WPM-D22), against a pid that identifies no one once the person is erased.",
+    ),
+    (
+        "shift_assignments",
+        "Which shift was covered, against a pid that identifies no one once the person is erased; no free text.",
+    ),
+];
 
 struct Table {
     name: String,
@@ -182,6 +230,16 @@ fn every_person_keyed_table_is_exported_and_erased_or_retained_or_explained() {
                 t.name
             ));
         }
+        let by_schedule_only = !erased(&source, &t.name) && kind_of(&t.name).is_some();
+        if by_schedule_only && reason(KEPT_ON_ERASURE, &t.name).is_none() {
+            bad.push(format!("{}: an erasure leaves it, and retention removes only what is soft-deleted (add a statement, or add it to KEPT_ON_ERASURE with the reason)", t.name));
+        }
+        if !by_schedule_only && reason(KEPT_ON_ERASURE, &t.name).is_some() {
+            bad.push(format!(
+                "{}: is erased now; remove it from KEPT_ON_ERASURE",
+                t.name
+            ));
+        }
         if !kept && reason(NOT_ERASED_OR_RETAINED, &t.name).is_none() {
             bad.push(format!("{}: neither erased nor on the retention schedule (add a statement, add it to rules::privacy::kind_of, or to NOT_ERASED_OR_RETAINED with the reason)", t.name));
         }
@@ -192,7 +250,11 @@ fn every_person_keyed_table_is_exported_and_erased_or_retained_or_explained() {
             ));
         }
     }
-    for (name, why) in NOT_EXPORTED.iter().chain(NOT_ERASED_OR_RETAINED) {
+    for (name, why) in NOT_EXPORTED
+        .iter()
+        .chain(NOT_ERASED_OR_RETAINED)
+        .chain(KEPT_ON_ERASURE)
+    {
         assert!(why.len() > 20, "{name}: the reason is too short to be one");
         if !tables.iter().any(|t| t.name == *name) {
             bad.push(format!(
@@ -228,6 +290,9 @@ fn inventory() -> String {
         let mut why = Vec::new();
         if let Some(r) = reason(NOT_EXPORTED, &t.name) {
             why.push(format!("Not exported: {r}"));
+        }
+        if let Some(r) = reason(KEPT_ON_ERASURE, &t.name) {
+            why.push(format!("Kept on erasure: {r}"));
         }
         if let Some(r) = reason(NOT_ERASED_OR_RETAINED, &t.name) {
             why.push(format!("Not erased or retained: {r}"));

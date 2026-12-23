@@ -505,20 +505,38 @@ async fn update_worker(
     } else {
         payload.manager_pid
     };
+    // The caller's scope over the new manager is settled before the transaction opens: a transaction that holds a lock never
+    // waits for a second connection.
+    let manager_org = match payload.manager_pid {
+        Some(manager_pid) => {
+            let organization: String = sqlx::query_scalar(
+                "SELECT organization_ref FROM workers WHERE pid = $1 AND deleted_at IS NULL",
+            )
+            .bind(manager_pid)
+            .fetch_optional(db::pool(&ctx))
+            .await?
+            .ok_or(Error::NotFound)?;
+            super::ensure_org_writable(&ctx, &caller, &organization).await?;
+            Some(organization)
+        }
+        None => None,
+    };
     let mut tx = db::pool(&ctx).begin().await?;
     if let Some(manager_pid) = payload.manager_pid {
         // Serialise manager-graph updates so two concurrent requests cannot race to form a cycle.
         sqlx::query("SELECT pg_advisory_xact_lock(hashtext('workers_manager_graph'))")
             .execute(&mut *tx)
             .await?;
-        let manager_org: String = sqlx::query_scalar(
+        // Still there, and still in the organization the caller was checked against.
+        let now: Option<String> = sqlx::query_scalar(
             "SELECT organization_ref FROM workers WHERE pid = $1 AND deleted_at IS NULL",
         )
         .bind(manager_pid)
         .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(Error::NotFound)?;
-        super::ensure_org_writable(&ctx, &caller, &manager_org).await?;
+        .await?;
+        if now.is_none() || now != manager_org {
+            return Err(Error::NotFound);
+        }
         let map = manager_map(&mut *tx).await?;
         if org::would_create_cycle(worker.pid, manager_pid, &map) {
             return Err(unprocessable("manager assignment would create a cycle"));

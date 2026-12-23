@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Service: unshared reviews are withheld from their subject, pulse responses leave nothing that leads to their author, an erasure removes
+  what is about the person only, and leave decisions at once no longer stall the service. Two migrations delete stored data: read the
+  upgrade notes in the service's changelog first.
+
 ### Fixed — wrong pay, lost data and a blocked upgrade, from the audit (WPM-T765–T767, T775, T776, T808–T810, 2026-12-22)
 
 - Service: overtime pays one rate at every FTE; people working their notice are paid, and a run names who it leaves out; one payroll run for an

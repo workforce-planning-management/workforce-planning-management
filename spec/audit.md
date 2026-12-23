@@ -18,7 +18,8 @@ counts) carry their detail in the snapshot.
 **One designed exception**: a pulse submission's audit row carries
 **no actor** (WPM-D20) — the trail records that a submission
 happened, never who made it, because an actor-stamped row would
-silently defeat the structural anonymity.
+silently defeat the structural anonymity. It names the survey, not
+the response.
 
 ## No audit, no write (WPM-D107)
 

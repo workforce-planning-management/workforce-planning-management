@@ -43,6 +43,8 @@ const TOMBSTONE_PERSON: &str = "person:00000000-0000-0000-0000-000000000000";
 
 /// The scrub placeholder for erased free text and names.
 const ERASED: &str = "[erased]";
+/// The `worker:` reference left where an erased person was named as an author.
+const TOMBSTONE_WORKER: &str = "worker:00000000-0000-0000-0000-000000000000";
 
 /// Rows keyed by one subject in `module` (helper macro: run the given statement, which aggregates the table's rows as JSON, on
 /// `tx`, and return them as that table's models, so the export has the model's shape, field order and formats).
@@ -90,6 +92,26 @@ const MASKED_EXPORT_SECTIONS: &[&str] = &[
     "expense_items",
 ];
 
+/// What the person's own export leaves out of a review that is not shared with them yet (WPM-R10): the rating and the text. The row
+/// stays, marked, and the exclusions say who can disclose the rest; HR's export has it in full.
+fn withhold_unshared_reviews(export: &mut serde_json::Value) {
+    let mut any = false;
+    for review in export["reviews"].as_array_mut().into_iter().flatten() {
+        if review["kind"] == "performance" && review["status"] != "shared" {
+            review["rating"] = serde_json::Value::Null;
+            review["content"] = serde_json::Value::Null;
+            review["withheld"] = serde_json::json!(true);
+            any = true;
+        }
+    }
+    if any && let Some(exclusions) = export["exclusions"].as_array_mut() {
+        exclusions.push(serde_json::json!(
+            "the rating and text of a review not shared yet: withheld from this copy (WPM-R10); \
+             ask HR, whose export includes them"
+        ));
+    }
+}
+
 /// `GET /api/workers/{pid}/subject-access` — everything WPM holds
 /// keyed to this worker, in one audited JSON document. Exclusions
 /// are named, not hidden: pulse responses (no author link exists,
@@ -116,10 +138,13 @@ async fn subject_access(
     // A masked read gets a masked export: the money is withheld, the rest is disclosed (WPM-R303, WPM-D243). Only HR may
     // have one; a masked caller who is neither the worker nor HR is refused below, as a payroll-only caller is.
     let masked = obligations.iter().any(|o| o == "mask");
+    let is_self = auth::require_auth()
+        && caller
+            .claims()
+            .is_some_and(|c| crate::rules::career::is_self(&c.sub, &worker.person_ref));
     if auth::require_auth()
         && let Some(claims) = caller.claims()
     {
-        let is_self = crate::rules::career::is_self(&claims.sub, &worker.person_ref);
         let is_hr_or_admin = claims
             .attrs
             .get("hr")
@@ -286,6 +311,9 @@ async fn subject_access(
              not WPM — coordinate subject access there too (WPM-D22)",
         ],
     });
+    if is_self {
+        withhold_unshared_reviews(&mut export);
+    }
     if masked && let Some(object) = export.as_object_mut() {
         // Every section that holds money is replaced by a note; what is withheld is named, so the export says what it
         // leaves out.
@@ -780,12 +808,106 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
             "allocations_deleted",
             format!("DELETE FROM allocations WHERE worker_pid = '{epid}'"),
         ),
+        // Ratings, feedback, plans, placements and assessments are about the person only. Nothing closes these rows, so no
+        // retention horizon would ever start for them: they go now, the parts before what they belong to.
+        (
+            "review_feedback_deleted",
+            format!(
+                "DELETE FROM feedback_entries WHERE review_pid IN (SELECT pid FROM reviews WHERE worker_pid = '{epid}')"
+            ),
+        ),
+        (
+            "review_goals_deleted",
+            format!(
+                "DELETE FROM goals WHERE review_pid IN (SELECT pid FROM reviews WHERE worker_pid = '{epid}')"
+            ),
+        ),
+        (
+            "reviews_deleted",
+            format!("DELETE FROM reviews WHERE worker_pid = '{epid}'"),
+        ),
+        // What they wrote about a colleague stays that colleague's record, without the words or the author, as for a 360 comment.
+        (
+            "feedback_given_scrubbed",
+            format!(
+                "UPDATE feedback_entries SET content = '{ERASED}', author_ref = '{TOMBSTONE_WORKER}' \
+                 WHERE author_ref = 'worker:{epid}' \
+                    OR author_ref = (SELECT upstream_worker_ref FROM workers WHERE pid = '{epid}')"
+            ),
+        ),
+        (
+            "development_plan_items_deleted",
+            format!(
+                "DELETE FROM development_plan_items WHERE plan_pid IN (SELECT pid FROM development_plans WHERE worker_pid = '{epid}')"
+            ),
+        ),
+        (
+            "development_plans_deleted",
+            format!("DELETE FROM development_plans WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "worker_skills_deleted",
+            format!("DELETE FROM worker_skills WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "training_enrollments_deleted",
+            format!("DELETE FROM training_enrollments WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "path_enrollments_deleted",
+            format!("DELETE FROM path_enrollments WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "program_placements_deleted",
+            format!("DELETE FROM program_placements WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "pipeline_memberships_deleted",
+            format!("DELETE FROM pipeline_members WHERE subject_pid = '{epid}'"),
+        ),
+        (
+            "assessment_results_deleted",
+            format!(
+                "DELETE FROM assessment_results WHERE assessment_pid IN (SELECT pid FROM assessments WHERE subject_pid = '{epid}')"
+            ),
+        ),
+        (
+            "assessments_deleted",
+            format!("DELETE FROM assessments WHERE subject_pid = '{epid}'"),
+        ),
+        // A membership recorded by person alone. It stays while they have another live record in the organization (a rehire).
+        (
+            "person_memberships_deleted",
+            format!(
+                "DELETE FROM organization_memberships m USING workers w \
+                 WHERE w.pid = '{epid}' AND m.worker_pid IS NULL AND m.person_ref = w.person_ref \
+                   AND m.organization_ref = w.organization_ref \
+                   AND NOT EXISTS (SELECT 1 FROM workers o WHERE o.person_ref = w.person_ref \
+                         AND o.organization_ref = w.organization_ref AND o.pid <> w.pid AND o.deleted_at IS NULL)"
+            ),
+        ),
         // Free-text leave reasons authored by the worker are scrubbed on erasure (WPM-D22).
         (
             "leave_request_reasons_scrubbed",
             format!("UPDATE leave_requests SET reason = NULL WHERE worker_pid = '{epid}'"),
         ),
     ]
+}
+
+/// Scrub the worker's identity in place, the employee number with it, and soft-delete the row (WPM-D22). A row deleted already
+/// keeps the time it was deleted.
+async fn scrub_identity(tx: &mut sqlx::PgConnection, epid: Uuid) -> Result<()> {
+    sqlx::query!(
+        "UPDATE workers SET display_name = $2, person_ref = $3, worker_number = $2, upstream_worker_ref = NULL,
+                            salary_minor = NULL, salary_currency = NULL, deleted_at = COALESCE(deleted_at, now())
+          WHERE pid = $1",
+        epid,
+        ERASED,
+        TOMBSTONE_PERSON,
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 /// Record an erasure in the ledger (WPM-D63): the pid and the time, nothing else.
@@ -837,25 +959,21 @@ pub async fn replay_erasures(pool: &sqlx::PgPool, since: Option<Date>) -> Result
     for epid in rows {
         crate::controllers::tally::bump(&mut report.considered);
         let mut tx = pool.begin().await?;
-        let found = sqlx::query!(
-            "UPDATE workers SET display_name = $2, person_ref = $3, upstream_worker_ref = NULL, salary_minor = NULL,
-                                salary_currency = NULL, deleted_at = COALESCE(deleted_at, now())
-              WHERE pid = $1",
-            epid,
-            ERASED,
-            TOMBSTONE_PERSON,
-        )
-        .execute(&mut *tx)
-        .await?
-        .rows_affected();
-        if found == 0 {
+        let found: Option<i32> =
+            sqlx::query_scalar("SELECT id FROM workers WHERE pid = $1 FOR UPDATE")
+                .bind(epid)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if found.is_none() {
             crate::controllers::tally::bump(&mut report.missing);
             tx.commit().await?;
             continue;
         }
+        // Before the identity goes: some statements find rows by it.
         for (_, statement) in erasure_statements(epid) {
             run_statement(&mut tx, statement).await?;
         }
+        scrub_identity(&mut tx, epid).await?;
         crate::db::audit(
             &mut tx,
             "worker",
@@ -907,23 +1025,13 @@ async fn erase(
              relationship is the lawful basis for the data)",
         ));
     }
-    // Identity fields scrubbed in place; the row soft-deleted.
-    sqlx::query!(
-        "UPDATE workers SET display_name = $2, person_ref = $3, upstream_worker_ref = NULL, salary_minor = NULL,
-                            salary_currency = NULL, deleted_at = now()
-          WHERE id = $1",
-        worker.id,
-        ERASED,
-        TOMBSTONE_PERSON,
-    )
-    .execute(&mut *tx)
-    .await?;
-    // Free text they authored, and rows that are about them only.
+    // Free text they authored, and rows that are about them only. Before the identity goes: some statements find rows by it.
     let mut counts = serde_json::Map::new();
     for (key, statement) in erasure_statements(epid) {
         let touched = run_statement(&mut tx, statement).await?;
         counts.insert(key.to_string(), serde_json::json!(touched));
     }
+    scrub_identity(&mut tx, epid).await?;
     record_erasure(&mut tx, epid).await?;
     crate::db::audit(
         &mut tx,

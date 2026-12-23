@@ -6,7 +6,8 @@
 //! different request is refused (`422`); a repeat that arrives while the first is still running is
 //! told to wait (`409`). A failure is not kept, so the caller may fix the request and retry under the
 //! same key. The key belongs to the caller: it is stored with the caller's identity, so no one can
-//! replay another caller's response. A request with no key is untouched. The rules are pure, in
+//! replay another caller's response. A pulse response is the exception: its author is not kept, here either
+//! (WPM-D20). A request with no key is untouched. The rules are pure, in
 //! [`crate::rules::idempotency`].
 
 use crate::absent::AbsentIsEmpty as _;
@@ -405,7 +406,13 @@ pub async fn idempotency_mw(
     if let Err(message) = rules::validate_key(&key) {
         return refuse(StatusCode::UNPROCESSABLE_ENTITY, &message);
     }
-    let actor = caller.actor().unwrap_or("anonymous").to_string();
+    let anonymous = rules::author_is_not_kept(req.method().as_str(), req.uri().path());
+    let actor = if anonymous {
+        rules::NO_AUTHOR
+    } else {
+        caller.actor().unwrap_or("anonymous")
+    }
+    .to_string();
     let (parts, body) = req.into_parts();
     let Ok(bytes) = to_bytes(body, rules::MAX_REQUEST_BYTES).await else {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, "request body too large");
@@ -414,7 +421,9 @@ pub async fn idempotency_mw(
         .uri
         .path_and_query()
         .map_or_else(|| parts.uri.path().to_string(), ToString::to_string);
-    let Some(fingerprint) = rules::fingerprint(parts.method.as_str(), &path_and_query, &bytes)
+    let fingerprinted: &[u8] = if anonymous { &[] } else { &bytes };
+    let Some(fingerprint) =
+        rules::fingerprint(parts.method.as_str(), &path_and_query, fingerprinted)
     else {
         return refuse(
             StatusCode::PAYLOAD_TOO_LARGE,

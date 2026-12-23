@@ -452,3 +452,51 @@ async fn payroll_runs_share_one_organization_boundary() {
     })
     .await;
 }
+
+/// A manager change by a caller scoped to one organization needs one database connection at a time (WPM-R304): with every
+/// other connection taken it still answers, in scope and out.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn a_manager_change_needs_one_connection() {
+    let (_keys, kid) = init_scope_env();
+    let caller = uuid::Uuid::new_v4();
+    let as_caller = bearer(sign_as(&kid, &caller.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-scope", &[("svc", &["true"])]));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &caller.to_string(), &mine, "member").await;
+        let mut made = Vec::new();
+        for (org, number) in [(&mine, "MC-W"), (&mine, "MC-M"), (&theirs, "MC-O")] {
+            let worker = request
+                .post("/api/workers")
+                .add_header("authorization", svc.clone())
+                .json(&json!({
+                    "person_ref": format!("person:{}", uuid::Uuid::new_v4()), "organization_ref": org,
+                    "worker_number": number, "display_name": number, "employment_type": "permanent",
+                    "department": "engineering", "job_title": "Engineer", "hired_on": "2020-01-05",
+                }))
+                .await;
+            assert_eq!(worker.status_code(), 200, "{}", worker.text());
+            made.push(worker.json::<Value>()["pid"].as_str().unwrap().to_string());
+        }
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let mut taken = Vec::new();
+        for _ in 1..pool.options().get_max_connections() {
+            taken.push(pool.acquire().await.unwrap());
+        }
+        for (manager, expected) in [(&made[1], 200), (&made[2], 404)] {
+            let changed = request
+                .put(&format!("/api/workers/{}", made[0]))
+                .add_header("authorization", as_caller.clone())
+                .json(&json!({ "manager_pid": manager }))
+                .await;
+            assert_eq!(changed.status_code(), expected, "{}", changed.text());
+        }
+        drop(taken);
+    })
+    .await;
+}
