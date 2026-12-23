@@ -1335,7 +1335,7 @@ The [audit](../docs/audits/2026-12-22.md) of `08bb9d86` found 93 things to corre
 are handled privately and come before step 3. The tasks are WPM-T765 to WPM-T807 in [tasks.md](tasks.md); the new requirements are WPM-R320 to
 WPM-R327. This order goes ahead of section AB's, whose open tasks keep their own order after it.
 
-**Advised order.**
+**Advised order.** Step 1 was built on 2026-12-22, with WPM-T808 to T810 from the audit's second pass, whose other findings are not yet tasks.
 
 1. **Wrong pay and lost data.** WPM-T765 (overtime for part-time workers), T766 (people working their notice), T767 (one run a month), T775 (contact
    details), T776 (Cancel). Small changes, each with a test that fails first.

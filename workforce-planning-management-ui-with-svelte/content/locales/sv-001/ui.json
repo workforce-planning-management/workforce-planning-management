@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Läser in…",
+    "retry": "Försök igen",
     "error": "Det gick inte att läsa in",
     "status": "Status",
     "department": "Avdelning",
@@ -242,6 +243,14 @@
     "expiring": "Certifikat som snart går ut"
   },
   "pay": {
+    "leftOff": "Inte med i den här körningen",
+    "leftOffReason": {
+      "off_payroll": "Betalas utanför lönekörningen",
+      "onboarding": "Ännu inte aktiv",
+      "no_end_date": "Anställningen har upphört, men inget slutdatum är registrerat",
+      "status_unknown": "Okänd status",
+      "no_salary": "Ingen lön registrerad"
+    },
     "calculate": "Beräkna",
     "pay": "Markera som betald",
     "gross": "Brutto",

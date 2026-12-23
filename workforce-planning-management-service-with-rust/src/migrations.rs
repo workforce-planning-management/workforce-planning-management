@@ -113,6 +113,61 @@ async fn adopt_seaorm_history(pool: &PgPool) -> Result<()> {
     Ok(())
 }
 
+/// The migrations whose files changed after v0.1.4 had shipped them (the settings rename, WPM-T604), each with the SHA-384 of the
+/// file v0.1.4 ran. Four changed only a comment; the fifth, the webhook table, changed a `CHECK` that migration 000146 brings
+/// into line on every database. The list is closed: a released migration is never edited again, which a test holds.
+pub const REWORDED_AFTER_V0_1_4: [(i64, &str); 5] = [
+    (
+        20_261_011_000_059,
+        "e768ef8020d9096b6a76d44797bf3e9d103c894f2c42b826e062967fa7cb2df13e1de8b55d8651298c062edcc67c5807",
+    ),
+    (
+        20_261_011_000_060,
+        "c4b1cc1677ec6cabe2a11644717c6ef921ab07e82d29f6947b4b35ed6a2da6fd437f92d64b0d06f0a4cffb0b96221c54",
+    ),
+    (
+        20_261_024_000_085,
+        "00e4baef2c3ad6e134916461d893ab7658bdc8ed7a142baff58192f932295fb0f19db5670b171e4bfa58f13201e065ce",
+    ),
+    (
+        20_261_031_000_115,
+        "0ce639b98b78475d22c5538cbe3538329df11af26223d7333aa1761dc2c917521e9e16924b28c1a114a938f8d3b9c91d",
+    ),
+    (
+        20_261_103_000_121,
+        "7d493e128f1c798716ae71663e9626c883ebd40889fad02173fcfe20a886c6397e4c7462a7a70e94c2c5ffbeb16c6b1d",
+    ),
+];
+
+/// Record the current checksum for a migration that v0.1.4 applied from its earlier wording, so a v0.1.4 database can be upgraded.
+/// Only that exact earlier checksum is replaced: any other difference still stops the boot. A no-op everywhere else.
+async fn accept_v0_1_4_wording(pool: &PgPool) -> Result<()> {
+    let recorded: bool = sqlx::query_scalar("SELECT to_regclass('_sqlx_migrations') IS NOT NULL")
+        .fetch_one(pool)
+        .await?;
+    if !recorded {
+        return Ok(());
+    }
+    for (version, earlier) in REWORDED_AFTER_V0_1_4 {
+        let Some(current) = MIGRATOR.iter().find(|m| m.version == version) else {
+            continue;
+        };
+        let updated = sqlx::query(
+            "UPDATE _sqlx_migrations SET checksum = $1 WHERE version = $2 AND checksum = decode($3, 'hex')",
+        )
+        .bind(current.checksum.as_ref())
+        .bind(version)
+        .bind(earlier)
+        .execute(pool)
+        .await?
+        .rows_affected();
+        if updated > 0 {
+            tracing::info!(version, "accepted the wording v0.1.4 applied");
+        }
+    }
+    Ok(())
+}
+
 /// Apply what is pending, after adopting a `SeaORM` history. `sqlx` holds a lock while it migrates, so instances booting together
 /// take turns.
 ///
@@ -120,6 +175,7 @@ async fn adopt_seaorm_history(pool: &PgPool) -> Result<()> {
 /// An unknown or broken `SeaORM` history, a failed migration, or an applied migration whose file has changed.
 pub async fn up(pool: &PgPool) -> Result<()> {
     adopt_seaorm_history(pool).await?;
+    accept_v0_1_4_wording(pool).await?;
     MIGRATOR
         .run(pool)
         .await
@@ -171,7 +227,7 @@ mod tests {
 
     #[test]
     fn every_migration_file_has_a_seaorm_shaped_version() {
-        assert_eq!(MIGRATOR.iter().count(), 145);
+        assert_eq!(MIGRATOR.iter().count(), 147);
         for m in MIGRATOR.iter() {
             let name = format!(
                 "m{}_{}_x",
@@ -180,6 +236,26 @@ mod tests {
             );
             assert_eq!(seaorm_version(&name), Some(m.version));
         }
+    }
+
+    /// A database that ran a migration refuses to start when its file changes, so a released file is never edited: a change is a new
+    /// migration. After a release, move `RELEASED` to its last migration and take the new digest from the failure.
+    #[test]
+    fn a_released_migration_is_never_edited() {
+        use sha2::{Digest, Sha384};
+        const RELEASED: i64 = 20_261_211_000_145; // v0.2.2
+        const DIGEST: &str = "397fbc5de67c68a8666aeb245f6bb26e230ca0f96b92433cc014f626a74c5d12435b122bd57f4ab988b90fb1e3767277";
+        let mut all = Sha384::new();
+        for m in MIGRATOR.iter().filter(|m| m.version <= RELEASED) {
+            all.update(m.version.to_be_bytes());
+            all.update(&m.checksum);
+        }
+        let digest = all.finalize().iter().fold(String::new(), |mut hex, byte| {
+            use std::fmt::Write as _;
+            write!(hex, "{byte:02x}").expect("a string takes every write");
+            hex
+        });
+        assert_eq!(digest, DIGEST, "a released migration was edited");
     }
 
     #[test]

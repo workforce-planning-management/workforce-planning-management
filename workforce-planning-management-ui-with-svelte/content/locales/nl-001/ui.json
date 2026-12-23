@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Laden…",
+    "retry": "Opnieuw proberen",
     "error": "Laden mislukt",
     "status": "Status",
     "department": "Afdeling",
@@ -242,6 +243,14 @@
     "expiring": "Certificaten die verlopen"
   },
   "pay": {
+    "leftOff": "Niet in deze run opgenomen",
+    "leftOffReason": {
+      "off_payroll": "Buiten de salarisadministratie betaald",
+      "onboarding": "Nog niet actief",
+      "no_end_date": "Dienstverband beëindigd, maar geen einddatum vastgelegd",
+      "status_unknown": "Status niet herkend",
+      "no_salary": "Geen salaris vastgelegd"
+    },
     "calculate": "Berekenen",
     "pay": "Als betaald markeren",
     "gross": "Bruto",

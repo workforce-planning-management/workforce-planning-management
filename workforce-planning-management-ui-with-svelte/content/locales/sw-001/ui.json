@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Inapakia…",
+    "retry": "Jaribu tena",
     "error": "Imeshindwa kupakia",
     "status": "Hali",
     "department": "Idara",
@@ -242,6 +243,14 @@
     "expiring": "Vyeti vinavyokaribia kuisha"
   },
   "pay": {
+    "leftOff": "Hawamo katika uendeshaji huu",
+    "leftOffReason": {
+      "off_payroll": "Analipwa nje ya orodha ya mishahara",
+      "onboarding": "Bado si amilifu",
+      "no_end_date": "Ajira imeisha, lakini tarehe ya mwisho haijarekodiwa",
+      "status_unknown": "Hali haitambuliki",
+      "no_salary": "Hakuna mshahara uliorekodiwa"
+    },
     "calculate": "Kokotoa",
     "pay": "Weka alama kuwa imelipwa",
     "gross": "Jumla",

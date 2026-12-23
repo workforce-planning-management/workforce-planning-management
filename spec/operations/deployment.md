@@ -238,7 +238,7 @@ test fails if a task is neither scheduled there nor named as run by hand. Or sch
 | `task early_warning_sweep` | daily | Opens and closes early warnings; the day a condition is first true is the day of the first sweep that saw it |
 | `task oversight_pack_freeze` | first days of the month | Freezes last month's oversight pack, once per organization and month |
 | `task verify_audit_chain` | daily | Checks the audit hash chain; exits with an error when it is broken. Keep its head hash outside the database |
-| `task snapshot_headcount` | daily | Headcount history cannot be backfilled |
+| `task snapshot_headcount` | daily | Records yesterday, the last day that is over, unless given `as_of:`. Headcount history cannot be backfilled |
 | `task engagement_end_reminders` | daily | Tells the manager and HR about an engagement ending within 60 calendar days (`days_ahead:N`), or ended with no decision; once per end date |
 | `task rota_reminders` | daily | Tells whoever's on-call turn starts tomorrow |
 | `task pay_progression_reminders` | daily | Tells who becomes eligible for a pay step within 30 calendar days |

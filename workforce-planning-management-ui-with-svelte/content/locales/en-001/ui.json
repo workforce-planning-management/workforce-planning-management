@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Loading…",
+    "retry": "Try again",
     "error": "Failed to load",
     "status": "Status",
     "department": "Department",
@@ -242,6 +243,14 @@
     "expiring": "Expiring certificates"
   },
   "pay": {
+    "leftOff": "Left off this run",
+    "leftOffReason": {
+      "off_payroll": "Paid outside payroll",
+      "onboarding": "Not yet active",
+      "no_end_date": "Employment ended, but no end date is recorded",
+      "status_unknown": "Status not recognised",
+      "no_salary": "No salary recorded"
+    },
     "calculate": "Calculate",
     "pay": "Mark paid",
     "gross": "Gross",

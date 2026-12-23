@@ -610,10 +610,10 @@ extracted directly from `docs/faq/index.md` via `marked`, escaping `<` as `\u003
 separate hand-written FAQ JSON file (drifts from the Markdown) or claiming production readiness. See
 [github-pages-site.md](github-pages-site.md).
 
-## WPM-D266 — The hourly rate comes from the full-time salary (proposed 2026-12-22)
+## WPM-D266 — The hourly rate comes from the full-time salary (2026-12-22)
 
 WPM-R320. The salary field is the full-time-equivalent figure, and the month's minutes are a full-time month's. Dividing a base already scaled by
-FTE by those minutes scales the rate twice. **Proposed:** hourly rate = full-time annual salary / 12 / the full-time month's minutes, for contractual
+FTE by those minutes scales the rate twice. **Decided:** hourly rate = full-time annual salary / 12 / the full-time month's minutes, for contractual
 overtime and for the statutory premium; FTE scales base pay only. **Rejected:** scaling the month's minutes by FTE, which gives the same figure with
 more rounding. See [payroll-compensation.md](payroll-compensation.md).
 

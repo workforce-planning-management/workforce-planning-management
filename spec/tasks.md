@@ -8644,20 +8644,26 @@ Nothing here is committed, released or published.
 ## Audit of 2026-12-22 ([report](../docs/audits/2026-12-22.md), [plan.md](plan.md) section AC), proposed 2026-12-22
 
 From an audit of `08bb9d86`. Each entry's evidence and file references are in the report. The findings come from reading unless an entry
-says "run"; the high ones were read twice. Nothing here is built. Security and privacy findings are handled privately
+says "run"; the high ones were read twice. Tick marks say what is built. Security and privacy findings are handled privately
 ([SECURITY.md](../SECURITY.md) section 6) and are not listed.
 
 ### Wrong pay, wrong records
 
-- [ ] WPM-T765 (2026-12-22) **One overtime rate for full-time and part-time.** *(WPM-R320, WPM-D266)* High. The rate is taken from the base after
+- [x] WPM-T765 (2026-12-22) **One overtime rate for full-time and part-time.** *(WPM-R320, WPM-D266)* High. The rate is taken from the base after
       FTE scaling, so a 50% worker is paid half an hour's rate (run). Correct `compute_payslip_with_premium` and the statutory premium, and the
       request test that expects the half rate. **Acceptance:** the same overtime at the same full-time salary pays the same at 100%, 50% and 1%.
       **Owner:** arrears for runs already paid.
-- [ ] WPM-T766 (2026-12-22) **A person working their notice is paid, and a run names who it left out.** *(WPM-R321; amends WPM-D257)* High.
+      *Done 2026-12-22:* the rate is a full-time month's pay over its minutes (`full_time_month_minor`), for both kinds of overtime. Paid runs are
+      left as they are; whether arrears are owed stays with the owner.
+- [x] WPM-T766 (2026-12-22) **A person working their notice is paid, and a run names who it left out.** *(WPM-R321; amends WPM-D257)* High.
       `offboarding` counts only with a `terminated_on`, which only termination sets. **Acceptance:** a worker moved to `offboarding` in the period
       has a payslip; the calculation's answer lists each worker left off with a reason code.
-- [ ] WPM-T767 (2026-12-22) **One payroll run for an organization and month.** *(WPM-R322)* High. A partial unique index, and a `422` naming the
+      *Done 2026-12-22:* `run_standing` decides who is paid and why not; the answer's `left_off` is shown on the run's page, in the 21 languages (AI-written,
+      unreviewed).
+- [x] WPM-T767 (2026-12-22) **One payroll run for an organization and month.** *(WPM-R322)* High. A partial unique index, and a `422` naming the
       existing run. The migration must say what it does when duplicates already exist. **Acceptance:** two requests at once make one run.
+      *Done 2026-12-22:* migration 000147. Several runs already stored for one month are kept: the one that got furthest holds the month, the others are marked
+      `repeats_month` and cannot be calculated, approved or paid.
 - [ ] WPM-T768 (2026-12-22) **Ending employment has a date and does what the spec says.** *(WPM-R323)* Medium. An effective date, by default the
       leaver record's last day; future shifts, open enrolments and posts held are dealt with in the same transaction, or [hr-core.md](hr-core.md)
       is corrected. **Owner:** which.
@@ -8680,10 +8686,12 @@ says "run"; the high ones were read twice. Nothing here is built. Security and p
 
 ### The interface loses or misreports data
 
-- [ ] WPM-T775 (2026-12-22) **Contact details cannot be wiped by a failed read.** *(WPM-R326)* High. No form until the first read succeeds; a retry when
+- [x] WPM-T775 (2026-12-22) **Contact details cannot be wiped by a failed read.** *(WPM-R326)* High. No form until the first read succeeds; a retry when
       it fails. **Acceptance:** component tests with a failed and a delayed read.
-- [ ] WPM-T776 (2026-12-22) **Cancel cancels.** *(WPM-R326)* High. Dismissing the note prompt in `AdjustmentRequests` and `ErgonomicAssessments` sends
+      *Done 2026-12-22:* browser test with a failed read and a retry. A delayed read shows the loading text and no form (not tested on its own).
+- [x] WPM-T776 (2026-12-22) **Cancel cancels.** *(WPM-R326)* High. Dismissing the note prompt in `AdjustmentRequests` and `ErgonomicAssessments` sends
       nothing; replace the prompt with a form in the page. **Acceptance:** a test that dismisses and sees no request.
+      *Done 2026-12-22:* both prompts are forms in the page.
 - [ ] WPM-T777 (2026-12-22) **Typed text survives a reload and a refusal.** *(WPM-R326)* Medium. The yearly review page and the planning notes. Block
       signing while there are unsaved edits; the service refuses a write over a version the writer has not read (`409`).
 - [ ] WPM-T778 (2026-12-22) **One action, one key, on the web and on the phone.** *(WPM-R326, WPM-R132)* Medium. A shared submit helper holds a busy state
@@ -8765,3 +8773,14 @@ says "run"; the high ones were read twice. Nothing here is built. Security and p
       the instruction in `AGENTS.md` from every file in `spec/` to the index and the topic files for the change. **Owner:** the wording of that rule.
 - [ ] WPM-T807 (2026-12-22) **A rehire with new contact details is proposed.** *(WPM-R134)* Low. Full name and birth date agree, email and phone differ: 0.64, under the
       review line (run). The service is not affected. Add the `(+44)` and `tel:` forms to WPM-T717.
+
+### From the second pass, built 2026-12-22
+
+- [x] WPM-T808 (2026-12-22) **A database migrated by v0.1.4 can be upgraded.** *(WPM-D193)* High. The settings rename (WPM-T604) reworded five migrations that
+      v0.1.4 had shipped, so the migrator refused such a database. `migrations::up` now accepts exactly those five earlier checksums and no
+      other; migration 000146 gives the webhook table one rule on every database; a test holds that a released migration is never edited.
+- [x] WPM-T809 (2026-12-22) **A headcount snapshot counts who left.** High. The daily task recorded today at 01:30, before anyone could leave that day, and the next
+      window began after it, so leavers were never counted. It records yesterday. The day of the upgrade itself is still missed, and
+      history already recorded is not corrected.
+- [x] WPM-T810 (2026-12-22) **The claim on screen is the claim approved, and deductions of one name both show.** *(WPM-R326)* Medium. A new view for each expense
+      claim on the worker's page and My page; payslip lines are keyed by place, not by label.

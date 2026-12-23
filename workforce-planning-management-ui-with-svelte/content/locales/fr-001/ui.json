@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Chargement…",
+    "retry": "Réessayer",
     "error": "Échec du chargement",
     "status": "Statut",
     "department": "Service",
@@ -243,6 +244,14 @@
     "expiring": "Certificats expirant"
   },
   "pay": {
+    "leftOff": "Non inclus dans cette paie",
+    "leftOffReason": {
+      "off_payroll": "Payé hors paie",
+      "onboarding": "Pas encore actif",
+      "no_end_date": "Emploi terminé, mais aucune date de fin enregistrée",
+      "status_unknown": "Statut non reconnu",
+      "no_salary": "Aucun salaire enregistré"
+    },
     "calculate": "Calculer",
     "pay": "Marquer payé",
     "gross": "Brut",

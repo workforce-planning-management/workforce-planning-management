@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "加载中…",
+    "retry": "重试",
     "error": "加载失败",
     "status": "状态",
     "department": "部门",
@@ -241,6 +242,14 @@
     "expiring": "即将到期的证书"
   },
   "pay": {
+    "leftOff": "未纳入本次工资核算",
+    "leftOffReason": {
+      "off_payroll": "在工资单之外支付",
+      "onboarding": "尚未在职",
+      "no_end_date": "雇佣已结束，但未记录结束日期",
+      "status_unknown": "状态无法识别",
+      "no_salary": "未记录工资"
+    },
     "calculate": "计算",
     "pay": "标记已付",
     "gross": "总额",

@@ -209,6 +209,68 @@ test.describe("Expense claims", () => {
     await expect(panel.getByTestId("expense-status")).toContainText("Draft");
   });
 
+  test("opening another claim never leaves the last one's actions on screen (WPM-R326)", async ({
+    page,
+  }) => {
+    const ids = {
+      a: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      b: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    };
+    const summary = (pid: string, title: string) => ({
+      pid,
+      worker_pid: WORKER.pid,
+      title,
+      description: null,
+      currency: "GBP",
+      status: "submitted",
+      total_minor: 4250,
+      item_count: 1,
+      submitted_at: null,
+      decided_at: null,
+      decision_note: null,
+      reimbursed_on: null,
+      on_behalf: false,
+      worker_name: WORKER.display_name,
+    });
+    await page.route(
+      `**/api/proxy/workers/${WORKER.pid}/expense-claims`,
+      (route) =>
+        route.fulfill({
+          json: [summary(ids.a, "Claim A"), summary(ids.b, "Claim B")],
+        }),
+    );
+    const detail = (pid: string, title: string) => ({
+      ...summary(pid, title),
+      items: [],
+      can: {
+        edit: false,
+        submit: false,
+        withdraw: false,
+        cancel: false,
+        decide: true,
+        reimburse: false,
+      },
+    });
+    await page.route(`**/api/proxy/expense-claims/${ids.a}`, (route) =>
+      route.fulfill({ json: detail(ids.a, "Claim A") }),
+    );
+    // Claim B is slow to answer.
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/api/proxy/expense-claims/${ids.b}`, async (route) => {
+      await slow;
+      return route.fulfill({ json: detail(ids.b, "Claim B") });
+    });
+    await page.goto("/me");
+    const panel = page.getByTestId("expense-claims");
+    await panel.getByRole("button", { name: "Claim A" }).click();
+    await expect(panel.getByTestId("expense-approve")).toBeVisible();
+    await panel.getByRole("button", { name: "Claim B" }).click();
+    await expect(panel.getByTestId("expense-approve")).toHaveCount(0);
+    answer();
+    await expect(panel.getByTestId("expense-approve")).toBeVisible();
+  });
+
   test("no currency is assumed: a claim cannot start until the person names one (WPM-T376)", async ({
     page,
   }) => {

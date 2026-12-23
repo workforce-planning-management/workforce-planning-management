@@ -9,10 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — wrong pay, lost data and a blocked upgrade, from the audit (WPM-T765–T767, T775, T776, T808–T810, 2026-12-22)
+
+- Service: overtime pays one rate at every FTE; people working their notice are paid, and a run names who it leaves out; one payroll run for an
+  organization and month; a v0.1.4 database can be upgraded; daily headcount snapshots count leavers. Interface: contact details cannot be
+  wiped by a failed read, Cancel sends nothing, and Approve acts on the claim shown. Details and upgrade notes in each subproject's changelog.
+
 ### Added — an audit, and the work from it (WPM-T765–T807, 2026-12-22)
 
 - [docs/audits/2026-12-22.md](docs/audits/2026-12-22.md): 179 findings in two passes, test coverage against 99%, and an advised order. The specification gains the
-  proposed WPM-R320–R327 and WPM-D266–D268, plan section AC and 43 tasks, which cover the first pass. No code changed.
+  proposed WPM-R320–R327 and WPM-D266–D268, plan section AC and 43 tasks, which cover the first pass.
 
 ## Service 0.2.2, domain rules 0.2.2, and matcher 0.3.1 - 2026-12-20
 

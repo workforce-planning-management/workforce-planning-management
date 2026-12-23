@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — lost data and wrong actions, from the audit of 2026-12-22 (WPM-R326)
+
+- **Contact details cannot be wiped by a failed read** (WPM-T775). There is no form until the first read succeeds; when it fails, "Try again".
+- **Cancel sends nothing** (WPM-T776). Agreeing an adjustment and noting an ergonomic issue are forms in the page, not a browser prompt whose Cancel still saved.
+- **Approve acts on the expense claim shown** (WPM-T810), on the worker's page and My page.
+- **Two deductions of one name both show** on a payslip (WPM-T810); before, the page did not render.
+
+### Added — who a payroll run leaves off (WPM-R321, WPM-T766, 2026-12-22)
+
+After a calculation the run's page lists each person employed in the month who has no payslip, and why. Strings in every locale
+(AI-written, not reviewed by native speakers).
+
 ### Changed — Vitest Node environment for pure unit tests (WPM-T762, 2026-12-18)
 
 - Added `// @vitest-environment node` to the 55 pure non-DOM unit test files under `tests/unit/`, keeping the 7 component, `localStorage`, and SvelteKit-redirect suites on `jsdom`. Warm `vitest run` dropped from 7.00 s (7.55 s wall) to 2.33 s (2.87 s wall) across the same 62 files and 523 tests.

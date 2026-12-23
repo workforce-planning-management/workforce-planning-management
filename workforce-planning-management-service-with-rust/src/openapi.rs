@@ -128,11 +128,11 @@ pub fn spec() -> Value {
             "/api/succession-candidates/{pid}": { "put": { "tags": ["talent"], "summary": "Move a successor's readiness or rank (readiness may go down)", "responses": ok("Candidate") } },
             "/api/succession-plans/{pid}/candidates": { "post": { "tags": ["development"], "summary": "Add a ranked candidate (ready_now|ready_1y|ready_2y)", "responses": created } },
             "/api/payroll-runs": {
-                "post": { "tags": ["payroll"], "summary": "Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422", "responses": created },
+                "post": { "tags": ["payroll"], "summary": "Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422. An organization has one live run for a month: a second is 422 naming the first (WPM-R322)", "responses": created },
                 "get": { "tags": ["payroll"], "summary": "List runs", "responses": ok("Runs") }
             },
             "/api/payroll-runs/{pid}": { "get": { "tags": ["payroll"], "summary": "Fetch a run", "responses": ok("Run") } },
-            "/api/payroll-runs/{pid}/calculate": { "post": { "tags": ["payroll"], "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). 422 for a stored run whose period is not one complete calendar month", "responses": transition } },
+            "/api/payroll-runs/{pid}/calculate": { "post": { "tags": ["payroll"], "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321). 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers", "responses": transition } },
             "/api/payroll-runs/{pid}/approve": { "post": { "tags": ["payroll"], "summary": "Approve (immutable thereafter)", "responses": transition } },
             "/api/payroll-runs/{pid}/pay": { "post": { "tags": ["payroll"], "summary": "Mark paid", "responses": transition } },
             "/api/payroll-runs/{pid}/reopen": { "post": { "tags": ["payroll"], "summary": "Reopen calculated → draft", "responses": transition } },

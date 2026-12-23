@@ -3,6 +3,10 @@
 //!
 //! Run it on a schedule (daily or weekly): the history it accrues is what
 //! workforce forecasting projects from, and it cannot be backfilled.
+//! With no date it records **yesterday**, the last day that is over: ending
+//! employment is dated the day it is entered, so a snapshot of today taken
+//! early in the morning would miss everyone who leaves later that day, and
+//! the next window starts after it.
 //! Idempotent — a (organization, department, date) already recorded is
 //! left alone, so a re-run changes nothing.
 
@@ -23,7 +27,7 @@ impl Task for SnapshotHeadcount {
         TaskInfo {
             name: "snapshot_headcount".to_string(),
             detail:
-                "Record an aggregate headcount snapshot (optional as_of:YYYY-MM-DD; idempotent)"
+                "Record an aggregate headcount snapshot (optional as_of:YYYY-MM-DD, by default yesterday; idempotent)"
                     .to_string(),
         }
     }
@@ -33,7 +37,9 @@ impl Task for SnapshotHeadcount {
             Ok(text) => text
                 .parse::<Date>()
                 .map_err(|e| Error::string(&format!("as_of must be YYYY-MM-DD: {e}")))?,
-            Err(_) => crate::dates::today(),
+            Err(_) => crate::dates::today()
+                .yesterday()
+                .map_err(|e| Error::string(&format!("no day before today: {e}")))?,
         };
         let written = run_snapshot(crate::db::pool(ctx), as_of).await?;
         tracing::info!(%as_of, written, "headcount snapshot recorded");

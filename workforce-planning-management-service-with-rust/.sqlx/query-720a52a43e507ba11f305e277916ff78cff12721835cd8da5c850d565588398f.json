@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payroll_runs (pid, organization_ref, period_start, period_end, status, approved_by, notes, deleted_at)\n         VALUES ($1, $2, $3, $4, 'draft', NULL, $5, NULL)\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Date",
+        "Date",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "720a52a43e507ba11f305e277916ff78cff12721835cd8da5c850d565588398f"
+}

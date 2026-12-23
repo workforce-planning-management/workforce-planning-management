@@ -13060,7 +13060,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422 */
+        /** Open a draft run (organization URN + period). The period is one complete calendar month, first day to last: base pay is a monthly amount and no other period is prorated, so anything else is 422. An organization has one live run for a month: a second is 422 naming the first (WPM-R322) */
         post: {
             parameters: {
                 query?: never;
@@ -13189,7 +13189,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). 422 for a stored run whose period is not one complete calendar month */
+        /** Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321). 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers */
         post: {
             parameters: {
                 query?: never;

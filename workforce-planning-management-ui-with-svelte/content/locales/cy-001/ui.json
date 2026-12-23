@@ -180,6 +180,7 @@
   },
   "common": {
     "loading": "Wrthi'n llwytho…",
+    "retry": "Rhowch gynnig arall arni",
     "error": "Methwyd llwytho",
     "status": "Statws",
     "department": "Adran",
@@ -246,6 +247,14 @@
     "expiring": "Tystysgrifau'n dod i ben"
   },
   "pay": {
+    "leftOff": "Heb eu cynnwys yn y rhediad hwn",
+    "leftOffReason": {
+      "off_payroll": "Telir y tu allan i'r gyflogres",
+      "onboarding": "Ddim yn weithredol eto",
+      "no_end_date": "Daeth y gyflogaeth i ben, ond nid oes dyddiad gorffen wedi'i gofnodi",
+      "status_unknown": "Statws anhysbys",
+      "no_salary": "Dim cyflog wedi'i gofnodi"
+    },
     "calculate": "Cyfrifo",
     "pay": "Nodi fel talwyd",
     "gross": "Gros",

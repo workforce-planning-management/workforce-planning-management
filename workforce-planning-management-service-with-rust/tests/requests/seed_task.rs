@@ -93,7 +93,7 @@ async fn the_seed_is_refused_outside_development_and_test() {
 #[ignore = "needs a database"]
 // Each reminder task runs with a stated day and window, and refuses a day that is not a date and a window out of range.
 async fn the_reminder_tasks_read_their_day_and_window_and_refuse_bad_ones() {
-    crate::requests::request_open(|_server, ctx| async move {
+    crate::requests::request_open(|server, ctx| async move {
         let mut tasks = Tasks::default();
         App::register_tasks(&mut tasks);
         let vars = |pairs: &[(&str, &str)]| {
@@ -135,6 +135,23 @@ async fn the_reminder_tasks_read_their_day_and_window_and_refuse_bad_ones() {
                 "{name}: window out of range"
             );
         }
+        let org = crate::requests::an_org();
+        let worker = crate::requests::seed_worker!(&server, &org, "E-4901", None).await;
+        crate::requests::activate!(&server, &worker).await;
+        // With no date a snapshot records yesterday, a day that is over, so whoever leaves later today is not missed.
+        tasks
+            .run("snapshot_headcount", &ctx, &vars(&[]))
+            .await
+            .expect("snapshot_headcount runs");
+        let yesterday = workforce_planning_management::dates::today()
+            .yesterday()
+            .unwrap();
+        let newest: Option<String> =
+            sqlx::query_scalar("SELECT max(as_of)::text FROM headcount_snapshots")
+                .fetch_one(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        assert_eq!(newest, Some(yesterday.to_string()));
         // The tasks that take only a day refuse one that is not a date, before doing anything.
         for name in [
             "early_warning_sweep",

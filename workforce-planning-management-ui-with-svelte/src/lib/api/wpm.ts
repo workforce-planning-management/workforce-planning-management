@@ -72,6 +72,7 @@ import type {
   QueuedQualification,
   QualificationRequirement,
   QualificationRollupRow,
+  PayrollLeftOff,
   PayrollRun,
   Ratio,
   Requisition,
@@ -626,7 +627,7 @@ export function getRun(pid: string, init?: FetchLike): Promise<PayrollRun> {
 export function runAction(
   pid: string,
   action: "calculate" | "approve" | "pay" | "reopen",
-): Promise<PayrollRun> {
+): Promise<PayrollRun & { left_off?: PayrollLeftOff[] }> {
   return api(`/payroll-runs/${pid}/${action}`, { method: "POST" });
 }
 

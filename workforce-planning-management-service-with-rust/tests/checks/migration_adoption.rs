@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, Executor, PgConnection};
-use workforce_planning_management::migrations::{MIGRATOR, up};
+use workforce_planning_management::migrations::{MIGRATOR, REWORDED_AFTER_V0_1_4, up};
 
 /// Where a SeaORM release stopped: the first this many migrations.
 const STOPPED_AT: usize = 100;
@@ -104,6 +104,110 @@ async fn a_seaorm_history_is_adopted_and_only_the_newer_migrations_run() {
         .await
         .expect("count");
     assert_eq!(again, i64::try_from(rows.len()).unwrap());
+
+    pool.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {name} WITH (FORCE)"
+    )))
+    .execute(&mut admin)
+    .await
+    .expect("drop");
+}
+
+/// How many migrations v0.1.4 shipped.
+const V0_1_4: usize = 133;
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test main -- --ignored`"]
+async fn a_v0_1_4_database_is_upgraded() {
+    let name = format!(
+        "wpm_adoption_{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..12]
+    );
+    let mut admin = PgConnection::connect(&admin_url()).await.expect("connect");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&mut admin)
+        .await
+        .expect("create");
+    let pool = PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&url_for(&name))
+        .await
+        .expect("pool");
+
+    // What v0.1.4 left: its 133 migrations, five of them under their earlier checksums, and the webhook table's earlier rule.
+    let shipped: Vec<_> = MIGRATOR.iter().take(V0_1_4).cloned().collect();
+    Migrator {
+        migrations: Cow::Owned(shipped),
+        ..Migrator::DEFAULT
+    }
+    .run(&pool)
+    .await
+    .expect("v0.1.4's migrations");
+    for (version, earlier) in REWORDED_AFTER_V0_1_4 {
+        let changed = sqlx::query(
+            "UPDATE _sqlx_migrations SET checksum = decode($1, 'hex') WHERE version = $2",
+        )
+        .bind(earlier)
+        .bind(version)
+        .execute(&pool)
+        .await
+        .expect("earlier checksum")
+        .rows_affected();
+        assert_eq!(changed, 1, "{version}");
+    }
+    sqlx::raw_sql(
+        "ALTER TABLE webhook_subscriptions DROP CONSTRAINT webhook_subscriptions_secret_ref_check;
+         ALTER TABLE webhook_subscriptions ADD CONSTRAINT webhook_subscriptions_secret_ref_check
+             CHECK (secret_ref ~ '^WPM_WEBHOOK_SECRET_[A-Z0-9_]{1,60}$');
+         INSERT INTO webhook_subscriptions (pid, name, url, kinds, secret_ref)
+             VALUES (gen_random_uuid(), 'Payroll', 'https://hooks.example/wpm', ARRAY['worker_terminated'], 'WPM_WEBHOOK_SECRET_PAYROLL');
+         INSERT INTO payroll_runs (pid, organization_ref, period_start, period_end, status, notes)
+             VALUES (gen_random_uuid(), 'organization:a', '2026-07-01', '2026-07-31', 'draft', 'second'),
+                    (gen_random_uuid(), 'organization:a', '2026-07-01', '2026-07-31', 'paid', 'first'),
+                    (gen_random_uuid(), 'organization:b', '2026-07-01', '2026-07-31', 'draft', 'only');",
+    )
+    .execute(&pool)
+    .await
+    .expect("v0.1.4's rows");
+
+    up(&pool).await.expect("upgrade");
+
+    let applied: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+        .fetch_one(&pool)
+        .await
+        .expect("count");
+    assert_eq!(applied, i64::try_from(MIGRATOR.iter().count()).unwrap());
+    let secret: String = sqlx::query_scalar("SELECT secret_ref FROM webhook_subscriptions")
+        .fetch_one(&pool)
+        .await
+        .expect("subscription");
+    assert_eq!(
+        secret,
+        "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_PAYROLL"
+    );
+    // Two runs for one month: the paid one keeps it, the other is marked and nothing is deleted (WPM-R322).
+    let runs: Vec<(String, bool)> =
+        sqlx::query_as("SELECT notes, repeats_month FROM payroll_runs ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .expect("runs");
+    assert_eq!(
+        runs,
+        [
+            ("second".to_string(), true),
+            ("first".to_string(), false),
+            ("only".to_string(), false)
+        ]
+    );
+
+    // Any other difference still stops the boot.
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = $1")
+        .bind(REWORDED_AFTER_V0_1_4[0].0)
+        .execute(&pool)
+        .await
+        .expect("a checksum no release wrote");
+    up(&pool).await.expect_err("an unknown wording is refused");
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
