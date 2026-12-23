@@ -458,7 +458,7 @@ pretending WPM can do things it cannot.*
   name, free text they authored is scrubbed, their appraisals-as-subject
   are closed, and what is about them only (reviews with their goals and
   feedback, development plans, skills, enrolments, placements,
-  assessments) is deleted, while payroll/financial rows
+  assessments, and the outbox events that name them) is deleted, while payroll/financial rows
   remain (statutory retention) keyed to a pid that no longer
   identifies anyone. Refused (`422`) while the employee is not
   `terminated`/`retired` — an active employment relationship is the

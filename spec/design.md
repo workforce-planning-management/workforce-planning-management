@@ -234,7 +234,9 @@ would breach another. Erasure therefore **anonymises**: identity
 fields are scrubbed in place (display name, the `person:`/`worker:`
 URN links, employee number, salary), authored free text is scrubbed, what
 is about the person only is deleted (a retention horizon starts at a
-soft-delete, so a row nothing closes would stay for ever), the subject's
+soft-delete, so a row nothing closes would stay for ever), and so are
+the outbox events about the worker, with the employee number scrubbed
+from the events about their time, leave, shifts and plans; the subject's
 appraisals are closed, and the employee row is soft-deleted — while
 payslips and payroll rows survive, keyed to an internal pid that no
 longer resolves to a person. It is refused while employment is

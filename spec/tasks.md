@@ -8820,3 +8820,5 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       backups in the Netherlands, so "code escrow in EU" still holds; its operator is Swiss. Entries that record past work keep the old name.
 - [ ] WPM-T817 (2026-12-23) **My payslips, goals, PADR and development say which record.** *(WPM-R318, WPM-D269)* Low. `/me/payslips`, `/me/goals`, `/me/padr`
       and `/me/development` name no record, so a person with several sees the default one's and is not told which. The service accepts `?worker=` already.
+- [x] WPM-T818 (2026-12-23) **An erasure removes the person's events from the outbox.** *(WPM-R30, WPM-D22)* Migration 000150 does it for people already erased.
+      Test: `tests/event_outbox.rs`. The changelog of service 0.2.4 has the upgrade note.

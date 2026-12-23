@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.2.4 and domain rules 0.2.4 - 2026-12-23
+
+### Security
+
+- Service: an erasure removes the person's events from the outbox. A migration does it for people already erased: read the upgrade note in the
+  service's changelog first.
+
 ### Changed
 
 - Codefloe replaces Codeberg as the code host in the EU: the evaluation page in every locale, the push addresses and the CI notes (WPM-T816).
