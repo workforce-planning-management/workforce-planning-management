@@ -8,7 +8,7 @@
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import WaitingForYou from "#lib/components/WaitingForYou.svelte";
   import { page } from "$app/state";
-  import { listSelectableFrameworks, proposeMyGoal } from "#lib/api/wpm.js";
+  import { listSelectableFrameworks, proposeMyGoal, workerAccess, type WorkerAccess } from "#lib/api/wpm.js";
   import Backups from "#lib/components/Backups.svelte";
   import OnCall from "#lib/components/OnCall.svelte";
   import SkillGaps from "#lib/components/SkillGaps.svelte";
@@ -43,8 +43,16 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   let chosen = $state("");
   const workerPid = $derived(chosen || memberships[0]?.worker_pid || "");
 
-  // With several records the caller's own routes pick one, not the choice below, so the worker's route is used (WPM-T760).
-  const mine = $derived(memberships.length === 1);
+  // Every record here is the person's own; the calls name the chosen one (WPM-D269).
+  const mine = true;
+
+  // Controls that only HR can use are shown only to someone who can (WPM-T761).
+  let access = $state<WorkerAccess>({ write: false, manage: false });
+  $effect(() => {
+    const asked = workerPid;
+    access = { write: false, manage: false };
+    if (asked) void workerAccess(asked).then((found) => { if (asked === workerPid) access = found; });
+  });
 
   const loader = createLoader(() => listSelectableFrameworks());
   const frameworks = $derived(loader.data ?? []);
@@ -105,20 +113,20 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   <MyPayInformation {workerPid} />
   <MyPolicies {workerPid} />
   <MyMandatoryLearning {workerPid} />
-  <MyQualifications {workerPid} {mine} />
+  <MyQualifications {workerPid} {mine} canManage={access.manage} />
   <TeamMandatoryLearning {workerPid} />
   <TeamQualifications {workerPid} />
   <TeamPolicies {workerPid} />
   <TeamEquipment {workerPid} />
   <EquipmentPanel {workerPid} organizationRef={memberships.find((m) => m.worker_pid === workerPid)?.organization_ref ?? ""} />
   <MyCredentials {workerPid} />
-  <ExpenseClaims {workerPid} />
-  <!-- With several records, "My details" keeps them: the caller's own route picks the record, not the choice above. -->
-  {#if mine}<EmergencyContacts {workerPid} mine />{/if}
+  <ExpenseClaims {workerPid} {mine} />
+  <!-- With several records, "My details" keeps them: this panel does not name a record, so it is the default one's. -->
+  {#if memberships.length === 1}<EmergencyContacts {workerPid} mine />{/if}
   <Backups {workerPid} {mine} />
   <OnCall {workerPid} {mine} />
-  <DottedLinePanel {workerPid} />
-  <GroupsPanel {workerPid} {mine} />
+  <DottedLinePanel {workerPid} canWrite={access.write} />
+  <GroupsPanel {workerPid} {mine} canManage={access.manage} />
   <TeamAspirations {workerPid} />
   {#if frameworks.length > 0 && !frameworks.some((f) => f.available)}
     <p class="muted">{t("pages.me.no_framework_has_been_loaded_yet")}</p>

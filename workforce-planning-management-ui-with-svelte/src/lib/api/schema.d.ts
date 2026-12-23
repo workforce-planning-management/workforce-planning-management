@@ -7940,6 +7940,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/adjustment-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for a reasonable adjustment (category, barrier, impact, adjustment); a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pid */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/announcements/{pid}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a post read by the caller; the first read is kept; no body; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description {read} */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/appraisals/{pid}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the caller's own 360 answer as a nominated rater (scores, optional comment), once, while the appraisal is collecting; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description {submitted} */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/aspirations": {
         parameters: {
             query?: never;
@@ -7952,7 +8084,10 @@ export interface paths {
         /** Record the caller's own aspiration, private unless they share it; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -7992,7 +8127,10 @@ export interface paths {
         /** Change one of the caller's own aspirations; anyone else's is a 404; a self-service write */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8019,7 +8157,10 @@ export interface paths {
         /** Drop one of the caller's own aspirations; anyone else's is a 404; a self-service write */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8061,7 +8202,10 @@ export interface paths {
         /** Name who covers for the caller (up to 3), optionally for a dated window; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8101,7 +8245,10 @@ export interface paths {
         /** Change one of the caller's own backups; anyone else's is a 404; a self-service write */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8128,7 +8275,10 @@ export interface paths {
         /** Stop naming one of the caller's own backups; anyone else's is a 404; a self-service write */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8168,7 +8318,10 @@ export interface paths {
         /** The caller's own home address, telephone numbers and personal e-mail, or null; the person is the token's, never a path parameter */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8188,7 +8341,10 @@ export interface paths {
         /** Replace the caller's own contact details (a field left out is cleared; shapes validated, nothing verified; address_text is a free-text block in the person's own order, WPM-D152); a self-service write allowed past the HR-only write policy; the audit entry says they changed, never what they were */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8215,7 +8371,10 @@ export interface paths {
         /** Remove them all */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8253,7 +8412,10 @@ export interface paths {
         /** The country codes the caller's organization has added that ISO 3166-1 lacks (its national jurisdiction codes, such as XK), for the contact details picker; the contact details refuse a country that is neither (WPM-D152) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8288,7 +8450,10 @@ export interface paths {
         /** Your own course requests, newest first. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8300,7 +8465,10 @@ export interface paths {
         /** Start a catalogue course: enrolled at once on a recorded fee of zero, otherwise asked of a manager above you. An unknown fee is not zero. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8332,7 +8500,10 @@ export interface paths {
         /** Approve a course request from someone below you, which enrols them. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8364,7 +8535,10 @@ export interface paths {
         /** Decline a course request from someone below you. No reason is kept. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8396,7 +8570,10 @@ export interface paths {
         /** Take back your own course request. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8426,7 +8603,10 @@ export interface paths {
         /** The caller's credential issuances: that each was issued, when, its place on the revocation list and whether it is revoked. Not the credentials */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8447,7 +8627,10 @@ export interface paths {
         /** Issue an Open Badges 3.0 credential (signed vc+jwt, EdDSA) from the caller's own verified CPD entry (body: cpd_entry_pid). Returned once and not stored; it names no person. One live credential per entry */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8488,7 +8671,10 @@ export interface paths {
         /** The worker withdraws one of their own credentials; the revocation list changes at once */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8530,7 +8716,10 @@ export interface paths {
         /** Remove a stated benefit from your own plan. */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8561,7 +8750,10 @@ export interface paths {
         /** State a yearly benefit on your own plan, with its source. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8591,7 +8783,10 @@ export interface paths {
         /** The caller's own emergency contacts, first-to-call first */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8612,7 +8807,10 @@ export interface paths {
         /** Add one (at most five); a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8652,7 +8850,10 @@ export interface paths {
         /** Change one of the caller's own contacts; anyone else's is a 404 */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8679,7 +8880,10 @@ export interface paths {
         /** Remove one of the caller's own contacts */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8717,7 +8921,10 @@ export interface paths {
         /** Whether equality monitoring is on (it is off until the deployer records a lawful basis), the categories on offer (each with prefer_not_to_say), the deployer's stated basis and the caller's own answers; only the worker can read their own */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8737,7 +8944,10 @@ export interface paths {
         /** Declare or change answers for the categories given (voluntary); 404 while monitoring is off; the audit entry says that answers changed, never which or what */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8766,7 +8976,10 @@ export interface paths {
         /** Take back every answer */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8809,7 +9022,10 @@ export interface paths {
         /** Take back one answer */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8839,6 +9055,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/expense-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the caller's own draft expense claim (title, currency, optional description); a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ExpenseClaim */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/expense-claims/{pid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel the caller's own claim; anyone else's is a 404; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ExpenseClaim */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/expense-claims/{pid}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an item to the caller's own draft claim; anyone else's is a 404; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pid */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/expense-claims/{pid}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit the caller's own claim for a decision; anyone else's is a 404; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ExpenseClaim */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/expense-claims/{pid}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the caller's own submitted claim back to a draft; anyone else's is a 404; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ExpenseClaim */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/expense-items/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an item from the caller's own draft claim; anyone else's is a 404; a self-service write */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done. The answer has no body. */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/flexible-working": {
         parameters: {
             query?: never;
@@ -8849,7 +9329,10 @@ export interface paths {
         /** The caller's own flexible working requests, newest first, each with its decide-by date, whether it is overdue, the decision, whether an appeal is still open, and the hours HR is to apply */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8870,7 +9353,10 @@ export interface paths {
         /** Ask for a different working arrangement (kind, proposed_start not in the past, optional proposed_fte_percent, the worker's own words on the effect and how it might be managed); the software computes the decide-by date (calendar months, default 2) and limits requests (default 2 in 12 calendar months); a person decides */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8913,7 +9399,10 @@ export interface paths {
         /** Appeal a refusal, once, within the window (default 14 calendar days) */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8956,7 +9445,10 @@ export interface paths {
         /** Accept or decline a counter-proposal (response: accept or decline) */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8999,7 +9491,10 @@ export interface paths {
         /** Withdraw while waiting or while a counter-proposal is open */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9041,7 +9536,10 @@ export interface paths {
         /** Set the caller's own current role in a framework; a self-service write */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9068,7 +9566,10 @@ export interface paths {
         /** Clear the caller's own role; declared skills stay; a self-service write */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9110,7 +9611,10 @@ export interface paths {
         /** Record a role the caller held in the past, with its dates; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9150,7 +9654,10 @@ export interface paths {
         /** Declare the caller's own skills for their role in a framework; a self-service write */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9192,7 +9699,10 @@ export interface paths {
         /** Propose a goal of your own, with any measures. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9223,7 +9733,10 @@ export interface paths {
         /** Change a goal until it is agreed. */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9256,7 +9769,10 @@ export interface paths {
         /** Agree a goal the other party proposed. HR is neither party. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9288,7 +9804,10 @@ export interface paths {
         /** A dated entry on an open goal, optionally updating one measure. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9320,7 +9839,10 @@ export interface paths {
         /** Move a goal on: in progress, an outcome, or withdrawn. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9352,7 +9874,10 @@ export interface paths {
         /** Join a group as a member (naming a lead stays with HR; a lead who joins again stays one); a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9378,7 +9903,10 @@ export interface paths {
         /** Leave a group; it stays as past membership; a self-service write */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9418,7 +9946,10 @@ export interface paths {
         /** Each workplace health requirement that applies to the caller with their own standing, dates and whether a reminder is due; off (enabled false) unless the deployer records a lawful basis; only they and occupational health see the detail */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9455,7 +9986,10 @@ export interface paths {
         /** Request leave for the caller (kind, start_on, end_on, optional reason); the same balance check as HR's route and no reason on sick leave; a person with authority still decides it */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9498,7 +10032,10 @@ export interface paths {
         /** Cancel one of the caller's own requests while it awaits a decision, or once approved if it has not started (approved days come back); anyone else's is a 404; leave that has started is HR's to change */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9529,6 +10066,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/mobility-interests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Express interest in a role profile or an open requisition of the caller's organization; any other requisition is a 404; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pid */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/mobility-interests/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw one of the caller's own interests; anyone else's is a 404; a self-service write */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmptyObject"];
+                    };
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/organizations": {
         parameters: {
             query?: never;
@@ -9539,7 +10166,10 @@ export interface paths {
         /** The caller's own organization memberships, every org at once (no switcher; token-derived; signed out sees an empty list, never 401) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9574,7 +10204,10 @@ export interface paths {
         /** Every organization the caller can read, expanded through confederation (each membership's org plus every transitive descendant); a flat list of URNs, not membership rows */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9609,7 +10242,10 @@ export interface paths {
         /** Your personal development reviews and when the next is due, and the same for everyone below you, by name. No content. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9635,7 +10271,10 @@ export interface paths {
         /** One PADR with every version and its objectives: the person, the reviewer and managers in the chain, not HR. Audited. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9646,7 +10285,10 @@ export interface paths {
         /** Change the latest version until someone signs it: the reviewer or the person. */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9679,7 +10321,10 @@ export interface paths {
         /** The person's comment on the latest version, open after signing because it is not content. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9711,7 +10356,10 @@ export interface paths {
         /** Sign the latest version, dated today. The first signature freezes its content and objectives, and both signatures complete it. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9743,7 +10391,10 @@ export interface paths {
         /** A correction: a new unsigned version copied from a signed one, which is kept. The due date does not move. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9773,7 +10424,10 @@ export interface paths {
         /** The caller's own pay information requests, newest first, each with its due date and standing (open, overdue or answered) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9794,7 +10448,10 @@ export interface paths {
         /** Ask for your own pay level and the average pay, by sex, of your category of workers (no body); the answer is due a configured number of calendar months later (default 2) and one request waits at a time */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9833,7 +10490,10 @@ export interface paths {
         /** The caller's payslips from approved and paid runs, newest first, with the year to date per tax year and currency; year_to_date is null where no tax year start is configured. Audited. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9861,7 +10521,10 @@ export interface paths {
         /** Flag your own payslip with a short comment for payroll. Changes no amount; one query is open at a time. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9891,7 +10554,10 @@ export interface paths {
         /** The caller's own policies to acknowledge, as /api/workers/{pid}/policies */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9928,7 +10594,10 @@ export interface paths {
         /** The caller says they have read the newest version in force aimed at them (body: version_pid). Their own act: the worker is the caller, so no one acknowledges for another, HR included. Idempotent: the first day is kept. Audited in the same transaction */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9957,6 +10626,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/pulse-surveys/{pid}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a pulse survey (score 1 to 5). Anonymous: no author is kept, not even against the Idempotency-Key. A person with several worker records may name one in the body (worker_pid), never in ?worker=; a self-service write */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description {submitted} */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/qualifications": {
         parameters: {
             query?: never;
@@ -9967,7 +10677,10 @@ export interface paths {
         /** The caller's own qualifications and how each requirement of their current role stands */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -9988,7 +10701,10 @@ export interface paths {
         /** Add the caller's own qualification; it is declared until HR verifies it; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10030,7 +10746,10 @@ export interface paths {
         /** Remove one of the caller's own qualifications; anyone else's is a 404; a self-service write */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10070,7 +10789,10 @@ export interface paths {
         /** Propose a goal for someone in your reporting line. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10102,7 +10824,10 @@ export interface paths {
         /** Open a PADR with someone in your reporting line, for a period. You become its reviewer, and a person has one open at a time. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10132,7 +10857,10 @@ export interface paths {
         /** The caller's latest resignation with the reason they gave, or null */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -10153,7 +10881,10 @@ export interface paths {
         /** Log an intent to resign: a proposed last day that allows the notice (calendar days, default 28, WORKFORCE_PLANNING_MANAGEMENT_RESIGNATION_NOTICE_CALENDAR_DAYS) and an optional reason from a closed list; the manager is told that it was logged, not why; nothing ends here */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10196,7 +10927,10 @@ export interface paths {
         /** Take the resignation back while it awaits acceptance; once accepted only HR can record it as rescinded */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10238,7 +10972,10 @@ export interface paths {
         /** Record your own outcome for a goal in a review: the reviewer's and the reviewee's are kept apart. Refused once the review is shared. */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10271,7 +11008,10 @@ export interface paths {
         /** Ask a colleague to take the caller's own on-call days (taker_pid, starts_on, ends_on, optional note); a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10312,7 +11052,10 @@ export interface paths {
         /** Record a skill level the caller held in the past, with its dates; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10352,7 +11095,10 @@ export interface paths {
         /** Declare the caller's own level in a skill, as HR's route takes it; a self-service write */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10394,7 +11140,10 @@ export interface paths {
         /** Accept a swap asked of the caller; any other is a 404; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10435,7 +11184,10 @@ export interface paths {
         /** Withdraw a swap the caller asked for; any other is a 404; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10476,7 +11228,10 @@ export interface paths {
         /** Decline a swap asked of the caller; any other is a 404; a self-service write */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10515,7 +11270,10 @@ export interface paths {
         /** Course requests waiting for your decision, from everyone below you, with the catalogue's fee as it stands. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -10541,7 +11299,10 @@ export interface paths {
         /** The goals of everyone below you in the reporting line, by name. Audited. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -10567,7 +11328,10 @@ export interface paths {
         /** The caller's own allowances, days taken, booked, requested and remaining per kind (?year=), the year's requests and past absence by year, in calendar days; no reason for sick leave, no score; a kind with no allowance has no remaining figure */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -10586,6 +11350,50 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/wellbeing-acknowledgements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a wellbeing prompt (entitlement_pid, response), or change the answer; a self-service write */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+                    worker?: components["parameters"]["OwnRecord"];
+                };
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Acknowledgement */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
+                default: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -18899,6 +19707,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workers/{pid}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do with this record, so that a screen shows only the controls that will work: {write, manage}. write: the policy lets them write it; manage: they may write the organization's records, as HR does. Every write is still checked on its own */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description {write, manage} */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workers/{pid}/adjustment-requests": {
         parameters: {
             query?: never;
@@ -24686,6 +25529,8 @@ export interface components {
     parameters: {
         /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
         IdempotencyKey: string;
+        /** @description The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404. */
+        OwnRecord: string;
     };
     requestBodies: never;
     headers: {

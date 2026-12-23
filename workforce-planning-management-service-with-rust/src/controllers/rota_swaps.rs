@@ -372,11 +372,8 @@ pub(crate) async fn accept_mine(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = super::me::me_worker(&ctx, &caller).await?;
     let request = find_request(&ctx, &pid).await?;
-    if request.taker_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    let worker = super::me::my_row_owner(&ctx, &caller, request.taker_pid).await?;
     accept_for(&ctx, &caller, &worker, &request).await
 }
 
@@ -433,11 +430,8 @@ pub(crate) async fn decline_mine(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = super::me::me_worker(&ctx, &caller).await?;
     let request = find_request(&ctx, &pid).await?;
-    if request.taker_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    let worker = super::me::my_row_owner(&ctx, &caller, request.taker_pid).await?;
     decline_for(&ctx, &caller, &worker, &request).await
 }
 
@@ -494,11 +488,8 @@ pub(crate) async fn cancel_mine(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = super::me::me_worker(&ctx, &caller).await?;
     let request = find_request(&ctx, &pid).await?;
-    if request.requester_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    let worker = super::me::my_row_owner(&ctx, &caller, request.requester_pid).await?;
     cancel_for(&ctx, &caller, &worker, &request).await
 }
 

@@ -24,6 +24,7 @@
 
   let {
     pid,
+    mine = false,
     appraisals,
     requests,
     requestsError = null,
@@ -32,6 +33,8 @@
     onfail,
   }: {
     pid: string;
+    /** The signed-in person's own record: they answer as themselves, by `/me` (WPM-T783). */
+    mine?: boolean;
     appraisals: AppraisalSummary[];
     requests: AppraisalRequest[];
     requestsError?: string | null;
@@ -125,7 +128,7 @@
           <input placeholder={t("labels.comment")} aria-label={t("labels.comment")} bind:value={requestComment} />
           <button
             onclick={() => void act(async () => {
-              await respondAppraisal(request.appraisal_pid, pid, requestScores, requestComment.trim() || undefined);
+              await respondAppraisal(request.appraisal_pid, pid, requestScores, requestComment.trim() || undefined, mine);
               openRequest = null;
             })}
           >{t("ap.respond")}</button>

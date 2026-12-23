@@ -82,66 +82,71 @@ async function stubRequired(
       },
     }),
   );
-  await page.route("**/api/proxy/me/qualifications", (route) =>
-    route.fulfill({
-      json: {
-        worker_pid: WORKER.pid,
-        as_of: "2026-11-10",
-        role: opts.noRole ? null : { pid: "role-1", job_title: "Engineer" },
-        qualifications: opts.allClear
-          ? [qualification({ expires_on: "2028-03-31" })]
-          : [
-              qualification({ expires_on: "2028-03-31" }),
-              qualification({
-                title: "Forklift licence",
-                kind: "licence",
-                expires_on: "2026-01-31",
-                expired: true,
-              }),
-              qualification({ title: "Electrical safety", status: "declared" }),
-            ],
-        gap: opts.allClear
-          ? [
-              {
-                title: "First aid at work",
-                kind: null,
-                framework: null,
-                min_level: null,
-                standing: "met",
-              },
-            ]
-          : [
-              {
-                title: "First aid at work",
-                kind: null,
-                framework: null,
-                min_level: null,
-                standing: "met",
-              },
-              {
-                title: "Forklift licence",
-                kind: "licence",
-                framework: null,
-                min_level: null,
-                standing: "expired",
-              },
-              {
-                title: "Electrical safety",
-                kind: null,
-                framework: null,
-                min_level: null,
-                standing: "declared_only",
-              },
-              {
-                title: "Working at height",
-                kind: null,
-                framework: null,
-                min_level: null,
-                standing: "missing",
-              },
-            ],
-      },
-    }),
+  await page.route(
+    `**/api/proxy/me/qualifications?worker=${WORKER.pid}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          worker_pid: WORKER.pid,
+          as_of: "2026-11-10",
+          role: opts.noRole ? null : { pid: "role-1", job_title: "Engineer" },
+          qualifications: opts.allClear
+            ? [qualification({ expires_on: "2028-03-31" })]
+            : [
+                qualification({ expires_on: "2028-03-31" }),
+                qualification({
+                  title: "Forklift licence",
+                  kind: "licence",
+                  expires_on: "2026-01-31",
+                  expired: true,
+                }),
+                qualification({
+                  title: "Electrical safety",
+                  status: "declared",
+                }),
+              ],
+          gap: opts.allClear
+            ? [
+                {
+                  title: "First aid at work",
+                  kind: null,
+                  framework: null,
+                  min_level: null,
+                  standing: "met",
+                },
+              ]
+            : [
+                {
+                  title: "First aid at work",
+                  kind: null,
+                  framework: null,
+                  min_level: null,
+                  standing: "met",
+                },
+                {
+                  title: "Forklift licence",
+                  kind: "licence",
+                  framework: null,
+                  min_level: null,
+                  standing: "expired",
+                },
+                {
+                  title: "Electrical safety",
+                  kind: null,
+                  framework: null,
+                  min_level: null,
+                  standing: "declared_only",
+                },
+                {
+                  title: "Working at height",
+                  kind: null,
+                  framework: null,
+                  min_level: null,
+                  standing: "missing",
+                },
+              ],
+        },
+      }),
   );
 }
 
@@ -229,8 +234,9 @@ test.describe("My mandatory training and certifications", () => {
     await page.route(`${W}/mandatory-learning`, (route) =>
       route.fulfill({ status: 500, body: "{}" }),
     );
-    await page.route("**/api/proxy/me/qualifications", (route) =>
-      route.fulfill({ status: 403, body: "{}" }),
+    await page.route(
+      `**/api/proxy/me/qualifications?worker=${WORKER.pid}`,
+      (route) => route.fulfill({ status: 403, body: "{}" }),
     );
     await page.goto("/me/required");
     await expect(

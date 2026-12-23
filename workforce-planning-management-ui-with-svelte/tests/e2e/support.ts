@@ -150,6 +150,10 @@ export async function stubSignedIn(page: Page) {
   await page.route("**/api/proxy/succession-plans/gaps", (route) =>
     route.fulfill({ json: { gaps: [] } }),
   );
+  // What the caller may do with a record: here, all of it, as HR. A test about someone who may not says so itself.
+  await page.route("**/api/proxy/workers/*/access", (route) =>
+    route.fulfill({ json: { write: true, manage: true } }),
+  );
   await page.route("**/api/proxy/me/organizations", (route) =>
     route.fulfill({
       json: [

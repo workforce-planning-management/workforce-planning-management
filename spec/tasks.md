@@ -8598,7 +8598,7 @@ Nothing here is committed, released or published.
       that check and the enforcement suite then passed (31 tests). The interface's type check, lint, 523 unit tests and whole browser suite
       (603 passed, 19 skipped). **Not checked:** the pages against a running service with sign-in on; the mobile apps, which do not use
       the new routes.
-- [ ] WPM-T761 (2026-12-19) **The rest of the profile page's controls.** *(WPM-D264)* By reading, not by running: under the reference policy an
+- [x] WPM-T761 (2026-12-23) **The rest of the profile page's controls.** *(WPM-R318, WPM-D264, WPM-D269)* Done with WPM-T783, which says how. As it stood: By reading, not by running: under the reference policy an
       employee cannot start, fill in or submit their own **expense claim** (`POST /api/workers/{pid}/expense-claims` and the claim's own
       routes; `enforcement_expenses.rs` tests the rule under a policy that lets everyone write). It needs routes under `/api/me` in the same way.
       The page also offers everyone controls that are HR's: starting a group, verifying a qualification, issuing equipment, naming a
@@ -8707,9 +8707,13 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### Access and lists
 
-- [ ] WPM-T783 (2026-12-22) **The rest of what an employee may do has a route of its own.** *(WPM-R318, WPM-D264)* High. Pulse answers, 360 answers,
+- [x] WPM-T783 (2026-12-23) **The rest of what an employee may do has a route of its own.** *(WPM-R318, WPM-D264, WPM-D269)* High. Pulse answers, 360 answers,
       wellbeing acknowledgements, adjustment requests, mobility interests and announcement reads. Correct the `access=write` advice in
       [auth.md](auth.md). Do it with WPM-T761. **Acceptance:** each works for a plain employee under the reference policy.
+      **Built:** thirteen routes under `/api/me`, each sharing its code with HR's; `?worker=` for a person with several records, on the routes
+      of WPM-T760 too; `GET /api/workers/{pid}/access`, by which the interface shows starting a group, verifying a qualification, naming a
+      dotted-line manager and deciding an adjustment only to someone who may; a person can read which announcements they have read, which the
+      reference policy refused. Test: `tests/enforcement/own_answers.rs`. What is left is WPM-T814.
 - [ ] WPM-T784 (2026-12-22) **Subject access is whole, or says what it leaves out.** *(WPM-R30)* Medium. Feedback, assessment results, mentorship
       sessions, ergonomic items, and the succession exclusion (WPM-D128). The inventory test follows links from child tables.
 - [ ] WPM-T785 (2026-12-22) **Lists filter before they cut.** *(WPM-R306, WPM-T254)* Medium. Candidates, expiring training and succession plans; one rule
@@ -8799,3 +8803,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       Migrations 000148 and 000149. Tests: `tests/enforcement/confidential_records.rs`, `tests/requests/erasure_complete.rs`, `tests/checks/one_connection.rs`,
       and one-connection cases in `tests/requests/concurrent_writes.rs` and `tests/enforcement_org_scope.rs`. The changelog of service 0.2.3 has the details
       and the upgrade notes.
+
+### Found while building WPM-T783
+
+- [ ] WPM-T814 (2026-12-23) **"My details" and the rest of a worker's page know which record and which person.** *(WPM-R318, WPM-D269)* Low. The panels of
+      `/me/details` name no record, so a person with several sees the default one's and is not told which. And the 360 panel offers everyone a new
+      appraisal, nominating a rater and moving it on, which the service refuses to an employee: show them by `access`, as WPM-T761 does.
+- [x] WPM-T815 (2026-12-23) **Dependabot updates `axa` and `axa-test` together.** Each fails to build without the other, and they came as two pull requests:
+      a group with no patterns counts as more specific than a wildcard, so `routine` took `axa-test`. The `axa` group names its crates and `routine`
+      leaves them out. **Not verified** until Dependabot's next run.

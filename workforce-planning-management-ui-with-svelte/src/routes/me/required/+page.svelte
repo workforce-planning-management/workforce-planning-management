@@ -9,7 +9,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { myQualifications, workerMandatoryLearning, workerQualifications } from "#lib/api/wpm.js";
+  import { myQualifications, workerMandatoryLearning } from "#lib/api/wpm.js";
   import type { MyLearningRow, MyOrganization, QualificationList } from "#lib/api/types.js";
   import { formatDate } from "#lib/locale-format.js";
   import { todayIso } from "#lib/reader-calendar.js";
@@ -40,7 +40,7 @@
     },
   );
   const loadQuals = guardedLoad(
-    () => (records.length === 1 ? myQualifications() : workerQualifications(me ?? "")),
+    () => myQualifications(me ?? ""),
     (answer) => {
       quals = answer;
     },

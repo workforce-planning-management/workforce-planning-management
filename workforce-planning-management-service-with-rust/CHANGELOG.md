@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — what an employee does for themselves (WPM-R318, WPM-D269, WPM-T761, WPM-T783)
+
+- **An employee can answer, ask and claim for themselves under the reference policy**, which lets only HR use the older routes. New under
+  `/api/me`: pulse, 360 and wellbeing answers, adjustment requests, mobility interests, marking an announcement read, and an expense
+  claim from its first draft to submitting, withdrawing or cancelling it. HR's routes are unchanged.
+- **A person with several worker records says which one is meant**: `?worker={pid}` on any `/api/me` route. Without it, the earliest one still
+  employed, as before. The exception is a pulse answer, which takes `worker_pid` in its body so that no address log can name who answered.
+- `GET /api/workers/{pid}/access` says what the caller may do with a record, so that a screen offers only controls that will work.
+
+### Fixed
+
+- A person can read which announcements they have read (`GET /api/workers/{pid}/announcement-reads`); the reference policy refused it.
+- A person with several records can change a backup, aspiration, qualification or swap of any of them, not only of the default one.
+
 ## [0.2.3] - 2026-12-23
 
 ### Security

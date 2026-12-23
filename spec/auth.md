@@ -132,7 +132,7 @@ The policy lets only HR, service and administrator callers write, and it cannot 
 record" because it sees an action and not the record. So a short list, `rules::self_service::WRITES`, names the
 routes under `/api/me` that skip the policy's action check (the caller must still hold a valid token), and each
 handler resolves the person from that token alone: there is no worker id in the path to change. Today the list is
-`PUT` and `DELETE /api/me/contact-details`, `POST`, `PUT`, `DELETE` on `/api/me/emergency-contacts`, `POST /api/me/leave-requests` with its `…/{pid}/cancel`, `POST /api/me/resignation` with its `…/withdraw`, `POST /api/me/pay-information-requests` (WPM-R145), what a person keeps about their own work (WPM-R318: skills, current and past framework roles, skill history, aspirations, backups, group membership, qualifications and their own rota swaps), and `POST /api/me/flexible-working` with its `…/withdraw`, `…/respond` and `…/appeal`. Deciding a flexible working request is an ordinary write: under the reference policy only HR can; a deployer gives line managers the power to decide with a policy rule, and the service then limits them to their own reports. A worker still cannot approve their own leave. A unit test
+`PUT` and `DELETE /api/me/contact-details`, `POST`, `PUT`, `DELETE` on `/api/me/emergency-contacts`, `POST /api/me/leave-requests` with its `…/{pid}/cancel`, `POST /api/me/resignation` with its `…/withdraw`, `POST /api/me/pay-information-requests` (WPM-R145), what a person keeps about their own work (WPM-R318: skills, current and past framework roles, skill history, aspirations, backups, group membership, qualifications, their own rota swaps, pulse, 360 and wellbeing answers, adjustment requests, mobility interests, announcements read and their own expense claims), and `POST /api/me/flexible-working` with its `…/withdraw`, `…/respond` and `…/appeal`. Deciding a flexible working request is an ordinary write: under the reference policy only HR can; a deployer gives line managers the power to decide with a policy rule, and the service then limits them to their own reports. A worker still cannot approve their own leave. A unit test
 scans the `/api/me` controller so a write route not on the list, or a list entry with no route, fails the build.
 A second short list, `rules::self_service::ATTRIBUTE_WRITES`, names routes whose write passes the policy's action check for
 a token carrying a stated attribute, where the policy cannot name the role; today only `PUT` and `DELETE
@@ -140,7 +140,7 @@ a token carrying a stated attribute, where the policy cannot name the role; toda
 so HR, the service and an administrator cannot record a health status (WPM-D75).
 
 Everything else a plain worker tries to write is still `403`. A person with several worker records gets the earliest
-one still employed.
+one still employed, or the one of their own that `?worker={pid}` names (WPM-D269).
 
 ## Token age and revocation (WPM-R72, WPM-T200)
 
@@ -226,12 +226,13 @@ what it enforces *with*, not flipping a flag:
    comments withheld from masked callers.
 
 Known engine limits a deployment must plan around (stated, not
-hidden): employee **self-service writes** need a coarse `write` allow
-to pass the blanket guard (the guard evaluates without record
-attributes), so grant them via a subject attribute (e.g.
-`access=write` for staff; the Keycloak mapping below does not do this by itself) and rely on the record-level `$sub` checks
-on ownership-enforcing handlers; department-scoped manager rules are
-written per department (`{"manager": ["true"],
+hidden): the blanket guard evaluates without record attributes, so a
+rule cannot say "a person may write their own record". Employees need
+no such rule: what they may do for themselves has routes under `/api/me`
+(above). **Do not give staff `access=write` for this.** The reference
+policy does not read it, and a policy that does lets them write their
+colleagues' records too. Department-scoped manager rules are written
+per department (`{"manager": ["true"],
 "resource.department": ["engineering"]}`) because subject-vs-resource
 attribute equality has no template.
 

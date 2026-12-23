@@ -102,22 +102,26 @@ test.describe("Expense claims", () => {
     };
     await page.route(
       `**/api/proxy/workers/${WORKER.pid}/expense-claims`,
-      async (route) => {
-        if (route.request().method() === "POST") {
-          const body = route.request().postDataJSON();
-          state.claim = {
-            pid: cid,
-            status: "draft",
-            title: body.title,
-            currency: body.currency,
-            note: null,
-            paid: null,
-          };
-          return route.fulfill({ json: summary() });
-        }
-        return route.fulfill({ json: state.claim ? [summary()] : [] });
+      (route) => route.fulfill({ json: state.claim ? [summary()] : [] }),
+    );
+    // The claimant writes by their own routes, and only a decider by the claim's (WPM-T761).
+    await page.route(
+      `**/api/proxy/me/expense-claims?worker=${WORKER.pid}`,
+      (route) => {
+        const body = route.request().postDataJSON();
+        state.claim = {
+          pid: cid,
+          status: "draft",
+          title: body.title,
+          currency: body.currency,
+          note: null,
+          paid: null,
+        };
+        return route.fulfill({ json: summary() });
       },
     );
+    const written =
+      role === "claimant" ? "me/expense-claims" : "expense-claims";
     await page.route(
       (url) => url.pathname === "/api/proxy/expense-claims",
       (route) => {
@@ -134,7 +138,7 @@ test.describe("Expense claims", () => {
     );
     // Generic verb handler first: Playwright prefers the LAST registered match, so the
     // more specific `/items` route below must come after it.
-    await page.route(`**/api/proxy/expense-claims/${cid}/*`, (route) => {
+    await page.route(`**/api/proxy/${written}/${cid}/*`, (route) => {
       const verb = route.request().url().split("/").pop()!;
       const body = route.request().postDataJSON();
       sent.push({ verb, body });
@@ -152,7 +156,7 @@ test.describe("Expense claims", () => {
         state.claim!.paid = body?.reimbursed_on ?? "2026-10-07";
       return route.fulfill({ json: summary() });
     });
-    await page.route(`**/api/proxy/expense-claims/${cid}/items`, (route) => {
+    await page.route(`**/api/proxy/${written}/${cid}/items`, (route) => {
       const b = route.request().postDataJSON();
       state.items.push({
         pid: `i${state.items.length + 1}`,
@@ -162,7 +166,7 @@ test.describe("Expense claims", () => {
       });
       return route.fulfill({ json: { pid: `i${state.items.length}` } });
     });
-    await page.route("**/api/proxy/expense-items/*", (route) => {
+    await page.route("**/api/proxy/me/expense-items/*", (route) => {
       const pid = route.request().url().split("/").pop();
       state.items = state.items.filter((i) => i.pid !== pid);
       return route.fulfill({ status: 204, body: "" });
@@ -279,7 +283,7 @@ test.describe("Expense claims", () => {
     page.on("request", (request) => {
       if (
         request.method() === "POST" &&
-        request.url().endsWith(`/workers/${WORKER.pid}/expense-claims`)
+        request.url().endsWith(`/me/expense-claims?worker=${WORKER.pid}`)
       )
         posted.push(request.postDataJSON());
     });

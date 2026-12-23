@@ -14,7 +14,7 @@ use serde::Deserialize;
 use super::{ensure_valid, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db::{self, pool};
-use crate::models::_entities::adjustment_requests;
+use crate::models::_entities::{adjustment_requests, workers};
 use crate::models::records;
 use crate::rules::adjustments as rules;
 use crate::validation::Problems;
@@ -28,7 +28,7 @@ struct PidRef {
 /// `POST /api/workers/{pid}/adjustment-requests` body — the useful
 /// bit and nothing else: barrier, impact, change.
 #[derive(Debug, Deserialize)]
-struct RequestPayload {
+pub(crate) struct RequestPayload {
     category: String,
     barrier: String,
     impact: String,
@@ -45,6 +45,34 @@ async fn create_request(
     Path(pid): Path<String>,
     Json(payload): Json<RequestPayload>,
 ) -> Result<Response> {
+    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Write,
+        &auth::worker_resource_attrs(&worker),
+    )
+    .map_err(record_rejection)?;
+    create_for(&ctx, &caller, &worker, payload).await
+}
+
+/// `POST /api/me/adjustment-requests` — the caller's own (WPM-T783).
+#[debug_handler]
+pub(crate) async fn create_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<RequestPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    create_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Put this worker's request in writing. Shared by HR's route and `/api/me`.
+async fn create_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: RequestPayload,
+) -> Result<Response> {
     let mut problems = Problems::new();
     problems.require_token("category", rules::ADJUSTMENT_CATEGORIES, &payload.category);
     problems.require_text("barrier", &payload.barrier);
@@ -54,14 +82,7 @@ async fn create_request(
     problems.require_text("adjustment", &payload.adjustment);
     problems.cap_text("adjustment", &payload.adjustment);
     ensure_valid(&problems.into_vec())?;
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
-    auth::authorize_record(
-        &caller,
-        authentication_verifier::Action::Write,
-        &auth::worker_resource_attrs(&worker),
-    )
-    .map_err(record_rejection)?;
-    let mut tx = pool(&ctx).begin().await?;
+    let mut tx = pool(ctx).begin().await?;
     let row_pid = uuid::Uuid::new_v4();
     sqlx::query!(
         "INSERT INTO adjustment_requests (pid, worker_pid, category, barrier, impact, adjustment, status)

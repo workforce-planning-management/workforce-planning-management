@@ -299,10 +299,8 @@ pub(crate) async fn remove_mine(
     caller: MaybeAuthUser,
     Path(pid): Path<Uuid>,
 ) -> Result<Response> {
-    let worker = super::me::me_worker(&ctx, &caller).await?;
-    if find(&ctx, pid).await?.worker_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    let held = find(&ctx, pid).await?;
+    super::me::my_row_owner(&ctx, &caller, held.worker_pid).await?;
     remove_row(&ctx, &caller, pid).await
 }
 

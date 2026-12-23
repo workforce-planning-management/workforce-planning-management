@@ -36,10 +36,13 @@ test.describe("Announcements", () => {
       `**/api/proxy/workers/${WORKER.pid}/announcement-reads`,
       (route) => route.fulfill({ json: reads }),
     );
-    await page.route("**/api/proxy/announcements/n1/read", (route) => {
-      reads.push("n1");
-      return route.fulfill({ json: { read: true } });
-    });
+    await page.route(
+      `**/api/proxy/me/announcements/n1/read?worker=${WORKER.pid}`,
+      (route) => {
+        reads.push("n1");
+        return route.fulfill({ json: { read: true } });
+      },
+    );
     await page.route("**/api/proxy/announcements**", (route) => {
       if (route.request().url().includes("/read")) return route.fallback();
       if (route.request().method() === "POST") {

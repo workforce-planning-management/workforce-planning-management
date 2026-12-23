@@ -27,6 +27,11 @@ export async function base(page: Page) {
     },
   ]);
   await json(page, "**/api/proxy/me/organizations/scope", [ORG]);
+  // The visitor may do everything HR may, unless a test says otherwise.
+  await json(page, "**/api/proxy/workers/*/access", {
+    write: true,
+    manage: true,
+  });
   await json(page, "**/api/proxy/workers", [WORKER]);
   // The list as the pickers ask for it, a page at a time (WPM-T721).
   await json(page, "**/api/proxy/workers?*", [WORKER]);

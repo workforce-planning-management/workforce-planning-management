@@ -36,24 +36,27 @@ test.describe("Emergency contacts and backups", () => {
       route.fulfill({ json: backups }),
     );
     // Written by the person's own route (WPM-T760).
-    await page.route("**/api/proxy/me/backups", async (route) => {
-      if (route.request().method() === "POST") {
-        const body = route.request().postDataJSON();
-        backups.push({
-          pid: `b${backups.length + 1}`,
-          priority: backups.length + 1,
-          backup_name: colleague.display_name,
-          backup_title: colleague.job_title,
-          starts_on: null,
-          ends_on: null,
-          note: null,
-          on_behalf: false,
-          ...body,
-        });
-        return route.fulfill({ json: { pid: `b${backups.length}` } });
-      }
-      return route.fulfill({ json: backups });
-    });
+    await page.route(
+      `**/api/proxy/me/backups?worker=${WORKER.pid}`,
+      async (route) => {
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON();
+          backups.push({
+            pid: `b${backups.length + 1}`,
+            priority: backups.length + 1,
+            backup_name: colleague.display_name,
+            backup_title: colleague.job_title,
+            starts_on: null,
+            ends_on: null,
+            note: null,
+            on_behalf: false,
+            ...body,
+          });
+          return route.fulfill({ json: { pid: `b${backups.length}` } });
+        }
+        return route.fulfill({ json: backups });
+      },
+    );
     await page.route(`${base}/cover*`, (route) =>
       route.fulfill({
         json: {
@@ -242,6 +245,10 @@ test.describe("Emergency contacts and backups", () => {
         await dialog.getByLabel("Name", { exact: true }).fill("");
         await dialog.getByRole("button", { name: "Save" }).click();
         await expect(dialog).toContainText("Enter a name");
+        // A colour read while the editor is still fading in is not the colour it has.
+        await expect
+          .poll(() => page.evaluate(() => document.getAnimations().length))
+          .toBe(0);
         const result = await new AxeBuilder({ page })
           .include('[data-testid="contact-editor"]')
           .withTags(["wcag2a", "wcag2aa"])

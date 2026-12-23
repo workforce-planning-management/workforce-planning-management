@@ -13,6 +13,7 @@
     addExpenseItem,
     getExpenseClaim,
     moveExpenseClaim,
+    moveMyExpenseClaim,
     money,
     removeExpenseItem,
   } from "#lib/api/wpm.js";
@@ -25,7 +26,19 @@
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
 
-  let { claimPid, onchange }: { claimPid: string; onchange?: () => void } = $props();
+  let {
+    claimPid,
+    mine = false,
+    onchange,
+  }: {
+    claimPid: string;
+    /** The signed-in person's own claim, written by `/me` (WPM-T761). */
+    mine?: boolean;
+    onchange?: () => void;
+  } = $props();
+
+  const move = (verb: "submit" | "withdraw" | "cancel") =>
+    mine ? moveMyExpenseClaim(claimPid, verb) : moveExpenseClaim(claimPid, verb);
 
   const CATEGORIES = [
     "travel",
@@ -128,7 +141,7 @@
     receipt = "";
     void run(async () => {
       try {
-        await addExpenseItem(claimPid, body);
+        await addExpenseItem(claimPid, body, mine);
       } catch (cause) {
         ({ amount, description, receipt } = kept);
         throw cause;
@@ -155,7 +168,7 @@
 
 {#snippet removeCell({ row }: { row: DataGridRow })}
   {#if claim?.can.edit}
-    <button type="button" data-testid="expense-remove" onclick={() => run(() => removeExpenseItem(item(row).pid))}>
+    <button type="button" data-testid="expense-remove" onclick={() => run(() => removeExpenseItem(item(row).pid, mine))}>
       {t("expenses.remove")}
     </button>
   {/if}
@@ -228,17 +241,17 @@
 
     <p class="cx-actions">
       {#if claim.can.submit}
-        <button data-testid="expense-submit" onclick={() => run(() => moveExpenseClaim(claimPid, "submit"))}>
+        <button data-testid="expense-submit" onclick={() => run(() => move("submit"))}>
           {t("expenses.submit")}
         </button>
       {/if}
       {#if claim.can.withdraw}
-        <button data-testid="expense-withdraw" onclick={() => run(() => moveExpenseClaim(claimPid, "withdraw"))}>
+        <button data-testid="expense-withdraw" onclick={() => run(() => move("withdraw"))}>
           {t("expenses.withdraw")}
         </button>
       {/if}
       {#if claim.can.cancel}
-        <button data-testid="expense-cancel" onclick={() => run(() => moveExpenseClaim(claimPid, "cancel"))}>
+        <button data-testid="expense-cancel" onclick={() => run(() => move("cancel"))}>
           {t("expenses.cancel")}
         </button>
       {/if}

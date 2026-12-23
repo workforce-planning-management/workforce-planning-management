@@ -505,8 +505,29 @@ async fn mark_read(
     Path(pid): Path<String>,
     Json(payload): Json<ReadPayload>,
 ) -> Result<Response> {
-    let row = find(&ctx, &caller, &pid).await?;
     let worker = own_worker(&ctx, &caller, payload.worker_pid).await?;
+    mark_read_for(&ctx, &caller, &pid, &worker).await
+}
+
+/// `POST /api/me/announcements/{pid}/read` — the caller has read a post (WPM-T783). No body.
+#[debug_handler]
+pub(crate) async fn mark_mine_read(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    mark_read_for(&ctx, &caller, &pid, &worker).await
+}
+
+/// Mark a post read by this worker. Shared by HR's route and `/api/me`.
+async fn mark_read_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pid: &str,
+    worker: &workers::Model,
+) -> Result<Response> {
+    let row = find(ctx, caller, pid).await?;
     if worker.organization_ref != row.organization_ref
         || !rules::audience_includes(
             row.department.as_deref(),
@@ -524,7 +545,7 @@ async fn mark_read(
         worker.pid,
         SqlTimestamp(Timestamp::now()),
     )
-    .execute(db::pool(&ctx))
+    .execute(db::pool(ctx))
     .await?;
     format::json(serde_json::json!({ "read": true }))
 }
@@ -537,7 +558,11 @@ async fn my_reads(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = own_worker(&ctx, &caller, records::parse_pid(&pid)?).await?;
+    // The person reads their own: the policy lets them read their record, not write it. Anyone else needs to be able to write it.
+    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    if auth::acting_for_other(&caller, &worker.person_ref) {
+        own_worker(&ctx, &caller, worker.pid).await?;
+    }
     let read: HashSet<Uuid> = sqlx::query_scalar!(
         "SELECT announcement_pid FROM announcement_reads WHERE worker_pid = $1",
         worker.pid,

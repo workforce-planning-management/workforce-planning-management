@@ -34,8 +34,10 @@ async function recordWrites(page: Page) {
   await page.route("**/api/proxy/**", (route) => {
     const request = route.request();
     if (request.method() === "GET") return route.fallback();
-    const path = new URL(request.url()).pathname.replace("/api/proxy", "");
-    writes.push(`${request.method()} ${path}`);
+    const { pathname, search } = new URL(request.url());
+    writes.push(
+      `${request.method()} ${pathname.replace("/api/proxy", "")}${search}`,
+    );
     return route.fulfill({ json: {} });
   });
   return writes;
@@ -108,7 +110,9 @@ test.describe("A person's own record", () => {
     await groups.getByRole("button", { name: "Join", exact: true }).click();
     await expect
       .poll(() => writes)
-      .toContain(`POST /me/groups/${GROUP.pid}/membership`);
+      .toContain(
+        `POST /me/groups/${GROUP.pid}/membership?worker=${WORKER.pid}`,
+      );
 
     await page
       .getByTestId("aspirations")
@@ -124,7 +128,7 @@ test.describe("A person's own record", () => {
     expect(writes.every((write) => write.includes(" /me/"))).toBe(true);
   });
 
-  test("someone with two records changes the one chosen, by the worker's route", async ({
+  test("someone with two records changes the one chosen, by their own route naming it (WPM-D269)", async ({
     page,
   }) => {
     await page.route("**/api/proxy/me/organizations", (route) =>
@@ -141,13 +145,36 @@ test.describe("A person's own record", () => {
         })),
       }),
     );
+    await stubReads(page, MASKED_WORKER.pid);
     const writes = await recordWrites(page);
     await page.goto("/me");
+    // The second record, not the one the page opens with.
+    await page
+      .getByRole("combobox", { name: "Organization" })
+      .selectOption(MASKED_WORKER.pid);
     const groups = page.getByTestId("groups");
     await groups.getByRole("combobox").first().selectOption(GROUP.pid);
     await groups.getByRole("button", { name: "Join", exact: true }).click();
     await expect
       .poll(() => writes)
-      .toEqual([`POST /groups/${GROUP.pid}/members`]);
+      .toEqual([
+        `POST /me/groups/${GROUP.pid}/membership?worker=${MASKED_WORKER.pid}`,
+      ]);
+  });
+
+  test("an employee is not offered what only HR may do (WPM-T761)", async ({
+    page,
+  }) => {
+    await page.route("**/api/proxy/workers/*/access", (route) =>
+      route.fulfill({ json: { write: false, manage: false } }),
+    );
+    await page.goto("/me");
+    const groups = page.getByTestId("groups");
+    await expect(
+      groups.getByRole("button", { name: "Join", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("group-new")).toHaveCount(0);
+    await expect(page.getByTestId("dotted-new")).toHaveCount(0);
+    await expect(page.getByTestId("qualification-verify")).toHaveCount(0);
   });
 });

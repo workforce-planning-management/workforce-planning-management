@@ -17,8 +17,9 @@ async function record(
 ) {
   await page.route(pattern, (route) => {
     if (route.request().method() === "GET") return route.fallback();
+    const { pathname, search } = new URL(route.request().url());
     writes.push(
-      `${new URL(route.request().url()).pathname.split("/proxy")[1]} ${route.request().postData() ?? ""}`.trim(),
+      `${pathname.split("/proxy")[1]}${search} ${route.request().postData() ?? ""}`.trim(),
     );
     return route.fulfill({ json: answer });
   });
@@ -80,8 +81,17 @@ test.describe("Worker page panels", () => {
     page,
   }) => {
     const writes: string[] = [];
-    await record(page, `${W}/wellbeing-acknowledgements`, writes);
-    await record(page, "**/api/proxy/pulse-surveys/s1/responses", writes, {});
+    await record(
+      page,
+      `**/api/proxy/me/wellbeing-acknowledgements?worker=${WORKER.pid}`,
+      writes,
+    );
+    await record(
+      page,
+      "**/api/proxy/me/pulse-surveys/s1/responses",
+      writes,
+      {},
+    );
     await page.goto(`/workers/${WORKER.pid}`);
     await page
       .getByTestId("wellbeing-prompts")
@@ -89,7 +99,7 @@ test.describe("Worker page panels", () => {
       .click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]).toBe(
-      `/workers/${WORKER.pid}/wellbeing-acknowledgements {"entitlement_pid":"p1","response":"booked"}`,
+      `/me/wellbeing-acknowledgements?worker=${WORKER.pid} {"entitlement_pid":"p1","response":"booked"}`,
     );
     await page
       .getByTestId("pulse-surveys")
@@ -97,15 +107,20 @@ test.describe("Worker page panels", () => {
       .click();
     await expect(page.getByTestId("pulse-surveys")).toContainText("Thanks");
     expect(writes[1]).toBe(
-      `/pulse-surveys/s1/responses {"worker_pid":"${WORKER.pid}","score":4}`,
+      `/me/pulse-surveys/s1/responses {"worker_pid":"${WORKER.pid}","score":4}`,
     );
   });
 
   test("a refused answer is shown beside the worker's facts", async ({
     page,
   }) => {
-    await page.route(`${W}/wellbeing-acknowledgements`, (route) =>
-      route.fulfill({ status: 422, json: { description: "already answered" } }),
+    await page.route(
+      `**/api/proxy/me/wellbeing-acknowledgements?worker=${WORKER.pid}`,
+      (route) =>
+        route.fulfill({
+          status: 422,
+          json: { description: "already answered" },
+        }),
     );
     await page.goto(`/workers/${WORKER.pid}`);
     await page
@@ -125,7 +140,11 @@ test.describe("Worker page panels", () => {
     page,
   }) => {
     const writes: string[] = [];
-    await record(page, `${W}/adjustment-requests`, writes);
+    await record(
+      page,
+      `**/api/proxy/me/adjustment-requests?worker=${WORKER.pid}`,
+      writes,
+    );
     await record(
       page,
       "**/api/proxy/adjustment-requests/j1/status",
@@ -342,7 +361,12 @@ test.describe("Worker page panels", () => {
 
   test("answers a request to rate someone else", async ({ page }) => {
     const writes: string[] = [];
-    await record(page, "**/api/proxy/appraisals/a9/responses", writes, {});
+    await record(
+      page,
+      `**/api/proxy/me/appraisals/a9/responses?worker=${WORKER.pid}`,
+      writes,
+      {},
+    );
     await page.goto(`/workers/${WORKER.pid}`);
     const requests = page.getByTestId("appraisal-requests");
     await requests.getByRole("button", { name: "Respond" }).click();

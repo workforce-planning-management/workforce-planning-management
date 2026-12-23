@@ -194,7 +194,7 @@ fn claim_row(c: &expense_claims::Model, total_minor: i64, item_count: usize) -> 
 
 /// `POST` body.
 #[derive(Debug, Deserialize)]
-struct ClaimPayload {
+pub(crate) struct ClaimPayload {
     title: String,
     currency: String,
     #[serde(default)]
@@ -213,6 +213,27 @@ async fn create_claim(
     if !gate(&ctx, &caller, &worker).await?.edit() {
         return Err(denied());
     }
+    create_for(&ctx, &caller, &worker, payload).await
+}
+
+/// `POST /api/me/expense-claims` — start the caller's own draft claim (WPM-T761).
+#[debug_handler]
+pub(crate) async fn create_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<ClaimPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    create_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Start a draft claim for this worker. Shared by the worker's route and `/api/me`.
+async fn create_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: ClaimPayload,
+) -> Result<Response> {
     let mut problems = Problems::new();
     problems.require_text("title", &payload.title);
     problems.cap_text("title", &payload.title);
@@ -221,7 +242,7 @@ async fn create_claim(
         problems.push(e);
     }
     ensure_valid(&problems.into_vec())?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let row = sqlx::query_as!(
         expense_claims::Model,
         r#"INSERT INTO expense_claims (pid, worker_pid, title, description, currency, status, recorded_by, on_behalf)
@@ -238,7 +259,7 @@ async fn create_claim(
             .filter(|d| !d.is_empty()),
         payload.currency,
         caller.actor(),
-        auth::acting_for_other(&caller, &worker.person_ref),
+        auth::acting_for_other(caller, &worker.person_ref),
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -373,7 +394,7 @@ async fn other_keys(
 
 /// `POST` body.
 #[derive(Debug, Deserialize)]
-struct ItemPayload {
+pub(crate) struct ItemPayload {
     incurred_on: Date,
     category: String,
     amount_minor: i64,
@@ -396,6 +417,38 @@ async fn add_item(
     if !gate(&ctx, &caller, &worker).await?.edit() {
         return Err(denied());
     }
+    add_item_to(&ctx, &claim, payload).await
+}
+
+/// The caller's own claim with this pid, on whichever of their records; anyone else's is a `404`.
+async fn my_claim(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pid: &str,
+) -> Result<expense_claims::Model> {
+    let claim = find_claim(ctx, pid).await?;
+    super::me::my_row_owner(ctx, caller, claim.worker_pid).await?;
+    Ok(claim)
+}
+
+/// `POST /api/me/expense-claims/{pid}/items` — add an item to the caller's own draft claim (WPM-T761).
+#[debug_handler]
+pub(crate) async fn add_my_item(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<ItemPayload>,
+) -> Result<Response> {
+    let claim = my_claim(&ctx, &caller, &pid).await?;
+    add_item_to(&ctx, &claim, payload).await
+}
+
+/// Add an item to this draft claim. Shared by the claim's route and `/api/me`.
+async fn add_item_to(
+    ctx: &AppContext,
+    claim: &expense_claims::Model,
+    payload: ItemPayload,
+) -> Result<Response> {
     if claim.status != "draft" {
         return Err(unprocessable(
             "items can only be changed while the claim is a draft",
@@ -412,7 +465,7 @@ async fn add_item(
         crate::dates::today(),
     )
     .map_err(|e| unprocessable(&e))?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     // Serialize with `submit` and concurrent `add_item`/`remove_item` calls on this claim.
     let locked_status: String = sqlx::query_scalar(
         "SELECT status FROM expense_claims WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -467,21 +520,48 @@ async fn remove_item(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let item = sqlx::query!(
-        "SELECT id, claim_pid FROM expense_items WHERE pid = $1",
-        records::parse_pid(&pid)?
-    )
-    .fetch_optional(db::pool(&ctx))
-    .await?
-    .ok_or(Error::NotFound)?;
-    let claim = live_claim(&ctx, item.claim_pid)
-        .await?
-        .ok_or(Error::NotFound)?;
+    let (item, claim) = item_and_claim(&ctx, &pid).await?;
     let worker = claimant_of(&ctx, &claim).await?;
     if !gate(&ctx, &caller, &worker).await?.edit() {
         return Err(denied());
     }
-    let mut tx = db::pool(&ctx).begin().await?;
+    remove_item_from(&ctx, &claim, item).await
+}
+
+/// `DELETE /api/me/expense-items/{pid}` — remove an item from the caller's own draft claim (WPM-T761).
+#[debug_handler]
+pub(crate) async fn remove_my_item(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let (item, claim) = item_and_claim(&ctx, &pid).await?;
+    super::me::my_row_owner(&ctx, &caller, claim.worker_pid).await?;
+    remove_item_from(&ctx, &claim, item).await
+}
+
+/// The id of the item with this pid, and its live claim.
+async fn item_and_claim(ctx: &AppContext, pid: &str) -> Result<(i32, expense_claims::Model)> {
+    let item = sqlx::query!(
+        "SELECT id, claim_pid FROM expense_items WHERE pid = $1",
+        records::parse_pid(pid)?
+    )
+    .fetch_optional(db::pool(ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    let claim = live_claim(ctx, item.claim_pid)
+        .await?
+        .ok_or(Error::NotFound)?;
+    Ok((item.id, claim))
+}
+
+/// Remove an item from this draft claim. Shared by the item's route and `/api/me`.
+async fn remove_item_from(
+    ctx: &AppContext,
+    claim: &expense_claims::Model,
+    item: i32,
+) -> Result<Response> {
+    let mut tx = db::pool(ctx).begin().await?;
     let locked_status: String = sqlx::query_scalar(
         "SELECT status FROM expense_claims WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
@@ -494,7 +574,7 @@ async fn remove_item(
             "items can only be changed while the claim is a draft",
         ));
     }
-    sqlx::query!("DELETE FROM expense_items WHERE id = $1", item.id)
+    sqlx::query!("DELETE FROM expense_items WHERE id = $1", item)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -744,6 +824,25 @@ macro_rules! mover {
         }
     };
 }
+
+/// A move the claimant makes on their own claim, under `/api/me` (WPM-T761); anyone else's claim is a `404`.
+macro_rules! my_mover {
+    ($name:ident, $to:expr) => {
+        #[debug_handler]
+        pub(crate) async fn $name(
+            State(ctx): State<AppContext>,
+            caller: MaybeAuthUser,
+            Path(pid): Path<String>,
+        ) -> Result<Response> {
+            my_claim(&ctx, &caller, &pid).await?;
+            transition(&ctx, &caller, &pid, $to, Who::Claimant, MoveBody::default()).await
+        }
+    };
+}
+
+my_mover!(submit_mine, "submitted");
+my_mover!(withdraw_mine, "draft");
+my_mover!(cancel_mine, "cancelled");
 
 mover!(submit, "submitted", Who::Claimant);
 mover!(withdraw, "draft", Who::Claimant);

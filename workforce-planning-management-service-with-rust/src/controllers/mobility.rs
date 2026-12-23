@@ -20,6 +20,7 @@ use uuid::Uuid;
 use super::{ensure_valid, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
+use crate::models::_entities::workers;
 use crate::models::records;
 use crate::rules::gap as gap_rules;
 use crate::rules::mobility as rules;
@@ -214,7 +215,7 @@ async fn opportunities(
 
 /// `POST /api/workers/{pid}/mobility-interests` body.
 #[derive(Debug, Deserialize)]
-struct InterestPayload {
+pub(crate) struct InterestPayload {
     #[serde(default)]
     role_profile_pid: Option<Uuid>,
     #[serde(default)]
@@ -236,6 +237,29 @@ async fn express_interest(
     if auth::acting_for_other(&caller, &worker.person_ref) {
         super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     }
+    express_for(&ctx, &caller, &worker, payload, false).await
+}
+
+/// `POST /api/me/mobility-interests` — the caller's own (WPM-T783). A requisition must be of the record's organization, as the
+/// opportunities shown to the person are; any other is a `404`.
+#[debug_handler]
+pub(crate) async fn express_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<InterestPayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    express_for(&ctx, &caller, &worker, payload, true).await
+}
+
+/// Record this worker's interest. Shared by HR's route and `/api/me` (`own`).
+async fn express_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: InterestPayload,
+    own: bool,
+) -> Result<Response> {
     let target = rules::interest_target(
         payload.role_profile_pid.is_some(),
         payload.requisition_pid.is_some(),
@@ -251,7 +275,7 @@ async fn express_interest(
         ));
     }
     ensure_valid(&problems.into_vec())?;
-    let db = db::pool(&ctx);
+    let db = db::pool(ctx);
     match target {
         rules::Target::Role => {
             let role = payload.role_profile_pid.ok_or(Error::NotFound)?;
@@ -272,8 +296,11 @@ async fn express_interest(
             .fetch_optional(db)
             .await?
             .ok_or(Error::NotFound)?;
-            if auth::acting_for_other(&caller, &worker.person_ref) {
-                super::ensure_org_writable(&ctx, &caller, &org_ref).await?;
+            if auth::acting_for_other(caller, &worker.person_ref) {
+                super::ensure_org_writable(ctx, caller, &org_ref).await?;
+            }
+            if own && org_ref != worker.organization_ref {
+                return Err(Error::NotFound);
             }
             if !matches!(status.as_str(), "open" | "interviewing") {
                 return Err(unprocessable("the requisition is not open"));
@@ -376,6 +403,17 @@ async fn target_titles(ctx: &AppContext) -> Result<BTreeMap<Uuid, String>> {
     Ok(titles)
 }
 
+/// Whose live interest this is.
+async fn interest_owner(ctx: &AppContext, interest: Uuid) -> Result<Uuid> {
+    sqlx::query_scalar(
+        "SELECT worker_pid FROM mobility_interests WHERE pid = $1 AND deleted_at IS NULL",
+    )
+    .bind(interest)
+    .fetch_optional(db::pool(ctx))
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// `DELETE /api/mobility-interests/{pid}` — withdraw an expressed interest.
 #[debug_handler]
 async fn withdraw_interest(
@@ -384,13 +422,7 @@ async fn withdraw_interest(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let interest_pid = records::parse_pid(&pid)?;
-    let worker_pid: Uuid = sqlx::query_scalar(
-        "SELECT worker_pid FROM mobility_interests WHERE pid = $1 AND deleted_at IS NULL",
-    )
-    .bind(interest_pid)
-    .fetch_optional(db::pool(&ctx))
-    .await?
-    .ok_or(Error::NotFound)?;
+    let worker_pid = interest_owner(&ctx, interest_pid).await?;
     let worker = records::worker_by_pid(&ctx, worker_pid).await?;
     if auth::acting_for_other(&caller, &worker.person_ref) {
         super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
@@ -401,7 +433,29 @@ async fn withdraw_interest(
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    withdraw_row(&ctx, &caller, interest_pid).await
+}
+
+/// `DELETE /api/me/mobility-interests/{pid}` — withdraw one of the caller's own; anyone else's is a `404` (WPM-T783).
+#[debug_handler]
+pub(crate) async fn withdraw_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let interest_pid = records::parse_pid(&pid)?;
+    let worker_pid = interest_owner(&ctx, interest_pid).await?;
+    super::me::my_row_owner(&ctx, &caller, worker_pid).await?;
+    withdraw_row(&ctx, &caller, interest_pid).await
+}
+
+/// Withdraw this interest. Shared by HR's route and `/api/me`.
+async fn withdraw_row(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    interest_pid: Uuid,
+) -> Result<Response> {
+    let mut tx = db::pool(ctx).begin().await?;
     let interest = sqlx::query_scalar!(
         "UPDATE mobility_interests SET deleted_at = $2 WHERE pid = $1 AND deleted_at IS NULL RETURNING pid",
         interest_pid,

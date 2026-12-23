@@ -285,6 +285,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("wellbeing/uptake", ControllerDecides),
     ("workers", ControllerDecides),
     ("workers/{}", Worker(InScope)),
+    ("workers/{}/access", Worker(InScope)),
     ("workers/{}/adjustment-requests", Worker(SelfOnly)),
     ("workers/{}/announcement-reads", Worker(SelfOnly)),
     ("workers/{}/appraisal-requests", ControllerDecides),

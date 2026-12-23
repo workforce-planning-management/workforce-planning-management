@@ -237,8 +237,12 @@ export function listExpenseClaims(
 export function createExpenseClaim(
   workerPid: string,
   body: { title: string; currency: string; description?: string },
+  mine = false,
 ): Promise<ExpenseClaimSummary> {
-  return api(`/workers/${workerPid}/expense-claims`, { method: "POST", body });
+  return api(ownPath(workerPid, mine, "expense-claims"), {
+    method: "POST",
+    body,
+  });
 }
 
 /** One page of the claims the caller may decide; `cursor` is the last page's `next`. */
@@ -281,15 +285,30 @@ export function addExpenseItem(
     description?: string;
     receipt_ref?: string;
   },
+  mine = false,
 ): Promise<Pick<ExpenseItem, "pid">> {
-  return api(`/expense-claims/${pid}/items`, { method: "POST", body });
+  return api(`${mine ? "/me" : ""}/expense-claims/${pid}/items`, {
+    method: "POST",
+    body,
+  });
 }
 
 /** Remove an item from a draft claim. */
 export function removeExpenseItem(
   itemPid: string,
+  mine = false,
 ): Promise<Answer<"/api/expense-items/{pid}", "delete">> {
-  return api(`/expense-items/${itemPid}`, { method: "DELETE" });
+  return api(`${mine ? "/me" : ""}/expense-items/${itemPid}`, {
+    method: "DELETE",
+  });
+}
+
+/** The claimant moves their own claim: submits it, takes it back to a draft, or cancels it. */
+export function moveMyExpenseClaim(
+  pid: string,
+  verb: "submit" | "withdraw" | "cancel",
+): Promise<ExpenseClaimSummary> {
+  return api(`/me/expense-claims/${pid}/${verb}`, { method: "POST" });
 }
 
 /** A move on a claim. Deciders approve, reject (with a note) or reimburse. */
@@ -914,10 +933,11 @@ export function applyCategorySuggestions(
 
 /**
  * Where a person's own record is written: `/me` for the signed-in person, the worker's route for HR, which the reference policy
- * refuses to everyone else (WPM-T760). The functions below take `mine` for this.
+ * refuses to everyone else (WPM-T760). The functions below take `mine` for this. A person can have several records, so theirs says
+ * which one is meant (WPM-D269); a route about one row (`/me/backups/{pid}`) needs no choice, for the row belongs to one record.
  */
-const ownRoot = (workerPid: string, mine: boolean): string =>
-  mine ? "/me" : `/workers/${workerPid}`;
+const ownPath = (workerPid: string, mine: boolean, rest: string): string =>
+  mine ? `/me/${rest}?worker=${workerPid}` : `/workers/${workerPid}/${rest}`;
 
 /** Declare (upsert) a worker's proficiency in a skill (1-5). */
 export function declareSkill(
@@ -933,7 +953,7 @@ export function declareSkill(
   },
   mine = false,
 ): Promise<Answer<"/api/workers/{pid}/skills", "put">> {
-  return api(`${ownRoot(workerPid, mine)}/skills`, { method: "PUT", body });
+  return api(ownPath(workerPid, mine, "skills"), { method: "PUT", body });
 }
 
 /** A worker's declared skills; a level stated on a framework's own scale carries it, the mapping and the framework's wording. */
@@ -1410,7 +1430,7 @@ export function setFrameworkRole(
   body: { role_profile_pid?: string; occupation_uri?: string },
   mine = false,
 ): Promise<FrameworkRole> {
-  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}`, {
+  return api(ownPath(workerPid, mine, `framework-roles/${framework}`), {
     method: "PUT",
     body,
   });
@@ -1422,7 +1442,7 @@ export function clearFrameworkRole(
   framework: string,
   mine = false,
 ): Promise<Answer<"/api/workers/{pid}/framework-roles/{framework}", "delete">> {
-  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}`, {
+  return api(ownPath(workerPid, mine, `framework-roles/${framework}`), {
     method: "DELETE",
   });
 }
@@ -1468,13 +1488,10 @@ export function setFrameworkSkills(
   skills_created: number;
   skills_linked: number;
 }> {
-  return api(
-    `${ownRoot(workerPid, mine)}/framework-roles/${framework}/skills`,
-    {
-      method: "PUT",
-      body: { selections },
-    },
-  );
+  return api(ownPath(workerPid, mine, `framework-roles/${framework}/skills`), {
+    method: "PUT",
+    body: { selections },
+  });
 }
 
 /** One role a person has held (or holds) in a framework. */
@@ -1511,7 +1528,7 @@ export function addPastRole(
 ): Promise<
   Answer<"/api/workers/{pid}/framework-roles/{framework}/past", "post">
 > {
-  return api(`${ownRoot(workerPid, mine)}/framework-roles/${framework}/past`, {
+  return api(ownPath(workerPid, mine, `framework-roles/${framework}/past`), {
     method: "POST",
     body,
   });
@@ -1552,7 +1569,7 @@ export function addPastSkill(
   },
   mine = false,
 ): Promise<Answer<"/api/workers/{pid}/skill-history/past", "post">> {
-  return api(`${ownRoot(workerPid, mine)}/skill-history/past`, {
+  return api(ownPath(workerPid, mine, "skill-history/past"), {
     method: "POST",
     body,
   });
@@ -1640,7 +1657,7 @@ export function addAspiration(
   },
   mine = false,
 ): Promise<{ pid: string }> {
-  return api(`${ownRoot(workerPid, mine)}/aspirations`, {
+  return api(ownPath(workerPid, mine, "aspirations"), {
     method: "POST",
     body,
   });
@@ -2163,7 +2180,7 @@ export function addBackup(
   },
   mine = false,
 ): Promise<{ pid: string }> {
-  return api(`${ownRoot(workerPid, mine)}/backups`, {
+  return api(ownPath(workerPid, mine, "backups"), {
     method: "POST",
     body: backup,
   });
@@ -2219,15 +2236,31 @@ export function postAnnouncement(post: {
   return api("/announcements", { method: "POST", body: post });
 }
 
-/** Mark an announcement read for a worker (themself, or HR on their behalf). */
+/** The signed-in person has read an announcement; `workerPid` says as which of their own records. */
 export function markAnnouncementRead(
   pid: string,
   workerPid: string,
 ): Promise<Answer<"/api/announcements/{pid}/read", "post">> {
-  return api(`/announcements/${pid}/read`, {
+  return api(`/me/announcements/${pid}/read?worker=${workerPid}`, {
     method: "POST",
-    body: { worker_pid: workerPid },
   });
+}
+
+/** What the caller may do with a worker's record, so that a screen shows only the controls that will work (WPM-T761). */
+export type WorkerAccess = {
+  /** The policy lets them write this record. */
+  write: boolean;
+  /** They may write the organization's records, as HR does. */
+  manage: boolean;
+};
+
+/** What the caller may do with this record; nothing when that cannot be learned. */
+export async function workerAccess(workerPid: string): Promise<WorkerAccess> {
+  try {
+    return await api<WorkerAccess>(`/workers/${workerPid}/access`);
+  } catch {
+    return { write: false, manage: false };
+  }
 }
 
 /** The announcements this person has read (ids); theirs alone. */
@@ -2595,9 +2628,9 @@ export function requestSwap(
   mine = false,
 ): Promise<{ pid: string }> {
   if (mine) {
-    // The requester is the caller, so it is not sent.
-    const { requester_pid: _, ...own } = swap;
-    return api(`/me/rotas/${rotaPid}/swap-requests`, {
+    // The requester is the caller: named as which of their records, not as somebody.
+    const { requester_pid: requester, ...own } = swap;
+    return api(`/me/rotas/${rotaPid}/swap-requests?worker=${requester}`, {
       method: "POST",
       body: own,
     });
@@ -2678,7 +2711,7 @@ export function leaveGroup(
 ): Promise<Answer<"/api/groups/{pid}/members/{worker_pid}", "delete">> {
   return api(
     mine
-      ? `/me/groups/${groupPid}/membership`
+      ? `/me/groups/${groupPid}/membership?worker=${workerPid}`
       : `/groups/${groupPid}/members/${workerPid}`,
     { method: "DELETE" },
   );
@@ -2880,8 +2913,9 @@ export function listMobilityInterests(
 export function expressMobilityInterest(
   workerPid: string,
   body: { role_profile_pid?: string; requisition_pid?: string; note?: string },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${workerPid}/mobility-interests`, {
+  return api(ownPath(workerPid, mine, "mobility-interests"), {
     method: "POST",
     body,
   });
@@ -2890,8 +2924,11 @@ export function expressMobilityInterest(
 /** Withdraw an expressed interest. */
 export function withdrawMobilityInterest(
   pid: string,
+  mine = false,
 ): Promise<Answer<"/api/mobility-interests/{pid}", "delete">> {
-  return api(`/mobility-interests/${pid}`, { method: "DELETE" });
+  return api(`${mine ? "/me" : ""}/mobility-interests/${pid}`, {
+    method: "DELETE",
+  });
 }
 
 /** Aggregate interest per target — never who. */
@@ -3779,8 +3816,12 @@ export function createAdjustmentRequest(
     impact: string;
     adjustment: string;
   },
+  mine = false,
 ): Promise<{ pid: string }> {
-  return api(`/workers/${pid}/adjustment-requests`, { method: "POST", body });
+  return api(ownPath(pid, mine, "adjustment-requests"), {
+    method: "POST",
+    body,
+  });
 }
 
 /** Decide a request (agreed | declined | in_place | withdrawn). */
@@ -4018,7 +4059,14 @@ export function respondAppraisal(
   raterPid: string,
   scores: Record<string, number>,
   comment?: string,
+  mine = false,
 ): Promise<{ submitted: boolean }> {
+  if (mine) {
+    return api(`/me/appraisals/${appraisalPid}/responses?worker=${raterPid}`, {
+      method: "POST",
+      body: { scores, comment },
+    });
+  }
   return api(`/appraisals/${appraisalPid}/responses`, {
     method: "POST",
     body: { rater_pid: raterPid, scores, comment },
@@ -4133,8 +4181,9 @@ export function acknowledgeWellbeing(
   workerPid: string,
   entitlementPid: string,
   response: "booked" | "done" | "declined" | "dismissed",
+  mine = false,
 ): Promise<Answer<"/api/workers/{pid}/wellbeing-acknowledgements", "post">> {
-  return api(`/workers/${workerPid}/wellbeing-acknowledgements`, {
+  return api(ownPath(workerPid, mine, "wellbeing-acknowledgements"), {
     method: "POST",
     body: { entitlement_pid: entitlementPid, response },
   });
@@ -4168,8 +4217,10 @@ export function submitPulse(
   surveyPid: string,
   workerPid: string,
   score: number,
+  mine = false,
 ): Promise<{ submitted: boolean }> {
-  return api(`/pulse-surveys/${surveyPid}/responses`, {
+  // The record goes in the body and never in the address, which other systems log: nothing may say who answered (WPM-D20).
+  return api(`${mine ? "/me" : ""}/pulse-surveys/${surveyPid}/responses`, {
     method: "POST",
     body: { worker_pid: workerPid, score },
   });
@@ -7076,15 +7127,21 @@ export function workerQualifications(
 }
 
 /** The signed-in person's own qualifications (WPM-T760). */
-export function myQualifications(init?: FetchLike): Promise<QualificationList> {
-  return api("/me/qualifications", init);
+export function myQualifications(
+  workerPid: string,
+  init?: FetchLike,
+): Promise<QualificationList> {
+  return api(`/me/qualifications?worker=${workerPid}`, init);
 }
 
 /** The signed-in person joins a group, as a member; naming a lead stays with HR (WPM-T760). */
 export function joinMyGroup(
   groupPid: string,
+  workerPid: string,
 ): Promise<Answer<"/api/groups/{pid}/members", "post">> {
-  return api(`/me/groups/${groupPid}/membership`, { method: "POST" });
+  return api(`/me/groups/${groupPid}/membership?worker=${workerPid}`, {
+    method: "POST",
+  });
 }
 
 /** Add a qualification; it is declared until HR verifies it. */
@@ -7101,7 +7158,7 @@ export function addQualification(
   },
   mine = false,
 ): Promise<{ pid: string }> {
-  return api(`${ownRoot(pid, mine)}/qualifications`, {
+  return api(ownPath(pid, mine, "qualifications"), {
     method: "POST",
     body,
   });

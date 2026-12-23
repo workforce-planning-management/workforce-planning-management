@@ -34,6 +34,7 @@
     completeItem,
     workerPayslips,
     eraseWorker,
+    workerAccess,
     workerWellbeingPrompts,
     getWorker,
     listAppraisals,
@@ -54,6 +55,7 @@
     type Notification,
     type PulseSurvey,
     type WellbeingPrompt,
+    type WorkerAccess,
   } from "#lib/api/wpm.js";
   import { latestOnly, messageOf, settleEach, type Settled } from "#lib/loader.svelte.js";
   import { i18n, l, t, tf, tv } from "#lib/i18n.svelte.js";
@@ -92,6 +94,12 @@
   let actionError = $state<string | null>(null);
 
   const pid = $derived(page.params.pid ?? "");
+  // The record is one of the signed-in person's own, so what they do here goes by `/me`, naming it (WPM-D269).
+  const mine = $derived(
+    ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).some((m) => m.worker_pid === pid),
+  );
+  // Controls that only HR can use are shown only to someone who can (WPM-T761).
+  let access = $state<WorkerAccess>({ write: false, manage: false });
 
   // A slow answer for the worker you just left never overwrites the one you are on, and a failed
   // secondary panel says so in its own place while the rest still shows (WPM-T260).
@@ -123,6 +131,7 @@
       notifications: () => listNotifications(pid),
       ergonomics: () => listErgonomicAssessments(pid),
       adjustments: () => listAdjustmentRequests(pid),
+      access: () => workerAccess(pid),
     });
     if (!current()) return;
     const errors: Record<string, string> = {};
@@ -146,6 +155,7 @@
     notifications = take("notifications", got.notifications, []);
     ergonomics = take("ergonomics", got.ergonomics, []);
     adjustments = take("adjustments", got.adjustments, []);
+    access = take("access", got.access, { write: false, manage: false });
     panelErrors = errors;
   }
 
@@ -321,6 +331,7 @@
 
   <WellbeingPrompts
     {pid}
+    {mine}
     prompts={wellbeing}
     surveys={pulseSurveys}
     promptsError={panelErrors["wellbeing"] ?? null}
@@ -406,6 +417,7 @@
 
   <Appraisals
     {pid}
+    {mine}
     {appraisals}
     requests={myRequests}
     requestsError={panelErrors["requests"] ?? null}
@@ -416,6 +428,8 @@
 
   <AdjustmentRequests
     {pid}
+    {mine}
+    canDecide={access.write}
     requests={adjustments}
     error={panelErrors["adjustments"] ?? null}
     onchange={load}
@@ -449,28 +463,23 @@
     rowId={(row) => String(row.pid)}
   />
   <RoleGap workerPid={worker.pid} />
-  <Mobility workerPid={worker.pid} />
-  {@const ownPid = worker.pid}
-  {@const records = ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).filter((m) => m.worker_pid)}
-  {@const mine = records.some((m) => m.worker_pid === ownPid)}
-  <!-- The caller's own routes pick one record, so they are used only by someone who has one (WPM-T760). -->
-  {@const own = mine && records.length === 1}
+  <Mobility workerPid={worker.pid} {mine} />
   <FrameworkRolePanel
     workerPid={worker.pid}
     framework="uk-gdad-pcf"
     title={t("pages.workersPid.role_and_skills_uk_gdad_pcf")}
     actingFor={mine ? undefined : worker.display_name}
-    mine={own}
+    {mine}
   />
   <FrameworkRolePanel
     workerPid={worker.pid}
     framework="esco"
     title={t("pages.workersPid.role_and_skills_esco")}
     actingFor={mine ? undefined : worker.display_name}
-    mine={own}
+    {mine}
   />
-  <CareerHistory workerPid={worker.pid} mine={own} />
-  <Aspirations workerPid={worker.pid} mine={own} />
+  <CareerHistory workerPid={worker.pid} {mine} />
+  <Aspirations workerPid={worker.pid} {mine} />
   <SkillGaps workerPid={worker.pid} />
   <EngagementPanel workerPid={worker.pid} />
   <ConversionPanel
@@ -479,15 +488,15 @@
     terminated={worker.terminated_on !== null}
     own={mine}
   />
-  <DeclaredSkills workerPid={worker.pid} mine={own} />
+  <DeclaredSkills workerPid={worker.pid} {mine} />
   <JobLevel workerPid={worker.pid} />
   <PayPosition workerPid={worker.pid} />
   <MyAllocations workerPid={worker.pid} />
   <EquipmentPanel workerPid={worker.pid} organizationRef={worker.organization_ref} />
-  <ExpenseClaims workerPid={worker.pid} />
+  <ExpenseClaims workerPid={worker.pid} {mine} />
   <EmergencyContacts workerPid={worker.pid} />
-  <Backups workerPid={worker.pid} mine={own} />
-  <DottedLinePanel workerPid={worker.pid} />
-  <GroupsPanel workerPid={worker.pid} mine={own} />
+  <Backups workerPid={worker.pid} {mine} />
+  <DottedLinePanel workerPid={worker.pid} canWrite={access.write} />
+  <GroupsPanel workerPid={worker.pid} {mine} canManage={access.manage} />
   <TeamAspirations workerPid={worker.pid} />
 {/if}

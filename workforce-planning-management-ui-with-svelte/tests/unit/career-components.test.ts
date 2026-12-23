@@ -257,7 +257,13 @@ describe("TeamAspirations and GroupsPanel", () => {
     );
     const { default: GroupsPanel } =
       await import("../../src/lib/components/GroupsPanel.svelte");
-    render(GroupsPanel, { workerPid: "w" });
+    const { unmount } = render(GroupsPanel, { workerPid: "w" });
+    // Starting a group is HR's, so an employee is not offered it (WPM-T761).
+    await screen.findByTestId("my-groups");
+    expect(screen.queryByTestId("group-new")).toBeNull();
+    unmount();
+    render(GroupsPanel, { workerPid: "w", canManage: true });
+    expect(await screen.findByTestId("group-new")).toBeTruthy();
     const list = await screen.findByTestId("my-groups");
     await waitFor(() => expect(list.textContent).toContain("Rust guild"));
     expect(list.textContent).toContain("Chess");
@@ -315,7 +321,17 @@ describe("DottedLinePanel", () => {
     );
     const { default: DottedLinePanel } =
       await import("../../src/lib/components/DottedLinePanel.svelte");
-    render(DottedLinePanel, { workerPid: "w" });
+    const { unmount } = render(DottedLinePanel, { workerPid: "w" });
+    // Someone who may not change the line sees it, and no control that would be refused (WPM-T761).
+    await waitFor(() =>
+      expect(screen.getByTestId("dotted-managers").textContent).toContain(
+        "Mia",
+      ),
+    );
+    expect(screen.queryByTestId("dotted-new")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    unmount();
+    render(DottedLinePanel, { workerPid: "w", canWrite: true });
     const managers = await screen.findByTestId("dotted-managers");
     await waitFor(() => expect(managers.textContent).toContain("Mia"));
     expect(managers.textContent).toContain("project X");

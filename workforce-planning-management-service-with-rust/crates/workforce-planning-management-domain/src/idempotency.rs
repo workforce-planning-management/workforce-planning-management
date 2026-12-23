@@ -38,14 +38,18 @@ pub const NO_AUTHOR: &str = "author-not-kept";
 /// is still recognised.
 #[must_use]
 pub fn author_is_not_kept(method: &str, path: &str) -> bool {
-    let mut parts = path.trim_end_matches('/').split('/');
+    let path = path.trim_end_matches('/');
+    let Some(rest) = path.strip_prefix("/api/") else {
+        return false;
+    };
+    // HR's route, and the person's own.
     method.eq_ignore_ascii_case("POST")
-        && parts.next() == Some("")
-        && parts.next() == Some("api")
-        && parts.next() == Some("pulse-surveys")
-        && parts.next().is_some_and(|survey| !survey.is_empty())
-        && parts.next() == Some("responses")
-        && parts.next().is_none()
+        && [
+            "pulse-surveys/{}/responses",
+            "me/pulse-surveys/{}/responses",
+        ]
+        .iter()
+        .any(|pattern| crate::access::matches(pattern, rest))
 }
 
 /// Check a key's shape: letters, digits, hyphen and underscore, 16 to 64 characters.
@@ -159,6 +163,7 @@ mod tests {
         let kept = |method, path| !author_is_not_kept(method, path);
         assert!(!kept("POST", "/api/pulse-surveys/abc/responses"));
         assert!(!kept("post", "/api/pulse-surveys/abc/responses/"));
+        assert!(!kept("POST", "/api/me/pulse-surveys/abc/responses"));
         for (method, path) in [
             ("GET", "/api/pulse-surveys/abc/responses"),
             ("POST", "/api/pulse-surveys"),
