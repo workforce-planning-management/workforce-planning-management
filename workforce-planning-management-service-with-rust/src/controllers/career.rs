@@ -1050,11 +1050,8 @@ pub(crate) async fn update_my_aspiration(
     Path(pid): Path<String>,
     Json(payload): Json<AspirationUpdate>,
 ) -> Result<Response> {
-    let worker = super::me::me_worker(&ctx, &caller).await?;
     let row = find_aspiration(&ctx, &pid).await?;
-    if row.worker_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    let worker = super::me::my_row_owner(&ctx, &caller, row.worker_pid).await?;
     update_aspiration_for(&ctx, &caller, &worker, row, payload).await
 }
 
@@ -1104,11 +1101,8 @@ pub(crate) async fn delete_my_aspiration(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = super::me::me_worker(&ctx, &caller).await?;
     let row = find_aspiration(&ctx, &pid).await?;
-    if row.worker_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    let worker = super::me::my_row_owner(&ctx, &caller, row.worker_pid).await?;
     delete_aspiration_for(&ctx, &caller, &worker, row).await
 }
 

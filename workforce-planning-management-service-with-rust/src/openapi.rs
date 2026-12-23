@@ -205,6 +205,7 @@ pub fn spec() -> Value {
             "/api/announcements": { "get": { "tags": ["hr-core"], "summary": "The announcement feed for the caller's organizations: live posts, pinned first then newest (?organization=&include=all&limit=&cursor=; include=all is for editors)", "responses": ok("Announcements") }, "post": { "tags": ["hr-core"], "summary": "Post an announcement (organization editors): title, plain-text body, optional pin, schedule and expiry", "responses": ok("Pid") } },
             "/api/announcements/{pid}": { "get": { "tags": ["hr-core"], "summary": "One announcement", "responses": ok("Announcement") }, "put": { "tags": ["hr-core"], "summary": "Edit an announcement", "responses": ok("Announcement") }, "delete": { "tags": ["hr-core"], "summary": "Retire an announcement", "responses": ok("Ok") } },
             "/api/announcements/{pid}/read": { "post": { "tags": ["hr-core"], "summary": "Mark an announcement read for a worker (themself or HR); idempotent", "responses": ok("Ok") } },
+            "/api/workers/{pid}/access": { "get": { "tags": ["hr-core"], "summary": "What the caller may do with this record, so that a screen shows only the controls that will work: {write, manage}. write: the policy lets them write it; manage: they may write the organization's records, as HR does. Every write is still checked on its own", "responses": ok("{write, manage}") } },
             "/api/workers/{pid}/announcement-reads": { "get": { "tags": ["hr-core"], "summary": "The announcements this person has read (ids); theirs alone", "responses": ok("Pids") } },
             "/api/workers/{pid}/skill-gaps": { "get": { "tags": ["development"], "summary": "One person's skill gaps, ranked: their current role's requirements, their own targets and (for them alone) aspirations, merged per skill; undeclared = unknown, no shortfall", "responses": ok("SkillGaps") } },
             "/api/workforce-intelligence/skill-gaps": { "get": { "tags": ["intelligence"], "summary": "The workforce's skill gaps ranked by importance × levels short (?department=&limit=); counts only, nobody named, no aspirations", "responses": ok("WorkforceSkillGaps") } },
@@ -991,6 +992,45 @@ fn add_integration_paths(document: &mut Value) {
         "/api/skill-mappings/{pid}": {
             "delete": { "tags": ["skills"], "summary": "Withdraw a mapping; gap analysis stops using it at once", "responses": ok("Removed") }
         },
+        "/api/me/pulse-surveys/{pid}/responses": {
+            "post": { "tags": ["me"], "summary": "Answer a pulse survey (score 1 to 5). Anonymous: no author is kept, not even against the Idempotency-Key. A person with several worker records may name one in the body (worker_pid), never in ?worker=; a self-service write", "responses": ok("{submitted}") }
+        },
+        "/api/me/wellbeing-acknowledgements": {
+            "post": { "tags": ["me"], "summary": "Answer a wellbeing prompt (entitlement_pid, response), or change the answer; a self-service write", "responses": ok("Acknowledgement") }
+        },
+        "/api/me/appraisals/{pid}/responses": {
+            "post": { "tags": ["me"], "summary": "Give the caller's own 360 answer as a nominated rater (scores, optional comment), once, while the appraisal is collecting; a self-service write", "responses": ok("{submitted}") }
+        },
+        "/api/me/adjustment-requests": {
+            "post": { "tags": ["me"], "summary": "Ask for a reasonable adjustment (category, barrier, impact, adjustment); a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/mobility-interests": {
+            "post": { "tags": ["me"], "summary": "Express interest in a role profile or an open requisition of the caller's organization; any other requisition is a 404; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/mobility-interests/{pid}": {
+            "delete": { "tags": ["me"], "summary": "Withdraw one of the caller's own interests; anyone else's is a 404; a self-service write", "responses": ok("Ok") }
+        },
+        "/api/me/announcements/{pid}/read": {
+            "post": { "tags": ["me"], "summary": "Mark a post read by the caller; the first read is kept; no body; a self-service write", "responses": ok("{read}") }
+        },
+        "/api/me/expense-claims": {
+            "post": { "tags": ["me"], "summary": "Start the caller's own draft expense claim (title, currency, optional description); a self-service write", "responses": ok("ExpenseClaim") }
+        },
+        "/api/me/expense-claims/{pid}/items": {
+            "post": { "tags": ["me"], "summary": "Add an item to the caller's own draft claim; anyone else's is a 404; a self-service write", "responses": ok("Pid") }
+        },
+        "/api/me/expense-items/{pid}": {
+            "delete": { "tags": ["me"], "summary": "Remove an item from the caller's own draft claim; anyone else's is a 404; a self-service write", "responses": ok("Removed") }
+        },
+        "/api/me/expense-claims/{pid}/submit": {
+            "post": { "tags": ["me"], "summary": "Submit the caller's own claim for a decision; anyone else's is a 404; a self-service write", "responses": ok("ExpenseClaim") }
+        },
+        "/api/me/expense-claims/{pid}/withdraw": {
+            "post": { "tags": ["me"], "summary": "Take the caller's own submitted claim back to a draft; anyone else's is a 404; a self-service write", "responses": ok("ExpenseClaim") }
+        },
+        "/api/me/expense-claims/{pid}/cancel": {
+            "post": { "tags": ["me"], "summary": "Cancel the caller's own claim; anyone else's is a 404; a self-service write", "responses": ok("ExpenseClaim") }
+        },
         "/api/me/skills": {
             "put": { "tags": ["me"], "summary": "Declare the caller's own level in a skill, as HR's route takes it; a self-service write", "responses": ok("WorkerSkill") }
         },
@@ -1073,6 +1113,12 @@ enum Answer {
 const ANSWERS: &[(&str, &str, Answer)] = &[
     ("/api/workers/{}/job-level", "delete", Answer::NoBody),
     ("/api/expense-items/{}", "delete", Answer::NoBody),
+    ("/api/me/expense-items/{}", "delete", Answer::NoBody),
+    (
+        "/api/me/mobility-interests/{}",
+        "delete",
+        Answer::Schema("EmptyObject"),
+    ),
     ("/api/workers/{}/pay-position", "delete", Answer::NoBody),
     ("/api/role-profiles/{}/grade", "delete", Answer::NoBody),
     ("/api/me/contact-details", "delete", Answer::NoBody),
@@ -1685,11 +1731,22 @@ fn decorate(document: &mut Value) {
     let Some(paths) = document["paths"].as_object_mut() else {
         return;
     };
-    for item in paths.values_mut() {
+    for (path, item) in paths.iter_mut() {
+        // A pulse response names the record in its body, not in the address (WPM-D269).
+        let names_record =
+            path.starts_with("/api/me/") && !path.starts_with("/api/me/pulse-surveys/");
         let Some(item) = item.as_object_mut() else {
             continue;
         };
         for operation in item.values_mut().filter_map(Value::as_object_mut) {
+            if names_record
+                && let Some(list) = operation
+                    .entry("parameters")
+                    .or_insert_with(|| json!([]))
+                    .as_array_mut()
+            {
+                list.push(json!({ "$ref": "#/components/parameters/OwnRecord" }));
+            }
             if let Some(responses) = operation
                 .get_mut("responses")
                 .and_then(Value::as_object_mut)
@@ -1735,6 +1792,11 @@ fn decorate(document: &mut Value) {
 fn components() -> Value {
     json!({
         "parameters": {
+            "OwnRecord": {
+                "name": "worker", "in": "query", "required": false,
+                "description": "The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404.",
+                "schema": { "type": "string", "format": "uuid" }
+            },
             "IdempotencyKey": {
                 "name": "Idempotency-Key", "in": "header", "required": false,
                 "description": "Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read.",

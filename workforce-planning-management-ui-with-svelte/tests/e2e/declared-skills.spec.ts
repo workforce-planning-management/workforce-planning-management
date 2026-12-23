@@ -7,10 +7,11 @@ import { WORKER, stubSignedIn } from "./support";
 const SKILL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 // Read from the worker's route, written by the person's own (WPM-T760): a write anywhere else is answered as a read and fails the test.
 const OWN_OR_WORKER_SKILLS = new RegExp(
-  `/api/proxy/(me|workers/${WORKER.pid})/skills$`,
+  `/api/proxy/(me/skills\\?worker=${WORKER.pid}|workers/${WORKER.pid}/skills)$`,
 );
 const isOwnWrite = (request: Request) =>
-  request.method() === "PUT" && request.url().endsWith("/me/skills");
+  request.method() === "PUT" &&
+  request.url().endsWith(`/me/skills?worker=${WORKER.pid}`);
 const sfia = {
   slug: "sfia",
   name: "SFIA — Skills Framework",

@@ -16,12 +16,18 @@
 
   let {
     pid,
+    mine = false,
+    canDecide = false,
     requests,
     error = null,
     onchange,
     onfail,
   }: {
     pid: string;
+    /** The signed-in person's own record, written by `/me` (WPM-T783). */
+    mine?: boolean;
+    /** The caller may write this record, so the buttons that decide a request are shown (WPM-T761). */
+    canDecide?: boolean;
     requests: AdjustmentRequest[];
     error?: string | null;
     /** Called after a change that the page should read again. */
@@ -69,7 +75,7 @@
         barrier: adjBarrier.trim(),
         impact: adjImpact.trim(),
         adjustment: adjChange.trim(),
-      });
+      }, mine);
       adjBarrier = adjImpact = adjChange = "";
     })}
   >{t("adj.new")}</button>
@@ -82,7 +88,7 @@
           <br />{request.barrier} {arrow()} {request.adjustment}
           {#if request.decision_note}<br /><span class="muted">{request.decision_note}</span>{/if}
         {/if}
-        {#if request.status === "requested"}
+        {#if canDecide && request.status === "requested"}
           {#if agreeing === request.pid}
             <form
               data-testid="adjustment-agree"
@@ -106,7 +112,7 @@
             >{t("adj.agree")}</button>
             <button onclick={() => void act(() => decideAdjustment(request.pid, "declined"))}>{t("adj.decline")}</button>
           {/if}
-        {:else if request.status === "agreed"}
+        {:else if canDecide && request.status === "agreed"}
           <button onclick={() => void act(() => decideAdjustment(request.pid, "in_place"))}>{t("adj.inPlace")}</button>
         {/if}
       </li>

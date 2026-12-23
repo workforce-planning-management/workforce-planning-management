@@ -16,7 +16,8 @@
   import { t, tp, i18n } from "#lib/i18n.svelte.js";
   import { currencyCode } from "#lib/money.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T761). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   const ICON: Record<string, string> = {
     draft: "○",
@@ -67,7 +68,7 @@
       return;
     }
     try {
-      const made = await createExpenseClaim(workerPid, { title: title.trim(), currency: code });
+      const made = await createExpenseClaim(workerPid, { title: title.trim(), currency: code }, mine);
       title = "";
       open = made.pid;
       await load();
@@ -100,7 +101,7 @@
     {#if open}
       <!-- A new view for each claim: one kept from the last claim could show it, and approve this one. -->
       {#key open}
-        <ExpenseClaimView claimPid={open} onchange={load} />
+        <ExpenseClaimView claimPid={open} {mine} onchange={load} />
       {/key}
     {/if}
     <h3>{t("expenses.newClaim")}</h3>

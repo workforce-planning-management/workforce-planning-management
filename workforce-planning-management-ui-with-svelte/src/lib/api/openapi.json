@@ -23,6 +23,16 @@
           "pattern": "^[A-Za-z0-9_-]+$",
           "type": "string"
         }
+      },
+      "OwnRecord": {
+        "description": "The pid of the caller's own worker record that is meant, for a person with several. Without it, the earliest one still employed. A record that is not the caller's own is a 404.",
+        "in": "query",
+        "name": "worker",
+        "required": false,
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
       }
     },
     "responses": {
@@ -7279,9 +7289,117 @@
         ]
       }
     },
+    "/api/me/adjustment-requests": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Ask for a reasonable adjustment (category, barrier, impact, adjustment); a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/announcements/{pid}/read": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{read}",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Mark a post read by the caller; the first read is kept; no body; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/appraisals/{pid}/responses": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{submitted}",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Give the caller's own 360 answer as a nominated rater (scores, optional comment), once, while the appraisal is collecting; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/aspirations": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7314,6 +7432,9 @@
     "/api/me/aspirations/{pid}": {
       "delete": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7352,6 +7473,9 @@
       "put": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7384,6 +7508,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7415,6 +7542,9 @@
     "/api/me/backups/{pid}": {
       "delete": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7453,6 +7583,9 @@
       "put": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7485,6 +7618,9 @@
       "delete": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7513,6 +7649,11 @@
         ]
       },
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "ContactDetails"
@@ -7528,6 +7669,9 @@
       },
       "put": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7559,6 +7703,11 @@
     },
     "/api/me/countries": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Deployer-added country codes"
@@ -7575,6 +7724,11 @@
     },
     "/api/me/course-requests": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "summary": "Your own course requests, newest first.",
         "tags": [
           "development"
@@ -7582,6 +7736,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7604,6 +7761,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7624,6 +7784,9 @@
     "/api/me/course-requests/{pid}/decline": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7646,6 +7809,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7665,6 +7831,11 @@
     },
     "/api/me/credentials": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The issuances"
@@ -7680,6 +7851,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7713,6 +7887,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7745,6 +7922,9 @@
       "delete": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7766,6 +7946,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7785,6 +7968,11 @@
     },
     "/api/me/emergency-contacts": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Contacts"
@@ -7800,6 +7988,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7833,6 +8024,9 @@
       "delete": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -7862,6 +8056,9 @@
       },
       "put": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7894,6 +8091,9 @@
     "/api/me/equality-monitoring": {
       "delete": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7930,6 +8130,11 @@
         ]
       },
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "EqualityMonitoring"
@@ -7945,6 +8150,9 @@
       },
       "put": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -7985,6 +8193,9 @@
       "delete": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8020,8 +8231,223 @@
         ]
       }
     },
+    "/api/me/expense-claims": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ExpenseClaim",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Start the caller's own draft expense claim (title, currency, optional description); a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/expense-claims/{pid}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ExpenseClaim",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Cancel the caller's own claim; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/expense-claims/{pid}/items": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Add an item to the caller's own draft claim; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/expense-claims/{pid}/submit": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ExpenseClaim",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Submit the caller's own claim for a decision; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/expense-claims/{pid}/withdraw": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ExpenseClaim",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Take the caller's own submitted claim back to a draft; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/expense-items/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done. The answer has no body.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Remove an item from the caller's own draft claim; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/flexible-working": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "FlexibleRequests"
@@ -8037,6 +8463,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8077,6 +8506,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8115,6 +8547,9 @@
     "/api/me/flexible-working/{pid}/respond": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8155,6 +8590,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8194,6 +8632,9 @@
       "delete": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8231,6 +8672,9 @@
       "put": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8262,6 +8706,9 @@
     "/api/me/framework-roles/{framework}/past": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8295,6 +8742,9 @@
       "put": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8327,6 +8777,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8347,6 +8800,9 @@
     "/api/me/goals/{pid}": {
       "put": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8369,6 +8825,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8389,6 +8848,9 @@
     "/api/me/goals/{pid}/check-ins": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8411,6 +8873,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8431,6 +8896,9 @@
     "/api/me/groups/{pid}/membership": {
       "delete": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8469,6 +8937,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8499,6 +8970,11 @@
     },
     "/api/me/health-requirements": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "HealthRequirements"
@@ -8516,6 +8992,9 @@
     "/api/me/leave-requests": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8556,6 +9035,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8591,8 +9073,90 @@
         ]
       }
     },
+    "/api/me/mobility-interests": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Express interest in a role profile or an open requisition of the caller's organization; any other requisition is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/mobility-interests/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyObject"
+                }
+              }
+            },
+            "description": "Done",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Withdraw one of the caller's own interests; anyone else's is a 404; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/organizations": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Memberships"
@@ -8609,6 +9173,11 @@
     },
     "/api/me/organizations/scope": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Organization refs"
@@ -8625,6 +9194,11 @@
     },
     "/api/me/padrs": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "summary": "Your personal development reviews and when the next is due, and the same for everyone below you, by name. No content.",
         "tags": [
           "development"
@@ -8633,6 +9207,11 @@
     },
     "/api/me/padrs/{pid}": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "summary": "One PADR with every version and its objectives: the person, the reviewer and managers in the chain, not HR. Audited.",
         "tags": [
           "development"
@@ -8640,6 +9219,9 @@
       },
       "put": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8662,6 +9244,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8682,6 +9267,9 @@
     "/api/me/padrs/{pid}/sign": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8704,6 +9292,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8723,6 +9314,11 @@
     },
     "/api/me/pay-information-requests": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The requests"
@@ -8738,6 +9334,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8769,6 +9368,11 @@
     },
     "/api/me/payslips": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "summary": "The caller's payslips from approved and paid runs, newest first, with the year to date per tax year and currency; year_to_date is null where no tax year start is configured. Audited.",
         "tags": [
           "payroll"
@@ -8778,6 +9382,9 @@
     "/api/me/payslips/{pid}/query": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8798,6 +9405,11 @@
     },
     "/api/me/policies": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The policies"
@@ -8815,6 +9427,9 @@
     "/api/me/policy-acknowledgements": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8844,8 +9459,45 @@
         ]
       }
     },
+    "/api/me/pulse-surveys/{pid}/responses": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{submitted}",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Answer a pulse survey (score 1 to 5). Anonymous: no author is kept, not even against the Idempotency-Key. A person with several worker records may name one in the body (worker_pid), never in ?worker=; a self-service write",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/qualifications": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Qualifications"
@@ -8861,6 +9513,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -8894,6 +9549,9 @@
       "delete": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8926,6 +9584,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8947,6 +9608,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -8966,6 +9630,11 @@
     },
     "/api/me/resignation": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Resignation"
@@ -8981,6 +9650,9 @@
       },
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -9021,6 +9693,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -9060,6 +9735,9 @@
       "put": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -9080,6 +9758,9 @@
     "/api/me/rotas/{pid}/swap-requests": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -9113,6 +9794,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -9144,6 +9828,9 @@
     "/api/me/skills": {
       "put": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -9177,6 +9864,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -9208,6 +9898,9 @@
     "/api/me/swap-requests/{pid}/cancel": {
       "post": {
         "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
@@ -9241,6 +9934,9 @@
       "post": {
         "parameters": [
           {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -9271,6 +9967,11 @@
     },
     "/api/me/team-course-requests": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "summary": "Course requests waiting for your decision, from everyone below you, with the catalogue's fee as it stands.",
         "tags": [
           "development"
@@ -9279,6 +9980,11 @@
     },
     "/api/me/team-goals": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "summary": "The goals of everyone below you in the reporting line, by name. Audited.",
         "tags": [
           "development"
@@ -9287,6 +9993,11 @@
     },
     "/api/me/time-off": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          }
+        ],
         "responses": {
           "200": {
             "description": "TimeOff"
@@ -9296,6 +10007,41 @@
           }
         },
         "summary": "The caller's own allowances, days taken, booked, requested and remaining per kind (?year=), the year's requests and past absence by year, in calendar days; no reason for sick leave, no score; a kind with no allowance has no remaining figure",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/wellbeing-acknowledgements": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OwnRecord"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledgement",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Answer a wellbeing prompt (entitlement_pid, response), or change the answer; a self-service write",
         "tags": [
           "me"
         ]
@@ -15161,6 +15907,22 @@
           }
         },
         "summary": "Update employment facts (manager change is cycle-checked; work_jurisdiction, where the work is done, is HR's to set, WPM-D144)",
+        "tags": [
+          "hr-core"
+        ]
+      }
+    },
+    "/api/workers/{pid}/access": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "{write, manage}"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "What the caller may do with this record, so that a screen shows only the controls that will work: {write, manage}. write: the policy lets them write it; manage: they may write the organization's records, as HR does. Every write is still checked on its own",
         "tags": [
           "hr-core"
         ]

@@ -47,14 +47,36 @@ use crate::rules::contact_details as contact_rules;
 use crate::rules::phone as phone_rules;
 use crate::rules::time_off as time_rules;
 
-/// The caller's own worker record. A person with several records (in several organizations) gets
-/// the earliest one still employed, else the earliest.
+/// The refusal of a caller with no valid token.
+fn sign_in_first() -> Error {
+    Error::CustomError(
+        axum::http::StatusCode::UNAUTHORIZED,
+        ErrorDetail::new("unauthorized", "sign in to use /api/me"),
+    )
+}
+
+/// The caller's own worker record: the one the request names (`?worker={pid}`, WPM-D269), else, for a person with several
+/// (in several organizations), the earliest one still employed, else the earliest. A named record that is not the
+/// caller's own is a `404`, as one that does not exist is.
 pub(crate) async fn me_worker(ctx: &AppContext, caller: &MaybeAuthUser) -> Result<workers::Model> {
+    let named = caller
+        .named_record()
+        .map(|raw| {
+            raw.parse::<uuid::Uuid>()
+                .map_err(|_| unprocessable("worker must be the pid of one of your own records"))
+        })
+        .transpose()?;
+    my_record(ctx, caller, named).await
+}
+
+/// The caller's own worker record with this pid, else as [`me_worker`] chooses. For a route that takes the record in its body.
+pub(crate) async fn my_record(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    named: Option<uuid::Uuid>,
+) -> Result<workers::Model> {
     let Some(claims) = caller.claims() else {
-        return Err(Error::CustomError(
-            axum::http::StatusCode::UNAUTHORIZED,
-            ErrorDetail::new("unauthorized", "sign in to use /api/me"),
-        ));
+        return Err(sign_in_first());
     };
     let mut rows = sqlx::query_as!(
         workers::Model,
@@ -67,10 +89,32 @@ pub(crate) async fn me_worker(ctx: &AppContext, caller: &MaybeAuthUser) -> Resul
     )
     .fetch_all(db::pool(ctx))
     .await?;
+    if let Some(pid) = named {
+        return rows
+            .into_iter()
+            .find(|w| w.pid == pid)
+            .ok_or(Error::NotFound);
+    }
     if let Some(i) = rows.iter().position(|w| w.terminated_on.is_none()) {
         return Ok(rows.swap_remove(i));
     }
     rows.into_iter().next().ok_or(Error::NotFound)
+}
+
+/// The worker a row belongs to, when that is the caller, whichever of their records it is; else a `404`.
+pub(crate) async fn my_row_owner(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker_pid: uuid::Uuid,
+) -> Result<workers::Model> {
+    let Some(claims) = caller.claims() else {
+        return Err(sign_in_first());
+    };
+    let worker = records::worker_by_pid(ctx, worker_pid).await?;
+    if !crate::rules::career::is_self(&claims.sub, &worker.person_ref) {
+        return Err(Error::NotFound);
+    }
+    Ok(worker)
 }
 
 // ─── Contact details ────────────────────────────────────────────────────────
@@ -862,7 +906,7 @@ async fn my_health_requirements(
 
 /// The `/api/me` routes.
 pub fn routes() -> Routes {
-    own_work_routes(course_routes(Routes::new().prefix("/api")))
+    own_answer_routes(own_work_routes(course_routes(Routes::new().prefix("/api"))))
         .add("/me/contact-details", get(get_my_details))
         .add("/me/contact-details", put(set_my_details))
         .add("/me/contact-details", delete(clear_my_details))
@@ -1045,5 +1089,59 @@ fn course_routes(routes: Routes) -> Routes {
         .add(
             "/me/team-course-requests",
             get(super::course_requests::team),
+        )
+}
+
+/// What a person answers, asks for and claims for themselves (WPM-R318, WPM-T761, WPM-T783).
+fn own_answer_routes(routes: Routes) -> Routes {
+    routes
+        .add(
+            "/me/pulse-surveys/{pid}/responses",
+            post(super::wellbeing::submit_my_response),
+        )
+        .add(
+            "/me/wellbeing-acknowledgements",
+            post(super::wellbeing::acknowledge_mine),
+        )
+        .add(
+            "/me/appraisals/{pid}/responses",
+            post(super::appraisals::respond_mine),
+        )
+        .add(
+            "/me/adjustment-requests",
+            post(super::adjustments::create_mine),
+        )
+        .add(
+            "/me/mobility-interests",
+            post(super::mobility::express_mine),
+        )
+        .add(
+            "/me/mobility-interests/{pid}",
+            delete(super::mobility::withdraw_mine),
+        )
+        .add(
+            "/me/announcements/{pid}/read",
+            post(super::announcements::mark_mine_read),
+        )
+        .add("/me/expense-claims", post(super::expenses::create_mine))
+        .add(
+            "/me/expense-claims/{pid}/items",
+            post(super::expenses::add_my_item),
+        )
+        .add(
+            "/me/expense-items/{pid}",
+            delete(super::expenses::remove_my_item),
+        )
+        .add(
+            "/me/expense-claims/{pid}/submit",
+            post(super::expenses::submit_mine),
+        )
+        .add(
+            "/me/expense-claims/{pid}/withdraw",
+            post(super::expenses::withdraw_mine),
+        )
+        .add(
+            "/me/expense-claims/{pid}/cancel",
+            post(super::expenses::cancel_mine),
         )
 }

@@ -36,11 +36,9 @@
   } from "@lilydesignsystem/svelte-data-grid";
 
   const organizationRefs = $derived((page.data.scope ?? []) as string[]);
-  // My own record, when I have exactly one: my own swaps go by my own routes, and HR's by the worker's (WPM-T760).
-  const ownPid = $derived.by(() => {
-    const records = ((page.data.organizations ?? []) as MyOrganization[]).filter((m) => m.worker_pid !== null);
-    return records.length === 1 ? (records[0]?.worker_pid ?? null) : null;
-  });
+  // My own records: my own swaps go by my own routes, and HR's by the worker's (WPM-T760).
+  const isMine = (workerPid: string) =>
+    ((page.data.organizations ?? []) as MyOrganization[]).some((m) => m.worker_pid === workerPid);
 
   let rotas = $state<RotaSummary[] | null>(null);
   let chosen = $state("");
@@ -263,9 +261,9 @@
           {r.requester_name ?? r.requester_pid} {arrow()} {r.taker_name ?? r.taker_pid}
           · {formatDateRange(r.starts_on, r.ends_on)} · <span class="chip">{tv(r.status)}</span>
           {#if r.status === "requested"}
-            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "accept", r.taker_pid === ownPid))}>{t("rota.accept")}</button>
-            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "decline", r.taker_pid === ownPid))}>{t("rota.decline")}</button>
-            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "cancel", r.requester_pid === ownPid))}>{t("rota.cancel")}</button>
+            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "accept", isMine(r.taker_pid)))}>{t("rota.accept")}</button>
+            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "decline", isMine(r.taker_pid)))}>{t("rota.decline")}</button>
+            <button type="button" onclick={() => void run(() => decideSwap(r.pid, "cancel", isMine(r.requester_pid)))}>{t("rota.cancel")}</button>
           {/if}
         </li>
       {:else}
@@ -285,7 +283,7 @@
             starts_on: askFrom,
             ends_on: askUntil,
             ...(askNote.trim() ? { note: askNote.trim() } : {}),
-          }, askRequester === ownPid);
+          }, isMine(askRequester));
           askRequester = askTaker = askFrom = askUntil = askNote = "";
         });
       }}

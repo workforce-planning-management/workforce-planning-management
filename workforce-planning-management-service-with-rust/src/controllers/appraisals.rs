@@ -401,18 +401,6 @@ async fn respond(
     Path(pid): Path<String>,
     Json(payload): Json<ResponsePayload>,
 ) -> Result<Response> {
-    let mut problems = Problems::new();
-    problems.cap_opt("comment", payload.comment.as_deref());
-    ensure_valid(&problems.into_vec())?;
-    let appraisal = find_appraisal(&ctx, &pid).await?;
-    if appraisal.status != "collecting" {
-        return Err(unprocessable(
-            "responses are accepted only while collecting",
-        ));
-    }
-    let declared: Vec<String> =
-        serde_json::from_value(appraisal.competencies.clone()).unwrap_or_default();
-    rules::check_scores(&declared, &payload.scores).map_err(|reason| unprocessable(&reason))?;
     let rater = records::worker_by_pid(&ctx, payload.rater_pid).await?;
     auth::authorize_record(
         &caller,
@@ -420,25 +408,69 @@ async fn respond(
         &auth::worker_resource_attrs(&rater),
     )
     .map_err(record_rejection)?;
+    respond_for(&ctx, &caller, &pid, &rater, payload.scores, payload.comment).await
+}
+
+/// `POST /api/me/appraisals/{pid}/responses` body: the caller is the rater.
+#[derive(Debug, Deserialize)]
+pub(crate) struct MyResponsePayload {
+    scores: BTreeMap<String, i32>,
+    #[serde(default)]
+    comment: Option<String>,
+}
+
+/// `POST /api/me/appraisals/{pid}/responses` — the caller's own answer as a nominated rater (WPM-T783).
+#[debug_handler]
+pub(crate) async fn respond_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<MyResponsePayload>,
+) -> Result<Response> {
+    let rater = super::me::me_worker(&ctx, &caller).await?;
+    respond_for(&ctx, &caller, &pid, &rater, payload.scores, payload.comment).await
+}
+
+/// Store this rater's one response. Shared by HR's route and `/api/me`.
+async fn respond_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pid: &str,
+    rater: &workers::Model,
+    scores: BTreeMap<String, i32>,
+    comment: Option<String>,
+) -> Result<Response> {
+    let mut problems = Problems::new();
+    problems.cap_opt("comment", comment.as_deref());
+    ensure_valid(&problems.into_vec())?;
+    let appraisal = find_appraisal(ctx, pid).await?;
+    if appraisal.status != "collecting" {
+        return Err(unprocessable(
+            "responses are accepted only while collecting",
+        ));
+    }
+    let declared: Vec<String> =
+        serde_json::from_value(appraisal.competencies.clone()).unwrap_or_default();
+    rules::check_scores(&declared, &scores).map_err(|reason| unprocessable(&reason))?;
     let nomination = sqlx::query!(
         "SELECT pid, rater_group FROM appraisal_nominations WHERE appraisal_pid = $1 AND rater_pid = $2 LIMIT 1",
         appraisal.pid,
         rater.pid,
     )
-    .fetch_optional(db::pool(&ctx))
+    .fetch_optional(db::pool(ctx))
     .await?
     .ok_or_else(|| unprocessable("this worker is not a nominated rater"))?;
     let already = sqlx::query_scalar!(
         r#"SELECT 1 AS "one!" FROM appraisal_responses WHERE nomination_pid = $1 LIMIT 1"#,
         nomination.pid,
     )
-    .fetch_optional(db::pool(&ctx))
+    .fetch_optional(db::pool(ctx))
     .await?;
     if already.is_some() {
         return Err(unprocessable("this rater has already responded"));
     }
     let response_pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO appraisal_responses (pid, appraisal_pid, nomination_pid, rater_group, scores, comment)
          VALUES ($1, $2, $3, $4, $5, $6)",
@@ -446,8 +478,8 @@ async fn respond(
         appraisal.pid,
         nomination.pid,
         nomination.rater_group,
-        serde_json::json!(payload.scores),
-        payload.comment,
+        serde_json::json!(scores),
+        comment,
     )
     .execute(&mut *tx)
     .await?;

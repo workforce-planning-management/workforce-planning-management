@@ -137,7 +137,7 @@ new one appears, and a screen, **My details**, in the interface for R124–R129.
 
 ## WPM-R318 — What a person keeps about their own work
 
-A person changes these about themselves without HR, each by a route of its own under `/api/me` (WPM-D264, WPM-T760):
+A person changes these about themselves without HR, each by a route of its own under `/api/me` (WPM-D264, WPM-T760, WPM-T761, WPM-T783):
 
 | What | Routes under `/api/me` |
 | --- | --- |
@@ -149,6 +149,13 @@ A person changes these about themselves without HR, each by a route of its own u
 | Groups | `POST` and `DELETE /groups/{pid}/membership` |
 | Qualifications | `GET` and `POST /qualifications`, `DELETE /qualifications/{pid}` |
 | Rota swaps | `POST /rotas/{pid}/swap-requests`, `POST /swap-requests/{pid}/accept`, `…/decline` and `…/cancel` |
+| A wellbeing prompt's answer | `POST /wellbeing-acknowledgements` |
+| A pulse survey's answer | `POST /pulse-surveys/{pid}/responses` |
+| A 360 answer, as a nominated rater | `POST /appraisals/{pid}/responses` |
+| A request for a reasonable adjustment | `POST /adjustment-requests` |
+| Interest in a role or an open requisition | `POST /mobility-interests`, `DELETE /mobility-interests/{pid}` |
+| An announcement they have read | `POST /announcements/{pid}/read` |
+| Expense claims | `POST /expense-claims`, `POST /expense-claims/{pid}/items`, `DELETE /expense-items/{pid}`, `POST /expense-claims/{pid}/submit`, `…/withdraw` and `…/cancel` |
 
 - The rules are those of HR's route for the same thing, and the code is the same; only who is asking differs. The entry is audited, and
   says it was not made on the person's behalf.
@@ -156,8 +163,16 @@ A person changes these about themselves without HR, each by a route of its own u
   asked may cancel.
 - A person joins a group as a **member**. Naming a lead stays with HR; a lead who joins again stays one.
 - A qualification a person adds is **declared**. Only HR marks it verified.
-- A person with several worker records writes the earliest one still employed, as elsewhere under `/api/me`. So the interface uses these
-  routes only for someone with one record, and the worker's route, which the reference policy refuses them, for anyone with more.
+- **A person with several worker records says which one is meant** with `?worker={pid}` (WPM-D269). Without it, the earliest one still
+  employed is meant. A record that is not the caller's own is a `404`, as one that does not exist is. A route about one row (a claim, a
+  backup, a swap) needs no choice: the row belongs to one of the caller's records, whichever it is.
+- **A pulse answer never names the record in the address.** It may name it in the body (`worker_pid`); `?worker=` is refused there with
+  `422`. The answer keeps no author by this route either, not even against its idempotency key (WPM-R28, WPM-D20).
+- Interest may be shown only in a requisition of the record's own organization, as only those are offered; any other is a `404`.
+- Deciding stays where it was: nobody approves, rejects or reimburses a claim, or decides an adjustment, under `/api/me`.
+- **A screen offers a control only to someone who may use it.** `GET /api/workers/{pid}/access` says whether the caller may write this
+  record (`write`) and may write the organization's records as HR does (`manage`). It is advice for a screen: every write is still
+  checked on its own.
 
 ## WPM-R326 — The interface does not lose or invent a person's data (built in part)
 
@@ -176,6 +191,11 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; the first two are 
   rule that let a person write their own worker record would have been one line, and would have let them write their salary, grade and
   manager: the policy sees an action on a record, not the field. The cost is a longer allow-list, which a test holds to the routes that
   exist (WPM-D76).
+- **WPM-D269 A person with several records names one in the query, and a pulse answer names it in the body (2026-12-23).** The record could
+  have been a path segment (a second copy of every route), or a "current record" kept for the session (state that a second tab changes
+  unseen). A query parameter is read in one place for every `/api/me` route, and leaving it out keeps what those routes did before. The
+  person is still taken from the token alone: the parameter can choose only among their own records. A pulse answer is the exception
+  because an address is written to the logs of whatever stands in front of the service, beside the caller's network address.
 - **WPM-D74 Equality monitoring data is the one deliberate exception to "no demographics", and it is
   bounded.** Opt-in per worker and per deployment, self-declared, readable only by the worker,
   aggregate-only with a small-group floor, never an input to a person-level decision. It supersedes the

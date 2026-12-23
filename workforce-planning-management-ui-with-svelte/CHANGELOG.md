@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — what an employee does for themselves (WPM-R318, WPM-T761, WPM-T783)
+
+- An employee's own answers, requests, interests and expense claims go by their own routes, so they work under the reference policy. A person
+  with several worker records changes the one on the screen.
+- Starting a group, verifying a qualification, naming a dotted-line manager and deciding an adjustment are offered only to someone who may.
+- An announcement can be marked read only by someone with a record in its organization, and is not shown as unread to anyone else.
+
 ### Fixed — lost data and wrong actions, from the audit of 2026-12-22 (WPM-R326)
 
 - **Contact details cannot be wiped by a failed read** (WPM-T775). There is no form until the first read succeeds; when it fails, "Try again".

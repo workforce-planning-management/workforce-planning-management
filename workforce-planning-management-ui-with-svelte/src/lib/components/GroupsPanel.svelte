@@ -23,7 +23,16 @@
   } from "#lib/api/wpm.js";
 
   /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
-  let { workerPid, mine: own = false }: { workerPid: string; mine?: boolean } = $props();
+  let {
+    workerPid,
+    mine: own = false,
+    canManage = false,
+  }: {
+    workerPid: string;
+    mine?: boolean;
+    /** The caller may start a group and name its lead, as HR does (WPM-T761). */
+    canManage?: boolean;
+  } = $props();
 
   type Mine = Awaited<ReturnType<typeof workerGroups>>["groups"];
   let mine = $state<Mine>([]);
@@ -94,9 +103,11 @@
       <option value="">{t("comp.groupsPanel.join_a_group")}</option>
       {#each joinable as g (g.pid)}<option value={g.pid}>{g.name} ({g.members})</option>{/each}
     </select>
-    <button type="button" disabled={!choice} onclick={() => void run(async () => { await (own ? joinMyGroup(choice) : joinGroup(choice, workerPid)); choice = ""; })}>{t("comp.groupsPanel.join")}</button>
+    <button type="button" disabled={!choice} onclick={() => void run(async () => { await (own ? joinMyGroup(choice, workerPid) : joinGroup(choice, workerPid)); choice = ""; })}>{t("comp.groupsPanel.join")}</button>
   </p>
+  {#if canManage}
   <form
+    data-testid="group-new"
     onsubmit={(event) => {
       event.preventDefault();
       void run(async () => {
@@ -113,4 +124,5 @@
     </label>
     <button type="submit">{t("comp.groupsPanel.start")}</button>
   </form>
+  {/if}
 </section>

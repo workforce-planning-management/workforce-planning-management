@@ -24,11 +24,14 @@
   let { limit, manage = false }: { limit?: number; manage?: boolean } = $props();
 
   const organizationRefs = $derived((page.data.scope ?? []) as string[]);
-  // The reader's own worker record, for read receipts.
-  const workerPid = $derived(
-    ((page.data.organizations ?? []) as Array<{ worker_pid: string | null }>).find((m) => m.worker_pid)
-      ?.worker_pid ?? "",
+  // The reader's own worker records, for read receipts: a post is read as the record in its own organization, and by nobody without one.
+  const records = $derived(
+    ((page.data.organizations ?? []) as Array<{ organization_ref: string; worker_pid: string | null }>).filter(
+      (m) => m.worker_pid,
+    ),
   );
+  const readerOf = (a: Announcement) =>
+    records.find((m) => m.organization_ref === a.organization_ref)?.worker_pid ?? "";
   let read = $state<Set<string>>(new Set());
 
   let posts = $state<Announcement[] | null>(null);
@@ -54,9 +57,9 @@
     async () => {
       const found = await listAnnouncements({ limit, includeAll: manage && showAll });
       let seen: Set<string> | null = null;
-      if (workerPid) {
+      if (records.length > 0) {
         try {
-          seen = new Set(await myAnnouncementReads(workerPid));
+          seen = new Set((await Promise.all(records.map((m) => myAnnouncementReads(m.worker_pid ?? "")))).flat());
         } catch {
           // No read state is not an error: nothing is flagged unread.
           seen = new Set();
@@ -90,7 +93,7 @@
     }
   }
 
-  const unread = (a: Announcement) => workerPid !== "" && !read.has(a.pid);
+  const unread = (a: Announcement) => readerOf(a) !== "" && !read.has(a.pid);
 
   const safeLink = (url: string) => url.startsWith("https://");
 
@@ -140,7 +143,7 @@
               data-testid="mark-read"
               onclick={() =>
                 void run(async () => {
-                  await markAnnouncementRead(a.pid, workerPid);
+                  await markAnnouncementRead(a.pid, readerOf(a));
                 })}
             >
               {t("announcements.markRead")}

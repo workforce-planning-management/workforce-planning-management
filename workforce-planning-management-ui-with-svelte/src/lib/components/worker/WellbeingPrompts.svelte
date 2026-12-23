@@ -11,6 +11,7 @@
 
   let {
     pid,
+    mine = false,
     prompts,
     surveys,
     promptsError = null,
@@ -19,6 +20,8 @@
     onfail,
   }: {
     pid: string;
+    /** The signed-in person's own record, written by `/me` (WPM-T783). */
+    mine?: boolean;
     prompts: WellbeingPrompt[];
     surveys: PulseSurvey[];
     promptsError?: string | null;
@@ -37,7 +40,7 @@
   ) {
     onfail(null);
     try {
-      await acknowledgeWellbeing(pid, entitlementPid, response);
+      await acknowledgeWellbeing(pid, entitlementPid, response, mine);
       await onchange();
     } catch (cause) {
       onfail(errorText(cause));
@@ -47,7 +50,7 @@
   async function sendPulse(surveyPid: string, score: number) {
     onfail(null);
     try {
-      await submitPulse(surveyPid, pid, score);
+      await submitPulse(surveyPid, pid, score, mine);
       pulseThanks = new Set([...pulseThanks, surveyPid]);
     } catch (cause) {
       onfail(errorText(cause));

@@ -1182,6 +1182,37 @@ fn status_event_data(from: &str, to: &str, row: &workers::Model) -> serde_json::
     data
 }
 
+/// `GET /api/workers/{pid}/access` — what the caller may do with this record, so that a screen shows only the controls that will
+/// work (WPM-T761). `write`: the policy lets them write it. `manage`: they may write the organization's records, as HR does; not
+/// true of a person merely because the record is their own. Advice for a screen: every write is still checked on its own.
+#[debug_handler]
+async fn worker_access(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let may_write = |attributes| {
+        auth::authorize_record(&caller, authentication_verifier::Action::Write, &attributes).is_ok()
+    };
+    let write = may_write(auth::worker_resource_attrs(&worker));
+    let may_write_org = may_write(std::collections::BTreeMap::from([(
+        "organization_ref".to_string(),
+        vec![worker.organization_ref.clone()],
+    )]));
+    // Then the check the HR-only routes make: a refusal is the answer, any other failure is not.
+    let hr = super::mandatory_learning::ensure_hr(&ctx, &caller, &worker.organization_ref).await;
+    let manage = may_write_org
+        && match hr {
+            Ok(()) => true,
+            Err(Error::NotFound | Error::CustomError(axum::http::StatusCode::FORBIDDEN, _)) => {
+                false
+            }
+            Err(other) => return Err(other),
+        };
+    format::json(serde_json::json!({ "write": write, "manage": manage }))
+}
+
 /// The HR-core routes.
 pub fn routes() -> Routes {
     Routes::new()
@@ -1189,6 +1220,7 @@ pub fn routes() -> Routes {
         .add("/workers", post(create_worker))
         .add("/workers", get(list_workers))
         .add("/workers/{pid}", get(get_worker))
+        .add("/workers/{pid}/access", get(worker_access))
         .add("/workers/{pid}", put(update_worker))
         .add("/workers/{pid}", delete(delete_worker))
         .add("/workers/{pid}/status", post(change_status))

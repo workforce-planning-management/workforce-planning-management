@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { WORKER, stubSignedIn } from "./support";
 
-const URL = "**/api/proxy/me/qualifications";
+const URL = `**/api/proxy/me/qualifications?worker=${WORKER.pid}`;
 
 const list = (over: object) => ({
   worker_pid: WORKER.pid,

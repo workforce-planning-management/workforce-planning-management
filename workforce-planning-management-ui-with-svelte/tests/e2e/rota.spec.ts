@@ -100,7 +100,7 @@ test.describe("On-call rota", () => {
     );
     // My own request goes by my own route, which takes the requester from the sign-in (WPM-T760).
     await page.route(
-      `**/api/proxy/me/rotas/${rotaPid}/swap-requests`,
+      `**/api/proxy/me/rotas/${rotaPid}/swap-requests?worker=${WORKER.pid}`,
       (route) => {
         if (route.request().method() === "POST") {
           expect(route.request().postDataJSON()).not.toHaveProperty(

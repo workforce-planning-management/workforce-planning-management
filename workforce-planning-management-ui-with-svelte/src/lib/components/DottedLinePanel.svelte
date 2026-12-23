@@ -18,7 +18,14 @@
     type DottedLink,
   } from "#lib/api/wpm.js";
 
-  let { workerPid }: { workerPid: string } = $props();
+  let {
+    workerPid,
+    canWrite = false,
+  }: {
+    workerPid: string;
+    /** The caller may write this record, so the controls that change the line are shown (WPM-T761). */
+    canWrite?: boolean;
+  } = $props();
 
   let managers = $state<DottedLink[]>([]);
   let reports = $state<DottedLink[]>([]);
@@ -71,13 +78,15 @@
         {m.display_name}
         {#if m.note}<span class="muted">— {m.note}</span>{/if}
         {#if m.on_behalf}<span class="chip">{t("comp.dottedLinePanel.set_on_their_behalf")}</span>{/if}
-        <button type="button" onclick={() => void run(() => endDottedManager(workerPid, m.pid))}>{t("comp.dottedLinePanel.end")}</button>
+        {#if canWrite}<button type="button" onclick={() => void run(() => endDottedManager(workerPid, m.pid))}>{t("comp.dottedLinePanel.end")}</button>{/if}
       </li>
     {:else}
       <li class="muted">{t("comp.dottedLinePanel.none")}</li>
     {/each}
   </ul>
+  {#if canWrite}
   <form
+    data-testid="dotted-new"
     onsubmit={(event) => {
       event.preventDefault();
       void run(async () => {
@@ -98,6 +107,7 @@
     <label>{t("comp.dottedLinePanel.why")} <input bind:value={note} maxlength="500" placeholder={t("comp.dottedLinePanel.project_function")} /></label>
     <button type="submit">{t("comp.dottedLinePanel.add")}</button>
   </form>
+  {/if}
   <h3>{t("comp.dottedLinePanel.dotted_line_reports")}</h3>
   <ul data-testid="dotted-reports">
     {#each reports as r (r.pid)}

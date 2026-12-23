@@ -854,9 +854,35 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
 /// valid bearer token is present and `None` otherwise. Handlers use it to
 /// stamp the caller identity (e.g. the audit `actor`) without requiring
 /// authentication on the route.
-pub struct MaybeAuthUser(pub Option<Claims>);
+///
+/// Under `/api/me` it also carries which of the caller's own worker records the request names (`?worker={pid}`, WPM-D269), as
+/// written: `controllers::me::me_worker` checks it.
+pub struct MaybeAuthUser(pub Option<Claims>, Option<String>);
+
+/// The worker record a request under `/api/me` names in `?worker=`, as written; `None` anywhere else.
+fn named_record(uri: &axum::http::Uri) -> Option<String> {
+    if !uri.path().starts_with("/api/me/") {
+        return None;
+    }
+    uri.query()?
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("worker="))
+        .map(ToString::to_string)
+}
 
 impl MaybeAuthUser {
+    /// A caller who names no record of their own.
+    #[must_use]
+    pub fn of(claims: Option<Claims>) -> Self {
+        Self(claims, None)
+    }
+
+    /// Which of their own worker records the caller named, as written and unchecked.
+    #[must_use]
+    pub fn named_record(&self) -> Option<&str> {
+        self.1.as_deref()
+    }
+
     /// The caller's `sub` (user `pid`) if a valid token was presented.
     #[must_use]
     pub fn actor(&self) -> Option<&str> {
@@ -878,10 +904,14 @@ impl<S: Send + Sync> FromRequestParts<S> for MaybeAuthUser {
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let record = named_record(&parts.uri);
         if let Some(CachedClaims(claims)) = parts.extensions.get::<CachedClaims>() {
-            return Ok(Self(Some(claims.clone())));
+            return Ok(Self(Some(claims.clone()), record));
         }
-        Ok(Self(bearer_claims_refetching(&parts.headers).await.ok()))
+        Ok(Self(
+            bearer_claims_refetching(&parts.headers).await.ok(),
+            record,
+        ))
     }
 }
 
@@ -895,6 +925,29 @@ impl<S: Send + Sync> FromRequestParts<S> for MaybeAuthUser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_record_is_named_only_under_me() {
+        let named = |uri: &str| named_record(&uri.parse().unwrap());
+        assert_eq!(named("/api/me/skills?worker=abc").as_deref(), Some("abc"));
+        assert_eq!(
+            named("/api/me/time-off?year=2026&worker=abc").as_deref(),
+            Some("abc")
+        );
+        assert_eq!(
+            named("/api/me/skills?worker=").as_deref(),
+            Some(""),
+            "empty is named, and refused later"
+        );
+        for uri in [
+            "/api/me/skills",
+            "/api/me/skills?coworker=abc",
+            "/api/workers/x/skills?worker=abc",
+            "/api/mentors?worker=abc",
+        ] {
+            assert_eq!(named(uri), None, "{uri}");
+        }
+    }
 
     /// `parse_bool` accepts the documented truthy set and rejects the
     /// rest (including empty, `0`, and junk).
@@ -1357,17 +1410,19 @@ mod tests {
 
         // `authorize_record` and `acting_for_other`.
         assert_eq!(
-            authorize_record(&MaybeAuthUser(None), Action::Read, &attrs)
+            authorize_record(&MaybeAuthUser::of(None), Action::Read, &attrs)
                 .unwrap_err()
                 .0,
             StatusCode::UNAUTHORIZED
         );
         let mut user = claims_with_attrs(&[("access", &["write"])]);
         user.sub = "00000000-0000-0000-0000-000000000001".to_string();
-        assert!(authorize_record(&MaybeAuthUser(Some(user.clone())), Action::Read, &attrs).is_ok());
+        assert!(
+            authorize_record(&MaybeAuthUser::of(Some(user.clone())), Action::Read, &attrs).is_ok()
+        );
         assert_eq!(
             authorize_record(
-                &MaybeAuthUser(Some(user.clone())),
+                &MaybeAuthUser::of(Some(user.clone())),
                 Action::Destructive,
                 &attrs
             )
@@ -1376,15 +1431,15 @@ mod tests {
             StatusCode::FORBIDDEN
         );
         assert!(!acting_for_other(
-            &MaybeAuthUser(Some(user.clone())),
+            &MaybeAuthUser::of(Some(user.clone())),
             "person:00000000-0000-0000-0000-000000000001"
         ));
         assert!(acting_for_other(
-            &MaybeAuthUser(Some(user)),
+            &MaybeAuthUser::of(Some(user)),
             "person:00000000-0000-0000-0000-000000000099"
         ));
         assert!(!acting_for_other(
-            &MaybeAuthUser(None),
+            &MaybeAuthUser::of(None),
             "person:00000000-0000-0000-0000-000000000099"
         ));
 

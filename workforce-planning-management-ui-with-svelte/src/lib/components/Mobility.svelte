@@ -22,7 +22,8 @@
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
 
-  let { workerPid }: { workerPid: string } = $props();
+  /** `mine`: the signed-in person's own record, written by `/me` (WPM-T783). */
+  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
 
   type Matches = Awaited<ReturnType<typeof roleMatches>>;
   type Opportunities = Awaited<ReturnType<typeof opportunities>>;
@@ -55,7 +56,7 @@
   async function express(target: { role_profile_pid?: string; requisition_pid?: string }) {
     error = null;
     try {
-      await expressMobilityInterest(workerPid, target);
+      await expressMobilityInterest(workerPid, target, mine);
       await load();
     } catch (cause) {
       error = message(cause);
@@ -65,7 +66,7 @@
   async function withdraw(pid: string) {
     error = null;
     try {
-      await withdrawMobilityInterest(pid);
+      await withdrawMobilityInterest(pid, mine);
       await load();
     } catch (cause) {
       error = message(cause);

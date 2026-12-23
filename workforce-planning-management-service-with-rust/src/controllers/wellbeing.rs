@@ -24,7 +24,7 @@ use uuid::Uuid;
 use super::{ensure_valid, record_rejection};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
-use crate::models::_entities::{entitlement_acknowledgements, wellbeing_entitlements};
+use crate::models::_entities::{entitlement_acknowledgements, wellbeing_entitlements, workers};
 use crate::models::records;
 use crate::rules::pulse;
 use crate::rules::wellbeing as rules;
@@ -443,7 +443,7 @@ async fn worker_prompts(
 
 /// `POST /api/workers/{pid}/wellbeing-acknowledgements` body.
 #[derive(Debug, Deserialize)]
-struct AcknowledgePayload {
+pub(crate) struct AcknowledgePayload {
     entitlement_pid: Uuid,
     response: String,
 }
@@ -460,9 +460,6 @@ async fn acknowledge(
     Path(pid): Path<String>,
     Json(payload): Json<AcknowledgePayload>,
 ) -> Result<Response> {
-    let mut problems = Problems::new();
-    problems.require_token("response", rules::RESPONSES, &payload.response);
-    ensure_valid(&problems.into_vec())?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
     auth::authorize_record(
         &caller,
@@ -470,11 +467,35 @@ async fn acknowledge(
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
+    acknowledge_for(&ctx, &caller, &worker, payload).await
+}
+
+/// `POST /api/me/wellbeing-acknowledgements` — the caller's own (WPM-T783).
+#[debug_handler]
+pub(crate) async fn acknowledge_mine(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Json(payload): Json<AcknowledgePayload>,
+) -> Result<Response> {
+    let worker = super::me::me_worker(&ctx, &caller).await?;
+    acknowledge_for(&ctx, &caller, &worker, payload).await
+}
+
+/// Record or restate this worker's response. Shared by HR's route and `/api/me`.
+async fn acknowledge_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    worker: &workers::Model,
+    payload: AcknowledgePayload,
+) -> Result<Response> {
+    let mut problems = Problems::new();
+    problems.require_token("response", rules::RESPONSES, &payload.response);
+    ensure_valid(&problems.into_vec())?;
     let entitlement = sqlx::query!(
         "SELECT pid, doses FROM wellbeing_entitlements WHERE pid = $1 AND deleted_at IS NULL",
         payload.entitlement_pid
     )
-    .fetch_optional(db::pool(&ctx))
+    .fetch_optional(db::pool(ctx))
     .await?
     .ok_or(Error::NotFound)?;
     let today = crate::dates::today();
@@ -484,9 +505,9 @@ async fn acknowledge(
         entitlement.pid,
         worker.pid,
     )
-    .fetch_optional(db::pool(&ctx))
+    .fetch_optional(db::pool(ctx))
     .await?;
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     let row = match existing {
         Some(row) => {
             // Answering the one reminder uses it up, whatever the answer.
@@ -754,8 +775,52 @@ async fn submit_response(
     Path(pid): Path<String>,
     Json(payload): Json<PulseResponsePayload>,
 ) -> Result<Response> {
+    let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
+    auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Write,
+        &auth::worker_resource_attrs(&worker),
+    )
+    .map_err(record_rejection)?;
+    submit_for(&ctx, &worker, &pid, payload.score).await
+}
+
+/// `POST /api/me/pulse-surveys/{pid}/responses` body. A person with several worker records may say which one answers, here and
+/// not in the address: an address is written to the logs of whatever stands in front of the service (WPM-D20, WPM-D269).
+#[derive(Debug, Deserialize)]
+pub(crate) struct MyPulseResponsePayload {
+    score: i32,
+    #[serde(default)]
+    worker_pid: Option<Uuid>,
+}
+
+/// `POST /api/me/pulse-surveys/{pid}/responses` — the caller's own anonymous score (WPM-T783).
+#[debug_handler]
+pub(crate) async fn submit_my_response(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<MyPulseResponsePayload>,
+) -> Result<Response> {
+    if caller.named_record().is_some() {
+        return Err(super::unprocessable(
+            "name the record in the body (worker_pid), not in the address, so that no log can name who answered",
+        ));
+    }
+    let worker = super::me::my_record(&ctx, &caller, payload.worker_pid).await?;
+    submit_for(&ctx, &worker, &pid, payload.score).await
+}
+
+/// Store one anonymous score from this worker's department. Shared by HR's route and `/api/me`; it is not given the caller,
+/// so nothing it writes can name one.
+async fn submit_for(
+    ctx: &AppContext,
+    worker: &workers::Model,
+    pid: &str,
+    score: i32,
+) -> Result<Response> {
     let mut problems = Problems::new();
-    if !pulse::valid_score(payload.score) {
+    if !pulse::valid_score(score) {
         problems.push(format!(
             "score must be between {} and {}",
             pulse::SCORE_MIN,
@@ -763,7 +828,7 @@ async fn submit_response(
         ));
     }
     ensure_valid(&problems.into_vec())?;
-    let survey = find_survey(&ctx, &pid).await?;
+    let survey = find_survey(ctx, pid).await?;
     let today = crate::dates::today();
     if !pulse::survey_open(
         survey.active_from.map(SqlDate::get),
@@ -772,21 +837,14 @@ async fn submit_response(
     ) {
         return Err(super::unprocessable("this survey is not open"));
     }
-    let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
-    auth::authorize_record(
-        &caller,
-        authentication_verifier::Action::Write,
-        &auth::worker_resource_attrs(&worker),
-    )
-    .map_err(record_rejection)?;
     let response_pid = Uuid::new_v4();
-    let mut tx = db::pool(&ctx).begin().await?;
+    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO pulse_responses (pid, survey_pid, department, score, submitted_on) VALUES ($1, $2, $3, $4, $5)",
         response_pid,
         survey.pid,
         worker.department,
-        payload.score,
+        score,
         SqlDate(today),
     )
     .execute(&mut *tx)

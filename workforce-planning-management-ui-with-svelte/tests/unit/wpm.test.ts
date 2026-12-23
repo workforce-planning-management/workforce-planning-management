@@ -633,7 +633,7 @@ describe("api path map", () => {
       "/api/proxy/announcements?organization=organization%3Ax&include=all&limit=3",
       "/api/proxy/announcements",
       "/api/proxy/announcements/a1",
-      "/api/proxy/announcements/a1/read",
+      "/api/proxy/me/announcements/a1/read?worker=w1",
       "/api/proxy/workers/w1/announcement-reads",
       "/api/proxy/announcements?department=Finance",
       "/api/proxy/rotas",

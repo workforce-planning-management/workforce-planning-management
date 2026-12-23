@@ -19,7 +19,16 @@
   import { t } from "#lib/i18n.svelte.js";
 
   /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
-  let { workerPid, mine = false }: { workerPid: string; mine?: boolean } = $props();
+  let {
+    workerPid,
+    mine = false,
+    canManage = false,
+  }: {
+    workerPid: string;
+    mine?: boolean;
+    /** The caller may verify a qualification, as HR does (WPM-T761). */
+    canManage?: boolean;
+  } = $props();
 
   let data = $state<QualificationList | null>(null);
   let error = $state<string | null>(null);
@@ -36,7 +45,7 @@
   let evidence = $state<Record<string, string>>({});
 
   const load = guardedLoad(
-    () => (mine ? myQualifications() : workerQualifications(workerPid)),
+    () => (mine ? myQualifications(workerPid) : workerQualifications(workerPid)),
     (answer) => {
       data = answer;
     },
@@ -112,7 +121,7 @@
             {#if q.expires_on}
               <span class="muted">{t("qualifications.expiresOn")}: {formatDate(q.expires_on)}</span>
             {/if}
-            {#if q.status === "declared"}
+            {#if canManage && q.status === "declared"}
               <input
                 bind:value={evidence[q.pid]}
                 placeholder={t("qualifications.evidence")}
