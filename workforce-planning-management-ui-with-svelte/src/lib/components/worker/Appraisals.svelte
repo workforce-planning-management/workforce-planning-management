@@ -25,6 +25,7 @@
   let {
     pid,
     mine = false,
+    canSetUp = false,
     appraisals,
     requests,
     requestsError = null,
@@ -35,6 +36,8 @@
     pid: string;
     /** The signed-in person's own record: they answer as themselves, by `/me` (WPM-T783). */
     mine?: boolean;
+    /** The caller may start a 360, nominate raters, move it on and answer for a rater; the service refuses an employee (WPM-T814). */
+    canSetUp?: boolean;
     appraisals: AppraisalSummary[];
     requests: AppraisalRequest[];
     requestsError?: string | null;
@@ -78,7 +81,7 @@
     try {
       openAppraisal = await getAppraisal(appraisalPid);
       openReport = openAppraisal.status === "shared" ? await appraisalReport(appraisalPid) : null;
-      if (!colleagues.length) colleagues = await roster.load();
+      if (canSetUp && !colleagues.length) colleagues = await roster.load();
       raterScores = Object.fromEntries(openAppraisal.competencies.map((c) => [c, 3]));
     } catch (cause) {
       onfail(errorText(cause));
@@ -150,17 +153,19 @@
 {#if appraisalsError}<ErrorNote testid="panel-error-appraisals" prefixed message={appraisalsError} />{/if}
 <div class="panel" data-testid="appraisals">
   <p class="muted">{t("ap.hint")}</p>
-  <label>
-    {t("ap.competencies")}
-    <input bind:value={competencies} maxlength="400" data-testid="appraisal-competencies" />
-  </label>
-  <button
-    data-testid="appraisal-new"
-    disabled={competencyList.length === 0 || competencyList.length > 12}
-    onclick={() => void act(() => createAppraisal(pid, competencyList))}
-  >
-    {t("ap.new")}
-  </button>
+  {#if canSetUp}
+    <label>
+      {t("ap.competencies")}
+      <input bind:value={competencies} maxlength="400" data-testid="appraisal-competencies" />
+    </label>
+    <button
+      data-testid="appraisal-new"
+      disabled={competencyList.length === 0 || competencyList.length > 12}
+      onclick={() => void act(() => createAppraisal(pid, competencyList))}
+    >
+      {t("ap.new")}
+    </button>
+  {/if}
   {#each appraisals as appraisal (appraisal.pid)}
     <div>
       <button onclick={() => void toggleAppraisal(appraisal.pid)}>
@@ -168,9 +173,9 @@
         {appraisal.competencies.join(" · ")}
         ({appraisal.responded}/{appraisal.nominated})
       </button>
-      {#if appraisal.status === "draft"}
+      {#if canSetUp && appraisal.status === "draft"}
         <button onclick={() => void act(() => appraisalStatus(appraisal.pid, "collecting"))}>{t("ap.start")}</button>
-      {:else if appraisal.status === "collecting"}
+      {:else if canSetUp && appraisal.status === "collecting"}
         <button onclick={() => void act(() => appraisalStatus(appraisal.pid, "shared"))}>{t("ap.share")}</button>
       {/if}
       {#if openAppraisal?.pid === appraisal.pid}
@@ -183,7 +188,7 @@
             </li>
           {/each}
         </ul>
-        {#if openAppraisal.status === "draft"}
+        {#if canSetUp && openAppraisal.status === "draft"}
           <select aria-label={t("labels.nominee")} bind:value={nomineePid}>
             <option value="">—</option>
             {#each colleagues.filter((c) => c.pid !== pid) as colleague (colleague.pid)}
@@ -200,7 +205,7 @@
             disabled={!nomineePid}
             onclick={() => void act(() => nominateRater(appraisal.pid, nomineePid, nomineeGroup))}
           >{t("ap.nominate")}</button>
-        {:else if openAppraisal.status === "collecting"}
+        {:else if canSetUp && openAppraisal.status === "collecting"}
           <select aria-label={t("labels.rater")} bind:value={raterPid}>
             <option value="">—</option>
             {#each openAppraisal.nominations.filter((n) => !n.responded) as nomination (nomination.pid)}

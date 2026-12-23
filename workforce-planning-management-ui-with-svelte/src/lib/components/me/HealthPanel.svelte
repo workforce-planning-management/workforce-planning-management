@@ -10,13 +10,16 @@
   import { getMyHealthRequirements, type MyHealthRequirements } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
 
+  /** Which of the person's own records (WPM-D269). */
+  let { workerPid }: { workerPid: string } = $props();
+
   let view = $state<MyHealthRequirements | null>(null);
   let error = $state<string | null>(null);
 
   $effect(() => {
     void (async () => {
       try {
-        view = await getMyHealthRequirements();
+        view = await getMyHealthRequirements(workerPid);
       } catch (cause) {
         error = errorText(cause);
       }

@@ -16,6 +16,9 @@
   } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
 
+  /** Which of the person's own records (WPM-D269). */
+  let { workerPid }: { workerPid: string } = $props();
+
   const REASONS = [
     "new_role",
     "career_change",
@@ -39,7 +42,7 @@
   const message = (cause: unknown) => (errorText(cause));
 
   const load = guardedLoad(
-    async () => (await getMyResignation()).resignation,
+    async () => (await getMyResignation(workerPid)).resignation,
     (found) => {
       resignation = found;
     },
@@ -73,7 +76,7 @@
       {#if resignation.reason}<span class="muted"> · {tv(resignation.reason)}</span>{/if}
     </p>
     {#if resignation.status === "logged"}
-      <button type="button" data-testid="resign-withdraw" onclick={() => void run(() => withdrawMyResignation())}>{t("details.resign.withdraw")}</button>
+      <button type="button" data-testid="resign-withdraw" onclick={() => void run(() => withdrawMyResignation(workerPid))}>{t("details.resign.withdraw")}</button>
     {/if}
   {/if}
   {#if !resignation || resignation.status !== "logged"}
@@ -85,7 +88,7 @@
           return;
         }
         void run(async () => {
-          await logMyResignation({ proposed_last_day: lastDay, ...(reason ? { reason } : {}) });
+          await logMyResignation(workerPid, { proposed_last_day: lastDay, ...(reason ? { reason } : {}) });
           lastDay = reason = "";
         });
       }}

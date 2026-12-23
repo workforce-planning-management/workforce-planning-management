@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   employed, as before. The exception is a pulse answer, which takes `worker_pid` in its body so that no address log can name who answered.
 - `GET /api/workers/{pid}/access` says what the caller may do with a record, so that a screen offers only controls that will work.
 
+### Changed
+
+- `axa` 0.27.0 with `axa-test` 0.18.0 (WPM-T815). No code changes.
+
 ### Fixed
 
 - A person can read which announcements they have read (`GET /api/workers/{pid}/announcement-reads`); the reference policy refused it.

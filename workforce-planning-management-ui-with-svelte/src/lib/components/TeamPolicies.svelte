@@ -21,7 +21,7 @@
 
   const load = guardedLoad(
     async () => {
-      const mine = await getMyPolicies();
+      const mine = await getMyPolicies(workerPid);
       const out: Line[] = [];
       for (const p of mine.policies) {
         const answer = await getTeamPolicyCount(workerPid, p.version.pid);

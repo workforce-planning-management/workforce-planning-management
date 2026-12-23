@@ -28,7 +28,7 @@
   let error = $state<string | null>(null);
 
   const load = guardedLoad(
-    () => Promise.all([listCpdEntries(workerPid), listMyCredentials()]),
+    () => Promise.all([listCpdEntries(workerPid), listMyCredentials(workerPid)]),
     ([rows, mine]) => {
       entries = rows.filter((e) => e.verified_on);
       issued = mine.credentials;
@@ -48,7 +48,7 @@
   async function issue(entry: string) {
     error = null;
     try {
-      const made = await issueMyCredential(entry);
+      const made = await issueMyCredential(workerPid, entry);
       shown = { entry, token: made.credential };
       await load();
     } catch (cause) {
@@ -59,7 +59,7 @@
   async function revoke(pid: string) {
     error = null;
     try {
-      await revokeMyCredential(pid);
+      await revokeMyCredential(workerPid, pid);
       shown = null;
       await load();
     } catch (cause) {

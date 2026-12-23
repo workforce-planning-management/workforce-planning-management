@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with several worker records changes the one on the screen.
 - Starting a group, verifying a qualification, naming a dotted-line manager and deciding an adjustment are offered only to someone who may.
 - An announcement can be marked read only by someone with a record in its organization, and is not shown as unread to anyone else.
+- **"My details" asks a person with several records which one it is about** (WPM-T814), and every panel reads and writes that one; before, they silently used
+  the default. The same holds for policies, credentials and pay information on My profile, and emergency contacts show there again.
+- Starting a 360, nominating raters, moving it on and answering for a rater are offered only to someone who may (WPM-T814).
+
+### Changed — Lily (2026-12-23)
+
+- `@lilydesignsystem/svelte-picker-bar` 0.13.0, `svelte-kanban-board` 0.9.0, `svelte-gantt-chart` 0.9.0 and `svelte-calendar` 0.8.0. Their `labels` prop is now `messages`;
+  nothing on a page changes.
 
 ### Fixed — lost data and wrong actions, from the audit of 2026-12-22 (WPM-R326)
 

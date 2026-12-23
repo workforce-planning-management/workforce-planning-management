@@ -20,7 +20,7 @@
   let error = $state<string | null>(null);
 
   const load = guardedLoad(
-    () => listMyPayInformationRequests(),
+    () => listMyPayInformationRequests(workerPid),
     (rows) => {
       requests = rows;
     },
@@ -39,7 +39,7 @@
   async function ask() {
     error = null;
     try {
-      await askForPayInformation();
+      await askForPayInformation(workerPid);
       await load();
     } catch (cause) {
       error = errorText(cause);

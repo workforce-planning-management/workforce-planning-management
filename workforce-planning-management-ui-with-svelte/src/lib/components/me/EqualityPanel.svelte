@@ -16,6 +16,9 @@
   } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
 
+  /** Which of the person's own records (WPM-D269). */
+  let { workerPid }: { workerPid: string } = $props();
+
   let view = $state<MyEquality | null>(null);
   let error = $state<string | null>(null);
   let chosen = $state<Record<string, string>>({});
@@ -23,7 +26,7 @@
   const message = (cause: unknown) => (errorText(cause));
 
   const load = guardedLoad(
-    () => getMyEquality(),
+    () => getMyEquality(workerPid),
     (answer) => {
       view = answer;
       chosen = answer.enabled ? { ...answer.declarations } : {};
@@ -56,7 +59,7 @@
     <form
       onsubmit={(event) => {
         event.preventDefault();
-        void run(() => declareMyEquality(Object.fromEntries(Object.entries(chosen).filter(([, v]) => v))));
+        void run(() => declareMyEquality(workerPid, Object.fromEntries(Object.entries(chosen).filter(([, v]) => v))));
       }}
     >
       {#each Object.entries(view.categories) as [category, values] (category)}
@@ -68,14 +71,14 @@
           </select>
         </label>
         {#if view.declarations[category]}
-          <button type="button" data-testid="equality-take-back-{category}" onclick={() => void run(() => withdrawMyEquality(category))}>
+          <button type="button" data-testid="equality-take-back-{category}" onclick={() => void run(() => withdrawMyEquality(workerPid, category))}>
             {t("details.equality.take_back")}
           </button>
         {/if}
       {/each}
       <button type="submit" data-testid="equality-save">{t("common.save")}</button>
       {#if Object.keys(view.declarations).length > 0}
-        <button type="button" data-testid="equality-take-back-all" onclick={() => void run(() => withdrawMyEquality())}>
+        <button type="button" data-testid="equality-take-back-all" onclick={() => void run(() => withdrawMyEquality(workerPid))}>
           {t("details.equality.take_back_all")}
         </button>
       {/if}

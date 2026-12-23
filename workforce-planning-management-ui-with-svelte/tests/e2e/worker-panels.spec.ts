@@ -359,6 +359,54 @@ test.describe("Worker page panels", () => {
     await expect(panel.getByTestId("appraisal-new")).toBeDisabled();
   });
 
+  test("an employee is not offered setting up a 360, which only HR may do (WPM-T814)", async ({
+    page,
+  }) => {
+    await json(page, "**/api/proxy/workers/*/access", {
+      write: false,
+      manage: false,
+    });
+    const appraisal = {
+      competencies: ["delivery"],
+      nominated: 1,
+      responded: 0,
+    };
+    await json(page, `${W}/appraisals`, [
+      { ...appraisal, pid: "a1", status: "draft" },
+      { ...appraisal, pid: "a2", status: "collecting" },
+    ]);
+    for (const [pid, status] of [
+      ["a1", "draft"],
+      ["a2", "collecting"],
+    ])
+      await json(page, `**/api/proxy/appraisals/${pid}`, {
+        pid,
+        status,
+        competencies: ["delivery"],
+        nominations: [
+          {
+            pid: "n1",
+            rater_pid: "r1",
+            display_name: "Rater One",
+            group: "peer",
+            responded: false,
+          },
+        ],
+      });
+    await page.goto(`/workers/${WORKER.pid}#appraisals`);
+    const panel = page.getByTestId("appraisals");
+    const rows = panel.getByRole("button");
+    // Only the two appraisals themselves, which open to show who was asked.
+    await expect(rows).toHaveCount(2);
+    for (const i of [0, 1]) {
+      await rows.nth(i).click();
+      await expect(panel).toContainText("Rater One");
+      await expect(rows).toHaveCount(2);
+      await expect(panel.getByRole("combobox")).toHaveCount(0);
+      await expect(panel.getByRole("textbox")).toHaveCount(0);
+    }
+  });
+
   test("answers a request to rate someone else", async ({ page }) => {
     const writes: string[] = [];
     await record(

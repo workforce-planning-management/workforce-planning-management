@@ -20,7 +20,7 @@
   let error = $state<string | null>(null);
 
   const load = guardedLoad(
-    () => getMyPolicies(),
+    () => getMyPolicies(workerPid),
     (rows) => {
       answer = rows;
     },
@@ -37,7 +37,7 @@
   async function acknowledge(versionPid: string) {
     error = null;
     try {
-      await acknowledgePolicy(versionPid);
+      await acknowledgePolicy(workerPid, versionPid);
       await load();
     } catch (cause) {
       error = errorText(cause);

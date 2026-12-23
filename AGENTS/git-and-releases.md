@@ -38,7 +38,7 @@ the branch.
 
 ## Pushing
 
-- `origin` has one fetch URL (GitHub) and **three push URLs** (Codeberg, GitHub,
+- `origin` has one fetch URL (GitHub) and **three push URLs** (Codefloe, GitHub,
   GitLab): a single `git push` updates all three.
 - **Push only when the maintainer asks.** Show what is local-only (`git log
   origin/main..`) when asking.

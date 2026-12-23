@@ -273,7 +273,7 @@
           void goto(`${l("/directory")}?q=${encodeURIComponent(query)}`);
         },
       }}
-      labels={{
+      messages={{
         link: t("chrome.pages"),
         search: t("chrome.search"),
         searchInput: t("chrome.searchInput"),

@@ -43,7 +43,7 @@
 | Audit keamanan dengan AI UE | Ya, Mistral Large 4 |
 | Audit keamanan dengan model Anda sendiri | Ya, gunakan model Anda sendiri |
 | Hosting kode AS | Ya, GitLab.com |
-| Hosting kode UE | Ya, Codeberg.org |
+| Hosting kode UE | Ya, Codefloe.com |
 | Bahasa | 25: ar cy en zh dan lainnya |
 | Target aksesibilitas global WCAG 2.2 AAA | Ya, Lily Design System |
 | Frontend modern | Ya, TypeScript Svelte |
