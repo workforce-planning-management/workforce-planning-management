@@ -434,7 +434,7 @@
       {
         "title": "spec/tests/optimizations/index.md",
         "path": "spec/tests/optimizations/index.md",
-        "description": "WPM-T761, WPM-T762, WPM-T645, WPM-T646, WPM-T534, WPM-D171, WPM-D203: normative test and local CI optimization rules, smoke/changed/fast tiers, cache boundaries, 4-mirror pre-push deduplication, and measured timings"
+        "description": "WPM-T761, WPM-T762, WPM-T645, WPM-T646, WPM-T534, WPM-D171, WPM-D203: normative test and local CI optimization rules, smoke/changed/fast tiers, cache boundaries, 3-mirror pre-push deduplication, and measured timings"
       },
       {
         "title": "spec/tolerances.md",

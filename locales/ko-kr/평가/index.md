@@ -43,7 +43,7 @@
 | EU의 AI 보안 감사 | 예 Mistral Large 4 |
 | BYOM AI 보안 감사 | 예 자체 모델을 가져오십시오 |
 | 미국의 소스 코드 에스크로 | 예 GitLab.com |
-| EU의 소스 코드 에스크로 | 예 Codeberg.org |
+| EU의 소스 코드 에스크로 | 예 Codefloe.com |
 | 언어 | 17개 ar cy en zh 등 |
 | 글로벌 접근성 WCAG 2.2 AAA 목표 | 예 Lily Design System |
 | 현대적인 프런트엔드 스택 | 예 TypeScript Svelte |

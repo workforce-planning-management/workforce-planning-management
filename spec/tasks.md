@@ -6129,7 +6129,7 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
 - [ ] WPM-T438 **A local helper for the service containers.** Start and stop PostgreSQL 18, Redis and Keycloak with the pinned digests under colima or docker, for the database, OIDC, Keycloak, drill and roles stages; `--platform linux/amd64` for the parity-sensitive ones. (M)
 - [ ] WPM-T439 **A pre-push gate** (fmt, clippy, lib tests, the doc scripts) installed by `scripts/install-hooks.sh`, skippable by an explicit variable that is recorded. (S)
 - [ ] WPM-T440 **Parallel database suites.** A throwaway database per test binary, the binaries run concurrently, each with its own flags; compare wall time with the serial run before and after. (M)
-- [ ] WPM-T441 **Attestation.** `scripts/ci-check.sh all` writes `refs/notes/ci` and posts a `local-ci` commit status to each remote that accepts one (GitHub, GitLab, Codeberg), from a clean tree only, with a status-only token. Branch protection requires it. (M)
+- [ ] WPM-T441 **Attestation.** `scripts/ci-check.sh all` writes `refs/notes/ci` and posts a `local-ci` commit status to each remote that accepts one (GitHub, GitLab, Codefloe), from a clean tree only, with a status-only token. Branch protection requires it. (M)
 - [ ] WPM-T442 **Narrow the hosted workflow** to `workflow_dispatch`, tags and a weekly clean-room run; keep `release.yml` as the manual fallback. Needs WPM-T437 and WPM-T441. (S)
 - [ ] WPM-T443 **Nightly and weekly local jobs** by `launchd` (gitleaks over history, `cargo deny` advisories, the chaos and mutation runs, ZAP), writing a last-run page. (M)
 - [ ] WPM-T444 **Pilot Dagger** on the `api · fmt, clippy, unit tests` and database stages only, timed against plain cargo; adopt only if it is not slower and removes duplication. (M, optional)
@@ -8809,6 +8809,10 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [ ] WPM-T814 (2026-12-23) **"My details" and the rest of a worker's page know which record and which person.** *(WPM-R318, WPM-D269)* Low. The panels of
       `/me/details` name no record, so a person with several sees the default one's and is not told which. And the 360 panel offers everyone a new
       appraisal, nominating a rater and moving it on, which the service refuses to an employee: show them by `access`, as WPM-T761 does.
-- [x] WPM-T815 (2026-12-23) **Dependabot updates `axa` and `axa-test` together.** Each fails to build without the other, and they came as two pull requests:
+- [~] WPM-T815 (2026-12-23) **Dependabot updates `axa` and `axa-test` together.** Each fails to build without the other, and they came as two pull requests:
       a group with no patterns counts as more specific than a wildcard, so `routine` took `axa-test`. The `axa` group names its crates and `routine`
-      leaves them out. **Not verified** until Dependabot's next run.
+      leaves them out. **Part done (2026-12-23):** Dependabot's next run opened one pull request for both (#87) but changed only `axa`: `axa-test` stayed at
+      0.17.1, so it cannot pass. **Not done:** apply the two together by hand, and find why Dependabot left one out.
+- [x] WPM-T816 (2026-12-23) **Codefloe replaces Codeberg.** The owner's decision. The evaluation page in every locale, the push addresses, and the CI options in
+      [local-ci-cd.md](local-ci-cd.md) name Codefloe; the mirrors are three, not four. Codefloe's own pages say that repositories are stored in Germany and
+      backups in the Netherlands, so "code escrow in EU" still holds; its operator is Swiss. Entries that record past work keep the old name.

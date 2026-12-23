@@ -43,7 +43,7 @@
 | Audit di sicurezza con IA dell'UE | Sì Mistral Large 4 |
 | Audit di sicurezza con un modello proprio | Sì, porta il tuo modello |
 | Deposito del codice (escrow) negli USA | Sì GitLab.com |
-| Deposito del codice (escrow) nell'UE | Sì Codeberg.org |
+| Deposito del codice (escrow) nell'UE | Sì Codefloe.com |
 | Lingue | 25 ar cy en zh ecc. |
 | Accessibilità globale, obiettivo WCAG 2.2 AAA | Sì Lily Design System |
 | Stack front-end moderno | Sì TypeScript Svelte |

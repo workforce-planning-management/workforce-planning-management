@@ -43,7 +43,7 @@
 | Auditoria de segurança por IA da UE | Sim: Mistral Large 4 |
 | Auditoria de segurança por IA com modelo próprio | Sim: traga o seu próprio modelo |
 | Depósito do código nos EUA | Sim: GitLab.com |
-| Depósito do código na UE | Sim: Codeberg.org |
+| Depósito do código na UE | Sim: Codefloe.com |
 | Idiomas | 25: ar cy en zh etc. |
 | Acessibilidade global, objetivo WCAG 2.2 AAA | Sim: Lily Design System |
 | Pilha moderna de interface | Sim: TypeScript Svelte |

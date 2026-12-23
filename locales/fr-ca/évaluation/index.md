@@ -43,7 +43,7 @@
 | Audit de sécurité par une IA de l’UE | Oui Mistral Large 4 |
 | Audit de sécurité par votre propre modèle | Oui apportez votre propre modèle |
 | Dépôt de code aux États-Unis | Oui GitLab.com |
-| Dépôt de code dans l’UE | Oui Codeberg.org |
+| Dépôt de code dans l’UE | Oui Codefloe.com |
 | Langues | 25 ar cy en zh etc. |
 | Objectif d’accessibilité mondial WCAG 2.2 AAA | Oui Lily Design System |
 | Pile front-end moderne | Oui TypeScript Svelte |

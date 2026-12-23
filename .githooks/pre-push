@@ -1,5 +1,5 @@
 #!/bin/sh
-# Smoke-first checks before a push, deduplicated across mirrored remotes (4-mirror pushurls on origin).
+# Smoke-first checks before a push, deduplicated across mirrored remotes (3-mirror pushurls on origin).
 # Classifies changed files with scripts/ci-changes.sh --local-projects and runs `scripts/ci-local.sh --smoke`
 # by default (WPM_PRE_PUSH_MODE=smoke|fast|off). Full DB/Playwright/container suites stay in GitHub CI.
 #

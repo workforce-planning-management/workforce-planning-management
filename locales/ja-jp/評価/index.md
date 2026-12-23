@@ -43,7 +43,7 @@
 | EU の AI によるセキュリティ監査 | はい。Mistral Large 4 |
 | 持ち込みモデルによる AI セキュリティ監査 | はい。自分のモデルを持ち込めます |
 | 米国でのコード・エスクロー | はい。GitLab.com |
-| EU でのコード・エスクロー | はい。Codeberg.org |
+| EU でのコード・エスクロー | はい。Codefloe.com |
 | 言語 | 25: ar cy en zh など |
 | グローバルなアクセシビリティ目標 WCAG 2.2 AAA | はい。Lily Design System |
 | 現代的なフロントエンド構成 | はい。TypeScript Svelte |
