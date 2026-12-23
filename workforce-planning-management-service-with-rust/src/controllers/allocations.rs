@@ -44,9 +44,9 @@ fn truthy(claims: &Claims, key: &str) -> bool {
         .is_some_and(|values| values.iter().any(|v| v == "true"))
 }
 
-/// HR for allocations: the `hr` token role, the service, an administrator, or an `hr_admin` membership of the organization.
+/// HR for allocations, and for a review before it is shared: the `hr` token role, the service, an administrator, or an `hr_admin` membership of the organization.
 /// Payroll is not HR here: it has no part in planning who works on what.
-async fn is_hr(ctx: &AppContext, claims: &Claims, organization: &str) -> Result<bool> {
+pub(crate) async fn is_hr(ctx: &AppContext, claims: &Claims, organization: &str) -> Result<bool> {
     Ok(truthy(claims, "hr")
         || truthy(claims, "svc")
         || claims

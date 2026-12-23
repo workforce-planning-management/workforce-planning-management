@@ -815,3 +815,32 @@ async fn a_handover_cannot_close_a_manager_cycle_with_a_concurrent_change() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A decision needs one connection at a time (WPM-R304): with every other connection taken it still goes through, so many
+// decisions at once cannot each hold one and wait for another.
+async fn a_leave_decision_needs_one_connection() {
+    crate::requests::request_open(|request, ctx| async move {
+        let worker = seed_worker!(&request, &an_org(), "CW-9", None).await;
+        activate!(&request, &worker).await;
+        let made: serde_json::Value = request
+            .post(&format!("/api/workers/{worker}/leave-requests"))
+            .json(&json!({ "kind": "sick", "start_on": "2026-08-03", "end_on": "2026-08-04" }))
+            .await
+            .json();
+        let leave = made["pid"].as_str().unwrap();
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let mut taken = Vec::new();
+        for _ in 1..pool.options().get_max_connections() {
+            taken.push(pool.acquire().await.unwrap());
+        }
+        let decided = request
+            .post(&format!("/api/leave-requests/{leave}/approve"))
+            .await;
+        assert_eq!(decided.status_code(), 200, "{}", decided.text());
+        drop(taken);
+    })
+    .await;
+}

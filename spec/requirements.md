@@ -136,7 +136,11 @@ performance is tracked fairly.*
   `draft → submitted → calibrated → shared`; Goals with status +
   weighting; FeedbackEntry rows.
 - Review content is high-sensitivity: shared reviews readable by the
-  subject; drafts only by the author + HR; reads audited.
+  subject; drafts only by the author + HR; reads audited. Until a
+  review is shared, its subject and any manager who is not its reviewer
+  are told that it exists and its status; the rating, the text, the
+  goals and the feedback are marked withheld. HR does not read its own
+  unshared review.
 
 ## WPM-R11 — Learning (LMS over course-service)
 
@@ -444,12 +448,17 @@ pretending WPM can do things it cannot.*
   audited). Named exclusions, stated in the payload: pulse responses
   (structurally impossible — no author link exists, WPM-D20) and
   other raters' 360° content about the subject (third-party data; the
-  shared report aggregate stands in).
+  shared report aggregate stands in). A person's own copy also withholds
+  the rating and text of a review not shared yet (WPM-R10) and says so;
+  HR's copy has them, so HR can answer a formal request in full.
 - **Erasure** — `POST /api/employees/{pid}/erase` (destructive-
   classified) **anonymises rather than deletes**
   ([design.md](design.md) WPM-D22): identity fields are scrubbed and
-  the record soft-deleted, free text they authored is scrubbed, their
-  appraisals-as-subject are closed, while payroll/financial rows
+  the record soft-deleted, the employee number is scrubbed with the
+  name, free text they authored is scrubbed, their appraisals-as-subject
+  are closed, and what is about them only (reviews with their goals and
+  feedback, development plans, skills, enrolments, placements,
+  assessments) is deleted, while payroll/financial rows
   remain (statutory retention) keyed to a pid that no longer
   identifies anyone. Refused (`422`) while the employee is not
   `terminated`/`retired` — an active employment relationship is the

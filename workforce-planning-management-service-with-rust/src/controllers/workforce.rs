@@ -681,6 +681,17 @@ pub(crate) async fn decide_leave(
     to: &str,
 ) -> Result<Response> {
     let pid = records::parse_pid(pid)?;
+    // Whose request it is never changes, so the worker and the caller's scope are settled before the transaction opens. A
+    // transaction holds its connection and its locks, so it never waits for a second connection.
+    let owner: Uuid = sqlx::query_scalar(
+        "SELECT worker_pid FROM leave_requests WHERE pid = $1 AND deleted_at IS NULL LIMIT 1",
+    )
+    .bind(pid)
+    .fetch_optional(db::pool(ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    let worker = records::worker_by_pid(ctx, owner).await?;
+    super::ensure_worker_in_scope(ctx, caller, &worker).await?;
     let mut tx = db::pool(ctx).begin().await?;
     // Lock the request row: two racing approvers serialize here; the
     // loser sees the already-decided status and gets the 422.
@@ -692,8 +703,6 @@ pub(crate) async fn decide_leave(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
-    let worker = records::worker_by_pid(ctx, request.worker_pid).await?;
-    super::ensure_worker_in_scope(ctx, caller, &worker).await?;
     if to == "approved"
         && caller
             .claims()

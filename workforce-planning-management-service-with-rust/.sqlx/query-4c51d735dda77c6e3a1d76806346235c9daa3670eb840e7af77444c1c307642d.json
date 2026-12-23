@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE workers SET display_name = $2, person_ref = $3, worker_number = $2, upstream_worker_ref = NULL,\n                            salary_minor = NULL, salary_currency = NULL, deleted_at = COALESCE(deleted_at, now())\n          WHERE pid = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4c51d735dda77c6e3a1d76806346235c9daa3670eb840e7af77444c1c307642d"
+}

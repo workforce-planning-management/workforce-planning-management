@@ -5,6 +5,7 @@ mod cryptography_inventory;
 mod health_command;
 mod migration_adoption;
 mod no_union_membership;
+mod one_connection;
 mod personal_data_inventory;
 mod post_quantum_tls;
 mod route_coverage;

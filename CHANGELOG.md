@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.2.3 and domain rules 0.2.3 - 2026-12-23
+
+### Security
+
+- Service: unshared reviews are withheld from their subject, pulse responses leave nothing that leads to their author, an erasure removes
+  what is about the person only, and leave decisions at once no longer stall the service. Two migrations delete stored data: read the
+  upgrade notes in the service's changelog first.
+
 ### Fixed — checks that passed without checking (WPM-T796–T798, 2026-12-23)
 
 - `make test` fails when a demo test fails: `bin/test-demo` stops at the first failure and each option does what it says.

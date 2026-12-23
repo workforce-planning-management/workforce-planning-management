@@ -11,14 +11,17 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::allocations::is_hr;
+use super::individual_goals::is_reviewer;
 use super::{ensure_valid, unprocessable};
 use crate::auth::MaybeAuthUser;
 use crate::db;
 use crate::models::_entities::{
     feedback_entries, goals, review_cycles, reviews, succession_candidates, succession_plans,
-    training_enrollments, worker_goals,
+    training_enrollments, worker_goals, workers,
 };
 use crate::models::records;
+use crate::rules::career::is_self;
 use crate::rules::{lifecycle, tokens};
 use crate::sql_time::SqlDate;
 use crate::streaming;
@@ -50,6 +53,34 @@ async fn find_review(ctx: &AppContext, pid: Uuid) -> Result<reviews::Model> {
     .fetch_optional(db::pool(ctx))
     .await?
     .ok_or(Error::NotFound)
+}
+
+/// Whether the caller may read what a review says before it is shared: its reviewer and HR of the organization (WPM-R10). The
+/// person reviewed may not, HR or not, and neither may their other managers. With enforcement off there is no caller to ask.
+async fn reads_unshared(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    review: &reviews::Model,
+    worker: &workers::Model,
+) -> Result<bool> {
+    if !crate::auth::require_auth() {
+        return Ok(true);
+    }
+    let Some(claims) = caller.claims() else {
+        return Ok(false);
+    };
+    if is_self(&claims.sub, &worker.person_ref) {
+        return Ok(false);
+    }
+    Ok(is_hr(ctx, claims, &worker.organization_ref).await?
+        || is_reviewer(ctx, caller, review).await?)
+}
+
+/// A review without what it says: the rating and the text.
+fn without_content(mut review: reviews::Model) -> reviews::Model {
+    review.content = None;
+    review.rating = None;
+    review
 }
 
 /// The live training enrolment with this pid, else a 404.
@@ -391,14 +422,13 @@ async fn list_reviews(
     let mut any_shared = false;
     let rows: Vec<reviews::Model> = rows
         .into_iter()
-        .map(|mut review| {
+        .map(|review| {
             if review.status == "shared" {
                 any_shared = true;
+                review
             } else {
-                review.content = None;
-                review.rating = None;
+                without_content(review)
             }
-            review
         })
         .collect();
     if any_shared {
@@ -440,6 +470,7 @@ async fn update_review(
     }
     problems.cap_opt("content", payload.content.as_deref());
     ensure_valid(&problems.into_vec())?;
+    let may_read = reads_unshared(&ctx, &caller, &review, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let locked_status: String = sqlx::query_scalar(
         "SELECT status FROM reviews WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -467,6 +498,8 @@ async fn update_review(
     .await?;
     db::audit(&mut tx, "review", row.pid, "updated", caller.actor(), None).await?;
     tx.commit().await?;
+    // The answer to a write says no more than a read by the same caller would.
+    let row = if may_read { row } else { without_content(row) };
     format::json(row_json(&row)?)
 }
 
@@ -485,6 +518,7 @@ async fn review_status(
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
     let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    let may_read = reads_unshared(&ctx, &caller, &review, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let from: String = sqlx::query_scalar(
         "SELECT status FROM reviews WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -562,6 +596,11 @@ async fn review_status(
     )
     .await?;
     tx.commit().await?;
+    let row = if may_read || row.status == "shared" {
+        row
+    } else {
+        without_content(row)
+    };
     format::json(row_json(&row)?)
 }
 
@@ -642,7 +681,8 @@ async fn update_goal(
     format::json(row_json(&row)?)
 }
 
-/// `GET /api/reviews/{pid}/goals` (+ feedback list alongside).
+/// `GET /api/reviews/{pid}` — the review with its goals and feedback. Until it is shared, only its reviewer and HR read what it
+/// says (WPM-R10); anyone else the guard admits is told it exists, its status, and that the rest is withheld.
 #[debug_handler]
 async fn review_detail(
     State(ctx): State<AppContext>,
@@ -652,6 +692,11 @@ async fn review_detail(
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
     let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    if review.status != "shared" && !reads_unshared(&ctx, &caller, &review, &worker).await? {
+        return format::json(serde_json::json!({
+            "review": without_content(review), "goals": [], "feedback": [], "withheld": true,
+        }));
+    }
     let goal_rows = sqlx::query_as!(
         goals::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, review_pid, title, weight_percent,
@@ -673,7 +718,11 @@ async fn review_detail(
     .fetch_all(db::pool(&ctx))
     .await?;
     // Reading a review with content is a sensitive read (WPM-D7).
-    if review.content.is_some() {
+    if review.content.is_some()
+        || review.rating.is_some()
+        || !goal_rows.is_empty()
+        || !feedback.is_empty()
+    {
         db::audit(
             &mut *db::pool(&ctx).acquire().await?,
             "review",
@@ -685,7 +734,7 @@ async fn review_detail(
         .await?;
     }
     format::json(serde_json::json!({
-        "review": review, "goals": goal_rows, "feedback": feedback,
+        "review": review, "goals": goal_rows, "feedback": feedback, "withheld": false,
     }))
 }
 

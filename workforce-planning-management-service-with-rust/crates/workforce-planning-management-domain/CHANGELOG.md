@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-23
+
+### Added
+
+- `payroll::run_standing` and `RunStanding`: whether a person is paid in a run, and why not; working their notice counts as employed (WPM-R321).
+- `payroll::full_time_month_minor`: the full-time month that overtime is priced from.
+- `idempotency::author_is_not_kept` and `NO_AUTHOR`: the requests whose key is held under no caller (WPM-R28, WPM-D20).
+
+### Fixed
+
+- Overtime pays the same hourly rate at every FTE (WPM-R320, WPM-D266).
+
 ## [0.2.2] - 2026-12-20
 
 ### Added — credential signature agility (WPM-T699, 2026-12-20)

@@ -30,6 +30,24 @@ pub fn is_mutating(method: &str) -> bool {
     )
 }
 
+/// The caller recorded for a request whose author is not kept ([`author_is_not_kept`]).
+pub const NO_AUTHOR: &str = "author-not-kept";
+
+/// Whether this request is one whose author the service promises not to keep: a pulse response (WPM-D20). Its key is held under
+/// [`NO_AUTHOR`] and its body is not fingerprinted, because the body names the person and the score. A repeat under the same key
+/// is still recognised.
+#[must_use]
+pub fn author_is_not_kept(method: &str, path: &str) -> bool {
+    let mut parts = path.trim_end_matches('/').split('/');
+    method.eq_ignore_ascii_case("POST")
+        && parts.next() == Some("")
+        && parts.next() == Some("api")
+        && parts.next() == Some("pulse-surveys")
+        && parts.next().is_some_and(|survey| !survey.is_empty())
+        && parts.next() == Some("responses")
+        && parts.next().is_none()
+}
+
 /// Check a key's shape: letters, digits, hyphen and underscore, 16 to 64 characters.
 ///
 /// # Errors
@@ -135,6 +153,23 @@ pub fn decide(existing: Option<&Existing>, fingerprint: &str) -> Decision {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_pulse_response_keeps_no_author() {
+        let kept = |method, path| !author_is_not_kept(method, path);
+        assert!(!kept("POST", "/api/pulse-surveys/abc/responses"));
+        assert!(!kept("post", "/api/pulse-surveys/abc/responses/"));
+        for (method, path) in [
+            ("GET", "/api/pulse-surveys/abc/responses"),
+            ("POST", "/api/pulse-surveys"),
+            ("POST", "/api/pulse-surveys//responses"),
+            ("POST", "/api/pulse-surveys/abc/responses/x"),
+            ("POST", "/x/api/pulse-surveys/abc/responses"),
+            ("POST", "/api/workers/abc/responses"),
+        ] {
+            assert!(kept(method, path), "{method} {path}");
+        }
+    }
 
     fn held(finished: bool, age_seconds: i64, fp: &str) -> Existing {
         Existing {

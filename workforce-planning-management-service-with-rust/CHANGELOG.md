@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-23
+
+### Security
+
+- **A review says nothing to its subject until it is shared** (WPM-R10). `GET /api/reviews/{pid}` gives the rating, text, goals and feedback of an
+  unshared review only to its reviewer and HR; anyone else who may open it gets the status and `"withheld": true`. The answers to an edit
+  and a status change follow the same rule. Payroll no longer reads an unshared review. A person's own subject-access export withholds the
+  same and says so; HR's export has it in full.
+- **A pulse response leaves nothing that leads to its author** (WPM-R28, WPM-D20). Its `Idempotency-Key` is held under no caller and without a
+  fingerprint of the body, the response keeps the day and not the moment, and the audit entry names the survey.
+  *Upgrade:* migration 000148 deletes the stored keys of earlier submissions and reduces stored times to the day. **Backups and
+  dumps taken before the upgrade still hold both**; a key row lived for one calendar day, so each holds at most the day before it.
+- **An erasure removes what is about the person only** (WPM-R30, WPM-D22): reviews with their goals and feedback, development plans, declared
+  skills, training and path enrolments, programme placements, pipeline memberships and assessments. The employee number is scrubbed
+  with the name, feedback they gave a colleague loses its words and author, and a membership recorded without a worker goes unless they have
+  another live record in the organization. *Upgrade:* **migration 000149 deletes the same for everyone already erased**, and it cannot be undone.
+  It cannot find a membership recorded by person alone for them, because the reference is gone: check `organization_memberships` by hand.
+- **Many leave decisions, or manager changes by a caller scoped to one organization, no longer stall the service** (WPM-R304). A transaction
+  needs one database connection; a test reads the source for any that would wait for a second.
+
 ### Changed — `axa` 0.26.1, `authentication-verifier` 0.10.0 (WPM-T797, 2026-12-23)
 
 - `axa` 0.25.0 to 0.26.1 with `axa-test` 0.17.1; `authentication-verifier` 0.9.4 to 0.10.0, whose key-set fetch now offers the post-quantum hybrid

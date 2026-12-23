@@ -32,6 +32,7 @@ mod directory_paging;
 mod duplicates;
 mod engagements;
 mod equipment;
+mod erasure_complete;
 mod erasure_replay;
 mod ergonomics;
 mod escalations;

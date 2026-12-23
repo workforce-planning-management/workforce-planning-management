@@ -792,11 +792,12 @@ async fn submit_response(
     .execute(&mut *tx)
     .await?;
     // Deliberately actor-less (WPM-D20): the trail records that a
-    // submission happened, never who made it.
+    // submission happened, never who made it. It names the survey, not the
+    // response, so the time in the trail is not the time of one answer.
     db::audit(
         &mut tx,
         "pulse_response",
-        response_pid,
+        survey.pid,
         "submitted",
         None,
         None,
