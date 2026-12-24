@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      actions: read        # to ask for the commit's CI run
       contents: read
     outputs:
       version: ${{ steps.crate.outputs.version }}
@@ -39,6 +40,11 @@ jobs:
           git fetch --no-tags origin main
           git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || { echo "tagged commit ${GITHUB_SHA} is not on main"; exit 1; }
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+      # The jobs below test a part of what CI does; the database, browser, restore and role suites ran there (WPM-T799).
+      - name: CI is green on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/require-green-ci.sh "$GITHUB_SHA"
       - run: rustup component add rustfmt clippy
       - name: fmt, clippy and unit tests
         working-directory: workforce-planning-management-service-with-rust

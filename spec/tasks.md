@@ -8829,16 +8829,26 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [x] WPM-T798 (2026-12-22) **The document checks read every file.** Medium. `git ls-files -z` in `check-links.py` and `check-days.py`, the hooks and the change
       classifier; fail on a listed file that is missing; print how many files were read. 1,274 of 2,253 were skipped. Read in full, they hold
       no dead link and no bare number of days. `scripts/test-ci-local.sh` holds each of these with a non-ASCII path.
-- [ ] WPM-T799 (2026-12-22) **Every gate is required, and a release needs green CI.** *(WPM-R308)* Medium. One summary job that needs all the others; `release.yml`
+- [x] WPM-T799 (2026-12-22) **Every gate is required, and a release needs green CI.** *(WPM-R308)* Medium. One summary job that needs all the others; `release.yml`
       checks the commit's CI run; runs on `main` are not cancelled. With WPM-T687 and WPM-T725.
+      *Done 2026-12-24 in the files:* `every-gate` in `ci.yml` needs all 20 other jobs and fails on one that failed, was cancelled or was skipped;
+      `check-job-timeouts.py` fails when its list misses a job. `scripts/require-green-ci.sh` stops a release. A run on `main` is no longer cancelled by the next push
+      (two of the last six were). **Run:** the release check against a green, a cancelled and an unknown commit of this repository. **Not done:** no tag has run it;
+      `mobile.yml` runs only when an app changes, so its two jobs cannot be required and are not in `every gate`. **Owner:** require `every gate` on `main`
+      (Settings, Branches). WPM-T687 and WPM-T725 stay open.
 - [x] WPM-T800 (2026-12-22) **A restore ends with a service that can start, and a ledger that is whole.** *(WPM-R89)* Medium. Reapply the roles after a restore, and
       have the drill start the service as its own user; the ledger export refuses to replace entries it would lose.
       *Done 2026-12-24:* the restore runs as `wpm_migrator` between two runs of `roles.sql`, and `restore.sh` ends by naming the second when `wpm_app` lacks a
       grant or may change the audit trail. It does not run `roles.sql` itself, which needs an administrator and both passwords. The drill does all of it, starts the
       service as `wpm_app`, writes as it, and checks that the export exits with 3 and leaves the file alone. **Run:** the drill on PostgreSQL 18 (CI runs it on 19).
       **Not done:** a restore onto a managed database, whose administrator is not a superuser.
-- [ ] WPM-T801 (2026-12-22) **CI spends its time on tests.** Low. A prebuilt `rumdl`; one API image build; a weekly advisory and image scan (WPM-T443); a
+- [x] WPM-T801 (2026-12-22) **CI spends its time on tests.** Low. A prebuilt `rumdl`; one API image build; a weekly advisory and image scan (WPM-T443); a
       mutation slice chosen from the commit; the load tester's unused dependencies.
+      *Done 2026-12-24 in the files.* Times are from the run of 33839e6a: compiling `rumdl` was 372 of the documents job's 386 seconds, and it is now its release binary,
+      checked by SHA-256. Two jobs each built the API image (509 and 514 seconds); the `image` job builds it and both load it. `weekly.yml` runs
+      `cargo deny`'s advisories and scans the newest release's image on Mondays. `mutants-diff.sh` takes the slice the commit chooses, not always the first, and prints it;
+      `MUTANTS_SLICE` repeats one. The load tester loses `metrics`, `metrics-exporter-prometheus`, `uuid`, `tokio-stream`, `criterion` and two empty features
+      (its 34 tests pass). **Not run:** the weekly workflow, which runs only once it is on `main`. WPM-T443 stays open for what runs on a developer's machine.
 
 ### Coverage and documents
 

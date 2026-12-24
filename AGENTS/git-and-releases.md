@@ -54,6 +54,8 @@ Dependabot opens pull requests on GitHub for Cargo, npm, the actions and the com
 pin in `scripts/scan-image.sh` (WPM-T580), so those digests are updated by hand. Sessions apply its changes by hand on `main` with the rest of a
 dependency pass, then close each pull request **with a comment naming the commit, once CI on that
 commit is green** (closing #14 to #16 before their commit's CI finished was a mistake, WPM-T306).
+On a pull request the check `every gate` is green only when every job of `ci.yml` is; a new job goes into its `needs`. A tag on a commit whose CI did not
+succeed on `main` releases nothing (WPM-T799): tag after the run is green.
 A closed pull request's branch on `origin` is deleted if GitHub has not already done so.
 The `dependencies`, `rust`, `javascript`, `ci` and `containers` labels it asks for do not exist on
 GitHub, so it comments that it could not add them; that is noise, not a failure.

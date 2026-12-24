@@ -21,9 +21,10 @@ on:
       - "scripts/check-android-api.py"
   workflow_dispatch:
 
+# A newer push to a pull request replaces the run before it. On `main` each commit keeps its own run: a release asks for it (WPM-T799).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

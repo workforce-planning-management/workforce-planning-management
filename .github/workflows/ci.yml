@@ -5,9 +5,10 @@ name: CI
 # a sibling repository (the two shared crates are vendored under
 # `workforce-planning-management-service-with-rust/crates/`).
 #
-# Make the jobs below **required status checks** on `main` (Settings,
+# Make the last job, `every gate`, a **required status check** on `main` (Settings,
 # Branches, Branch protection rules) so that no merge lands without a green
-# build. The workflow cannot enforce that by itself.
+# build. It is green only when every other job is, so a new job is required from the day it is added
+# (`scripts/check-job-timeouts.py` holds its list complete). The workflow cannot set the rule by itself.
 
 on:
   push:
@@ -15,9 +16,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push to a pull request replaces the run before it. On `main` each commit keeps its own run: a release asks for it (WPM-T799).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -37,10 +39,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0   # the identifier scan reads the commits a change adds
+      # The release binary, checked against its published SHA-256, as gitleaks is below: compiling it took six of this job's
+      # six and a half minutes (WPM-T801).
       - name: Install rumdl
-        run: cargo install rumdl --version 0.3.0 --locked
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/rumdl.tgz" https://github.com/rvben/rumdl/releases/download/v0.3.0/rumdl-v0.3.0-x86_64-unknown-linux-gnu.tar.gz
+          echo "1d23c7f8c10d534e53c76b34a22f7dea7f5e5ebe493adbb7e25a401f88620c87  $RUNNER_TEMP/rumdl.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/rumdl.tgz" -C "$RUNNER_TEMP/bin"
       - name: Markdown lint (rumdl)
-        run: rumdl check --config .rumdl.toml .
+        run: '"$RUNNER_TEMP/bin/rumdl" check --config .rumdl.toml .'
       - name: Markdown links resolve
         run: python3 scripts/check-links.py
       - name: durations say calendar days or business days
@@ -698,14 +706,37 @@ jobs:
             workforce-planning-management.github.io/test-results
           if-no-files-found: ignore
 
+  # The API's release image, built once and handed to the two jobs that start it (WPM-T801): each built it for itself before, about
+  # eight and a half minutes a time. The file is kept for one calendar day.
+  image:
+    name: image · the API's release image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build the API image
+        working-directory: workforce-planning-management-service-with-rust
+        run: podman build -f Containerfile -t localhost/wpm-api:ci .
+      - name: save it
+        run: podman save --output "$RUNNER_TEMP/wpm-api.tar" localhost/wpm-api:ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-image
+          path: ${{ runner.temp }}/wpm-api.tar
+          if-no-files-found: error
+          retention-days: 1
+
   # WPM-T752, WPM-T715 and part of WPM-T679: the two release images, started as the container demo starts them, and one
   # sign-in, read and save through the interface. Every stubbed test passed while the real interface could not save to
   # the real service; this is the test that would have said so. Added 2026-12-11 and not yet seen green in CI: the same
   # steps passed on a developer machine under `podman compose`, not as written here.
   demo-smoke:
     name: demo · both images, and a save through the interface
+    needs: [image]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -731,10 +762,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: build the API image
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-image
+          path: ${{ runner.temp }}
+      - name: load the API image
         id: build-api
-        working-directory: workforce-planning-management-service-with-rust
-        run: podman build -f Containerfile -t localhost/wpm-api:ci .
+        run: podman load --input "$RUNNER_TEMP/wpm-api.tar"
       - name: build the interface image
         id: build-ui
         working-directory: workforce-planning-management-ui-with-svelte
@@ -795,8 +829,9 @@ jobs:
 
   zap:
     name: api · OWASP ZAP baseline on the defaults
+    needs: [image]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     # First green on 2026-10-19 (run for d4ee6c6), after `X-Powered-By` was removed. ZAP reports warnings for things this
     # service cannot fix as an API (for example a missing anti-CSRF token), so
     # the rules file `.zap/rules.tsv` lists each accepted rule with its reason. Green on the six runs
@@ -826,9 +861,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: build the release image
-        working-directory: workforce-planning-management-service-with-rust
-        run: podman build -f Containerfile -t localhost/wpm-api:ci .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-image
+          path: ${{ runner.temp }}
+      - name: load the API image
+        run: podman load --input "$RUNNER_TEMP/wpm-api.tar"
       - name: start the image against the scratch database with sign-in enforced
         id: startup
         env:
@@ -848,3 +886,21 @@ jobs:
           target: http://localhost:1241/api-docs/openapi.json
           rules_file_name: .zap/rules.tsv
           fail_action: true
+
+  # The one check to require (WPM-T799). It runs whatever happened before it, and passes only when every other job succeeded: a job
+  # that failed, was cancelled or was skipped fails it.
+  every-gate:
+    name: every gate
+    needs: [docs, secrets, workflow-lint, api-lint, matcher, coverage, plpgsql-check, mutants, msrv,
+            api-db, api-oidc, restore-drill, load-smoke, api-keycloak, api-roles, deny, ui, site, image, demo-smoke, zap]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: every other job succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s' "$RESULTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' | sort
+          printf '%s' "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null
