@@ -1,0 +1,65 @@
+name: Weekly
+
+# What can turn bad without a commit (WPM-T801): a new advisory for a crate in the lock files, or for a package in the image of the
+# newest release. CI asks both questions of a change; nothing asked them of a quiet week, or of the image that people run.
+# A red run needs a newer dependency or base image, then a release; it says nothing about the last commit.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"   # Mondays, 05:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  advisories:
+    name: advisories · the locked crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-deny@0.20.2
+      - name: the service
+        working-directory: workforce-planning-management-service-with-rust
+        run: cargo deny check advisories
+      - name: the matcher crate
+        if: ${{ !cancelled() }}
+        working-directory: workforce-planning-management-matcher-with-rust
+        run: cargo deny check advisories
+
+  released-image:
+    name: image · the newest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: pull the image of the newest release
+        id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: |
+          version=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-api:${version}"
+          echo "$GH_TOKEN" | podman login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          podman pull "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      - name: scan it for known vulnerabilities (Trivy)
+        env:
+          IMAGE: ${{ steps.pull.outputs.image }}
+        run: scripts/scan-image.sh "$IMAGE"

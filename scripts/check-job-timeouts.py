@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Fail if a GitHub Actions job has no `timeout-minutes` (WPM-T508).
+"""Fail if a GitHub Actions job has no `timeout-minutes` (WPM-T508), or if CI's summary job misses one (WPM-T799).
 
 GitHub's own limit is six hours, so a hung step holds a runner, and the merge it gates, for that long.
 Each job in `.github/workflows/*.yml` sets its own limit, about twice its slowest recent run and at
 least ten minutes. A job that calls a reusable workflow (`uses:` at the job's level) runs no steps
 of its own, so it is skipped.
+
+`ci.yml` ends with `every-gate`, the one check to require on `main`. It must need every other job there: a job
+it does not name could fail and the merge would still look green.
 
     python3 scripts/check-job-timeouts.py
 """
@@ -44,8 +47,23 @@ def missing(path: Path) -> list[str]:
     return bad
 
 
+def unrequired(path: Path, summary: str = "every-gate") -> list[str]:
+    """What is wrong with the `needs` of the summary job: a job it misses, or a name that is no job."""
+    body = path.read_text().split("\njobs:\n", 1)[1]
+    jobs = {m.group(1) for line in body.splitlines() if (m := JOB.match(line))}
+    if summary not in jobs:
+        return [f"there is no job `{summary}`"]
+    block = re.split(r"^  [A-Za-z0-9_-]+:\s*$", body.split(f"\n  {summary}:\n", 1)[1], maxsplit=1, flags=re.M)[0]
+    found = re.search(r"^    needs: \[([^\]]*)\]", block, re.M)
+    needs = {name.strip() for name in found.group(1).split(",")} if found else set()
+    others = jobs - {summary}
+    return [f"`{summary}` does not need `{job}`" for job in sorted(others - needs)] + [
+        f"`{summary}` needs `{name}`, which is no job" for name in sorted(needs - others)
+    ]
+
+
 def main() -> int:
-    problems = []
+    problems = [f".github/workflows/ci.yml: {p}" for p in unrequired(ROOT / ".github" / "workflows" / "ci.yml")]
     workflow_dirs = [
         ROOT / ".github" / "workflows",
         ROOT / "workforce-planning-management.github.io" / ".github" / "workflows",
@@ -59,7 +77,7 @@ def main() -> int:
         print(problem)
     if problems:
         return 1
-    print("every job has a time limit")
+    print("every job has a time limit, and CI's summary job needs every other")
     return 0
 
 

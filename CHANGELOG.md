@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — one check for every gate, and no release without green CI (WPM-R308, WPM-T799, 2026-12-24)
+
+- CI ends with one job, `every gate`, that is green only when all the others are, so a branch rule needs one name. A push to `main` no longer cancels the run before it.
+- The release workflow stops when CI did not succeed on the tagged commit.
+- CI builds the API's image once instead of twice and installs its Markdown linter instead of compiling it. A weekly workflow checks the locked crates and the
+  newest release's image for new advisories (WPM-T801).
+
 ### Changed — payroll and the audit trail at size (WPM-T789, 2026-12-24)
 
 - A payroll run reads and writes a thousand people at a time, not one: 20,000 people took 2.9 s where they took 80.1 s (one laptop, debug build), with the same payslips.
