@@ -677,7 +677,8 @@ async fn hand_over_mentorship(
     Ok(verb_of(d))
 }
 
-/// A shift assignment: it passes to the new worker unless they are already on that shift.
+/// A shift assignment: it passes to the new worker unless they are already on that shift. The new worker must be able to take
+/// it, as if it were assigned to them (WPM-R325).
 async fn hand_over_shift(
     tx: &mut sqlx::PgConnection,
     subject: Uuid,
@@ -685,7 +686,9 @@ async fn hand_over_shift(
     now: Timestamp,
 ) -> Result<&'static str> {
     let row = sqlx::query!(
-        "SELECT id, shift_pid FROM shift_assignments WHERE pid = $1",
+        "SELECT a.id, a.shift_pid, s.starts_at, s.ends_at
+           FROM shift_assignments a JOIN shifts s ON s.pid = a.shift_pid AND s.deleted_at IS NULL
+          WHERE a.pid = $1 AND a.deleted_at IS NULL FOR UPDATE OF a",
         subject
     )
     .fetch_optional(&mut *tx)
@@ -706,6 +709,13 @@ async fn hand_over_shift(
     let d = disposition(new, taken);
     match d {
         Disposition::Reassign(new) => {
+            super::workforce::ensure_can_take_shift(
+                &mut *tx,
+                new,
+                row.starts_at.get(),
+                row.ends_at.get(),
+            )
+            .await?;
             sqlx::query!(
                 "UPDATE shift_assignments SET worker_pid = $2 WHERE id = $1",
                 row.id,

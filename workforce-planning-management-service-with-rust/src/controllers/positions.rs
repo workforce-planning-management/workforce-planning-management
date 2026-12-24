@@ -268,6 +268,22 @@ async fn find(ctx: &AppContext, caller: &MaybeAuthUser, pid: Uuid) -> Result<pos
     Ok(row)
 }
 
+/// The position as it is under its lock: its state and links are judged on this, never on what was read before (WPM-D244).
+async fn lock(tx: &mut sqlx::PgConnection, id: i32) -> Result<positions::Model> {
+    sqlx::query_as!(
+        positions::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, organization_ref, cost_centre,
+                  title, budget_fte_percent, funding_kind, funding_ends_on, programme_ref, state, holder_worker_pid,
+                  requisition_pid, demand_line_pid, overtime_status, number, recorded_by, critical, grade_scale, grade_band,
+                  grade_pay_point
+             FROM positions WHERE id = $1 FOR UPDATE"#,
+        id,
+    )
+    .fetch_optional(tx)
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// `PUT /api/positions/{pid}` — change what a position is made of. The organization, the state and the links do not change here.
 #[debug_handler]
 async fn update(
@@ -480,12 +496,6 @@ async fn holder(
     Json(payload): Json<HolderPayload>,
 ) -> Result<Response> {
     let row = find(&ctx, &caller, pid).await?;
-    if row.state == "abolished" || row.state == "planned" {
-        return Err(unprocessable(&format!(
-            "position is {:?}; only an approved position can have a holder",
-            row.state
-        )));
-    }
     if let Some(worker) = payload.worker_pid {
         let found = sqlx::query_scalar!(
             "SELECT organization_ref FROM workers WHERE pid = $1 AND deleted_at IS NULL",
@@ -500,6 +510,13 @@ async fn holder(
         }
     }
     let mut tx = db::pool(&ctx).begin().await?;
+    let row = lock(&mut tx, row.id).await?;
+    if row.state == "abolished" || row.state == "planned" {
+        return Err(unprocessable(&format!(
+            "position is {:?}; only an approved position can have a holder",
+            row.state
+        )));
+    }
     sqlx::query!(
         "UPDATE positions SET holder_worker_pid = $2, recorded_by = $3 WHERE id = $1",
         row.id,
@@ -582,15 +599,16 @@ async fn set_grade(
     Json(payload): Json<GradePayload>,
 ) -> Result<Response> {
     let row = find(&ctx, &caller, pid).await?;
+    let (scale, band, pay_point) =
+        rules::resolve_grade(&payload.scale, &payload.band, payload.pay_point)
+            .map_err(|e| unprocessable(&e))?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    let row = lock(&mut tx, row.id).await?;
     if row.state == "abolished" {
         return Err(unprocessable(
             "position is \"abolished\"; an ended position is not changed",
         ));
     }
-    let (scale, band, pay_point) =
-        rules::resolve_grade(&payload.scale, &payload.band, payload.pay_point)
-            .map_err(|e| unprocessable(&e))?;
-    let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
         "UPDATE positions SET grade_scale = $2, grade_band = $3, grade_pay_point = $4, recorded_by = $5 WHERE id = $1",
         row.id,
@@ -663,16 +681,6 @@ async fn requisition(
     Json(payload): Json<RequisitionPayload>,
 ) -> Result<Response> {
     let row = find(&ctx, &caller, pid).await?;
-    if row.state == "abolished" {
-        return Err(unprocessable(
-            "position is \"abolished\"; an ended position is not changed",
-        ));
-    }
-    if row.state == "open" && payload.requisition_pid.is_none() {
-        return Err(unprocessable(
-            "position is \"open\"; move it back before unlinking its requisition",
-        ));
-    }
     if let Some(r) = payload.requisition_pid {
         let found = sqlx::query_scalar!(
             "SELECT organization_ref FROM requisitions WHERE pid = $1 AND deleted_at IS NULL",
@@ -687,6 +695,17 @@ async fn requisition(
         }
     }
     let mut tx = db::pool(&ctx).begin().await?;
+    let row = lock(&mut tx, row.id).await?;
+    if row.state == "abolished" {
+        return Err(unprocessable(
+            "position is \"abolished\"; an ended position is not changed",
+        ));
+    }
+    if row.state == "open" && payload.requisition_pid.is_none() {
+        return Err(unprocessable(
+            "position is \"open\"; move it back before unlinking its requisition",
+        ));
+    }
     sqlx::query!(
         "UPDATE positions SET requisition_pid = $2, recorded_by = $3 WHERE id = $1",
         row.id,

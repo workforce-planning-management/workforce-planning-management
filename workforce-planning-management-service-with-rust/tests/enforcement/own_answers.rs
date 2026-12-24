@@ -316,6 +316,42 @@ async fn an_employee_answers_asks_and_claims_for_themselves_only() {
             assert_eq!(code, 200, "{step}: {text}");
             assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["status"], status);
         }
+        // ── A row of the second record, with no record named ────────────────────────────
+        let [run, slip, plan] = [(); 3].map(|()| uuid::Uuid::new_v4().to_string());
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO payroll_runs (pid, organization_ref, period_start, period_end, status)
+             VALUES ('{run}', '{org_b}', '2026-02-01', '2026-02-28', 'paid');
+             INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor)
+             VALUES ('{slip}', '{run}', '{second}', 'GBP', 1000, '[]', 1000);
+             INSERT INTO development_plans (pid, worker_pid, kind) VALUES ('{plan}', '{second}', 'growth');
+             INSERT INTO skill_courses (pid, skill_pid, course_ref, title, hours)
+             VALUES (gen_random_uuid(), gen_random_uuid(), 'course:oa', 'OA course', 1)"
+        ))).execute(pool).await.unwrap();
+        let benefit = json!({ "year": 1, "amount_minor": 100, "currency": "GBP", "source": "me" });
+        for (path, body) in [
+            (format!("payslips/{slip}/query"), json!({ "comment": "why?" })),
+            (format!("development-plans/{plan}/benefits"), benefit),
+        ] {
+            let path = ["/api/me/", &path].concat();
+            assert_eq!(send(path.clone(), other.clone(), body.clone()).await.0, 404, "{path} by someone else");
+            assert_eq!(send(path.clone(), nobody.clone(), body.clone()).await.0, 404, "{path} with no record");
+            let (code, text) = send(path.clone(), me.clone(), body).await;
+            assert_eq!(code, 200, "{path}: {text}");
+        }
+        assert_eq!(rows(&ctx, "payslip_queries", "worker_pid", &second).await, 1);
+        let benefit: uuid::Uuid = sqlx::query_scalar("SELECT pid FROM development_plan_benefits WHERE deleted_at IS NULL").fetch_one(pool).await.unwrap();
+        for (who, token, code) in [("someone else", other.clone(), 404), ("the person", me.clone(), 200)] {
+            let r = request.delete(&format!("/api/me/development-plan-benefits/{benefit}")).add_header("authorization", token).await;
+            assert_eq!(r.status_code().as_u16(), code, "{who}: {}", r.text());
+        }
+        let (code, text) = send(named("course-requests", &second), me.clone(), json!({ "course_ref": "course:oa" })).await;
+        assert_eq!(code, 200, "{text}");
+        assert_eq!(rows(&ctx, "course_requests", "worker_pid", &second).await, 1);
+        let asked = serde_json::from_str::<Value>(&text).unwrap()["started"]["pid"].as_str().unwrap().to_string();
+        let path = format!("/api/me/course-requests/{asked}/withdraw");
+        assert_eq!(send(path.clone(), other.clone(), Value::Null).await.0, 404);
+        let (code, text) = send(path, me.clone(), Value::Null).await;
+        assert_eq!(code, 200, "{text}");
         // Deciding stays with the manager and HR: there is no such route here.
         assert!(matches!(send(format!("/api/me/expense-claims/{claim}/approve"), me.clone(), Value::Null).await.0, 403..=405));
     })

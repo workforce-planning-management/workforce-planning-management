@@ -20,7 +20,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::jurisdictions::Scope;
-use super::me::me_worker;
+use super::me::my_row_owner;
 use super::training_plan::load_catalogue;
 use super::{ensure_org_in_scope, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
@@ -419,11 +419,8 @@ pub(crate) async fn add_my_benefit(
     Path(pid): Path<String>,
     Json(payload): Json<BenefitPayload>,
 ) -> Result<Response> {
-    let me = me_worker(&ctx, &caller).await?;
     let (plan, _) = plan_and_worker(&ctx, &pid).await?;
-    if plan.worker_pid != me.pid {
-        return Err(Error::NotFound);
-    }
+    my_row_owner(&ctx, &caller, plan.worker_pid).await?;
     state_benefit(&ctx, &caller, &plan, &payload).await
 }
 
@@ -434,11 +431,8 @@ pub(crate) async fn delete_my_benefit(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let me = me_worker(&ctx, &caller).await?;
     let row = find_benefit(&ctx, &pid).await?;
-    if row.worker_pid != me.pid {
-        return Err(Error::NotFound);
-    }
+    my_row_owner(&ctx, &caller, row.worker_pid).await?;
     remove_benefit(&ctx, &caller, row).await
 }
 

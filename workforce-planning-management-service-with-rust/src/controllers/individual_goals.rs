@@ -131,6 +131,21 @@ async fn goal_and_worker(
     Ok((goal, worker))
 }
 
+/// The goal as it is under its lock: a decision is made on this, never on what was read before (WPM-D244).
+async fn lock_goal(tx: &mut sqlx::PgConnection, id: i32) -> Result<worker_goals::Model> {
+    sqlx::query_as!(
+        worker_goals::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, organization_ref, title,
+                  description, period_start, period_end, status, proposed_by, agreed_on, skill_pid, skill_target_level,
+                  plan_item_pid, aligns_to, deleted_at AS "deleted_at: _"
+             FROM worker_goals WHERE id = $1 AND deleted_at IS NULL FOR UPDATE"#,
+        id,
+    )
+    .fetch_optional(tx)
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// Each read leaves one entry per goal, with the pid and no content (WPM-D164).
 pub(crate) async fn audit_reads(
     ctx: &AppContext,
@@ -555,13 +570,15 @@ pub(crate) async fn edit(
 ) -> Result<Response> {
     let (goal, worker) = goal_and_worker(&ctx, &pid).await?;
     let who = require_party(&ctx, &caller, &worker).await?;
+    let description = checked(&payload)?;
+    check_links(&ctx, &worker, &payload).await?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    let goal = lock_goal(&mut tx, goal.id).await?;
     if !rules::is_editable(&goal.status) {
         return Err(unprocessable(
             "an agreed goal cannot be edited; withdraw it and propose another",
         ));
     }
-    let description = checked(&payload)?;
-    check_links(&ctx, &worker, &payload).await?;
     let counter_proposal = goal.proposed_by != who.as_str();
     // A form that does not show the target keeps it, as with measures; a different skill drops it.
     let skill_target_level =
@@ -572,7 +589,6 @@ pub(crate) async fn edit(
             } else {
                 None
             });
-    let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
         "UPDATE worker_goals SET proposed_by = $2, title = $3, description = $4, period_start = $5, period_end = $6,
                 skill_pid = $7, skill_target_level = $8, plan_item_pid = $9, aligns_to = $10
@@ -608,12 +624,13 @@ pub(crate) async fn agree(
 ) -> Result<Response> {
     let (goal, worker) = goal_and_worker(&ctx, &pid).await?;
     let who = require_party(&ctx, &caller, &worker).await?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    let goal = lock_goal(&mut tx, goal.id).await?;
     if !rules::may_agree(&goal.status, &goal.proposed_by, who) {
         return Err(unprocessable(
             "only the other party can agree a proposed goal",
         ));
     }
-    let mut tx = db::pool(&ctx).begin().await?;
     let status = sqlx::query_scalar!(
         "UPDATE worker_goals SET status = 'agreed', agreed_on = $2 WHERE id = $1 RETURNING status",
         goal.id,
@@ -642,13 +659,14 @@ pub(crate) async fn move_status(
 ) -> Result<Response> {
     let (goal, worker) = goal_and_worker(&ctx, &pid).await?;
     require_party(&ctx, &caller, &worker).await?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    let goal = lock_goal(&mut tx, goal.id).await?;
     if !rules::may_move(&goal.status, &payload.to) {
         return Err(unprocessable(
             "a goal cannot move to that status from this one",
         ));
     }
     let from = goal.status.clone();
-    let mut tx = db::pool(&ctx).begin().await?;
     let status = sqlx::query_scalar!(
         "UPDATE worker_goals SET status = $2 WHERE id = $1 RETURNING status",
         goal.id,
@@ -694,11 +712,6 @@ pub(crate) async fn check_in(
 ) -> Result<Response> {
     let (goal, worker) = goal_and_worker(&ctx, &pid).await?;
     require_party(&ctx, &caller, &worker).await?;
-    if !rules::is_open(&goal.status) {
-        return Err(unprocessable(
-            "a check-in needs an agreed goal that is not finished",
-        ));
-    }
     if !rules::CHECK_IN_STATUSES.contains(&payload.status.as_str()) {
         return Err(unprocessable(
             "status must be on_track, at_risk or off_track",
@@ -720,6 +733,12 @@ pub(crate) async fn check_in(
         None => None,
     };
     let mut tx = db::pool(&ctx).begin().await?;
+    let goal = lock_goal(&mut tx, goal.id).await?;
+    if !rules::is_open(&goal.status) {
+        return Err(unprocessable(
+            "a check-in needs an agreed goal that is not finished",
+        ));
+    }
     if let Some(measure) = measure {
         rules::valid_measure(MeasureShape {
             name: &measure.name,

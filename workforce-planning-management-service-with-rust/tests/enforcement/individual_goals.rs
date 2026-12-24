@@ -11,6 +11,8 @@ use serial_test::serial;
 use sha2::{Digest, Sha256};
 use workforce_planning_management::app::App;
 
+use crate::while_locked::while_locked;
+
 const ISSUER: &str = "authentication-service";
 const AUDIENCE: &str = "main-x-service";
 /// Throwaway Ed25519 seed — mints test tokens only, never a secret.
@@ -537,4 +539,95 @@ async fn a_skill_goal_shows_the_declared_level_beside_its_target() {
         })
         .await;
     }
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+// A goal withdrawn as it is agreed is not agreed, one finished as it is checked in takes no entry, and the year's last flexible working
+// request is counted under the worker's lock (WPM-T771).
+async fn a_goal_and_a_yearly_limit_are_judged_under_their_lock() {
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+            keys.to_string(),
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE",
+            REFERENCE_POLICY_FILE,
+        );
+    }
+    let [me, boss] = [(); 2].map(|()| uuid::Uuid::new_v4().to_string());
+    let as_me = bearer(sign_as(&kid, &me, &[]));
+    let as_boss = bearer(sign_as(&kid, &boss, &[]));
+    let svc = bearer(sign_as(&kid, "svc-user", &[("svc", &["true"])]));
+
+    request::<App, _, _>(|request, ctx| async move {
+        const LOCK: &str = "SELECT 1 FROM worker_goals WHERE pid = $1 FOR UPDATE";
+        let org = format!("organization:{}", uuid::Uuid::new_v4());
+        let boss_pid = worker(&request, &svc, &org, &boss, "GL-1", None).await;
+        let mine = worker(&request, &svc, &org, &me, "GL-2", Some(&boss_pid)).await;
+        let mut goals = Vec::new();
+        for _ in 0..2 {
+            let goal: Value = request
+                .post("/api/me/goals")
+                .add_header("authorization", as_me.clone())
+                .json(&a_goal())
+                .await
+                .json();
+            goals.push(goal["pid"].as_str().expect("goal pid").to_string());
+        }
+        let agreed = while_locked(
+            &ctx,
+            &goals[0],
+            LOCK,
+            "UPDATE worker_goals SET status = 'withdrawn' WHERE pid = $1",
+            request
+                .post(&format!("/api/me/goals/{}/agree", goals[0]))
+                .add_header("authorization", as_boss.clone()),
+        )
+        .await;
+        assert_eq!(agreed.status_code(), 422, "{}", agreed.text());
+        request
+            .post(&format!("/api/me/goals/{}/agree", goals[1]))
+            .add_header("authorization", as_boss.clone())
+            .await
+            .assert_status_ok();
+        let checked = while_locked(
+            &ctx,
+            &goals[1],
+            LOCK,
+            "UPDATE worker_goals SET status = 'achieved' WHERE pid = $1",
+            request
+                .post(&format!("/api/me/goals/{}/check-ins", goals[1]))
+                .add_header("authorization", as_me.clone())
+                .json(&json!({ "status": "on_track" })),
+        )
+        .await;
+        assert_eq!(checked.status_code(), 422, "{}", checked.text());
+
+        // Two requests land while a third waits: the default limit is two a year.
+        let start = (workforce_planning_management::dates::today()
+            + workforce_planning_management::dates::days(60))
+        .to_string();
+        let ask = || {
+            request
+                .post("/api/me/flexible-working")
+                .add_header("authorization", as_me.clone())
+                .json(&json!({ "kind": "hours", "proposed_start": start }))
+        };
+        let over = while_locked(
+            &ctx,
+            &mine,
+            "SELECT 1 FROM workers WHERE pid = $1 FOR UPDATE",
+            "INSERT INTO flexible_working_requests (pid, worker_pid, kind, requested_on, proposed_start, decide_by)
+             SELECT gen_random_uuid(), $1, 'hours', current_date, current_date + 60, current_date + 60 FROM generate_series(1, 2)",
+            ask(),
+        )
+        .await;
+        assert_eq!(over.status_code(), 422, "{}", over.text());
+    })
+    .await;
 }

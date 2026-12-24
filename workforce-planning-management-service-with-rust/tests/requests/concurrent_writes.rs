@@ -5,6 +5,7 @@ use serde_json::json;
 use serial_test::serial;
 
 use super::{activate, an_org, seed_worker};
+use crate::while_locked::while_locked;
 
 /// `join` of two requests, the statuses sorted.
 macro_rules! race {
@@ -291,52 +292,6 @@ async fn two_calculations_of_one_payroll_run_at_once_make_one_set_of_payslips() 
 // its own transaction and commits. A handler that locks waits for that commit, then sees the new status and refuses; one
 // that does not lock answers at once on the status it read before. So each test asserts the request waited and was refused,
 // and each is checked by removing the lock it covers.
-
-/// Send `request` while a transaction holds the lock on one row. The test waits on state, not a clock (WPM-D240): it
-/// polls until the database reports a backend waiting for a lock, which proves the request is blocked on the row, and
-/// only then runs `change_sql` in the holding transaction and commits. A handler that does not lock never waits, so the
-/// poll times out and the test fails.
-async fn while_locked<T>(
-    ctx: &axa::AppContext,
-    pid: &str,
-    lock_sql: &'static str,
-    change_sql: &'static str,
-    request: impl std::future::IntoFuture<Output = T>,
-) -> T {
-    let pool = workforce_planning_management::db::pool(ctx);
-    let pid: uuid::Uuid = pid.parse().expect("a pid");
-    let mut tx = pool.begin().await.expect("begin");
-    sqlx::query(lock_sql)
-        .bind(pid)
-        .execute(&mut *tx)
-        .await
-        .expect("lock the row");
-    let (response, ()) = tokio::join!(async { request.await }, async {
-        tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            loop {
-                let waiting: i64 = sqlx::query_scalar(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-                )
-                .fetch_one(pool)
-                .await
-                .expect("count the waiters");
-                if waiting > 0 {
-                    break;
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("a request waited for the row's lock: a handler that does not lock never does");
-        sqlx::query(change_sql)
-            .bind(pid)
-            .execute(&mut *tx)
-            .await
-            .expect("change the row");
-        tx.commit().await.expect("commit");
-    });
-    response
-}
 
 /// A draft claim with one item, for the worker: (claim pid, item pid).
 async fn a_draft_claim(
@@ -841,6 +796,196 @@ async fn a_leave_decision_needs_one_connection() {
             .await;
         assert_eq!(decided.status_code(), 200, "{}", decided.text());
         drop(taken);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// The same days asked for twice at once, as a repeated tap does: the other request is looked for under the lock (WPM-R325).
+async fn two_requests_for_the_same_days_at_once_make_one() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let worker = seed_worker!(&request, &an_org(), "CW-770", None).await;
+        activate!(&request, &worker).await;
+        let url = format!("/api/workers/{worker}/leave-requests");
+        for day in 1..=28 {
+            let on = format!("2026-07-{day:02}");
+            let ask = || {
+                request
+                    .post(&url)
+                    .json(&json!({ "kind": "sick", "start_on": on, "end_on": on }))
+            };
+            assert_eq!(race!(ask(), ask()), [200, 422], "{on}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A flexible working request withdrawn as it is being decided is not decided, and nobody is told of an answer (WPM-T771).
+async fn a_flexible_working_request_withdrawn_as_it_is_decided_gets_no_answer() {
+    crate::requests::request_open(|request, ctx| async move {
+        let worker = seed_worker!(&request, &an_org(), "CW-771A", None).await;
+        activate!(&request, &worker).await;
+        let asked: uuid::Uuid = sqlx::query_scalar(
+            "INSERT INTO flexible_working_requests (pid, worker_pid, kind, requested_on, proposed_start, decide_by)
+             VALUES (gen_random_uuid(), $1::uuid, 'hours', '2026-07-01', '2026-10-01', '2026-09-01') RETURNING pid",
+        )
+        .bind(&worker)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let pid = asked.to_string();
+        let response = while_locked(
+            &ctx,
+            &pid,
+            "SELECT 1 FROM flexible_working_requests WHERE pid = $1 FOR UPDATE",
+            "UPDATE flexible_working_requests SET status = 'withdrawn' WHERE pid = $1",
+            request
+                .post(&format!("/api/flexible-working/{pid}/decide"))
+                .json(&json!({ "outcome": "approve" })),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+        let told: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM notifications WHERE kind = 'flexible_working_decided'",
+        )
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(told, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A resignation withdrawn as HR accepts it is not accepted, and opens no leaver record (WPM-T771).
+async fn a_resignation_withdrawn_as_it_is_accepted_opens_no_leaver_record() {
+    crate::requests::request_open(|request, ctx| async move {
+        let worker = seed_worker!(&request, &an_org(), "CW-771B", None).await;
+        activate!(&request, &worker).await;
+        let logged: uuid::Uuid = sqlx::query_scalar(
+            "INSERT INTO resignations (pid, worker_pid, logged_on, proposed_last_day)
+             VALUES (gen_random_uuid(), $1::uuid, '2026-07-01', '2026-10-01') RETURNING pid",
+        )
+        .bind(&worker)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let pid = logged.to_string();
+        let response = while_locked(
+            &ctx,
+            &pid,
+            "SELECT 1 FROM resignations WHERE pid = $1 FOR UPDATE",
+            "UPDATE resignations SET status = 'withdrawn' WHERE pid = $1",
+            request
+                .post(&format!("/api/resignations/{pid}/accept"))
+                .json(&json!({})),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
+        let leavers: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM movements WHERE kind = 'leaver'")
+                .fetch_one(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        assert_eq!(leavers, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A position abolished as it is given a holder gets none, and one opened as its requisition is taken away keeps it (WPM-T771).
+async fn a_position_is_linked_as_it_is_under_its_lock() {
+    crate::requests::request_open(|request, ctx| async move {
+        const LOCK: &str = "SELECT 1 FROM positions WHERE pid = $1 FOR UPDATE";
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "CW-771C", None).await;
+        activate!(&request, &worker).await;
+        let mut seats = Vec::new();
+        for _ in 0..2 {
+            let seat: serde_json::Value = request
+                .post("/api/positions")
+                .json(
+                    &json!({ "organization_ref": org, "cost_centre": "CC-CW", "title": "Engineer",
+                             "budget_fte_percent": 100, "funding_kind": "core" }),
+                )
+                .await
+                .json();
+            let pid = seat["pid"].as_str().expect("a pid").to_string();
+            request
+                .post(&format!("/api/positions/{pid}/status"))
+                .json(&json!({ "to": "approved" }))
+                .await
+                .assert_status_ok();
+            seats.push(pid);
+        }
+        let held = while_locked(
+            &ctx,
+            &seats[0],
+            LOCK,
+            "UPDATE positions SET state = 'abolished' WHERE pid = $1",
+            request
+                .put(&format!("/api/positions/{}/holder", seats[0]))
+                .json(&json!({ "worker_pid": worker })),
+        )
+        .await;
+        assert_eq!(held.status_code(), 422, "{}", held.text());
+        let unlinked = while_locked(
+            &ctx,
+            &seats[1],
+            LOCK,
+            "UPDATE positions SET state = 'open', requisition_pid = gen_random_uuid() WHERE pid = $1",
+            request
+                .put(&format!("/api/positions/{}/requisition", seats[1]))
+                .json(&json!({ "requisition_pid": null })),
+        )
+        .await;
+        assert_eq!(unlinked.status_code(), 422, "{}", unlinked.text());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// Feedback that arrives as a review is shared is refused: what the person was shown does not change afterwards (WPM-T771).
+async fn feedback_arriving_as_a_review_is_shared_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "CW-771D", None).await;
+        let cycle: serde_json::Value = request
+            .post("/api/review-cycles")
+            .json(&json!({ "name": "H1", "period_start": "2026-01-01", "period_end": "2026-06-30", "organization_ref": org }))
+            .await
+            .json();
+        let review: serde_json::Value = request
+            .post(&format!(
+                "/api/review-cycles/{}/reviews",
+                cycle["pid"].as_str().expect("a cycle pid")
+            ))
+            .json(&json!({ "worker_pid": worker, "reviewer_ref": format!("worker:{worker}") }))
+            .await
+            .json();
+        let pid = review["pid"].as_str().expect("a pid").to_string();
+        let response = while_locked(
+            &ctx,
+            &pid,
+            "SELECT 1 FROM reviews WHERE pid = $1 FOR UPDATE",
+            "UPDATE reviews SET status = 'shared' WHERE pid = $1",
+            request
+                .post(&format!("/api/reviews/{pid}/feedback"))
+                .json(&json!({ "author_ref": format!("worker:{worker}"), "content": "Late" })),
+        )
+        .await;
+        assert_eq!(response.status_code(), 422, "{}", response.text());
     })
     .await;
 }

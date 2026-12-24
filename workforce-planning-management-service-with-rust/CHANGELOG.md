@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Leave requests no longer overlap** (WPM-R325, WPM-T770). A request that shares a day with the same person's requested or approved leave is refused with `422`, whatever
+  the kinds: cancel approved holiday before recording sick leave for the same days. Overlapping requests made earlier stay, but only one can be approved.
+- **A shift is handed over only to someone who can work it**: the double-booking and leave checks apply, and a bulk handover lists the shifts it could not move.
+- A performance review's goals and feedback are refused (`422`) once the review is shared (WPM-T771).
+
+### Fixed
+
+- Decisions on flexible working, resignations, individual goals and positions are made on the record as it is at that moment, so two at once cannot both succeed, and the yearly
+  limit on flexible working requests holds (WPM-R304, WPM-T771). The answer to a flexible working request and its notification are saved together.
+- A person with several records can query a payslip, state a plan's benefit and withdraw a course request for any of them (WPM-D269, WPM-T817).
+
 ## [0.2.4] - 2026-12-23
 
 ### Security

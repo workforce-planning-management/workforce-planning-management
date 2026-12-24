@@ -31,11 +31,16 @@ refuses **double-booking** (overlapping assignments) and
 under-filled shifts. Views: a week board per department (shifts ×
 assignees, gaps highlighted) and a per-employee rota.
 
-### WPM-R325 — Leave does not overlap, and a handed-over shift is checked (proposed)
+### WPM-R325 — Leave does not overlap, and a handed-over shift is checked
 
-Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. A leave request that shares a day with the same person's requested or approved leave is refused with `422` naming it,
-judged under the lock that guards the balance. A shift handed to another person passes the same double-booking and leave checks as one
-assigned to them; a bulk handover moves what it can and lists what it could not. *Today:* neither is checked. (WPM-T770)
+From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22. A leave request that shares a day with the same person's requested or approved leave is refused with `422`
+naming its dates, status and pid and never its kind, judged under the lock that guards the balance. Every kind counts: someone who falls ill during approved holiday
+has that holiday cancelled first, then records the sick leave. An approval that would overlap leave already approved is refused too, for requests made before this rule.
+A shift handed to another person passes the same double-booking and leave checks as one assigned to them; a bulk handover moves what it can and lists what it could
+not. (WPM-T770)
+
+*Acceptance:* `tests/requests/workforce.rs` (overlap by kind, by status and at the edges), `tests/requests/movements.rs` (one shift and a bulk handover) and
+`tests/requests/concurrent_writes.rs` (two requests for the same days at once make one).
 
 ## Working-time guardrails (WPM-R27 — WPM-D19)
 

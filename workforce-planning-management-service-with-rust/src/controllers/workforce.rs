@@ -481,7 +481,20 @@ pub(crate) async fn create_leave_for(
     leave::validate_reason(&payload.kind, payload.reason.as_deref())
         .map_err(|e| unprocessable(&e))?;
     let days = leave::day_span(payload.start_on, payload.end_on).map_err(|e| unprocessable(&e))?;
-    let check = balance_check(ctx, worker, &payload.kind, payload.start_on, days).await?;
+    let mut tx = db::pool(ctx).begin().await?;
+    // The balance and the other requests are read under the lock every grant and decision takes, so two requests at once
+    // cannot both miss each other (WPM-R325).
+    lock_leave_balance(&mut tx, worker.pid).await?;
+    ensure_no_leave_overlap(
+        &mut tx,
+        worker.pid,
+        payload.start_on,
+        payload.end_on,
+        &["requested", "approved"],
+        None,
+    )
+    .await?;
+    let check = balance_check(&mut tx, worker, &payload.kind, payload.start_on, days).await?;
     let negative = match check {
         leave::BalanceCheck::Ok { .. } => false,
         leave::BalanceCheck::NegativeFlagged { .. } => true,
@@ -495,7 +508,6 @@ pub(crate) async fn create_leave_for(
         }
     };
     let pid = Uuid::new_v4();
-    let mut tx = db::pool(ctx).begin().await?;
     sqlx::query!(
         "INSERT INTO leave_requests (pid, worker_pid, kind, start_on, end_on, days, status, negative_balance, reason)
          VALUES ($1, $2, $3, $4, $5, $6, 'requested', $7, $8)",
@@ -533,9 +545,40 @@ pub(crate) async fn create_leave_for(
     format::json(serde_json::json!({ "pid": pid, "days": days, "negative_balance": negative }))
 }
 
+/// Refuse leave that shares a day with this worker's other leave in one of `statuses`, so that no day is charged twice
+/// (WPM-R325). Hold [`lock_leave_balance`] first. The refusal gives the dates and never the kind (WPM-D29).
+async fn ensure_no_leave_overlap(
+    tx: &mut sqlx::PgConnection,
+    worker_pid: Uuid,
+    start_on: Date,
+    end_on: Date,
+    statuses: &[&str],
+    except: Option<i32>,
+) -> Result<()> {
+    let other: Option<(Uuid, String, SqlDate, SqlDate)> = sqlx::query_as(
+        "SELECT pid, status, start_on, end_on FROM leave_requests
+          WHERE worker_pid = $1 AND deleted_at IS NULL AND status = ANY($2)
+            AND start_on <= $4 AND end_on >= $3 AND ($5::int IS NULL OR id <> $5)
+          ORDER BY start_on, id LIMIT 1",
+    )
+    .bind(worker_pid)
+    .bind(statuses)
+    .bind(SqlDate(start_on))
+    .bind(SqlDate(end_on))
+    .bind(except)
+    .fetch_optional(tx)
+    .await?;
+    match other {
+        None => Ok(()),
+        Some((pid, status, from, to)) => Err(unprocessable(&format!(
+            "this overlaps leave already {status} from {from} to {to} ({pid})"
+        ))),
+    }
+}
+
 /// The balance verdict for `kind` in the request's starting year.
 async fn balance_check(
-    ctx: &AppContext,
+    tx: &mut sqlx::PgConnection,
     worker: &crate::models::_entities::workers::Model,
     kind: &str,
     start_on: Date,
@@ -549,7 +592,7 @@ async fn balance_check(
         kind,
         year,
     )
-    .fetch_optional(db::pool(ctx))
+    .fetch_optional(tx)
     .await?;
     let (entitled, used) = entitlement.map_or((0_i32, 0_i32), |e| (e.entitled_days, e.used_days));
     leave::check_balance(kind, entitled, used, days).map_err(|e| unprocessable(&e))
@@ -696,7 +739,7 @@ pub(crate) async fn decide_leave(
     // Lock the request row: two racing approvers serialize here; the
     // loser sees the already-decided status and gets the 422.
     let request = sqlx::query!(
-        "SELECT id, status, kind, start_on, days, worker_pid FROM leave_requests
+        "SELECT id, status, kind, start_on, end_on, days, worker_pid FROM leave_requests
           WHERE pid = $1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
         pid,
     )
@@ -734,6 +777,16 @@ pub(crate) async fn decide_leave(
     // overdraw annual leave, and the flag says whether this approval took the balance below nothing.
     let mut negative = None;
     if to == "approved" {
+        // Requests made before the check existed can still overlap: the second of them is refused here.
+        ensure_no_leave_overlap(
+            &mut tx,
+            request.worker_pid,
+            request.start_on.get(),
+            request.end_on.get(),
+            &["approved"],
+            Some(request.id),
+        )
+        .await?;
         let (entitled, used) = entitlement
             .as_ref()
             .map_or((0_i32, 0_i32), |e| (e.entitled_days, e.used_days));
@@ -1032,6 +1085,70 @@ async fn list_shifts(
     Ok(super::with_next(format::json(out)?, &window, more))
 }
 
+/// Refuse a shift the worker cannot take: a double booking, or approved leave on its days (WPM-R6). Assigning a shift and
+/// handing one over both ask here (WPM-R325). Locks the worker's row, so two assignments at once take turns.
+pub(super) async fn ensure_can_take_shift(
+    tx: &mut sqlx::PgConnection,
+    worker_pid: Uuid,
+    starts_at: Timestamp,
+    ends_at: Timestamp,
+) -> Result<()> {
+    // Serialize shift assignments per worker so concurrent calls cannot double-book (WPM-R6).
+    let _: i32 = sqlx::query_scalar(
+        "SELECT id FROM workers WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(worker_pid)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    // Double-booking: any live assignment to an overlapping live shift.
+    let theirs = sqlx::query!(
+        r#"SELECT s.pid, s.starts_at,
+                  s.ends_at
+             FROM shift_assignments a JOIN shifts s ON s.pid = a.shift_pid AND s.deleted_at IS NULL
+            WHERE a.worker_pid = $1 AND a.deleted_at IS NULL
+            ORDER BY a.id"#,
+        worker_pid,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for other in &theirs {
+        if workforce::windows_overlap(
+            starts_at,
+            ends_at,
+            other.starts_at.get(),
+            other.ends_at.get(),
+        ) {
+            return Err(unprocessable(&format!(
+                "double booking: worker already assigned to an overlapping shift ({})",
+                other.pid
+            )));
+        }
+    }
+    // Leave conflict: any approved leave overlapping the shift's dates.
+    let approved_leave = sqlx::query!(
+        "SELECT kind, start_on, end_on FROM leave_requests
+          WHERE worker_pid = $1 AND status = 'approved' AND deleted_at IS NULL ORDER BY id",
+        worker_pid,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for request in &approved_leave {
+        // The same rule the rota reads a covered seat by: a duty that ends at midnight and leave from the next day
+        // are back to back (WPM-T711).
+        if workforce::leave_covers_shift(
+            starts_at,
+            ends_at,
+            request.start_on.get(),
+            request.end_on.get(),
+        ) {
+            // Never expose the leave kind (e.g. `sick`) or its dates to schedulers (WPM-D29, WPM-D73).
+            return Err(unprocessable("worker is unavailable during this shift"));
+        }
+    }
+    Ok(())
+}
+
 /// `POST /api/shifts/{pid}/assignments` — assign a worker. Refuses
 /// a double booking (overlapping assigned shift) and an assignment
 /// overlapping approved leave (WPM-R6).
@@ -1054,59 +1171,13 @@ async fn assign_shift(
     let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
     ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
-    // Serialize shift assignments per worker so concurrent calls cannot double-book (WPM-R6).
-    let _: i32 = sqlx::query_scalar(
-        "SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
-    )
-    .bind(worker.id)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(Error::NotFound)?;
-    // Double-booking: any live assignment to an overlapping live shift.
-    let theirs = sqlx::query!(
-        r#"SELECT s.pid, s.starts_at,
-                  s.ends_at
-             FROM shift_assignments a JOIN shifts s ON s.pid = a.shift_pid AND s.deleted_at IS NULL
-            WHERE a.worker_pid = $1 AND a.deleted_at IS NULL
-            ORDER BY a.id"#,
+    ensure_can_take_shift(
+        &mut tx,
         worker.pid,
+        shift.starts_at.get(),
+        shift.ends_at.get(),
     )
-    .fetch_all(&mut *tx)
     .await?;
-    for other in &theirs {
-        if workforce::windows_overlap(
-            shift.starts_at.get(),
-            shift.ends_at.get(),
-            other.starts_at.get(),
-            other.ends_at.get(),
-        ) {
-            return Err(unprocessable(&format!(
-                "double booking: worker already assigned to an overlapping shift ({})",
-                other.pid
-            )));
-        }
-    }
-    // Leave conflict: any approved leave overlapping the shift's dates.
-    let approved_leave = sqlx::query!(
-        "SELECT kind, start_on, end_on FROM leave_requests
-          WHERE worker_pid = $1 AND status = 'approved' AND deleted_at IS NULL ORDER BY id",
-        worker.pid,
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    for request in &approved_leave {
-        // The same rule the rota reads a covered seat by: a duty that ends at midnight and leave from the next day
-        // are back to back (WPM-T711).
-        if workforce::leave_covers_shift(
-            shift.starts_at.get(),
-            shift.ends_at.get(),
-            request.start_on.get(),
-            request.end_on.get(),
-        ) {
-            // Never expose the leave kind (e.g. `sick`) or its dates to schedulers (WPM-D29, WPM-D73).
-            return Err(unprocessable("worker is unavailable during this shift"));
-        }
-    }
     let new_pid = Uuid::new_v4();
     sqlx::query!(
         "INSERT INTO shift_assignments (pid, shift_pid, worker_pid) VALUES ($1, $2, $3)",

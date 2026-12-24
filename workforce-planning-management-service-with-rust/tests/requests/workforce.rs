@@ -1130,18 +1130,19 @@ async fn leave_reason_accepts_500_unicode_scalar_values_and_refuses_501() {
         activate!(&request, &worker).await;
         let url = format!("/api/workers/{worker}/leave-requests");
 
-        for sample in [
-            "a".repeat(500),
-            "界".repeat(500),
-            "🙂".repeat(500),
-            "e\u{0301}".repeat(250),
+        // A day each, because leave does not overlap (WPM-R325).
+        for (day, sample) in [
+            ("2026-08-03", "a".repeat(500)),
+            ("2026-08-04", "界".repeat(500)),
+            ("2026-08-05", "🙂".repeat(500)),
+            ("2026-08-06", "e\u{0301}".repeat(250)),
         ] {
             request
                 .post(&url)
                 .json(&json!({
                     "kind": "unpaid",
-                    "start_on": "2026-08-03",
-                    "end_on": "2026-08-03",
+                    "start_on": day,
+                    "end_on": day,
                     "reason": format!("  {sample}  "),
                 }))
                 .await
@@ -1152,13 +1153,81 @@ async fn leave_reason_accepts_500_unicode_scalar_values_and_refuses_501() {
             .post(&url)
             .json(&json!({
                 "kind": "unpaid",
-                "start_on": "2026-08-03",
-                "end_on": "2026-08-03",
+                "start_on": "2026-08-07",
+                "end_on": "2026-08-07",
                 "reason": "界".repeat(501),
             }))
             .await;
         assert_eq!(over.status_code(), 422, "{}", over.text());
         assert!(over.text().contains("500 characters"), "{}", over.text());
+    })
+    .await;
+}
+
+// WPM-R325 (WPM-T770): no day of leave is asked for, or approved, twice.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn leave_does_not_overlap_the_same_persons_other_leave() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1770", None).await;
+        activate!(&request, &worker).await;
+        let url = format!("/api/workers/{worker}/leave-requests");
+        let ask = |kind: &str, from: &str, to: &str| {
+            request
+                .post(&url)
+                .json(&json!({ "kind": kind, "start_on": from, "end_on": to }))
+        };
+        let first: Value = ask("sick", "2026-08-03", "2026-08-07").await.json();
+        let first = first["pid"].as_str().unwrap().to_string();
+        // One shared day is enough, whatever the kind; the refusal gives the dates and the request, not the kind.
+        for (kind, from, to) in [
+            ("sick", "2026-08-03", "2026-08-07"),
+            ("unpaid", "2026-08-07", "2026-08-10"),
+            ("unpaid", "2026-08-01", "2026-08-03"),
+            ("unpaid", "2026-08-05", "2026-08-05"),
+        ] {
+            let refused = ask(kind, from, to).await;
+            assert_eq!(refused.status_code(), 422, "{from} to {to}");
+            let text = refused.text();
+            assert!(
+                text.contains("requested from 2026-08-03 to 2026-08-07") && text.contains(&first),
+                "{text}"
+            );
+            assert!(!text.contains("sick"), "the kind is not told: {text}");
+        }
+        // The days before and after are free, and so are another person's.
+        ask("unpaid", "2026-08-08", "2026-08-08").await.assert_status_ok();
+        ask("unpaid", "2026-08-02", "2026-08-02").await.assert_status_ok();
+        let other = seed_worker!(&request, &org, "E-1771", None).await;
+        activate!(&request, &other).await;
+        ask_leave(&request, &other, "2026-08-03", "2026-08-07").await;
+        // Approved leave blocks too; rejected or cancelled leave does not.
+        request
+            .post(&format!("/api/leave-requests/{first}/approve"))
+            .await
+            .assert_status_ok();
+        assert_eq!(ask("unpaid", "2026-08-05", "2026-08-05").await.status_code(), 422);
+        // A pair from before the check: the second is not approved while the first stands.
+        let earlier: uuid::Uuid = sqlx::query_scalar(
+            "INSERT INTO leave_requests (pid, worker_pid, kind, start_on, end_on, days, status, negative_balance)
+             VALUES (gen_random_uuid(), $1::uuid, 'sick', '2026-08-06', '2026-08-09', 4, 'requested', false) RETURNING pid",
+        )
+        .bind(&worker)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let approve = format!("/api/leave-requests/{earlier}/approve");
+        let refused = request.post(&approve).await;
+        assert_eq!(refused.status_code(), 422);
+        assert!(refused.text().contains("approved from 2026-08-03"), "{}", refused.text());
+        request
+            .post(&format!("/api/leave-requests/{first}/cancel"))
+            .await
+            .assert_status_ok();
+        request.post(&approve).await.assert_status_ok();
+        ask("unpaid", "2026-08-04", "2026-08-05").await.assert_status_ok();
     })
     .await;
 }

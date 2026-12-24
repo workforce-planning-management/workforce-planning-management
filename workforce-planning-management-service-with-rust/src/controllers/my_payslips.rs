@@ -16,7 +16,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::jurisdictions::Scope;
-use super::me::me_worker;
+use super::me::{me_worker, my_row_owner};
 use super::unprocessable;
 use crate::auth::MaybeAuthUser;
 use crate::db::{self, pool};
@@ -165,17 +165,16 @@ pub(crate) async fn raise_query(
     Path(pid): Path<String>,
     Json(payload): Json<QueryPayload>,
 ) -> Result<Response> {
-    let worker = me_worker(&ctx, &caller).await?;
     let pid = Uuid::parse_str(&pid).map_err(|_| Error::NotFound)?;
     let slip = sqlx::query!(
-        "SELECT pid, run_pid FROM payslips
-         WHERE pid = $1 AND worker_pid = $2 AND deleted_at IS NULL",
+        "SELECT pid, run_pid, worker_pid FROM payslips
+         WHERE pid = $1 AND deleted_at IS NULL",
         pid,
-        worker.pid,
     )
     .fetch_optional(pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
+    let worker = my_row_owner(&ctx, &caller, slip.worker_pid).await?;
     let status = sqlx::query_scalar!(
         "SELECT status FROM payroll_runs WHERE pid = $1",
         slip.run_pid

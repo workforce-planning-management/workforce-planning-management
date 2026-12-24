@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — from the audit (WPM-T770, T771, T792, T811, T817, 2026-12-24)
+
+- Service: leave requests no longer overlap, a handed-over shift is checked, and the remaining decisions are judged under a lock.
+- Interface: payslips, goals, reviews and development plans say which of a person's records they are about; too many requests says so.
+- Android app: sign-in no longer needs Android 13. A new check in CI, `scripts/check-android-api.py`, compares the app's platform calls with the oldest version supported.
+
 ## Service 0.2.4 and domain rules 0.2.4 - 2026-12-23
 
 ### Security
