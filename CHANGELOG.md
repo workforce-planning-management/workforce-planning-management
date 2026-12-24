@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — a failed read is never shown as none (WPM-T779, 2026-12-24)
+
+- Interface: a page says what it could not read, in its own place, and shows the rest; another organization's records are never left under the name of the one
+  just chosen.
+
 ### Fixed — typed numbers (WPM-T780, 2026-12-24)
 
 - Interface: a number that cannot be read is refused by the field's name, where nine forms dropped it, cut it short or sent it as something else; fees, budgets,

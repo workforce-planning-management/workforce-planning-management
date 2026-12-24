@@ -6,7 +6,7 @@
 <script lang="ts">
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
-  import { attempt } from "#lib/write.js";
+  import { attempt, errorText } from "#lib/write.js";
   import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t } from "#lib/i18n.svelte.js";
@@ -41,21 +41,28 @@
   let whereDone = $state("");
 
   const roster = createPeople({ status: "active" });
+  /** The lists the forms choose from could not be read: said, never an empty list (WPM-T779). */
+  let loadError = $state<string | null>(null);
 
   async function reload() {
+    const asked = organization;
     const [reqs, workers] = await Promise.all([
-      listLearningRequirements(organization),
+      listLearningRequirements(asked),
       roster.load(),
     ]);
+    if (asked !== organization) return;
+    loadError = null;
     requirements = reqs;
     people = workers.filter((w) => w.organization_ref === organization);
   }
 
   $effect(() => {
     void organization;
-    void reload().catch(() => {
-      requirements = [];
-      people = [];
+    requirements = [];
+    people = [];
+    loadError = null;
+    void reload().catch((cause) => {
+      loadError = errorText(cause);
     });
   });
 
@@ -71,7 +78,9 @@
     message = failed?.message ?? null;
     if (failed === null) {
       saved = true;
-      await reload().catch(() => undefined);
+      await reload().catch((cause) => {
+        loadError = errorText(cause);
+      });
       changed();
     }
     return failed === null;
@@ -136,6 +145,7 @@
     <button type="submit" data-testid="req-save">{t("mandatoryLearning.save")}</button>
   </form>
 
+  {#if loadError}<ErrorNote testid="admin-load-error" message={loadError} />{/if}
   {#if requirements.length > 0}
     <h2>{t("mandatoryLearning.requirements")}</h2>
     <ul>

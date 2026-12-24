@@ -201,7 +201,8 @@
     "badNumber": "{field}: masukkan angka dari {min} sampai {max}, ditulis seperti halaman ini menulis angka (misalnya {example}).",
     "badNumberAtLeast": "{field}: masukkan angka paling sedikit {min}, ditulis seperti halaman ini menulis angka (misalnya {example}).",
     "badWhole": "{field}: masukkan bilangan bulat paling sedikit {min} (misalnya {example}).",
-    "badCurrency": "{field}: masukkan kode mata uang tiga huruf (misalnya {example})."
+    "badCurrency": "{field}: masukkan kode mata uang tiga huruf (misalnya {example}).",
+    "partNotRead": "Sebagian halaman ini tidak dapat dibaca. Bagian yang hilang dibiarkan kosong; itu bukan nol."
   },
   "dash": {
     "title": "Beranda Saya",
@@ -345,6 +346,8 @@
   "org": {
     "myOrganizations": "Organisasi saya",
     "noOrganizations": "Belum ada keanggotaan organisasi",
+    "unread": "Organisasi Anda tidak dapat dibaca.",
+    "sizeUnread": "Jumlah seluruh orang tidak dapat dibaca, jadi bagan ini mungkin tidak menampilkan semua orang.",
     "view": {
       "label": "Tampilan",
       "manager": "Menurut manajer",

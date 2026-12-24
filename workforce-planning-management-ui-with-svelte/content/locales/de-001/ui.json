@@ -201,7 +201,8 @@
     "badNumber": "{field}: Geben Sie eine Zahl von {min} bis {max} ein, so geschrieben, wie diese Seite Zahlen schreibt (zum Beispiel {example}).",
     "badNumberAtLeast": "{field}: Geben Sie eine Zahl von mindestens {min} ein, so geschrieben, wie diese Seite Zahlen schreibt (zum Beispiel {example}).",
     "badWhole": "{field}: Geben Sie eine ganze Zahl von mindestens {min} ein (zum Beispiel {example}).",
-    "badCurrency": "{field}: Geben Sie den dreistelligen Währungscode ein (zum Beispiel {example})."
+    "badCurrency": "{field}: Geben Sie den dreistelligen Währungscode ein (zum Beispiel {example}).",
+    "partNotRead": "Ein Teil dieser Seite konnte nicht gelesen werden. Was fehlt, bleibt leer; es ist nicht null."
   },
   "dash": {
     "title": "Meine Startseite",
@@ -346,6 +347,8 @@
   "org": {
     "myOrganizations": "Meine Organisationen",
     "noOrganizations": "Noch keine Organisationsmitgliedschaften",
+    "unread": "Ihre Organisationen konnten nicht gelesen werden.",
+    "sizeUnread": "Die Gesamtzahl der Personen konnte nicht gelesen werden. Das Diagramm zeigt daher möglicherweise nicht alle.",
     "view": {
       "label": "Ansicht",
       "manager": "Nach Vorgesetzten",

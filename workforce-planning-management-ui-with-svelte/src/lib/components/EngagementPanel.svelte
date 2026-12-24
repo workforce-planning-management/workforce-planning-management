@@ -27,6 +27,8 @@
   let funding = $state<WorkerFunding | null>(null);
   let details = $state<ContractorDetails | null>(null);
   let error = $state<string | null>(null);
+  /** The funding or the contractor's details could not be read. */
+  let extrasError = $state<string | null>(null);
 
   /** The service refuses (or does not know) a read that is not theirs to see: show nothing. */
   const notTheirs = (cause: unknown) =>
@@ -42,11 +44,21 @@
         engagement = found;
         error = null;
         // Funding is HR's, and details are a contractor's: neither is an error when absent.
-        funding = await workerFunding(pid).catch(() => null);
-        details =
+        // One that failed for another reason is said to have failed (WPM-T779).
+        let missed: string | null = null;
+        const absent = (cause: unknown) => {
+          if (!notTheirs(cause)) missed = errorText(cause);
+          return null;
+        };
+        const money = await workerFunding(pid).catch(absent);
+        const contract =
           found.employment_type === "contractor"
-            ? ((await workerContractorDetails(pid).catch(() => null))?.contractor_details ?? null)
+            ? ((await workerContractorDetails(pid).catch(absent))?.contractor_details ?? null)
             : null;
+        if (!current) return;
+        funding = money;
+        details = contract;
+        extrasError = missed;
       } catch (cause) {
         if (!current) return;
         engagement = null;
@@ -70,6 +82,8 @@
 
 {#if error}
   <ErrorNote testid="engagement-error" prefixed message={error} />
+{:else if engagement && extrasError && !watched}
+  <ErrorNote testid="engagement-extras-error" prefixed message={extrasError} />
 {:else if engagement && watched}
   <section class="panel" data-testid="engagement">
     <h2>{t("engagement.title")}</h2>
@@ -103,6 +117,7 @@
       </ul>
     {/if}
 
+    {#if extrasError}<ErrorNote testid="engagement-extras-error" message={extrasError} />{/if}
     {#if funding}
       <h3>{t("engagement.funding")}</h3>
       <div data-testid="engagement-funding">

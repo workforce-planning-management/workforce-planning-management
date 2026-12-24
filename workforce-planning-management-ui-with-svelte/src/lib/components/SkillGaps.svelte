@@ -9,7 +9,7 @@
   import { page } from "$app/state";
   import { formatDate, formatDateRange } from "#lib/locale-format.js";
   import { myRecords, recordHref } from "#lib/my-records.js";
-  import { guardedLoad } from "#lib/loader.svelte.js";
+  import { guardedLoad, unreadText } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { workerGoals, workerSkillGaps, workerTrainingPlan, type GoalBody } from "#lib/api/wpm.js";
@@ -99,6 +99,7 @@
     }
   }
 
+  let planError = $state<string | null>(null);
   // The plan reloads when the pace changes; a late answer for an older pace is dropped.
   $effect(() => {
     void workerPid;
@@ -107,9 +108,14 @@
     void (async () => {
       try {
         const next = await workerTrainingPlan(workerPid, pace ? { weeklyHours: pace } : undefined);
-        if (current) plan = next;
-      } catch {
-        if (current) plan = null;
+        if (!current) return;
+        plan = next;
+        planError = null;
+      } catch (cause) {
+        // The hours field stays: a pace outside the range is corrected there (WPM-T779).
+        if (!current) return;
+        plan = null;
+        planError = unreadText(cause);
       }
     })();
     return () => {
@@ -272,7 +278,7 @@
     />
   {/if}
 
-  {#if plan}
+  {#if plan || planError}
     <h3>{t("training.title")}</h3>
     <p class="muted">{t("training.hint")}</p>
     <label>
@@ -281,11 +287,14 @@
         type="number"
         min="1"
         max="40"
-        placeholder={String(plan.weekly_hours)}
+        placeholder={plan ? String(plan.weekly_hours) : undefined}
         bind:value={weekly}
         data-testid="plan-weekly"
       />
     </label>
+    {#if planError}<ErrorNote testid="plan-error" message={planError} />{/if}
+  {/if}
+  {#if plan}
     {#if plan.plan.length === 0}
       <p class="muted" data-testid="plan-none">{t("training.noPlan")}</p>
     {:else}

@@ -9,6 +9,7 @@ import { browser } from "$app/env";
 import { redirect } from "@sveltejs/kit";
 import { listMyOrganizations, listMyOrganizationScope } from "#lib/api/wpm.js";
 import { localeFromNavigator, localePath } from "#lib/locales.js";
+import { errorKey } from "#lib/write.js";
 import type { LayoutLoad } from "./$types";
 
 // Multi-organization membership (no switcher): the caller's org set is
@@ -17,10 +18,11 @@ import type { LayoutLoad } from "./$types";
 // call invisible to `page.route` (see that file's own note) — so every
 // page inherits it via `page.data.organizations`/`page.data.scope`
 // without re-fetching. Runs in the browser under this app's `ssr=false`
-// SPA mode, exactly like every other data fetch in this app. Degrades
-// to `[]` on any proxy/backend failure, matching this app's "always
-// boots" pattern elsewhere (e.g. the theme migration guard in
-// +layout.svelte).
+// SPA mode, exactly like every other data fetch in this app. The app
+// still boots when a read fails, with what could be read, and
+// `organizationsUnread` then names the failure (a catalogue key): the
+// layout says so with a button to try again, and no page may say "you
+// belong to no organization" (`NoOrganization.svelte`, WPM-T779).
 //
 // `organizations` (literal membership rows: pid/role/employed) and
 // `scope` (a flat list of every organization ref the caller can read,
@@ -41,14 +43,18 @@ export const load: LayoutLoad = async ({ data, fetch, url }) => {
     const target = localeFromNavigator(navigator) ?? data.fallbackLocale;
     redirect(307, `${localePath(target, "/")}${url.search}`);
   }
-  if (!data.signedIn) return { ...data, organizations: [], scope: [] };
-  try {
-    const [organizations, scope] = await Promise.all([
-      listMyOrganizations({ fetch }),
-      listMyOrganizationScope({ fetch }),
-    ]);
-    return { ...data, organizations, scope };
-  } catch {
-    return { ...data, organizations: [], scope: [] };
-  }
+  if (!data.signedIn)
+    return { ...data, organizations: [], scope: [], organizationsUnread: null };
+  const [organizations, scope] = await Promise.allSettled([
+    listMyOrganizations({ fetch }),
+    listMyOrganizationScope({ fetch }),
+  ]);
+  const failed = [organizations, scope].find((r) => r.status === "rejected");
+  return {
+    ...data,
+    organizations:
+      organizations.status === "fulfilled" ? organizations.value : [],
+    scope: scope.status === "fulfilled" ? scope.value : [],
+    organizationsUnread: failed ? errorKey(failed.reason) : null,
+  };
 };

@@ -201,7 +201,8 @@
     "badNumber": "{field}: enter a number from {min} to {max}, written the way this page writes numbers (for example {example}).",
     "badNumberAtLeast": "{field}: enter a number of at least {min}, written the way this page writes numbers (for example {example}).",
     "badWhole": "{field}: enter a whole number of at least {min} (for example {example}).",
-    "badCurrency": "{field}: enter the three-letter currency code (for example {example})."
+    "badCurrency": "{field}: enter the three-letter currency code (for example {example}).",
+    "partNotRead": "Part of this page could not be read. What is missing is left blank; it is not zero."
   },
   "dash": {
     "title": "My Home Page",
@@ -346,6 +347,8 @@
   "org": {
     "myOrganizations": "My organizations",
     "noOrganizations": "No organization memberships yet",
+    "unread": "Your organizations could not be read.",
+    "sizeUnread": "How many people there are in all could not be read, so this chart may not show everyone.",
     "view": {
       "label": "View",
       "manager": "By manager",

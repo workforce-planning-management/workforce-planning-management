@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — a failed read is never shown as none (WPM-R326, WPM-T779, 2026-12-24)
+
+- When your organizations cannot be read, every page says so and offers to try again. Before, pages said that you belong to none.
+- The workforce page, the home page and the organization chart say what could not be read in its own place, and show the rest: leave can be decided while the
+  working-time read is down.
+- **Choosing another organization clears the last one's records at once.** When the new ones could not be read, the old ones used to stay under the new name, with
+  their buttons (coverage evidence, qualifications, mandatory learning, injury records, consultations, decision gates).
+- One skill's training hours can no longer be saved to another after a failed read.
+- Allocations, plans, announcements and the lists that forms choose from say when they could not be read. A weekly pace outside the range keeps its field.
+- An announcement is no longer marked unread when what you have read is not known.
+- The proxy answers `502`, not `500`, when the demo service is down, and the sign-in page says that the request failed when the authentication service is.
+- The three new messages are translated by AI and not reviewed.
+
 ### Fixed — numbers are read or refused (WPM-R326, WPM-T780, 2026-12-24)
 
 - "12 or so", "2.5" or "about 3" in a whole-number field is refused, and the message names the field. Before, wellbeing rules, injury records, mandatory

@@ -2,6 +2,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import { page } from "$app/state";
   import { benchmarkComparison, listBenchmarks, money } from "#lib/api/wpm.js";
   import { i18n, t, l } from "#lib/i18n.svelte.js";
@@ -102,7 +103,7 @@
 
   <h2>{t("bench.flag")}</h2>
   {#if organizationRefs.length === 0}
-    <p class="muted">{t("org.noOrganizations")}</p>
+    <NoOrganization memberships />
   {:else}
     {#each organizationRefs as ref (ref)}
       <section class="benchmark-org-section">

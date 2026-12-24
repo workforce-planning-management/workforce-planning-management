@@ -36,34 +36,16 @@
     const from = utcDateIso();
     return (limit, cursor) => listShiftsPage({ from, limit, cursor });
   });
-  const loader = createLoader(async () => {
-    // The working-time signals and ergonomic issues are read in parallel.
-    const [signalsResult, ergResult] = await Promise.allSettled([
-      workingTime(),
-      ergonomicIssues(),
-    ]);
-    // One that failed is the page's error: nothing is drawn as empty for it (an unknown is never a zero).
-    for (const result of [signalsResult, ergResult]) {
-      if (result.status === "rejected") throw result.reason;
-    }
-    if (
-      signalsResult.status !== "fulfilled" ||
-      ergResult.status !== "fulfilled"
-    ) {
-      throw new Error("a read did not finish");
-    }
-    return {
-      signals: signalsResult.value as WorkingTimeSignals,
-      ergIssues: ergResult.value,
-    };
-  });
+  // Four reads, four sections: one that fails says so in its own place and hides none of the others, so leave can still be
+  // decided while the working-time read is down (WPM-T779). None of them is ever drawn as empty for a failure.
+  const signalsLoad = createLoader<WorkingTimeSignals>(() => workingTime());
+  const ergLoad = createLoader(() => ergonomicIssues());
   const pending = $derived(pendingList.items);
   const shifts = $derived(shiftList.items ?? []);
-  const signals = $derived(loader.data?.signals ?? null);
-  const ergIssues = $derived(loader.data?.ergIssues ?? null);
-  // A failed read of the board is the page's error like any other: it is never drawn as an empty board.
-  const error = $derived(loader.error ?? pendingList.error ?? shiftList.error);
-  const load = () => Promise.all([loader.load(), pendingList.load(), shiftList.load()]);
+  const signals = $derived(signalsLoad.data);
+  const ergIssues = $derived(ergLoad.data);
+  const load = () =>
+    Promise.all([signalsLoad.load(), ergLoad.load(), pendingList.load(), shiftList.load()]);
 
   $effect(() => {
     void load();
@@ -210,15 +192,15 @@
 
 <h1>{t("nav.workforce")}</h1>
 
-{#if error}
-  <ErrorNote testid="error" prefixed message={error} />
-{:else if pending === null || loader.data === null || shiftList.items === null}
+<h2>{t("wf.leaveRequests")}</h2>
+{#if actionError}
+  <ErrorNote testid="action-error" message={actionError} />
+{/if}
+{#if pendingList.error}
+  <ErrorNote testid="leave-error" prefixed message={pendingList.error} />
+{:else if pending === null}
   <p>{t("common.loading")}</p>
 {:else}
-  <h2>{t("wf.leaveRequests")}</h2>
-  {#if actionError}
-    <ErrorNote testid="action-error" message={actionError} />
-  {/if}
   <DataTable
     testid="pending-leave"
     label={t("wf.leaveRequests")}
@@ -229,8 +211,14 @@
   <LoadMore more={pendingList.more} loading={pendingList.loadingMore} onmore={() => pendingList.showMore()} />
   {#if pendingList.moreError}<ErrorNote testid="more-error" message={pendingList.moreError} />{/if}
   <CalendarPanel testid="leave-calendar" label={t("calendar.leave")} events={leaveEvents} />
+{/if}
 
-  <h2>{t("wf.rota")}</h2>
+<h2>{t("wf.rota")}</h2>
+{#if shiftList.error}
+  <ErrorNote testid="rota-error" prefixed message={shiftList.error} />
+{:else if shiftList.items === null}
+  <p>{t("common.loading")}</p>
+{:else}
   <p class="muted" data-testid="rota-window">{t("wf.rotaWindow")}</p>
   <DataTable
     testid="rota"
@@ -245,38 +233,44 @@
   {#if shiftList.moreError}<ErrorNote testid="rota-more-error" message={shiftList.moreError} />{/if}
   <CalendarPanel testid="shift-calendar" label={t("calendar.shifts")} events={shiftEvents}
     fields={[{ id: "filled", header: t("columns.filled") }]} />
+{/if}
 
-  {#if ergIssues && ergIssues.issues.length > 0}
-    <h2>{t("erg.issues")}</h2>
-    <DataTable
-      testid="ergonomic-issues"
-      label={t("erg.issues")}
-      columns={ergColumns}
-      rows={ergIssues.issues.map((i, n) => ({ ...i, item: ergonomicItemLabel(i.item_key, i.item), n })) as unknown as DataGridRow[]}
-      rowId={(row) => String(row.n)}
-    />
+{#if ergLoad.error}
+  <h2>{t("erg.issues")}</h2>
+  <ErrorNote testid="ergonomic-error" prefixed message={ergLoad.error} />
+{:else if ergIssues && ergIssues.issues.length > 0}
+  <h2>{t("erg.issues")}</h2>
+  <DataTable
+    testid="ergonomic-issues"
+    label={t("erg.issues")}
+    columns={ergColumns}
+    rows={ergIssues.issues.map((i, n) => ({ ...i, item: ergonomicItemLabel(i.item_key, i.item), n })) as unknown as DataGridRow[]}
+    rowId={(row) => String(row.n)}
+  />
+{/if}
+
+{#if signalsLoad.error}
+  <h2>{t("wf.workingTime")}</h2>
+  <ErrorNote testid="working-time-error" prefixed message={signalsLoad.error} />
+{:else if signals}
+  <h2>{t("wf.workingTime")}</h2>
+  <p class="muted">{signals.derivation}</p>
+  {#if signals.not_configured.average > 0 || signals.not_configured.rest > 0}
+    <p data-testid="working-time-not-configured">{tf("wf.notConfigured", {
+      average: signals.not_configured.average,
+      rest: signals.not_configured.rest,
+      total: signals.workers_checked,
+    })}</p>
   {/if}
-
-  {#if signals}
-    <h2>{t("wf.workingTime")}</h2>
-    <p class="muted">{signals.derivation}</p>
-    {#if signals.not_configured.average > 0 || signals.not_configured.rest > 0}
-      <p data-testid="working-time-not-configured">{tf("wf.notConfigured", {
-        average: signals.not_configured.average,
-        rest: signals.not_configured.rest,
-        total: signals.workers_checked,
-      })}</p>
-    {/if}
-    {#if signals.flagged.length === 0}
-      <p data-testid="working-time-clear">{t("wf.allClear")}</p>
-    {:else}
-      <DataTable
-        testid="working-time"
-        label={t("wf.workingTime")}
-        columns={flagColumns}
-        rows={signals.flagged as unknown as DataGridRow[]}
-        rowId={(row) => String(row.worker_pid)}
-      />
-    {/if}
+  {#if signals.flagged.length === 0}
+    <p data-testid="working-time-clear">{t("wf.allClear")}</p>
+  {:else}
+    <DataTable
+      testid="working-time"
+      label={t("wf.workingTime")}
+      columns={flagColumns}
+      rows={signals.flagged as unknown as DataGridRow[]}
+      rowId={(row) => String(row.worker_pid)}
+    />
   {/if}
 {/if}

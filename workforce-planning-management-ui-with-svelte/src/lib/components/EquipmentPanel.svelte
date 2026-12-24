@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { formatDate } from "#lib/locale-format.js";
-  import { guardedLoad } from "#lib/loader.svelte.js";
+  import { guardedLoad, unreadText } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
@@ -25,6 +25,7 @@
 
   let held = $state<WorkerEquipment | null>(null);
   let assets = $state<Asset[] | null>(null); // null: not HR's to see
+  let assetsError = $state<string | null>(null);
   let error = $state<string | null>(null);
   let pick = $state("");
   let newKind = $state<string>("laptop");
@@ -36,15 +37,17 @@
   const load = guardedLoad(
     async () => {
       const mine = await getWorkerEquipment(workerPid);
-      // A refusal is not an error here: the controls just do not show.
-      const list: Asset[] | null = await listAssets(organizationRef)
-        .then((r) => r.assets)
-        .catch(() => null);
+      // A refusal is not an error here: the controls just do not show. A read that failed says so.
+      const list = await listAssets(organizationRef).then(
+        (r) => ({ assets: r.assets, unread: null }),
+        (cause: unknown) => ({ assets: null, unread: unreadText(cause) }),
+      );
       return { mine, list };
     },
     ({ mine, list }) => {
       held = mine;
-      assets = list;
+      assets = list.assets;
+      assetsError = list.unread;
     },
     (cause) => {
       error = errorText(cause);
@@ -76,6 +79,7 @@
   <h2>{t("equipment.title")}</h2>
   <p class="muted">{t("equipment.hint")}</p>
   {#if error}<ErrorNote testid="error" message={error} />{/if}
+  {#if assetsError}<ErrorNote testid="assets-error" message={assetsError} />{/if}
   {#if held && held.issues.length === 0}
     <p class="muted" data-testid="equipment-none">{t("equipment.none")}</p>
   {:else if held}

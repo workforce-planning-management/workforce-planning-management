@@ -129,6 +129,37 @@ describe("the proxy and a demo session", () => {
     expect(asked.every((u) => u.startsWith("http://demo.test/"))).toBe(true);
   });
 
+  it("answers 502 when the demo service is down or fails, never 'no organization' (WPM-T779)", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/lib/server/config", () => ({
+      WORKFORCE_PLANNING_MANAGEMENT_API_URL: "http://real.test",
+      WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: "http://demo.test",
+      AUTH_API_URL: "http://auth.test",
+      WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL: "",
+    }));
+    const { GET } =
+      await import("../../src/routes/api/proxy/[...path]/+server");
+    const down = (async () => {
+      throw new TypeError("connection refused");
+    }) as typeof fetch;
+    const failing = (async () =>
+      new Response("{}", { status: 503 })) as typeof fetch;
+    for (const path of ["me/organizations", "me/organizations/scope"])
+      for (const fetchStub of [down, failing]) {
+        const response = await GET({
+          request: new Request(`http://ui.test/api/proxy/${path}`),
+          params: { path },
+          url: new URL(`http://ui.test/api/proxy/${path}`),
+          locals: { sessionId: "demo:abc" },
+          fetch: fetchStub,
+        } as unknown as Parameters<typeof GET>[0]);
+        expect(response.status).toBe(502);
+        expect(await response.json()).toEqual({
+          error: "upstream_unavailable",
+        });
+      }
+  });
+
   it("opens nothing when no demo is configured: refused, and nothing is sent anywhere", async () => {
     const { response, seen } = await call("", "demo:abc");
     expect(response.status).toBe(401);
@@ -165,7 +196,7 @@ describe("signing in as the example address", () => {
     vi.doUnmock("../../src/lib/server/config");
   });
 
-  async function signIn(demoUrl: string, email: string) {
+  async function signIn(demoUrl: string, email: string, down = false) {
     vi.resetModules();
     vi.doMock("../../src/lib/server/config", () => ({
       WORKFORCE_PLANNING_MANAGEMENT_API_URL: "http://real.test",
@@ -187,6 +218,7 @@ describe("signing in as the example address", () => {
         }),
         fetch: (async (url: string | URL) => {
           asked.push(String(url));
+          if (down) throw new TypeError("connection refused");
           return new Response("{}", { status: 200 });
         }) as typeof fetch,
         url: new URL("http://ui.test/en-001/signin"),
@@ -217,6 +249,12 @@ describe("signing in as the example address", () => {
     expect(set).toEqual([]);
     expect(asked.length).toBe(1);
     expect(asked[0]).toContain("http://auth.test");
+  });
+
+  it("says the request failed when the authentication service cannot be reached", async () => {
+    const { outcome, set } = await signIn("", "someone@example.org", true);
+    expect(outcome).toEqual({ sent: false, error: "failed" });
+    expect(set).toEqual([]);
   });
 
   it("is an ordinary sign-in for any other address, demo or not", async () => {

@@ -8,6 +8,7 @@
 <script lang="ts">
   import { formatDate, formatDecimal, formatMonth } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     createOversightCriterion,
     createOversightLevel,
@@ -30,6 +31,7 @@
   import WriteResult from "#lib/components/WriteResult.svelte";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
   import { attempt, errorText, type Failure } from "#lib/write.js";
+  import { unreadText } from "#lib/loader.svelte.js";
 
   let org = $state("");
   let status = $state<OversightStatus | null>(null);
@@ -40,6 +42,8 @@
   let reason = $state("");
   let failed = $state<Failure | null>(null);
   let derivations = $state<Array<{ key: string; unit: string }>>([]);
+  /** The list of derivations could not be read: said beside the choice, never an empty list (WPM-T779). */
+  let derivationsError = $state<string | null>(null);
 
   // The scale, position and evidence forms.
   let levelOrdinal = $state(1);
@@ -74,7 +78,9 @@
     let current = true;
     void listOversightDerivations()
       .then((d) => current && (derivations = d.derivations))
-      .catch(() => current && (derivations = []));
+      .catch((cause) => {
+        if (current) derivationsError = unreadText(cause);
+      });
     return () => {
       current = false;
     };
@@ -152,7 +158,7 @@
 {/if}
 
 {#if !org}
-  <p class="muted">{t("common.noOrganization")}</p>
+  <NoOrganization />
 {:else if status === null || packs === null}
   {#if !error}<p>{t("common.loading")}</p>{/if}
 {:else}
@@ -357,6 +363,7 @@
             {#each derivations as d (d.key)}<option value={d.key}>{tv(d.key)}</option>{/each}
           </select>
         </label>
+        {#if derivationsError}<ErrorNote testid="derivations-error" message={derivationsError} />{/if}
       {/if}
       <label>{t("ovs.unit")} <input bind:value={measUnit} required data-testid="meas-unit" /></label>
       <label>{t("ovs.threshold")} <input type="number" bind:value={measThreshold} required data-testid="meas-threshold" /></label>

@@ -201,7 +201,8 @@
     "badNumber": "{field}: Indtast et tal fra {min} til {max}, skrevet som denne side skriver tal (for eksempel {example}).",
     "badNumberAtLeast": "{field}: Indtast et tal på mindst {min}, skrevet som denne side skriver tal (for eksempel {example}).",
     "badWhole": "{field}: Indtast et helt tal på mindst {min} (for eksempel {example}).",
-    "badCurrency": "{field}: Indtast valutaens kode på tre bogstaver (for eksempel {example})."
+    "badCurrency": "{field}: Indtast valutaens kode på tre bogstaver (for eksempel {example}).",
+    "partNotRead": "En del af siden kunne ikke læses. Det, der mangler, er tomt; det er ikke nul."
   },
   "dash": {
     "title": "Min startside",
@@ -346,6 +347,8 @@
   "org": {
     "myOrganizations": "Mine organisationer",
     "noOrganizations": "Endnu ingen medlemskaber af organisationer",
+    "unread": "Dine organisationer kunne ikke læses.",
+    "sizeUnread": "Det samlede antal personer kunne ikke læses, så diagrammet viser måske ikke alle.",
     "view": {
       "label": "Visning",
       "manager": "Efter leder",

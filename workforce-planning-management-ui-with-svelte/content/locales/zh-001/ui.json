@@ -201,7 +201,8 @@
     "badNumber": "{field}：请输入 {min} 到 {max} 之间的数字，按本页面书写数字的方式书写（例如 {example}）。",
     "badNumberAtLeast": "{field}：请输入不小于 {min} 的数字，按本页面书写数字的方式书写（例如 {example}）。",
     "badWhole": "{field}：请输入不小于 {min} 的整数（例如 {example}）。",
-    "badCurrency": "{field}：请输入三个字母的货币代码（例如 {example}）。"
+    "badCurrency": "{field}：请输入三个字母的货币代码（例如 {example}）。",
+    "partNotRead": "本页有一部分无法读取。缺少的内容留空，并不是零。"
   },
   "dash": {
     "title": "我的主页",
@@ -345,6 +346,8 @@
   "org": {
     "myOrganizations": "我的组织",
     "noOrganizations": "暂无组织成员身份",
+    "unread": "无法读取您的组织。",
+    "sizeUnread": "无法读取总人数，因此此图可能没有显示所有人。",
     "view": {
       "label": "视图",
       "manager": "按经理",

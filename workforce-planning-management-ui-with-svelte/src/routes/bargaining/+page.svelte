@@ -10,6 +10,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     BODY_BASES,
     BODY_KINDS,
@@ -182,7 +183,7 @@
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 {#if organizations.length === 0}
-  <p>{t("common.noOrganization")}</p>
+  <NoOrganization />
 {:else}
   {#if organizations.length > 1}
     <label>{t("bargaining.organization")}

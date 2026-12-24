@@ -201,7 +201,8 @@
     "badNumber": "{field}: ange ett tal från {min} till {max}, skrivet på det sätt som den här sidan skriver tal (till exempel {example}).",
     "badNumberAtLeast": "{field}: ange ett tal på minst {min}, skrivet på det sätt som den här sidan skriver tal (till exempel {example}).",
     "badWhole": "{field}: ange ett heltal på minst {min} (till exempel {example}).",
-    "badCurrency": "{field}: ange valutans kod med tre bokstäver (till exempel {example})."
+    "badCurrency": "{field}: ange valutans kod med tre bokstäver (till exempel {example}).",
+    "partNotRead": "En del av sidan kunde inte läsas. Det som saknas lämnas tomt; det är inte noll."
   },
   "dash": {
     "title": "Min startsida",
@@ -346,6 +347,8 @@
   "org": {
     "myOrganizations": "Mina organisationer",
     "noOrganizations": "Inga organisationsmedlemskap ännu",
+    "unread": "Dina organisationer kunde inte läsas.",
+    "sizeUnread": "Det totala antalet personer kunde inte läsas, så schemat visar kanske inte alla.",
     "view": {
       "label": "Vy",
       "manager": "Efter chef",
