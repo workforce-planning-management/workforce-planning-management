@@ -325,3 +325,107 @@ async fn a_delivery_that_cannot_go_records_why() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T788: a subscriber that is down is tried once and its other deliveries wait, uncounted; another subscriber gets all of its own.
+// A host name that resolves to an internal address is refused when the delivery is sent.
+async fn a_subscriber_that_is_down_holds_up_no_other_and_recovers() {
+    const SECRET: &str = "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_TEST";
+    unsafe { std::env::set_var(SECRET, "whsec-test-1") };
+    crate::requests::request_open(|request, ctx| async move {
+        let (down, up): (Arc<Stub>, Arc<Stub>) = (Arc::default(), Arc::default());
+        *down.answer.lock().unwrap() = 503;
+        *up.answer.lock().unwrap() = 200;
+        let mut pids = Vec::new();
+        for (name, url) in [
+            ("Down", serve(down.clone()).await),
+            ("Up", serve(up.clone()).await),
+            ("Inside", "https://localhost./hook".to_string()),
+        ] {
+            let made = request
+                .post("/api/webhook-subscriptions")
+                .json(&json!({ "name": name, "url": url, "kinds": ["worker_activated"], "secret_ref": SECRET }))
+                .await;
+            assert_eq!(made.status_code(), 200, "{}", made.text());
+            pids.push(made.json::<Value>()["pid"].as_str().unwrap().to_string());
+        }
+        for n in 0..3 {
+            let w = worker(&request, &format!("WD-{n}")).await;
+            status(&request, &w, "active").await;
+        }
+        let now = Timestamp::now() + jiff::SignedDuration::from_secs(60);
+        assert_eq!(
+            run(&ctx, now).await.unwrap(),
+            Summary { delivered: 3, retrying: 2, waiting: 4, ..Summary::default() }
+        );
+        assert_eq!(down.received.lock().unwrap().len(), 1);
+        let log = |pid: String| {
+            let request = &request;
+            async move {
+                request
+                    .get(&format!("/api/webhook-subscriptions/{pid}/deliveries"))
+                    .await
+                    .json::<Vec<Value>>()
+            }
+        };
+        let attempts: Vec<i64> = log(pids[0].clone()).await.iter().map(|d| d["attempts"].as_i64().unwrap()).collect();
+        assert_eq!(attempts, [0, 0, 1], "newest first: the two that waited have not been tried");
+        let inside = log(pids[2].clone()).await;
+        assert_eq!(inside[2]["last_error"], "endpoint resolved to an internal address");
+
+        // The rest are due at once, not after a lease; when the subscriber is back it gets every one.
+        *down.answer.lock().unwrap() = 200;
+        let next = run(&ctx, now + jiff::SignedDuration::from_secs(5)).await.unwrap();
+        assert_eq!((next.delivered, next.retrying, next.waiting), (2, 1, 1));
+        let last = run(&ctx, now + jiff::SignedDuration::from_secs(90)).await.unwrap();
+        assert_eq!(last.delivered, 1);
+        assert!(log(pids[0].clone()).await.iter().all(|d| d["status"] == "delivered"));
+    })
+    .await;
+    unsafe { std::env::remove_var(SECRET) };
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-D270: the log keeps a delivered delivery for 30 calendar days and a given-up one for 90, and one still waiting for good.
+async fn the_log_is_kept_for_its_period_and_no_longer() {
+    use workforce_planning_management::tasks::webhook_log_purge::purge;
+    crate::requests::request_open(|_request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let subscription = uuid::Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO webhook_subscriptions (pid, name, url, kinds, secret_ref)
+             VALUES ($1, 'Log', 'https://hooks.example/x', '{worker_hired}', 'WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_TEST')",
+        )
+        .bind(subscription)
+        .execute(pool)
+        .await
+        .unwrap();
+        for (status, days) in [("delivered", 29), ("delivered", 31), ("failed", 31), ("failed", 91), ("pending", 400)] {
+            sqlx::query(
+                "INSERT INTO webhook_deliveries (pid, subscription_pid, event_id, kind, subject, occurred_at, status, delivered_at, updated_at, next_attempt_at)
+                 SELECT gen_random_uuid(), $1, gen_random_uuid(), 'worker_hired', $2 || ' ' || $3, t, $2,
+                        CASE WHEN $2 = 'delivered' THEN t END, t, CASE WHEN $2 = 'pending' THEN t END
+                   FROM (SELECT now() - make_interval(days => $3)) AS at(t)",
+            )
+            .bind(subscription)
+            .bind(status)
+            .bind(days)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+        assert_eq!(purge(&ctx, Timestamp::now()).await.unwrap(), 2);
+        let kept: Vec<String> = sqlx::query_scalar("SELECT subject FROM webhook_deliveries WHERE subscription_pid = $1 ORDER BY subject")
+            .bind(subscription)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, ["delivered 29", "failed 31", "pending 400"]);
+        sqlx::query("DELETE FROM webhook_subscriptions WHERE pid = $1").bind(subscription).execute(pool).await.unwrap();
+    })
+    .await;
+}

@@ -58,16 +58,18 @@ async fn list(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Re
     )
     .fetch_all(pool(&ctx))
     .await?;
-    let deliveries = sqlx::query!("SELECT subscription_pid, status FROM webhook_deliveries")
-        .fetch_all(pool(&ctx))
-        .await?;
+    let deliveries = sqlx::query!(
+        r#"SELECT subscription_pid, status, count(*) AS "count!" FROM webhook_deliveries GROUP BY subscription_pid, status"#
+    )
+    .fetch_all(pool(&ctx))
+    .await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         let count = |status: &str| {
             deliveries
                 .iter()
-                .filter(|d| d.subscription_pid == row.pid && d.status == status)
-                .count()
+                .find(|d| d.subscription_pid == row.pid && d.status == status)
+                .map_or(0, |d| d.count)
         };
         let mut item = shown(row)?;
         if let Some(object) = item.as_object_mut() {

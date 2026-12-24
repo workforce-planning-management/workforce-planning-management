@@ -8739,13 +8739,18 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       limit; one shared client.
       *Done 2026-12-24:* 15 minutes and 4 MiB for each, with the shared cache's own store. The test holds that an error is no name and is asked for again; that
       an entry expires is held by the store's own tests, not through a lookup.
-- [ ] WPM-T788 (2026-12-22) **Webhooks and provisioning recover.** *(WPM-R151, WPM-R150)* Medium. Bounded sending for each subscriber; the clock read at each send;
+- [x] WPM-T788 (2026-12-22) **Webhooks and provisioning recover.** *(WPM-R151, WPM-R150)* Medium. Bounded sending for each subscriber; the clock read at each send;
       a lease longer than a run; retention for old deliveries, agreed with WPM-T517; a SCIM `404` creates again. Test the address refusal that
       [integrations.md](integrations.md) wrongly calls unbuilt, and correct the text.
+      *Done 2026-12-24:* subscribers are sent to at the same time, each in turn, and the rest of a failing one's deliveries wait uncounted; the lease is longer than a
+      run can be, held by a compile-time check; the log is kept 30 or 90 calendar days (WPM-D270, **for the owner to confirm**). A leaver whose account answers `404` is
+      taken as closed only when a lookup finds nobody. **Not done:** a SCIM run is still one worker after another, so a provider that does not answer makes it long.
 - [ ] WPM-T789 (2026-12-22) **Payroll and audit at size.** *(WPM-R115)* Medium. Batch the payroll reads and inserts; add the missing indexes; insert a list
       read's audit rows in one statement; verify the chain in ranges. Measure before and after with a stated number of workers.
-- [ ] WPM-T790 (2026-12-22) **The scheduler stops cleanly and catches up.** Low. Handle SIGTERM; store each job's last success, run a missed daily job at
+- [x] WPM-T790 (2026-12-22) **The scheduler stops cleanly and catches up.** Low. Handle SIGTERM; store each job's last success, run a missed daily job at
       start, and report the age of the last success.
+      *Done 2026-12-24:* any missed job, not only a daily one, runs once at start; migration 000152 keeps the last success and `/metrics.prom` reports its time.
+      **Not done:** a stop of several days leaves days with no headcount figure, since `snapshot_headcount` records yesterday only.
 - [ ] WPM-T791 (2026-12-22) **Migrations at start, and foreign keys.** Low. Migrate on a connection without the server's time limits. Record why 183 of 189
       tables declare no foreign key, or add them, payroll first.
 

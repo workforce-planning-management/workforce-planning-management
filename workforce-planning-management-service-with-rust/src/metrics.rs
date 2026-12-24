@@ -7,7 +7,10 @@
 
 use std::sync::OnceLock;
 
-use prometheus::{Counter, Encoder, IntGauge, Opts, Registry, TextEncoder};
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use prometheus::{Counter, Encoder, IntGauge, IntGaugeVec, Opts, Registry, TextEncoder};
 
 /// Content type for the Prometheus text-exposition format.
 pub const CONTENT_TYPE: &str = "text/plain; version=0.0.4";
@@ -46,6 +49,26 @@ pub struct Live {
     pub requisitions_open: i64,
     /// Leave requests awaiting a decision.
     pub leave_pending: i64,
+}
+
+/// One series for each scheduled job that has ever succeeded: when it last did. Built for each scrape, so a job no longer recorded
+/// has no series. Nothing when there is none to show.
+fn job_families(jobs: &BTreeMap<String, Timestamp>) -> Vec<prometheus::proto::MetricFamily> {
+    let options = Opts::new(
+        "scheduled_job_last_success_timestamp_seconds",
+        "When each scheduled job last succeeded, in Unix seconds.",
+    );
+    let registry = Registry::new();
+    let Ok(gauge) = IntGaugeVec::new(options, &["job"]) else {
+        return Vec::new();
+    };
+    if jobs.is_empty() || registry.register(boxed(gauge.clone())).is_err() {
+        return Vec::new();
+    }
+    for (job, at) in jobs {
+        gauge.with_label_values(&[job]).set(at.as_second());
+    }
+    registry.gather()
 }
 
 /// A collector as the registry takes it.
@@ -123,7 +146,7 @@ impl Metrics {
     /// The text encoder writes into a `Vec` and produces UTF-8, so neither fallback is taken in practice; a failure
     /// gives an empty or lossy page rather than a panic.
     #[must_use]
-    pub fn render(&self, live: Option<Live>) -> String {
+    pub fn render(&self, live: Option<Live>, jobs: &BTreeMap<String, Timestamp>) -> String {
         if let Some(live) = live {
             self.workers_active.set(live.workers_active);
             self.requisitions_open.set(live.requisitions_open);
@@ -133,6 +156,7 @@ impl Metrics {
         if live.is_none() {
             families.retain(|family| !GAUGES.contains(&family.name()));
         }
+        families.extend(job_families(jobs));
         let encoder = TextEncoder::new();
         let mut buf = Vec::new();
         if encoder.encode(&families, &mut buf).is_err() {
@@ -152,18 +176,27 @@ mod tests {
     fn render_yields_valid_prometheus_text() {
         let m = Metrics::global();
         m.worker_hired_total.inc();
-        let body = m.render(Some(Live {
+        let jobs = BTreeMap::from([(
+            "webhook_deliver".to_string(),
+            Timestamp::from_second(1_800_000_000).unwrap(),
+        )]);
+        let live = Live {
             workers_active: 42,
             requisitions_open: 7,
             leave_pending: 0,
-        }));
+        };
+        let body = m.render(Some(live), &jobs);
+        assert!(body.contains(
+            "scheduled_job_last_success_timestamp_seconds{job=\"webhook_deliver\"} 1800000000"
+        ));
         assert!(body.contains("# TYPE worker_hired_total counter"));
         assert!(body.contains("# TYPE workers_active gauge"));
         assert!(body.contains("workers_active 42"));
         assert!(body.contains("requisitions_open 7"));
         assert!(body.contains("leave_pending 0"));
         // Not counted: absent, neither 0 nor the last figure. The counters stay.
-        let body = m.render(None);
+        let body = m.render(None, &BTreeMap::new());
+        assert!(!body.contains("scheduled_job"));
         for gauge in GAUGES {
             assert!(!body.contains(gauge), "{gauge}");
         }

@@ -8,6 +8,8 @@
 //! allows `svc`). Configure your scraper with `metrics_path: /metrics.prom`
 //! and `authorization` credentials.
 
+use std::collections::BTreeMap;
+
 use axa::prelude::*;
 use axum::http::{HeaderValue, StatusCode, header::CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
@@ -37,10 +39,17 @@ async fn count_live(ctx: &AppContext) -> Option<Live> {
 /// Render the process-wide registry in Prometheus text-exposition format.
 ///
 /// Responds `200` with `Content-Type: text/plain; version=0.0.4` (see
-/// [`metrics::CONTENT_TYPE`]) and the gathered metric families as the body. The workforce gauges are counted at each scrape.
+/// [`metrics::CONTENT_TYPE`]) and the gathered metric families as the body. The workforce gauges are counted at each scrape, and when each
+/// scheduled job last succeeded is read then too.
 #[debug_handler]
 async fn metrics_prom(State(ctx): State<AppContext>) -> Response {
-    let body = Metrics::global().render(count_live(&ctx).await);
+    let jobs = crate::scheduler::last_successes(crate::db::pool(&ctx))
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "the scheduled jobs' last runs could not be read and are left out of this scrape");
+            BTreeMap::new()
+        });
+    let body = Metrics::global().render(count_live(&ctx).await, &jobs);
     (
         StatusCode::OK,
         [(

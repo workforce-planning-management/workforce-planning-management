@@ -19192,7 +19192,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered or gave up, and the kinds on offer */
+        /** Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days or gave up in the last 90, and the kinds on offer */
         get: {
             parameters: {
                 query?: never;

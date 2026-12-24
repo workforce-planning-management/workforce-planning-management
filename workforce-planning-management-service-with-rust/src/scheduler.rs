@@ -12,10 +12,16 @@
 //! fields: second minute hour day-of-month month day-of-week. A job's output goes to the scheduler's own output, so a failure is
 //! visible.
 //!
+//! **A missed run is made up, and a stop is clean** (WPM-T790). The time each job last succeeded is kept in `scheduled_jobs`. At start,
+//! a job that should have run since then runs at once; one with no recorded success waits for its turn, since nothing says it was
+//! missed. On SIGTERM or SIGINT no new job starts and the running ones are left to finish; a second signal ends the wait. Without
+//! the table or the database the schedule is still kept, and the reason is logged. The age of each last success is at
+//! `/metrics.prom`.
+//!
 //! Not here, because they are not tasks: `POST /api/retention/sweep` (an admin action), `scripts/backup.sh` and
 //! `scripts/export-erasure-ledger.sh`. `replay_erasures` is run by hand after a restore, never on a schedule.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use clap::Parser;
 use croner::{
@@ -118,6 +124,13 @@ pub const JOBS: &[Job] = &[
         name: "idempotency_purge",
         task: "idempotency_purge",
         cron: "0 15 * * * *",
+        tags: &["wpm"],
+    },
+    // The webhook log names records, so it is kept for a time and no longer (WPM-D270).
+    Job {
+        name: "webhook_log_purge",
+        task: "webhook_log_purge",
+        cron: "0 30 4 * * *",
         tags: &["wpm"],
     },
     // SCIM provisioning: needs WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL and WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN, and fails every run without them, so it is not tagged `wpm`.
@@ -227,7 +240,15 @@ pub async fn run(arguments: &[String]) -> axa::Result<()> {
         return Err(axa::Error::string(&format!("no job has the tag {tag}")));
     }
     let exe = std::env::current_exe()?;
-    let mut running: HashMap<&'static str, tokio::process::Child> = HashMap::new();
+    let mut stop = Stop::new()?;
+    let mut running: HashMap<&'static str, tokio::task::JoinHandle<()>> = HashMap::new();
+    let begun = Timestamp::now();
+    for job in
+        missed(&jobs, &last_known().await, begun).map_err(|cause| axa::Error::string(&cause))?
+    {
+        tracing::info!(job = job.name, "a run was missed, so it runs now");
+        launch(&job, &exe, &mut running);
+    }
     loop {
         let now = Timestamp::now();
         let mut upcoming = Vec::with_capacity(jobs.len());
@@ -253,32 +274,175 @@ pub async fn run(arguments: &[String]) -> axa::Result<()> {
             let nap = tokio::time::sleep(wait);
             tokio::select! {
                 () = nap => {}
-                _ = tokio::signal::ctrl_c() => return Ok(()),
+                () = stop.asked() => {
+                    finish(running, &mut stop).await;
+                    return Ok(());
+                }
             }
         }
-        running.retain(|name, child| match child.try_wait() {
-            Ok(None) => true,
-            Ok(Some(status)) => {
-                if !status.success() {
-                    tracing::error!(job = *name, %status, "scheduled job exited with failure");
-                }
-                false
-            }
-            Err(cause) => {
-                tracing::error!(job = *name, %cause, "could not check scheduled job status");
-                false
-            }
-        });
+        running.retain(|_, watch| !watch.is_finished());
         let (starts, overlaps) = due_jobs(&upcoming, soonest, |name| running.contains_key(name));
         for job in overlaps {
             tracing::warn!(job = job.name, "still running, so this turn is skipped");
         }
         for job in starts {
-            if let Some(child) = start(&job, &exe) {
-                running.insert(job.name, child);
+            launch(&job, &exe, &mut running);
+        }
+    }
+}
+
+/// The signals that ask the scheduler to stop: SIGINT, and SIGTERM, which is what a container platform sends.
+struct Stop {
+    #[cfg(unix)]
+    terminate: tokio::signal::unix::Signal,
+}
+
+impl Stop {
+    fn new() -> std::io::Result<Self> {
+        Ok(Self {
+            #[cfg(unix)]
+            terminate: tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?,
+        })
+    }
+
+    /// Wait for the next request to stop.
+    async fn asked(&mut self) {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = self.terminate.recv() => {}
+        }
+        #[cfg(not(unix))]
+        let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+/// Leave the running jobs to finish, until they have or a second request to stop comes.
+async fn finish(running: HashMap<&'static str, tokio::task::JoinHandle<()>>, stop: &mut Stop) {
+    for (job, watch) in running {
+        if !watch.is_finished() {
+            tracing::info!(job, "stopping: waiting for this job to finish");
+        }
+        tokio::select! {
+            _ = watch => {}
+            () = stop.asked() => {
+                tracing::warn!(job, "stopped again: not waiting for this job");
+                return;
             }
         }
     }
+}
+
+/// Start a job, and watch it: a success is recorded and a failure is logged when it ends, not at the job's next turn.
+fn launch(
+    job: &Job,
+    exe: &std::path::Path,
+    running: &mut HashMap<&'static str, tokio::task::JoinHandle<()>>,
+) {
+    let Some(mut child) = start(job, exe) else {
+        return;
+    };
+    let name = job.name;
+    running.insert(
+        name,
+        tokio::spawn(async move {
+            match child.wait().await {
+                Ok(status) if status.success() => {
+                    if let Err(cause) = succeeded(name).await {
+                        tracing::warn!(job = name, %cause, "the job's success could not be recorded");
+                    }
+                }
+                Ok(status) => {
+                    tracing::error!(job = name, %status, "scheduled job exited with failure");
+                }
+                Err(cause) => {
+                    tracing::error!(job = name, %cause, "could not check scheduled job status");
+                }
+            }
+        }),
+    );
+}
+
+/// The jobs that should have run between their last success and `now`. A job with no recorded success is not one of them.
+fn missed(
+    jobs: &[Job],
+    last: &BTreeMap<String, Timestamp>,
+    now: Timestamp,
+) -> Result<Vec<Job>, String> {
+    let mut out = Vec::new();
+    for job in jobs {
+        let Some(at) = last.get(job.name) else {
+            continue;
+        };
+        if next_after(job, *at)?.is_some_and(|due| due <= now) {
+            out.push(*job);
+        }
+    }
+    Ok(out)
+}
+
+/// A connection for one short read or write: the scheduler is idle nearly all the time and holds none open.
+async fn connect() -> Result<sqlx::PgConnection, String> {
+    let url = crate::app::database_url().ok_or("no database address is set")?;
+    <sqlx::PgConnection as sqlx::Connection>::connect(&url)
+        .await
+        .map_err(|cause| cause.to_string())
+}
+
+/// Record that a job has just succeeded.
+async fn succeeded(job: &str) -> Result<(), String> {
+    let mut on = connect().await?;
+    record_success(&mut on, job, Timestamp::now())
+        .await
+        .map_err(|cause| cause.to_string())
+}
+
+/// When each job last succeeded; empty when that cannot be read, which is logged.
+async fn last_known() -> BTreeMap<String, Timestamp> {
+    let read = async {
+        let mut on = connect().await?;
+        last_successes(&mut on)
+            .await
+            .map_err(|cause| cause.to_string())
+    };
+    read.await.unwrap_or_else(|cause: String| {
+        tracing::warn!(%cause, "the last runs could not be read, so no missed run is made up");
+        BTreeMap::new()
+    })
+}
+
+/// When each job last succeeded.
+///
+/// # Errors
+/// The database cannot be read.
+pub async fn last_successes(
+    on: impl sqlx::PgExecutor<'_>,
+) -> sqlx::Result<BTreeMap<String, Timestamp>> {
+    let rows: Vec<(String, crate::sql_time::SqlTimestamp)> =
+        sqlx::query_as("SELECT job, succeeded_at FROM scheduled_jobs")
+            .fetch_all(on)
+            .await?;
+    Ok(rows.into_iter().map(|(job, at)| (job, at.get())).collect())
+}
+
+/// Record that `job` succeeded at `at`; an earlier time never replaces a later one.
+///
+/// # Errors
+/// The database refuses the write.
+pub async fn record_success(
+    on: impl sqlx::PgExecutor<'_>,
+    job: &str,
+    at: Timestamp,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO scheduled_jobs (job, succeeded_at) VALUES ($1, $2)
+         ON CONFLICT (job) DO UPDATE SET succeeded_at = GREATEST(scheduled_jobs.succeeded_at, EXCLUDED.succeeded_at)",
+    )
+    .bind(job)
+    .bind(crate::sql_time::SqlTimestamp(at))
+    .execute(on)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -346,6 +510,57 @@ mod tests {
         assert_eq!(next, "2026-11-19T12:01:00Z".parse::<Timestamp>().unwrap());
         assert!(tagged("wpm").len() >= 10);
         assert_eq!(tagged("scim").len(), 1);
+    }
+
+    /// WPM-T790: a run that fell due since the last success was missed; one never recorded, or not yet due, was not.
+    #[test]
+    fn a_run_due_since_the_last_success_was_missed() {
+        let daily = Job {
+            name: "daily",
+            cron: "0 30 1 * * *",
+            ..FIRST
+        };
+        let at = |text: &str| text.parse::<Timestamp>().unwrap();
+        let now = at("2026-12-24T09:00:00Z");
+        let names = |last: &str| -> Vec<&str> {
+            let last = BTreeMap::from([("daily".to_string(), at(last))]);
+            missed(&[daily, SECOND], &last, now)
+                .unwrap()
+                .iter()
+                .map(|job| job.name)
+                .collect()
+        };
+        assert_eq!(names("2026-12-23T01:30:04Z"), ["daily"]);
+        assert_eq!(
+            names("2026-12-20T01:30:04Z"),
+            ["daily"],
+            "once, however many were missed"
+        );
+        assert!(names("2026-12-24T01:30:04Z").is_empty(), "done today");
+        assert!(
+            missed(&[daily], &BTreeMap::new(), now).unwrap().is_empty(),
+            "nothing recorded"
+        );
+    }
+
+    /// WPM-T790: on a stop, the running jobs are waited for.
+    #[tokio::test]
+    async fn a_stop_waits_for_what_is_running() {
+        let (send, wait) = tokio::sync::oneshot::channel::<()>();
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = done.clone();
+        let job = tokio::spawn(async move {
+            wait.await.unwrap();
+            seen.store(true, std::sync::atomic::Ordering::SeqCst);
+        });
+        let mut stop = Stop::new().unwrap();
+        let ending =
+            tokio::spawn(async move { finish(HashMap::from([("first", job)]), &mut stop).await });
+        tokio::task::yield_now().await;
+        assert!(!ending.is_finished());
+        send.send(()).unwrap();
+        ending.await.unwrap();
+        assert!(done.load(std::sync::atomic::Ordering::SeqCst));
     }
 
     #[tokio::test]

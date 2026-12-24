@@ -30,6 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   check no longer reads a missing salary as 0.
 - **`/metrics.prom` counts the workforce** (WPM-T786): `workers_active`, `requisitions_open` and `leave_pending` were always 0. They are counted at each scrape and
   left out when the database does not answer; `requisitions_open` includes interviewing and offer. `worker_hired_total` counts workers created directly too.
+- **One slow webhook subscriber no longer holds up the others** (WPM-T788). Each is sent to at the same time, at most 50 deliveries in a run; after one that must be
+  retried, the rest of that subscriber's wait for the next run and are not counted as tried. A signature carries the time of its own send. The log is now kept
+  for 30 calendar days once delivered and 90 once given up, by the new daily task `webhook_log_purge`. *Upgrade:* schedule that task if you do not use the service's
+  scheduler; its first run deletes the older rows.
+- **Provisioning creates a user the identity provider has lost** (WPM-T788), where it answered `404` at every try. Nobody who has left is created again.
+- **The scheduler stops cleanly and makes up a missed run** (WPM-T790). On SIGTERM it starts nothing new and waits for the running jobs. At start it runs, once, each job
+  that was due since its last success, which migration 000152 keeps. `/metrics.prom` has `scheduled_job_last_success_timestamp_seconds` for each job.
 - **An upstream error is no longer taken as a name** (WPM-T787), such as "Not Found", and names and birth dates looked up from other services are forgotten after 15
   minutes, where they were kept until the service restarted.
 - A person with several records can query a payslip, state a plan's benefit and withdraw a course request for any of them (WPM-D269, WPM-T817).

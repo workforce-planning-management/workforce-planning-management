@@ -40,6 +40,8 @@ pub struct Summary {
     pub created: usize,
     /// Users replaced.
     pub replaced: usize,
+    /// People no longer active whom the provider no longer has: there was nothing to deactivate.
+    pub gone: usize,
     /// Users already as wanted.
     pub unchanged: usize,
     /// Workers not sent: not yet joined, or deleted and never sent.
@@ -101,6 +103,8 @@ fn after_failure(previous: i32, now: Timestamp) -> Result<(i32, Timestamp)> {
 
 enum Outcome {
     Sent(String),
+    /// The provider no longer has the user it gave this id for.
+    Missing,
     Failed(String),
 }
 
@@ -130,26 +134,74 @@ async fn create(http: &reqwest::Client, cfg: &Config, body: &Value, external_id:
             }
         }
         Ok(r) if r.status() == reqwest::StatusCode::CONFLICT => {
-            let found = http
-                .get(format!("{url}?{}", scim::lookup_query(external_id)))
-                .bearer_auth(&cfg.token)
-                .send()
-                .await;
-            let id = match found {
-                Ok(f) if f.status().is_success() => f
-                    .json::<Value>()
-                    .await
-                    .ok()
-                    .and_then(|v| v.pointer("/Resources/0").and_then(scim_id_of)),
-                _ => None,
-            };
-            match id {
-                Some(id) => replace(http, cfg, &id, body).await,
-                None => Outcome::Failed("HTTP 409".to_string()),
+            match find(http, cfg, external_id).await {
+                Found::User(id) => replace_only(http, cfg, &id, body).await,
+                Found::Nobody | Found::Unknown => failure(reqwest::StatusCode::CONFLICT),
             }
         }
         Ok(r) => failure(r.status()),
         Err(_) => Outcome::Failed("request failed".to_string()),
+    }
+}
+
+/// What a lookup by `externalId` said.
+enum Found {
+    User(String),
+    /// The provider answered, and has no such user.
+    Nobody,
+    /// No usable answer.
+    Unknown,
+}
+
+/// Find the provider's user for this `externalId`. An empty list may leave `Resources` out (RFC 7644 §3.4.2).
+async fn find(http: &reqwest::Client, cfg: &Config, external_id: &str) -> Found {
+    let sent = http
+        .get(format!(
+            "{}/Users?{}",
+            cfg.base_url,
+            scim::lookup_query(external_id)
+        ))
+        .bearer_auth(&cfg.token)
+        .send()
+        .await;
+    let answer = match sent {
+        Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+        _ => None,
+    };
+    let Some(answer) = answer else {
+        return Found::Unknown;
+    };
+    if let Some(id) = answer.pointer("/Resources/0").and_then(scim_id_of) {
+        return Found::User(id);
+    }
+    let listed = answer.get("Resources").and_then(Value::as_array);
+    let total = answer.get("totalResults").and_then(Value::as_u64);
+    match (listed.map(Vec::len), total) {
+        (Some(0), None | Some(0)) | (None, Some(0)) => Found::Nobody,
+        _ => Found::Unknown,
+    }
+}
+
+/// The provider answered `404` for a user who is to be deactivated: [`Outcome::Missing`] only when a lookup says that nobody has
+/// this `externalId`. A `404` alone may be a wrong address, and a leaver's account must not be taken as closed on that (WPM-T788).
+async fn leave_gone(
+    http: &reqwest::Client,
+    cfg: &Config,
+    body: &Value,
+    external_id: &str,
+) -> Outcome {
+    match find(http, cfg, external_id).await {
+        Found::User(id) => replace_only(http, cfg, &id, body).await,
+        Found::Nobody => Outcome::Missing,
+        Found::Unknown => failure(reqwest::StatusCode::NOT_FOUND),
+    }
+}
+
+/// Replace a user just looked up; one that is missing after all is a failure, to be tried again.
+async fn replace_only(http: &reqwest::Client, cfg: &Config, id: &str, body: &Value) -> Outcome {
+    match replace(http, cfg, id, body).await {
+        Outcome::Missing => failure(reqwest::StatusCode::NOT_FOUND),
+        outcome => outcome,
     }
 }
 
@@ -163,6 +215,7 @@ async fn replace(http: &reqwest::Client, cfg: &Config, id: &str, body: &Value) -
         .await;
     match sent {
         Ok(r) if r.status().is_success() => Outcome::Sent(id.to_string()),
+        Ok(r) if r.status() == reqwest::StatusCode::NOT_FOUND => Outcome::Missing,
         Ok(r) => failure(r.status()),
         Err(_) => Outcome::Failed("request failed".to_string()),
     }
@@ -289,7 +342,9 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
             held.as_ref().and_then(|h| h.body_hash.as_deref()),
             &wanted,
         );
-        let outcome = match (step, &known) {
+        let external_id = scim::external_id(&employment.pid);
+        let active = scim::active_on(&employment, today);
+        let (outcome, created) = match (step, &known) {
             (Step::Skip, _) => {
                 crate::controllers::tally::bump(&mut summary.skipped);
                 continue;
@@ -298,20 +353,29 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
                 crate::controllers::tally::bump(&mut summary.unchanged);
                 continue;
             }
-            (Step::Replace, Some(id)) => replace(&http, cfg, id, &body).await,
+            (Step::Replace, Some(id)) => match replace(&http, cfg, id, &body).await {
+                Outcome::Missing if active => (create(&http, cfg, &body, &external_id).await, true),
+                Outcome::Missing => (leave_gone(&http, cfg, &body, &external_id).await, false),
+                outcome => (outcome, false),
+            },
             (Step::Create | Step::Replace, _) => {
-                create(&http, cfg, &body, &scim::external_id(&employment.pid)).await
+                (create(&http, cfg, &body, &external_id).await, true)
             }
         };
         let stamp = now;
         let saved = match outcome {
             Outcome::Sent(id) => {
-                if step == Step::Create {
+                if created {
                     crate::controllers::tally::bump(&mut summary.created);
                 } else {
                     crate::controllers::tally::bump(&mut summary.replaced);
                 }
                 (Some(id), Some(wanted), Some(stamp), 0_i32, None, None)
+            }
+            // Kept as sent in this form, so it is not asked about again; someone who comes back is a change, and is created.
+            Outcome::Missing => {
+                crate::controllers::tally::bump(&mut summary.gone);
+                (known, Some(wanted), Some(stamp), 0_i32, None, None)
             }
             Outcome::Failed(why) => {
                 crate::controllers::tally::bump(&mut summary.failed);

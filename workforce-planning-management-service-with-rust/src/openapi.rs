@@ -714,7 +714,7 @@ fn add_integration_paths(document: &mut Value) {
     let ok = |what: &str| json!({ "200": { "description": what } });
     let paths = json!({
         "/api/webhook-subscriptions": {
-            "get": { "tags": ["webhooks"], "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered or gave up, and the kinds on offer", "responses": ok("The subscriptions") },
+            "get": { "tags": ["webhooks"], "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days or gave up in the last 90, and the kinds on offer", "responses": ok("The subscriptions") },
             "post": { "tags": ["webhooks"], "summary": "Administrators only. Subscribe an https endpoint (or http to this machine; no credentials, query or internal address) to event kinds, signing with the secret named by secret_ref (WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>); the secret itself is never stored or returned. Audited in the same transaction", "responses": ok("The pid of the subscription") }
         },
         "/api/webhook-subscriptions/{pid}": {

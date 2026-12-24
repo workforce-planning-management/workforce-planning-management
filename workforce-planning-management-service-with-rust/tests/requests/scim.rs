@@ -21,6 +21,8 @@ struct Stub {
     tokens: Mutex<Vec<String>>,
     fail: Mutex<Option<u16>>,
     conflict: Mutex<bool>,
+    /// The provider has lost its users: `PUT` answers 404 and a lookup finds nobody (or, with `fail` set, answers that status).
+    lost: Mutex<bool>,
     next: Mutex<u32>,
 }
 
@@ -70,6 +72,9 @@ async fn put_user(
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
     note(&s, &headers, "PUT", &format!("/Users/{id}"), body);
+    if *s.lost.lock().unwrap() {
+        return (StatusCode::NOT_FOUND, Json(json!({})));
+    }
     (StatusCode::OK, Json(json!({ "id": id })))
 }
 
@@ -77,9 +82,18 @@ async fn find_user(
     State(s): State<Shared>,
     headers: HeaderMap,
     Query(q): Query<std::collections::HashMap<String, String>>,
-) -> Json<Value> {
+) -> (StatusCode, Json<Value>) {
     note(&s, &headers, "GET", "/Users", json!(q));
-    Json(json!({ "Resources": [{ "id": "idp-existing" }] }))
+    if let Some(code) = *s.fail.lock().unwrap() {
+        return (StatusCode::from_u16(code).unwrap(), Json(json!({})));
+    }
+    if *s.lost.lock().unwrap() {
+        return (StatusCode::OK, Json(json!({ "totalResults": 0 })));
+    }
+    (
+        StatusCode::OK,
+        Json(json!({ "Resources": [{ "id": "idp-existing" }] })),
+    )
 }
 
 async fn serve(stub: Shared) -> String {
@@ -211,6 +225,92 @@ async fn workers_are_provisioned_once_with_employment_facts_and_retried_when_the
         let again = run(&ctx, &cfg, today() + workforce_planning_management::dates::days(30), now + jiff::SignedDuration::from_mins(10)).await.unwrap();
         assert_eq!(again.created, 1, "{again:?}");
         assert!(stub.calls.lock().unwrap().iter().any(|c| c.0 == "PUT" && c.1 == "/Users/idp-existing"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T788: a user the provider has lost is created again. A leaver is not, and is taken as closed only when the provider says that
+// it has nobody by that id: a 404 alone may be a wrong address.
+async fn a_user_the_provider_lost_is_created_again_and_a_leaver_is_not() {
+    crate::requests::request_open(|request, ctx| async move {
+        let stub: Shared = Arc::default();
+        let org = an_org();
+        let stays = hire(&request, &org, "SL-1", None, "2020-01-05").await;
+        let leaves = hire(&request, &org, "SL-2", None, "2020-01-05").await;
+        let cfg = Config {
+            base_url: serve(stub.clone()).await,
+            token: "scim-secret".into(),
+            organization: Some(org),
+        };
+        let now = Timestamp::now();
+        let pool = workforce_planning_management::db::pool(&ctx);
+        assert_eq!(run(&ctx, &cfg, today(), now).await.unwrap().created, 2);
+
+        *stub.lost.lock().unwrap() = true;
+        sqlx::query("UPDATE workers SET job_title = 'Lead' WHERE pid = $1::uuid")
+            .bind(&stays)
+            .execute(pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            run(&ctx, &cfg, today(), now).await.unwrap(),
+            Summary {
+                created: 1,
+                unchanged: 1,
+                ..Summary::default()
+            }
+        );
+
+        // The provider answers nothing usable: the leaver is still to be closed.
+        sqlx::query("UPDATE workers SET terminated_on = current_date - 2 WHERE pid = $1::uuid")
+            .bind(&leaves)
+            .execute(pool)
+            .await
+            .unwrap();
+        *stub.fail.lock().unwrap() = Some(404);
+        assert_eq!(
+            run(&ctx, &cfg, today(), now).await.unwrap(),
+            Summary {
+                failed: 1,
+                unchanged: 1,
+                ..Summary::default()
+            }
+        );
+        *stub.fail.lock().unwrap() = None;
+        let posts = || {
+            stub.calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| c.0 == "POST")
+                .count()
+        };
+        let before = posts();
+        let later = now + jiff::SignedDuration::from_mins(5);
+        assert_eq!(
+            run(&ctx, &cfg, today(), later).await.unwrap(),
+            Summary {
+                gone: 1,
+                unchanged: 1,
+                ..Summary::default()
+            }
+        );
+        assert_eq!(
+            posts(),
+            before,
+            "no account is made for someone who has left"
+        );
+        assert_eq!(
+            run(&ctx, &cfg, today(), later).await.unwrap(),
+            Summary {
+                unchanged: 2,
+                ..Summary::default()
+            },
+            "and it is not asked about again"
+        );
     })
     .await;
 }

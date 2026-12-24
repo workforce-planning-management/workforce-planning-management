@@ -47,6 +47,9 @@ end; that is not built: an ended allocation is kept, not deleted, until the work
   time to the next run (WPM-R132, WPM-T669). An expired copy is never replayed even before it is deleted. A copy that was in a
   backup when it was taken returns with a restore and goes at the next run. The stored response may repeat what the first response held, which is why it is kept so briefly.
   It is not exported with a worker or erased with one; it is gone within a calendar day.
+- **Does not cover** the webhook log (`webhook_deliveries`), which is not soft-deleted: the daily task `webhook_log_purge` deletes a
+  delivery 30 calendar days after it was delivered, or 90 after it was given up (WPM-D270). One still waiting to be sent stays until it is
+  either. Erasure deletes those that name the worker at once.
 - **Does not cover** post funding (`post_fundings`), which is not soft-deleted: clearing it deletes the row at once, and
   erasing the worker deletes it with them, so there is no deleted state to hold and sweep (WPM-T109, WPM-T161). It holds a kind,
   a programme reference and an end date, never an amount.

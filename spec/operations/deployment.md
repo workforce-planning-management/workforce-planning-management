@@ -231,6 +231,13 @@ recurring task for the service's scheduler (`cargo run -- scheduler --tag wpm`; 
 `--list` shows the jobs). Run **one** scheduler per deployment; every task is idempotent, so a second one is untidy, not harmful. A
 test fails if a task is neither scheduled there nor named as run by hand. Or schedule each with cron, a timer or a Kubernetes CronJob.
 
+**Stopping and missed runs** (WPM-T790). On SIGTERM or SIGINT the scheduler starts nothing new and waits for the jobs that are
+running, so give it a grace period longer than your slowest job; a second signal ends the wait. It records when each job last
+succeeded (`scheduled_jobs`), and at start runs at once, one time, any job that should have run since. That makes up a day's
+reminders or sweep, but `snapshot_headcount` still records yesterday only, so a stop of several days leaves days with no figure. A job
+with no recorded success waits for its turn. Alert on `time() - scheduled_job_last_success_timestamp_seconds` from `/metrics.prom`,
+which has one series for each job that has ever succeeded. A job run by cron or a CronJob instead records nothing there.
+
 | Task | When | Why |
 | --- | --- | --- |
 | `task webhook_deliver` | every minute | Sends the queued webhook deliveries; retries are spaced by the task's own back-off |
@@ -245,6 +252,7 @@ test fails if a task is neither scheduled there nor named as run by hand. Or sch
 | `task qualification_expiry_reminders` | daily | Tells a person and their manager about a qualification expiring within 60 calendar days (`days_ahead:N`) or just expired |
 | `task coverage_expiry_reminders` | daily | Tells an organization's HR that workers' compensation or liability cover ends within 60 calendar days (`days_ahead:N`) or has ended |
 | `task idempotency_purge` | hourly | Deletes the stored replay copies of keyed requests once they are a calendar day old, even when nobody is calling ([retention-schedule](../governance/retention-schedule.md)); prints the count deleted, the count left and how long the oldest waited |
+| `task webhook_log_purge` | daily | Deletes webhook deliveries past their keep period: 30 calendar days once delivered, 90 once given up ([retention-schedule](../governance/retention-schedule.md)); prints the count |
 | `task policy_reminders` | daily | Reminds workers who have not acknowledged a policy aimed at them, once the day due is within 3 calendar days (or past); once per version |
 | `POST /api/retention/sweep` | daily or weekly | Hard-deletes rows past their kind's retention horizon (an admin action) |
 | `scripts/backup.sh` | nightly or more often | [backup-and-restore.md](backup-and-restore.md) |

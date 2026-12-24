@@ -5,21 +5,31 @@
 //! the secret named by its subscription, and posted without following redirects. The answer decides what happens next:
 //! delivered, retried after a back-off, or given up on. The log keeps the status code and a short reason, never a body.
 
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
 use axa::prelude::*;
 use axa::task::{TaskInfo, Vars};
 use jiff::Timestamp;
 use serde::Serialize;
 use serde_json::json;
+use tokio::task::JoinSet;
 
+use crate::controllers::tally::bump;
 use crate::models::_entities::{webhook_deliveries, webhook_subscriptions};
 use crate::rules::webhook::{self as rules, Next};
 use crate::sql_time::SqlTimestamp;
 
-/// The most deliveries one run sends.
-const BATCH: i64 = 200;
-/// How long a claimed pending delivery stays leased to this worker before another
-/// runner may pick it up after a crash (5 minutes).
-const CLAIM_LEASE_SECS: i64 = 300;
+/// The most deliveries one run sends to one subscriber.
+const PER_SUBSCRIBER: i64 = 50;
+/// No send starts later than this after the run began.
+const SENDING: Duration = Duration::from_secs(120);
+/// The longest one send may take, the name lookup included.
+const ONE_SEND: Duration = Duration::from_secs(15);
+/// How long a claimed pending delivery stays leased to this run before another may pick it up after a crash.
+const CLAIM_LEASE: Duration = Duration::from_secs(300);
+// The lease outlasts the run, or a second run would send what the first still holds (WPM-T788).
+const _: () = assert!(CLAIM_LEASE.as_secs() > SENDING.as_secs() + ONE_SEND.as_secs());
 
 /// What one run did.
 #[derive(Debug, Default, Clone, Serialize, PartialEq, Eq)]
@@ -30,111 +40,198 @@ pub struct Summary {
     pub retrying: usize,
     /// Given up on.
     pub failed: usize,
+    /// Due, and left for the next run: the subscriber failed just before, or the run was out of time.
+    pub waiting: usize,
 }
 
-/// Send what is due at `now`.
+/// The run's clock: the time it was started with, and what has passed since. A signature carries the time it was made, so a
+/// delivery sent late in a run is not stale when it arrives.
+#[derive(Clone, Copy)]
+struct Clock {
+    at: Timestamp,
+    started: Instant,
+}
+
+impl Clock {
+    fn now(self) -> Result<Timestamp> {
+        jiff::SignedDuration::try_from(self.started.elapsed())
+            .and_then(|passed| self.at.checked_add(passed))
+            .map_err(|e| Error::string(&format!("the time leaves the calendar: {e}")))
+    }
+}
+
+/// Send what is due at `now`, to every subscriber at once and to each in turn, so one that is slow or down holds up no other.
 ///
 /// # Errors
 ///
-/// A database error. A subscriber's failure is recorded and counted, not returned.
+/// A database error, once every subscriber has been served. A subscriber's failure is recorded and counted, not returned.
 pub async fn run(ctx: &AppContext, now: Timestamp) -> Result<Summary> {
-    let lease_until = retry_time(now, CLAIM_LEASE_SECS)?;
-    // Atomically claim a batch of due rows with `FOR UPDATE SKIP LOCKED` and advance
-    // `next_attempt_at` to a short lease so concurrent workers cannot double-deliver while
-    // a crashed worker's rows become due again once the lease expires.
-    let mut tx = crate::db::pool(ctx).begin().await?;
-    let due: Vec<webhook_deliveries::Model> = sqlx::query_as(
-        "SELECT created_at, updated_at, id, pid, subscription_pid, event_id,
-                kind, subject, data, occurred_at, status, attempts, last_status, last_error,
-                next_attempt_at, delivered_at
-           FROM webhook_deliveries
-          WHERE status = 'pending' AND next_attempt_at <= $1
-          ORDER BY id
-          LIMIT $2
-            FOR UPDATE SKIP LOCKED",
-    )
-    .bind(SqlTimestamp(now))
-    .bind(BATCH)
-    .fetch_all(&mut *tx)
-    .await?;
-    if !due.is_empty() {
-        let ids: Vec<i32> = due.iter().map(|d| d.id).collect();
-        sqlx::query("UPDATE webhook_deliveries SET next_attempt_at = $2 WHERE id = ANY($1)")
-            .bind(&ids)
-            .bind(SqlTimestamp(lease_until))
-            .execute(&mut *tx)
-            .await?;
-    }
-    tx.commit().await?;
+    let clock = Clock {
+        at: now,
+        started: Instant::now(),
+    };
     // reqwest has no rustls provider of its own: choose one before building a client, whatever ran first (idempotent).
     crate::shared_cache::install_tls_provider();
+    let mut sending = JoinSet::new();
+    for due in claim(ctx, now).await?.into_values() {
+        sending.spawn(send_in_turn(ctx.clone(), clock, due));
+    }
+    let mut summary = Summary::default();
+    let mut fault = None;
+    while let Some(done) = sending.join_next().await {
+        match done {
+            Ok(Ok(outcomes)) => {
+                for outcome in outcomes {
+                    bump(match outcome {
+                        Some(Next::Delivered) => &mut summary.delivered,
+                        Some(Next::Retry(_)) => &mut summary.retrying,
+                        Some(Next::GiveUp) => &mut summary.failed,
+                        None => &mut summary.waiting,
+                    });
+                }
+            }
+            Ok(Err(e)) => fault = Some(e),
+            Err(e) => fault = Some(Error::string(&format!("a subscriber's sends stopped: {e}"))),
+        }
+    }
+    fault.map_or(Ok(summary), Err)
+}
+
+/// Claim what is due, by subscriber: at most [`PER_SUBSCRIBER`] each, the longest due first. `FOR UPDATE SKIP LOCKED` and a lease in
+/// `next_attempt_at` keep two runs from sending the same delivery, while a crashed run's rows fall due again once the lease ends.
+async fn claim(
+    ctx: &AppContext,
+    now: Timestamp,
+) -> Result<BTreeMap<uuid::Uuid, Vec<webhook_deliveries::Model>>> {
+    let lease_until = retry_time(now, CLAIM_LEASE.as_secs().cast_signed())?;
+    let mut tx = crate::db::pool(ctx).begin().await?;
+    let due: Vec<webhook_deliveries::Model> = sqlx::query_as(
+        "SELECT d.created_at, d.updated_at, d.id, d.pid, d.subscription_pid, d.event_id,
+                d.kind, d.subject, d.data, d.occurred_at, d.status, d.attempts, d.last_status, d.last_error,
+                d.next_attempt_at, d.delivered_at
+           FROM webhook_subscriptions s
+          CROSS JOIN LATERAL (
+                SELECT * FROM webhook_deliveries w
+                 WHERE w.subscription_pid = s.pid AND w.status = 'pending' AND w.next_attempt_at <= $1
+                 ORDER BY w.next_attempt_at, w.id
+                 LIMIT $2
+                   FOR UPDATE SKIP LOCKED) d
+          ORDER BY d.next_attempt_at, d.id",
+    )
+    .bind(SqlTimestamp(now))
+    .bind(PER_SUBSCRIBER)
+    .fetch_all(&mut *tx)
+    .await?;
+    let ids: Vec<i32> = due.iter().map(|d| d.id).collect();
+    due_at(&mut *tx, &ids, lease_until).await?;
+    tx.commit().await?;
+    let mut by_subscriber: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for delivery in due {
+        by_subscriber
+            .entry(delivery.subscription_pid)
+            .or_default()
+            .push(delivery);
+    }
+    Ok(by_subscriber)
+}
+
+/// Make these pending deliveries due at `at`.
+async fn due_at(on: impl sqlx::PgExecutor<'_>, ids: &[i32], at: Timestamp) -> Result<()> {
+    sqlx::query(
+        "UPDATE webhook_deliveries SET next_attempt_at = $2 WHERE id = ANY($1) AND status = 'pending'",
+    )
+    .bind(ids)
+    .bind(SqlTimestamp(at))
+    .execute(on)
+    .await?;
+    Ok(())
+}
+
+/// Send one subscriber's deliveries in turn, and say how each went (`None`: not tried). After one that must be retried the rest
+/// wait for the next run, as they do when the run is out of time: they are due again at once, and it does not count as an attempt.
+async fn send_in_turn(
+    ctx: AppContext,
+    clock: Clock,
+    due: Vec<webhook_deliveries::Model>,
+) -> Result<Vec<Option<Next>>> {
+    let mut outcomes = Vec::with_capacity(due.len());
+    let mut waiting = Vec::new();
+    let mut stopped = false;
+    for delivery in due {
+        if stopped || clock.started.elapsed() >= SENDING {
+            waiting.push(delivery.id);
+            outcomes.push(None);
+            continue;
+        }
+        let next = attempt(&ctx, clock, &delivery).await?;
+        stopped = matches!(next, Next::Retry(_));
+        outcomes.push(Some(next));
+    }
+    if !waiting.is_empty() {
+        due_at(crate::db::pool(&ctx), &waiting, clock.at).await?;
+    }
+    Ok(outcomes)
+}
+
+/// Send one delivery and record how it went.
+async fn attempt(
+    ctx: &AppContext,
+    clock: Clock,
+    delivery: &webhook_deliveries::Model,
+) -> Result<Next> {
     let allow_local =
         !ctx.environment.is_production_like() || ctx.environment.to_string() == "demo";
-    let mut summary = Summary::default();
-    for delivery in due {
-        let subscription = sqlx::query_as!(
-            webhook_subscriptions::Model,
-            r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, name, url, kinds, secret_ref,
-                      active, created_by
-                 FROM webhook_subscriptions WHERE pid = $1"#,
-            delivery.subscription_pid,
-        )
-        .fetch_optional(crate::db::pool(ctx))
-        .await?;
-        let attempts = next_attempt(delivery.attempts)?;
-        let (status, reason) = match subscription.filter(|s| s.active) {
-            None => (None, Some("subscription off".to_string())),
-            Some(s) => send(allow_local, &s, &delivery, now).await,
-        };
-        let next = if reason.as_deref() == Some("subscription off")
-            || reason.as_deref() == Some("secret not set") && attempts >= rules::MAX_ATTEMPTS
-        {
-            Next::GiveUp
-        } else {
-            rules::after_attempt(status, attempts)
-        };
-        let last_error = match next {
-            Next::Delivered => None,
-            _ => reason.or_else(|| status.map(|s| format!("HTTP {s}"))),
-        };
-        let (state, delivered_at, next_attempt_at) = match next {
-            Next::Delivered => {
-                crate::controllers::tally::bump(&mut summary.delivered);
-                ("delivered".to_string(), Some(now), None)
-            }
-            Next::Retry(wait) => {
-                crate::controllers::tally::bump(&mut summary.retrying);
-                (
-                    delivery.status.clone(),
-                    delivery.delivered_at.map(SqlTimestamp::get),
-                    Some(retry_time(now, wait)?),
-                )
-            }
-            Next::GiveUp => {
-                crate::controllers::tally::bump(&mut summary.failed);
-                (
-                    "failed".to_string(),
-                    delivery.delivered_at.map(SqlTimestamp::get),
-                    None,
-                )
-            }
-        };
-        sqlx::query!(
-            "UPDATE webhook_deliveries
-                SET attempts = $2, last_status = $3, last_error = $4, status = $5, delivered_at = $6, next_attempt_at = $7
-              WHERE id = $1",
-            delivery.id,
-            attempts,
-            status.map(i32::from),
-            last_error,
-            state,
-            delivered_at.map(SqlTimestamp),
-            next_attempt_at.map(SqlTimestamp),
-        )
-        .execute(crate::db::pool(ctx))
-        .await?;
-    }
-    Ok(summary)
+    let subscription = sqlx::query_as!(
+        webhook_subscriptions::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, name, url, kinds, secret_ref,
+                  active, created_by
+             FROM webhook_subscriptions WHERE pid = $1"#,
+        delivery.subscription_pid,
+    )
+    .fetch_optional(crate::db::pool(ctx))
+    .await?;
+    let attempts = next_attempt(delivery.attempts)?;
+    let (status, reason) = match subscription.filter(|s| s.active) {
+        None => (None, Some("subscription off".to_string())),
+        Some(s) => {
+            let sent = send(allow_local, &s, delivery, clock.now()?);
+            tokio::time::timeout(ONE_SEND, sent)
+                .await
+                .unwrap_or_else(|_| (None, Some("timed out".to_string())))
+        }
+    };
+    let next = if reason.as_deref() == Some("subscription off") {
+        Next::GiveUp
+    } else {
+        rules::after_attempt(status, attempts)
+    };
+    let last_error = match next {
+        Next::Delivered => None,
+        _ => reason.or_else(|| status.map(|s| format!("HTTP {s}"))),
+    };
+    let ended = clock.now()?;
+    let (state, delivered_at, next_attempt_at) = match next {
+        Next::Delivered => ("delivered", Some(ended), None),
+        Next::Retry(wait) => ("pending", None, Some(retry_time(ended, wait)?)),
+        Next::GiveUp => ("failed", None, None),
+    };
+    sqlx::query!(
+        "UPDATE webhook_deliveries
+            SET attempts = $2, last_status = $3, last_error = $4, status = $5, delivered_at = $6, next_attempt_at = $7,
+                updated_at = $8
+          WHERE id = $1",
+        delivery.id,
+        attempts,
+        status.map(i32::from),
+        last_error,
+        state,
+        delivered_at.map(SqlTimestamp),
+        next_attempt_at.map(SqlTimestamp),
+        SqlTimestamp(ended),
+    )
+    .execute(crate::db::pool(ctx))
+    .await?;
+    Ok(next)
 }
 
 /// The attempt number after `previous` attempts.
@@ -264,5 +361,22 @@ mod arithmetic_tests {
         );
         assert!(retry_time(Timestamp::MAX, 1).is_err());
         assert!(retry_time(now, i64::MAX).is_err());
+    }
+
+    /// The run's clock moves on from the time it was given, and a time past the calendar is an error.
+    #[test]
+    fn the_clock_moves_on_during_a_run() {
+        let at = Timestamp::UNIX_EPOCH;
+        let started = Instant::now();
+        let clock = Clock { at, started };
+        let first = clock.now().expect("time");
+        assert!(first >= at);
+        while started.elapsed().is_zero() {}
+        assert!(clock.now().expect("time") > at);
+        let last = Clock {
+            at: Timestamp::MAX,
+            started,
+        };
+        assert!(last.now().is_err());
     }
 }

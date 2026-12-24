@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, name, url, kinds, secret_ref,\n                      active, created_by\n                 FROM webhook_subscriptions WHERE pid = $1",
+  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, name, url, kinds, secret_ref,\n                  active, created_by\n             FROM webhook_subscriptions WHERE pid = $1",
   "describe": {
     "columns": [
       {
@@ -132,5 +132,5 @@
       true
     ]
   },
-  "hash": "a2c31618acf325c21b4ae6fae3c4a60895c605b3cdd38f9bb761ca70b38f6af7"
+  "hash": "6b53c2a549a1e40f1c26ad58edb1701ebe7ea5ee0ec3053c88994c20dcddea7c"
 }

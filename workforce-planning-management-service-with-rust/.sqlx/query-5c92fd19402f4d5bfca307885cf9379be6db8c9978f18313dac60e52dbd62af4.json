@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT subscription_pid, status FROM webhook_deliveries",
+  "query": "SELECT subscription_pid, status, count(*) AS \"count!\" FROM webhook_deliveries GROUP BY subscription_pid, status",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,12 @@
             "name": "status"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -31,8 +37,9 @@
     },
     "nullable": [
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "5c9c82d1153e415e4b9f3382b36bfbdb9d25fbf79f40035718ecb910830aa6e3"
+  "hash": "5c92fd19402f4d5bfca307885cf9379be6db8c9978f18313dac60e52dbd62af4"
 }
