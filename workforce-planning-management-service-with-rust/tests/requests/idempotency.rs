@@ -423,3 +423,111 @@ async fn a_request_whose_key_cannot_be_checked_does_not_run() {
     })
     .await;
 }
+
+/// A request that stalled until a retry took its key over keeps nothing: the retry's change is the only one (WPM-T829).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_stalled_request_whose_key_was_taken_over_keeps_nothing() {
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let made: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": crate::requests::a_person(), "organization_ref": an_org(), "worker_number": "T829-1",
+                "display_name": "Stalled Person", "employment_type": "permanent",
+                "department": "engineering", "job_title": "Engineer", "hired_on": "2020-01-05",
+            }))
+            .await
+            .json();
+        let worker = made["pid"].as_str().unwrap().to_string();
+        let send = |key: &'static str| {
+            request
+                .post(&format!("/api/workers/{worker}/status"))
+                .add_header("idempotency-key", key)
+                .json(&json!({ "to": "active" }))
+        };
+        let status = || async {
+            request
+                .get(&format!("/api/workers/{worker}"))
+                .await
+                .json::<Value>()["status"]
+                .clone()
+        };
+        let before = status().await;
+        // The request waits for the worker's row; meanwhile another request becomes the key's owner.
+        let stalled = crate::while_locked::while_locked(
+            &ctx,
+            &worker,
+            "SELECT id FROM workers WHERE pid = $1 FOR UPDATE",
+            "UPDATE idempotency_keys SET claim_token = $1 WHERE idem_key = 't829-taken-over-key-0001'",
+            send("t829-taken-over-key-0001"),
+        )
+        .await;
+        assert_eq!(stalled.status_code(), 409, "{}", stalled.text());
+        assert_eq!(status().await, before, "its change was rolled back");
+        let (owner, committed): (uuid::Uuid, bool) = sqlx::query_as(
+            "SELECT claim_token, committed_at IS NOT NULL FROM idempotency_keys WHERE idem_key = 't829-taken-over-key-0001'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!((owner.to_string(), committed), (worker.clone(), false), "the new owner's claim is untouched");
+        // The same request under a key it holds goes through.
+        let kept = send("t829-kept-key-0000000001").await;
+        assert_eq!(kept.status_code(), 200, "{}", kept.text());
+        assert_eq!(status().await, "active");
+        sqlx::query("DELETE FROM idempotency_keys WHERE idem_key LIKE 't829-%'")
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}
+
+/// Many retries at once of one abandoned request: one of them runs, and the rest wait or get its answer (WPM-T668).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn retries_that_race_for_an_abandoned_key_run_it_once() {
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let org = an_org();
+        let title = format!("Raced {}", uuid::Uuid::new_v4().simple());
+        let body = json!({ "organization_ref": org, "title": title, "body": "once" });
+        let send = || async {
+            request
+                .post("/api/announcements")
+                .add_header("idempotency-key", "t668-raced-key-000000001")
+                .json(&body)
+                .await
+        };
+        assert_eq!(send().await.status_code(), 200);
+        for round in 2..12 {
+            // As an abandoned claim is: nothing stored, nothing committed, and old enough to take over.
+            sqlx::query(
+                "UPDATE idempotency_keys SET status_code = NULL, content_type = NULL, response_body = NULL, committed_at = NULL,
+                        created_at = now() - interval '10 minutes' WHERE idem_key = 't668-raced-key-000000001'",
+            )
+            .execute(pool)
+            .await
+            .unwrap();
+            let (a, b, c, d) = tokio::join!(send(), send(), send(), send());
+            let ran = [&a, &b, &c, &d]
+                .iter()
+                .filter(|r| r.status_code() == 200 && r.maybe_header("idempotent-replayed").is_none())
+                .count();
+            assert_eq!(ran, 1, "round {round}");
+            assert!(
+                [&a, &b, &c, &d].iter().all(|r| matches!(r.status_code().as_u16(), 200 | 409)),
+                "round {round}"
+            );
+            assert_eq!(count(&request, &org, &title).await, round, "one more each round");
+        }
+        sqlx::query("DELETE FROM idempotency_keys WHERE idem_key = 't668-raced-key-000000001'")
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}

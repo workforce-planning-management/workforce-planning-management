@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A stalled request no longer repeats a change its retry already made** (WPM-T829). A request that waits so long that a retry takes over its `Idempotency-Key` is rolled back and
+  answers `409`. Before, only opening a payroll run was protected, and both changes were kept. A request without a key is not covered, as before.
 - **A person reads the lists that are theirs** (WPM-T827). With sign-in on, `GET /api/workers/{pid}/policies`, `/qualifications`, `/assignments`, `/equipment` and
   `/mandatory-learning` refused the person themself, so "My mandatory learning" never loaded. A colleague and the line manager are still refused.
 - **A misspelt setting or value is refused, not taken for something else** (WPM-T823). An event transport that is neither `memory` nor `outbox` stops the start: it used

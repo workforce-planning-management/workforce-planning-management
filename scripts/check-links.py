@@ -9,6 +9,8 @@ not a link, because it cannot resolve in a fresh clone.
 Skipped on purpose: `.sota/` (scan records) and two spec folders that are
 reference material written for other repositories, whose example links point
 at files that exist only there.
+
+The threat model rests its "mitigated" on tests it names, so each test file and test it names must exist too (WPM-T675).
 """
 import os
 import re
@@ -30,8 +32,51 @@ def markdown_files():
     return sorted(f for f in set(out) if f and not f.startswith(SKIP))
 
 
+THREAT_MODEL = "spec/governance/threat-model.md"
+PARTS = (
+    "",
+    "workforce-planning-management-service-with-rust/",
+    "workforce-planning-management-ui-with-svelte/",
+)
+
+
+def missing_tests(text, files, source):
+    """What the threat model names in backticks and the repository lacks: a source or test file, or a test's name."""
+    missing = []
+    for number, line in enumerate(text.split("\n"), 1):
+        for named in re.findall(r"`([^`\s]+)`", line):
+            if re.fullmatch(r"(tests|src|scripts|crates|spec|\.github)/[\w./@-]+\.\w+", named):
+                if not any(part + named in files for part in PARTS):
+                    missing.append((number, named))
+            # A test's name is a sentence: four words or more.
+            elif re.fullmatch(r"[a-z0-9]+(_[a-z0-9]+){3,}", named) and not re.search(rf"\bfn {named}\b", source):
+                missing.append((number, named))
+    return missing
+
+
+def threat_model_problems():
+    if not os.path.exists(os.path.join(ROOT, THREAT_MODEL)):
+        return [f"{THREAT_MODEL}: missing, so the tests it names are not checked"]
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        capture_output=True, encoding="utf-8", check=True, cwd=ROOT,
+    ).stdout.split("\0")
+    files = {f for f in listed if f and os.path.exists(os.path.join(ROOT, f))}
+    source = []
+    for name in files:
+        if name.endswith(".rs"):
+            with open(os.path.join(ROOT, name), encoding="utf-8") as handle:
+                source.append(handle.read())
+    with open(os.path.join(ROOT, THREAT_MODEL), encoding="utf-8") as handle:
+        text = handle.read()
+    return [
+        f"{THREAT_MODEL}:{number}: names {named}, which does not exist"
+        for number, named in missing_tests(text, files, "\n".join(source))
+    ]
+
+
 def main():
-    dead = []
+    dead = threat_model_problems()
     names = markdown_files()
     for name in names:
         path = os.path.join(ROOT, name)

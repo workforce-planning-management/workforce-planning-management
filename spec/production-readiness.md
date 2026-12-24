@@ -158,7 +158,8 @@ sign-in enforcement explicitly off** (see its header).
   succeeds, its response (at most 256 KiB) is kept for **one calendar day**. A repeat of the same method, path, query and
   body from the same caller gets that response again with `Idempotent-Replayed: true` and runs nothing. The same key
   with a different request is `422`. A repeat that arrives while the first is still running is `409` with
-  `Retry-After`; a claim never finished for 300 seconds is taken over. **A failure is not kept**, so the request can be
+  `Retry-After`; a claim never finished for 300 seconds is taken over, and the request that lost it keeps nothing: its change
+  is rolled back and it answers `409` (WPM-T829). **A failure is not kept**, so the request can be
   corrected and sent again under the same key. A request with no key, and every read, is untouched.
 - **A key belongs to the caller.** It is stored with the caller's identity (`anonymous` only while sign-in is off), and the
   middleware runs after sign-in and need-to-know, so one caller can never be answered with another's stored response.
@@ -166,7 +167,8 @@ sign-in enforcement explicitly off** (see its header).
   answers in the OpenAPI document, added in one place so none can be missed.
 - Stored responses may repeat personal data the first response held, which is why they are kept for one calendar day and
   no longer; see the [retention schedule](governance/retention-schedule.md).
-- Not done: a response over 256 KiB is returned but not kept (a repeat runs again); a request body over 1 MiB with a key
+- A response over 256 KiB is returned but not kept; a repeat is told that the request took effect and runs nothing (WPM-T668).
+- Not done: a request body over 1 MiB with a key
   is refused (`413`); a key is not shared between instances except through the database, which is shared.
 
 ## Decisions
