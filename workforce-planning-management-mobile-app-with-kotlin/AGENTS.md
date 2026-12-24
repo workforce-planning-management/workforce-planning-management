@@ -63,3 +63,6 @@ Report the test counts and lint result in the task entry, and say what was not
 run (an emulator, a device, TalkBack). A Robolectric test clicks a node only
 after `performScrollTo()`; a click on a node outside the viewport does nothing
 (found 2026-11-23: two tests passed a click to an off-screen button).
+
+A message the app reads or sends is a file in the service's `tests/contracts/mobile/` (WPM-D275). Change the file, the service and both cores in one commit; a member may be
+added, never removed.

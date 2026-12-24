@@ -25,3 +25,6 @@ through WPM-T638.)
 
 `swift test` (both test targets on macOS) and `make app` (the iOS Simulator build). Say in the task entry what was not
 run: a physical device, VoiceOver, a large Dynamic Type size, and sign-in against a real authentication service.
+
+A message the app reads or sends is a file in the service's `tests/contracts/mobile/` (WPM-D275). Change the file, the service and both cores in one commit; a member may be
+added, never removed.

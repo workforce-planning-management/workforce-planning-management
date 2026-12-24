@@ -11338,12 +11338,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description TimeOff */
+                /** @description Done */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["TimeOff"];
+                    };
                 };
                 default: components["responses"]["Error"];
             };
@@ -25478,6 +25480,54 @@ export interface components {
             proposed_last_day: string;
             reason: string | null;
             status: string;
+        };
+        /** @description One year of the caller's own time off, in calendar days. The mobile apps' cores decode it (WPM-T794). */
+        TimeOff: {
+            /** Format: date */
+            as_of: string;
+            balances: {
+                booked: number;
+                /** @description Null when no allowance is recorded: unknown, not zero. */
+                entitled: number | null;
+                /** @enum {string} */
+                kind: "annual" | "public_holiday" | "sick" | "parental" | "unpaid" | "other";
+                /** @description Null when no allowance is recorded: unknown, not zero. */
+                remaining: number | null;
+                /** @description Null when no allowance is recorded: unknown, not zero. */
+                remaining_if_requested_approved: number | null;
+                requested: number;
+                taken: number;
+                used: number;
+                year: number;
+            }[];
+            derivation: string;
+            history: {
+                absences: {
+                    absences: number;
+                    days: number;
+                    /** @enum {string} */
+                    kind: "annual" | "public_holiday" | "sick" | "parental" | "unpaid" | "other";
+                }[];
+                year: number;
+            }[];
+            requests: {
+                days: number;
+                /** Format: date */
+                end_on: string;
+                /** @enum {string} */
+                kind: "annual" | "public_holiday" | "sick" | "parental" | "unpaid" | "other";
+                /** Format: uuid */
+                pid: string;
+                /** @description Always null for sick leave (WPM-D73). */
+                reason: string | null;
+                /** Format: date */
+                start_on: string;
+                /** @enum {string} */
+                status: "requested" | "approved" | "rejected" | "cancelled";
+            }[];
+            /** @enum {string} */
+            unit: "calendar_days";
+            year: number;
         };
         WorkerSkill: {
             /** Format: date */

@@ -22,7 +22,20 @@ android {
         // java.time below API 26 (minSdk 24).
         isCoreLibraryDesugaringEnabled = true
     }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    buildTypes { debug { enableUnitTestCoverage = true } }
+    testCoverage { jacocoVersion = libs.versions.jacoco.get() }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Robolectric loads the app's classes itself, without a source location; JaCoCo skips such classes unless told not to.
+            all { test ->
+                test.extensions.configure<JacocoTaskExtension> {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
+            }
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }

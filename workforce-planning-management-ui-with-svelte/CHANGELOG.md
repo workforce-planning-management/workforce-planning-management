@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — an allowance that is not recorded says so (WPM-T794, 2026-12-24)
+
+- "My time off" shows "unknown" where no allowance is recorded. The cell was empty. The page's type now comes from the service's document, which says it can be absent.
+
 ### Fixed — what tests of the untested writes found (WPM-T803, 2026-12-24)
 
 - **A leaver's checklist:** a reason typed for skipping one item is not left for the next. The reason for leaving and the handover trail are words in the page's

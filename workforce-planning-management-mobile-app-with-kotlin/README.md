@@ -52,6 +52,7 @@ order: `-Plily.dir=<checkout>`, `LILY_DESIGN_SYSTEM_DIR`, then
 ```sh
 ./gradlew :core:test                 # the pure core
 ./gradlew :app:testDebugUnitTest     # the screens' semantics and the view model (Robolectric)
+./gradlew :core:jacocoTestReport :app:createDebugUnitTestCoverageReport   # the lines those tests run
 ./gradlew :app:lintDebug
 ./gradlew :app:assembleDebug         # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug          # onto a running emulator or device

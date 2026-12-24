@@ -1398,6 +1398,7 @@ const ANSWERS: &[(&str, &str, Answer)] = &[
         "put",
         Answer::Schema("DevelopmentPlanItem"),
     ),
+    ("/api/me/time-off", "get", Answer::Schema("TimeOff")),
     (
         "/api/me/leave-requests",
         "post",
@@ -1471,6 +1472,9 @@ fn blank_params(path: &str) -> String {
 fn answer_schemas() -> Value {
     let uuid = json!({ "type": "string", "format": "uuid" });
     let date = json!({ "type": "string", "format": "date" });
+    let kind = json!({ "type": "string", "enum": crate::rules::tokens::LEAVE_KINDS });
+    let days = json!({ "type": "integer" });
+    let unknown = json!({ "type": "integer", "nullable": true, "description": "Null when no allowance is recorded: unknown, not zero." });
     json!({
         "EmptyObject": { "type": "object", "description": "An object with nothing in it (`{}`).", "additionalProperties": false },
         "PidRef": { "type": "object", "required": ["pid"], "properties": { "pid": uuid } },
@@ -1490,6 +1494,47 @@ fn answer_schemas() -> Value {
             "type": "object",
             "required": ["pid", "measure_pid", "period_on", "value", "evidence", "source_document"],
             "properties": { "pid": uuid, "measure_pid": uuid, "period_on": date, "value": { "type": "integer", "format": "int64", "nullable": true, "description": "Unknown is null, never zero." }, "evidence": { "type": "string", "nullable": true }, "source_document": { "type": "string", "nullable": true } }
+        },
+        "TimeOff": {
+            "type": "object",
+            "description": "One year of the caller's own time off, in calendar days. The mobile apps' cores decode it (WPM-T794).",
+            "required": ["unit", "as_of", "year", "balances", "requests", "history", "derivation"],
+            "properties": {
+                "unit": { "type": "string", "enum": ["calendar_days"] },
+                "as_of": date,
+                "year": { "type": "integer" },
+                "balances": { "type": "array", "items": {
+                    "type": "object",
+                    "required": ["kind", "year", "entitled", "used", "taken", "booked", "requested", "remaining", "remaining_if_requested_approved"],
+                    "properties": {
+                        "kind": kind, "year": { "type": "integer" },
+                        "entitled": unknown, "used": days, "taken": days, "booked": days, "requested": days,
+                        "remaining": unknown, "remaining_if_requested_approved": unknown
+                    }
+                } },
+                "requests": { "type": "array", "items": {
+                    "type": "object",
+                    "required": ["pid", "kind", "start_on", "end_on", "days", "status", "reason"],
+                    "properties": {
+                        "pid": uuid, "kind": kind, "start_on": date, "end_on": date, "days": days,
+                        "status": { "type": "string", "enum": crate::rules::tokens::LEAVE_STATUSES },
+                        "reason": { "type": "string", "nullable": true, "description": "Always null for sick leave (WPM-D73)." }
+                    }
+                } },
+                "history": { "type": "array", "items": {
+                    "type": "object",
+                    "required": ["year", "absences"],
+                    "properties": {
+                        "year": { "type": "integer" },
+                        "absences": { "type": "array", "items": {
+                            "type": "object",
+                            "required": ["kind", "absences", "days"],
+                            "properties": { "kind": kind, "absences": { "type": "integer" }, "days": days }
+                        } }
+                    }
+                } },
+                "derivation": { "type": "string" }
+            }
         },
         "FlexibleRequested": { "type": "object", "required": ["pid", "decide_by"], "properties": { "pid": uuid, "decide_by": date } },
         "ResignationLogged": {
@@ -2120,6 +2165,72 @@ mod tests {
             have == now,
             "the UI's openapi.json is out of date: run `WORKFORCE_PLANNING_MANAGEMENT_WRITE_OPENAPI=1 cargo test --lib the_ui_copy` and then `pnpm api:types` in the UI"
         );
+    }
+
+    /// Whether `value` is what `schema` says: every member named, none left out, each of its kind.
+    fn fits(schema: &Value, value: &Value, at: &str) {
+        if value.is_null() {
+            assert_eq!(schema["nullable"], true, "{at} is null");
+            return;
+        }
+        if let Some(allowed) = schema["enum"].as_array() {
+            assert!(allowed.contains(value), "{at}: {value} is not listed");
+        }
+        match schema["type"].as_str() {
+            Some("object") => {
+                let members = value
+                    .as_object()
+                    .unwrap_or_else(|| panic!("{at} is no object"));
+                let named: Vec<&str> = schema["required"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect();
+                for name in &named {
+                    assert!(members.contains_key(*name), "{at} has no {name}");
+                }
+                for (name, member) in members {
+                    let of = schema["properties"].get(name);
+                    let of = of.unwrap_or_else(|| panic!("{at}.{name} is not documented"));
+                    fits(of, member, &format!("{at}.{name}"));
+                }
+            }
+            Some("array") => {
+                let items = value
+                    .as_array()
+                    .unwrap_or_else(|| panic!("{at} is no list"));
+                assert!(
+                    !items.is_empty(),
+                    "{at} is empty, so nothing in it is checked"
+                );
+                for item in items {
+                    fits(&schema["items"], item, at);
+                }
+            }
+            Some("integer") => assert!(value.is_i64(), "{at} is no integer"),
+            Some("boolean") => assert!(value.is_boolean(), "{at} is no boolean"),
+            Some("string") => assert!(value.is_string(), "{at} is no text"),
+            other => panic!("{at}: {other:?} is not checked here"),
+        }
+    }
+
+    /// The messages both mobile apps decode are the ones the document describes (WPM-T794). `tests/enforcement/mobile_contract.rs`
+    /// checks them against the service itself.
+    #[test]
+    fn the_mobile_apps_messages_are_documented() {
+        let doc = super::spec();
+        for (schema, file) in [
+            ("TimeOff", "time-off.json"),
+            ("LeaveRequested", "leave-requested.json"),
+            ("Problem", "refused.json"),
+        ] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/contracts/mobile")
+                .join(file);
+            let message = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            fits(&doc["components"]["schemas"][schema], &message, schema);
+        }
     }
 
     /// Every stated answer names an operation that exists, and every schema it points at exists.

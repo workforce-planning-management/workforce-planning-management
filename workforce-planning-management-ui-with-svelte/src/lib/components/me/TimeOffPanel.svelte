@@ -75,7 +75,7 @@
         {#each view.balances as b (b.kind)}
           <tr>
             <td>{tv(b.kind)}</td>
-            <td>{b.entitled}</td>
+            <td>{b.entitled ?? t("common.unknown")}</td>
             <td>{b.taken}</td>
             <td>{b.booked}</td>
             <td>{b.requested}</td>
