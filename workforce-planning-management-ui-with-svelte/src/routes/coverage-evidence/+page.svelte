@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { attempt, errorText, refusal } from "#lib/write.js";
+  import { attempt, errorText, refusal, sure } from "#lib/write.js";
   import { typedAmount } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
@@ -152,7 +152,9 @@
                   : "—"}
               </td>
               <td>
-                <button type="button" onclick={() => void done(() => retireCoverageEvidence(r.pid))}>
+                <button type="button" onclick={() => {
+                  if (sure(t("coverageEvidence.retire"), r.insurer)) void done(() => retireCoverageEvidence(r.pid));
+                }}>
                   {t("coverageEvidence.retire")}
                 </button>
               </td>

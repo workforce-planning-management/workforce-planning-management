@@ -195,6 +195,7 @@
     "noOrganization": "Không có tổ chức nào dành cho bạn.",
     "unknown": "không rõ",
     "notAllowed": "Bạn không có quyền thực hiện thay đổi này.",
+    "cannotBeUndone": "Không thể hoàn tác thao tác này.",
     "fromService": "Nội dung gốc của dịch vụ (tiếng Anh)",
     "add": "Thêm",
     "save": "Lưu",

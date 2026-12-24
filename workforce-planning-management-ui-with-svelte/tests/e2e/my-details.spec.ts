@@ -622,6 +622,7 @@ test("a resignation needs a second click, and can be taken back", async ({
     proposed_last_day: "2026-12-31",
     reason: "new_role",
   });
+  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByTestId("resign-withdraw").click();
   await expect(page.getByTestId("resign-status")).toHaveCount(0);
 });

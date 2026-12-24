@@ -195,6 +195,7 @@
     "noOrganization": "Ingen organisation er tilgængelig for dig.",
     "unknown": "ukendt",
     "notAllowed": "Du har ikke ret til at foretage denne ændring.",
+    "cannotBeUndone": "Dette kan ikke fortrydes.",
     "fromService": "Tjenestens egen formulering (engelsk)",
     "add": "Tilføj",
     "save": "Gem",

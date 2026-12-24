@@ -195,6 +195,7 @@
     "noOrganization": "Aucune organisation n'est disponible pour vous.",
     "unknown": "inconnu",
     "notAllowed": "Vous n'avez pas le droit d'effectuer ce changement.",
+    "cannotBeUndone": "Cette action est irréversible.",
     "fromService": "Formulation d'origine du service (en anglais)",
     "add": "Ajouter",
     "save": "Enregistrer",

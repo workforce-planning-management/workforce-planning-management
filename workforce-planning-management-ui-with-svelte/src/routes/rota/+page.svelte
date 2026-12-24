@@ -12,7 +12,7 @@
   import { todayIso } from "#lib/reader-calendar.js";
   import { arrow, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
   import {
@@ -312,8 +312,8 @@
       <button
         type="button"
         onclick={() => {
-          const id = view?.pid;
-          if (id) void run(() => retireRota(id), true);
+          const { pid, name: called } = view ?? {};
+          if (pid && sure(t("rota.retire"), called)) void run(() => retireRota(pid), true);
         }}
       >
         {t("rota.retire")}

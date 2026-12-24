@@ -8,8 +8,8 @@
 <script lang="ts">
   import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDecimal } from "#lib/locale-format.js";
-  import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { onMount } from "svelte";
+  import { createSections, section, unreadText } from "#lib/loader.svelte.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     capabilityAnalysis,
@@ -35,52 +35,40 @@
   let capability = $state<Capability | null>(null);
   let minProficiency = $state(3);
   let minDepth = $state(2);
-  let paths = $state<Paths>([]);
+  let paths = $state<Paths | null>(null);
   let selectedPath = $state("");
   let progress = $state<Progress | null>(null);
-  let error = $state<string | null>(null);
+  type Part = "matrix" | "analytics" | "capability" | "paths" | "progress";
+  const failed = $state<Record<Part, string | null>>({ matrix: null, analytics: null, capability: null, paths: null, progress: null });
 
-  $effect(() => {
-    void (async () => {
-      try {
-        matrix = await skillsMatrix();
-        analytics = await trainingAnalytics();
-        await loadCapability();
-        paths = await listPaths();
-        if (!selectedPath && paths.length > 0) {
-          selectedPath = paths[0]?.pid ?? "";
-        }
-        if (selectedPath) progress = await pathProgress(selectedPath);
-      } catch (cause) {
-        error = errorText(cause);
-      }
-    })();
-  });
-
-  const loadCapability = guardedLoad(
-    () => capabilityAnalysis({ minProficiency, minDepth }),
-    (found) => {
-      capability = found;
+  // Each part is read apart, so one that cannot be read says so in its own place and the others still show (WPM-R318, WPM-R328).
+  const parts = createSections<Part>(
+    {
+      matrix: section<Matrix | null>(skillsMatrix, (found) => (matrix = found), () => null),
+      analytics: section<Analytics | null>(() => trainingAnalytics(), (found) => (analytics = found), () => null),
+      capability: section<Capability | null>(
+        () => capabilityAnalysis({ minProficiency, minDepth }),
+        (found) => (capability = found),
+        () => null,
+      ),
+      paths: section<Paths | null>(listPaths, (found) => (paths = found), () => null),
+      progress: section<Progress | null>(() => pathProgress(selectedPath), (found) => (progress = found), () => null),
     },
-    (cause) => {
-      error = errorText(cause);
+    (name, message, cause) => {
+      // Refused (`403`), the matrix says so once for the page; the other parts are left out, since nothing broke.
+      failed[name] = message !== null && name !== "matrix" ? unreadText(cause) : message;
     },
   );
-
-  const readProgress = guardedLoad(
-    () => pathProgress(selectedPath),
-    (found) => {
-      progress = found;
-    },
-    (cause) => {
-      error = errorText(cause);
-    },
-  );
+  const loadCapability = () => parts.refresh("capability");
   async function loadProgress(pid: string) {
     selectedPath = pid;
     progress = null;
-    if (pid) await readProgress();
+    if (pid) await parts.refresh("progress");
   }
+  onMount(() => {
+    void parts.refresh("matrix", "analytics", "capability");
+    void parts.refresh("paths").then(() => loadProgress(paths?.[0]?.pid ?? ""));
+  });
 
   const matrixColumns = $derived<DataGridColumn[]>([
     { id: "department", pinned: "start", header: t("pages.learning.department"), sortable: true },
@@ -159,10 +147,10 @@
 <svelte:head><title>{tf("pages.learning.page_title", { learning: t("nav.learning") })}</title></svelte:head>
 
 <h1>{t("nav.learning")}</h1>
-{#if error}<ErrorNote testid="error" message={error} />{/if}
 
+<h2>{t("pages.learning.skills_matrix")}</h2>
+{#if failed.matrix}<ErrorNote testid="matrix-error" message={failed.matrix} />{/if}
 {#if matrix}
-  <h2>{t("pages.learning.skills_matrix")}</h2>
   <p class="muted">{matrix.note}</p>
   {#if matrix.matrix.length === 0}
     <p class="muted">{t("pages.learning.no_declared_skills_yet")}</p>
@@ -186,8 +174,9 @@
   {/if}
 {/if}
 
+{#if analytics || failed.analytics}<h2>{t("pages.learning.training_analytics")}</h2>{/if}
+{#if failed.analytics}<ErrorNote testid="analytics-error" message={failed.analytics} />{/if}
 {#if analytics}
-  <h2>{t("pages.learning.training_analytics")}</h2>
   <p class="muted">{tf("pages.learning.certs_expiring_by", { note: analytics.note, horizon: analytics.horizon })}</p>
   {#if analytics.departments.length === 0}
     <p class="muted">{t("pages.learning.no_training_enrolments_yet")}</p>
@@ -203,8 +192,9 @@
   {/if}
 {/if}
 
+{#if capability || failed.capability}<h2>{t("pages.learning.capability_analysis")}</h2>{/if}
+{#if failed.capability}<ErrorNote testid="capability-error" message={failed.capability} />{/if}
 {#if capability}
-  <h2>{t("pages.learning.capability_analysis")}</h2>
   <ServiceNote text={capability.derivation} />
   <p>
     <label>
@@ -245,8 +235,9 @@
   {/if}
 {/if}
 
-<h2>{t("pages.learning.learning_path_progress")}</h2>
-{#if paths.length > 0}
+{#if paths || failed.paths}<h2>{t("pages.learning.learning_path_progress")}</h2>{/if}
+{#if failed.paths}<ErrorNote testid="paths-error" message={failed.paths} />{/if}
+{#if paths && paths.length > 0}
   <p>
     <label>
       <select
@@ -260,10 +251,11 @@
       </select>
     </label>
   </p>
-{:else}
+{:else if paths}
   <p class="muted">{t("pages.learning.no_learning_paths_defined")}</p>
 {/if}
 
+{#if failed.progress}<ErrorNote testid="progress-error" message={failed.progress} />{/if}
 {#if progress}
   <ServiceNote text={progress.derivation} />
   {#if progress.members.length === 0}

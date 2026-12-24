@@ -286,6 +286,7 @@ test.describe("Statutory and mandatory learning", () => {
       worker_pid: WORKER.pid,
       completed_on: "2026-10-01",
     });
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Retire" }).click();
     await expect(page.getByTestId("req-row")).toHaveCount(0);
     expect(sent.map((s) => s.url)).toEqual(["add", "completion", "retire"]);

@@ -8,7 +8,7 @@
 <script lang="ts">
   import { formatDate } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     issueMyCredential,
@@ -88,7 +88,7 @@
           <strong>{e.activity}</strong> <span class="muted">— {formatDate(e.entry_date)}</span>
           {#if live}
             <span data-testid="credential-state">{tf("credentials.issued", { day: formatDate(live.issued_at) })}</span>
-            <button type="button" data-testid="credential-revoke" onclick={() => void revoke(live.pid)}>{t("credentials.revoke")}</button>
+            <button type="button" data-testid="credential-revoke" onclick={() => { if (sure(t("credentials.revoke"), e.activity)) void revoke(live.pid); }}>{t("credentials.revoke")}</button>
           {:else}
             {#if past}<span data-testid="credential-state" class="muted">{tf("credentials.revoked", { day: formatDate(past.revoked_at) })}</span>{/if}
             <button type="button" data-testid="credential-issue" onclick={() => void issue(e.pid)}>{t("credentials.issue")}</button>

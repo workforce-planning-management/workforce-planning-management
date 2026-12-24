@@ -195,6 +195,7 @@
     "noOrganization": "Er is geen organisatie voor je beschikbaar.",
     "unknown": "onbekend",
     "notAllowed": "Je hebt niet het recht om deze wijziging door te voeren.",
+    "cannotBeUndone": "Dit kan niet ongedaan worden gemaakt.",
     "fromService": "De eigen tekst van de dienst (Engels)",
     "add": "Toevoegen",
     "save": "Opslaan",

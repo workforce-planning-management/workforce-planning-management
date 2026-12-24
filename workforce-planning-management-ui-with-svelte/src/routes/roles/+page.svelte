@@ -5,8 +5,9 @@
   yardstick competency-gap analysis measures declared skills against.
 -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import ServiceNote from "#lib/components/ServiceNote.svelte";
-  import { guardedLoad } from "#lib/loader.svelte.js";
+  import { createSections, latestOnly, section, unreadText } from "#lib/loader.svelte.js";
   import EscoOccupationSeed from "#lib/components/roles/EscoOccupationSeed.svelte";
   import SfiaSkillSeed from "#lib/components/roles/SfiaSkillSeed.svelte";
   import RoleProfileDetail from "#lib/components/roles/RoleProfileDetail.svelte";
@@ -35,7 +36,7 @@
   type Frameworks = Awaited<ReturnType<typeof listFrameworks>>;
   type Progression = Awaited<ReturnType<typeof roleProgression>>;
 
-  let profiles = $state<Profiles>([]);
+  let profiles = $state<Profiles | null>(null);
   let skills = $state<Skills>([]);
   let selected = $state("");
   let coverage = $state<Coverage | null>(null);
@@ -55,8 +56,8 @@
 
   /** Profiles grouped profession → role (levels in order); own profiles last. */
   const groups = $derived.by(() => {
-    const byLabel = new Map<string, typeof profiles>();
-    for (const p of profiles) {
+    const byLabel = new Map<string, Profiles>();
+    for (const p of profiles ?? []) {
       const label = p.profession && p.role_name ? `${p.profession} — ${p.role_name}` : OTHER_PROFILES;
       byLabel.set(label, [...(byLabel.get(label) ?? []), p]);
     }
@@ -73,55 +74,55 @@
   const message = (cause: unknown) =>
     errorText(cause);
 
-  const loadProfiles = guardedLoad(
-    async () => {
-      const found = await listRoleProfiles(framework || undefined);
-      const known = await listFrameworks();
-      const wanted = await mobilityInterestSummary();
-      const pick = selected || found[0]?.pid || "";
-      const detail = pick
-        ? await Promise.all([getRoleProfile(pick), roleGap(pick), roleProgression(pick)])
-        : null;
-      return { found, known, wanted, pick, detail };
+  type Part = "skills" | "profiles" | "frameworks" | "interest";
+  type Detail = "profile" | "coverage" | "progression";
+  const failed = $state<Partial<Record<Part | Detail, string | null>>>({});
+  // Refused (`403`), the profiles say so; the other parts are left out, since nothing broke.
+  const say = (name: Part | Detail, message: string | null, cause?: unknown) => {
+    failed[name] = message !== null && name !== "profiles" && name !== "profile" ? unreadText(cause) : message;
+  };
+
+  // Each part is read apart: one that cannot be read says so in its own place and the others still show (WPM-R318, WPM-R328).
+  const lists = createSections<Part>(
+    {
+      skills: section<Skills>(() => listSkills(), (found) => (skills = found), () => []),
+      profiles: section<Profiles | null>(() => listRoleProfiles(framework || undefined), (found) => (profiles = found), () => null),
+      frameworks: section<Frameworks>(() => listFrameworks(), (found) => (frameworks = found), () => []),
+      interest: section<Interest | null>(() => mobilityInterestSummary(), (found) => (interest = found), () => null),
     },
-    ({ found, known, wanted, pick, detail }) => {
-      profiles = found;
-      frameworks = known;
-      interest = wanted;
-      if (!selected) selected = pick;
-      if (detail) [profile, coverage, progression] = detail;
+    say,
+  );
+  // The chosen profile. An answer for one that is no longer chosen is dropped, so it never stands under another's name.
+  const detail = createSections<Detail>(
+    {
+      profile: section<Profile | null>(() => getRoleProfile(selected), (found) => (profile = found), () => null),
+      coverage: section<Coverage | null>(() => roleGap(selected), (found) => (coverage = found), () => null),
+      progression: section<Progression | null>(() => roleProgression(selected), (found) => (progression = found), () => null),
     },
-    (cause) => {
-      error = message(cause);
-    },
+    say,
   );
 
-  $effect(() => {
-    void (async () => {
-      try {
-        skills = await listSkills();
-      } catch (cause) {
-        error = message(cause);
-      }
-      await loadProfiles();
-    })();
-  });
+  const newest = latestOnly();
+  /** Read the lists again, then the chosen profile (the first, when none is chosen). */
+  async function loadProfiles() {
+    const current = newest.begin();
+    await lists.refresh("profiles", "frameworks", "interest");
+    if (!current()) return;
+    selected ||= profiles?.[0]?.pid ?? "";
+    if (selected) await detail.refresh();
+    else detail.reset();
+  }
 
   async function select(pid: string) {
+    detail.reset();
     selected = pid;
-    profile = null;
-    coverage = null;
-    progression = null;
-    if (pid) {
-      try {
-        profile = await getRoleProfile(pid);
-        coverage = await roleGap(pid);
-        progression = await roleProgression(pid);
-      } catch (cause) {
-        error = message(cause);
-      }
-    }
+    if (pid) await detail.refresh();
   }
+
+  onMount(() => {
+    void lists.refresh("skills");
+    void loadProfiles();
+  });
 
   async function addProfile() {
     error = null;
@@ -152,6 +153,7 @@
   {t("pages.roles.a_role_profile_says_what_a_job")}
 </p>
 
+{#if failed.interest}<ErrorNote testid="interest-error" message={failed.interest} />{/if}
 {#if interest && interest.targets.length > 0}
   <h2>{t("pages.roles.employee_interest")}</h2>
   <ServiceNote text={interest.derivation} />
@@ -165,6 +167,8 @@
 {/if}
 
 <h2>{t("pages.roles.profiles")}</h2>
+{#if failed.frameworks}<ErrorNote testid="frameworks-error" message={failed.frameworks} />{/if}
+{#if failed.profiles}<ErrorNote testid="profiles-error" message={failed.profiles} />{/if}
 {#if frameworks.length > 0}
   <p>
     <label>
@@ -199,7 +203,7 @@
           {/each}
         </optgroup>
       {:else}
-        <option value="">{t("pages.roles.no_profiles_yet")}</option>
+        <option value="">{profiles ? t("pages.roles.no_profiles_yet") : failed.profiles ? "—" : t("common.loading")}</option>
       {/each}
     </select>
     {/key}
@@ -238,6 +242,10 @@
   />
 {/if}
 
+{#if failed.profile}<ErrorNote testid="profile-error" message={failed.profile} />{/if}
+{#if failed.skills}<ErrorNote testid="skills-error" message={failed.skills} />{/if}
+{#if failed.coverage}<ErrorNote testid="coverage-error" message={failed.coverage} />{/if}
+{#if failed.progression}<ErrorNote testid="progression-error" message={failed.progression} />{/if}
 {#if profile}
   <RoleProfileDetail
     {profile}

@@ -75,6 +75,7 @@ test.describe("Credentials", () => {
     await expect(panel.getByTestId("credential-state")).toContainText(
       "Issued 25 Oct 2026",
     );
+    page.once("dialog", (dialog) => void dialog.accept());
     await panel.getByTestId("credential-revoke").click();
     await expect(panel.getByTestId("credential-token-box")).toHaveCount(0);
     await expect(panel.getByTestId("credential-state")).toContainText(

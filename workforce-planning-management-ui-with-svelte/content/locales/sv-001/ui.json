@@ -195,6 +195,7 @@
     "noOrganization": "Ingen organisation är tillgänglig för dig.",
     "unknown": "okänt",
     "notAllowed": "Du har inte rätt att göra den här ändringen.",
+    "cannotBeUndone": "Detta kan inte ångras.",
     "fromService": "Tjänstens egen formulering (engelska)",
     "add": "Lägg till",
     "save": "Spara",

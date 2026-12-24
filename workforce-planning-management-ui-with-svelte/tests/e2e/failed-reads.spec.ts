@@ -256,3 +256,56 @@ test("a weekly pace the service refuses keeps the field that corrects it", async
   await expect(page.getByTestId("plan-error")).toHaveCount(0);
   await expect(page.getByTestId("plan-none")).toBeVisible();
 });
+
+test("the learning page: a part that cannot be read says so in its place, and the others still show", async ({
+  page,
+}) => {
+  await fails(page, "learning/skills-matrix");
+  await fails(page, "learning-paths");
+  await page.route("**/api/proxy/learning/training-analytics", (route) =>
+    route.fulfill({
+      json: {
+        as_of: "2026-07-20",
+        horizon: "2026-10-18",
+        note: "completion rate = completed / non-failed",
+        departments: [
+          {
+            department: "engineering",
+            by_status: { completed: 1 },
+            completion_rate: { numerator: 1, denominator: 1, value: 1 },
+            certs_expiring: 0,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/learning");
+  await expect(page.getByTestId("training-analytics")).toContainText(
+    "engineering",
+  );
+  await expect(page.getByTestId("matrix-error")).toContainText(WRONG);
+  await expect(page.getByTestId("paths-error")).toContainText(WRONG);
+  await expect(page.getByTestId("analytics-error")).toHaveCount(0);
+  await expect(page.getByText("No learning paths defined")).toHaveCount(0);
+});
+
+test("the learning page: parts the reader may not see are left out, and the page says so once", async ({
+  page,
+}) => {
+  for (const path of [
+    "learning/skills-matrix",
+    "learning/training-analytics",
+    "workforce-intelligence/capability-analysis",
+    "learning-paths",
+  ])
+    await page.route(`**/api/proxy/${path}**`, (route) =>
+      route.fulfill({ status: 403, json: {} }),
+    );
+  await page.goto("/learning");
+  await expect(page.getByTestId("matrix-error")).toBeVisible();
+  for (const part of ["analytics", "capability", "paths", "progress"])
+    await expect(page.getByTestId(`${part}-error`)).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Training analytics" }),
+  ).toHaveCount(0);
+});

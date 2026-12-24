@@ -11,7 +11,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
@@ -173,7 +173,7 @@
           <br />
           <span class="muted">{c.basis}</span>
           <button type="button" data-testid="category-edit" onclick={() => startEdit(c)}>{t("payGap.edit")}</button>
-          <button type="button" data-testid="category-delete" onclick={() => void remove(c.pid)}>{t("common.remove")}</button>
+          <button type="button" data-testid="category-delete" onclick={() => { if (sure(t("common.remove"), c.name)) void remove(c.pid); }}>{t("common.remove")}</button>
         </li>
       {/each}
     </ul>

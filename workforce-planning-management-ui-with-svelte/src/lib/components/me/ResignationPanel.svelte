@@ -6,7 +6,7 @@
 <script lang="ts">
   import { formatDate } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     getMyResignation,
@@ -76,7 +76,9 @@
       {#if resignation.reason}<span class="muted"> · {tv(resignation.reason)}</span>{/if}
     </p>
     {#if resignation.status === "logged"}
-      <button type="button" data-testid="resign-withdraw" onclick={() => void run(() => withdrawMyResignation(workerPid))}>{t("details.resign.withdraw")}</button>
+      <button type="button" data-testid="resign-withdraw" onclick={() => {
+        if (sure(t("details.resign.withdraw"))) void run(() => withdrawMyResignation(workerPid));
+      }}>{t("details.resign.withdraw")}</button>
     {/if}
   {/if}
   {#if !resignation || resignation.status !== "logged"}

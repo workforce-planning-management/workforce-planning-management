@@ -195,6 +195,7 @@
     "noOrganization": "没有可供您使用的组织。",
     "unknown": "未知",
     "notAllowed": "您无权进行此更改。",
+    "cannotBeUndone": "此操作无法撤消。",
     "fromService": "服务的原始表述（英文）",
     "add": "添加",
     "save": "保存",

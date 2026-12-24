@@ -156,5 +156,22 @@ test.describe("On-call rota", () => {
     await expect(page.getByTestId("rota-requests")).toContainText(
       MASKED_WORKER.display_name,
     );
+
+    // A retired rota cannot be brought back, so the page asks first, and "no" leaves it as it is.
+    const deleted: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "DELETE") deleted.push(request.url());
+    });
+    const retire = page.getByRole("button", { name: "Retire this rota" });
+    page.once("dialog", (dialog) => {
+      expect(dialog.message()).toContain("Platform on-call");
+      void dialog.dismiss();
+    });
+    await retire.click();
+    expect(deleted).toEqual([]);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await retire.click();
+    await expect.poll(() => deleted.length).toBe(1);
+    expect(deleted[0]).toContain(`/rotas/${rotaPid}`);
   });
 });

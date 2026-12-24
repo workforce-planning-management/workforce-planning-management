@@ -104,6 +104,7 @@ test.describe("Coverage evidence", () => {
       currency: "EUR",
       valid_to: "2026-12-01",
     });
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Retire" }).click();
     await expect(page.getByTestId("coverage-row")).toHaveCount(0);
     expect(sent.map((s) => s.url)).toEqual(["add", "retire"]);

@@ -9005,3 +9005,9 @@ some are closed already.
       own policies, qualifications, assignments, equipment and mandatory learning at `/api/workers/{pid}/…`, which the spec gives to "the person themself and HR": the
       five handlers asked for the right to change the record. So "My mandatory learning" on a person's own page never loaded. They use `own_or_writable_worker`
       (WPM-T759); a colleague and the line manager are still refused. Test: `a_person_reads_their_own_lists`.
+- [x] WPM-T828 (2026-12-24) **A write that cannot be taken back asks first, and a page's parts are read apart.** *(WPM-R326, WPM-R328)* Medium. Found while testing for WPM-T803.
+      **Done:** eight one-click writes with no way back ask first, in the page's language, naming what they are about (`sure` in `write.ts`): retiring a rota, an
+      announcement, a mandatory-learning requirement or coverage evidence, withdrawing a resignation, revoking a credential, completing a joiner's or leaver's record,
+      and removing a pay category. On `/roles`, the answer for one profile could arrive after another was chosen and stand under the other's name; it is dropped. On
+      `/roles` and `/learning`, one part that cannot be read says so in its own place, and no longer hides the parts after it; `/learning` says "no learning paths" only when
+      the list was read. Tests: `rota.spec.ts` (no sends nothing, yes sends once), `roles.spec.ts`, `failed-reads.spec.ts`. Writes that are easily redone still do not ask.

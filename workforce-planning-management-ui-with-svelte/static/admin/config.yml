@@ -292,6 +292,7 @@ collections:
               - { name: "noOrganization", label: "No Organization", widget: string, required: false, i18n: true }
               - { name: "unknown", label: "Unknown", widget: string, required: false, i18n: true }
               - { name: "notAllowed", label: "Not Allowed", widget: string, required: false, i18n: true }
+              - { name: "cannotBeUndone", label: "Cannot Be Undone", widget: string, required: false, i18n: true }
               - { name: "fromService", label: "From Service", widget: string, required: false, i18n: true }
               - { name: "add", label: "Add", widget: string, required: false, i18n: true }
               - { name: "save", label: "Save", widget: string, required: false, i18n: true }

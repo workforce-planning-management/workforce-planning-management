@@ -131,11 +131,11 @@ export function section<T>(
 /**
  * A page made of parts that are read apart: `refresh("leave")` reads one again after a change to it, and leaves the others
  * alone (WPM-R328). Each part shows as soon as its own answer arrives, and only its newest answer counts. `say` gets the
- * message of a part that failed, or `null`. `drop` forgets every answer still under way, for a page that moved to another record.
+ * message of a part that failed and what went wrong, or `null`. `drop` forgets every answer still under way, for a page that moved to another record.
  */
 export function createSections<K extends string>(
   sections: Record<K, Section>,
-  say: (name: K, message: string | null) => void,
+  say: (name: K, message: string | null, cause?: unknown) => void,
 ) {
   const names = Object.keys(sections) as K[];
   const guards = Object.fromEntries(
@@ -154,7 +154,7 @@ export function createSections<K extends string>(
           } catch (cause) {
             if (!current()) return;
             sections[name].clear();
-            say(name, messageOf(cause));
+            say(name, messageOf(cause), cause);
           }
         }),
       );

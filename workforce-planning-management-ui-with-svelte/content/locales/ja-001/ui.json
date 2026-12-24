@@ -195,6 +195,7 @@
     "noOrganization": "利用できる組織がありません。",
     "unknown": "不明",
     "notAllowed": "この変更を行う権限がありません。",
+    "cannotBeUndone": "この操作は元に戻せません。",
     "fromService": "サービス自体の文言（英語）",
     "add": "追加",
     "save": "保存",

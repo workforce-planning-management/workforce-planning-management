@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — a write that cannot be taken back asks first (WPM-T828, 2026-12-24)
+
+- **Asked about first, by name:** retiring a rota, an announcement, a mandatory-learning requirement or coverage evidence, withdrawing a resignation, revoking a credential,
+  completing a joiner's or leaver's record, and removing a pay category. Each was one click.
+- **Role profiles:** choosing another profile quickly no longer shows the first one's skills or coverage under the second one's name.
+- **Role profiles and Learning:** a part that cannot be read says so in its own place, and the other parts still show. "No learning paths" is said only when the list was read.
+
 ### Fixed — an allowance that is not recorded says so (WPM-T794, 2026-12-24)
 
 - "My time off" shows "unknown" where no allowance is recorded. The cell was empty. The page's type now comes from the service's document, which says it can be absent.

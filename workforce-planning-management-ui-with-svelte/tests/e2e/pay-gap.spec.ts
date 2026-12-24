@@ -288,6 +288,7 @@ test.describe("Pay gap", () => {
       basis: "Same skills and responsibility",
       job_titles: ["Carer", "Senior carer"],
     });
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByTestId("category-delete").click();
     await expect(page.getByTestId("categories-none")).toBeVisible();
   });
