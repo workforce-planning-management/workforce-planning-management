@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — payroll and the audit trail at size (WPM-T789, 2026-12-24)
+
+- A payroll run reads and writes a thousand people at a time, not one: 20,000 people took 2.9 s where they took 80.1 s (one laptop, debug build), with the same payslips.
+- A read that names many people records its audit entries in one statement, and the audit chain is checked in ranges, so a long one no longer meets the time limit of a
+  single statement. *Upgrade:* one migration adds two indexes, on `benefit_enrollments` and `workers`; writes to those tables wait while they are built.
+- A service that migrates when it starts (the demo, development) no longer holds its migrations to the time limits for a request (WPM-T791).
+
 ### Fixed — a restore ends with a service that can start (WPM-T800, 2026-12-24)
 
 - `scripts/restore.sh` says when the service's own database user still needs its grants, and the drill starts the service as that user. *Upgrade:* restore as

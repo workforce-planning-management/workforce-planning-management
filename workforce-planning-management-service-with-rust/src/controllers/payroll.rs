@@ -5,11 +5,13 @@
 //! worker's record-level ABAC pass (WPM-R15).
 
 use super::row_json;
+use crate::absent::AbsentIsEmpty as _;
 use crate::sql_time::SqlDate;
 use axa::extract::{Json, Path, Query};
 use axa::prelude::*;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 use super::{
@@ -387,6 +389,160 @@ async fn get_run(
     format::json(super::row_json(&run)?)
 }
 
+/// How many people a run reads and writes at once: four reads and one write for each thousand, where it was five statements for each
+/// person. A batch bounds what is held in memory: a thousand people's time entries for about five weeks (WPM-T789).
+const RUN_BATCH: usize = 1000;
+
+/// One approved time entry, as a run reads it.
+struct RunTime {
+    worked_on: SqlDate,
+    kind: String,
+    minutes: i32,
+}
+
+/// One live enrolment and what its plan costs the worker.
+struct RunPlan {
+    name: String,
+    currency: String,
+    worker_cost_minor: i64,
+    starts_on: SqlDate,
+    ends_on: Option<SqlDate>,
+}
+
+/// What a payroll run reads about a batch of people, by person. Someone with none has no entry.
+#[derive(Default)]
+struct RunReads {
+    time: HashMap<Uuid, Vec<RunTime>>,
+    plans: HashMap<Uuid, Vec<RunPlan>>,
+    /// The overtime status of each seat they hold.
+    seats: HashMap<Uuid, Vec<String>>,
+    /// The gross pay of each earlier run of the year.
+    earlier: HashMap<Uuid, Vec<i64>>,
+}
+
+async fn run_reads(
+    connection: &mut sqlx::PgConnection,
+    people: &[Uuid],
+    read_from: Date,
+    run: &payroll_runs::Model,
+    earlier_runs: &[Uuid],
+) -> Result<RunReads> {
+    let mut out = RunReads::default();
+    for row in sqlx::query!(
+        "SELECT worker_pid, worked_on, kind, minutes FROM time_entries
+          WHERE worker_pid = ANY($1) AND status = 'approved' AND worked_on >= $2 AND worked_on <= $3 AND deleted_at IS NULL
+          ORDER BY id",
+        people,
+        SqlDate(read_from),
+        run.period_end,
+    )
+    .fetch_all(&mut *connection)
+    .await?
+    {
+        out.time.entry(row.worker_pid).or_default().push(RunTime {
+            worked_on: row.worked_on,
+            kind: row.kind,
+            minutes: row.minutes,
+        });
+    }
+    // Each live enrollment's live plan, in enrollment order.
+    for row in sqlx::query!(
+        r#"SELECT e.worker_pid, p.name, p.currency, p.worker_cost_minor, e.starts_on, e.ends_on
+             FROM benefit_enrollments e
+             CROSS JOIN LATERAL (
+                 SELECT name, currency, worker_cost_minor FROM benefit_plans
+                  WHERE pid = e.plan_pid AND deleted_at IS NULL LIMIT 1
+             ) p
+            WHERE e.worker_pid = ANY($1) AND e.deleted_at IS NULL
+            ORDER BY e.id"#,
+        people,
+    )
+    .fetch_all(&mut *connection)
+    .await?
+    {
+        out.plans.entry(row.worker_pid).or_default().push(RunPlan {
+            name: row.name,
+            currency: row.currency,
+            worker_cost_minor: row.worker_cost_minor,
+            starts_on: row.starts_on,
+            ends_on: row.ends_on,
+        });
+    }
+    for row in sqlx::query!(
+        r#"SELECT holder_worker_pid AS "worker_pid!", overtime_status FROM positions
+            WHERE holder_worker_pid = ANY($1) AND state <> 'abolished' ORDER BY id"#,
+        people,
+    )
+    .fetch_all(&mut *connection)
+    .await?
+    {
+        out.seats
+            .entry(row.worker_pid)
+            .or_default()
+            .push(row.overtime_status);
+    }
+    if !earlier_runs.is_empty() {
+        for row in sqlx::query!(
+            "SELECT worker_pid, gross_minor FROM payslips
+              WHERE run_pid = ANY($1) AND worker_pid = ANY($2) AND deleted_at IS NULL",
+            earlier_runs,
+            people,
+        )
+        .fetch_all(&mut *connection)
+        .await?
+        {
+            out.earlier
+                .entry(row.worker_pid)
+                .or_default()
+                .push(row.gross_minor);
+        }
+    }
+    Ok(out)
+}
+
+/// The payslips of one batch, a column each, for one insert.
+#[derive(Default)]
+struct PayslipRows {
+    pid: Vec<Uuid>,
+    worker_pid: Vec<Uuid>,
+    currency: Vec<String>,
+    gross_minor: Vec<i64>,
+    deductions: Vec<serde_json::Value>,
+    net_minor: Vec<i64>,
+    statutory_overtime_minor: Vec<i64>,
+    employer_cost_minor: Vec<i64>,
+    employer_costs: Vec<serde_json::Value>,
+}
+
+impl PayslipRows {
+    async fn write(&self, connection: &mut sqlx::PgConnection, run: Uuid) -> Result<()> {
+        sqlx::query!(
+            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor,
+                                   statutory_overtime_minor, employer_cost_minor, employer_costs)
+             SELECT s.pid, $1, s.worker_pid, s.currency, s.gross_minor, s.deductions, s.net_minor,
+                    s.statutory_overtime_minor, s.employer_cost_minor, s.employer_costs
+               FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::bigint[], $6::jsonb[], $7::bigint[],
+                           $8::bigint[], $9::bigint[], $10::jsonb[]) WITH ORDINALITY
+                 AS s (pid, worker_pid, currency, gross_minor, deductions, net_minor,
+                       statutory_overtime_minor, employer_cost_minor, employer_costs, n)
+              ORDER BY s.n",
+            run,
+            &self.pid,
+            &self.worker_pid,
+            &self.currency,
+            &self.gross_minor,
+            &self.deductions,
+            &self.net_minor,
+            &self.statutory_overtime_minor,
+            &self.employer_cost_minor,
+            &self.employer_costs,
+        )
+        .execute(connection)
+        .await?;
+        Ok(())
+    }
+}
+
 /// `POST /api/payroll-runs/{pid}/calculate` — derive one payslip per
 /// salaried in-scope worker (never a contractor, WPM-D58) from salary × FTE, **approved**
 /// overtime in the period, and benefit worker-costs; stub tax
@@ -510,181 +666,153 @@ async fn calculate_run(
     };
     let mut count: u64 = 0;
     let mut benefits_not_deducted = Vec::new();
-    for worker in &staff {
-        let Some(salary) = worker.salary_minor else {
-            continue;
-        };
-        // A salary stored before a currency was required is taken as the stub's currency.
-        let currency = worker
-            .salary_currency
-            .clone()
-            .unwrap_or_else(|| stub.currency.clone());
-        // Approved time in the period → overtime minutes.
-        let entries = sqlx::query!(
-            "SELECT worked_on, kind, minutes FROM time_entries
-              WHERE worker_pid = $1 AND status = 'approved' AND worked_on >= $2 AND worked_on <= $3 AND deleted_at IS NULL
-              ORDER BY id",
-            worker.pid,
-            SqlDate(read_from),
-            run.period_end,
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        let mut days: std::collections::BTreeMap<Date, (i32, i32)> =
-            std::collections::BTreeMap::new();
-        for entry in entries
-            .iter()
-            .filter(|entry| entry.worked_on >= run.period_start)
-        {
-            let slot = days.entry(entry.worked_on.get()).or_default();
-            if entry.kind == "overtime" {
-                crate::controllers::tally::add(&mut slot.1, entry.minutes)?;
-            } else {
-                crate::controllers::tally::add(&mut slot.0, entry.minutes)?;
-            }
-        }
-        let overtime: i64 = days
-            .values()
-            .try_fold(0_i64, |sum, (regular, explicit)| {
-                let day =
-                    workforce::overtime_minutes(*regular, *explicit, worker.fte_percent, full_day)?;
-                sum.checked_add(i64::from(day))
-            })
-            .ok_or_else(|| {
-                crate::controllers::internal("overtime minutes could not be computed")
-            })?;
-        // Benefit worker-costs effective during the run period. One in another currency is not deducted, and the answer says so.
-        // Each live enrollment's live plan whose effective dates overlap the run, in enrollment order.
-        let plans = sqlx::query!(
-            r#"SELECT p.name, p.currency, p.worker_cost_minor, e.starts_on, e.ends_on
-                 FROM benefit_enrollments e
-                 CROSS JOIN LATERAL (
-                     SELECT name, currency, worker_cost_minor FROM benefit_plans
-                      WHERE pid = e.plan_pid AND deleted_at IS NULL LIMIT 1
-                 ) p
-                WHERE e.worker_pid = $1 AND e.deleted_at IS NULL
-                ORDER BY e.id"#,
-            worker.pid,
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        let mut benefit_costs = Vec::new();
-        for plan in &plans {
-            if rules::enrollment_covers_period(
-                plan.starts_on.get(),
-                plan.ends_on.map(SqlDate::get),
-                run.period_start.get(),
-                run.period_end.get(),
-            ) && plan.worker_cost_minor > 0
+    for batch in staff.chunks(RUN_BATCH) {
+        let pids: Vec<Uuid> = batch.iter().map(|worker| worker.pid).collect();
+        let mut reads = run_reads(&mut tx, &pids, read_from, &run, &earlier_runs).await?;
+        let mut slips = PayslipRows::default();
+        for worker in batch {
+            let Some(salary) = worker.salary_minor else {
+                continue;
+            };
+            // A salary stored before a currency was required is taken as the stub's currency.
+            let currency = worker
+                .salary_currency
+                .clone()
+                .unwrap_or_else(|| stub.currency.clone());
+            // Approved time in the period → overtime minutes.
+            let entries = reads.time.remove(&worker.pid).or_empty();
+            let mut days: std::collections::BTreeMap<Date, (i32, i32)> =
+                std::collections::BTreeMap::new();
+            for entry in entries
+                .iter()
+                .filter(|entry| entry.worked_on >= run.period_start)
             {
-                if plan.currency.eq_ignore_ascii_case(&currency) {
-                    benefit_costs.push((plan.name.clone(), plan.worker_cost_minor));
+                let slot = days.entry(entry.worked_on.get()).or_default();
+                if entry.kind == "overtime" {
+                    crate::controllers::tally::add(&mut slot.1, entry.minutes)?;
                 } else {
-                    benefits_not_deducted.push(serde_json::json!({
-                        "worker_pid": worker.pid,
-                        "worker_number": worker.worker_number,
-                        "plan": plan.name,
-                        "currency": plan.currency,
-                    }));
+                    crate::controllers::tally::add(&mut slot.0, entry.minutes)?;
                 }
             }
-        }
-        // The statutory premium: derived only for a person recorded as non-exempt, in a place with bands configured. Anything else adds
-        // nothing, and the advisory check says why (WPM-D169).
-        let seats: Vec<String> = sqlx::query_scalar!(
-            "SELECT overtime_status FROM positions WHERE holder_worker_pid = $1 AND state <> 'abolished' ORDER BY id",
-            worker.pid,
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        let mut worked: std::collections::BTreeMap<Date, u32> = std::collections::BTreeMap::new();
-        for entry in entries.iter().filter(|entry| entry.kind != "on_call") {
-            crate::controllers::tally::add(
-                worked.entry(entry.worked_on.get()).or_default(),
-                u32::try_from(entry.minutes.max(0_i32)).unwrap_or(0),
-            )?;
-        }
-        let found = statutory_outcome(
-            Some(worker),
-            &seats,
-            &worked,
-            None,
-            &OutcomeContext {
-                profile,
-                from: run.period_start.get(),
-                as_of: run.period_end.get(),
-                currency: &currency,
-                month_minutes: stub.month_minutes,
-                holidays: &holidays,
-            },
-        );
-        let premium = if found.name == "derived" {
-            found
-                .extra
-                .get("premium_minor")
-                .and_then(serde_json::Value::as_i64)
-                .unwrap_or(0)
-                .max(0)
-        } else {
-            0
-        };
-        let slip = rules::compute_payslip_with_premium(
-            &stub,
-            &currency,
-            salary,
-            worker.fte_percent,
-            overtime,
-            premium,
-            &benefit_costs,
-        )
-        .map_err(|e| unprocessable(&format!("payslip for {}: {e}", worker.worker_number)))?;
-        // The persist gate re-checks the invariant (WPM-R13).
-        rules::reconcile(&slip).map_err(|e| unprocessable(&e))?;
-        let earlier: i64 = if earlier_runs.is_empty() {
-            0
-        } else {
-            sqlx::query_scalar!(
-                "SELECT gross_minor FROM payslips WHERE run_pid = ANY($1) AND worker_pid = $2 AND deleted_at IS NULL",
-                &earlier_runs,
-                worker.pid,
+            let overtime: i64 = days
+                .values()
+                .try_fold(0_i64, |sum, (regular, explicit)| {
+                    let day = workforce::overtime_minutes(
+                        *regular,
+                        *explicit,
+                        worker.fte_percent,
+                        full_day,
+                    )?;
+                    sum.checked_add(i64::from(day))
+                })
+                .ok_or_else(|| {
+                    crate::controllers::internal("overtime minutes could not be computed")
+                })?;
+            // Benefit worker-costs effective during the run period. One in another currency is not deducted, and the answer says so.
+            // Each live enrollment's live plan whose effective dates overlap the run, in enrollment order.
+            let plans = reads.plans.remove(&worker.pid).or_empty();
+            let mut benefit_costs = Vec::new();
+            for plan in &plans {
+                if rules::enrollment_covers_period(
+                    plan.starts_on.get(),
+                    plan.ends_on.map(SqlDate::get),
+                    run.period_start.get(),
+                    run.period_end.get(),
+                ) && plan.worker_cost_minor > 0
+                {
+                    if plan.currency.eq_ignore_ascii_case(&currency) {
+                        benefit_costs.push((plan.name.clone(), plan.worker_cost_minor));
+                    } else {
+                        benefits_not_deducted.push(serde_json::json!({
+                            "worker_pid": worker.pid,
+                            "worker_number": worker.worker_number,
+                            "plan": plan.name,
+                            "currency": plan.currency,
+                        }));
+                    }
+                }
+            }
+            // The statutory premium: derived only for a person recorded as non-exempt, in a place with bands configured. Anything else adds
+            // nothing, and the advisory check says why (WPM-D169).
+            let seats = reads.seats.remove(&worker.pid).or_empty();
+            let mut worked: std::collections::BTreeMap<Date, u32> =
+                std::collections::BTreeMap::new();
+            for entry in entries.iter().filter(|entry| entry.kind != "on_call") {
+                crate::controllers::tally::add(
+                    worked.entry(entry.worked_on.get()).or_default(),
+                    u32::try_from(entry.minutes.max(0_i32)).unwrap_or(0),
+                )?;
+            }
+            let found = statutory_outcome(
+                Some(worker),
+                &seats,
+                &worked,
+                None,
+                &OutcomeContext {
+                    profile,
+                    from: run.period_start.get(),
+                    as_of: run.period_end.get(),
+                    currency: &currency,
+                    month_minutes: stub.month_minutes,
+                    holidays: &holidays,
+                },
+            );
+            let premium = if found.name == "derived" {
+                found
+                    .extra
+                    .get("premium_minor")
+                    .and_then(serde_json::Value::as_i64)
+                    .unwrap_or(0)
+                    .max(0)
+            } else {
+                0
+            };
+            let slip = rules::compute_payslip_with_premium(
+                &stub,
+                &currency,
+                salary,
+                worker.fte_percent,
+                overtime,
+                premium,
+                &benefit_costs,
             )
-            .fetch_all(&mut *tx)
-            .await?
-            .iter()
-            .try_fold(0_i64, |total, gross| total.checked_add(*gross))
-            .ok_or_else(|| {
-                unprocessable(&format!(
-                    "payslip for {}: earlier gross pay is too large to total",
-                    worker.worker_number
-                ))
-            })?
-        };
-        let (employer_cost, employer_costs) = employer_costs_for(
-            profile,
-            worker,
-            run.period_end.get(),
-            slip.gross_minor,
-            earlier,
-        )
-        .map_err(|e| unprocessable(&format!("payslip for {}: {e}", worker.worker_number)))?;
-        sqlx::query!(
-            "INSERT INTO payslips (pid, run_pid, worker_pid, currency, gross_minor, deductions, net_minor,
-                                   statutory_overtime_minor, employer_cost_minor, employer_costs, deleted_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)",
-            Uuid::new_v4(),
-            run.pid,
-            worker.pid,
-            currency,
-            slip.gross_minor,
-            serde_json::to_value(&slip.deductions).unwrap_or_default(),
-            slip.net_minor,
-            premium,
-            employer_cost,
-            employer_costs,
-        )
-        .execute(&mut *tx)
-        .await?;
-        crate::controllers::tally::bump(&mut count);
+            .map_err(|e| unprocessable(&format!("payslip for {}: {e}", worker.worker_number)))?;
+            // The persist gate re-checks the invariant (WPM-R13).
+            rules::reconcile(&slip).map_err(|e| unprocessable(&e))?;
+            let earlier = reads
+                .earlier
+                .remove(&worker.pid)
+                .or_empty()
+                .into_iter()
+                .try_fold(0_i64, i64::checked_add)
+                .ok_or_else(|| {
+                    unprocessable(&format!(
+                        "payslip for {}: earlier gross pay is too large to total",
+                        worker.worker_number
+                    ))
+                })?;
+            let (employer_cost, employer_costs) = employer_costs_for(
+                profile,
+                worker,
+                run.period_end.get(),
+                slip.gross_minor,
+                earlier,
+            )
+            .map_err(|e| unprocessable(&format!("payslip for {}: {e}", worker.worker_number)))?;
+            slips.pid.push(Uuid::new_v4());
+            slips.worker_pid.push(worker.pid);
+            slips.currency.push(currency);
+            slips.gross_minor.push(slip.gross_minor);
+            slips
+                .deductions
+                .push(serde_json::to_value(&slip.deductions)?);
+            slips.net_minor.push(slip.net_minor);
+            slips.statutory_overtime_minor.push(premium);
+            slips.employer_cost_minor.push(employer_cost);
+            slips.employer_costs.push(employer_costs);
+            crate::controllers::tally::bump(&mut count);
+        }
+        slips.write(&mut tx, run.pid).await?;
     }
     sqlx::query!(
         "UPDATE payroll_runs SET status = 'calculated' WHERE id = $1",

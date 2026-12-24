@@ -44,37 +44,65 @@ async fn recent(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<
     format::json(rows)
 }
 
+/// Entries checked by one statement: few enough to finish well inside the server's time limit for a statement.
+const VERIFY_RANGE: i64 = 20_000;
+
 /// Check the whole chain: every entry's hash is the hash of its content and the entry before it, in order. Reports the first
-/// place it breaks, the number of entries and the head hash to record somewhere the database cannot reach.
+/// place it breaks, the number of entries and the head hash to record somewhere the database cannot reach. It reads the chain in
+/// ranges, each starting from the last entry of the one before, so its length is not bounded by one statement's time (WPM-T789).
 pub(crate) async fn verify_chain(ctx: &AppContext) -> Result<ChainReport> {
-    let broken = sqlx::query_scalar!(
-        r#"SELECT chain_seq AS "chain_seq!" FROM (
-               SELECT chain_seq, prev_hash, entry_hash,
-                      audit_entry_hash(prev_hash, chain_seq, entity, entity_pid, action, actor, snapshot, created_at) AS recomputed,
-                      lag(entry_hash) OVER (ORDER BY chain_seq) AS previous,
-                      lag(chain_seq) OVER (ORDER BY chain_seq) AS previous_seq
-                 FROM audit_logs
-           ) t
-           WHERE entry_hash <> recomputed
-              OR prev_hash <> COALESCE(previous, repeat('0', 64))
-              OR chain_seq <> COALESCE(previous_seq, 0) + 1
-           ORDER BY chain_seq LIMIT 1"#
-    )
-    .fetch_optional(db::pool(ctx))
-    .await?;
-    let head = sqlx::query!(
-        r#"SELECT count(*)::bigint AS "entries!",
-                  (SELECT entry_hash FROM audit_logs ORDER BY chain_seq DESC LIMIT 1) AS head_hash
-             FROM audit_logs"#
-    )
-    .fetch_one(db::pool(ctx))
-    .await?;
-    Ok(ChainReport {
-        ok: broken.is_none(),
-        entries: head.entries,
-        head_hash: head.head_hash,
-        first_break: broken,
-    })
+    verify_chain_by(ctx, VERIFY_RANGE).await
+}
+
+/// [`verify_chain`] with `size` entries to a range. The report is the same whatever the size.
+///
+/// # Errors
+/// Propagates a database failure.
+pub async fn verify_chain_by(ctx: &AppContext, size: i64) -> Result<ChainReport> {
+    let mut report = ChainReport {
+        ok: true,
+        entries: 0,
+        head_hash: None,
+        first_break: None,
+    };
+    // Where the range before this one ended. The first entry is number 1, after no other.
+    let mut after = i64::MIN;
+    let mut last_seq = 0_i64;
+    let mut last_hash = "0".repeat(64);
+    loop {
+        let range = sqlx::query!(
+            r#"SELECT count(*) AS "entries!", max(chain_seq) AS last_seq,
+                      (array_agg(entry_hash ORDER BY chain_seq DESC))[1] AS last_hash,
+                      min(chain_seq) FILTER (WHERE broken) AS first_break
+                 FROM (
+                     SELECT chain_seq, entry_hash,
+                            entry_hash <> audit_entry_hash(prev_hash, chain_seq, entity, entity_pid, action, actor, snapshot, created_at)
+                            OR prev_hash <> COALESCE(lag(entry_hash) OVER (ORDER BY chain_seq), $3)
+                            OR chain_seq <> COALESCE(lag(chain_seq) OVER (ORDER BY chain_seq), $2) + 1 AS broken
+                       FROM (SELECT * FROM audit_logs WHERE chain_seq > $1 ORDER BY chain_seq LIMIT $4) r
+                 ) checked"#,
+            after,
+            last_seq,
+            last_hash,
+            size,
+        )
+        .fetch_one(db::pool(ctx))
+        .await?;
+        let (Some(seq), Some(hash)) = (range.last_seq, range.last_hash) else {
+            break;
+        };
+        crate::controllers::tally::add(&mut report.entries, range.entries)?;
+        report.first_break = report.first_break.or(range.first_break);
+        after = seq;
+        last_seq = seq;
+        last_hash.clone_from(&hash);
+        report.head_hash = Some(hash);
+        if range.entries < size {
+            break;
+        }
+    }
+    report.ok = report.first_break.is_none();
+    Ok(report)
 }
 
 /// `GET /api/audits/verify` — check the whole audit chain (WPM-R115). Reports the first break,

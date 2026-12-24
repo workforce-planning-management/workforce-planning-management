@@ -8,7 +8,8 @@
   `db reset` and `db truncate` are refused in production (WPM-R237).
 - **Back up first, every time.** Run `scripts/backup.sh`, check it, then migrate.
 - **Production does not migrate on start** (`auto_migrate: false`). Migrating is a step
-  you take on purpose.
+  you take on purpose. A migration may take as long as it needs: neither `db migrate` nor a start that migrates (the demo, development)
+  holds it to the limits on a request's statements (`DB_STATEMENT_TIMEOUT_MS`, `DB_LOCK_TIMEOUT_MS`).
 - Pin the version you deploy: a release tag and the image or commit it was built from
   (`.github/workflows/release.yml`).
 

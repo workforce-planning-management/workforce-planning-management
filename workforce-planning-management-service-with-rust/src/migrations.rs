@@ -171,9 +171,27 @@ async fn accept_v0_1_4_wording(pool: &PgPool) -> Result<()> {
 /// Apply what is pending, after adopting a `SeaORM` history. `sqlx` holds a lock while it migrates, so instances booting together
 /// take turns.
 ///
+/// It runs on a connection of its own to the same database, with no limit on a statement or on a wait for a lock: those that `pool`
+/// carries are for a request (WPM-R307), and an index on a large table takes longer (WPM-T791).
+///
 /// # Errors
 /// An unknown or broken `SeaORM` history, a failed migration, or an applied migration whose file has changed.
 pub async fn up(pool: &PgPool) -> Result<()> {
+    let unlimited = pool
+        .connect_options()
+        .as_ref()
+        .clone()
+        .options([("statement_timeout", "0"), ("lock_timeout", "0")]);
+    let own = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(unlimited)
+        .await?;
+    let outcome = apply_pending(&own).await;
+    own.close().await;
+    outcome
+}
+
+async fn apply_pending(pool: &PgPool) -> Result<()> {
     adopt_seaorm_history(pool).await?;
     accept_v0_1_4_wording(pool).await?;
     MIGRATOR
@@ -227,7 +245,7 @@ mod tests {
 
     #[test]
     fn every_migration_file_has_a_seaorm_shaped_version() {
-        assert_eq!(MIGRATOR.iter().count(), 152);
+        assert_eq!(MIGRATOR.iter().count(), 153);
         for m in MIGRATOR.iter() {
             let name = format!(
                 "m{}_{}_x",

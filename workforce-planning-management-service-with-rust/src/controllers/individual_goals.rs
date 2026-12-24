@@ -210,19 +210,21 @@ pub(crate) async fn audit_reads(
     if goals.is_empty() {
         return Ok(());
     }
-    // A read changes nothing, so its entries go on a connection of their own.
-    let mut connection = db::pool(ctx).acquire().await?;
-    for goal in goals {
-        db::audit(
-            &mut connection,
-            "goal",
-            goal.pid,
-            "goals_read",
-            caller.actor(),
-            None,
-        )
-        .await?;
-    }
+    let pids: Vec<Uuid> = goals.iter().map(|goal| goal.pid).collect();
+    audit_goal_reads(ctx, caller, &pids).await
+}
+
+/// One `goals_read` entry for each goal shown. A read changes nothing, so they go on a connection of their own.
+async fn audit_goal_reads(ctx: &AppContext, caller: &MaybeAuthUser, goals: &[Uuid]) -> Result<()> {
+    let rows: Vec<_> = goals.iter().map(|goal| (*goal, None)).collect();
+    db::audit_many(
+        &mut *db::pool(ctx).acquire().await?,
+        "goal",
+        "goals_read",
+        caller.actor(),
+        &rows,
+    )
+    .await?;
     Ok(())
 }
 
@@ -975,18 +977,8 @@ async fn review_goals(
     .fetch_all(db::pool(&ctx))
     .await?;
     if review.status == "shared" {
-        let mut connection = db::pool(&ctx).acquire().await?;
-        for outcome in &outcomes {
-            db::audit(
-                &mut connection,
-                "goal",
-                outcome.goal_pid,
-                "goals_read",
-                caller.actor(),
-                None,
-            )
-            .await?;
-        }
+        let shown: Vec<Uuid> = outcomes.iter().map(|outcome| outcome.goal_pid).collect();
+        audit_goal_reads(&ctx, &caller, &shown).await?;
         return format::json(serde_json::json!({
             "review_pid": review.pid,
             "frozen": true,

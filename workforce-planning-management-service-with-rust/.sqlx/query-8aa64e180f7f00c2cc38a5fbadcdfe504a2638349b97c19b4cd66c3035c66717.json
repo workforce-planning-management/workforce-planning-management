@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT worked_on, kind, minutes FROM time_entries\n              WHERE worker_pid = $1 AND status = 'approved' AND worked_on >= $2 AND worked_on <= $3 AND deleted_at IS NULL\n              ORDER BY id",
+  "query": "SELECT worker_pid, worked_on, kind, minutes FROM time_entries\n          WHERE worker_pid = ANY($1) AND status = 'approved' AND worked_on >= $2 AND worked_on <= $3 AND deleted_at IS NULL\n          ORDER BY id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "worker_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "worker_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "worked_on",
         "type_info": "Date",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "kind",
         "type_info": "Varchar",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "minutes",
         "type_info": "Int4",
         "origin": {
@@ -39,7 +50,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
+        "UuidArray",
         "Date",
         "Date"
       ]
@@ -47,8 +58,9 @@
     "nullable": [
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "cb63695821fc3f72c26a7b23724bffa0395526fa821f9de69e7805bcd8da290c"
+  "hash": "8aa64e180f7f00c2cc38a5fbadcdfe504a2638349b97c19b4cd66c3035c66717"
 }

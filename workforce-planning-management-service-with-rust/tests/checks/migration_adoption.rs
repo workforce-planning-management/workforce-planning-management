@@ -299,3 +299,51 @@ async fn a_seaorm_history_with_a_gap_stops_the_boot() {
     .await
     .expect("drop");
 }
+
+/// A service that migrates when it starts does so on connections that carry a request's limits. The migrations are not held to them
+/// (WPM-T791): with a limit of one millisecond, none of the larger ones could finish.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test main -- --ignored`"]
+async fn a_start_migrates_without_the_limits_of_a_request() {
+    let name = format!(
+        "wpm_adoption_{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..12]
+    );
+    let mut admin = PgConnection::connect(&admin_url()).await.expect("connect");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&mut admin)
+        .await
+        .expect("create");
+    let limited = url_for(&name)
+        .parse::<sqlx::postgres::PgConnectOptions>()
+        .expect("options")
+        .options([("statement_timeout", "1"), ("lock_timeout", "1")]);
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(limited)
+        .await
+        .expect("pool");
+    let slow = pool.execute("SELECT pg_sleep(0.2)").await;
+    assert!(slow.is_err(), "the limit is in force on the server's pool");
+    up(&pool).await.expect("migrate");
+    // The server's own connections keep their limits.
+    let limit: String = sqlx::query_scalar("SHOW statement_timeout")
+        .fetch_one(&pool)
+        .await
+        .expect("limit");
+    assert_eq!(limit, "1ms");
+    pool.close().await;
+    let mut check = PgConnection::connect(&url_for(&name)).await.expect("check");
+    let applied: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+        .fetch_one(&mut check)
+        .await
+        .expect("count");
+    assert_eq!(applied, i64::try_from(MIGRATOR.iter().count()).unwrap());
+    check.close().await.expect("close");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {name} WITH (FORCE)"
+    )))
+    .execute(&mut admin)
+    .await
+    .expect("drop");
+}

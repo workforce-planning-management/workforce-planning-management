@@ -259,3 +259,82 @@ async fn a_change_whose_audit_row_fails_is_not_kept() {
     })
     .await;
 }
+
+/// A long chain is checked in ranges (WPM-T789): the size of a range changes nothing in the report, and a break on the edge
+/// between two ranges is found like any other.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_chain_checked_in_ranges_reports_the_same() {
+    use workforce_planning_management::controllers::audits::verify_chain_by;
+    use workforce_planning_management::db;
+    crate::requests::request_open(|_request, ctx| async move {
+        let empty = verify_chain_by(&ctx, 2).await.unwrap();
+        let had = empty.entries;
+        // One statement for many entries, in the order given.
+        let rows: Vec<_> = (0..6)
+            .map(|n| {
+                (
+                    uuid::Uuid::from_u128(n),
+                    (n % 2 == 0).then(|| json!({ "n": n })),
+                )
+            })
+            .collect();
+        let mut connection = db::pool(&ctx).acquire().await.unwrap();
+        db::audit_many(&mut connection, "probe", "read", Some("tester"), &rows)
+            .await
+            .unwrap();
+        db::audit_many(&mut connection, "probe", "read", None, &[])
+            .await
+            .unwrap();
+        drop(connection);
+        let written: Vec<(uuid::Uuid, Option<Value>)> = sqlx::query_as(
+            "SELECT entity_pid, snapshot FROM audit_logs WHERE entity = 'probe' ORDER BY chain_seq",
+        )
+        .fetch_all(db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(written, rows);
+
+        let whole = verify_chain_by(&ctx, 1000).await.unwrap();
+        assert!(whole.ok);
+        assert_eq!(whole.entries, had + 6);
+        for size in 1..=7 {
+            let report = verify_chain_by(&ctx, size).await.unwrap();
+            assert_eq!(
+                (
+                    report.ok,
+                    report.entries,
+                    report.head_hash,
+                    report.first_break
+                ),
+                (true, whole.entries, whole.head_hash.clone(), None),
+                "in ranges of {size}"
+            );
+        }
+        sqlx::raw_sql("ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_immutable")
+            .execute(db::pool(&ctx))
+            .await
+            .unwrap();
+        let gone = had + 3;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM audit_logs WHERE chain_seq = {gone}"
+        )))
+        .execute(db::pool(&ctx))
+        .await
+        .unwrap();
+        for size in 1..=7 {
+            let report = verify_chain_by(&ctx, size).await.unwrap();
+            assert_eq!(
+                (report.ok, report.entries, report.first_break),
+                (false, had + 5, Some(gone + 1)),
+                "in ranges of {size}"
+            );
+        }
+        sqlx::raw_sql("ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_immutable")
+            .execute(db::pool(&ctx))
+            .await
+            .unwrap();
+    })
+    .await;
+}

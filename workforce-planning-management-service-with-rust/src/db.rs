@@ -46,6 +46,44 @@ pub async fn audit(
     Ok(())
 }
 
+/// Record one audit entry for each of `rows` (whose record, and its snapshot), in their order, all for the same action: one statement
+/// for a read that names many, so the lock that chains the entries is held for one round trip and not one for each (WPM-T789).
+///
+/// # Errors
+/// Propagates a database failure.
+pub async fn audit_many(
+    connection: &mut sqlx::PgConnection,
+    entity: &str,
+    action: &str,
+    actor: Option<&str>,
+    rows: &[(Uuid, Option<serde_json::Value>)],
+) -> Result<(), sqlx::Error> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let pids: Vec<Uuid> = rows.iter().map(|(pid, _)| *pid).collect();
+    // No snapshot travels as JSON `null`, and is stored as none.
+    let snapshots: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|(_, snapshot)| snapshot.clone().unwrap_or(serde_json::Value::Null))
+        .collect();
+    sqlx::query!(
+        "INSERT INTO audit_logs (entity, entity_pid, action, actor, snapshot)
+         SELECT $1, r.pid, $2, $3, NULLIF(r.snapshot, 'null'::jsonb)
+           FROM unnest($4::uuid[], $5::jsonb[]) WITH ORDINALITY AS r (pid, snapshot, n)
+          ORDER BY r.n",
+        entity,
+        action,
+        actor,
+        &pids,
+        &snapshots,
+    )
+    .execute(&mut *connection)
+    .await?;
+    crate::idempotency::mark_committed(connection).await?;
+    Ok(())
+}
+
 /// Tell a worker something: the notification write for a `sqlx` transaction.
 ///
 /// # Errors

@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"entries!\", max(chain_seq) AS last_seq,\n                      (array_agg(entry_hash ORDER BY chain_seq DESC))[1] AS last_hash,\n                      min(chain_seq) FILTER (WHERE broken) AS first_break\n                 FROM (\n                     SELECT chain_seq, entry_hash,\n                            entry_hash <> audit_entry_hash(prev_hash, chain_seq, entity, entity_pid, action, actor, snapshot, created_at)\n                            OR prev_hash <> COALESCE(lag(entry_hash) OVER (ORDER BY chain_seq), $3)\n                            OR chain_seq <> COALESCE(lag(chain_seq) OVER (ORDER BY chain_seq), $2) + 1 AS broken\n                       FROM (SELECT * FROM audit_logs WHERE chain_seq > $1 ORDER BY chain_seq LIMIT $4) r\n                 ) checked",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "entries!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_seq",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_hash",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "first_break",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0a2429cb5569bc47f633d05646736316a4a55ea1b943b1455027220f60f264b2"
+}
