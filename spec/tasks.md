@@ -8869,9 +8869,16 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### Coverage and documents
 
-- [ ] WPM-T802 (2026-12-22) **Service coverage to 99% of lines.** *(WPM-R327, WPM-D268)* Now 98.01%: 872 more lines. Start with `app.rs`, `payroll.rs`,
+- [~] WPM-T802 (2026-12-22) **Service coverage to 99% of lines.** *(WPM-R327, WPM-D268)* Was 98.01%: 872 more lines. Start with `app.rs`, `payroll.rs`,
       `paseto.rs`, `assessments.rs`, `development.rs`, `scheduler.rs`, `organizations.rs` and `idempotency.rs`. Raise CI's floor to 98% at once, then with
-      each step. Domain and matcher floors go to 99%.
+      each step. Domain and matcher floors go to 99%. **Part done (2026-12-24):** **98.64%** (85,889 of 87,075 lines, run locally with every suite but the OIDC build's);
+      CI's floors are 98% for the service and 99% for the domain crate and the matcher. The new tests are of behaviour, not of lines: the program itself is run as an
+      operator runs it (`tests/checks/program.rs`: `check` shows no password, `db` destroys nothing without leave, a start binds a database and refuses another
+      deployment's, the scheduler makes up a missed run and lets it finish before it stops, and a failed job is not recorded as a success); a reader in one organization
+      sees only its people in ten reads that hold every organization's (`tests/enforcement_org_scope.rs`); a rotated sign-in key is found without a restart, once
+      (`tests/enforcement_key_rotation.rs`); a policy file that breaks leaves the live policy in place; a payroll run marked as repeating a month is not calculated or approved;
+      a request whose idempotency key cannot be checked does not run. They found no fault. **Left:** about 300 lines to 99%, most of them errors that need a database or
+      an upstream to fail part-way.
 - [~] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Was 14.28% from unit tests; the browser tests' share was unknown.
       Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
       review and contact details (cancel, failure keeps input, double submit, reload keeps edits). **Part done (2026-12-24):** `pnpm run coverage` measures both;

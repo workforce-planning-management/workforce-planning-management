@@ -45,6 +45,18 @@ async fn an_unreadable_or_invalid_policy_falls_back_to_the_default_and_a_reload_
     );
     reload_policy();
     assert_eq!(*policy().current(), reference);
+
+    // A reload that fails keeps the live policy: a typo in the file must not put the wider default in place of a stricter one.
+    for (inline, file) in [
+        (Some("{ not json"), None),
+        (None, Some("/nonexistent/abac-policy.json")),
+    ] {
+        set(INLINE, inline);
+        set(FILE, file);
+        reload_policy();
+        assert_eq!(*policy().current(), reference, "{inline:?} {file:?}");
+    }
+    set(INLINE, None);
     set(FILE, None);
     reload_policy();
     assert_eq!(*policy().current(), default);

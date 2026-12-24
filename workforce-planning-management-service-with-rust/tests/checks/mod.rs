@@ -8,5 +8,6 @@ mod no_union_membership;
 mod one_connection;
 mod personal_data_inventory;
 mod post_quantum_tls;
+mod program;
 mod route_coverage;
 mod scheduler_config;
