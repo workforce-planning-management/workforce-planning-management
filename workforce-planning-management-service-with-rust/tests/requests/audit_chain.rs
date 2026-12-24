@@ -312,17 +312,17 @@ async fn a_chain_checked_in_ranges_reports_the_same() {
                 "in ranges of {size}"
             );
         }
-        sqlx::raw_sql("ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_immutable")
-            .execute(db::pool(&ctx))
-            .await
-            .unwrap();
+        // The service's own role cannot do this (scripts/verify-db-roles.sh): the schema's owner can, and the check finds it.
         let gone = had + 3;
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-            "DELETE FROM audit_logs WHERE chain_seq = {gone}"
-        )))
-        .execute(db::pool(&ctx))
-        .await
-        .unwrap();
+        crate::requests::ddl(
+            &ctx,
+            &format!(
+                "ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_immutable;
+                 DELETE FROM audit_logs WHERE chain_seq = {gone};
+                 ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_immutable;"
+            ),
+        )
+        .await;
         for size in 1..=7 {
             let report = verify_chain_by(&ctx, size).await.unwrap();
             assert_eq!(
@@ -331,10 +331,6 @@ async fn a_chain_checked_in_ranges_reports_the_same() {
                 "in ranges of {size}"
             );
         }
-        sqlx::raw_sql("ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_immutable")
-            .execute(db::pool(&ctx))
-            .await
-            .unwrap();
     })
     .await;
 }
