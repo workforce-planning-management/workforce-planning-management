@@ -26,8 +26,13 @@
 #      empty schema (neither makes a target non-empty), this time as an operator would: with
 #      the exported ledger, so that restore.sh ITSELF replays the erasures (WPM-T719); check
 #      the person is erased again;
-#   7. start the real service on that restored and replayed database and check it answers with
-#      the same worker count and treats the erased person as gone.
+#      The restore runs as wpm_migrator, on a server that has the least-privilege roles (WPM-R123): restore.sh must
+#      say that roles.sql is still to be run, and must have nothing to say once it has been (WPM-T800);
+#   7. start the real service on that restored and replayed database AS ITS OWN USER, wpm_app, check it answers with
+#      the same worker count, treats the erased person as gone and can write; and check that the ledger export refuses to
+#      replace a ledger that holds an erasure the database does not (WPM-T800).
+# The two roles belong to the whole server. The drill makes them and drops them, and stops when the server has them already,
+# because roles.sql would change their passwords.
 # It prints how long the restore took, to compare with the recovery time target.
 # It is a smoke test of the restored data, NOT the request test suite (that suite
 # truncates its database when it boots).
@@ -48,6 +53,13 @@ with_db() { printf '%s' "$ADMIN_DATABASE_URL" | sed -E "s#(://[^/]*)/[^?]*#\\1/$
 SRC_URL="$(with_db "$src")"
 DST_URL="$(with_db "$dst")"
 REP_URL="$(with_db "$rep")"
+# The same database as another user: postgres://u:p@h/db → postgres://ROLE:PW@h/db
+as_role() { printf '%s' "$1" | sed -E "s#://([^@/]*@)?#://$2:$3@#"; }
+MIGRATOR_PW="drill_migrator_$suffix"
+APP_PW="drill_app_$suffix"
+roles_file="$here/../workforce-planning-management-service-with-rust/postgres-roles/roles.sql"
+roles_sql() { psql "$1" -v ON_ERROR_STOP=1 -v migrator_password="$MIGRATOR_PW" -v runtime_password="$APP_PW" -qAt -f "$roles_file" >/dev/null; }
+made_roles=0
 pid=""
 
 cleanup() {
@@ -56,6 +68,7 @@ cleanup() {
     psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $src" 2>/dev/null || true
     psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $dst" 2>/dev/null || true
     psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $rep" 2>/dev/null || true
+    [ "$made_roles" = 1 ] && psql "$ADMIN_DATABASE_URL" -qc "DROP ROLE IF EXISTS wpm_app" -c "DROP ROLE IF EXISTS wpm_migrator" 2>/dev/null || true
     rm -rf "$work"
   else
     echo "kept: $src $dst $rep $work" >&2
@@ -74,8 +87,8 @@ checksums() {
   done
 }
 
-start_service() { # url
-  DATABASE_URL="$1" APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 PORT="$port" \
+start_service() { # url [auto-migrate, as the profile has it unless "false"]
+  DATABASE_URL="$1" DB_AUTO_MIGRATE="${2:-true}" APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 PORT="$port" \
     WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0 \
     "$WORKFORCE_PLANNING_MANAGEMENT_BIN" start > "$work/service.log" 2>&1 &
   pid=$!
@@ -88,6 +101,9 @@ start_service() { # url
 }
 stop_service() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; pid=""; }
 api() { curl -fsS -H 'content-type: application/json' "$@"; }
+
+[ "$(psql "$ADMIN_DATABASE_URL" -Atc "select count(*) from pg_roles where rolname in ('wpm_app', 'wpm_migrator')")" = "0" ] \
+  || fail "this server already has the role wpm_app or wpm_migrator, and the drill would change its password; use a scratch server"
 
 step "1. migrate and seed the source database ($src)"
 psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $src"
@@ -192,21 +208,33 @@ step "6. restore again as an operator would: restore.sh replays the exported led
 psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $rep"
 # Neither of these makes a target non-empty: what an extension owns, and a schema with nothing in it.
 psql "$REP_URL" -qc 'CREATE EXTENSION hstore' -c 'CREATE SCHEMA drill_empty' >/dev/null
+# As deployment.md says: the roles first, the restore as the migrator (so it owns the tables), then the roles' grants again.
+made_roles=1
+roles_sql "$REP_URL"
+REP_MIGRATOR_URL="$(as_role "$REP_URL" wpm_migrator "$MIGRATOR_PW")"
+REP_APP_URL="$(as_role "$REP_URL" wpm_app "$APP_PW")"
 # APP_ENV is unset for this one so the replay runs as restore.sh runs it by default (production).
 # Production refuses to run unnamed (WPM-R277), so without a name nothing may be imported.
 status=0
 env -u APP_ENV -u WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/unnamed-restore.log" 2>&1 || status=$?
 [ "$status" = "2" ] || { cat "$work/unnamed-restore.log" >&2; fail "an unnamed production restore was not refused with exit code 2 (got $status)"; }
-env -u APP_ENV WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID=drill "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
+env -u APP_ENV WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID=drill "$here/restore.sh" "$dump" "$REP_MIGRATOR_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
   || { cat "$work/replay-restore.log" >&2; fail "the restore with its replay failed"; }
 grep -v '^{' "$work/replay-restore.log" | sed 's/^/   /' >&2
 grep -q '^erasures replayed$' "$work/replay-restore.log" || fail "restore.sh did not say it replayed the erasures"
 gone="$(psql "$REP_URL" -Atc "select count(*) from workers where pid = '$victim' and display_name = '[erased]' and salary_minor is null")"
 [ "$gone" = "1" ] || fail "restore.sh's replay did not erase the person again"
 echo "erased again, by restore.sh's own replay" >&2
+grep -q '^NEXT: run postgres-roles/roles.sql' "$work/replay-restore.log" || fail "restore.sh did not say that the roles are still to be applied"
+roles_sql "$REP_URL"
+owner="$(psql "$REP_URL" -Atc "select tableowner from pg_tables where schemaname = 'public' and tablename = 'workers'")"
+[ "$owner" = "wpm_migrator" ] || fail "the restored tables belong to $owner, so wpm_migrator could not migrate them"
 
-step "7. the real service, on the restored and replayed database"
-start_service "$REP_URL"
+step "7. the real service, as its own user, on the restored and replayed database"
+# Production does not migrate at start, and wpm_app could not: so neither does this.
+start_service "$REP_APP_URL" false
+[ "$(psql "$REP_APP_URL" -Atc "select current_user || ' ' || has_table_privilege('audit_logs', 'UPDATE')")" = "wpm_app false" ] \
+  || fail "the service's user can change the audit trail"
 posture="$(api "http://localhost:$port/_posture")"
 echo "posture: $posture" >&2
 code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$port/api/workers/$victim")"
@@ -217,7 +245,21 @@ d=json.load(sys.stdin); rows=d if isinstance(d,list) else d.get("items",d.get("d
 print(len(rows))')"
 [ "$count" -ge 1 ] || fail "the restored service lists no workers"
 echo "the service lists $count workers (the source had $src_workers before the erasure)" >&2
+kept="$(api "http://localhost:$port/api/workers?status=active" | python3 -c '
+import json,sys
+d=json.load(sys.stdin); rows=d if isinstance(d,list) else d.get("items",d.get("data",[]))
+print(rows[0]["pid"])')"
+api -X POST "http://localhost:$port/api/workers/$kept/status" -d '{"to":"offboarding"}' >/dev/null || fail "the service cannot write as wpm_app"
+echo "wpm_app reads and writes, and cannot change the audit trail" >&2
 stop_service
+# The export that runs every few minutes, pointed at a database whose ledger is older than the file: the file must survive.
+cp "$work/ledger.csv" "$work/ledger.before"
+status=0
+DATABASE_URL="$DST_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" > "$work/export.log" 2>&1 || status=$?
+[ "$status" = "3" ] || { cat "$work/export.log" >&2; fail "the export replaced a ledger that held more than the database (exit $status)"; }
+cmp -s "$work/ledger.csv" "$work/ledger.before" || fail "the refused export changed the ledger"
+DATABASE_URL="$REP_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null || fail "the export is still refused after the replay"
+echo "the ledger export keeps erasures the database has lost, and goes through after the replay" >&2
 
 printf '\nDRILL PASSED: restore took %s seconds; %s tables, %s migrations, erasure replayed.\n' \
   "$restore_secs" "$tables" "$applied_dst"

@@ -4,6 +4,7 @@ package io.github.workforceplanningmanagement.mobile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.workforceplanningmanagement.mobile.core.ActionKeys
 import io.github.workforceplanningmanagement.mobile.core.AddressProblem
 import io.github.workforceplanningmanagement.mobile.core.AddressResult
 import io.github.workforceplanningmanagement.mobile.core.ApiResult
@@ -34,7 +35,10 @@ import java.io.IOException
 import java.time.LocalDate
 
 /** A message the screen shows once, in its own words. */
-enum class Notice { SignInFailed, StateMismatch, SignInDenied, NoBrowser, SignedOutExpired, LeaveSent, RequestCancelled }
+enum class Notice {
+    SignInFailed, StateMismatch, SignInDenied, NoBrowser, SignedOutExpired, SignInNotSaved,
+    LeaveSent, LeaveSentBelowBalance, RequestCancelled,
+}
 
 /** Why something could not be shown or done. [detail] is the service's own words, when it gave them. */
 sealed interface Failure {
@@ -74,10 +78,14 @@ class AppViewModel(
     private val config: SignInConfig = SignInConfig(),
     /** The management tool's values (application restrictions), or null when there are none (WPM-R285). */
     private val managed: () -> Map<String, Any?>? = { null },
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+    /** The token in use. The store may fail to keep it, so it is held here too (WPM-T793). */
+    private var token: String? = null
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<UiState> = _state.asStateFlow()
     private var pending: PendingSignIn? = null
+    private var keys = ActionKeys(random, nowMillis)
 
     private fun initialState(): UiState {
         val year = today().year
@@ -93,7 +101,8 @@ class AppViewModel(
                     addresses.save(preset)
                 }
                 val base = preset ?: saved
-                UiState(baseUrl = base, signedIn = tokens.load() != null, year = year, addressLocked = m.locked)
+                token = tokens.load()
+                UiState(baseUrl = base, signedIn = token != null, year = year, addressLocked = m.locked)
             }
         }
     }
@@ -175,14 +184,17 @@ class AppViewModel(
     fun useToken(token: String) {
         val t = token.trim()
         if (t.isEmpty()) return
-        tokens.save(t)
-        _state.update { it.copy(signedIn = true, notice = null) }
+        this.token = t
+        val kept = tokens.save(t)
+        _state.update { it.copy(signedIn = true, notice = if (kept) null else Notice.SignInNotSaved) }
         load()
     }
 
     fun signOut(notice: Notice? = null) {
         tokens.clear()
+        token = null
         pending = null
+        keys = ActionKeys(random, nowMillis)
         _state.update {
             UiState(baseUrl = it.baseUrl, year = today().year, notice = notice, addressLocked = it.addressLocked)
         }
@@ -199,8 +211,8 @@ class AppViewModel(
 
     private fun api(): WpmApi? {
         val base = _state.value.baseUrl ?: return null
-        val token = tokens.load() ?: return null
-        return WpmApi(base, token, transport)
+        val token = token ?: return null
+        return WpmApi(base, token, transport, keys)
     }
 
     fun load() {
@@ -235,8 +247,14 @@ class AppViewModel(
             val r = withContext(io) { api.requestLeave(payload) }
             when (r) {
                 is ApiResult.Ok -> {
+                    // The year the leave starts in, so the request is on the screen that follows.
+                    val year = payload.startOn.year
                     _state.update {
-                        it.copy(sending = false, screen = Screen.TimeOff, draft = LeaveDraft(), notice = Notice.LeaveSent)
+                        it.copy(
+                            sending = false, screen = Screen.TimeOff, draft = LeaveDraft(), year = year,
+                            timeOff = it.timeOff.takeIf { _ -> it.year == year },
+                            notice = if (r.value.belowBalance) Notice.LeaveSentBelowBalance else Notice.LeaveSent,
+                        )
                     }
                     load()
                 }

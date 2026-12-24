@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: weka nambari isiyopungua {min}, iliyoandikwa kama ukurasa huu unavyoandika nambari (kwa mfano {example}).",
     "badWhole": "{field}: weka nambari nzima isiyopungua {min} (kwa mfano {example}).",
     "badCurrency": "{field}: weka msimbo wa sarafu wa herufi tatu (kwa mfano {example}).",
-    "partNotRead": "Sehemu ya ukurasa huu haikuweza kusomwa. Kinachokosekana kimeachwa wazi; si sifuri."
+    "partNotRead": "Sehemu ya ukurasa huu haikuweza kusomwa. Kinachokosekana kimeachwa wazi; si sifuri.",
+    "saving": "Inahifadhi…"
   },
   "dash": {
     "title": "Ukurasa wangu wa mwanzo",

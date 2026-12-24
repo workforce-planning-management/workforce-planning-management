@@ -1123,7 +1123,7 @@ async fn analytics(State(ctx): State<AppContext>) -> Result<Response> {
 /// *that* a dimension was measured and roughly where it landed, never
 /// the profile itself.
 #[must_use]
-fn mask_result(mut result: assessment_results::Model) -> assessment_results::Model {
+pub(super) fn mask_result(mut result: assessment_results::Model) -> assessment_results::Model {
     result.raw_score = None;
     result.max_score = None;
     result.percentile = None;

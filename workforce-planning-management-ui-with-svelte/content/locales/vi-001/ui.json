@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: nhập một số tối thiểu là {min}, viết theo cách trang này viết số (ví dụ {example}).",
     "badWhole": "{field}: nhập một số nguyên tối thiểu là {min} (ví dụ {example}).",
     "badCurrency": "{field}: nhập mã tiền tệ gồm ba chữ cái (ví dụ {example}).",
-    "partNotRead": "Không đọc được một phần của trang này. Phần thiếu được để trống; đó không phải là số không."
+    "partNotRead": "Không đọc được một phần của trang này. Phần thiếu được để trống; đó không phải là số không.",
+    "saving": "Đang lưu…"
   },
   "dash": {
     "title": "Trang chủ của tôi",

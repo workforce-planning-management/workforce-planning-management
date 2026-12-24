@@ -112,7 +112,13 @@ has not started.*
   end dates still display in the device's locale without a time-zone shift per
   WPM-R284). The
   person confirms first. The service remains the authority; a refusal is shown.
-- A write is sent once per tap; a second tap while it is in flight does nothing.
+- A write is sent once per tap; a second tap while it is in flight does nothing. It carries an `Idempotency-Key`, and a retry of the
+  same draft, or of the same cancellation, keeps the key until something succeeds, so a lost answer never asks for leave twice
+  (WPM-R132, WPM-D272).
+- A request that was sent is confirmed, with a warning when it asks for more days than are left, and the screen shows the year the
+  leave starts in. A cancellation is confirmed too. An answer that cannot be read after the service took the request is still a
+  request sent (WPM-T793).
+- When the device cannot store the sign-in, the person stays signed in until the app closes, and is told so (WPM-T793).
 
 ## WPM-R284 — Accessible, localizable, themed
 
@@ -196,8 +202,8 @@ and as a worker I know the same of my own record.*
 ## Audit of 2026-12-22 (open)
 
 The [audit](../docs/audits/2026-12-22.md) found that Android sign-in called methods missing before Android 13, though the app supports Android 7
-(WPM-T792, fixed 2026-12-24 and now checked in CI by `scripts/check-android-api.py`; not run on Android 7); that neither app sends an idempotency key (WPM-T778); and that the apps' models and platform code are not tested against the service
-(WPM-T793, WPM-T794). Not run on a device.
+(WPM-T792, fixed 2026-12-24 and now checked in CI by `scripts/check-android-api.py`; not run on Android 7); that neither app sent an idempotency key (WPM-T778, fixed 2026-12-24); that neither app said enough about what happened (WPM-T793, fixed 2026-12-24); and that the apps' models and platform code are not tested against
+the service (WPM-T794). Not run on a device.
 
 ## Decisions
 

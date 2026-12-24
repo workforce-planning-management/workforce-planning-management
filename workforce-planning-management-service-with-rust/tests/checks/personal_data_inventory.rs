@@ -5,7 +5,10 @@
 //! This reads the migrations and `src/controllers/privacy.rs` (no database), and keeps `spec/governance/personal-data-inventory.md`
 //! current: run `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main` to rewrite it.
 //!
-//! What it **cannot** see: a person-keyed table whose link is not one of the column names below, personal data in a column of a table
+//! A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) must be in every export that
+//! has those rows, and erased with them (WPM-T784): it is found by a `<table>_pid` column.
+//!
+//! What it **cannot** see: a table whose link is not one of the column names below or a `<table>_pid`, personal data in a column of a table
 //! that is not keyed to a person, and whether an export or an erasure statement does the right thing. A reviewer still reads those.
 
 use std::collections::BTreeMap;
@@ -30,6 +33,38 @@ const PERSON_COLUMNS: &[&str] = &[
     "manager_pid",
     "rater_pid",
     "subject_pid",
+    "mentor_pid",
+    "mentee_pid",
+    "incumbent_pid",
+];
+
+/// Link columns whose name matches a person-keyed table but which name another one: `(column, what it names)`. A development plan is the
+/// one plan about a person, see `CHILD_COLUMNS`.
+const NAMES_ANOTHER_TABLE: &[(&str, &str)] = &[
+    ("skill_pid", "skills"),
+    ("level_pid", "oversight_levels"),
+    ("measure_pid", "oversight_measures"),
+    ("plan_pid", "workforce_plans"),
+];
+
+/// Links that `NAMES_ANOTHER_TABLE` would hide, or that several tables' names fit: `(table, column, the person-keyed table)`.
+const CHILD_COLUMNS: &[(&str, &str, &str)] = &[
+    ("development_plan_items", "plan_pid", "development_plans"),
+    ("ergonomic_items", "assessment_pid", "ergonomic_assessments"),
+    ("assessment_results", "assessment_pid", "assessments"),
+    ("injury_reports", "record_pid", "injury_records"),
+];
+
+/// Tables that hang off a person's rows and are not in the export of those rows, or not erased with them, each with the reason.
+const CHILD_LEFT_OUT: &[(&str, &str)] = &[
+    (
+        "position_state_moves",
+        "The history of a post, whoever held it: no column says who. The person's own tenures are exported and cut on erasure.",
+    ),
+    (
+        "injury_reports",
+        "Exported. Kept on erasure with the statutory record, which loses the person (WPM-D179): when and how a report went, and its reference.",
+    ),
 ];
 
 /// Tables that hold a person's data under a general reference rather than one of the columns above.
@@ -55,7 +90,11 @@ const NOT_EXPORTED: &[(&str, &str)] = &[
     ),
     (
         "succession_candidates",
-        "Readiness and rank are withheld from the person by design (WPM-D128); a redacted view of the person's own entry is not built yet. Erased with the worker.",
+        "A redacted view of the person's own entry is not built yet (WPM-D129), and the export names the exclusion. Erased with the worker.",
+    ),
+    (
+        "succession_plans",
+        "A role's plan; the risk that its holder leaves is HR's judgement and is not disclosed (WPM-D129). The export names the exclusion.",
     ),
     (
         "early_warnings",
@@ -125,9 +164,9 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Tables created by raw SQL in the migrations, with the person columns each declares.
-fn person_tables() -> Vec<Table> {
-    let mut seen: BTreeMap<String, Vec<&'static str>> = BTreeMap::new();
+/// Every table created by raw SQL in the migrations, with the first word of each line of its body: its columns, and a few keywords.
+fn all_tables() -> BTreeMap<String, Vec<String>> {
+    let mut seen: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut dir: Vec<_> = fs::read_dir(root().join("migrations"))
         .unwrap()
         .filter_map(Result::ok)
@@ -160,16 +199,26 @@ fn person_tables() -> Vec<Table> {
                 }
             }
             let body = &rest[body_start..end];
-            let linked: Vec<&'static str> = PERSON_COLUMNS
+            let columns = body
+                .lines()
+                .filter_map(|l| l.split_whitespace().next())
+                .map(ToString::to_string)
+                .collect();
+            seen.entry(name).or_insert(columns);
+        }
+    }
+    seen
+}
+
+/// The tables with a person column, and which.
+fn person_tables() -> Vec<Table> {
+    all_tables()
+        .into_iter()
+        .filter_map(|(name, columns)| {
+            let linked_by: Vec<&'static str> = PERSON_COLUMNS
                 .iter()
                 .copied()
-                .filter(|c| {
-                    body.lines().any(|l| {
-                        l.trim_start()
-                            .strip_prefix(c)
-                            .is_some_and(|r| r.starts_with(char::is_whitespace))
-                    })
-                })
+                .filter(|c| columns.iter().any(|column| column == c))
                 .chain(
                     ALSO_KEYED
                         .iter()
@@ -177,14 +226,64 @@ fn person_tables() -> Vec<Table> {
                         .map(|(_, column)| *column),
                 )
                 .collect();
-            if !linked.is_empty() {
-                seen.entry(name).or_insert(linked);
+            (!linked_by.is_empty()).then_some(Table { name, linked_by })
+        })
+        .collect()
+}
+
+/// A table that is not keyed to a person but hangs off one that is.
+struct Child {
+    name: String,
+    column: String,
+    parents: Vec<String>,
+}
+
+/// The tables with a `<table>_pid` column that names a person-keyed table.
+fn child_tables() -> Vec<Child> {
+    let person: Vec<String> = person_tables().into_iter().map(|t| t.name).collect();
+    let mut found = Vec::new();
+    for (name, columns) in all_tables() {
+        if person.contains(&name) {
+            continue;
+        }
+        for column in columns {
+            let Some(stem) = column.strip_suffix("_pid") else {
+                continue;
+            };
+            let known = CHILD_COLUMNS
+                .iter()
+                .find(|(t, c, _)| *t == name && *c == column)
+                .map(|(_, _, parent)| (*parent).to_string());
+            let parents: Vec<String> = if let Some(parent) = known {
+                vec![parent]
+            } else if NAMES_ANOTHER_TABLE.iter().any(|(c, _)| *c == column) {
+                continue;
+            } else {
+                let plural = format!("{stem}s");
+                person
+                    .iter()
+                    .filter(|t| **t == plural || t.ends_with(&format!("_{plural}")))
+                    .cloned()
+                    .collect()
+            };
+            if !parents.is_empty() {
+                found.push(Child {
+                    name: name.clone(),
+                    column,
+                    parents,
+                });
             }
         }
     }
-    seen.into_iter()
-        .map(|(name, linked_by)| Table { name, linked_by })
-        .collect()
+    found
+}
+
+/// The two exports: the worker's and the applicant's.
+fn export_sources(source: &str) -> [&str; 2] {
+    let worker = source.find("async fn subject_access(").unwrap();
+    let candidate = source.find("async fn candidate_subject_access(").unwrap();
+    let end = source.find("fn erasure_statements(").unwrap();
+    [&source[worker..candidate], &source[candidate..end]]
 }
 
 fn privacy_source() -> String {
@@ -285,6 +384,73 @@ fn every_person_keyed_table_is_exported_and_erased_or_retained_or_explained() {
     assert!(bad.is_empty(), "\n{}\n", bad.join("\n"));
 }
 
+#[test]
+fn what_hangs_off_a_persons_rows_is_exported_and_erased_with_them() {
+    let source = privacy_source();
+    let tables = all_tables();
+    let person = person_tables();
+    for (column, names) in NAMES_ANOTHER_TABLE {
+        assert!(tables.contains_key(*names), "{column}: no table {names}");
+        assert!(
+            !person.iter().any(|t| t.name == *names),
+            "{column}: {names} is about a person now"
+        );
+    }
+    let children = child_tables();
+    for (table, column, parent) in CHILD_COLUMNS {
+        assert!(
+            children
+                .iter()
+                .any(|c| c.name == *table && c.column == *column),
+            "{table}.{column} (of {parent}) is gone"
+        );
+    }
+    let mut bad = Vec::new();
+    for c in &children {
+        let explained = reason(CHILD_LEFT_OUT, &c.name).is_some();
+        let mut whole = erased(&source, &c.name) || kind_of(&c.name).is_some();
+        if !whole && !explained {
+            bad.push(format!(
+                "{}: neither erased nor on the retention schedule",
+                c.name
+            ));
+        }
+        // Several tables can answer to one column name; the child belongs to at least one of them.
+        let with_a_parent: Vec<&str> = export_sources(&source)
+            .into_iter()
+            .filter(|export| c.parents.iter().any(|p| exported(export, p)))
+            .collect();
+        if with_a_parent
+            .iter()
+            .any(|export| !exported(export, &c.name))
+        {
+            whole = false;
+            if !explained {
+                bad.push(format!(
+                    "{}: an export has {} without it ({})",
+                    c.name,
+                    c.parents.join(" or "),
+                    c.column
+                ));
+            }
+        }
+        if whole && explained {
+            bad.push(format!(
+                "{}: is exported and erased now; remove it from CHILD_LEFT_OUT",
+                c.name
+            ));
+        }
+    }
+    for (name, why) in CHILD_LEFT_OUT {
+        assert!(why.len() > 20, "{name}: the reason is too short to be one");
+        assert!(
+            children.iter().any(|c| c.name == *name),
+            "{name} is listed but hangs off nothing"
+        );
+    }
+    assert!(bad.is_empty(), "\n{}\n", bad.join("\n"));
+}
+
 fn inventory() -> String {
     let source = privacy_source();
     let mut out = String::from(
@@ -295,7 +461,9 @@ fn inventory() -> String {
          - **Export**: the table is in `GET /api/workers/{pid}/subject-access` (or, for applicants, `GET /api/candidates/{pid}/subject-access`).\n\
          - **Erasure**: a statement in `erasure_statements` deletes or scrubs it when a worker is erased (WPM-D22).\n\
          - **Retention**: the table is on the retention schedule ([retention-schedule.md](retention-schedule.md)); a soft-deleted row is removed for good after its horizon.\n\
-         - A table with neither erasure nor retention, or no export, carries the reason in the last column.\n\n\
+         - A table with neither erasure nor retention, or no export, carries the reason in the last column.\n\
+         - A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) is not listed: the same test\n\
+         \x20 finds it by its link and requires it in every export that has those rows, and erased with them, or a reason in the test.\n\n\
          **What this does not cover.** A table is listed because it has a column that names a person (`worker_pid`, `person_ref` and the others in the test). Personal data in a\n\
          free-text column of a table that is not keyed to a person, a table linked by some other name, and whether an export or erasure statement is *right* are for a reviewer.\n\
          Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant before consent expires is not built.\n\n\

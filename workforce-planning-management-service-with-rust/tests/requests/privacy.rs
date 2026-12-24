@@ -274,6 +274,98 @@ async fn subject_rights_round_trip() {
     .await;
 }
 
+/// What hangs off a person's records is exported with them (WPM-T784): a plan with its steps, a review with its goals and feedback,
+/// an assessment with its results. What is left out is named.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn the_parts_of_a_persons_records_are_exported_with_them() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "SR-2", None).await;
+        let colleague = seed_worker!(&request, &org, "SR-3", None).await;
+        for (who, other) in [(&worker, &colleague), (&colleague, &worker)] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "WITH r AS (INSERT INTO reviews (pid, cycle_pid, worker_pid, reviewer_ref, status) VALUES (gen_random_uuid(), gen_random_uuid(), '{who}', 'worker:{other}', 'shared') RETURNING pid),
+                      g AS (INSERT INTO goals (pid, review_pid, title, weight_percent, status) SELECT gen_random_uuid(), pid, 'goal of {who}', 100, 'open' FROM r)
+                 INSERT INTO feedback_entries (pid, review_pid, author_ref, content) SELECT gen_random_uuid(), pid, 'worker:{other}', 'about {who}' FROM r;
+                 WITH p AS (INSERT INTO development_plans (pid, worker_pid, kind) VALUES (gen_random_uuid(), '{who}', 'upskilling') RETURNING pid)
+                 INSERT INTO development_plan_items (pid, plan_pid, skill_pid, current_level, target_level, method) SELECT gen_random_uuid(), pid, gen_random_uuid(), 1, 3, 'method of {who}' FROM p;
+                 WITH i AS (INSERT INTO injury_records (pid, organization_ref, jurisdiction, kind, worker_pid, occurred_at, class) VALUES (gen_random_uuid(), '{org}', 'GB', 'accident', '{who}', now(), 'no_injury') RETURNING pid)
+                 INSERT INTO injury_reports (pid, record_pid, recipient, reference) SELECT gen_random_uuid(), pid, 'insurer', 'report of {who}' FROM i;
+                 WITH e AS (INSERT INTO ergonomic_assessments (pid, worker_pid, workstation) VALUES (gen_random_uuid(), '{who}', 'home') RETURNING pid)
+                 INSERT INTO ergonomic_items (pid, assessment_pid, name, note) SELECT gen_random_uuid(), pid, 'chair', 'chair of {who}' FROM e;
+                 WITH a AS (INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid) VALUES (gen_random_uuid(), gen_random_uuid(), 'worker', '{who}') RETURNING pid)
+                 INSERT INTO assessment_results (pid, assessment_pid, scale, narrative) SELECT gen_random_uuid(), pid, 'judgement_test', 'result of {who}' FROM a;"
+            )))
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        }
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "WITH m AS (INSERT INTO mentorships (pid, mentor_pid, mentee_pid, focus, status) VALUES (gen_random_uuid(), '{colleague}', '{worker}', 'x', 'active') RETURNING pid)
+             INSERT INTO mentorship_sessions (pid, mentorship_pid, held_on, notes) SELECT gen_random_uuid(), pid, '2026-10-01', 'we met' FROM m;
+             INSERT INTO mentorships (pid, mentor_pid, mentee_pid, focus) VALUES ('00000000-0000-4000-8000-000000000001', '{colleague}', '{colleague}', 'x');
+             INSERT INTO mentorship_sessions (pid, mentorship_pid, held_on, notes) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000001', '2026-10-02', 'not theirs');"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+
+        let export: Value = request
+            .get(&format!("/api/workers/{worker}/subject-access"))
+            .await
+            .json();
+        for (part, field, says) in [
+            ("review_goals", "title", format!("goal of {worker}")),
+            ("review_feedback", "content", format!("about {worker}")),
+            ("review_feedback_given", "content", format!("about {colleague}")),
+            ("development_plan_items", "method", format!("method of {worker}")),
+            ("injury_reports", "reference", format!("report of {worker}")),
+            ("ergonomic_items", "note", format!("chair of {worker}")),
+            ("assessment_results", "narrative", format!("result of {worker}")),
+            ("mentorship_sessions", "notes", "we met".to_string()),
+        ] {
+            let rows = export[part].as_array().unwrap_or_else(|| panic!("{part} is in the export"));
+            assert_eq!(rows.len(), 1, "{part}: this person's row and no one else's");
+            assert_eq!(rows[0][field], says, "{part}");
+        }
+        let exclusions = export["exclusions"].to_string();
+        assert!(exclusions.contains("succession"), "what is left out is named");
+        assert!(exclusions.contains("audit trail"));
+
+        // Erasure takes the words and the judgements about them that hang off what stays.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO succession_plans (pid, role_title, department, criticality, incumbent_pid, risk_of_loss, vacancy_expected_on) VALUES (gen_random_uuid(), 'Head', 'engineering', 3, '{worker}', 'high', '2027-01-01')"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        activate!(&request, &worker).await;
+        for to in ["offboarding", "terminated"] {
+            request
+                .post(&format!("/api/workers/{worker}/status"))
+                .json(&json!({ "to": to }))
+                .await
+                .assert_status_ok();
+        }
+        request
+            .post(&format!("/api/workers/{worker}/erase"))
+            .await
+            .assert_status_ok();
+        let left: (Option<String>, Option<String>, Option<uuid::Uuid>) = sqlx::query_as(
+            "SELECT (SELECT focus FROM mentorships WHERE mentee_pid = p.incumbent_pid), risk_of_loss, incumbent_pid FROM succession_plans p",
+        )
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(left.0.as_deref(), Some("[erased]"));
+        assert_eq!(left.1, None, "how likely they were to leave goes with them");
+        assert!(left.2.is_some(), "the role's plan stays");
+    })
+    .await;
+}
+
 /// The retention report counts, and the sweep deletes, rows past a horizon in every soft-deleting table
 /// (WPM-R142): each has an index on `deleted_at` that holds only the deleted rows, so neither scans the table.
 #[tokio::test]

@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: Geben Sie eine Zahl von mindestens {min} ein, so geschrieben, wie diese Seite Zahlen schreibt (zum Beispiel {example}).",
     "badWhole": "{field}: Geben Sie eine ganze Zahl von mindestens {min} ein (zum Beispiel {example}).",
     "badCurrency": "{field}: Geben Sie den dreistelligen Währungscode ein (zum Beispiel {example}).",
-    "partNotRead": "Ein Teil dieser Seite konnte nicht gelesen werden. Was fehlt, bleibt leer; es ist nicht null."
+    "partNotRead": "Ein Teil dieser Seite konnte nicht gelesen werden. Was fehlt, bleibt leer; es ist nicht null.",
+    "saving": "Wird gespeichert…"
   },
   "dash": {
     "title": "Meine Startseite",

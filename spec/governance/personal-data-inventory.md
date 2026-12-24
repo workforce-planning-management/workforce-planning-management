@@ -8,6 +8,8 @@ do not edit by hand. Rewrite it with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENT
 - **Erasure**: a statement in `erasure_statements` deletes or scrubs it when a worker is erased (WPM-D22).
 - **Retention**: the table is on the retention schedule ([retention-schedule.md](retention-schedule.md)); a soft-deleted row is removed for good after its horizon.
 - A table with neither erasure nor retention, or no export, carries the reason in the last column.
+- A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) is not listed: the same test
+  finds it by its link and requires it in every export that has those rows, and erased with them, or a reason in the test.
 
 **What this does not cover.** A table is listed because it has a column that names a person (`worker_pid`, `person_ref` and the others in the test). Personal data in a
 free-text column of a table that is not keyed to a person, a table linked by some other name, and whether an export or erasure statement is *right* are for a reviewer.
@@ -56,6 +58,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `leave_entitlements` | `worker_pid` | yes | no | timeandleave | Kept on erasure: Days by kind and year against a pid that identifies no one once the person is erased; no free text. |
 | `leave_requests` | `worker_pid` | yes | yes | timeandleave |  |
 | `link_tokens` | `subject_pid` | no | no | none | Not exported: Only the hash of a single-use token and its expiry; nothing here says anything about its subject. Not erased or retained: The hash of a single-use token, purged after its expiry. |
+| `mentorships` | `mentor_pid`, `mentee_pid` | yes | yes | learning |  |
 | `mobility_interests` | `worker_pid` | yes | yes | performance |  |
 | `movement_items` | `assignee_pid` | no | yes | none | Not exported: A task assigned to a worker about someone else's move; the worker's own joiner and leaver record is exported. Erasure unassigns it. |
 | `movements` | `worker_pid` | yes | yes | none |  |
@@ -85,7 +88,8 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `scim_pushes` | `worker_pid` | yes | yes | none |  |
 | `separation_records` | `worker_pid` | yes | yes | none |  |
 | `shift_assignments` | `worker_pid` | yes | no | timeandleave | Kept on erasure: Which shift was covered, against a pid that identifies no one once the person is erased; no free text. |
-| `succession_candidates` | `worker_pid` | no | yes | performance | Not exported: Readiness and rank are withheld from the person by design (WPM-D128); a redacted view of the person's own entry is not built yet. Erased with the worker. |
+| `succession_candidates` | `worker_pid` | no | yes | performance | Not exported: A redacted view of the person's own entry is not built yet (WPM-D129), and the export names the exclusion. Erased with the worker. |
+| `succession_plans` | `incumbent_pid` | no | yes | performance | Not exported: A role's plan; the risk that its holder leaves is HR's judgement and is not disclosed (WPM-D129). The export names the exclusion. |
 | `time_entries` | `worker_pid` | yes | yes | timeandleave |  |
 | `time_entry_weeks` | `worker_pid` | yes | yes | none |  |
 | `training_enrollments` | `worker_pid` | yes | yes | learning |  |

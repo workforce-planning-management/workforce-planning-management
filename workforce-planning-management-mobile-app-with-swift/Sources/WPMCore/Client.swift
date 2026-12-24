@@ -3,7 +3,7 @@
 // passed in, so the client is tested with no network.
 import Foundation
 
-public struct APIRequest: Equatable, Sendable {
+public struct APIRequest: Hashable, Sendable {
     public let method: String
     public let url: URL
     public let headers: [String: String]
@@ -14,6 +14,13 @@ public struct APIRequest: Equatable, Sendable {
         self.url = url
         self.headers = headers
         self.body = body
+    }
+
+    /// The same request under an idempotency key, by which the service recognises a repeat (WPM-R132).
+    public func keyed(_ key: String) -> APIRequest {
+        var headers = headers
+        headers[Endpoints.keyHeader] = key
+        return APIRequest(method: method, url: url, headers: headers, body: body)
     }
 }
 
@@ -46,6 +53,7 @@ public enum APIError: Error, Equatable, Sendable {
 public enum Endpoints {
     public static let versionHeader = "Accepts-version"
     public static let version = "1.0"
+    public static let keyHeader = "Idempotency-Key"
 
     static func headers(token: String?, json: Bool) -> [String: String] {
         var headers = ["Accept": "application/json", versionHeader: version]
@@ -113,13 +121,15 @@ public struct WPMClient: Sendable {
         try await Self.decode(TimeOff.self, from: send(Endpoints.timeOff(connection, token: token, year: year)))
     }
 
-    public func requestLeave(_ draft: LeaveDraft) async throws(APIError) -> LeaveRequestCreated {
-        try await Self.decode(LeaveRequestCreated.self,
-                              from: send(Endpoints.requestLeave(connection, token: token, draft: draft)))
+    /// Asks for leave under `key` (`ActionKeys`): the same draft keeps its key until it succeeds, so a retry never asks twice.
+    /// `nil` when the service took the request and its answer could not be read: it was sent, and saying otherwise would be wrong.
+    public func requestLeave(_ draft: LeaveDraft, key: String) async throws(APIError) -> LeaveRequestCreated? {
+        let response = try await send(Endpoints.requestLeave(connection, token: token, draft: draft).keyed(key))
+        return try? Self.decode(LeaveRequestCreated.self, from: response)
     }
 
-    public func cancelLeave(pid: String) async throws(APIError) {
-        _ = try await send(Endpoints.cancelLeave(connection, token: token, pid: pid))
+    public func cancelLeave(pid: String, key: String) async throws(APIError) {
+        _ = try await send(Endpoints.cancelLeave(connection, token: token, pid: pid).keyed(key))
     }
 
     func send(_ request: APIRequest) async throws(APIError) -> APIResponse {

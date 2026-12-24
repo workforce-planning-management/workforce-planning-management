@@ -10,7 +10,7 @@ public final class Session {
 
     public private(set) var connection: Connection?
     public private(set) var token: String?
-    /// Shown once on the sign-in screen, such as "you were signed out".
+    /// Shown on the sign-in screen, such as "you were signed out", and above the time off when the token could not be saved.
     public var notice: String?
     public var signInConfiguration = SignInConfiguration()
     /// A setting a management tool supplied that is not valid (WPM-R285). The app stops on it and names it.
@@ -93,7 +93,7 @@ public final class Session {
         let trimmed = newToken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         token = trimmed
-        if !tokens.write(trimmed) { notice = L("signIn.notSaved") }
+        notice = tokens.write(trimmed) ? nil : L("signIn.notSaved")
     }
 
     /// Deletes the token (WPM-R281: sign out deletes it).

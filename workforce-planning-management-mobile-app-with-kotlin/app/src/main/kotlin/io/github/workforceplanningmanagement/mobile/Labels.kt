@@ -83,7 +83,9 @@ fun notice(n: Notice): String = stringResource(
         Notice.SignInDenied -> R.string.signin_denied
         Notice.NoBrowser -> R.string.signin_no_browser
         Notice.SignedOutExpired -> R.string.signed_out_expired
+        Notice.SignInNotSaved -> R.string.signin_not_saved
         Notice.LeaveSent -> R.string.leave_sent
+        Notice.LeaveSentBelowBalance -> R.string.leave_sent_below_balance
         Notice.RequestCancelled -> R.string.request_cancelled
     },
 )

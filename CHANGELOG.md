@@ -9,6 +9,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — a restore ends with a service that can start (WPM-T800, 2026-12-24)
+
+- `scripts/restore.sh` says when the service's own database user still needs its grants, and the drill starts the service as that user. *Upgrade:* restore as
+  `wpm_migrator` between two runs of `postgres-roles/roles.sql` (`spec/operations/backup-and-restore.md`).
+- `scripts/export-erasure-ledger.sh` no longer replaces a ledger that holds erasures the database has lost: it exits with 3 and leaves the file.
+
+### Fixed — the mobile apps say what happened (WPM-T793, 2026-12-24)
+
+- Both apps confirm a leave request, warn when it goes below the balance and show its year; a sign-in that the phone cannot store is said, not lost.
+
+### Fixed — a subject-access export is whole, or says what it leaves out (WPM-T784, 2026-12-24)
+
+- Service: the export has the goals and feedback of reviews, development plan items, assessment results, mentorship sessions, ergonomic items and injury reports, and
+  names succession planning as left out. An erasure also scrubs a mentorship's focus and the leaving risk on a plan for the erased holder's role.
+
+### Fixed — a double click or a retry does a thing once (WPM-T778, 2026-12-24)
+
+- Interface and both mobile apps: the same request again is one action with one idempotency key until it succeeds, so a double click or a lost answer no longer
+  makes two records.
+
 ### Fixed — typed text survives, and nobody signs words they have not read (WPM-T777, 2026-12-24)
 
 - Service: changing, signing or agreeing a yearly review or a goal names the revision that was read, and is refused (`409`) when the other person changed it

@@ -8711,8 +8711,13 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       notes and its unsaved limits stay, and so do skills ticked and not saved when the framework role is chosen again. Tests: `tests/enforcement/padr.rs`,
       `padr.spec.ts`, `individual-goals.spec.ts`, `tolerance.spec.ts`, `framework-role-panel.test.ts`. The eight new messages are AI-translated and
       not reviewed. **Not done:** other records that two people write (a plan, an adjustment, a consultation) still take the last write.
-- [ ] WPM-T778 (2026-12-22) **One action, one key, on the web and on the phone.** *(WPM-R326, WPM-R132)* Medium. A shared submit helper holds a busy state
+- [x] WPM-T778 (2026-12-22) **One action, one key, on the web and on the phone.** *(WPM-R326, WPM-R132, WPM-D272)* Medium. A shared submit helper holds a busy state
       and one idempotency key until it succeeds; the two apps send a key for each draft of a leave request and for a cancellation.
+      *Done 2026-12-24:* the client itself does it, so no form has to (`src/lib/api/actions.ts`, WPM-D272): the same request while the first is under way shares
+      its answer, and after a failure it keeps its key for ten minutes or until another change succeeds. Every page says "Saving…" when a change takes more
+      than 400 ms; the buttons are not greyed out. Both apps have `ActionKeys` in their core. Tests: `actions.test.ts`, `one-action.spec.ts`,
+      `ActionKeysTests.swift`, `WPMUITests.swift`, `ApiTest.kt`, `AppViewModelTest.kt`. "Saving…" is AI-translated and not reviewed. **Not done:** a form
+      that sends several requests one after another starts again from the first when a later one fails. Not run on a device.
 - [x] WPM-T779 (2026-12-22) **A failed read is never shown as none.** *(WPM-R326)* Medium. Memberships, the workforce page and the home page by section,
       the secondary reads listed in the report, and the proxy when the demo service is down.
       *Done 2026-12-24:* the layout says when the memberships could not be read, with a button to try again, and no page then says "no organization"
@@ -8740,8 +8745,15 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       of WPM-T760 too; `GET /api/workers/{pid}/access`, by which the interface shows starting a group, verifying a qualification, naming a
       dotted-line manager and deciding an adjustment only to someone who may; a person can read which announcements they have read, which the
       reference policy refused. Test: `tests/enforcement/own_answers.rs`. What is left is WPM-T814.
-- [ ] WPM-T784 (2026-12-22) **Subject access is whole, or says what it leaves out.** *(WPM-R30)* Medium. Feedback, assessment results, mentorship
+- [x] WPM-T784 (2026-12-22) **Subject access is whole, or says what it leaves out.** *(WPM-R30)* Medium. Feedback, assessment results, mentorship
       sessions, ergonomic items, and the succession exclusion (WPM-D128). The inventory test follows links from child tables.
+      *Done 2026-12-24:* the export also has a review's goals and feedback, the feedback the person wrote for colleagues, development plan items and injury
+      reports. A review not shared yet keeps its goals and feedback out of the person's own copy, and a masked caller gets an assessment's scale and band only.
+      Succession planning, and what the person recorded about others in their job, are named as left out. The inventory check finds a child table by its
+      `<table>_pid` column and wants it exported and erased with its parent; it found that an erasure left a mentorship's focus and, on a succession plan, how
+      likely the erased holder was to leave: both go now. Tests: `tests/requests/privacy.rs`, `tests/enforcement/subject_access.rs`,
+      `tests/checks/personal_data_inventory.rs`. **Not done:** the person's own entry on a succession plan (WPM-R199), and people already erased keep a
+      mentorship's focus until the erasures are replayed.
 - [x] WPM-T785 (2026-12-22) **Lists filter before they cut.** *(WPM-R306, WPM-T254)* Medium. Candidates, expiring training and succession plans; one rule
       for a token that is outside organization scope; the org chart keeps people whose manager is gone and leaves out leavers; no internal
       `id` or `deleted_at` in a list (WPM-T252's guard misses them).
@@ -8782,8 +8794,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       *Done 2026-12-24:* the older forms of both calls, and `scripts/check-android-api.py` in the mobile workflow, which reads the built app and
       fails on any call from `core` that is newer than `minSdk` (it found these three calls and no other). Android lint does not report them. **Not done:** a run
       on an Android 7 device or emulator.
-- [ ] WPM-T793 (2026-12-22) **The apps say what happened.** *(WPM-R283)* Medium. The iPhone app confirms a request and shows its year; both show the
+- [x] WPM-T793 (2026-12-22) **The apps say what happened.** *(WPM-R283)* Medium. The iPhone app confirms a request and shows its year; both show the
       below-balance warning; Android survives a Keystore failure.
+      *Done 2026-12-24:* as written, and the iPhone's warning that a sign-in could not be saved is now on the screen that follows (it was set and never shown).
+      Android makes a new Keystore key once when the old one is refused, and holds the token in memory when that fails too. A sent request whose answer cannot be
+      read counts as sent. VoiceOver is told the iPhone's confirmation. Tests: `WPMUITests.swift`, `AppViewModelTest.kt`. **Not run:** a real Keystore failure,
+      a device, VoiceOver.
 - [ ] WPM-T794 (2026-12-22) **The apps are tested against the service, and their platform code is tested.** *(WPM-R280)* Medium. A response schema and a golden
       answer for time off that both cores decode (see WPM-T515), in the workflow's paths; tests for token storage and transport; coverage reported.
 - [ ] WPM-T795 (2026-12-22) **Site search and page descriptions.** *(WPM-R217, WPM-R310)* Medium. Keep results when one language fails; show a limited number; a
@@ -8802,8 +8818,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       no dead link and no bare number of days. `scripts/test-ci-local.sh` holds each of these with a non-ASCII path.
 - [ ] WPM-T799 (2026-12-22) **Every gate is required, and a release needs green CI.** *(WPM-R308)* Medium. One summary job that needs all the others; `release.yml`
       checks the commit's CI run; runs on `main` are not cancelled. With WPM-T687 and WPM-T725.
-- [ ] WPM-T800 (2026-12-22) **A restore ends with a service that can start, and a ledger that is whole.** *(WPM-R89)* Medium. Reapply the roles after a restore, and
+- [x] WPM-T800 (2026-12-22) **A restore ends with a service that can start, and a ledger that is whole.** *(WPM-R89)* Medium. Reapply the roles after a restore, and
       have the drill start the service as its own user; the ledger export refuses to replace entries it would lose.
+      *Done 2026-12-24:* the restore runs as `wpm_migrator` between two runs of `roles.sql`, and `restore.sh` ends by naming the second when `wpm_app` lacks a
+      grant or may change the audit trail. It does not run `roles.sql` itself, which needs an administrator and both passwords. The drill does all of it, starts the
+      service as `wpm_app`, writes as it, and checks that the export exits with 3 and leaves the file alone. **Run:** the drill on PostgreSQL 18 (CI runs it on 19).
+      **Not done:** a restore onto a managed database, whose administrator is not a superuser.
 - [ ] WPM-T801 (2026-12-22) **CI spends its time on tests.** Low. A prebuilt `rumdl`; one API image build; a weekly advisory and image scan (WPM-T443); a
       mutation slice chosen from the commit; the load tester's unused dependencies.
 

@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: masukkan angka paling sedikit {min}, ditulis seperti halaman ini menulis angka (misalnya {example}).",
     "badWhole": "{field}: masukkan bilangan bulat paling sedikit {min} (misalnya {example}).",
     "badCurrency": "{field}: masukkan kode mata uang tiga huruf (misalnya {example}).",
-    "partNotRead": "Sebagian halaman ini tidak dapat dibaca. Bagian yang hilang dibiarkan kosong; itu bukan nol."
+    "partNotRead": "Sebagian halaman ini tidak dapat dibaca. Bagian yang hilang dibiarkan kosong; itu bukan nol.",
+    "saving": "Menyimpan…"
   },
   "dash": {
     "title": "Beranda Saya",

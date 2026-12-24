@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — a double click or a retry does a thing once (WPM-R326, WPM-T778, 2026-12-24)
+
+- **Pressing twice sends one request.** The second press shares the first one's answer. Each click used to have a key of its own, so a double click could make two
+  records.
+- **Trying again after a failure repeats the same request under its first key,** so a change whose answer was lost is not made twice. This holds for ten minutes, or until
+  another change succeeds.
+- A change that takes more than a moment shows "Saving…" (translated by AI, not reviewed).
+
 ### Fixed — typed text survives a reload and a refusal (WPM-R326, WPM-T777, 2026-12-24)
 
 - **Yearly review:** adding or agreeing an objective, or saving a comment, no longer empties what you typed and had not saved. The review cannot be signed while there is

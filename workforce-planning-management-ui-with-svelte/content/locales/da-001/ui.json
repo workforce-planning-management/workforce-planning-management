@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: Indtast et tal på mindst {min}, skrevet som denne side skriver tal (for eksempel {example}).",
     "badWhole": "{field}: Indtast et helt tal på mindst {min} (for eksempel {example}).",
     "badCurrency": "{field}: Indtast valutaens kode på tre bogstaver (for eksempel {example}).",
-    "partNotRead": "En del af siden kunne ikke læses. Det, der mangler, er tomt; det er ikke nul."
+    "partNotRead": "En del af siden kunne ikke læses. Det, der mangler, er tomt; det er ikke nul.",
+    "saving": "Gemmer…"
   },
   "dash": {
     "title": "Min startside",

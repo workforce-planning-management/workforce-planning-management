@@ -40,10 +40,12 @@ WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key DATABASE_URL=p
 # Every few minutes: copy the erasure ledger out of the database.
 DATABASE_URL=postgres://… scripts/export-erasure-ledger.sh /path/off-host/erasure-ledger.csv
 
-# After a loss: restore into an EMPTY database, replay erasures, then start.
+# After a loss: the roles on an EMPTY database, restore as wpm_migrator, replay erasures (restore.sh does), the roles' grants, then start.
+psql "$ADMIN_DATABASE_URL" -v migrator_password=… -v runtime_password=… -f postgres-roles/roles.sql    # on new_database
 WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key WORKFORCE_PLANNING_MANAGEMENT_BIN=/path/to/workforce-planning-management \
-  scripts/restore.sh /path/to/backups/wpm-…dump.enc postgres://…/new_database \
+  scripts/restore.sh /path/to/backups/wpm-…dump.enc postgres://wpm_migrator:…@…/new_database \
   /path/off-host/erasure-ledger.csv
+psql "$ADMIN_DATABASE_URL" -v migrator_password=… -v runtime_password=… -f postgres-roles/roles.sql    # again
 ```
 
 - `backup.sh`: **encrypted by default** (WPM-R117). It refuses to run without `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE` unless
@@ -82,6 +84,14 @@ WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key WORKFORCE_PLAN
   ```sh
   DATABASE_URL=postgres://…/new_database "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures file:/path/off-host/erasure-ledger.csv
   ```
+- **The database's roles** (WPM-R123, WPM-T800). A backup holds no owners and no grants, so where the service connects as its own user
+  the restore needs `postgres-roles/roles.sql` twice: before it, so that `wpm_migrator` may create the tables and own them (a later
+  migration needs that), and after it, because what is restored gives `wpm_app` more than it may have on the audit trail. When the
+  server has the role `wpm_app` and it cannot read a table, or can change the audit trail, `restore.sh` ends with `NEXT: run
+  postgres-roles/roles.sql …` and the reason. Without the roles, give `restore.sh` the one user you have and skip both runs.
+- `export-erasure-ledger.sh` **refuses to forget an erasure** (exit code 3, WPM-T800): when the file holds a person that the database's
+  ledger does not, the file is left as it is. That is the state between a restore and its replay, when the file is the only record.
+  Alert on that exit code; after the replay the next export goes through.
 - `restore-drill.sh`: the whole loop on scratch databases; see below.
 
 ## Why erasures need replaying (WPM-D63)
@@ -120,9 +130,14 @@ least as long as the longest-kept backup.
 6. checks a production restore with no deployment name is refused, then restores the backup again as an operator would, with
    the name, the exported ledger and `APP_ENV` unset, so that
    **`restore.sh` itself replays the erasures** (WPM-T719), into a database that already holds an extension
-   and an empty schema (neither makes a target non-empty), and checks the person is erased again;
-7. starts the real service on that restored and replayed database and checks it answers, with the
-   erased person a `404`.
+   and an empty schema (neither makes a target non-empty), and checks the person is erased again. This restore runs as `wpm_migrator`
+   between two runs of `roles.sql`, and `restore.sh` must say that the second is still to come (WPM-T800);
+7. starts the real service on that restored and replayed database **as `wpm_app`**, and checks that it answers, with the
+   erased person a `404`, that it can write, and that it cannot change the audit trail; then checks that the ledger export refuses to
+   replace the ledger from a database that has lost an erasure, and goes through on the replayed one.
+
+It makes the two roles and drops them, and stops when the server already has them, since `roles.sql` sets their passwords: use a scratch
+server.
 
 **What it does not prove**: that a backup in the older tag format is refused (run by hand on 2026-12-10, see the
 [upgrade guide](upgrade-and-migration.md#encrypted-backups-made-before-2026-11-30-wpm-t718)); what `restore.sh`
@@ -140,7 +155,7 @@ on it; this repository does not.
 
 ## After a restore
 
-1. Replay erasures (above), before traffic.
+1. Replay erasures (above), before traffic, and run `roles.sql` again when `restore.sh` says so.
 2. Verify the audit hash chain (`workforce-planning-management task verify_audit_chain`) and confirm its head hash matches the head hash recorded for the backup (WPM-R115).
 3. Check `GET /_posture` says `auth_enforced: true` in production.
 4. Check `GET /_health/ready`, then a read of a known record.
@@ -149,6 +164,5 @@ on it; this repository does not.
    `insufficient_history` rather than guessing).
 6. Record the incident and the time taken in the runbook's log.
 
-**Known gap (2026-12-22, WPM-T800):** the backup holds no grants, and no step above reapplies them. Until the scripts do, run
-`postgres-roles/roles.sql` before step 3 where the service has its own database user. Before a restore, also copy the erasure ledger aside
-and stop its scheduled export, which could otherwise replace it.
+Scripts before 2026-12-24 (release v0.2.4 and earlier) say nothing about the roles, and their ledger export replaces the file whatever it
+holds: with those, copy the ledger aside and stop its scheduled export before a restore.

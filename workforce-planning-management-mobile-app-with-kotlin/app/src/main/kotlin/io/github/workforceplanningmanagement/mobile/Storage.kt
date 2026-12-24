@@ -15,7 +15,8 @@ import javax.crypto.spec.GCMParameterSpec
 /** Where the token is kept. */
 interface TokenStore {
     fun load(): String?
-    fun save(token: String)
+    /** Keeps [token]. False when this device could not: the caller says so, and the token lasts until the app is closed. */
+    fun save(token: String): Boolean
     fun clear()
 }
 
@@ -62,7 +63,16 @@ class KeystoreTokenStore(context: Context) : TokenStore {
         }
     }
 
-    override fun save(token: String) {
+    override fun save(token: String): Boolean {
+        if (runCatching { seal(token) }.isSuccess) return true
+        // A key that the device no longer honours fails every time: make a new one, once.
+        return runCatching {
+            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
+            seal(token)
+        }.onFailure { clear() }.isSuccess
+    }
+
+    private fun seal(token: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.doFinal(token.toByteArray(Charsets.UTF_8))

@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: introduza um número de pelo menos {min}, escrito como esta página escreve os números (por exemplo, {example}).",
     "badWhole": "{field}: introduza um número inteiro de pelo menos {min} (por exemplo, {example}).",
     "badCurrency": "{field}: introduza o código de três letras da moeda (por exemplo, {example}).",
-    "partNotRead": "Não foi possível ler uma parte desta página. O que falta fica em branco; não é zero."
+    "partNotRead": "Não foi possível ler uma parte desta página. O que falta fica em branco; não é zero.",
+    "saving": "A guardar…"
   },
   "dash": {
     "title": "Minha página inicial",

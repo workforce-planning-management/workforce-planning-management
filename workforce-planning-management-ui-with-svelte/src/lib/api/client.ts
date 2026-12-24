@@ -1,6 +1,7 @@
 // Minimal typed fetch wrapper over the BFF proxy.
 
 import { API_BASE_URL } from "#lib/config.js";
+import { Actions } from "./actions";
 
 /** Error carrying the upstream status + parsed body, for page handling. */
 export class ApiError extends Error {
@@ -73,15 +74,42 @@ export function newIdempotencyKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The one request: the parsed body and the response, for a caller that wants its headers. */
-async function send<T>(
+/** The writes of this browser tab. The server keeps none: it would share one person's keys and answers with another's. */
+export const actions = new Actions(newIdempotencyKey);
+
+interface Init {
+  method?: string;
+  body?: unknown;
+  fetch?: typeof fetch;
+  idempotencyKey?: string;
+}
+
+/**
+ * One request. In the browser, a write with no key of its own is an action done once: a second press while it is under way shares its
+ * answer, and pressing again after a failure repeats it under its first key (WPM-T778).
+ */
+function send<T>(
   path: string,
-  init?: {
-    method?: string;
-    body?: unknown;
-    fetch?: typeof fetch;
-    idempotencyKey?: string;
-  },
+  init?: Init,
+): Promise<{ parsed: T; response: Response }> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (
+    SAFE_METHODS.has(method) ||
+    init?.idempotencyKey !== undefined ||
+    init?.fetch !== undefined ||
+    typeof document === "undefined"
+  )
+    return request<T>(path, init);
+  const action = [method, path, JSON.stringify(init?.body)].join("\n");
+  return actions.once(action, (idempotencyKey) =>
+    request<T>(path, { ...init, idempotencyKey }),
+  );
+}
+
+/** The one request: the parsed body and the response, for a caller that wants its headers. */
+async function request<T>(
+  path: string,
+  init?: Init,
 ): Promise<{ parsed: T; response: Response }> {
   const doFetch = init?.fetch ?? fetch;
   const url = `${API_BASE_URL}${path}`;
@@ -118,7 +146,8 @@ async function send<T>(
  * A request that changes something (anything but GET, HEAD and OPTIONS) is
  * sent with an `Idempotency-Key` header so that a repeat of the same action
  * (a double click, a retry after a dropped connection) can be recognised.
- * Pass `idempotencyKey` to repeat an action under its original key.
+ * In the browser the same request again is taken as that repeat (see [`Actions`]);
+ * pass `idempotencyKey` to say so yourself.
  */
 export async function api<T>(
   path: string,

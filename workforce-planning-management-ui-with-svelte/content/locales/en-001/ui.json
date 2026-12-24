@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: enter a number of at least {min}, written the way this page writes numbers (for example {example}).",
     "badWhole": "{field}: enter a whole number of at least {min} (for example {example}).",
     "badCurrency": "{field}: enter the three-letter currency code (for example {example}).",
-    "partNotRead": "Part of this page could not be read. What is missing is left blank; it is not zero."
+    "partNotRead": "Part of this page could not be read. What is missing is left blank; it is not zero.",
+    "saving": "Saving…"
   },
   "dash": {
     "title": "My Home Page",

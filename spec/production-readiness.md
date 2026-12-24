@@ -153,7 +153,7 @@ sign-in enforcement explicitly off** (see its header).
 - Every request the bundled UI makes that can change something (any method but GET, HEAD and OPTIONS) carries an
   `Idempotency-Key` header: a random UUID, or 128 random bits in hexadecimal where `crypto.randomUUID` is missing.
   A read never carries one. The key names one user action, so a retry passes the original key back; two different
-  actions never share one. The same-origin proxy forwards the header only when it is a plain token.
+  actions never share one. In the browser the client works out the action itself: see WPM-D272. The same-origin proxy forwards the header only when it is a plain token.
 - The API acts on it (`src/idempotency.rs`, rules in `crates/workforce-planning-management-domain/src/idempotency.rs`, table `idempotency_keys`). A key is
   16 to 64 letters, digits, hyphens or underscores, else `422`. The first request under a caller's key runs and, if it
   succeeds, its response (at most 256 KiB) is kept for **one calendar day**. A repeat of the same method, path, query and
@@ -201,6 +201,15 @@ sign-in enforcement explicitly off** (see its header).
   action. The proxy checks the key's shape only; it keeps no state, because deduplication belongs next to the data it
   protects. Deduplication sits behind the sign-in and need-to-know checks, so a stored response is only ever returned to the
   caller it was made for, and it holds a success only, so a correctable failure can be retried.
+- **WPM-D272 The action is what the request says, and it keeps its key until something succeeds (2026-12-24).** One place makes the
+  key, not each form: the web client (`src/lib/api/actions.ts`) and each app's core (`ActionKeys`). An action is the method, the path
+  and the body. The same action again while it is under way shares the first one's answer. After a failure, whatever the kind, it goes out
+  under the same key for ten minutes, because a dropped answer does not say whether the change was made; the service then replays its
+  first answer. A changed form is another action. **Any success lets go of the keys of earlier failures:** after "add, remove, add" the
+  second "add" is meant, and a replay would say that it was done when it was not. So a lost answer, then another change, then the first
+  one again can do it twice, which is seen, where a false "done" is not. The keys are held in memory, and never on the server, which
+  serves many people. *Rejected:* a key held by each form (about a hundred places to get right); a key for each draft that outlives a
+  change to it (the service refuses one key for two requests).
 - **WPM-D78 The shared cache holds non-personal lookups only, and fails open.** The service's cache is Redis in
   production and the demo (so several instances share one) and in memory in development and tests. What may be cached is
   a closed list in `src/shared_cache.rs` (`Namespace`): the names of organizations and courses from the services that

@@ -133,6 +133,17 @@
         }
       }
     },
+    "cancel.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request was cancelled."
+          }
+        }
+      }
+    },
     "cancel.open": {
       "extractionState": "manual",
       "localizations": {
@@ -669,6 +680,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Send request"
+          }
+        }
+      }
+    },
+    "request.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request was sent. A person with authority decides it."
+          }
+        }
+      }
+    },
+    "request.sentBelowBalance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request was sent, and it asks for more days than you have left. A person with authority decides it."
           }
         }
       }
