@@ -21,6 +21,7 @@
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { mean } from "#lib/format.js";
   import { t, tv } from "#lib/i18n.svelte.js";
+  import { typedList } from "#lib/typed.js";
   import { errorText } from "#lib/write.js";
   import { untrack } from "svelte";
 
@@ -67,12 +68,7 @@
   // The competencies a new 360 asks about (WPM-T485): the person running it names them, up to twelve; the three the button
   // used to fix are the starting text.
   let competencies = $state(t("ap.defaultCompetencies"));
-  const competencyList = $derived(
-    competencies
-      .split(/[,،、，]/)
-      .map((c) => c.trim())
-      .filter((c) => c !== ""),
-  );
+  const competencyList = $derived(typedList(competencies));
 
   const blank = (asked: string[]) => Object.fromEntries(asked.map((c) => [c, null]));
   const given = (scores: Record<string, number | null>) =>

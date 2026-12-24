@@ -29,6 +29,8 @@
   // A person may see their level and, under the reference policy, not change it (WPM-T759).
   let mayChange = $state(true);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let choice = $state("");
   let since = $state("");
 
@@ -44,6 +46,7 @@
       return { level, framework, list, may: may_change !== false };
     },
     ({ level, framework, list, may }) => {
+      read = true;
       held = level;
       mayChange = may;
       allowed = true;
@@ -78,6 +81,7 @@
   async function chooseLadder(event: Event) {
     const id = (event.currentTarget as HTMLSelectElement).value;
     choice = "";
+    error = null;
     try {
       ladder = await getJobLevelFramework(id);
     } catch (cause) {
@@ -114,7 +118,7 @@
           {t("grades.clear")}
         </button>
       {/if}
-    {:else}
+    {:else if read}
       <p class="muted" data-testid="job-level-none">{t("grades.none")}</p>
     {/if}
     {#if ladder && mayChange}

@@ -185,6 +185,16 @@ test.describe("Job levels, pay bands and pay scales", () => {
       await page.route(`**/api/proxy/workers/${WORKER.pid}/${path}`, (route) =>
         route.fulfill({ json: { [key]: null, may_change: false } }),
       );
+    // The ladder and the scale are there to choose from, so the form is missing because the person may not change them.
+    const ladder = { id: "ladder", name: "Ladder", levels: [] };
+    const scale = { id: "scale", name: "Scale", bands: [] };
+    for (const [pattern, json] of [
+      [/\/api\/proxy\/job-levels$/, [ladder]],
+      [/\/api\/proxy\/job-levels\/ladder$/, ladder],
+      [/\/api\/proxy\/pay-scales$/, [scale]],
+      [/\/api\/proxy\/pay-scales\/scale$/, scale],
+    ] as const)
+      await page.route(pattern, (route) => route.fulfill({ json }));
     await page.goto("/me");
     for (const panel of ["job-level", "pay-position"]) {
       await expect(page.getByTestId(`${panel}-none`)).toBeVisible();

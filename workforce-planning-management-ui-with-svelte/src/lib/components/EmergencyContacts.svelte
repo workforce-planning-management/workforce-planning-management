@@ -55,6 +55,8 @@
   let contacts = $state<EmergencyContact[]>([]);
   let allowed = $state(true);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let name = $state("");
   let relationship = $state("");
   let phone = $state("");
@@ -67,6 +69,7 @@
   const load = guardedLoad(
     () => contactsApi.list(),
     (rows) => {
+      read = true;
       contacts = rows;
       allowed = true;
     },
@@ -165,7 +168,7 @@
           </button>
         </li>
       {:else}
-        <li class="muted">{t("contacts.none")}</li>
+        {#if read}<li class="muted">{t("contacts.none")}</li>{/if}
       {/each}
     </ol>
     <form

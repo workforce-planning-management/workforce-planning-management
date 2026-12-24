@@ -721,7 +721,8 @@
     "statusCompleted": "مکمل",
     "statusCancelled": "منسوخ",
     "kindJoiner": "نیا آنے والا",
-    "kindLeaver": "جانے والا"
+    "kindLeaver": "جانے والا",
+    "cancel_confirm": "یہ ریکارڈ منسوخ کریں؟ اسے دوبارہ نہیں کھولا جا سکتا۔"
   },
   "payScales": {
     "from": "از",
@@ -1483,7 +1484,8 @@
       "min_age": "کم از کم عمر",
       "max_age": "زیادہ سے زیادہ عمر",
       "doses": "خوراکیں",
-      "close_named": "{name} بند کریں"
+      "close_named": "{name} بند کریں",
+      "close_confirm": "\"{name}\" بند کریں؟ اب سے یہ کسی کو پیش نہیں کیا جائے گا۔"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "طلب کا جائزہ",
     "essential": "لازمی",
     "optional": "اختیاری",
-    "collecting": "جمع ہو رہا ہے"
+    "collecting": "جمع ہو رہا ہے",
+    "reassigned": "دوبارہ تفویض",
+    "revoked": "واپس لے لیا گیا"
   },
   "engagement": {
     "title": "تقرری",

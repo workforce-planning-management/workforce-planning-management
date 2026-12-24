@@ -27,7 +27,8 @@
     skipMovementItem,
   } from "#lib/api/wpm.js";
   import type { HandoverAction, HeldItem, Movement, MovementItem } from "#lib/api/types.js";
-  import { t, tf } from "#lib/i18n.svelte.js";
+  import { t, tf, tv } from "#lib/i18n.svelte.js";
+  import { LEAVER_REASONS } from "#lib/movement-reasons.js";
 
   const pid = $derived(page.params.pid ?? "");
 
@@ -96,6 +97,12 @@
   const stateMark = (s: MovementItem["state"]) =>
     ({ done: "✓", skipped: "–", overdue: "▲", due_today: "●", upcoming: "○" })[s];
 
+  /** The service's word for it, where it is one this page does not know yet. */
+  const reasonLabel = (reason: string) => {
+    const key = LEAVER_REASONS.find(([value]) => value === reason)?.[1];
+    return key ? t(key) : tv(reason);
+  };
+
   const kindLabel = (k: string) =>
     ({
       direct_report: t("movements.kindDirectReport"),
@@ -126,7 +133,7 @@
   <p class="muted">
     {movement.job_title}, {movement.department} ·
     {movement.kind === "leaver" ? t("movements.lastDay") : t("movements.startDay")}: {formatDate(movement.effective_on)}
-    {#if movement.reason}· {movement.reason}{/if}
+    {#if movement.reason}· {reasonLabel(movement.reason)}{/if}
   </p>
 
   <h2>{t("movements.checklist")} ({formatNumber(movement.progress.closed)}/{formatNumber(movement.progress.total)})</h2>
@@ -161,7 +168,11 @@
                 >{t("movements.skip")}</button>
               {:else}
                 <button type="button" data-testid="item-done" onclick={() => void run(() => movementItemAction(item.pid, "done"))}>{t("movements.done")}</button>
-                <button type="button" onclick={() => (skipping = item.pid)}>{t("movements.skip")}</button>
+                <button type="button" onclick={() => {
+                  // The reason typed for one item is never left for the next.
+                  skipping = item.pid;
+                  skipReason = "";
+                }}>{t("movements.skip")}</button>
               {/if}
             {/if}
           </td>
@@ -250,7 +261,7 @@
         {#each trail as a (a.performed_at + a.subject_pid)}
           <li>
             <span class="chip">{kindLabel(a.kind)}</span> {a.label}
-            — {a.action}{#if a.to_worker_name} {arrow()} {a.to_worker_name}{/if}
+            — {tv(a.action)}{#if a.to_worker_name} {arrow()} {a.to_worker_name}{/if}
             <span class="muted">· {formatDateTime(a.performed_at)}</span>
           </li>
         {/each}
@@ -261,7 +272,9 @@
   {#if movement.status === "open"}
     <p>
       <button type="button" data-testid="movement-complete" onclick={() => void run(() => closeMovement(pid, "complete"))}>{t("movements.complete")}</button>
-      <button type="button" onclick={() => void run(() => closeMovement(pid, "cancel"))}>{t("movements.cancel")}</button>
+      <button type="button" data-testid="movement-cancel" onclick={() => {
+        if (confirm(t("movements.cancel_confirm"))) void run(() => closeMovement(pid, "cancel"));
+      }}>{t("movements.cancel")}</button>
     </p>
   {/if}
 {:else if !error}

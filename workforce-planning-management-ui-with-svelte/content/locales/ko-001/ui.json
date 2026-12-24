@@ -720,7 +720,8 @@
     "statusCompleted": "완료됨",
     "statusCancelled": "취소됨",
     "kindJoiner": "입사자",
-    "kindLeaver": "퇴사자"
+    "kindLeaver": "퇴사자",
+    "cancel_confirm": "이 기록을 취소할까요? 다시 열 수 없습니다."
   },
   "payScales": {
     "from": "부터",
@@ -1475,7 +1476,8 @@
       "min_age": "최소 연령",
       "max_age": "최대 연령",
       "doses": "횟수",
-      "close_named": "{name} 종료"
+      "close_named": "{name} 종료",
+      "close_confirm": "\"{name}\"을(를) 종료할까요? 앞으로 누구에게도 제공되지 않습니다."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2090,7 +2092,9 @@
     "demand_review": "수요 검토",
     "essential": "필수",
     "optional": "선택",
-    "collecting": "수집 중"
+    "collecting": "수집 중",
+    "reassigned": "재배정됨",
+    "revoked": "회수됨"
   },
   "engagement": {
     "title": "계약·투입",

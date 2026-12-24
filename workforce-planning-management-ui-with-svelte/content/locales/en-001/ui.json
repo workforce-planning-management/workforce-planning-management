@@ -721,7 +721,8 @@
     "statusCompleted": "Completed",
     "statusCancelled": "Cancelled",
     "kindJoiner": "Joiner",
-    "kindLeaver": "Leaver"
+    "kindLeaver": "Leaver",
+    "cancel_confirm": "Cancel this record? It cannot be opened again."
   },
   "payScales": {
     "from": "from",
@@ -1483,7 +1484,8 @@
       "min_age": "Min age",
       "max_age": "Max age",
       "doses": "Doses",
-      "close_named": "Close {name}"
+      "close_named": "Close {name}",
+      "close_confirm": "Close \"{name}\"? It is offered to nobody from now on."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "Demand review",
     "essential": "essential",
     "optional": "optional",
-    "collecting": "collecting"
+    "collecting": "collecting",
+    "reassigned": "reassigned",
+    "revoked": "revoked"
   },
   "engagement": {
     "title": "Engagement",

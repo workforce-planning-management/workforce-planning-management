@@ -31,6 +31,8 @@
   let reports = $state<DottedLink[]>([]);
   let everyone = $state<Array<{ pid: string; display_name: string }>>([]);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let choice = $state("");
   let note = $state("");
 
@@ -43,6 +45,7 @@
   const load = guardedLoad(
     () => Promise.all([dottedLine(workerPid), roster.load()]),
     ([line, workers]) => {
+      read = true;
       managers = line.dotted_line_managers;
       reports = line.dotted_line_reports;
       everyone = workers;
@@ -81,7 +84,7 @@
         {#if canWrite}<button type="button" onclick={() => void run(() => endDottedManager(workerPid, m.pid))}>{t("comp.dottedLinePanel.end")}</button>{/if}
       </li>
     {:else}
-      <li class="muted">{t("comp.dottedLinePanel.none")}</li>
+      {#if read}<li class="muted">{t("comp.dottedLinePanel.none")}</li>{/if}
     {/each}
   </ul>
   {#if canWrite}
@@ -113,7 +116,7 @@
     {#each reports as r (r.pid)}
       <li>{r.display_name}{#if r.note} <span class="muted">— {r.note}</span>{/if}</li>
     {:else}
-      <li class="muted">{t("comp.dottedLinePanel.none")}</li>
+      {#if read}<li class="muted">{t("comp.dottedLinePanel.none")}</li>{/if}
     {/each}
   </ul>
 </section>

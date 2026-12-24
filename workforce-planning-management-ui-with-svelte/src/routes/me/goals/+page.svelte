@@ -99,7 +99,7 @@
 
   <section class="panel">
     <h2>{t("goals.propose")}</h2>
-    <GoalForm workerPid={me} submitLabel={t("goals.proposeButton")} submit={propose} />
+    {#key me}<GoalForm workerPid={me} submitLabel={t("goals.proposeButton")} submit={propose} />{/key}
   </section>
 
   <CourseRequests />

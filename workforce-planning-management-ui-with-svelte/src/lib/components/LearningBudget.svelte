@@ -3,37 +3,35 @@
   single fee is counted, not priced, and no other actual is invented.
 -->
 <script lang="ts">
-  import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/write.js";
   import { requiredAmount } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import OrgPicker from "#lib/components/OrgPicker.svelte";
+  import { offeredOrganizations } from "#lib/offered-organization.svelte.js";
   import { learningBudget, money, setLearningBudget, type LearningBudgetView } from "#lib/api/wpm.js";
   import { t, tf } from "#lib/i18n.svelte.js";
 
-  const organizations = $derived((page.data.scope ?? []) as string[]);
-  let organization = $state("");
-  let year = $state(new Date().getFullYear());
+  // Budgets are for HR and payroll; for anyone else the panel is simply not there.
+  const organizations = offeredOrganizations();
+  const organization = $derived(organizations.current);
+  /** Null while the field is empty. */
+  let year = $state<number | null>(new Date().getFullYear());
   let view = $state<LearningBudgetView | null>(null);
   let error = $state<string | null>(null);
-  // Budgets are for HR and payroll; for anyone else the panel is simply not there.
-  let refused = $state(false);
   let department = $state("");
   let amount = $state("");
   let currency = $state("");
 
-  $effect(() => {
-    if (!organization && organizations.length > 0) organization = organizations[0] ?? "";
-  });
-
   const load = guardedLoad(
-    async () => (organization ? await learningBudget(organization, year) : null),
+    async () => (organization && Number.isInteger(year) ? await learningBudget(organization, year ?? 0) : null),
     (found) => {
       view = found;
     },
     (cause) => {
-      if (cause instanceof ApiError && cause.status === 403) refused = true;
+      view = null;
+      if (cause instanceof ApiError && cause.status === 403) organizations.refuse(organization);
       else error = errorText(cause);
     },
   );
@@ -41,12 +39,15 @@
   $effect(() => {
     void organization;
     void year;
+    view = null;
+    error = null;
     void load();
   });
 
   async function set(event: SubmitEvent) {
     event.preventDefault();
     error = null;
+    if (year === null) return;
     try {
       const budget = requiredAmount(amount, currency, {
         amount: t("economics.amount"),
@@ -67,11 +68,12 @@
   }
 </script>
 
-{#if organizations.length > 0 && !refused}
+{#if organization}
   <section class="panel" data-testid="learning-budget">
     <h2>{t("economics.budgetTitle")}</h2>
     {#if error}<ErrorNote testid="error" message={error} />{/if}
-    <label>{t("economics.year")} <input type="number" min="2000" max="2200" bind:value={year} /></label>
+    {#if organizations.offered.length > 1}<OrgPicker bind:value={organizations.current} offered={organizations.offered} />{/if}
+    <label>{t("economics.year")} <input type="number" min="2000" max="2200" bind:value={year} required form="budget-form" /></label>
     {#if view}
       <table>
         <thead>
@@ -106,7 +108,7 @@
         </tbody>
       </table>
     {/if}
-    <form onsubmit={set}>
+    <form id="budget-form" onsubmit={set}>
       <label>{t("economics.department")} <input bind:value={department} required maxlength="200" /></label>
       <label>{t("economics.amount")} <input inputmode="decimal" bind:value={amount} required data-testid="budget-amount" /></label>
       <label>{t("economics.currency")} <input bind:value={currency} required maxlength="3" /></label>

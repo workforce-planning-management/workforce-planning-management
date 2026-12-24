@@ -36,6 +36,8 @@
   let history = $state<SkillHistoryRow[]>([]);
   let catalogue = $state<Awaited<ReturnType<typeof listSkills>>>([]);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let notice = $state<string | null>(null);
 
   // past role form
@@ -59,6 +61,7 @@
   const load = guardedLoad(
     () => Promise.all([roleHistory(workerPid), skillHistory(workerPid), listSkills()]),
     (answer) => {
+      read = true;
       [roles, history, catalogue] = answer;
     },
     (cause) => {
@@ -178,7 +181,7 @@
   <h3>{t("comp.careerHistory.roles_over_time")}</h3>
   <div data-testid="role-history">
     {#if roles.length === 0}
-      <p class="muted">{t("comp.careerHistory.no_roles_recorded_yet")}</p>
+      {#if read}<p class="muted">{t("comp.careerHistory.no_roles_recorded_yet")}</p>{/if}
     {:else}
       <DataTable
         label={t("comp.careerHistory.roles_over_time")}
@@ -222,7 +225,7 @@
   <h3>{t("comp.careerHistory.skill_levels_over_time")}</h3>
   <div data-testid="skill-history">
     {#if history.length === 0}
-      <p class="muted">{t("comp.careerHistory.no_skill_levels_recorded_yet")}</p>
+      {#if read}<p class="muted">{t("comp.careerHistory.no_skill_levels_recorded_yet")}</p>{/if}
     {:else}
       <DataTable
         label={t("comp.careerHistory.skill_levels_over_time")}

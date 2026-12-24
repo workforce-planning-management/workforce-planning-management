@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — what tests of the untested writes found (WPM-T803, 2026-12-24)
+
+- **A leaver's checklist:** a reason typed for skipping one item is not left for the next. The reason for leaving and the handover trail are words in the page's
+  language, not codes. Cancelling the record asks first.
+- **Closing a health entitlement** asks first. It was one click.
+- **Lists typed with an Arabic, Chinese or Japanese comma** are split in mandatory learning, health entitlements and cutovers too. They were saved as one entry.
+- **"None recorded" is said only when the list was read.** Fifteen panels and pages, such as emergency contacts, backups, expense claims, job level and seats, also said it while
+  the answer was on its way or after it failed. An on-call panel that cannot be read says so.
+- **HR for more than one organization:** the goals and yearly-review roll-ups, the learning budget and the separation export offer each of them. They read only the first.
+- **Changing the organization** clears the other one's recognised bodies, seats and groups, also when the new ones cannot be read. A group's members are not shown under
+  another group.
+- **Two jobs on `/me`:** choosing the other record starts every panel again, so nothing typed for one is sent for the other.
+- **Groups:** when naming the lead fails, the group is there to join and is not made twice.
+- A contractor's rate reads "£450.00 per day", not "/ per day". Counts and measures use the page's number format.
+
+### Added — line coverage of unit and browser tests together (WPM-R327, WPM-T803, 2026-12-24)
+
+- `pnpm run coverage` runs both suites, joins them line by line, lists the files with the most lines not run, and fails below 95%. Measured: 95.35%.
+- Development dependencies: `@vitest/coverage-v8`, `@bcoe/v8-coverage` and `ast-v8-to-istanbul` (all MIT).
+
 ### Fixed — English text left in every language (WPM-R94, WPM-T781, 2026-12-24)
 
 - **Field names, card titles and notices that were English in every language are translated:** skill lists and their levels, the occupation search, past roles and

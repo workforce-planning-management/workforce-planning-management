@@ -146,8 +146,14 @@
     await panels.refresh();
   }
 
+  // Another person: nothing of the one before is left on the page, not their name over buttons that act on this one, and not
+  // what was typed for them in a panel.
   $effect(() => {
-    if (pid) void load();
+    if (!pid) return;
+    worker = null;
+    actionError = null;
+    panels.reset();
+    void load();
   });
 
   async function transition(to: string) {

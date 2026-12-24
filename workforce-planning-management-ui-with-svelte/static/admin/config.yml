@@ -1128,6 +1128,7 @@ collections:
               - { name: "statusCancelled", label: "Status Cancelled", widget: string, required: false, i18n: true }
               - { name: "kindJoiner", label: "Kind Joiner", widget: string, required: false, i18n: true }
               - { name: "kindLeaver", label: "Kind Leaver", widget: string, required: false, i18n: true }
+              - { name: "cancel_confirm", label: "Cancel_confirm", widget: string, required: false, i18n: true }
           - name: "payScales"
             label: "Pay Scales"
             widget: object
@@ -2194,6 +2195,7 @@ collections:
                   - { name: "max_age", label: "Max_age", widget: string, required: false, i18n: true }
                   - { name: "doses", label: "Doses", widget: string, required: false, i18n: true }
                   - { name: "close_named", label: "Close_named", widget: string, required: false, i18n: true }
+                  - { name: "close_confirm", label: "Close_confirm", widget: string, required: false, i18n: true }
               - name: "workersPid"
                 label: "Workers Pid"
                 widget: object
@@ -2893,6 +2895,8 @@ collections:
               - { name: "essential", label: "Essential", widget: string, required: false, i18n: true }
               - { name: "optional", label: "Optional", widget: string, required: false, i18n: true }
               - { name: "collecting", label: "Collecting", widget: string, required: false, i18n: true }
+              - { name: "reassigned", label: "Reassigned", widget: string, required: false, i18n: true }
+              - { name: "revoked", label: "Revoked", widget: string, required: false, i18n: true }
           - name: "engagement"
             label: "Engagement"
             widget: object

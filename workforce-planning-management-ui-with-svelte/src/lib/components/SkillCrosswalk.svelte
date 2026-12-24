@@ -23,6 +23,8 @@
   let mappings = $state<SkillMapping[]>([]);
   let skills = $state<Array<{ pid: string; name: string }>>([]);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let from = $state("");
   let to = $state("");
   let confidence = $state<string>("exact");
@@ -32,6 +34,7 @@
   const load = guardedLoad(
     () => Promise.all([listSkillMappings(), listSkills()]),
     ([answer, catalogue]) => {
+      read = true;
       mappings = answer.mappings;
       skills = catalogue;
     },
@@ -60,7 +63,7 @@
   <p class="muted">{t("crosswalk.hint")}</p>
   {#if error}<ErrorNote testid="crosswalk-error" message={error} />{/if}
   {#if mappings.length === 0}
-    <p class="muted" data-testid="crosswalk-none">{t("crosswalk.none")}</p>
+    {#if read}<p class="muted" data-testid="crosswalk-none">{t("crosswalk.none")}</p>{/if}
   {:else}
     <div class="data-grid-scroll">
       <table data-testid="crosswalk-table">

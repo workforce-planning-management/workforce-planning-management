@@ -6,9 +6,9 @@
   import { page } from "$app/state";
   import { t } from "#lib/i18n.svelte.js";
 
-  let { value = $bindable("") }: { value?: string } = $props();
+  let { value = $bindable(""), offered }: { value?: string; /** Only these, for a panel some organizations refuse. */ offered?: string[] } = $props();
 
-  const refs = $derived((page.data.scope ?? []) as string[]);
+  const refs = $derived(offered ?? ((page.data.scope ?? []) as string[]));
 
   $effect(() => {
     if (!value && refs.length > 0) value = refs[0] ?? "";

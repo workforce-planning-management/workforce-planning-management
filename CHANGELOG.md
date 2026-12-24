@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added — the interface's coverage is measured and held (WPM-T803, 2026-12-24)
+
+- `pnpm run coverage` joins the interface's unit and browser tests: 95.35% of lines. A new CI job, `ui-coverage`, fails below 95%.
+- The faults the new tests found are fixed: a list that could not be read is no longer called empty, and HR's roll-ups offer every organization. See the interface's changelog.
+
 ### Fixed — the site's search and what search engines read (WPM-T795, 2026-12-24)
 
 - A search keeps its results when one language's index cannot be fetched, and draws twenty at a time. Each page has its own description, in its own language, and `hreflang` values are ones search engines accept.

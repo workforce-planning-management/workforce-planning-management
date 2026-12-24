@@ -30,6 +30,8 @@
   // A person may see their band and step and, under the reference policy, not change them (WPM-T759).
   let mayChange = $state(true);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let band = $state("");
   let step = $state("1");
   let since = $state("");
@@ -45,6 +47,7 @@
       return { position, found, may: may_change !== false };
     },
     ({ position, found, may }) => {
+      read = true;
       held = position;
       mayChange = may;
       allowed = true;
@@ -130,7 +133,7 @@
           {t("grades.clear")}
         </button>
       {/if}
-    {:else}
+    {:else if read}
       <p class="muted" data-testid="pay-position-none">{t("payPosition.none")}</p>
     {/if}
     {#if scale && mayChange}

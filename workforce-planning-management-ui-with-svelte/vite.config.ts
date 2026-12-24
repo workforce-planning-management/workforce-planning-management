@@ -34,10 +34,21 @@ export default defineConfig({
     svelteTesting(),
   ],
   server: { port: 5173, strictPort: false },
+  // Only to measure what the browser suite runs (`playwright.coverage.config.ts`): never set for a build that ships.
+  build:
+    process.env.WPM_COVERAGE === "1" ? { sourcemap: true, minify: false } : {},
   test: {
     include: ["tests/unit/**/*.{test,spec}.{ts,js}"],
     environment: "jsdom",
     globals: true,
+    coverage: {
+      provider: "v8",
+      // Every source file counts, whether a test loads it or not. The generated API types hold no code.
+      include: ["src/**/*.{ts,svelte}"],
+      exclude: ["src/**/*.d.ts"],
+      reporter: ["json"],
+      reportsDirectory: "coverage/unit",
+    },
     // the package's dist/index.js imports "./label-pack" without an extension, which Node's ESM loader refuses
     server: {
       deps: { inline: ["@lilydesignsystem/svelte-locale-translations"] },

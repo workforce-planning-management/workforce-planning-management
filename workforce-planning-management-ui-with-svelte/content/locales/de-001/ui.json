@@ -721,7 +721,8 @@
     "statusCompleted": "Abgeschlossen",
     "statusCancelled": "Abgebrochen",
     "kindJoiner": "Eintritt",
-    "kindLeaver": "Austritt"
+    "kindLeaver": "Austritt",
+    "cancel_confirm": "Diesen Datensatz abbrechen? Er kann nicht wieder geöffnet werden."
   },
   "payScales": {
     "from": "ab",
@@ -1483,7 +1484,8 @@
       "min_age": "Mindestalter",
       "max_age": "Höchstalter",
       "doses": "Dosen",
-      "close_named": "{name} schließen"
+      "close_named": "{name} schließen",
+      "close_confirm": "„{name}“ schließen? Es wird ab jetzt niemandem mehr angeboten."
     },
     "workersPid": {
       "fte": "· VZÄ {fte_percent} %",
@@ -2098,7 +2100,9 @@
     "demand_review": "Bedarfsprüfung",
     "essential": "wesentlich",
     "optional": "optional",
-    "collecting": "in Sammlung"
+    "collecting": "in Sammlung",
+    "reassigned": "neu zugewiesen",
+    "revoked": "entzogen"
   },
   "engagement": {
     "title": "Beschäftigungsverhältnis",

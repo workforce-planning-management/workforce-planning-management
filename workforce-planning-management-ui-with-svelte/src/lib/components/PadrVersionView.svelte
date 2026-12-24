@@ -5,7 +5,7 @@
 <script lang="ts">
   import GoalCard from "#lib/components/GoalCard.svelte";
   import type { GoalView, PadrVersion } from "#lib/api/wpm.js";
-  import { formatDateRange } from "#lib/locale-format.js";
+  import { formatDateRange, formatNumber } from "#lib/locale-format.js";
   import { t, tv } from "#lib/i18n.svelte.js";
 
   let {
@@ -24,7 +24,7 @@
   } = $props();
 
   const row = $derived(version.version);
-  const shown = (value: number | null) => value ?? "—";
+  const shown = (value: number | null) => formatNumber(value);
 </script>
 
 <section class="panel" data-testid="padr-read">

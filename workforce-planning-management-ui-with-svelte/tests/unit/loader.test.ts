@@ -238,4 +238,21 @@ describe("createSections", () => {
     expect(shown.leave).toBeUndefined();
     expect(said.leave).toBeUndefined();
   });
+
+  it("leaves nothing of the record before when it is reset, shown or on its way", async () => {
+    const { panels, shown, said, answerWith } = page();
+    answerWith(async (name) => {
+      if (name === "leave") throw new Error("down");
+      return name;
+    });
+    await panels.refresh();
+    const late = deferred<string>();
+    answerWith(() => late.promise);
+    const left = panels.refresh("pay");
+    panels.reset();
+    late.resolve("the record before");
+    await left;
+    expect(shown).toEqual({ leave: "none", pay: "none" });
+    expect(said).toEqual({ leave: null, pay: null });
+  });
 });

@@ -722,7 +722,8 @@
     "statusCompleted": "Completata",
     "statusCancelled": "Annullata",
     "kindJoiner": "Ingresso",
-    "kindLeaver": "Uscita"
+    "kindLeaver": "Uscita",
+    "cancel_confirm": "Annullare questo record? Non può essere riaperto."
   },
   "payScales": {
     "from": "da",
@@ -1491,7 +1492,8 @@
       "min_age": "Età minima",
       "max_age": "Età massima",
       "doses": "Dosi",
-      "close_named": "Chiudi {name}"
+      "close_named": "Chiudi {name}",
+      "close_confirm": "Chiudere \"{name}\"? Da ora non viene proposto a nessuno."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2106,7 +2108,9 @@
     "demand_review": "Revisione del fabbisogno",
     "essential": "essenziale",
     "optional": "facoltativa",
-    "collecting": "in raccolta"
+    "collecting": "in raccolta",
+    "reassigned": "riassegnato",
+    "revoked": "revocato"
   },
   "engagement": {
     "title": "Incarico",

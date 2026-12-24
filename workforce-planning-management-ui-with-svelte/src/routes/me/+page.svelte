@@ -91,6 +91,8 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   <p class="muted">
     {t("pages.me.say_what_you_do_now_in_each")}
   </p>
+  <!-- Another record starts every panel again: what was typed for one is never sent for the other. -->
+  {#key workerPid}
   {#if available("uk-gdad-pcf")?.available}
     <FrameworkRolePanel {workerPid} {mine} framework="uk-gdad-pcf" title={t("pages.me.uk_government_digital_and_data")} />
   {/if}
@@ -121,6 +123,7 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   <DottedLinePanel {workerPid} canWrite={access.write} />
   <GroupsPanel {workerPid} {mine} canManage={access.manage} />
   <TeamAspirations {workerPid} />
+  {/key}
   {#if frameworks.length > 0 && !frameworks.some((f) => f.available)}
     <p class="muted">{t("pages.me.no_framework_has_been_loaded_yet")}</p>
   {/if}

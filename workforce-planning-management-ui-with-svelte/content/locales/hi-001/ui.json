@@ -721,7 +721,8 @@
     "statusCompleted": "पूर्ण",
     "statusCancelled": "रद्द",
     "kindJoiner": "नया सदस्य",
-    "kindLeaver": "जाने वाला"
+    "kindLeaver": "जाने वाला",
+    "cancel_confirm": "यह रिकॉर्ड रद्द करें? इसे फिर से नहीं खोला जा सकता।"
   },
   "payScales": {
     "from": "से",
@@ -1483,7 +1484,8 @@
       "min_age": "न्यूनतम आयु",
       "max_age": "अधिकतम आयु",
       "doses": "खुराकें",
-      "close_named": "{name} बंद करें"
+      "close_named": "{name} बंद करें",
+      "close_confirm": "\"{name}\" बंद करें? अब से यह किसी को नहीं दिया जाएगा।"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "माँग की समीक्षा",
     "essential": "आवश्यक",
     "optional": "वैकल्पिक",
-    "collecting": "संग्रह जारी"
+    "collecting": "संग्रह जारी",
+    "reassigned": "फिर से सौंपा गया",
+    "revoked": "वापस लिया गया"
   },
   "engagement": {
     "title": "नियुक्ति",

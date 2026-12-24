@@ -2,7 +2,7 @@
   import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { page } from "$app/state";
   import { errorText } from "#lib/write.js";
-  import { typedWhole } from "#lib/typed.js";
+  import { typedList, typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   // HR wellbeing admin: the configured health-entitlement rules
   // (non-clinical predicates only — age band, departments, job titles;
@@ -74,13 +74,6 @@
     void load();
   });
 
-  function csv(raw: string): string[] {
-    return raw
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-  }
-
   async function create(event: SubmitEvent) {
     event.preventDefault();
     actionError = null;
@@ -92,7 +85,7 @@
         info_url: infoUrl.trim() || null,
         min_age: typedWhole(minAge, t("pages.wellbeing.min_age")) ?? null,
         max_age: typedWhole(maxAge, t("pages.wellbeing.max_age")) ?? null,
-        departments: csv(departments),
+        departments: typedList(departments),
         doses: typedWhole(doses, t("pages.wellbeing.doses"), 1) ?? 1,
       });
       name = description = infoUrl = minAge = maxAge = departments = "";
@@ -104,7 +97,8 @@
     }
   }
 
-  async function close(pid: string) {
+  async function close(pid: string, name: string) {
+    if (!confirm(tf("pages.wellbeing.close_confirm", { name }))) return;
     actionError = null;
     try {
       await deleteWellbeingEntitlement(pid);
@@ -175,7 +169,7 @@
 {/snippet}
 
 {#snippet closeCell({ row }: { row: DataGridRow })}
-  <button aria-label={tf("pages.wellbeing.close_named", { name: String(row.name) })} onclick={() => void close(String(row.pid))}>✕</button>
+  <button aria-label={tf("pages.wellbeing.close_named", { name: String(row.name) })} onclick={() => void close(String(row.pid), String(row.name))}>✕</button>
 {/snippet}
 
 {#snippet responsesCell({ row }: { row: DataGridRow })}

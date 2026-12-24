@@ -721,7 +721,8 @@
     "statusCompleted": "Đã hoàn tất",
     "statusCancelled": "Đã hủy",
     "kindJoiner": "Người vào",
-    "kindLeaver": "Người ra"
+    "kindLeaver": "Người ra",
+    "cancel_confirm": "Hủy hồ sơ này? Không thể mở lại."
   },
   "payScales": {
     "from": "từ",
@@ -1483,7 +1484,8 @@
       "min_age": "Tuổi tối thiểu",
       "max_age": "Tuổi tối đa",
       "doses": "Số liều",
-      "close_named": "Đóng {name}"
+      "close_named": "Đóng {name}",
+      "close_confirm": "Đóng \"{name}\"? Từ nay sẽ không cung cấp cho ai nữa."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "Xem xét nhu cầu",
     "essential": "thiết yếu",
     "optional": "tùy chọn",
-    "collecting": "đang thu thập"
+    "collecting": "đang thu thập",
+    "reassigned": "đã giao lại",
+    "revoked": "đã thu hồi"
   },
   "engagement": {
     "title": "Hợp đồng sử dụng",

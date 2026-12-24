@@ -725,7 +725,8 @@
     "statusCompleted": "Wedi'i gwblhau",
     "statusCancelled": "Wedi'i ganslo",
     "kindJoiner": "Newydd-ddyfodiad",
-    "kindLeaver": "Un sy'n gadael"
+    "kindLeaver": "Un sy'n gadael",
+    "cancel_confirm": "Canslo’r cofnod hwn? Ni ellir ei agor eto."
   },
   "payScales": {
     "from": "o",
@@ -1515,7 +1516,8 @@
       "min_age": "Oed isaf",
       "max_age": "Oed uchaf",
       "doses": "Dosau",
-      "close_named": "Cau {name}"
+      "close_named": "Cau {name}",
+      "close_confirm": "Cau \"{name}\"? Ni chaiff ei gynnig i neb o hyn ymlaen."
     },
     "workersPid": {
       "fte": "· CALl {fte_percent}%",
@@ -2130,7 +2132,9 @@
     "demand_review": "Adolygu'r galw",
     "essential": "hanfodol",
     "optional": "dewisol",
-    "collecting": "yn casglu"
+    "collecting": "yn casglu",
+    "reassigned": "wedi’i ailbennu",
+    "revoked": "wedi’i ddirymu"
   },
   "engagement": {
     "title": "Ymgysylltiad",

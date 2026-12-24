@@ -5,6 +5,7 @@
 <script lang="ts">
   import { formatDateRange } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
+  import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { decideSwap, workerOnCall, workerSwapRequests } from "#lib/api/wpm.js";
@@ -26,10 +27,11 @@
       incoming = swaps.incoming;
       outgoing = swaps.outgoing;
     },
-    () => {
-      // Not shown rather than an error: a person without rota access
-      // simply has no on-call panel.
+    (cause) => {
+      // A person without rota access has no on-call panel. Any other failure is said: "not on call" would be a guess.
       stretches = null;
+      const status = cause instanceof ApiError ? cause.status : 0;
+      error = [401, 403, 404].includes(status) ? null : errorText(cause);
     },
   );
 
@@ -49,6 +51,9 @@
   }
 </script>
 
+{#if !stretches && error}
+  <ErrorNote testid="on-call-error" prefixed message={error} />
+{/if}
 {#if stretches}
   <section class="panel" data-testid="my-on-call">
     <h2>{t("rota.mine")}</h2>

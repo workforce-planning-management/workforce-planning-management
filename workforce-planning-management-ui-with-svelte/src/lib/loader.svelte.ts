@@ -162,6 +162,14 @@ export function createSections<K extends string>(
     drop(): void {
       for (const name of names) guards[name].begin();
     },
+    /** Moved to another record: forget every answer, shown or under way, so that none stands under the new record's name. */
+    reset(): void {
+      for (const name of names) {
+        guards[name].begin();
+        sections[name].clear();
+        say(name, null);
+      }
+    },
   };
 }
 

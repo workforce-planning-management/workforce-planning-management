@@ -108,10 +108,13 @@
     await readDetail();
   }
 
+  /** Until then, and when they could not be read, nothing is said about there being none. */
+  let initiativesRead = $state(false);
   const readInitiatives = guardedLoad(
     () => listChangeInitiatives(),
     (found) => {
       initiatives = found;
+      initiativesRead = true;
       if (!selected && found.length > 0) selected = found[0]?.pid ?? "";
     },
     (cause) => {
@@ -171,7 +174,7 @@
       {#each initiatives as i (i.pid)}
         <option value={i.pid}>{i.name} ({tv(i.status)})</option>
       {:else}
-        <option value="">{t("pages.change.none_yet")}</option>
+        <option value="">{initiativesRead ? t("pages.change.none_yet") : ""}</option>
       {/each}
     </select>
   </label>

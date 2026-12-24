@@ -720,7 +720,8 @@
     "statusCompleted": "已完成",
     "statusCancelled": "已取消",
     "kindJoiner": "入职",
-    "kindLeaver": "离职"
+    "kindLeaver": "离职",
+    "cancel_confirm": "取消此记录？取消后无法重新打开。"
   },
   "payScales": {
     "from": "自",
@@ -1475,7 +1476,8 @@
       "min_age": "最小年龄",
       "max_age": "最大年龄",
       "doses": "剂次",
-      "close_named": "关闭{name}"
+      "close_named": "关闭{name}",
+      "close_confirm": "关闭“{name}”？此后不再向任何人提供。"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2090,7 +2092,9 @@
     "demand_review": "需求复核",
     "essential": "核心",
     "optional": "可选",
-    "collecting": "收集中"
+    "collecting": "收集中",
+    "reassigned": "已重新分配",
+    "revoked": "已撤销"
   },
   "engagement": {
     "title": "用工关系",

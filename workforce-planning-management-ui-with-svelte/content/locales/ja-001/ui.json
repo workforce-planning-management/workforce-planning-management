@@ -720,7 +720,8 @@
     "statusCompleted": "完了",
     "statusCancelled": "取り消し済み",
     "kindJoiner": "入社者",
-    "kindLeaver": "退社者"
+    "kindLeaver": "退社者",
+    "cancel_confirm": "この記録を取り消しますか？再び開くことはできません。"
   },
   "payScales": {
     "from": "から",
@@ -1475,7 +1476,8 @@
       "min_age": "最低年齢",
       "max_age": "最高年齢",
       "doses": "回数",
-      "close_named": "{name}を終了"
+      "close_named": "{name}を終了",
+      "close_confirm": "「{name}」を終了しますか？今後は誰にも提供されません。"
     },
     "workersPid": {
       "fte": "・FTE {fte_percent}%",
@@ -2090,7 +2092,9 @@
     "demand_review": "需要の見直し",
     "essential": "必須",
     "optional": "任意",
-    "collecting": "収集中"
+    "collecting": "収集中",
+    "reassigned": "再割り当て済み",
+    "revoked": "取り消し済み"
   },
   "engagement": {
     "title": "契約・起用",

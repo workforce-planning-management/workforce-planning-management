@@ -721,7 +721,8 @@
     "statusCompleted": "Slutförd",
     "statusCancelled": "Avbruten",
     "kindJoiner": "Nyanställd",
-    "kindLeaver": "Avgående"
+    "kindLeaver": "Avgående",
+    "cancel_confirm": "Avbryta den här posten? Den kan inte öppnas igen."
   },
   "payScales": {
     "from": "från",
@@ -1483,7 +1484,8 @@
       "min_age": "Lägsta ålder",
       "max_age": "Högsta ålder",
       "doses": "Doser",
-      "close_named": "Stäng {name}"
+      "close_named": "Stäng {name}",
+      "close_confirm": "Stäng \"{name}\"? Det erbjuds ingen från och med nu."
     },
     "workersPid": {
       "fte": "· heltidsekvivalent {fte_percent} %",
@@ -2098,7 +2100,9 @@
     "demand_review": "Översyn av behovet",
     "essential": "nödvändig",
     "optional": "valfri",
-    "collecting": "samlar in"
+    "collecting": "samlar in",
+    "reassigned": "omfördelad",
+    "revoked": "återkallad"
   },
   "engagement": {
     "title": "Anlitande",

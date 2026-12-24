@@ -52,6 +52,10 @@
     },
   );
   $effect(() => {
+    // Another organization's bodies and units are never left under this one's name while it is read, or when it cannot be.
+    bodies = null;
+    open = null;
+    pack = null;
     if (organization) void load();
   });
 
@@ -80,26 +84,29 @@
   }
 
   let open = $state<string | null>(null);
-  let units = $state<BargainingUnit[]>([]);
+  /** Null until the open body's units and time were read. */
+  let units = $state<BargainingUnit[] | null>(null);
   let floor = $state(0);
   let unitError = $state<string | null>(null);
   let periods = $state<FacilityPeriod[]>([]);
   let totalMinutes = $state(0);
   let pack = $state<{ unit: string; data: InformationPack } | null>(null);
   async function showUnits(pid: string) {
+    // One body's units are never left under another's, whether or not the read succeeds.
+    if (open !== pid) units = null;
     open = pid;
     unitError = null;
     pack = null;
     try {
-      const found = await listBargainingUnits(pid);
+      const [found, time] = await Promise.all([listBargainingUnits(pid), listFacilityTime(pid)]);
+      if (open !== pid) return;
       units = found.units;
       floor = found.floor;
-      const time = await listFacilityTime(pid);
       periods = time.periods;
       totalMinutes = time.total_minutes;
     } catch (cause) {
-      units = [];
-      periods = [];
+      if (open !== pid) return;
+      units = null;
       unitError = errorText(cause);
     }
   }
@@ -209,7 +216,9 @@
             {#if open === b.pid}
               {#if unitError}<ErrorNote testid="unit-error" prefixed message={unitError} />{/if}
               <p class="muted">{tf("bargaining.floor_note", { floor })}</p>
-              {#if units.length === 0}
+              {#if units === null}
+                {#if !unitError}<p>{t("common.loading")}</p>{/if}
+              {:else if units.length === 0}
                 <p data-testid="bg-no-units">{t("bargaining.units_none")}</p>
               {:else}
                 <ul class="plain" data-testid="bg-units">
@@ -247,7 +256,9 @@
               {/if}
               <h3>{t("bargaining.facility")}</h3>
               <p class="muted">{t("bargaining.facility_note")}</p>
-              {#if periods.length === 0}
+              {#if units === null}
+                <!-- Not read, so nothing is said about the time. -->
+              {:else if periods.length === 0}
                 <p data-testid="bg-no-facility">{t("bargaining.facility_none")}</p>
               {:else}
                 <ul data-testid="bg-facility">

@@ -28,6 +28,8 @@
   let sfia = $state(false);
   let allowed = $state(true);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let skill = $state("");
   let scale = $state<"wpm" | "sfia">("wpm");
   let level = $state(3);
@@ -45,6 +47,7 @@
       return { rows, catalogue, hasSfia: frameworks.some((f) => f.slug === "sfia") };
     },
     ({ rows, catalogue, hasSfia }) => {
+      read = true;
       declared = rows;
       skills = catalogue;
       sfia = hasSfia;
@@ -92,7 +95,7 @@
     <p class="muted">{t("declaredSkills.hint")}</p>
     {#if error}<ErrorNote testid="error" message={error} />{/if}
     {#if declared.length === 0}
-      <p class="muted" data-testid="declared-none">{t("declaredSkills.none")}</p>
+      {#if read}<p class="muted" data-testid="declared-none">{t("declaredSkills.none")}</p>{/if}
     {:else}
       <ul data-testid="declared-list">
         {#each declared as d (d.skill_pid)}
