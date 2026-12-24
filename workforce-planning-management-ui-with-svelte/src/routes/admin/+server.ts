@@ -14,7 +14,7 @@
 
 import type { RequestHandler } from "./$types";
 import { CMS_SCRIPT, adminCsp, prefsScript } from "#lib/server/admin-page.js";
-import { pageTitle } from "#lib/title.js";
+import { endpointTitle } from "#lib/title.js";
 import {
   CMS_UI_LOCALE,
   DEFAULT_LOCALE,
@@ -30,8 +30,9 @@ const escapeHtml = (text: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-export const GET: RequestHandler = ({ url }) => {
+export const GET: RequestHandler = async ({ url }) => {
   const locale = splitLocale(url.pathname).locale ?? DEFAULT_LOCALE;
+  const title = await endpointTitle("titles.admin", url);
   const ui = CMS_UI_LOCALE[locale];
   const inline = prefsScript(ui);
   const html = `<!doctype html>
@@ -40,7 +41,7 @@ export const GET: RequestHandler = ({ url }) => {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>${escapeHtml(pageTitle("titles.admin", url))}</title>
+    <title>${escapeHtml(title)}</title>
     <link href="/admin/config.yml" type="text/yaml" rel="cms-config-url" />
   </head>
   <body>

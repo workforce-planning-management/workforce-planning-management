@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — a page downloads one language (WPM-R328, WPM-T782, 2026-12-24)
+
+- **The text of the other 24 languages is no longer downloaded.** They were 737 kB compressed on every first visit; one language is at most 62 kB. A language that
+  cannot be fetched shows the page in English.
+- `pnpm run build` now fails when a page's script files grow past a size budget (`scripts/size-budget.mjs`).
+- **Worker's page:** each section shows when its own answer arrives, and an action reads again only the sections it can change, not all fourteen.
+
 ### Fixed — a double click or a retry does a thing once (WPM-R326, WPM-T778, 2026-12-24)
 
 - **Pressing twice sends one request.** The second press shares the first one's answer. Each click used to have a key of its own, so a double click could make two

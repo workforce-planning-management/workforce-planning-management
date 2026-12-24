@@ -7,7 +7,7 @@
 import type { Actions, PageServerLoad } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import { localePath, splitLocale } from "#lib/locales.js";
-import { pageTitle } from "#lib/title.js";
+import { endpointTitle } from "#lib/title.js";
 import { requestMagicLink } from "#lib/server/auth.js";
 import { WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL } from "#lib/server/config.js";
 import {
@@ -20,9 +20,9 @@ import { setSessionCookie } from "#lib/server/session.js";
 // `page.data.title` convention (see `../+layout.svelte`): mirrors this
 // route's own <svelte:head><title> so SharePicker gets the right title
 // without reading the DOM.
-export const load: PageServerLoad = ({ url }) => {
+export const load: PageServerLoad = async ({ url }) => {
   return {
-    title: pageTitle("titles.signin", url),
+    title: await endpointTitle("titles.signin", url),
     demo: demoAvailable(),
   };
 };

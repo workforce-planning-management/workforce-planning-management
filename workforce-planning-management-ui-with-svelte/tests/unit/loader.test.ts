@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 import { errorText } from "../../src/lib/write";
 import {
   createLoader,
+  createSections,
   guardedLoad,
   latestOnly,
   messageOf,
+  section,
   settleEach,
 } from "../../src/lib/loader.svelte";
 
@@ -162,5 +164,78 @@ describe("guardedLoad", () => {
       () => seen.push("failed"),
     )();
     expect(seen).toEqual(["failed"]);
+  });
+});
+
+describe("createSections", () => {
+  function page() {
+    const shown: Record<string, string> = {};
+    const said: Record<string, string | null> = {};
+    const reads: string[] = [];
+    let answer: (name: string) => Promise<string> = async (name) => name;
+    const part = (name: string) =>
+      section(
+        () => {
+          reads.push(name);
+          return answer(name);
+        },
+        (v) => (shown[name] = v),
+        () => "none",
+      );
+    const panels = createSections(
+      { leave: part("leave"), pay: part("pay") },
+      (name, message) => (said[name] = message),
+    );
+    return {
+      panels,
+      shown,
+      said,
+      reads,
+      answerWith: (f: typeof answer) => (answer = f),
+    };
+  }
+
+  it("reads every part, and then only the one that is named", async () => {
+    const { panels, shown, reads } = page();
+    await panels.refresh();
+    expect(shown).toEqual({ leave: "leave", pay: "pay" });
+    await panels.refresh("pay");
+    expect(reads).toEqual(["leave", "pay", "pay"]);
+  });
+
+  it("says which part failed, leaves the others, and forgets the failure once it is read", async () => {
+    const { panels, shown, said, answerWith } = page();
+    answerWith(async (name) => {
+      if (name === "pay") throw new Error("down");
+      return name;
+    });
+    await panels.refresh();
+    expect(shown).toEqual({ leave: "leave", pay: "none" });
+    expect(said).toEqual({ leave: null, pay: errorText(new Error("down")) });
+    answerWith(async (name) => name);
+    await panels.refresh("pay");
+    expect(shown.pay).toBe("pay");
+    expect(said.pay).toBeNull();
+  });
+
+  it("keeps the newest answer of each part, and none that was dropped", async () => {
+    const { panels, shown, said, answerWith } = page();
+    const slow = deferred<string>();
+    answerWith(() => slow.promise);
+    const first = panels.refresh("pay");
+    answerWith(async () => "new");
+    await panels.refresh("pay");
+    slow.resolve("old");
+    await first;
+    expect(shown.pay).toBe("new");
+
+    const late = deferred<string>();
+    answerWith(() => late.promise);
+    const left = panels.refresh("leave");
+    panels.drop();
+    late.reject(new Error("the record before"));
+    await left;
+    expect(shown.leave).toBeUndefined();
+    expect(said.leave).toBeUndefined();
   });
 });

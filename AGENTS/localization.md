@@ -27,6 +27,9 @@ hi-001 id-001 it-001 ja-001 ko-001 nl-001 pt-001 ru-001 sv-001 sw-001 ur-001 vi-
 
 ## Adding or changing a string
 
+A page fetches only its own language, before it renders (WPM-D273). Code on the server (`+server.ts`, `+page.server.ts`) that needs a string uses `endpointTitle` or
+awaits `loadLocale` first, or it gets English; so does a unit test that asks for another language (`tests/unit/catalogues.ts` loads them all).
+
 1. Add the key to `en-001/ui.json` (nested).
 2. Add the **translation to every other `-001` locale**. (A script that loads each
    JSON, sets the nested keys and writes it back with `ensure_ascii=False,

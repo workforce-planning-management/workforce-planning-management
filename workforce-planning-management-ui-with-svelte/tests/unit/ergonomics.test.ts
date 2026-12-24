@@ -7,7 +7,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ergonomicItemLabel } from "../../src/lib/ergonomics";
-import { LOCALES, STRINGS_BY_LOCALE } from "../../src/lib/i18n.svelte";
+import { LOCALES } from "../../src/lib/i18n.svelte";
+import { loadEveryLocale, STRINGS_BY_LOCALE } from "./catalogues";
+
+await loadEveryLocale();
 
 // The keys the service stores, read from its rule so the two cannot drift.
 const RULE = readFileSync(

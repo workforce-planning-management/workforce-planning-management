@@ -468,3 +468,22 @@ retention horizons or the payroll stub. A deployment that upgrades without renam
 alternatives were rejected. A clean break would silently change a live deployment. Refusing to start whenever an old name is set
 would turn a routine upgrade into an outage, for a mistake that the warning already makes visible. Changelogs and the
 milestone record keep the old names where they describe the past.
+
+## WPM-R328 — A page downloads what it shows (built 2026-12-24)
+
+- **One language.** The web client has English built in, because every missing string falls back to it, and fetches the catalogue of the page's own language
+  before it renders. No page downloads a language nobody asked for (WPM-D273).
+- **A budget, held by the build.** `scripts/size-budget.mjs` runs at the end of `pnpm run build`, and so in CI: compressed, the script files every page needs stay under
+  150 kB, those of any whole page under 260 kB, and one language under 70 kB. On 2026-12-24 they are 135 kB, 238 kB and 62 kB. Styles, fonts and pictures are not
+  counted. A change that raises a budget says what the extra download is for.
+- **Only what changed is read again.** After an action the worker's page reads the sections that the action can change, not all fourteen; a change of status can change
+  any of them and reads them all. Each section shows when its own answer arrives.
+
+## WPM-D273 — The router waits for the page's language
+
+All 25 catalogues together were one file of 3.4 MB, 737 kB compressed, on every first visit. The language is now fetched in the router's `reroute` hook, which runs
+before any page's own load, on a first visit, a link and the back button, so no title or text appears in English first. An endpoint that makes a page on the server
+(`endpointTitle`) asks for the language itself. The layout takes the language from the address before it draws anything: the language picker reports the one it starts
+with, and a stale one sent a first visit to `/` back to English. A language that cannot be fetched does not stop the page: it shows in English at its own address, and the next page
+asks again. *Rejected:* fetching it in the root layout's load (the page's own load runs beside it and would title the page in English); English as a file of its own as
+well (every page needs it for the fallback, so it would add a round trip and save nothing).

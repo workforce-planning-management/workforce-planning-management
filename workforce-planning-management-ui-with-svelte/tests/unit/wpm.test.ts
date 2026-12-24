@@ -9,13 +9,15 @@ import {
   DEFAULT_LOCALE,
   LOCALES,
   STRING_KEYS,
-  STRINGS_BY_LOCALE,
   PLURAL_KEYS,
   i18n,
   tp,
   isRtl,
   translate,
 } from "../../src/lib/i18n.svelte";
+import { loadEveryLocale, STRINGS_BY_LOCALE } from "./catalogues";
+
+await loadEveryLocale();
 
 describe("money", () => {
   it("formats minor units as locale currency", () => {
