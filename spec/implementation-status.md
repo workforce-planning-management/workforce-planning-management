@@ -16,7 +16,7 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Controllers | 98 |
 | Pure rule modules | 135 |
 | OpenAPI paths | 557 |
-| Rust unit tests (`#[test]` in `src/`) | 1620 |
+| Rust unit tests (`#[test]` in `src/`) | 1621 |
 | Rust request tests (`tests/requests/`) | 341 |
 | Rust test binaries beside the request suite | 24 |
 | Front-end unit test files | 65 |

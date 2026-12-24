@@ -105,6 +105,19 @@ mod tests {
     }
 
     #[test]
+    fn the_canonical_text_is_json_with_its_keys_in_order() {
+        let mut text = String::new();
+        canonical(
+            &json!({ "c": [1, "x", null], "a": { "z": true, "b": "\"" }, "b": [], "d": {} }),
+            &mut text,
+        );
+        assert_eq!(
+            text,
+            r#"{"a":{"b":"\"","z":true},"b":[],"c":[1,"x",null],"d":{}}"#
+        );
+    }
+
+    #[test]
     fn a_write_names_what_is_there_now() {
         let now = of(&json!({ "title": "x" }));
         assert_eq!(check(&now, &now), Ok(()));
