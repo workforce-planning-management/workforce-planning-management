@@ -143,6 +143,17 @@ while IFS= read -r path; do
       ui=true
       l_service=true
       l_ui=true ;;
+    # The messages the service and both apps share (WPM-D275), read by a UI unit test too.
+    workforce-planning-management-service-with-rust/tests/contracts/mobile/*.json)
+      rust=true
+      service=true
+      ui=true
+      swift=true
+      kotlin=true
+      l_service=true
+      l_ui=true
+      l_swift=true
+      l_kotlin=true ;;
     workforce-planning-management-service-with-rust/*.md | workforce-planning-management-service-with-rust/*/*.md)
       rust=true
       service=true

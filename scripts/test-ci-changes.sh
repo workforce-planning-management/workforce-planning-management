@@ -53,6 +53,8 @@ check "service controller" "rust=true service=true ui=false site=false swift=fal
   workforce-planning-management-service-with-rust/src/controllers/workers.rs
 check "domain currency.rs triggers rust, service, and ui" "rust=true service=true ui=true site=false swift=false kotlin=false" \
   workforce-planning-management-service-with-rust/crates/workforce-planning-management-domain/src/currency.rs
+check "a message shared with the mobile apps runs all four" "rust=true service=true ui=true site=false swift=true kotlin=true" \
+  workforce-planning-management-service-with-rust/tests/contracts/mobile/time-off.json
 check "ui component (triggers rust union census in CI)" "rust=true service=false ui=true site=false swift=false kotlin=false" \
   workforce-planning-management-ui-with-svelte/src/lib/money.ts
 check "ui openapi.json runs ui and rust checks" "rust=true service=false ui=true site=false swift=false kotlin=false" \
@@ -77,6 +79,8 @@ check_local "matcher Cargo.lock triggers matcher and service" "matcher service" 
 check_local "service code" "service" workforce-planning-management-service-with-rust/src/app.rs
 check_local "domain source triggers service and ui" "service ui" \
   workforce-planning-management-service-with-rust/crates/workforce-planning-management-domain/src/currency.rs
+check_local "a message shared with the mobile apps runs all four" "service ui swift kotlin" \
+  workforce-planning-management-service-with-rust/tests/contracts/mobile/time-off.json
 check_local "ui code" "ui" workforce-planning-management-ui-with-svelte/src/lib/money.ts
 check_local "README.md triggers site and docs" "site docs" README.md
 check_local "spec/worldwide.md triggers service, site and docs" "service site docs" spec/worldwide.md
