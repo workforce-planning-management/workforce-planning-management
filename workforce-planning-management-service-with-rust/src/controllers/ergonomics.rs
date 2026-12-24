@@ -134,7 +134,7 @@ async fn list_assessments(
         let shown: Vec<serde_json::Value> = items
             .iter()
             .map(|item| {
-                let mut value = serde_json::to_value(item)?;
+                let mut value = super::row_json(item)?;
                 if let Some(object) = value.as_object_mut() {
                     object.insert(
                         "item_key".into(),
@@ -143,8 +143,7 @@ async fn list_assessments(
                 }
                 Ok(value)
             })
-            .collect::<std::result::Result<_, serde_json::Error>>()
-            .map_err(|e| Error::Message(e.to_string()))?;
+            .collect::<Result<_>>()?;
         view.push(serde_json::json!({
             "pid": assessment.pid,
             "workstation": assessment.workstation,

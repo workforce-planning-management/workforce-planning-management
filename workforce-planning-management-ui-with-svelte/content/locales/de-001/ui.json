@@ -199,7 +199,9 @@
     "month": "Monat",
     "programme": "Programmreferenz",
     "badNumber": "{field}: Geben Sie eine Zahl von {min} bis {max} ein, so geschrieben, wie diese Seite Zahlen schreibt (zum Beispiel {example}).",
-    "badNumberAtLeast": "{field}: Geben Sie eine Zahl von mindestens {min} ein, so geschrieben, wie diese Seite Zahlen schreibt (zum Beispiel {example})."
+    "badNumberAtLeast": "{field}: Geben Sie eine Zahl von mindestens {min} ein, so geschrieben, wie diese Seite Zahlen schreibt (zum Beispiel {example}).",
+    "badWhole": "{field}: Geben Sie eine ganze Zahl von mindestens {min} ein (zum Beispiel {example}).",
+    "badCurrency": "{field}: Geben Sie den dreistelligen Währungscode ein (zum Beispiel {example})."
   },
   "dash": {
     "title": "Meine Startseite",
@@ -651,7 +653,7 @@
     "removeCourse": "Entfernen",
     "noCourses": "Keine Kurse – Empfehlungen nutzen die Schätzung pro Stufe.",
     "saveHours": "Speichern",
-    "fee": "Gebühr (kleinste Einheit)",
+    "fee": "Gebühr",
     "feeCurrency": "Währung der Gebühr",
     "noFee": "keine Gebühr erfasst"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Gültig ab",
     "validTo": "Gültig bis",
     "cover": "Mindestdeckung",
-    "coverMinor": "Mindestdeckung (Cent)",
     "currency": "Währung",
     "actions": "Aktionen",
     "retire": "Beenden",
@@ -3261,7 +3262,7 @@
     "benefits": "Angegebene Nutzen",
     "benefitNote": "Ein Nutzen ist die Schätzung einer Person mit Quellenangabe. Ein Kompetenzniveau oder Abschluss wird nie in Geld umgerechnet.",
     "year": "Jahr",
-    "amount": "Betrag (kleinste Einheit)",
+    "amount": "Betrag",
     "currency": "Währung",
     "source": "Quelle",
     "add": "Nutzen angeben",

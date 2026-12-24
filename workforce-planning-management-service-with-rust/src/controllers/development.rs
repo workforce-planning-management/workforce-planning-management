@@ -3,7 +3,7 @@
 //! succession plans with the gap report. Review content is
 //! high-sensitivity: reads are audited (WPM-D7).
 
-use super::row_json;
+use super::{row_json, rows_json};
 use crate::absent::AbsentIsEmpty as _;
 use axa::extract::{Json, Path, Query};
 use axa::prelude::*;
@@ -365,7 +365,7 @@ async fn list_cycles(State(ctx): State<AppContext>) -> Result<Response> {
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    format::json(rows)
+    format::json(rows_json(&rows)?)
 }
 
 /// `POST /api/review-cycles/{pid}/reviews` — open a draft review.
@@ -459,7 +459,7 @@ async fn list_reviews(
         )
         .await?;
     }
-    format::json(rows)
+    format::json(rows_json(&rows)?)
 }
 
 /// `PUT /api/reviews/{pid}` — author edits, drafts only.
@@ -867,13 +867,13 @@ async fn list_training(State(ctx): State<AppContext>, Path(pid): Path<String>) -
         .into_iter()
         .map(|row| {
             let lms_url = super::lms::course_url(&row.course_ref);
-            let mut json = serde_json::to_value(&row).unwrap_or(serde_json::Value::Null);
+            let mut json = row_json(&row)?;
             if let Some(object) = json.as_object_mut() {
                 object.insert("lms_url".to_string(), serde_json::json!(lms_url));
             }
-            json
+            Ok(json)
         })
-        .collect();
+        .collect::<Result<_>>()?;
     format::json(rows)
 }
 
@@ -973,43 +973,39 @@ async fn expiring_training(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Query(params): Query<ExpiringParams>,
+    page: super::Page,
 ) -> Result<Response> {
     let today = crate::dates::today();
     let within_days = expiring_window(params.within_days)?;
     let horizon = crate::controllers::tally::date_plus_days(today, within_days)?;
-    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
-        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
-    {
-        let pids: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
-        )
-        .bind(&orgs)
-        .fetch_all(db::pool(&ctx))
-        .await?;
-        Some(pids.into_iter().collect())
-    } else {
-        None
-    };
+    let window = super::window(&page)?;
+    let (limit, offset) = window.bounds();
+    let refs = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    // Filtered before the page is cut (WPM-T785).
     let rows = sqlx::query_as!(
         training_enrollments::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, course_ref, status,
                   completed_on, certificate_expires_on, deleted_at AS "deleted_at: _"
-             FROM training_enrollments
+             FROM training_enrollments e
             WHERE deleted_at IS NULL AND certificate_expires_on IS NOT NULL AND certificate_expires_on <= $1
-            ORDER BY certificate_expires_on, id LIMIT 500"#,
+              AND ($2::text[] IS NULL OR EXISTS (
+                    SELECT 1 FROM workers w
+                     WHERE w.pid = e.worker_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($2)))
+            ORDER BY certificate_expires_on, id LIMIT $3 OFFSET $4"#,
         SqlDate(horizon),
+        refs.as_deref(),
+        limit,
+        offset,
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    let rows: Vec<_> = rows
-        .into_iter()
-        .filter(|r| {
-            scoped_workers
-                .as_ref()
-                .is_none_or(|allowed| allowed.contains(&r.worker_pid))
-        })
-        .collect();
-    format::json(serde_json::json!({ "as_of": today, "horizon": horizon, "expiring": rows }))
+    let (rows, more) = window.split(rows);
+    let rows = rows_json(&rows)?;
+    Ok(super::with_next(
+        format::json(serde_json::json!({ "as_of": today, "horizon": horizon, "expiring": rows }))?,
+        &window,
+        more,
+    ))
 }
 
 /// `POST /api/succession-plans`.
@@ -1071,37 +1067,32 @@ async fn create_succession(
 /// `GET /api/succession-plans` — plans + candidates; the read is
 /// audited (high-sensitivity, WPM-R12).
 #[debug_handler]
-async fn list_succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
-    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
-        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
-    {
-        let pids: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
-        )
-        .bind(&orgs)
-        .fetch_all(db::pool(&ctx))
-        .await?;
-        Some(pids.into_iter().collect())
-    } else {
-        None
-    };
+async fn list_succession(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    page: super::Page,
+) -> Result<Response> {
+    let window = super::window(&page)?;
+    let (limit, offset) = window.bounds();
+    let refs = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    // Filtered before the page is cut (WPM-T785). A plan belongs to its incumbent's organization.
     let plans = sqlx::query_as!(
         succession_plans::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, role_title, department, criticality,
                   incumbent_pid, risk_of_loss, vacancy_expected_on, deleted_at AS "deleted_at: _"
-             FROM succession_plans WHERE deleted_at IS NULL
-            ORDER BY id LIMIT 500"#,
+             FROM succession_plans p
+            WHERE deleted_at IS NULL
+              AND ($1::text[] IS NULL OR EXISTS (
+                    SELECT 1 FROM workers w
+                     WHERE w.pid = p.incumbent_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($1)))
+            ORDER BY id LIMIT $2 OFFSET $3"#,
+        refs.as_deref(),
+        limit,
+        offset,
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    let plans: Vec<_> = plans
-        .into_iter()
-        .filter(|p| {
-            scoped_workers
-                .as_ref()
-                .is_none_or(|allowed| p.incumbent_pid.is_some_and(|inc| allowed.contains(&inc)))
-        })
-        .collect();
+    let (plans, more) = window.split(plans);
     let plan_pids: Vec<Uuid> = plans.iter().map(|p| p.pid).collect();
     let mut bench: std::collections::HashMap<Uuid, Vec<succession_candidates::Model>> =
         std::collections::HashMap::new();
@@ -1109,25 +1100,26 @@ async fn list_succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
         succession_candidates::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, plan_pid, worker_pid, readiness, rank,
                   deleted_at AS "deleted_at: _"
-             FROM succession_candidates WHERE plan_pid = ANY($1) AND deleted_at IS NULL
+             FROM succession_candidates c
+            WHERE plan_pid = ANY($1) AND deleted_at IS NULL
+              AND ($2::text[] IS NULL OR EXISTS (
+                    SELECT 1 FROM workers w
+                     WHERE w.pid = c.worker_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($2)))
             ORDER BY rank, id"#,
         &plan_pids,
+        refs.as_deref(),
     )
     .fetch_all(db::pool(&ctx))
     .await?
     {
-        if scoped_workers
-            .as_ref()
-            .is_some_and(|allowed| !allowed.contains(&candidate.worker_pid))
-        {
-            continue;
-        }
         bench.entry(candidate.plan_pid).or_default().push(candidate);
     }
     let mut out = Vec::with_capacity(plans.len());
     for plan in plans {
         let candidates = bench.remove(&plan.pid).or_empty();
-        out.push(serde_json::json!({ "plan": plan, "candidates": candidates }));
+        out.push(
+            serde_json::json!({ "plan": row_json(&plan)?, "candidates": rows_json(&candidates)? }),
+        );
     }
     if let Some(actor) = caller.actor() {
         db::audit(
@@ -1140,7 +1132,7 @@ async fn list_succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
         )
         .await?;
     }
-    format::json(out)
+    Ok(super::with_next(format::json(out)?, &window, more))
 }
 
 /// `POST /api/succession-plans/{pid}/candidates`.

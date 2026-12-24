@@ -11,6 +11,7 @@
   import { getPayScale, listPayScales, money, moneyWhole, payPosition } from "#lib/api/wpm.js";
   import { t, tp, i18n, tf } from "#lib/i18n.svelte.js";
   import { toMinor } from "#lib/money.js";
+  import { typedWhole } from "#lib/typed.js";
   import type { PayLookup, PayScale } from "#lib/api/types.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type {
@@ -92,12 +93,14 @@
       return;
     }
     try {
+      const onStep = typedWhole(step, t("payScales.step"), 1);
+      const monthsOnStep = typedWhole(months, t("payScales.monthsOnStep"));
       lookup = await payPosition(scale.id, {
         band,
         ...(minor !== undefined && { salary_minor: minor }),
-        ...(step.trim() !== "" && months.trim() !== "" && {
-          step: Number(step),
-          months_on_step: Number(months),
+        ...(onStep !== undefined && monthsOnStep !== undefined && {
+          step: onStep,
+          months_on_step: monthsOnStep,
         }),
       });
     } catch (cause) {

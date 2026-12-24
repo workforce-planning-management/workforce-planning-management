@@ -199,7 +199,9 @@
     "month": "Bulan",
     "programme": "Referensi program",
     "badNumber": "{field}: masukkan angka dari {min} sampai {max}, ditulis seperti halaman ini menulis angka (misalnya {example}).",
-    "badNumberAtLeast": "{field}: masukkan angka paling sedikit {min}, ditulis seperti halaman ini menulis angka (misalnya {example})."
+    "badNumberAtLeast": "{field}: masukkan angka paling sedikit {min}, ditulis seperti halaman ini menulis angka (misalnya {example}).",
+    "badWhole": "{field}: masukkan bilangan bulat paling sedikit {min} (misalnya {example}).",
+    "badCurrency": "{field}: masukkan kode mata uang tiga huruf (misalnya {example})."
   },
   "dash": {
     "title": "Beranda Saya",
@@ -650,7 +652,7 @@
     "removeCourse": "Hapus",
     "noCourses": "Tidak ada kursus — rekomendasi memakai perkiraan per level.",
     "saveHours": "Simpan",
-    "fee": "Biaya (satuan terkecil)",
+    "fee": "Biaya",
     "feeCurrency": "Mata uang biaya",
     "noFee": "biaya tidak tercatat"
   },
@@ -3113,7 +3115,6 @@
     "validFrom": "Berlaku dari",
     "validTo": "Berlaku sampai",
     "cover": "Pertanggungan minimum",
-    "coverMinor": "Pertanggungan minimum (satuan terkecil)",
     "currency": "Mata uang",
     "actions": "Tindakan",
     "retire": "Akhiri",
@@ -3251,7 +3252,7 @@
     "benefits": "Manfaat yang dinyatakan",
     "benefitNote": "Manfaat adalah perkiraan seseorang beserta sumbernya. Tingkat keterampilan atau penyelesaian kursus tidak pernah diubah menjadi uang.",
     "year": "Tahun",
-    "amount": "Jumlah (satuan terkecil)",
+    "amount": "Jumlah",
     "currency": "Mata uang",
     "source": "Sumber",
     "add": "Nyatakan manfaat",

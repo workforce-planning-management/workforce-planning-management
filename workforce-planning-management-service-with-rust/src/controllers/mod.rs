@@ -361,6 +361,15 @@ pub(crate) fn row_json<T: serde::Serialize>(row: &T) -> Result<serde_json::Value
     Ok(value)
 }
 
+/// [`row_json`] for each row of a list.
+///
+/// # Errors
+///
+/// When a row does not serialize to a JSON object.
+pub(crate) fn rows_json<T: serde::Serialize>(rows: &[T]) -> Result<Vec<serde_json::Value>> {
+    rows.iter().map(row_json).collect()
+}
+
 // ─── Pagination (WPM-T40, WPM-T478; agents/share/restful.md) ─────────────────
 
 /// Largest page any collection read will serve. A bigger `limit` is a `422`, not clamped.
@@ -864,6 +873,41 @@ mod tests {
         assert_eq!(
             row_json(&row).unwrap(),
             serde_json::json!({ "pid": "p", "note": "n" })
+        );
+    }
+
+    /// No list answers with bare stored rows either (WPM-T785): a function that reads rows as a table's `Model` answers through
+    /// [`rows_json`]. The audit log is outside this: its `id` is the export's position and it has no deletion mark.
+    #[test]
+    fn no_list_answers_with_bare_rows() {
+        let mut files = Vec::new();
+        sources(std::path::Path::new("src/controllers"), &mut files);
+        let mut found = Vec::new();
+        for file in files {
+            if file.ends_with("audits.rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&file).unwrap();
+            for function in source.split("\nasync fn ").skip(1) {
+                let body = function.split("\n}\n").next().unwrap_or(function);
+                let reads_models = body.contains("::Model,") || body.contains("::Model>");
+                let bare = [
+                    "format::json(rows)",
+                    "format::json(run)",
+                    "\"entries\": rows",
+                ]
+                .iter()
+                .any(|answer| body.contains(answer));
+                if reads_models && bare && !body.contains("row_json(") {
+                    let name = body.split('(').next().unwrap_or(body);
+                    found.push(format!("{}: {name}", file.display()));
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "bare rows answered:\n{}",
+            found.join("\n")
         );
     }
 

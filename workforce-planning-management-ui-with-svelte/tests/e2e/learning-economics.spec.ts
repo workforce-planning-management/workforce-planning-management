@@ -149,7 +149,7 @@ test.describe("Learning economics", () => {
       },
     );
     await page.goto("/me/development");
-    await page.getByTestId("benefit-amount").fill("200000");
+    await page.getByTestId("benefit-amount").fill("2,000");
     await page.getByTestId("benefit-currency").fill("gbp");
     await page.getByTestId("benefit-source").fill("Avoids a contract");
     await page.getByTestId("benefit-add").click();

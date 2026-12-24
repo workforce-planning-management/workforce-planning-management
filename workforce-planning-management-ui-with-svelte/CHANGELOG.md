@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — numbers are read or refused (WPM-R326, WPM-T780, 2026-12-24)
+
+- "12 or so", "2.5" or "about 3" in a whole-number field is refused, and the message names the field. Before, wellbeing rules, injury records, mandatory
+  learning, qualification levels and the pay point lookup dropped it, cut it short or sent it as something else.
+- **A course fee, a learning budget, a plan's benefit and a minimum cover are typed as ordinary amounts** ("1,250.50"), read with the currency's own minor unit. They
+  used to be asked for in cents, or read as such.
+- Digits of any script are read on any page, the full-width digits of a Japanese keyboard included.
+- A qualification framework and its level are asked for together; one without the other was dropped without a word.
+- The two new messages are translated by AI and not reviewed.
+
+### Changed — succession plans and expiring certificates are paged (WPM-R306, WPM-T785, 2026-12-24)
+
+- The development page shows the first 500 of each and offers the rest, instead of stopping without a word.
+
 ### Added — benefits a payroll run did not deduct (WPM-T772, 2026-12-24)
 
 - After a calculation, the run's page lists each benefit cost left off the payslips because it is in another currency than the pay (translations AI-written, not

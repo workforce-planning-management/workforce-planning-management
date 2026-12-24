@@ -8,6 +8,7 @@
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { page } from "$app/state";
   import { attempt, errorText } from "#lib/write.js";
+  import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import InjuryTimeInput from "#lib/components/InjuryTimeInput.svelte";
   import { formatDate, formatDateTime } from "#lib/locale-format.js";
@@ -82,11 +83,6 @@
     };
   });
 
-  const count = (text: string) => {
-    const n = Number.parseInt(text, 10);
-    return Number.isFinite(n) ? n : undefined;
-  };
-
   async function done(action: () => Promise<unknown>) {
     saved = false;
     const failed = await attempt(action);
@@ -104,7 +100,7 @@
     const occurredAt = fields.get("occurred_at");
     const learnedAt = fields.get("learned_at");
     if (!occurredAt || typeof occurredAt !== "string" || typeof learnedAt !== "string") return;
-    const ok = await done(() =>
+    const ok = await done(async () =>
       addInjuryRecord({
         organization,
         jurisdiction: jurisdiction.trim(),
@@ -113,8 +109,8 @@
         worker_pid: worker || undefined,
         occurred_at: occurredAt,
         learned_at: learnedAt || undefined,
-        absence_days: count(days),
-        people_affected: count(affected),
+        absence_days: typedWhole(days, t("injuryRecords.absenceDays")),
+        people_affected: typedWhole(affected, t("injuryRecords.people"), 1),
         statutory_record_ref: recordRef.trim() || undefined,
         keep_until: keepUntil || undefined,
       }),

@@ -384,7 +384,7 @@ async fn get_run(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let run = scoped_run(&ctx, &caller, &pid).await?;
-    format::json(run)
+    format::json(super::row_json(&run)?)
 }
 
 /// `POST /api/payroll-runs/{pid}/calculate` — derive one payslip per
@@ -1002,7 +1002,7 @@ async fn list_benchmarks(State(ctx): State<AppContext>) -> Result<Response> {
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    format::json(rows)
+    format::json(super::rows_json(&rows)?)
 }
 
 /// `GET /api/benchmarks/comparison?organization=<ref>` — every

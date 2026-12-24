@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, worker_pid, course_ref, status,\n                  completed_on, certificate_expires_on, deleted_at AS \"deleted_at: _\"\n             FROM training_enrollments\n            WHERE deleted_at IS NULL AND certificate_expires_on IS NOT NULL AND certificate_expires_on <= $1\n            ORDER BY certificate_expires_on, id LIMIT 500",
+  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, person_ref, display_name, email,\n                  source, consent_until, deleted_at AS \"deleted_at: _\"\n             FROM candidates c\n            WHERE deleted_at IS NULL AND (consent_until IS NOT NULL AND consent_until < $1) = $2\n              AND ($3::text[] IS NULL OR EXISTS (\n                    SELECT 1 FROM applications a\n                      JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL\n                     WHERE a.candidate_pid = c.pid AND a.deleted_at IS NULL AND r.organization_ref = ANY($3)))\n            ORDER BY id\n            LIMIT $4 OFFSET $5",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
+            "table": "candidates",
             "name": "created_at"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
+            "table": "candidates",
             "name": "updated_at"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
+            "table": "candidates",
             "name": "id"
           }
         }
@@ -42,63 +42,63 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
+            "table": "candidates",
             "name": "pid"
           }
         }
       },
       {
         "ordinal": 4,
-        "name": "worker_pid",
-        "type_info": "Uuid",
+        "name": "person_ref",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
-            "name": "worker_pid"
+            "table": "candidates",
+            "name": "person_ref"
           }
         }
       },
       {
         "ordinal": 5,
-        "name": "course_ref",
+        "name": "display_name",
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
-            "name": "course_ref"
+            "table": "candidates",
+            "name": "display_name"
           }
         }
       },
       {
         "ordinal": 6,
-        "name": "status",
+        "name": "email",
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
-            "name": "status"
+            "table": "candidates",
+            "name": "email"
           }
         }
       },
       {
         "ordinal": 7,
-        "name": "completed_on",
-        "type_info": "Date",
+        "name": "source",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
-            "name": "completed_on"
+            "table": "candidates",
+            "name": "source"
           }
         }
       },
       {
         "ordinal": 8,
-        "name": "certificate_expires_on",
+        "name": "consent_until",
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
-            "name": "certificate_expires_on"
+            "table": "candidates",
+            "name": "consent_until"
           }
         }
       },
@@ -108,7 +108,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "training_enrollments",
+            "table": "candidates",
             "name": "deleted_at"
           }
         }
@@ -116,7 +116,11 @@
     ],
     "parameters": {
       "Left": [
-        "Date"
+        "Date",
+        "Bool",
+        "TextArray",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -124,13 +128,13 @@
       false,
       false,
       false,
-      false,
-      false,
-      false,
       true,
+      false,
+      false,
+      false,
       true,
       true
     ]
   },
-  "hash": "5c0e24825acf0f493d811591e7baa2ffb0497c9ec5ec4c57727e41fd63479a1e"
+  "hash": "c3e4a4a6d264a5a575bd0b1698f188f76c06848929b45fffec7aaaab4124d59b"
 }

@@ -201,6 +201,18 @@ function symbols(locale: string) {
   };
 }
 
+/**
+ * The value of one decimal digit of any script ("٦", "৬" and the full-width "６" are 6), or `null` for another character. Unicode gives
+ * each script its ten digits in a row from zero, so the count of digits just before this one, by tens, is its value.
+ */
+function digitValue(char: string): number | null {
+  if (!/^\p{Nd}$/u.test(char)) return null;
+  let start = char.codePointAt(0)!;
+  const code = start;
+  while (/^\p{Nd}$/u.test(String.fromCodePoint(start - 1))) start -= 1;
+  return (code - start) % 10;
+}
+
 type DecimalParts = { negative: boolean; whole: string; fraction: string };
 
 /** ASCII decimal parts after locale digit and grouping validation (WPM-D204). */
@@ -210,7 +222,7 @@ function decimalParts(
 ): DecimalParts | null {
   let s = text.trim();
   if (!s) return null;
-  const { decimal, group, lastWidth, innerWidth, negativePrefix, digits } =
+  const { decimal, group, lastWidth, innerWidth, negativePrefix } =
     symbols(locale);
   // Intl may put a directional mark before the minus sign on an RTL page.
   const sign = s.startsWith(negativePrefix)
@@ -219,12 +231,8 @@ function decimalParts(
       ? "-"
       : "";
   s = s.slice(sign.length);
-  s = [...s]
-    .map((c) => {
-      const i = digits.indexOf(c);
-      return i >= 0 ? String(i) : c;
-    })
-    .join("");
+  // A keyboard may give another script's digits than the page writes: a digit means the same number in each (WPM-T780).
+  s = [...s].map((c) => digitValue(c) ?? c).join("");
 
   const [integer = "", fraction = "", extra] = s.split(decimal);
   if (extra !== undefined || !/^\d*$/.test(fraction)) return null;

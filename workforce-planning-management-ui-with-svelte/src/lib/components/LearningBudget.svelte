@@ -7,6 +7,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/write.js";
+  import { requiredAmount } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { learningBudget, money, setLearningBudget, type LearningBudgetView } from "#lib/api/wpm.js";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -19,7 +20,7 @@
   // Budgets are for HR and payroll; for anyone else the panel is simply not there.
   let refused = $state(false);
   let department = $state("");
-  let amount = $state<number | null>(null);
+  let amount = $state("");
   let currency = $state("");
 
   $effect(() => {
@@ -47,14 +48,18 @@
     event.preventDefault();
     error = null;
     try {
+      const budget = requiredAmount(amount, currency, {
+        amount: t("economics.amount"),
+        currency: t("economics.currency"),
+      });
       await setLearningBudget({
         organization_ref: organization,
         department: department.trim(),
         year,
-        amount_minor: amount ?? 0,
-        currency: currency.trim().toUpperCase(),
+        amount_minor: budget.minor,
+        currency: budget.currency,
       });
-      amount = null;
+      amount = "";
       await load();
     } catch (cause) {
       error = errorText(cause);
@@ -103,7 +108,7 @@
     {/if}
     <form onsubmit={set}>
       <label>{t("economics.department")} <input bind:value={department} required maxlength="200" /></label>
-      <label>{t("economics.amount")} <input type="number" min="0" bind:value={amount} required /></label>
+      <label>{t("economics.amount")} <input inputmode="decimal" bind:value={amount} required data-testid="budget-amount" /></label>
       <label>{t("economics.currency")} <input bind:value={currency} required maxlength="3" /></label>
       <button type="submit" data-testid="budget-set">{t("economics.setBudget")}</button>
     </form>

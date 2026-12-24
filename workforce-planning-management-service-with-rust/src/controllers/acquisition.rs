@@ -2,7 +2,7 @@
 //! applications + interviews, and onboarding checklists. Hiring an
 //! application creates the Worker in one transaction (WPM-D9).
 
-use super::row_json;
+use super::{row_json, rows_json};
 use crate::sql_time::{SqlDate, SqlTimestamp};
 use axa::extract::{Json, Path, Query};
 use axa::prelude::*;
@@ -320,7 +320,7 @@ async fn list_requisitions(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    let shown = rows.iter().map(row_json).collect::<Result<Vec<_>>>()?;
+    let shown = rows_json(&rows)?;
     Ok(window.respond(shown))
 }
 
@@ -333,7 +333,7 @@ async fn get_requisition(
 ) -> Result<Response> {
     let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
     super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
-    format::json(requisition)
+    format::json(row_json(&requisition)?)
 }
 
 /// `POST /api/requisitions/{pid}/status` — one pipeline transition.
@@ -537,46 +537,38 @@ async fn list_candidates(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Query(params): Query<CandidateListParams>,
+    page: super::Page,
 ) -> Result<Response> {
-    let today = crate::dates::today();
-    let scoped_candidates: Option<std::collections::HashSet<Uuid>> =
-        if let Some(orgs) = memberships::scope_organization_refs(&ctx, caller.claims()).await? {
-            let pids: Vec<Uuid> = sqlx::query_scalar(
-                "SELECT DISTINCT a.candidate_pid
-               FROM applications a
-               JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
-              WHERE a.deleted_at IS NULL AND r.organization_ref = ANY($1)",
-            )
-            .bind(&orgs)
-            .fetch_all(db::pool(&ctx))
-            .await?;
-            Some(pids.into_iter().collect())
-        } else {
-            None
-        };
-    let rows = sqlx::query_as!(
-        candidates::Model,
-        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, person_ref, display_name, email,
-                  source, consent_until, deleted_at AS "deleted_at: _"
-             FROM candidates WHERE deleted_at IS NULL ORDER BY id LIMIT 1000"#,
-    )
-    .fetch_all(db::pool(&ctx))
-    .await?;
+    let window = super::window(&page)?;
+    let (limit, offset) = window.bounds();
+    let refs = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
     let expired_only = params
         .expired
         .as_deref()
         .is_some_and(|v| v == "1" || v == "true");
-    let rows: Vec<_> = rows
-        .into_iter()
-        .filter(|c| {
-            let in_scope = scoped_candidates
-                .as_ref()
-                .is_none_or(|allowed| allowed.contains(&c.pid));
-            let expired = c.consent_until.is_some_and(|until| until < today);
-            in_scope && if expired_only { expired } else { !expired }
-        })
-        .collect();
-    format::json(rows)
+    // Filtered before the page is cut, so a page is full while there is more to show (WPM-T785).
+    let rows = sqlx::query_as!(
+        candidates::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, person_ref, display_name, email,
+                  source, consent_until, deleted_at AS "deleted_at: _"
+             FROM candidates c
+            WHERE deleted_at IS NULL AND (consent_until IS NOT NULL AND consent_until < $1) = $2
+              AND ($3::text[] IS NULL OR EXISTS (
+                    SELECT 1 FROM applications a
+                      JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+                     WHERE a.candidate_pid = c.pid AND a.deleted_at IS NULL AND r.organization_ref = ANY($3)))
+            ORDER BY id
+            LIMIT $4 OFFSET $5"#,
+        SqlDate(crate::dates::today()),
+        expired_only,
+        refs.as_deref(),
+        limit,
+        offset,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let shown = rows_json(&rows)?;
+    Ok(window.respond(shown))
 }
 
 /// `POST /api/requisitions/{pid}/applications` — apply a candidate.
@@ -672,7 +664,7 @@ async fn list_applications(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    format::json(rows)
+    format::json(rows_json(&rows)?)
 }
 
 /// `POST /api/applications/{pid}/stage` — one stage transition.
@@ -909,7 +901,7 @@ async fn list_interviews(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    format::json(rows)
+    format::json(rows_json(&rows)?)
 }
 
 /// `PUT /api/interviews/{pid}` — record the outcome.

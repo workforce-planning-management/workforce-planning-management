@@ -199,7 +199,9 @@
     "month": "月",
     "programme": "プログラム参照",
     "badNumber": "{field}：{min}から{max}までの数値を、このページの数値の表記方法で入力してください（例：{example}）。",
-    "badNumberAtLeast": "{field}：{min}以上の数値を、このページの数値の表記方法で入力してください（例：{example}）。"
+    "badNumberAtLeast": "{field}：{min}以上の数値を、このページの数値の表記方法で入力してください（例：{example}）。",
+    "badWhole": "{field}：{min}以上の整数を入力してください（例：{example}）。",
+    "badCurrency": "{field}：3文字の通貨コードを入力してください（例：{example}）。"
   },
   "dash": {
     "title": "マイホーム",
@@ -650,7 +652,7 @@
     "removeCourse": "削除",
     "noCourses": "講座が登録されていません。推奨はレベルごとの見積りを使用します。",
     "saveHours": "保存",
-    "fee": "受講料（最小単位）",
+    "fee": "受講料",
     "feeCurrency": "受講料の通貨",
     "noFee": "受講料は未登録"
   },
@@ -3113,7 +3115,6 @@
     "validFrom": "有効開始",
     "validTo": "有効終了",
     "cover": "最低補償額",
-    "coverMinor": "最低補償額（最小単位）",
     "currency": "通貨",
     "actions": "操作",
     "retire": "終了",
@@ -3251,7 +3252,7 @@
     "benefits": "申告された効果",
     "benefitNote": "効果は、出典付きの誰かの見積りです。スキルレベルや修了が自動的に金額に換算されることはありません。",
     "year": "年",
-    "amount": "金額（最小単位）",
+    "amount": "金額",
     "currency": "通貨",
     "source": "出典",
     "add": "効果を申告",

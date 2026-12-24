@@ -900,7 +900,7 @@ pub(super) async fn list_worker_skills(
     let out: Vec<serde_json::Value> = rows
         .iter()
         .map(|r| {
-            let mut v = serde_json::to_value(r).unwrap_or_default();
+            let mut v = crate::controllers::row_json(r)?;
             if r.source_level.is_some()
                 && let Some(object) = v.as_object_mut()
             {
@@ -917,8 +917,8 @@ pub(super) async fn list_worker_skills(
                     serde_json::json!(r.source_framework.as_ref().and_then(|f| names.get(f))),
                 );
             }
-            v
+            Ok(v)
         })
-        .collect();
+        .collect::<Result<_>>()?;
     format::json(out)
 }

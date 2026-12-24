@@ -5,6 +5,7 @@
 <script lang="ts">
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
+  import { requiredAmount } from "#lib/typed.js";
   import { formatDecimal, formatPercent } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
@@ -26,7 +27,7 @@
   let view = $state<PlanViabilityView | null>(null);
   let error = $state<string | null>(null);
   let year = $state(1);
-  let amount = $state<number | null>(null);
+  let amount = $state("");
   let currency = $state("");
   let source = $state("");
 
@@ -70,13 +71,19 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     void run(async () => {
+      const benefit = requiredAmount(
+        amount,
+        currency,
+        { amount: t("economics.amount"), currency: t("economics.currency") },
+        1,
+      );
       await stateMyPlanBenefit(pid, {
         year,
-        amount_minor: amount ?? 0,
-        currency: currency.trim().toUpperCase(),
+        amount_minor: benefit.minor,
+        currency: benefit.currency,
         source: source.trim(),
       });
-      amount = null;
+      amount = "";
       source = "";
     });
   }
@@ -169,7 +176,7 @@
     <label>{t("economics.year")} <input type="number" min="1" max="600" bind:value={year} required /></label>
     <label>
       {t("economics.amount")}
-      <input type="number" min="1" bind:value={amount} required data-testid="benefit-amount" />
+      <input inputmode="decimal" bind:value={amount} required data-testid="benefit-amount" />
     </label>
     <label>{t("economics.currency")} <input bind:value={currency} required maxlength="3" data-testid="benefit-currency" /></label>
     <label>

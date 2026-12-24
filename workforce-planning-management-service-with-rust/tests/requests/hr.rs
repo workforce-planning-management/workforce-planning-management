@@ -185,7 +185,7 @@ async fn hire_journey_end_to_end() {
 // cycle check refuses a managerial loop, and the worker-number
 // uniqueness holds per organization.
 async fn contracts_404_cycle_and_uniqueness() {
-    crate::requests::request_open(|request, _ctx| async move {
+    crate::requests::request_open(|request, ctx| async move {
         let ghost = uuid::Uuid::new_v4();
         for path in [
             format!("/api/workers/{ghost}"),
@@ -240,6 +240,24 @@ async fn contracts_404_cycle_and_uniqueness() {
             .await
             .json();
         assert_eq!(size["people"], 2);
+        // A leaver is not drawn or counted, and the person who reported to them is still in the chart (WPM-T785).
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "UPDATE workers SET status = 'terminated', terminated_on = '2026-02-01' WHERE pid = '{a}'"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let after: Value = request
+            .get(&format!("/api/org-chart?organization={org}"))
+            .await
+            .json();
+        assert_eq!(after.as_array().unwrap().len(), 1);
+        assert_eq!(after[0]["pid"], b.as_str());
+        let size: Value = request
+            .get(&format!("/api/org-chart/size?organization={org}"))
+            .await
+            .json();
+        assert_eq!(size["people"], 1);
         // Worker-number uniqueness per organization (index): the
         // duplicate insert surfaces as an error, not a silent success.
         let duplicate = request

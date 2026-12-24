@@ -199,7 +199,9 @@
     "month": "Tháng",
     "programme": "Mã tham chiếu chương trình",
     "badNumber": "{field}: nhập một số từ {min} đến {max}, viết theo cách trang này viết số (ví dụ {example}).",
-    "badNumberAtLeast": "{field}: nhập một số tối thiểu là {min}, viết theo cách trang này viết số (ví dụ {example})."
+    "badNumberAtLeast": "{field}: nhập một số tối thiểu là {min}, viết theo cách trang này viết số (ví dụ {example}).",
+    "badWhole": "{field}: nhập một số nguyên tối thiểu là {min} (ví dụ {example}).",
+    "badCurrency": "{field}: nhập mã tiền tệ gồm ba chữ cái (ví dụ {example})."
   },
   "dash": {
     "title": "Trang chủ của tôi",
@@ -651,7 +653,7 @@
     "removeCourse": "Xóa",
     "noCourses": "Chưa liệt kê khóa học nào — các gợi ý dùng ước tính theo từng cấp.",
     "saveHours": "Lưu",
-    "fee": "Học phí (đơn vị nhỏ nhất)",
+    "fee": "Học phí",
     "feeCurrency": "Đơn vị tiền tệ của học phí",
     "noFee": "chưa ghi nhận học phí"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Có hiệu lực từ",
     "validTo": "Có hiệu lực đến",
     "cover": "Mức bảo hiểm tối thiểu",
-    "coverMinor": "Mức bảo hiểm tối thiểu (đơn vị nhỏ nhất)",
     "currency": "Đơn vị tiền tệ",
     "actions": "Thao tác",
     "retire": "Ngừng áp dụng",
@@ -3261,7 +3262,7 @@
     "benefits": "Lợi ích đã nêu",
     "benefitNote": "Một lợi ích là ước tính của ai đó kèm nguồn của nó. Cấp độ kỹ năng hay việc hoàn thành không bao giờ được quy thành tiền.",
     "year": "Năm",
-    "amount": "Số tiền (đơn vị nhỏ nhất)",
+    "amount": "Số tiền",
     "currency": "Đơn vị tiền tệ",
     "source": "Nguồn",
     "add": "Nêu một lợi ích",

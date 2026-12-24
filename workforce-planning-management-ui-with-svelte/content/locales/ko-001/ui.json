@@ -199,7 +199,9 @@
     "month": "월",
     "programme": "프로그램 참조",
     "badNumber": "{field}: {min}에서 {max} 사이의 숫자를 이 페이지의 숫자 표기 방식으로 입력하세요(예: {example}).",
-    "badNumberAtLeast": "{field}: {min} 이상의 숫자를 이 페이지의 숫자 표기 방식으로 입력하세요(예: {example})."
+    "badNumberAtLeast": "{field}: {min} 이상의 숫자를 이 페이지의 숫자 표기 방식으로 입력하세요(예: {example}).",
+    "badWhole": "{field}: {min} 이상의 정수를 입력하세요(예: {example}).",
+    "badCurrency": "{field}: 세 글자 통화 코드를 입력하세요(예: {example})."
   },
   "dash": {
     "title": "내 홈",
@@ -650,7 +652,7 @@
     "removeCourse": "제거",
     "noCourses": "등록된 과정이 없습니다. 추천은 수준별 추정치를 사용합니다.",
     "saveHours": "저장",
-    "fee": "수강료(최소 단위)",
+    "fee": "수강료",
     "feeCurrency": "수강료 통화",
     "noFee": "기록된 수강료 없음"
   },
@@ -3113,7 +3115,6 @@
     "validFrom": "유효 시작",
     "validTo": "유효 종료",
     "cover": "최소 보장액",
-    "coverMinor": "최소 보장액(최소 단위)",
     "currency": "통화",
     "actions": "작업",
     "retire": "종료",
@@ -3251,7 +3252,7 @@
     "benefits": "신고된 효과",
     "benefitNote": "효과는 출처가 있는 누군가의 추정치입니다. 기술 수준이나 이수 여부는 절대 금액으로 환산되지 않습니다.",
     "year": "연도",
-    "amount": "금액(최소 단위)",
+    "amount": "금액",
     "currency": "통화",
     "source": "출처",
     "add": "효과 신고",

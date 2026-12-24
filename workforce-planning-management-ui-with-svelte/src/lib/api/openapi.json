@@ -3268,7 +3268,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The pool (consent-expired excluded; ?expired=1 = purge queue)",
+        "summary": "The pool (consent-expired excluded; ?expired=1 = purge queue; ?limit=&cursor=, default and at most 500)",
         "tags": [
           "acquisition"
         ]
@@ -10739,7 +10739,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000)",
+        "summary": "The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000). Leavers are not drawn; a person whose manager is not drawn is a root",
         "tags": [
           "hr-core"
         ]
@@ -10755,7 +10755,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "How many people the organization has in all (?organization=), to say when the chart is only part of it",
+        "summary": "How many people the whole chart has, leavers left out (?organization=), to say when the chart is only part of it",
         "tags": [
           "hr-core"
         ]
@@ -15213,7 +15213,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Plans + ranked candidates (read audited)",
+        "summary": "Plans + ranked candidates (read audited; ?limit=&cursor=, default and at most 500)",
         "tags": [
           "development"
         ]
@@ -15497,7 +15497,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Certificates expiring (?within_days=, default 90)",
+        "summary": "Certificates expiring, soonest first (?within_days=, default 90; ?limit=&cursor=, default and at most 500)",
         "tags": [
           "development"
         ]

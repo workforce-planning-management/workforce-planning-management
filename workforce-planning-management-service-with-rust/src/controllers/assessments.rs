@@ -291,7 +291,7 @@ async fn list_instruments(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    format::json(rows)
+    format::json(super::rows_json(&rows)?)
 }
 
 // ─── Assessments ────────────────────────────────────────────────────────────

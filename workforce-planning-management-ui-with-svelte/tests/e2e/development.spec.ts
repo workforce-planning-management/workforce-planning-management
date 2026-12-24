@@ -22,7 +22,7 @@ test.describe("Development", () => {
     await page.route("**/api/proxy/succession-plans/gaps", (route) =>
       route.fulfill({ json: { gaps: [PLAN] } }),
     );
-    await page.route("**/api/proxy/succession-plans", (route) =>
+    await page.route("**/api/proxy/succession-plans?limit=*", (route) =>
       route.fulfill({
         json: [
           {
@@ -39,22 +39,24 @@ test.describe("Development", () => {
         ],
       }),
     );
-    await page.route("**/api/proxy/training/expiring?within_days=90", (route) =>
-      route.fulfill({
-        json: {
-          as_of: "2026-10-24",
-          horizon: "2027-01-22",
-          expiring: [
-            {
-              pid: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-              worker_pid: WORKER.pid,
-              course_ref: "course:fire-safety",
-              status: "completed",
-              certificate_expires_on: "2026-12-01",
-            },
-          ],
-        },
-      }),
+    await page.route(
+      "**/api/proxy/training/expiring?within_days=90&limit=*",
+      (route) =>
+        route.fulfill({
+          json: {
+            as_of: "2026-10-24",
+            horizon: "2027-01-22",
+            expiring: [
+              {
+                pid: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                worker_pid: WORKER.pid,
+                course_ref: "course:fire-safety",
+                status: "completed",
+                certificate_expires_on: "2026-12-01",
+              },
+            ],
+          },
+        }),
     );
     await page.goto("/development");
     await expect(page).toHaveTitle("Development — WPM");
@@ -75,13 +77,15 @@ test.describe("Development", () => {
     await page.route("**/api/proxy/succession-plans/gaps", (route) =>
       route.fulfill({ json: { gaps: [] } }),
     );
-    await page.route("**/api/proxy/succession-plans", (route) =>
+    await page.route("**/api/proxy/succession-plans?limit=*", (route) =>
       route.fulfill({ json: [] }),
     );
-    await page.route("**/api/proxy/training/expiring?within_days=90", (route) =>
-      route.fulfill({
-        json: { as_of: "2026-10-24", horizon: "2027-01-22", expiring: [] },
-      }),
+    await page.route(
+      "**/api/proxy/training/expiring?within_days=90&limit=*",
+      (route) =>
+        route.fulfill({
+          json: { as_of: "2026-10-24", horizon: "2027-01-22", expiring: [] },
+        }),
     );
     await page.goto("/development");
     await expect(page.getByTestId("gaps")).toContainText("—");
@@ -96,11 +100,13 @@ test.describe("Development", () => {
         json: { description: "only HR reads succession" },
       }),
     );
-    await page.route("**/api/proxy/succession-plans", (route) =>
+    await page.route("**/api/proxy/succession-plans?limit=*", (route) =>
       route.fulfill({ json: [] }),
     );
-    await page.route("**/api/proxy/training/expiring?within_days=90", (route) =>
-      route.fulfill({ json: { as_of: "x", horizon: "x", expiring: [] } }),
+    await page.route(
+      "**/api/proxy/training/expiring?within_days=90&limit=*",
+      (route) =>
+        route.fulfill({ json: { as_of: "x", horizon: "x", expiring: [] } }),
     );
     await page.goto("/development");
     await expect(page.getByTestId("error")).toContainText(
@@ -114,5 +120,51 @@ test.describe("Development", () => {
       "only HR reads succession",
     );
     await expect(page.getByTestId("gaps")).toHaveCount(0);
+  });
+
+  test("a long list of plans says there is more and gives it", async ({
+    page,
+  }) => {
+    await page.route("**/api/proxy/succession-plans/gaps", (route) =>
+      route.fulfill({ json: { gaps: [] } }),
+    );
+    await page.route("**/api/proxy/succession-plans?limit=*", (route) => {
+      const second = route.request().url().includes("cursor=next-page");
+      return route.fulfill({
+        headers: second
+          ? {}
+          : {
+              link: '</api/succession-plans?cursor=next-page>; rel="next"',
+            },
+        json: [
+          {
+            plan: second
+              ? {
+                  ...PLAN,
+                  pid: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                  role_title: "Head of Estates",
+                }
+              : PLAN,
+            candidates: [],
+          },
+        ],
+      });
+    });
+    await page.route(
+      "**/api/proxy/training/expiring?within_days=90&limit=*",
+      (route) => route.fulfill({ json: { expiring: [] } }),
+    );
+    await page.goto("/development");
+    await expect(page.getByTestId("succession")).not.toContainText(
+      "Head of Estates",
+    );
+    await page.getByTestId("load-more-button").click();
+    await expect(page.getByTestId("succession")).toContainText(
+      "Head of Estates",
+    );
+    await expect(page.getByTestId("succession")).toContainText(
+      "Head of Platform",
+    );
+    await expect(page.getByTestId("load-more")).toHaveCount(0);
   });
 });

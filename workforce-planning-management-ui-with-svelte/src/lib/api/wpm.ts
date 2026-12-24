@@ -604,17 +604,27 @@ export function listTraining(
   return api(`/workers/${pid}/training-enrollments`, init);
 }
 
-/** Certificates expiring within the window. */
-export function expiringTraining(
+/** One page of the certificates expiring within the window, soonest first; `cursor` is the last page's `next`. */
+export async function expiringTrainingPage(
   withinDays: number,
+  limit?: number,
+  cursor?: string | null,
   init?: FetchLike,
-): Promise<{ as_of: string; horizon: string; expiring: TrainingEnrollment[] }> {
-  return api(`/training/expiring?within_days=${withinDays}`, init);
+): Promise<Page<TrainingEnrollment>> {
+  const { body, next } = await apiBodyPage<{ expiring: TrainingEnrollment[] }>(
+    `/training/expiring${pageQuery({ within_days: String(withinDays) }, limit, cursor)}`,
+    init,
+  );
+  return { items: body.expiring, next };
 }
 
-/** Succession plans with ranked candidates. */
-export function listSuccession(init?: FetchLike): Promise<SuccessionEntry[]> {
-  return api("/succession-plans", init);
+/** One page of succession plans with ranked candidates; `cursor` is the last page's `next`. */
+export function listSuccessionPage(
+  limit?: number,
+  cursor?: string | null,
+  init?: FetchLike,
+): Promise<Page<SuccessionEntry>> {
+  return apiPage(`/succession-plans${pageQuery({}, limit, cursor)}`, init);
 }
 
 /** The succession gap report. */

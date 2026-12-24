@@ -199,7 +199,9 @@
     "month": "Mois",
     "programme": "Référence du programme",
     "badNumber": "{field} : saisissez un nombre de {min} à {max}, écrit comme cette page écrit les nombres (par exemple {example}).",
-    "badNumberAtLeast": "{field} : saisissez un nombre d’au moins {min}, écrit comme cette page écrit les nombres (par exemple {example})."
+    "badNumberAtLeast": "{field} : saisissez un nombre d’au moins {min}, écrit comme cette page écrit les nombres (par exemple {example}).",
+    "badWhole": "{field} : saisissez un nombre entier d’au moins {min} (par exemple {example}).",
+    "badCurrency": "{field} : saisissez le code de la devise en trois lettres (par exemple {example})."
   },
   "dash": {
     "title": "Ma page d'accueil",
@@ -652,7 +654,7 @@
     "removeCourse": "Retirer",
     "noCourses": "Aucun cours listé — les recommandations utilisent l'estimation par niveau.",
     "saveHours": "Enregistrer",
-    "fee": "Frais (unités mineures)",
+    "fee": "Frais",
     "feeCurrency": "Devise des frais",
     "noFee": "aucun frais enregistré"
   },
@@ -3133,7 +3135,6 @@
     "validFrom": "Valide à partir du",
     "validTo": "Valide jusqu'au",
     "cover": "Couverture minimale",
-    "coverMinor": "Couverture minimale (centimes)",
     "currency": "Devise",
     "actions": "Actions",
     "retire": "Clore",
@@ -3271,7 +3272,7 @@
     "benefits": "Bénéfices déclarés",
     "benefitNote": "Un bénéfice est l'estimation d'une personne avec sa source. Un niveau de compétence ou un cours terminé n'est jamais converti en argent.",
     "year": "Année",
-    "amount": "Montant (unités mineures)",
+    "amount": "Montant",
     "currency": "Devise",
     "source": "Source",
     "add": "Déclarer un bénéfice",

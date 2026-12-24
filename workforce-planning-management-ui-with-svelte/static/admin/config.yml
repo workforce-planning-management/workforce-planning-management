@@ -297,6 +297,8 @@ collections:
               - { name: "programme", label: "Programme", widget: string, required: false, i18n: true }
               - { name: "badNumber", label: "Bad Number", widget: text, required: false, i18n: true }
               - { name: "badNumberAtLeast", label: "Bad Number At Least", widget: text, required: false, i18n: true }
+              - { name: "badWhole", label: "Bad Whole", widget: string, required: false, i18n: true }
+              - { name: "badCurrency", label: "Bad Currency", widget: string, required: false, i18n: true }
           - name: "dash"
             label: "Dash"
             widget: object
@@ -4220,7 +4222,6 @@ collections:
               - { name: "validFrom", label: "Valid From", widget: string, required: false, i18n: true }
               - { name: "validTo", label: "Valid To", widget: string, required: false, i18n: true }
               - { name: "cover", label: "Cover", widget: string, required: false, i18n: true }
-              - { name: "coverMinor", label: "Cover Minor", widget: string, required: false, i18n: true }
               - { name: "currency", label: "Currency", widget: string, required: false, i18n: true }
               - { name: "actions", label: "Actions", widget: string, required: false, i18n: true }
               - { name: "retire", label: "Retire", widget: string, required: false, i18n: true }
