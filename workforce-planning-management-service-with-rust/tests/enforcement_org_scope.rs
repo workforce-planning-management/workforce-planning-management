@@ -541,3 +541,182 @@ async fn a_page_of_expiring_training_is_full_for_a_caller_who_sees_one_organizat
     })
     .await;
 }
+
+/// One organization's part of what the lists below hold: a worker with a skill below target who holds a key role, and an applicant.
+/// Both are in the shared talent pipeline and both have sat the shared instrument.
+struct Side {
+    worker: uuid::Uuid,
+    person: uuid::Uuid,
+    candidate: uuid::Uuid,
+    /// A sitting for one application, and one that names no application.
+    sittings: [uuid::Uuid; 2],
+}
+
+async fn side(ctx: &axa::AppContext, org: &str, shared: &str, pipeline: uuid::Uuid) -> Side {
+    let new = uuid::Uuid::new_v4;
+    let (worker, person, candidate) = (new(), new(), new());
+    let (requisition, application, sittings) = (new(), new(), [new(), new()]);
+    let mark = worker.simple().to_string();
+    let subject_shared = format!("'{shared}'");
+    for query in [
+        format!(
+            "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on) VALUES ('{worker}', 'person:{person}', '{org}', '{mark}', 'Test', 'active', 'permanent', 'engineering', 'Engineer', 100, '2020-01-01')"
+        ),
+        format!(
+            "INSERT INTO worker_skills (pid, worker_pid, skill_pid, proficiency, target) VALUES (gen_random_uuid(), '{worker}', {subject_shared}, 1, 4)"
+        ),
+        format!(
+            "INSERT INTO succession_plans (pid, role_title, department, criticality, incumbent_pid) VALUES (gen_random_uuid(), 'Lead', 'engineering', 5, '{worker}')"
+        ),
+        format!(
+            "INSERT INTO mobility_interests (pid, worker_pid, role_profile_pid) VALUES (gen_random_uuid(), '{worker}', {subject_shared})"
+        ),
+        format!(
+            "INSERT INTO candidates (pid, display_name, email, source) VALUES ('{candidate}', 'Applicant', '{mark}@example.com', 'referral')"
+        ),
+        format!(
+            "INSERT INTO requisitions (pid, organization_ref, job_title, department, status, basis, opened_on, headcount) VALUES ('{requisition}', '{org}', 'Engineer', 'engineering', 'open', 'permanent', '2026-01-01', 1)"
+        ),
+        format!(
+            "INSERT INTO applications (pid, requisition_pid, candidate_pid, stage) VALUES ('{application}', '{requisition}', '{candidate}', 'screened')"
+        ),
+        format!(
+            "INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid, application_pid) VALUES ('{}', {subject_shared}, 'candidate', '{candidate}', '{application}'), ('{}', {subject_shared}, 'candidate', '{candidate}', NULL)",
+            sittings[0], sittings[1]
+        ),
+        format!(
+            "INSERT INTO pipeline_members (pid, pipeline_pid, subject_kind, subject_pid) VALUES (gen_random_uuid(), '{pipeline}', 'worker', '{worker}'), (gen_random_uuid(), '{pipeline}', 'candidate', '{candidate}')"
+        ),
+        format!(
+            "INSERT INTO organization_memberships (pid, person_ref, organization_ref, role, starts_on) VALUES (gen_random_uuid(), 'person:{shared}', '{org}', 'member', '2023-01-05')"
+        ),
+    ] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(query))
+            .execute(workforce_planning_management::db::pool(ctx))
+            .await
+            .unwrap();
+    }
+    Side {
+        worker,
+        person,
+        candidate,
+        sittings,
+    }
+}
+
+/// The lists that hold every organization's people show a reader the people of their own (WPM-R302): the talent pipeline, the critical
+/// roles with nobody ready, the skill gaps, and somebody's memberships. One record of another organization's applicant is not found.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn a_list_across_organizations_shows_a_reader_their_own() {
+    let (_keys, kid) = init_scope_env();
+    let reader = uuid::Uuid::new_v4();
+    let token = bearer(sign_as(&kid, &reader.to_string(), &[]));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &reader.to_string(), &mine, "hr_admin").await;
+        // One id for the skill, the instrument and a person who belongs to both organizations.
+        let (shared, pipeline) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        for query in [
+            format!("INSERT INTO skills (pid, name, category) VALUES ('{shared}', '{shared}', 'technical')"),
+            format!("INSERT INTO assessment_instruments (pid, name, category) VALUES ('{shared}', '{shared}', 'cognitive')"),
+            format!("INSERT INTO talent_pipelines (pid, name, purpose) VALUES ('{pipeline}', '{shared}', 'leadership')"),
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(query))
+                .execute(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        }
+        let inside = side(&ctx, &mine, &shared.to_string(), pipeline).await;
+        let outside = side(&ctx, &theirs, &shared.to_string(), pipeline).await;
+
+        let get = |path: String| {
+            let request = &request;
+            let token = token.clone();
+            async move { request.get(&path).add_header("authorization", token).await }
+        };
+        let body = |path: &'static str| {
+            let answer = get(path.replace("{pipeline}", &pipeline.to_string()));
+            async move {
+                let answer = answer.await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+        let pids = |rows: &Value, name: &str| -> std::collections::BTreeSet<String> {
+            rows.as_array().unwrap().iter().map(|row| row[name].as_str().unwrap().to_string()).collect()
+        };
+        let set = |pids: &[uuid::Uuid]| pids.iter().map(ToString::to_string).collect();
+
+        let answer = body("/api/talent-pipelines/{pipeline}").await;
+        assert_eq!(pids(&answer["members"], "subject_pid"), set(&[inside.worker, inside.candidate]));
+        let answer = body("/api/succession-plans/gaps").await;
+        assert_eq!(pids(&answer["gaps"], "incumbent_pid"), set(&[inside.worker]));
+        let answer = body("/api/learning/skills-matrix").await;
+        assert_eq!(pids(&answer["gaps"], "worker_pid"), set(&[inside.worker]));
+        assert_eq!(answer["matrix"][0]["workers"], 1, "the counts too: {answer}");
+
+        let memberships = get(format!("/api/organization-memberships?person_ref=person:{shared}")).await;
+        assert_eq!(memberships.status_code(), 200, "{}", memberships.text());
+        assert_eq!(
+            pids(&memberships.json(), "organization_ref"),
+            std::collections::BTreeSet::from([mine.clone()])
+        );
+
+        // A count that names nobody is still of the reader's own people.
+        let answer = body("/api/mobility/interest-summary").await;
+        assert_eq!(answer["targets"].as_array().unwrap().len(), 1, "{answer}");
+        assert_eq!(answer["targets"][0]["interested"], 1, "{answer}");
+
+        // A record's change history, and all that is held on an applicant.
+        for (side, expected) in [(&inside, 200), (&outside, 403)] {
+            for path in [
+                format!("/api/audits/{}", side.worker),
+                format!("/api/candidates/{}/subject-access", side.candidate),
+            ] {
+                let answer = get(path.clone()).await;
+                assert_eq!(answer.status_code(), expected, "{path}: {}", answer.text());
+                assert_eq!(
+                    answer.text().contains("outside your organization scope"),
+                    expected == 403,
+                    "the organization is what decides: {path}"
+                );
+            }
+        }
+
+        // A sitting is in scope by the application it was for, or by any application of the person who sat it.
+        for (side, expected) in [(&inside, 200), (&outside, 404)] {
+            for path in [
+                format!("/api/assessments/{}", side.sittings[0]),
+                format!("/api/assessments/{}", side.sittings[1]),
+                format!("/api/candidates/{}/assessment-profile", side.candidate),
+            ] {
+                let answer = get(path.clone()).await;
+                assert_eq!(answer.status_code(), expected, "{path}: {}", answer.text());
+            }
+        }
+
+        // Confederation is read for an organization of the reader's own.
+        for (org, expected) in [(&mine, 200), (&theirs, 403)] {
+            for side in ["parent", "child"] {
+                let answer = get(format!("/api/organization-confederations?{side}_organization_ref={org}")).await;
+                assert_eq!(answer.status_code(), expected, "{side} {org}: {}", answer.text());
+            }
+        }
+
+        // Somebody with no HR role reads their own memberships and nobody else's.
+        let plain = bearer(sign_as(&kid, &inside.person.to_string(), &[]));
+        for (person, expected) in [(inside.person, 200), (shared, 403)] {
+            let answer = request
+                .get(&format!("/api/organization-memberships?person_ref=person:{person}"))
+                .add_header("authorization", plain.clone())
+                .await;
+            assert_eq!(answer.status_code(), expected, "{}", answer.text());
+        }
+    })
+    .await;
+}

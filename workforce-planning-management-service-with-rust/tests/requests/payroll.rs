@@ -733,6 +733,20 @@ async fn a_run_names_benefits_it_cannot_deduct_and_outlives_a_worker() {
         let payslips: Value = answer.json();
         let owners: Vec<&str> = payslips.as_array().unwrap().iter().filter_map(|s| s["worker_pid"].as_str()).collect();
         assert_eq!(owners, [kept.as_str(), removed.as_str()]);
+        // The advisory checks still judge the removed worker's payslip, as they do the other.
+        for check in ["minimum-wage-check", "overtime-check"] {
+            let answer: Value = request
+                .get(&format!("/api/payroll-runs/{run_pid}/{check}"))
+                .await
+                .json();
+            let reason = |worker: &str| {
+                let rows = answer["workers"].as_array().unwrap();
+                let row = rows.iter().find(|row| row["worker_pid"] == worker);
+                row.map(|row| row["reason"].clone())
+            };
+            assert_eq!(reason(&removed), Some(json!("no_work_jurisdiction")), "{check}: {answer}");
+            assert_eq!(reason(&kept), reason(&removed), "{check}: {answer}");
+        }
         let labels = payslips[0]["deductions"].to_string();
         assert!(labels.contains("Dental") && !labels.contains("Dental abroad"), "{labels}");
     })
@@ -774,6 +788,57 @@ async fn an_organization_has_one_payroll_run_a_month() {
         let mut statuses = [a.0, b.0];
         statuses.sort_unstable();
         assert_eq!(statuses, [200, 422], "{a:?} {b:?}");
+    })
+    .await;
+}
+
+// WPM-R322: of the runs stored for one month before the rule, one stands and the others are marked. A marked run can be read and
+// reopened; it is never calculated, approved or paid, so nobody is paid twice.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_run_marked_as_repeating_a_month_is_never_paid() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "RM-1", Some(3_600_000)).await;
+        activate!(&request, &worker).await;
+        let (run, status, text) = calculate_july(&request, &org).await;
+        assert_eq!(status, 200, "{text}");
+        sqlx::query("UPDATE payroll_runs SET repeats_month = TRUE WHERE pid = $1::uuid")
+            .bind(&run)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let step = |action: &'static str| {
+            let request = &request;
+            let path = format!("/api/payroll-runs/{run}/{action}");
+            async move {
+                let answer = request.post(&path).await;
+                (answer.status_code().as_u16(), answer.text())
+            }
+        };
+        let (status, text) = step("approve").await;
+        assert_eq!(status, 422, "{text}");
+        assert!(
+            text.contains("already covers this organization and month"),
+            "{text}"
+        );
+        let (status, text) = step("reopen").await;
+        assert_eq!(
+            status, 200,
+            "reopening moves it away from being paid: {text}"
+        );
+        let (status, text) = step("calculate").await;
+        assert_eq!(status, 422, "{text}");
+        assert!(
+            text.contains("already covers this organization and month"),
+            "{text}"
+        );
+        let stored: Value = request
+            .get(&format!("/api/payroll-runs/{run}"))
+            .await
+            .json();
+        assert_eq!(stored["status"], "draft", "{stored}");
     })
     .await;
 }
@@ -1024,13 +1089,14 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
         let org = an_org();
         let mut pids = std::collections::BTreeMap::new();
         for (number, salary, code, status) in [
-            ("OT-NONEX", 3_600_000, "XA", Some("non_exempt")),
-            ("OT-HALF", 3_600_000, "XA", Some("non_exempt")),
-            ("OT-EXEMPT", 2_400_000, "XA", Some("exempt")),
-            ("OT-UNREC", 3_600_000, "XA", Some("unknown")),
-            ("OT-NOSEAT", 3_600_000, "XA", None),
-            ("OT-NONE", 3_600_000, "XB", Some("non_exempt")),
-            ("OT-BLANK", 3_600_000, "XC", Some("non_exempt")),
+            ("OT-NONEX", 3_600_000, "XA", &["non_exempt"][..]),
+            ("OT-HALF", 3_600_000, "XA", &["non_exempt"]),
+            ("OT-EXEMPT", 2_400_000, "XA", &["exempt"]),
+            ("OT-UNREC", 3_600_000, "XA", &["unknown"]),
+            ("OT-NOSEAT", 3_600_000, "XA", &[]),
+            ("OT-TWO", 3_600_000, "XA", &["non_exempt", "exempt"]),
+            ("OT-NONE", 3_600_000, "XB", &["non_exempt"]),
+            ("OT-BLANK", 3_600_000, "XC", &["non_exempt"]),
         ] {
             let pid = seed_worker!(&request, &org, number, Some(salary)).await;
             activate!(&request, &pid).await;
@@ -1039,7 +1105,7 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
                 .json(&json!({ "work_jurisdiction": code }))
                 .await
                 .assert_status_ok();
-            if let Some(status) = status {
+            for status in status {
                 let seat: Value = request
                     .post("/api/positions")
                     .json(&json!({ "organization_ref": org, "cost_centre": "CC-OT", "title": number,
@@ -1137,6 +1203,7 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
         assert_eq!(of("OT-UNREC")["outcome"], "unknown");
         assert_eq!(of("OT-UNREC")["reason"], "status_not_recorded");
         assert_eq!(of("OT-NOSEAT")["reason"], "no_position");
+        assert_eq!(of("OT-TWO")["reason"], "positions_disagree", "two seats, two answers: neither is chosen");
         assert_eq!(of("OT-NONE")["outcome"], "none_by_law");
         assert_eq!(of("OT-BLANK")["outcome"], "no_limit_configured");
         assert_eq!(check["counts"]["derived"], 2);
@@ -1165,7 +1232,7 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
             Some(base + contractual + premium),
             "the premium is in gross, beside the contractual overtime"
         );
-        for other in ["OT-EXEMPT", "OT-UNREC", "OT-NOSEAT", "OT-NONE", "OT-BLANK"] {
+        for other in ["OT-EXEMPT", "OT-UNREC", "OT-NOSEAT", "OT-TWO", "OT-NONE", "OT-BLANK"] {
             assert_eq!(slip(other)["statutory_overtime_minor"], 0, "{other} adds nothing");
         }
         assert_eq!(slip("OT-UNREC")["gross_minor"].as_i64(), Some(base), "an unrecorded post is never paid a guess");

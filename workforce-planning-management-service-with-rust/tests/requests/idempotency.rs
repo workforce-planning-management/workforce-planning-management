@@ -383,3 +383,43 @@ async fn a_change_that_committed_is_not_repeated_when_its_response_was_lost() {
     })
     .await;
 }
+
+/// A key the service cannot check is refused with `503`: running the request anyway could do it twice, which is what the caller sent
+/// the key to prevent. Without a key the same request is not held up.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_request_whose_key_cannot_be_checked_does_not_run() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let title = format!("Unchecked {}", uuid::Uuid::new_v4().simple());
+        let body = json!({ "organization_ref": org, "title": title, "body": "once" });
+        let send = |key: Option<&'static str>| {
+            let mut call = request.post("/api/announcements").json(&body);
+            if let Some(key) = key {
+                call = call.add_header("idempotency-key", key);
+            }
+            async move { call.await.status_code().as_u16() }
+        };
+        crate::requests::ddl(
+            &ctx,
+            "ALTER TABLE idempotency_keys RENAME TO idempotency_keys_away",
+        )
+        .await;
+        let keyed = send(Some("0123456789abcdef-unchecked")).await;
+        let made = count(&request, &org, &title).await;
+        let unkeyed = send(None).await;
+        crate::requests::ddl(
+            &ctx,
+            "ALTER TABLE idempotency_keys_away RENAME TO idempotency_keys",
+        )
+        .await;
+        assert_eq!(keyed, 503);
+        assert_eq!(made, 0, "refused before it ran");
+        assert_eq!(unkeyed, 200);
+        // Once the key can be checked again, the same request under the same key runs.
+        assert_eq!(send(Some("0123456789abcdef-unchecked")).await, 200);
+        assert_eq!(count(&request, &org, &title).await, 2);
+    })
+    .await;
+}
