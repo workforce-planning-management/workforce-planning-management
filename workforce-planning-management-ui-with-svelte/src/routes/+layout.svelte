@@ -1,7 +1,6 @@
 <script lang="ts">
   import "../app.css";
   import { page } from "$app/state";
-  import { untrack } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
   import {
     i18n,
@@ -218,18 +217,23 @@
 
   // The URL's locale prefix is the source of truth: follow it, so a
   // direct visit to `/cy-001/workers` (or back/forward between locales)
-  // retranslates the chrome.
-  $effect(() => {
+  // retranslates the chrome. Followed once here, before anything is drawn:
+  // the language picker reports the locale it starts with, and a stale one
+  // would send a first visit back to English.
+  function followAddress() {
     const { locale } = splitLocale(page.url.pathname);
-    if (locale && locale !== untrack(() => i18n.locale)) i18n.set(locale);
-  });
+    if (locale) i18n.set(locale);
+  }
+  followAddress();
+  $effect(followAddress);
 
   // Switching language navigates to the same page under the new prefix;
   // the effect above then applies it, so the URL stays the source of truth.
   function switchLocale(code: string) {
     const next = normaliseLocale(code);
-    if (!next) return;
-    const { rest } = splitLocale(page.url.pathname);
+    const { locale, rest } = splitLocale(page.url.pathname);
+    // The picker also reports the language that the address already has.
+    if (!next || next === locale) return;
     void goto(`${localePath(next, rest)}${page.url.search}${page.url.hash}`);
   }
 

@@ -680,6 +680,8 @@ acceptance criteria and traces to the tasks that delivered it:
   says so: one whose start is after today is `not_started`, never `valid`, and is not counted as expiring; nothing claims the
   regulator's register was checked. See [skills-and-training.md](skills-and-training.md).
 - **WPM-R319** (2026-12-20) every canonical page of the documentation site carries a Schema.org JSON-LD `@graph` (including `WebSite` `SearchAction`, honest demo `SoftwareApplication` / `SoftwareSourceCode`, SPDX licenses, and author ORCID), `/404.html` carries none, and [`docs/faq/index.md`](../docs/faq/index.md) is published at `/faq/` with `FAQPage` Q&A structured data extracted from its Markdown. See [github-pages-site.md](github-pages-site.md).
+- **WPM-R328** (built 2026-12-24) a page downloads one language and what it shows, under a size budget the build enforces, and after an action reads again only the
+  sections it changed — [production-readiness.md](production-readiness.md) (WPM-D273, WPM-T782).
 - **WPM-R320–R327** (2026-12-22, from the [audit](../docs/audits/2026-12-22.md); R320–R322, R324 and R325 built and R326 in part, the rest proposed) in short: **R320** overtime pays the same hourly rate
   at every FTE; **R321** a payroll run pays a person working their notice and names everyone it leaves out; **R322** an organization has one live
   run for a month — [payroll-compensation.md](payroll-compensation.md). **R323** ending employment has an effective date and settles shifts,

@@ -23,6 +23,33 @@ test.describe("Locale, CMS shell and navigation chrome", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   });
 
+  test("a page fetches its own language and no other, and shows English when it cannot (WPM-R328)", async ({
+    page,
+  }) => {
+    const languages: string[] = [];
+    let missing = "";
+    // Each language is a script of its own, known by a word that only it has.
+    const words = { de: "Arbeitskräfte", fr: "Travailleurs", cy: "Gweithwyr" };
+    await page.route(/\/_app\/immutable\/chunks\/[^/]+\.js$/, async (route) => {
+      const answer = await fetch(route.request().url());
+      const body = await answer.text();
+      const found = Object.entries(words).find(([, w]) => body.includes(w));
+      if (found) languages.push(found[0]);
+      if (found && found[0] === missing) return route.abort();
+      return route.fulfill({ contentType: "text/javascript", body });
+    });
+    await page.goto("/de-001/workers");
+    await expect(page.locator("h1")).toHaveText("Arbeitskräfte");
+    await expect(page).toHaveTitle("Arbeitskräfte — WPM");
+    expect(languages).toEqual(["de"]);
+    // The French file does not arrive: the page still opens, in English, at its own address.
+    missing = "fr";
+    await chooseLocale(page, "Français");
+    await expect(page).toHaveURL(/\/fr-001\/workers$/);
+    await expect(page.locator("h1")).toHaveText("Workers");
+    expect(languages.filter((l) => l !== "fr")).toEqual(["de"]);
+  });
+
   test("the CMS shell is served per locale, in that locale's CMS language", async ({
     page,
   }) => {
@@ -32,6 +59,7 @@ test.describe("Locale, CMS shell and navigation chrome", () => {
     await page.goto("/de-001/admin/");
     await expect(page).toHaveURL(/\/de-001\/admin\/?$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "de-001");
+    await expect(page).toHaveTitle("Inhaltsverwaltung — WPM");
     expect(
       await page.evaluate(
         () =>

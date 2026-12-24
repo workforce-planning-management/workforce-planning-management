@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "../../src/lib/api/client";
-import { i18n } from "../../src/lib/i18n.svelte";
+import { i18n, loadLocale } from "../../src/lib/i18n.svelte";
 import { attempt, errorKey, errorText, failure } from "../../src/lib/write";
 
 describe("errorKey", () => {
@@ -51,8 +51,9 @@ describe("errorText", () => {
     expect(errorText(new Error("TypeError at line 3"))).not.toContain("line 3");
   });
 
-  it("follows the locale", () => {
+  it("follows the locale", async () => {
     const before = i18n.locale;
+    await loadLocale("fr-001");
     i18n.set("fr-001");
     const french = errorText(new ApiError(403, null));
     i18n.set("en-001");

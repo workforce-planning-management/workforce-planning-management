@@ -8,11 +8,13 @@ import {
   LOCALES,
   PLURAL_CATEGORIES,
   PLURAL_KEYS,
-  STRINGS_BY_LOCALE,
   pluralCategories,
   pluralCategory,
   translatePlural,
 } from "../../src/lib/i18n.svelte";
+import { loadEveryLocale, STRINGS_BY_LOCALE } from "./catalogues";
+
+await loadEveryLocale();
 
 const KEY = "pages.cpd.requirement_s_defined" as const;
 

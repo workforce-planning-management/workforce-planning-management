@@ -111,6 +111,29 @@ test.describe("Worker page panels", () => {
     );
   });
 
+  test("an action reads again only the sections it can change (WPM-R328)", async ({
+    page,
+  }) => {
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (request.method() === "GET" && pathname.startsWith("/api/proxy/"))
+        reads.push(pathname.slice("/api/proxy".length));
+    });
+    await record(page, "**/api/proxy/onboarding-items/o2/complete", [], {});
+    await page.goto(`/workers/${WORKER.pid}`);
+    await expect(page.getByText("Laptop issued")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const again = page.waitForResponse(
+      (r) => r.url().endsWith("/onboarding") && r.request().method() === "GET",
+    );
+    reads.length = 0;
+    await page.getByRole("button", { name: "✓" }).click();
+    await again;
+    await page.waitForLoadState("networkidle");
+    expect(reads).toEqual([`/workers/${WORKER.pid}/onboarding`]);
+  });
+
   test("a refused answer is shown beside the worker's facts", async ({
     page,
   }) => {

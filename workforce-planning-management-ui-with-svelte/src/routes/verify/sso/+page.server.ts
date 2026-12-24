@@ -12,7 +12,7 @@ import {
   sessionIdFromResponse,
 } from "#lib/server/session.js";
 import { verifySso } from "#lib/server/auth.js";
-import { pageTitle } from "#lib/title.js";
+import { endpointTitle } from "#lib/title.js";
 
 // `page.data.title` convention (see `../../+layout.svelte`): mirrors this
 // route's own <svelte:head><title> so SharePicker gets the right title
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ url, fetch, cookies }) => {
   if (!code) {
     return {
       error: "missingToken" as const,
-      title: pageTitle("titles.verifySso", url),
+      title: await endpointTitle("titles.verifySso", url),
     };
   }
   // See `../+page.server.ts` for why a network-level failure is caught
@@ -37,14 +37,14 @@ export const load: PageServerLoad = async ({ url, fetch, cookies }) => {
   if (!upstream.ok) {
     return {
       error: "invalidToken" as const,
-      title: pageTitle("titles.verifySso", url),
+      title: await endpointTitle("titles.verifySso", url),
     };
   }
   const sid = sessionIdFromResponse(upstream);
   if (!sid) {
     return {
       error: "noSession" as const,
-      title: pageTitle("titles.verifySso", url),
+      title: await endpointTitle("titles.verifySso", url),
     };
   }
   setSessionCookie(cookies, url, sid);

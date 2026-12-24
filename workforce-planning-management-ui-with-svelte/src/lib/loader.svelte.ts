@@ -108,6 +108,63 @@ export function createLoader<T>(fetcher: () => Promise<T>): Loader<T> {
   };
 }
 
+/** One part of a page: how it is read, where the answer goes, and what it shows when the read failed. */
+export interface Section {
+  read(): Promise<unknown>;
+  show(answer: unknown): void;
+  clear(): void;
+}
+
+/** A {@link Section} of answers of type `T`; `empty` is what a failed read leaves, beside its message. */
+export function section<T>(
+  read: () => Promise<T>,
+  show: (answer: T) => void,
+  empty: () => T,
+): Section {
+  return {
+    read,
+    show: (answer) => show(answer as T),
+    clear: () => show(empty()),
+  };
+}
+
+/**
+ * A page made of parts that are read apart: `refresh("leave")` reads one again after a change to it, and leaves the others
+ * alone (WPM-R328). Each part shows as soon as its own answer arrives, and only its newest answer counts. `say` gets the
+ * message of a part that failed, or `null`. `drop` forgets every answer still under way, for a page that moved to another record.
+ */
+export function createSections<K extends string>(
+  sections: Record<K, Section>,
+  say: (name: K, message: string | null) => void,
+) {
+  const names = Object.keys(sections) as K[];
+  const guards = Object.fromEntries(
+    names.map((name) => [name, latestOnly()]),
+  ) as Record<K, ReturnType<typeof latestOnly>>;
+  return {
+    async refresh(...only: K[]): Promise<void> {
+      await Promise.all(
+        (only.length ? only : names).map(async (name) => {
+          const current = guards[name].begin();
+          try {
+            const answer = await sections[name].read();
+            if (!current()) return;
+            sections[name].show(answer);
+            say(name, null);
+          } catch (cause) {
+            if (!current()) return;
+            sections[name].clear();
+            say(name, messageOf(cause));
+          }
+        }),
+      );
+    },
+    drop(): void {
+      for (const name of names) guards[name].begin();
+    },
+  };
+}
+
 export type Settled<T> =
   { value: T; error: null } | { value: null; error: string };
 

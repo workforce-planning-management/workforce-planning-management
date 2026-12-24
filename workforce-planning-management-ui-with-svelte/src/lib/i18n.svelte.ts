@@ -13,6 +13,7 @@
 // to localStorage only to pick the locale for an unprefixed visit.
 
 import { browser } from "$app/env";
+import english from "../../content/locales/en-001/ui.json";
 import {
   DEFAULT_LOCALE,
   LOCALES,
@@ -48,14 +49,15 @@ export const LOCALE_KEY = "mxi.wpm.locale";
 export const LEGACY_LOCALE_KEY = "mxi.hcm.locale";
 
 // Every translatable UI string, keyed by a stable dotted key, loaded
-// from the per-locale content files at build time. The files nest on the
+// from the per-locale content files. The files nest on the
 // dots (`{"nav": {"workers": "…"}}`) because that is the shape Sveltia
 // CMS edits; `flatten` turns them back into `nav.workers`.
 interface Nested {
   [key: string]: string | Nested;
 }
 
-function flatten(node: Nested, prefix = ""): Record<string, string> {
+/** A nested catalogue file as one table of dotted keys. */
+export function flatten(node: Nested, prefix = ""): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(node)) {
     if (typeof value === "string") out[`${prefix}${key}`] = value;
@@ -71,17 +73,39 @@ type DottedKeys<T, P extends string = ""> = {
     : DottedKeys<T[K], `${P}${K}.`>;
 }[keyof T & string];
 
-const files = import.meta.glob<Nested>("../../content/locales/*/ui.json", {
-  eager: true,
-  import: "default",
+// English is built in, because every missing string falls back to it. Each other language is a file of its own, fetched when a
+// page in that language is opened (WPM-D273): all of them together were 3.4 MB on every first visit.
+const ENGLISH = flatten(english);
+const files = import.meta.glob<Nested>(
+  ["../../content/locales/*/ui.json", "!../../content/locales/en-001/ui.json"],
+  { import: "default" },
+);
+
+/** The catalogues that have arrived, by locale. Replaced, never changed in place, so a late one retranslates the page. */
+let catalogues = $state.raw<Partial<Record<Locale, Record<string, string>>>>({
+  [DEFAULT_LOCALE]: ENGLISH,
 });
 
-const STRINGS = Object.fromEntries(
-  LOCALES.map((locale) => [
-    locale,
-    flatten(files[`../../content/locales/${locale}/ui.json`] ?? {}),
-  ]),
-) as Record<Locale, Record<string, string>>;
+/** The `-001` locale of the same language, which holds what a regional one leaves out. */
+const baseOf = (locale: Locale) => `${locale.split("-")[0]}-001` as Locale;
+
+/**
+ * Fetch the catalogue of `locale`, and of its language when it is a regional one, unless they are here already. The
+ * router waits for it before a page renders (`hooks.ts`). Rejects when a file cannot be fetched; the page is then in English.
+ */
+export async function loadLocale(locale: Locale): Promise<void> {
+  const wanted = [...new Set([locale, baseOf(locale)])].filter(
+    (l) => !(l in catalogues),
+  );
+  const arrived = await Promise.all(
+    wanted.map(async (l) => {
+      const load = files[`../../content/locales/${l}/ui.json`];
+      return [l, load ? flatten(await load()) : {}] as const;
+    }),
+  );
+  if (arrived.length)
+    catalogues = { ...catalogues, ...Object.fromEntries(arrived) };
+}
 
 /** The set of valid translation keys (derived from the English catalog). */
 export type StringKey = DottedKeys<
@@ -133,9 +157,7 @@ function pluralBases(node: Nested, prefix = ""): string[] {
 }
 
 /** Every plural group's base key, from the English catalogue. */
-export const PLURAL_KEYS = pluralBases(
-  files["../../content/locales/en-001/ui.json"] ?? {},
-) as PluralKey[];
+export const PLURAL_KEYS = pluralBases(english) as PluralKey[];
 
 /** The plural categories `locale` uses for whole and decimal counts (`Intl.PluralRules`): the forms its file must hold. */
 export function pluralCategories(locale: string): PluralCategory[] {
@@ -166,16 +188,15 @@ export function translatePlural(
   count: number,
   locale: Locale = current,
 ): string {
-  const base = `${locale.split("-")[0]}-001` as Locale;
+  const base = baseOf(locale);
   const category = pluralCategory(count, locale);
   for (const k of [`${key}.${category}`, `${key}.other`]) {
-    const found = STRINGS[locale]?.[k] ?? STRINGS[base]?.[k];
+    const found = catalogues[locale]?.[k] ?? catalogues[base]?.[k];
     if (found !== undefined) return found;
   }
-  const en = STRINGS[DEFAULT_LOCALE];
   return (
-    en[`${key}.${pluralCategory(count, DEFAULT_LOCALE)}`] ??
-    en[`${key}.other`] ??
+    ENGLISH[`${key}.${pluralCategory(count, DEFAULT_LOCALE)}`] ??
+    ENGLISH[`${key}.other`] ??
     key
   );
 }
@@ -194,13 +215,7 @@ export function tn(
 }
 
 /** Every translatable key, for the per-locale coverage test. */
-export const STRING_KEYS = Object.keys(STRINGS[DEFAULT_LOCALE]) as StringKey[];
-
-/** Raw per-locale strings table, exposed for coverage testing. */
-export const STRINGS_BY_LOCALE: Record<
-  Locale,
-  Record<string, string>
-> = STRINGS;
+export const STRING_KEYS = Object.keys(ENGLISH) as StringKey[];
 
 // Seed the reactive locale from localStorage (default off the browser).
 //
@@ -258,11 +273,10 @@ export const i18n = {
  * without a component.
  */
 export function translate(key: StringKey, locale: Locale = current): string {
-  const base = `${locale.split("-")[0]}-001` as Locale;
   return (
-    STRINGS[locale]?.[key] ??
-    STRINGS[base]?.[key] ??
-    STRINGS[DEFAULT_LOCALE][key] ??
+    catalogues[locale]?.[key] ??
+    catalogues[baseOf(locale)]?.[key] ??
+    ENGLISH[key] ??
     key
   );
 }
@@ -342,6 +356,6 @@ export function tp(
   params: Record<string, unknown> = {},
   locale: Locale = current,
 ): string | null {
-  if (!(key in STRINGS[DEFAULT_LOCALE])) return null;
+  if (!(key in ENGLISH)) return null;
   return fill(translate(key as StringKey, locale), params, locale);
 }

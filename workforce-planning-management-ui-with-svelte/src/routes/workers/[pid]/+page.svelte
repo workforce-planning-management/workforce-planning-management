@@ -57,7 +57,7 @@
     type WellbeingPrompt,
     type WorkerAccess,
   } from "#lib/api/wpm.js";
-  import { latestOnly, messageOf, settleEach, type Settled } from "#lib/loader.svelte.js";
+  import { createSections, latestOnly, messageOf, section } from "#lib/loader.svelte.js";
   import { i18n, l, t, tf, tv } from "#lib/i18n.svelte.js";
   import { payslipAmount, type PayslipAmountField } from "#lib/withheld.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -106,8 +106,34 @@
   const guard = latestOnly();
   let panelErrors = $state<Record<string, string>>({});
 
+  const panels = createSections(
+    {
+      onboarding: section(() => listOnboarding(pid), (v) => (onboarding = v), () => []),
+      balances: section(() => listEntitlements(pid), (v) => (balances = v), () => []),
+      leave: section(() => listLeaveRequests(pid), (v) => (leave = v), () => []),
+      payslips: section(() => workerPayslips(pid), (v) => (payslips = v), () => []),
+      reviews: section(() => listReviews(pid), (v) => (reviews = v), () => []),
+      training: section(() => listTraining(pid), (v) => (training = v), () => []),
+      wellbeing: section(async () => (await workerWellbeingPrompts(pid)).prompts, (v) => (wellbeing = v), () => []),
+      pulse: section(async () => (await listPulseSurveys()).filter((s) => s.open), (v) => (pulseSurveys = v), () => []),
+      appraisals: section(() => listAppraisals(pid), (v) => (appraisals = v), () => []),
+      requests: section(() => appraisalRequests(pid), (v) => (myRequests = v), () => []),
+      notifications: section(() => listNotifications(pid), (v) => (notifications = v), () => []),
+      ergonomics: section(() => listErgonomicAssessments(pid), (v) => (ergonomics = v), () => []),
+      adjustments: section(() => listAdjustmentRequests(pid), (v) => (adjustments = v), () => []),
+      access: section(() => workerAccess(pid), (v) => (access = v), () => ({ write: false, manage: false })),
+    },
+    (name, message) => {
+      if (message === null) delete panelErrors[name];
+      else panelErrors[name] = message;
+    },
+  );
+
+  // The whole record: when the page opens, and after a change of status, which can change any of it. Every other action reads
+  // again only the sections it can change (WPM-R328).
   async function load() {
     const current = guard.begin();
+    panels.drop();
     try {
       const found = await getWorker(pid);
       if (!current()) return;
@@ -117,46 +143,7 @@
       if (current()) error = messageOf(cause);
       return;
     }
-    const got = await settleEach({
-      onboarding: () => listOnboarding(pid),
-      balances: () => listEntitlements(pid),
-      leave: () => listLeaveRequests(pid),
-      payslips: () => workerPayslips(pid),
-      reviews: () => listReviews(pid),
-      training: () => listTraining(pid),
-      wellbeing: async () => (await workerWellbeingPrompts(pid)).prompts,
-      pulse: async () => (await listPulseSurveys()).filter((s) => s.open),
-      appraisals: () => listAppraisals(pid),
-      requests: () => appraisalRequests(pid),
-      notifications: () => listNotifications(pid),
-      ergonomics: () => listErgonomicAssessments(pid),
-      adjustments: () => listAdjustmentRequests(pid),
-      access: () => workerAccess(pid),
-    });
-    if (!current()) return;
-    const errors: Record<string, string> = {};
-    const take = <T,>(name: string, outcome: Settled<T>, empty: T): T => {
-      if (outcome.error !== null) {
-        errors[name] = outcome.error;
-        return empty;
-      }
-      return outcome.value as T;
-    };
-    onboarding = take("onboarding", got.onboarding, []);
-    balances = take("balances", got.balances, []);
-    leave = take("leave", got.leave, []);
-    payslips = take("payslips", got.payslips, []);
-    reviews = take("reviews", got.reviews, []);
-    training = take("training", got.training, []);
-    wellbeing = take("wellbeing", got.wellbeing, []);
-    pulseSurveys = take("pulse", got.pulse, []);
-    appraisals = take("appraisals", got.appraisals, []);
-    myRequests = take("requests", got.requests, []);
-    notifications = take("notifications", got.notifications, []);
-    ergonomics = take("ergonomics", got.ergonomics, []);
-    adjustments = take("adjustments", got.adjustments, []);
-    access = take("access", got.access, { write: false, manage: false });
-    panelErrors = errors;
+    await panels.refresh();
   }
 
   $effect(() => {
@@ -177,7 +164,7 @@
     actionError = null;
     try {
       await completeItem(itemPid);
-      await load();
+      await panels.refresh("onboarding");
     } catch (cause) {
       actionError = errorText(cause);
     }
@@ -187,7 +174,6 @@
     actionError = null;
     try {
       await action();
-      await load();
     } catch (cause) {
       actionError = errorText(cause);
     }
@@ -336,7 +322,7 @@
     surveys={pulseSurveys}
     promptsError={panelErrors["wellbeing"] ?? null}
     pulseError={panelErrors["pulse"] ?? null}
-    onchange={load}
+    onchange={() => panels.refresh("wellbeing")}
     onfail={(message) => (actionError = message)}
   />
 
@@ -404,7 +390,10 @@
         <li>
           {notification.body}
           {#if notification.read_at === null}
-            <button onclick={() => void act(() => markNotificationRead(notification.pid))}>
+            <button onclick={() => void act(async () => {
+              await markNotificationRead(notification.pid);
+              await panels.refresh("notifications");
+            })}>
               {t("notif.markRead")}
             </button>
           {:else}
@@ -423,7 +412,7 @@
     requests={myRequests}
     requestsError={panelErrors["requests"] ?? null}
     appraisalsError={panelErrors["appraisals"] ?? null}
-    onchange={load}
+    onchange={() => panels.refresh("appraisals", "requests", "notifications")}
     onfail={(message) => (actionError = message)}
   />
 
@@ -433,7 +422,7 @@
     canDecide={access.write}
     requests={adjustments}
     error={panelErrors["adjustments"] ?? null}
-    onchange={load}
+    onchange={() => panels.refresh("adjustments", "notifications")}
     onfail={(message) => (actionError = message)}
   />
 
@@ -441,7 +430,7 @@
     {pid}
     assessments={ergonomics}
     error={panelErrors["ergonomics"] ?? null}
-    onchange={load}
+    onchange={() => panels.refresh("ergonomics")}
     onfail={(message) => (actionError = message)}
   />
 

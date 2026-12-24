@@ -8733,8 +8733,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       is read on any page. **Not done:** the fields that use the browser's own number input, which takes only what the browser allows.
 - [ ] WPM-T781 (2026-12-22) **No English left in code.** *(WPM-R94)* Medium. Move the strings to the catalogues, extend the scan to expressions, label the
       service's calculation notes with their language, use the locale formatter everywhere, and name the symbol-only buttons.
-- [ ] WPM-T782 (2026-12-22) **Load one language, and only what changed.** Medium. One locale's catalogue with `en-001` as fallback in place of a
+- [x] WPM-T782 (2026-12-22) **Load one language, and only what changed.** Medium. One locale's catalogue with `en-001` as fallback in place of a
       3.4 MB chunk, with a size budget in CI; the worker profile reloads the section that changed.
+      *Done 2026-12-24 (WPM-R328, WPM-D273):* the router fetches the page's language before anything loads; English is built in. The largest page went from more than
+      737 kB of text alone to 238 kB in all, plus at most 62 kB for its language, compressed. `scripts/size-budget.mjs` ends the build. On the worker's page each section is
+      read apart (`createSections`), and an action reads one to three of them again. **Not done:** the fourteen requests when the page opens are still fourteen, now shown as
+      they arrive; the time saved on a slow connection was not measured.
 
 ### Access and lists
 
