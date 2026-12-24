@@ -9,6 +9,6 @@ export const entries: EntryGenerator = () => BRIEF_LOCALES.map((locale) => ({ lo
 export const load: PageServerLoad = ({ params }) => {
   const locale = params.locale as BriefLocale;
   const path = sectionPath(locale, "for");
-  const { title, html } = render(path, href, locale);
-  return { title, html, path, locale, count: briefsOf(locale).length, alternates: alternates(locale, null) };
+  const { title, html, description } = render(path, href, locale);
+  return { title, description, html, path, locale, count: briefsOf(locale).length, alternates: alternates(locale, null) };
 };

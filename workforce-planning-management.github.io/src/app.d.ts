@@ -4,6 +4,8 @@ declare global {
     interface PageData {
       /** The page title, also used in <title>. */
       title?: string;
+      /** What the page is about, in its own language, for `<meta name="description">`. */
+      description?: string;
       /** The role-brief locale of the page, when it has one. */
       locale?: import("#lib/site.js").BriefLocale;
       /** The same page in each brief locale (locale → site route), for the locale switcher. */

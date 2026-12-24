@@ -3,6 +3,8 @@
   their raters, responses and, once shared, the report. A group of fewer than three responses is withheld.
 -->
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
   import {
@@ -64,10 +66,10 @@
   let raterComment = $state("");
   // The competencies a new 360 asks about (WPM-T485): the person running it names them, up to twelve; the three the button
   // used to fix are the starting text.
-  let competencies = $state("communication, collaboration, delivery");
+  let competencies = $state(t("ap.defaultCompetencies"));
   const competencyList = $derived(
     competencies
-      .split(",")
+      .split(/[,،、，]/)
       .map((c) => c.trim())
       .filter((c) => c !== ""),
   );
@@ -129,7 +131,7 @@
     {#each requests as request (request.appraisal_pid)}
       <li>
         <strong>{request.subject ?? request.subject_pid.slice(0, 8)}</strong>
-        <span class="chip">{request.group}</span>
+        <span class="chip">{tv(request.group)}</span>
         {#if openRequest === request.appraisal_pid}
           {#each request.competencies as competency (competency)}
             <label>
@@ -186,7 +188,7 @@
       <button onclick={() => void toggleAppraisal(appraisal.pid)}>
         <span class="chip">{tv(appraisal.status)}</span>
         {appraisal.competencies.join(" · ")}
-        ({appraisal.responded}/{appraisal.nominated})
+        ({formatNumber(appraisal.responded)}/{formatNumber(appraisal.nominated)})
       </button>
       {#if canSetUp && appraisal.status === "draft"}
         <button onclick={() => void act(() => appraisalStatus(appraisal.pid, "collecting"))}>{t("ap.start")}</button>
@@ -198,7 +200,7 @@
           {#each openAppraisal.nominations as nomination (nomination.pid)}
             <li>
               {nomination.display_name ?? nomination.rater_pid.slice(0, 8)}
-              <span class="chip">{nomination.group}</span>
+              <span class="chip">{tv(nomination.group)}</span>
               {#if nomination.responded}✓{/if}
             </li>
           {/each}
@@ -252,7 +254,7 @@
           <h3>{t("ap.report")}</h3>
           {#each openReport.groups as group (group.group)}
             <div>
-              <strong>{group.group}</strong>
+              <strong>{tv(group.group)}</strong>
               {#if group.withheld}
                 <span class="muted">{t("ap.withheld")}</span>
               {:else}
@@ -265,7 +267,7 @@
               {/if}
             </div>
           {/each}
-          <p class="muted">{openReport.derivation}</p>
+          <ServiceNote text={openReport.derivation} />
         {/if}
       {/if}
     </div>

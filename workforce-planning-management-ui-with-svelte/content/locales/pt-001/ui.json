@@ -82,7 +82,8 @@
     "payslips": "Contracheques",
     "reviews": "Avaliações",
     "training": "Treinamento",
-    "eraseConfirm": "Apagar (anonimizar) este registo?"
+    "eraseConfirm": "Apagar (anonimizar) este registo?",
+    "completeNamed": "Marcar {name} como feito"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Minhas solicitações 360",
     "hint": "Uma avaliação 360° recolhe opiniões de uma chefia, de colegas e de subordinados, além da própria pessoa. Indique as competências, crie uma nova, nomeie pelo menos três avaliadores e comece a recolher respostas. Um grupo com menos de três respostas nunca é mostrado.",
     "competencies": "Competências (separadas por vírgulas, até doze)",
-    "recordLink": "O meu registo: ausências, recibos de vencimento, avaliações e avaliações 360°"
+    "recordLink": "O meu registo: ausências, recibos de vencimento, avaliações e avaliações 360°",
+    "defaultCompetencies": "comunicação, colaboração, execução"
   },
   "notif": {
     "markRead": "Marcar como lida",
@@ -910,7 +912,9 @@
       "date": "Data",
       "look_up": "Consultar",
       "roles_skills": "Cargos: {role_label} · Habilidades: {proficiency}",
-      "none": "nenhum"
+      "none": "nenhum",
+      "added": "{label} foi adicionado.",
+      "added_level": "O nível de habilidade anterior foi adicionado."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Subordinação funcional",
@@ -958,7 +962,10 @@
       "choose_current": "Escolha o cargo que você ocupa agora.",
       "relation": "Relação",
       "role_expects": "O cargo espera",
-      "added_by_me": "adicionada por mim"
+      "added_by_me": "adicionada por mim",
+      "i_have_skill": "Eu tenho {skill}",
+      "my_level_in": "Meu nível em {skill}",
+      "framework_level": "referencial: {level} de {max}"
     },
     "groupsPanel": {
       "groups": "Grupos",
@@ -1068,7 +1075,8 @@
       "skill": "Habilidade",
       "direction": "Direção",
       "rising": "em alta",
-      "declining_2": "em queda"
+      "declining_2": "em queda",
+      "card_title": "{name} · Cargos: {roles} · Habilidades: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1226,7 +1234,8 @@
       "last_session": "Última sessão",
       "unmatched_workers": "Pessoas sem dupla",
       "everyone_active_is_in_a_mentorship": "Todas as pessoas ativas estão em uma mentoria.",
-      "unmatched_shown": "A mostrar as {shown} mais recentes de {total}."
+      "unmatched_shown": "A mostrar as {shown} mais recentes de {total}.",
+      "never": "nunca"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1328,7 +1337,9 @@
       "budget_needs_currency": "Um orçamento precisa da sua moeda: introduza o código de três letras, como EUR, JPY ou INR.",
       "bad_budget": "Introduza o orçamento como um número, zero ou mais.",
       "plan_timeline_caption": "Horizontes dos planos e datas-alvo das linhas de procura",
-      "plans_unread": "Planos que não foi possível ler ({count}): {names}. Não estão na linha do tempo e o seu efetivo previsto não é conhecido."
+      "plans_unread": "Planos que não foi possível ler ({count}): {names}. Não estão na linha do tempo e o seu efetivo previsto não é conhecido.",
+      "card_title": "{name} · Linhas de demanda: {lines}",
+      "line_serves": "{department} contribui para {objective}"
     },
     "requisitionsPid": {
       "hired": "→ contratado"
@@ -1396,7 +1407,9 @@
       "choose": "Escolher…",
       "minimum_proficiency": "Proficiência mínima",
       "add": "Adicionar",
-      "other_profiles": "Outros perfis"
+      "other_profiles": "Outros perfis",
+      "in_catalogue": "no catálogo",
+      "level_of": "{level} de {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1450,7 +1463,11 @@
       "merged_notice": "«{from}» foi fundida em «{to}». Registos movidos: {moved}. Registos combinados: {merged}.",
       "delete_confirm": "Eliminar «{name}»? Só é possível se nada a utilizar.",
       "deleted_notice": "«{name}» foi eliminada.",
-      "merge_into_label": "Fundir {name} em"
+      "merge_into_label": "Fundir {name} em",
+      "rename_named": "Renomear {name}",
+      "category_of": "Categoria de {name}",
+      "unlink_esco": "Desvincular ESCO de {name}",
+      "search_esco": "Pesquisar {name} no ESCO"
     },
     "verify": {
       "page_title": "Link de acesso — Workforce Planning Management",
@@ -1473,7 +1490,8 @@
       "info_url": "URL de informações",
       "min_age": "Idade mínima",
       "max_age": "Idade máxima",
-      "doses": "Doses"
+      "doses": "Doses",
+      "close_named": "Fechar {name}"
     },
     "workersPid": {
       "fte": "· ETI {fte_percent} %",
@@ -2085,7 +2103,10 @@
     "milestone": "Um marco de sim ou não",
     "reorganization": "Reorganização",
     "funding": "Financiamento",
-    "demand_review": "Revisão da procura"
+    "demand_review": "Revisão da procura",
+    "essential": "essencial",
+    "optional": "opcional",
+    "collecting": "em coleta"
   },
   "engagement": {
     "title": "Vínculo",

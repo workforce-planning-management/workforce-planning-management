@@ -5,7 +5,7 @@
   All server-derived.
 -->
 <script lang="ts">
-  import { formatNumber } from "#lib/locale-format.js";
+  import { formatDate, formatNumber } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { mentorshipOverview } from "#lib/api/wpm.js";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -31,7 +31,7 @@
   const staleColumns = $derived<DataGridColumn[]>([
     { id: "mentor", header: t("pages.mentorship.mentor"), sortable: true },
     { id: "mentee", header: t("pages.mentorship.mentee"), sortable: true },
-    { id: "last_session", header: t("pages.mentorship.last_session"), sortable: true, accessor: (r) => r.last_session ?? "never" },
+    { id: "last_session", header: t("pages.mentorship.last_session"), sortable: true, format: (v) => (v ? formatDate(String(v)) : t("pages.mentorship.never")) },
   ]);
 </script>
 

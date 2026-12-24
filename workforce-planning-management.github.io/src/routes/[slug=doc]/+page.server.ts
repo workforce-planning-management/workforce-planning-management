@@ -11,9 +11,9 @@ export const entries: EntryGenerator = () =>
 export const load: PageServerLoad = ({ params }) => {
   const doc = DOC_PAGES.find((d) => d.slug === params.slug);
   if (!doc) error(404, "Not found");
-  const { title, html } = render(doc.path, href, SITE_LOCALE);
+  const { title, html, description } = render(doc.path, href, SITE_LOCALE);
   if (doc.path === "docs/faq/index.md") {
-    return { title, html, path: doc.path, faq: extractFaqItems(source(doc.path)) };
+    return { title, description, html, path: doc.path, faq: extractFaqItems(source(doc.path)) };
   }
-  return { title, html, path: doc.path };
+  return { title, description, html, path: doc.path };
 };

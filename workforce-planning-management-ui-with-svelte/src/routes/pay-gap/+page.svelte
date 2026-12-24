@@ -7,6 +7,7 @@
   service audits the read and the CSV.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
@@ -214,7 +215,7 @@
     <section class="panel" data-testid="pay-gap-basis">
       <p>{answer.basis.pay}</p>
       <p class="muted">{answer.basis.variable}</p>
-      <p class="muted">{answer.derivation}</p>
+      <ServiceNote text={answer.derivation} />
       <p class="muted" data-testid="pay-gap-audited">{t("payRange.audited")}</p>
       <p>
         {tf("payRange.currency", { currency: answer.currency ?? "—" })}

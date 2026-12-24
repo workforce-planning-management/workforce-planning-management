@@ -6,6 +6,7 @@
   administrator of the organization; anyone else gets the reason, not a silent failure.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDate, formatDecimal, formatMonth } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import NoOrganization from "#lib/components/NoOrganization.svelte";
@@ -182,7 +183,7 @@
     <details>
       <summary>{t("cap.basis")}</summary>
       <p class="muted">{t("ovs.basisText")}</p>
-      <p class="muted small">{t("common.fromService")}: {status.basis}</p>
+      <ServiceNote text={status.basis} />
     </details>
   </section>
 

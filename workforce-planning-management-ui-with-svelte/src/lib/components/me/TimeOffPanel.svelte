@@ -109,7 +109,7 @@
         {#each view.history as h (h.year)}
           <li>
             {h.year}:
-            {#each h.absences as a, i (a.kind)}{i > 0 ? ", " : ""}{tv(a.kind)} {a.days}{/each}
+            {#each h.absences as a, i (a.kind)}{i > 0 ? ", " : ""}{tv(a.kind)} {formatNumber(a.days)}{/each}
           </li>
         {/each}
       </ul>

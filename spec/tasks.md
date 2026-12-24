@@ -8732,8 +8732,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       *Done 2026-12-24:* `src/lib/typed.ts` reads a whole number or an amount, or refuses it with the field's name; wellbeing, injury records, mandatory learning,
       qualification levels, the pay point lookup, coverage evidence, course fees, learning budgets and plan benefits use it. A digit of any script
       is read on any page. **Not done:** the fields that use the browser's own number input, which takes only what the browser allows.
-- [ ] WPM-T781 (2026-12-22) **No English left in code.** *(WPM-R94)* Medium. Move the strings to the catalogues, extend the scan to expressions, label the
-      service's calculation notes with their language, use the locale formatter everywhere, and name the symbol-only buttons.
+- [x] WPM-T781 (2026-12-22, done 2026-12-24) **No English left in code.** *(WPM-R94)* Medium. The strings built in components (names of fields, card titles, notices) are in the
+      catalogues; board columns, rater groups, membership roles and relations go through `tv()`. `ServiceNote.svelte` shows how the service worked something out,
+      says that the words are the service's own and marks them `lang="en"` (21 places). Buttons that showed only ✓, ✕ or + have a name. Counts printed without the
+      page's number format use it. Four checks in `tests/unit/untranslated.test.ts` hold it: words in a component's code, a fallback to an English word,
+      a derivation outside `ServiceNote`, and a button with only a symbol; each fails on the code before this change. **Not done:** the reasons and bases of tolerances
+      (a cell's `title`) are still the service's English, unmarked; a check that every number is formatted; review of the new text by people who speak the languages.
 - [x] WPM-T782 (2026-12-22) **Load one language, and only what changed.** Medium. One locale's catalogue with `en-001` as fallback in place of a
       3.4 MB chunk, with a size budget in CI; the worker profile reloads the section that changed.
       *Done 2026-12-24 (WPM-R328, WPM-D273):* the router fetches the page's language before anything loads; English is built in. The largest page went from more than
@@ -8816,8 +8820,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       a device, VoiceOver.
 - [ ] WPM-T794 (2026-12-22) **The apps are tested against the service, and their platform code is tested.** *(WPM-R280)* Medium. A response schema and a golden
       answer for time off that both cores decode (see WPM-T515), in the workflow's paths; tests for token storage and transport; coverage reported.
-- [ ] WPM-T795 (2026-12-22) **Site search and page descriptions.** *(WPM-R217, WPM-R310)* Medium. Keep results when one language fails; show a limited number; a
-      description for each page; check `hreflang` values against the search engines' current guidance.
+- [x] WPM-T795 (2026-12-24) **Site search and page descriptions.** *(WPM-R217, WPM-R310)* Medium. A language whose search index cannot be
+      fetched hides no other: the page says that results may be missing, and the next search asks for it again. Twenty results are drawn, with a
+      button for more. Each page's description is its own first sentence, in its own language, in place of one English line on every page.
+      `hreflang` values follow Google's guidance, read on 2026-12-24: `fr-001` is written `fr`, and the `en-gb-oxendict` pages name no translation.
+      Not done: Bing's guidance was not found; the search pages have no description; nobody has read the new strings in their languages, and no
+      search engine's own report was looked at.
 
 ### Checks, CI and operations
 

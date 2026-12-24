@@ -82,7 +82,8 @@
     "payslips": "قسائم الرواتب",
     "reviews": "التقييمات",
     "training": "التدريب",
-    "eraseConfirm": "محو هذا السجل (إخفاء الهوية)؟"
+    "eraseConfirm": "محو هذا السجل (إخفاء الهوية)؟",
+    "completeNamed": "وضع علامة تم على {name}"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "طلبات 360 الخاصة بي",
     "hint": "يجمع تقييم 360° الملاحظات من المدير والزملاء والمرؤوسين إضافةً إلى الشخص نفسه. سمِّ الكفاءات، وأنشئ تقييمًا جديدًا، ورشّح ثلاثة مقيّمين على الأقل، ثم ابدأ الجمع. لا تُعرض أبدًا مجموعة فيها أقل من ثلاثة ردود.",
     "competencies": "الكفاءات (مفصولة بفواصل، حتى اثنتي عشرة)",
-    "recordLink": "سجلي: الإجازات وقسائم الرواتب والمراجعات وتقييمات 360°"
+    "recordLink": "سجلي: الإجازات وقسائم الرواتب والمراجعات وتقييمات 360°",
+    "defaultCompetencies": "التواصل، التعاون، الإنجاز"
   },
   "notif": {
     "markRead": "وضع علامة مقروء",
@@ -913,7 +915,9 @@
       "date": "التاريخ",
       "look_up": "بحث",
       "roles_skills": "الأدوار: {role_label} · المهارات: {proficiency}",
-      "none": "لا شيء"
+      "none": "لا شيء",
+      "added": "تمت إضافة {label}.",
+      "added_level": "تمت إضافة مستوى المهارة السابق."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "الارتباط الوظيفي غير المباشر",
@@ -964,7 +968,10 @@
       "choose_current": "اختر الدور الذي تشغله الآن.",
       "relation": "العلاقة",
       "role_expects": "يتوقع الدور",
-      "added_by_me": "أضفتها أنا"
+      "added_by_me": "أضفتها أنا",
+      "i_have_skill": "أمتلك {skill}",
+      "my_level_in": "مستواي في {skill}",
+      "framework_level": "الإطار: {level} من {max}"
     },
     "groupsPanel": {
       "groups": "المجموعات",
@@ -1077,7 +1084,8 @@
       "skill": "المهارة",
       "direction": "الاتجاه",
       "rising": "صاعدة",
-      "declining_2": "متراجعة"
+      "declining_2": "متراجعة",
+      "card_title": "{name} · الأدوار: {roles} · المهارات: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1241,7 +1249,8 @@
       "last_session": "آخر جلسة",
       "unmatched_workers": "عاملون غير مقترنين",
       "everyone_active_is_in_a_mentorship": "جميع النشطين ضمن إرشاد.",
-      "unmatched_shown": "يُعرض أحدث {shown} من أصل {total}."
+      "unmatched_shown": "يُعرض أحدث {shown} من أصل {total}.",
+      "never": "أبدًا"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1346,7 +1355,9 @@
       "budget_needs_currency": "تحتاج الميزانية إلى عملتها: أدخل الرمز المكوّن من ثلاثة أحرف، مثل EUR أو JPY أو INR.",
       "bad_budget": "أدخل الميزانية رقمًا، صفرًا أو أكثر.",
       "plan_timeline_caption": "آفاق الخطط والتواريخ المستهدفة لبنود الطلب",
-      "plans_unread": "خطط تعذّرت قراءتها ({count}): {names}. ليست على المخطط الزمني، وعدد أفرادها المخطط غير معروف."
+      "plans_unread": "خطط تعذّرت قراءتها ({count}): {names}. ليست على المخطط الزمني، وعدد أفرادها المخطط غير معروف.",
+      "card_title": "{name} · أسطر الطلب: {lines}",
+      "line_serves": "{department} يخدم {objective}"
     },
     "requisitionsPid": {
       "hired": "← تم التعيين"
@@ -1417,7 +1428,9 @@
       "choose": "اختر…",
       "minimum_proficiency": "الحد الأدنى للإتقان",
       "add": "إضافة",
-      "other_profiles": "ملفات أخرى"
+      "other_profiles": "ملفات أخرى",
+      "in_catalogue": "في الفهرس",
+      "level_of": "{level} من {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1474,7 +1487,11 @@
       "merged_notice": "تم دمج «{from}» في «{to}». السجلات المنقولة: {moved}. السجلات المدمجة: {merged}.",
       "delete_confirm": "حذف «{name}»؟ لا يمكن ذلك إلا إذا لم يكن مستخدمًا في أي مكان.",
       "deleted_notice": "تم حذف «{name}».",
-      "merge_into_label": "دمج {name} في"
+      "merge_into_label": "دمج {name} في",
+      "rename_named": "إعادة تسمية {name}",
+      "category_of": "فئة {name}",
+      "unlink_esco": "إلغاء ربط ESCO عن {name}",
+      "search_esco": "البحث في ESCO عن {name}"
     },
     "verify": {
       "page_title": "رابط تسجيل الدخول — إدارة تخطيط القوى العاملة",
@@ -1497,7 +1514,8 @@
       "info_url": "رابط المعلومات",
       "min_age": "الحد الأدنى للعمر",
       "max_age": "الحد الأقصى للعمر",
-      "doses": "الجرعات"
+      "doses": "الجرعات",
+      "close_named": "إغلاق {name}"
     },
     "workersPid": {
       "fte": "· ما يعادل دوام كامل {fte_percent}٪",
@@ -2109,7 +2127,10 @@
     "milestone": "مَعلم بنعم أو لا",
     "reorganization": "إعادة التنظيم",
     "funding": "التمويل",
-    "demand_review": "مراجعة الطلب"
+    "demand_review": "مراجعة الطلب",
+    "essential": "أساسية",
+    "optional": "اختيارية",
+    "collecting": "قيد الجمع"
   },
   "engagement": {
     "title": "التعاقد",

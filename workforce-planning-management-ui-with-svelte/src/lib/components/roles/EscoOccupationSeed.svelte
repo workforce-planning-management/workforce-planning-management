@@ -9,7 +9,7 @@
     searchEscoOccupations,
     seedProfileFromEsco,
   } from "#lib/api/wpm.js";
-  import { t, tf } from "#lib/i18n.svelte.js";
+  import { t, tf, tv } from "#lib/i18n.svelte.js";
   import { errorText } from "#lib/write.js";
 
   type EscoHits = Awaited<ReturnType<typeof searchEscoOccupations>>;
@@ -100,7 +100,7 @@
   {#if escoPicked.description}<p class="muted">{escoPicked.description}</p>{/if}
   <ul>
     {#each escoPicked.skills.slice(0, 12) as s (s.uri)}
-      <li>{s.label} <span class="muted">({s.relation}{s.catalogue_skill_pid ? ", in catalogue" : ""})</span></li>
+      <li>{s.label} <span class="muted">({tv(s.relation)}{s.catalogue_skill_pid ? ` · ${t("pages.roles.in_catalogue")}` : ""})</span></li>
     {/each}
   </ul>
   {#if escoPicked.skills.length > 12}<p class="muted">{tf("pages.roles.and_more", { skills: escoPicked.skills.length - 12 })}</p>{/if}

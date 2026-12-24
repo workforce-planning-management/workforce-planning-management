@@ -5,6 +5,7 @@
   record to work its checklist and, for a leaver, hand over what they hold.
 -->
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
@@ -112,7 +113,7 @@
 
 {#snippet progressCell({ row }: { row: DataGridRow })}
   {@const m = row as unknown as Movement}
-  {m.progress.closed}/{m.progress.total}
+  {formatNumber(m.progress.closed)}/{formatNumber(m.progress.total)}
   {#if m.progress.overdue > 0}
     <span class="chip" data-testid="overdue-chip">▲ {m.progress.overdue} {t("movements.overdue")}</span>
   {/if}

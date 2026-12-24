@@ -71,7 +71,9 @@
     "submit": "搜尋",
     "noscript": "搜尋本站需要 JavaScript。",
     "failed": "無法載入搜尋索引，因此本次搜尋未執行。",
-    "count": "包含“{query}”全部詞語的頁面：{count}"
+    "count": "包含“{query}”全部詞語的頁面：{count}",
+    "more": "顯示更多結果",
+    "partial": "部分語言無法搜尋，結果可能不完整。請再試一次。"
   },
   "notFound": {
     "title": "未找到頁面",

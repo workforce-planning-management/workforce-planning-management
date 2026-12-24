@@ -5,6 +5,7 @@
   yardstick competency-gap analysis measures declared skills against.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import EscoOccupationSeed from "#lib/components/roles/EscoOccupationSeed.svelte";
   import SfiaSkillSeed from "#lib/components/roles/SfiaSkillSeed.svelte";
@@ -22,7 +23,7 @@
     roleProgression,
   } from "#lib/api/wpm.js";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
-  import { compareText } from "#lib/locale-format.js";
+  import { compareText, formatNumber } from "#lib/locale-format.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn, DataGridRow } from "@lilydesignsystem/svelte-data-grid";
 
@@ -153,7 +154,7 @@
 
 {#if interest && interest.targets.length > 0}
   <h2>{t("pages.roles.employee_interest")}</h2>
-  <p class="muted">{interest.derivation}</p>
+  <ServiceNote text={interest.derivation} />
   <DataTable
     testid="mobility-summary"
     label={t("pages.roles.employee_interest")}
@@ -194,7 +195,7 @@
       {#each groups as g (g.label)}
         <optgroup label={g.label}>
           {#each g.items as p (p.pid)}
-            <option value={p.pid}>{p.job_title} ({p.requirement_count})</option>
+            <option value={p.pid}>{p.job_title} ({formatNumber(p.requirement_count)})</option>
           {/each}
         </optgroup>
       {:else}

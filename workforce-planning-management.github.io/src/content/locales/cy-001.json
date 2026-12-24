@@ -71,7 +71,9 @@
     "submit": "Chwilio",
     "noscript": "Mae angen JavaScript i chwilio'r wefan hon.",
     "failed": "Methu llwytho'r mynegai chwilio, felly nid yw'r chwiliad hwn wedi rhedeg.",
-    "count": "Tudalennau gyda phob gair o “{query}”: {count}"
+    "count": "Tudalennau gyda phob gair o “{query}”: {count}",
+    "more": "Dangos rhagor o ganlyniadau",
+    "partial": "Ni ellid chwilio rhai ieithoedd, felly gall canlyniadau fod ar goll. Rhowch gynnig arall arni."
   },
   "notFound": {
     "title": "Heb ganfod y dudalen",

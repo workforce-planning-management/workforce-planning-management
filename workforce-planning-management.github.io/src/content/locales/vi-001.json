@@ -71,7 +71,9 @@
     "submit": "Tìm kiếm",
     "noscript": "Tìm kiếm trên trang web cần có JavaScript.",
     "failed": "Không tải được chỉ mục tìm kiếm. Lần tìm kiếm này chưa được thực hiện.",
-    "count": "{count} trang chứa tất cả các từ \"{query}\""
+    "count": "{count} trang chứa tất cả các từ \"{query}\"",
+    "more": "Hiện thêm kết quả",
+    "partial": "Không thể tìm trong một số ngôn ngữ nên có thể thiếu kết quả. Hãy thử lại."
   },
   "notFound": {
     "title": "Không tìm thấy trang",

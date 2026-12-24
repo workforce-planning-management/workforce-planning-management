@@ -210,3 +210,87 @@ export function literalText(source: string): Finding[] {
   endRun();
   return found;
 }
+
+/** What is left of a component's code once what is not text is out: styles, comments, imports, and classes and other attributes for the machine. */
+function withoutMachineText(source: string): string {
+  const blank = (s: string) => s.replace(/[^\n]/g, " ");
+  let s = source
+    .replace(/<style[\s\S]*?<\/style>/g, blank)
+    .replace(/<!--[\s\S]*?-->/g, blank)
+    .replace(/\/\*[\s\S]*?\*\//g, blank)
+    .replace(/(^|[^:"'`\w])\/\/[^\n]*/g, (m, before: string) =>
+      before.concat(blank(m.slice(before.length))),
+    )
+    .replace(/^\s*import [^;]*;/gm, blank);
+  // `class={...}` and the like, whole, whatever is inside the braces.
+  const machine =
+    /\s(?:class|style|href|rel|src|id|for|data-[\w-]+|aria-(?:controls|labelledby|describedby|current)|autocomplete|accept|pattern|d|points|transform)=/g;
+  for (const m of [...s.matchAll(machine)].reverse()) {
+    const from = m.index + m[0].length;
+    const to =
+      s[from] === "{"
+        ? scanBraces(s, from)
+        : s[from] === '"'
+          ? s.indexOf('"', from + 1) + 1
+          : from;
+    s = s.slice(0, from) + blank(s.slice(from, to)) + s.slice(to);
+  }
+  return s;
+}
+
+/**
+ * Words written straight into a component's code: a quoted string or a template string of more than one word, or one that
+ * ends a sentence, wherever it stands: in an expression of the template, in an attribute or in the script. What stands in
+ * a template string's `${...}` is code and is looked at by itself. A key, a token or a class has no space in it.
+ */
+export function codeText(source: string): string[] {
+  const s = withoutMachineText(source);
+  const found: string[] = [];
+  const look = (from: number, to: number) => {
+    let i = from;
+    while (i < to) {
+      const quote = s[i]!;
+      // An apostrophe after a letter is a letter's ("It's"), not the start of a string.
+      const opens =
+        quote === '"' ||
+        quote === "`" ||
+        (quote === "'" && !/[\p{L}\d]/u.test(s[i - 1] ?? ""));
+      if (!opens) {
+        i++;
+        continue;
+      }
+      let text = "";
+      let j = i + 1;
+      while (j < to && s[j] !== quote && (quote === "`" || s[j] !== "\n")) {
+        if (s[j] === "\\") j++;
+        else if (s[j] === "{" && (quote === '"' || s[j - 1] === "$")) {
+          const end = scanBraces(s, j);
+          look(j + 1, end - 1);
+          j = end;
+          text += "{}";
+          continue;
+        }
+        text += s[j] ?? "";
+        j++;
+      }
+      // An apostrophe in the text between two tags opens no string.
+      if (s[j] !== quote) {
+        i++;
+        continue;
+      }
+      const plain = text.replace(/\$?\{\}/g, " {} ");
+      if (
+        /\p{L}{2,}[,.:;]?\s+\S|\S\s+\p{L}{2,}|\p{L}{2,}[.!?]$/u.test(
+          plain.trim(),
+        ) &&
+        !/^\S+$/.test(text.trim())
+      )
+        found.push(text.trim());
+      else if (/^\p{Lu}\p{Ll}+[.!?]$/u.test(text.trim()))
+        found.push(text.trim());
+      i = j + 1;
+    }
+  };
+  look(0, s.length);
+  return found;
+}

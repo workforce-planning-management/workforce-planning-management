@@ -82,7 +82,8 @@
     "payslips": "Phiếu lương",
     "reviews": "Đánh giá",
     "training": "Đào tạo",
-    "eraseConfirm": "Xóa (ẩn danh) hồ sơ này?"
+    "eraseConfirm": "Xóa (ẩn danh) hồ sơ này?",
+    "completeNamed": "Đánh dấu {name} là xong"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Yêu cầu đánh giá 360 của tôi",
     "hint": "Đánh giá 360° thu thập phản hồi từ quản lý, đồng nghiệp và cấp dưới, cùng với chính người được đánh giá. Hãy nêu các năng lực, tạo một đợt 360 mới, đề cử ít nhất ba người đánh giá rồi bắt đầu thu thập. Nhóm có dưới ba câu trả lời sẽ không bao giờ được hiển thị.",
     "competencies": "Năng lực (cách nhau bằng dấu phẩy, tối đa mười hai)",
-    "recordLink": "Hồ sơ của tôi: nghỉ phép, phiếu lương, đánh giá và đánh giá 360°"
+    "recordLink": "Hồ sơ của tôi: nghỉ phép, phiếu lương, đánh giá và đánh giá 360°",
+    "defaultCompetencies": "giao tiếp, cộng tác, thực hiện công việc"
   },
   "notif": {
     "markRead": "Đánh dấu đã đọc",
@@ -909,7 +911,9 @@
       "date": "Ngày",
       "look_up": "Tra cứu",
       "roles_skills": "Vai trò: {role_label} · Kỹ năng: {proficiency}",
-      "none": "không có"
+      "none": "không có",
+      "added": "Đã thêm {label}.",
+      "added_level": "Đã thêm cấp độ kỹ năng trước đây."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Báo cáo theo đường chấm",
@@ -956,7 +960,10 @@
       "choose_current": "Chọn vai trò bạn đang đảm nhận.",
       "relation": "Quan hệ",
       "role_expects": "Vai trò yêu cầu",
-      "added_by_me": "do tôi thêm"
+      "added_by_me": "do tôi thêm",
+      "i_have_skill": "Tôi có {skill}",
+      "my_level_in": "Cấp độ của tôi về {skill}",
+      "framework_level": "khung: {level} trên {max}"
     },
     "groupsPanel": {
       "groups": "Nhóm",
@@ -1065,7 +1072,8 @@
       "skill": "Kỹ năng",
       "direction": "Hướng",
       "rising": "tăng",
-      "declining_2": "giảm"
+      "declining_2": "giảm",
+      "card_title": "{name} · Vai trò: {roles} · Kỹ năng: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Buổi gần nhất",
       "unmatched_workers": "Nhân viên chưa ghép cặp",
       "everyone_active_is_in_a_mentorship": "Mọi người đang làm việc đều đã tham gia một chương trình cố vấn.",
-      "unmatched_shown": "Hiển thị {shown} người mới nhất trên {total}."
+      "unmatched_shown": "Hiển thị {shown} người mới nhất trên {total}.",
+      "never": "chưa bao giờ"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "Ngân sách cần có đơn vị tiền tệ: nhập mã ba chữ cái, chẳng hạn EUR, JPY hoặc INR.",
       "bad_budget": "Nhập ngân sách dưới dạng số, từ không trở lên.",
       "plan_timeline_caption": "Khoảng thời gian của các kế hoạch và ngày mục tiêu của các dòng nhu cầu",
-      "plans_unread": "Các kế hoạch không đọc được ({count}): {names}. Chúng không có trên dòng thời gian, và chưa biết số người dự kiến."
+      "plans_unread": "Các kế hoạch không đọc được ({count}): {names}. Chúng không có trên dòng thời gian, và chưa biết số người dự kiến.",
+      "card_title": "{name} · Dòng nhu cầu: {lines}",
+      "line_serves": "{department} đóng góp cho {objective}"
     },
     "requisitionsPid": {
       "hired": "→ đã tuyển"
@@ -1389,7 +1400,9 @@
       "choose": "Chọn…",
       "minimum_proficiency": "Trình độ tối thiểu",
       "add": "Thêm",
-      "other_profiles": "Hồ sơ khác"
+      "other_profiles": "Hồ sơ khác",
+      "in_catalogue": "có trong danh mục",
+      "level_of": "{level} trên {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "Đã gộp \"{from}\" vào \"{to}\". Bản ghi đã chuyển: {moved}. Bản ghi đã gộp: {merged}.",
       "delete_confirm": "Xóa \"{name}\"? Chỉ được khi không có gì dùng đến.",
       "deleted_notice": "Đã xóa \"{name}\".",
-      "merge_into_label": "Gộp {name} vào"
+      "merge_into_label": "Gộp {name} vào",
+      "rename_named": "Đổi tên {name}",
+      "category_of": "Loại của {name}",
+      "unlink_esco": "Bỏ liên kết ESCO khỏi {name}",
+      "search_esco": "Tìm {name} trong ESCO"
     },
     "verify": {
       "page_title": "Liên kết đăng nhập — Hoạch định nhân lực",
@@ -1465,7 +1482,8 @@
       "info_url": "Địa chỉ thông tin",
       "min_age": "Tuổi tối thiểu",
       "max_age": "Tuổi tối đa",
-      "doses": "Số liều"
+      "doses": "Số liều",
+      "close_named": "Đóng {name}"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "Một cột mốc có/không",
     "reorganization": "Tái cơ cấu",
     "funding": "Kinh phí",
-    "demand_review": "Xem xét nhu cầu"
+    "demand_review": "Xem xét nhu cầu",
+    "essential": "thiết yếu",
+    "optional": "tùy chọn",
+    "collecting": "đang thu thập"
   },
   "engagement": {
     "title": "Hợp đồng sử dụng",

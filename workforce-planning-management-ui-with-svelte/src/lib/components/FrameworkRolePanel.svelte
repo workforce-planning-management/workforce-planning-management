@@ -9,7 +9,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { t, tf, tn } from "#lib/i18n.svelte.js";
+  import { t, tf, tn, tv } from "#lib/i18n.svelte.js";
   import {
     clearFrameworkRole,
     frameworkRoleSkills,
@@ -296,7 +296,7 @@
             <td>
               <input
                 type="checkbox"
-                aria-label={`I have ${s.label}`}
+                aria-label={tf("comp.frameworkRolePanel.i_have_skill", { skill: s.label })}
                 checked={rows[s.ref]?.have ?? false}
                 onchange={(event) => {
                   rows[s.ref] = { have: event.currentTarget.checked, level: rows[s.ref]?.level ?? 3 };
@@ -309,12 +309,12 @@
             </td>
             <td class="muted">
               {#if s.role_expects !== undefined}
-                {s.role_expects}{s.framework_level ? ` (framework ${s.framework_level} of ${s.framework_scale_max})` : ""}
-              {:else}{s.relation ?? t("comp.frameworkRolePanel.added_by_me")}{/if}
+                {s.role_expects}{s.framework_level ? ` (${tf("comp.frameworkRolePanel.framework_level", { level: s.framework_level, max: s.framework_scale_max })})` : ""}
+              {:else}{s.relation ? tv(s.relation) : t("comp.frameworkRolePanel.added_by_me")}{/if}
             </td>
             <td>
               <select
-                aria-label={`My level in ${s.label}`}
+                aria-label={tf("comp.frameworkRolePanel.my_level_in", { skill: s.label })}
                 disabled={!rows[s.ref]?.have}
                 value={rows[s.ref]?.level ?? 3}
                 onchange={(event) => {

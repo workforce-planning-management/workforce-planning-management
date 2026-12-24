@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — the site's search and what search engines read (WPM-T795, 2026-12-24)
+
+- A search keeps its results when one language's index cannot be fetched, and draws twenty at a time. Each page has its own description, in its own language, and `hreflang` values are ones search engines accept.
+
+### Fixed — English text left in every language (WPM-T781, 2026-12-24)
+
+- Text built in the interface's code is translated, the service's own explanations are marked as English, and symbol-only buttons have names. New checks hold it.
+
 ### Fixed — a person reads the lists that are theirs (WPM-T827, 2026-12-24)
 
 - With sign-in on, a person was refused their own policies, qualifications, assignments, equipment and mandatory learning, so "My mandatory learning" never loaded.

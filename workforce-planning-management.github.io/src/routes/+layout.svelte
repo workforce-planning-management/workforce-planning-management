@@ -20,6 +20,7 @@
     SITE_URL,
     canonicalRoute,
     hasHome,
+    hreflangLinks,
     isBriefLocale,
     localeLanding,
     isRtl,
@@ -191,13 +192,11 @@
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
     {@html jsonLdScript}
   {/if}
-  {#each Object.entries(alternates) as [l, route] (l)}
-    {#if route}
-      <link rel="alternate" hreflang={l} href={`${SITE_URL}${encodeURI(route)}`} />
-    {/if}
+  {#each hreflangLinks(alternates, locale) as [value, route] (value)}
+    <link rel="alternate" hreflang={value} href={`${SITE_URL}${encodeURI(route)}`} />
   {/each}
-  {#if alternates[ROOT_HOME_LOCALE]}
-    <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${encodeURI(alternates[ROOT_HOME_LOCALE])}`} />
+  {#if page.data.description}
+    <meta name="description" content={page.data.description} />
   {/if}
 </svelte:head>
 

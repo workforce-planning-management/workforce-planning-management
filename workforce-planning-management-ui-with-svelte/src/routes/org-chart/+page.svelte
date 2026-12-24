@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
   import { guardedLoad, settleEach } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -107,7 +108,7 @@
         {/each}
       {:else if view === "department"}
         {#each byDepartment(nodesOf(ref)) as group (group.department)}
-          <h3>{group.department} <span class="muted">({group.members.length})</span></h3>
+          <h3>{group.department} <span class="muted">({formatNumber(group.members.length)})</span></h3>
           <ul>
             {#each group.members as member (member.pid)}
               <li>
@@ -121,7 +122,7 @@
         {#each byTenure(nodesOf(ref)) as group (group.band)}
           <h3>
             {tenureLabel(group.band)} {t("org.tenureYears")}
-            <span class="muted">({group.members.length})</span>
+            <span class="muted">({formatNumber(group.members.length)})</span>
           </h3>
           <ul>
             {#each group.members as member (member.pid)}
@@ -136,7 +137,7 @@
         {#each byLocation(nodesOf(ref)) as group (group.location ?? "")}
           <h3>
             {group.location ?? t("org.noLocation")}
-            <span class="muted">({group.members.length})</span>
+            <span class="muted">({formatNumber(group.members.length)})</span>
           </h3>
           <ul>
             {#each group.members as member (member.pid)}
@@ -149,7 +150,7 @@
         {/each}
       {:else}
         {#each byLevel(nodesOf(ref)) as group (group.level)}
-          <h3>{t("org.level")} {group.level} <span class="muted">({group.members.length})</span></h3>
+          <h3>{t("org.level")} {group.level} <span class="muted">({formatNumber(group.members.length)})</span></h3>
           <ul>
             {#each group.members as member (member.pid)}
               <li>

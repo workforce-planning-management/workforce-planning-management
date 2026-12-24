@@ -170,7 +170,7 @@
                 });
               }}
             >
-              <input aria-label={`Rename ${s.name}`} bind:value={draftName} required />
+              <input aria-label={tf("pages.skills.rename_named", { name: s.name })} bind:value={draftName} required />
               <button type="submit">{t("pages.skills.save")}</button>
               <button type="button" onclick={() => (editing = null)}>{t("pages.skills.cancel")}</button>
             </form>
@@ -181,7 +181,7 @@
         </td>
         <td>
           <select
-            aria-label={`Category of ${s.name}`}
+            aria-label={tf("pages.skills.category_of", { name: s.name })}
             value={s.category}
             onchange={(event) => void run(() => updateSkill(s.pid, { category: event.currentTarget.value }))}
           >
@@ -192,7 +192,7 @@
           {#each s.external_refs as r (r.framework)}
             <span class="chip" title={r.ref}>{r.framework}{r.label ? `: ${r.label}` : ""}</span>
             {#if r.framework === "esco"}
-              <button type="button" aria-label={`Unlink ESCO from ${s.name}`} onclick={() => void run(() => removeSkillRef(s.pid, "esco"))}>×</button>
+              <button type="button" aria-label={tf("pages.skills.unlink_esco", { name: s.name })} onclick={() => void run(() => removeSkillRef(s.pid, "esco"))}>×</button>
             {/if}
           {:else}—{/each}
           {#if !s.external_refs.some((r) => r.framework === "esco")}
@@ -203,7 +203,7 @@
                   void searchLink();
                 }}
               >
-                <input aria-label={`Search ESCO for ${s.name}`} bind:value={linkQuery} minlength="2" />
+                <input aria-label={tf("pages.skills.search_esco", { name: s.name })} bind:value={linkQuery} minlength="2" />
                 <button type="submit">{t("pages.skills.search")}</button>
                 <button type="button" onclick={() => { linking = null; linkHits = []; }}>{t("pages.skills.cancel")}</button>
               </form>

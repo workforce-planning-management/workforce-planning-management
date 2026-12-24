@@ -15,7 +15,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import allow from "./untranslated.allow.json";
-import { dialogText, literalText } from "./svelte-text";
+import { codeText, dialogText, literalText } from "./svelte-text";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -93,6 +93,75 @@ describe("no visible text outside the catalogue", () => {
         'confirm(t("emp.eraseConfirm")); window.confirm(tf("a.b", { name })); alert(message); confirm(`${n}`); onconfirm("Text here");',
       ),
     ).toEqual([]);
+  });
+
+  it("finds words in code, and passes keys, tokens, classes and comments", () => {
+    expect(
+      codeText(
+        '<script>run(`Added ${p.label}.`); say("Added the past level.");</script><td aria-label={`Rename ${s.name}`}>{x ? `${v} of ${max}` : ", in catalogue"}</td>',
+      ),
+    ).toEqual([
+      "Added ${}.",
+      "Added the past level.",
+      "Rename ${}",
+      "${} of ${}",
+      ", in catalogue",
+    ]);
+    expect(
+      codeText(
+        `<script>// It's "a comment here"
+import x from "y z";
+t("a.b"); tv("in_progress"); f(\`guides.\${role}.title\`);</script><p class={\`chip a-\${b}\`} class="one two">It's {t("c.d")}, isn't it</p>`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("no code holds words of its own (WPM-T781)", () => {
+    const offenders = files.flatMap((file) =>
+      codeText(readFileSync(file, "utf8"))
+        // A media query, and names that are the same in every language.
+        .filter(
+          (text) =>
+            !text.startsWith("(max-width") &&
+            !(allow.anyLocale as string[]).includes(text),
+        )
+        .map((text) => `${relative(root, file)}: ${text.slice(0, 90)}`),
+    );
+    expect(offenders, offenders.join("\n")).toEqual([]);
+  });
+
+  it("no expression falls back to an English word (WPM-T781)", () => {
+    const offenders = files.flatMap((file) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(
+          /(?<!\$)\{[^{}"]*\?\? "\p{L}{2,}"\}|accessor: [^\n]*\?\? "\p{L}{2,}"/gu,
+        ),
+      ].map((m) => `${relative(root, file)}: ${m[0].slice(0, 90)}`),
+    );
+    expect(offenders, offenders.join("\n")).toEqual([]);
+  });
+
+  it("the service's own workings are shown as its words, marked as English (WPM-T781)", () => {
+    const offenders = files.filter((file) =>
+      /\{[\w.]+\.derivation\}</.test(readFileSync(file, "utf8")),
+    );
+    expect(
+      offenders.map((f) => relative(root, f)),
+      "use ServiceNote",
+    ).toEqual([]);
+  });
+
+  it("a button that shows only a symbol has a name (WPM-T781)", () => {
+    const button =
+      /<button\b((?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*)>([^<{]*)<\/button>/g;
+    const offenders = files.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(button)]
+        .filter(
+          (m) => !/\p{L}{2}/u.test(m[2]!) && !/aria-label(ledby)?=/.test(m[1]!),
+        )
+        .map((m) => `${relative(root, file)}: ${m[0].slice(0, 90)}`),
+    );
+    expect(offenders, offenders.join("\n")).toEqual([]);
   });
 
   it("no dialog is given literal text", () => {

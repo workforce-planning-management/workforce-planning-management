@@ -5,6 +5,7 @@
   readiness is aggregate and no individual is named.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -52,12 +53,12 @@
   let shiftSkill = $state("");
   let direction = $state<string>("rising");
 
-  const COLUMNS = ["draft", "active", "completed", "cancelled"].map((id) => ({ id, title: id }));
+  const COLUMNS = $derived(["draft", "active", "completed", "cancelled"].map((id) => ({ id, title: tv(id) })));
   const cards = $derived(
     initiatives.map((i) => ({
       id: i.pid,
       columnId: i.status,
-      title: `${i.name} · ${i.roles_affected} role(s), ${i.skills_shifting} skill(s)`,
+      title: tf("pages.change.card_title", { name: i.name, roles: i.roles_affected, skills: i.skills_shifting }),
     })),
   );
 
@@ -202,7 +203,7 @@
   {/each}
 
   {#if readiness}
-    <p class="muted">{readiness.derivation}</p>
+    <ServiceNote text={readiness.derivation} />
     <p data-testid="change-summary">
       {tf("pages.change.affected_workers_with_an_active", { affected_workers: readiness.affected_workers, reskill_plan_coverage: percentWithWorkings(readiness.reskill_plan_coverage) })}
     </p>

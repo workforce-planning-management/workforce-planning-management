@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { isoDateIn, utcDateIso } from "#lib/reader-calendar.js";
   import { formatDateRange, formatDateTimeRange, formatInteger, formatNumber, formatTime } from "#lib/locale-format.js";
   import { page } from "$app/state";
@@ -254,7 +255,7 @@
   <ErrorNote testid="working-time-error" prefixed message={signalsLoad.error} />
 {:else if signals}
   <h2>{t("wf.workingTime")}</h2>
-  <p class="muted">{signals.derivation}</p>
+  <ServiceNote text={signals.derivation} />
   {#if signals.not_configured.average > 0 || signals.not_configured.rest > 0}
     <p data-testid="working-time-not-configured">{tf("wf.notConfigured", {
       average: signals.not_configured.average,

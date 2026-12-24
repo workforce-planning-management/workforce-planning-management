@@ -82,7 +82,8 @@
     "payslips": "Slipiau cyflog",
     "reviews": "Adolygiadau",
     "training": "Hyfforddiant",
-    "eraseConfirm": "Dileu (dienwi) y cofnod hwn?"
+    "eraseConfirm": "Dileu (dienwi) y cofnod hwn?",
+    "completeNamed": "Nodi bod {name} wedi'i wneud"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Fy ngheisiadau 360",
     "hint": "Mae 360° yn casglu adborth gan reolwr, cymheiriaid ac adroddiadau yn ogystal â'r person. Enwch y cymwyseddau, dechreuwch un newydd, enwebwch o leiaf dri graddiwr, yna dechreuwch gasglu. Ni ddangosir byth grŵp gyda llai na thri ymateb.",
     "competencies": "Cymwyseddau (wedi'u gwahanu gan atalnodau, hyd at ddeuddeg)",
-    "recordLink": "Fy nghofnod: absenoldeb, slipiau cyflog, adolygiadau ac arfarniadau 360°"
+    "recordLink": "Fy nghofnod: absenoldeb, slipiau cyflog, adolygiadau ac arfarniadau 360°",
+    "defaultCompetencies": "cyfathrebu, cydweithio, cyflawni"
   },
   "notif": {
     "markRead": "Marcio fel darllenwyd",
@@ -913,7 +915,9 @@
       "date": "Dyddiad",
       "look_up": "Chwilio",
       "roles_skills": "Rolau: {role_label} · Sgiliau: {proficiency}",
-      "none": "dim"
+      "none": "dim",
+      "added": "Ychwanegwyd {label}.",
+      "added_level": "Ychwanegwyd y lefel sgil flaenorol."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Adrodd llinell ddotiog",
@@ -964,7 +968,10 @@
       "choose_current": "Dewiswch y rôl sydd gennych nawr.",
       "relation": "Perthynas",
       "role_expects": "Mae'r rôl yn disgwyl",
-      "added_by_me": "wedi'i ychwanegu gennyf i"
+      "added_by_me": "wedi'i ychwanegu gennyf i",
+      "i_have_skill": "Mae gen i {skill}",
+      "my_level_in": "Fy lefel yn {skill}",
+      "framework_level": "fframwaith: {level} o {max}"
     },
     "groupsPanel": {
       "groups": "Grwpiau",
@@ -1077,7 +1084,8 @@
       "skill": "Sgil",
       "direction": "Cyfeiriad",
       "rising": "cynyddu",
-      "declining_2": "gostwng"
+      "declining_2": "gostwng",
+      "card_title": "{name} · Rolau: {roles} · Sgiliau: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1241,7 +1249,8 @@
       "last_session": "Sesiwn olaf",
       "unmatched_workers": "Gweithwyr heb eu paru",
       "everyone_active_is_in_a_mentorship": "Mae pawb gweithredol mewn mentora.",
-      "unmatched_shown": "Yn dangos y {shown} diweddaraf o {total}."
+      "unmatched_shown": "Yn dangos y {shown} diweddaraf o {total}.",
+      "never": "erioed"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1346,7 +1355,9 @@
       "budget_needs_currency": "Mae angen arian cyfred ar gyllideb: rhowch y cod tair llythyren, fel EUR, JPY neu INR.",
       "bad_budget": "Rhowch y gyllideb fel rhif, sero neu fwy.",
       "plan_timeline_caption": "Gorwelion y cynlluniau a dyddiadau targed y llinellau galw",
-      "plans_unread": "Cynlluniau na fu modd eu darllen ({count}): {names}. Nid ydynt ar y llinell amser, ac nid yw eu niferoedd arfaethedig yn hysbys."
+      "plans_unread": "Cynlluniau na fu modd eu darllen ({count}): {names}. Nid ydynt ar y llinell amser, ac nid yw eu niferoedd arfaethedig yn hysbys.",
+      "card_title": "{name} · Llinellau galw: {lines}",
+      "line_serves": "Mae {department} yn gwasanaethu {objective}"
     },
     "requisitionsPid": {
       "hired": "→ wedi'i gyflogi"
@@ -1417,7 +1428,9 @@
       "choose": "Dewiswch…",
       "minimum_proficiency": "Hyfedredd isaf",
       "add": "Ychwanegu",
-      "other_profiles": "Proffiliau eraill"
+      "other_profiles": "Proffiliau eraill",
+      "in_catalogue": "yn y catalog",
+      "level_of": "{level} o {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1474,7 +1487,11 @@
       "merged_notice": "Cyfunwyd \"{from}\" â \"{to}\". Cofnodion a symudwyd: {moved}. Cofnodion a gyfunwyd: {merged}.",
       "delete_confirm": "Dileu \"{name}\"? Dim ond pan nad oes dim yn ei ddefnyddio y mae modd.",
       "deleted_notice": "Dilëwyd \"{name}\".",
-      "merge_into_label": "Cyfuno {name} â"
+      "merge_into_label": "Cyfuno {name} â",
+      "rename_named": "Ailenwi {name}",
+      "category_of": "Categori {name}",
+      "unlink_esco": "Datgysylltu ESCO oddi wrth {name}",
+      "search_esco": "Chwilio ESCO am {name}"
     },
     "verify": {
       "page_title": "Dolen mewngofnodi — Rheoli Cynllunio'r Gweithlu",
@@ -1497,7 +1514,8 @@
       "info_url": "URL gwybodaeth",
       "min_age": "Oed isaf",
       "max_age": "Oed uchaf",
-      "doses": "Dosau"
+      "doses": "Dosau",
+      "close_named": "Cau {name}"
     },
     "workersPid": {
       "fte": "· CALl {fte_percent}%",
@@ -2109,7 +2127,10 @@
     "milestone": "Carreg filltir ie neu na",
     "reorganization": "Ad-drefnu",
     "funding": "Cyllid",
-    "demand_review": "Adolygu'r galw"
+    "demand_review": "Adolygu'r galw",
+    "essential": "hanfodol",
+    "optional": "dewisol",
+    "collecting": "yn casglu"
   },
   "engagement": {
     "title": "Ymgysylltiad",

@@ -71,7 +71,9 @@
     "submit": "Tafuta",
     "noscript": "Kutafuta kwenye tovuti kunahitaji JavaScript.",
     "failed": "Faharasa ya utafutaji haikuweza kupakiwa. Utafutaji huu haukufanyika.",
-    "count": "Kurasa {count} zenye maneno yote ya \"{query}\""
+    "count": "Kurasa {count} zenye maneno yote ya \"{query}\"",
+    "more": "Onyesha matokeo zaidi",
+    "partial": "Baadhi ya lugha hazikuweza kutafutwa, kwa hiyo huenda baadhi ya matokeo hayapo. Jaribu tena."
   },
   "notFound": {
     "title": "Ukurasa haukupatikana",

@@ -4,6 +4,7 @@
   a job requires, never what a person has.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import {
     removeRoleRequirement,
     setRoleRequirement,
@@ -102,7 +103,7 @@
               wpm: r.min_proficiency,
               mapping: r.mapping ?? "",
             })
-          : `${v} of ${r.source_scale_max}`;
+          : tf("pages.roles.level_of", { level: v, max: r.source_scale_max });
         return counted;
       },
     },
@@ -197,7 +198,7 @@
 
 {#if coverage}
   <h3>{t("pages.roles.can_we_staff_this_role_today")}</h3>
-  <p class="muted">{coverage.derivation}</p>
+  <ServiceNote text={coverage.derivation} />
   <DataTable
     testid="role-coverage"
     label={t("pages.roles.can_we_staff_this_role_today")}

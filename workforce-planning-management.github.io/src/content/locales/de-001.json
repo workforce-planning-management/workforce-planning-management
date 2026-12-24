@@ -71,7 +71,9 @@
     "submit": "Suchen",
     "noscript": "Die Suche auf der Website benötigt JavaScript.",
     "failed": "Der Suchindex konnte nicht geladen werden. Diese Suche wurde nicht ausgeführt.",
-    "count": "{count} Seiten enthalten alle Wörter von „{query}“"
+    "count": "{count} Seiten enthalten alle Wörter von „{query}“",
+    "more": "Weitere Ergebnisse anzeigen",
+    "partial": "Einige Sprachen konnten nicht durchsucht werden, daher können Ergebnisse fehlen. Versuchen Sie es erneut."
   },
   "notFound": {
     "title": "Seite nicht gefunden",

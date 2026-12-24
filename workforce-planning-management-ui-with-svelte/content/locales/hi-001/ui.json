@@ -82,7 +82,8 @@
     "payslips": "वेतन पर्ची",
     "reviews": "समीक्षाएं",
     "training": "प्रशिक्षण",
-    "eraseConfirm": "क्या यह रिकॉर्ड मिटाएँ (अनाम करें)?"
+    "eraseConfirm": "क्या यह रिकॉर्ड मिटाएँ (अनाम करें)?",
+    "completeNamed": "{name} को हो गया चिह्नित करें"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "मेरे 360 अनुरोध",
     "hint": "360° मूल्यांकन व्यक्ति के अलावा प्रबंधक, सहकर्मियों और अधीनस्थों से भी प्रतिक्रिया जुटाता है। दक्षताओं के नाम लिखें, नया मूल्यांकन शुरू करें, कम से कम तीन मूल्यांकनकर्ताओं को नामित करें, फिर संग्रह शुरू करें। तीन से कम उत्तरों वाला समूह कभी नहीं दिखाया जाता।",
     "competencies": "दक्षताएँ (अल्पविराम से अलग, अधिकतम बारह)",
-    "recordLink": "मेरा रिकॉर्ड: अवकाश, वेतन पर्चियाँ, समीक्षाएँ और 360° मूल्यांकन"
+    "recordLink": "मेरा रिकॉर्ड: अवकाश, वेतन पर्चियाँ, समीक्षाएँ और 360° मूल्यांकन",
+    "defaultCompetencies": "संचार, सहयोग, कार्य-निष्पादन"
   },
   "notif": {
     "markRead": "पढ़ा हुआ चिह्नित करें",
@@ -909,7 +911,9 @@
       "date": "तारीख़",
       "look_up": "खोजें",
       "roles_skills": "भूमिकाएँ: {role_label} · कौशल: {proficiency}",
-      "none": "कोई नहीं"
+      "none": "कोई नहीं",
+      "added": "{label} जोड़ा गया।",
+      "added_level": "पिछला कौशल स्तर जोड़ा गया।"
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "बिंदीदार-रेखा रिपोर्टिंग",
@@ -956,7 +960,10 @@
       "choose_current": "वह भूमिका चुनें जो आप अभी निभा रहे हैं।",
       "relation": "संबंध",
       "role_expects": "भूमिका अपेक्षा करती है",
-      "added_by_me": "मेरे द्वारा जोड़ा गया"
+      "added_by_me": "मेरे द्वारा जोड़ा गया",
+      "i_have_skill": "मेरे पास {skill} है",
+      "my_level_in": "{skill} में मेरा स्तर",
+      "framework_level": "ढाँचा: {max} में से {level}"
     },
     "groupsPanel": {
       "groups": "समूह",
@@ -1065,7 +1072,8 @@
       "skill": "कौशल",
       "direction": "दिशा",
       "rising": "उभरता",
-      "declining_2": "घटता"
+      "declining_2": "घटता",
+      "card_title": "{name} · भूमिकाएँ: {roles} · कौशल: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "अंतिम सत्र",
       "unmatched_workers": "बिना जोड़ी के कर्मचारी",
       "everyone_active_is_in_a_mentorship": "सभी सक्रिय लोग किसी मार्गदर्शन में हैं।",
-      "unmatched_shown": "{total} में से सबसे नए {shown} दिखाए गए हैं।"
+      "unmatched_shown": "{total} में से सबसे नए {shown} दिखाए गए हैं।",
+      "never": "कभी नहीं"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "बजट को उसकी मुद्रा चाहिए: तीन अक्षरों वाला कोड दर्ज करें, जैसे EUR, JPY या INR।",
       "bad_budget": "बजट एक संख्या के रूप में दर्ज करें, शून्य या अधिक।",
       "plan_timeline_caption": "योजनाओं की अवधि और माँग-पंक्तियों की लक्ष्य तिथियाँ",
-      "plans_unread": "जो योजनाएँ पढ़ी नहीं जा सकीं ({count}): {names}। वे समयरेखा पर नहीं हैं, और उनकी नियोजित संख्या ज्ञात नहीं है।"
+      "plans_unread": "जो योजनाएँ पढ़ी नहीं जा सकीं ({count}): {names}। वे समयरेखा पर नहीं हैं, और उनकी नियोजित संख्या ज्ञात नहीं है।",
+      "card_title": "{name} · माँग पंक्तियाँ: {lines}",
+      "line_serves": "{department} {objective} में योगदान देता है"
     },
     "requisitionsPid": {
       "hired": "→ भर्ती हुआ"
@@ -1389,7 +1400,9 @@
       "choose": "चुनें…",
       "minimum_proficiency": "न्यूनतम दक्षता",
       "add": "जोड़ें",
-      "other_profiles": "अन्य प्रोफ़ाइल"
+      "other_profiles": "अन्य प्रोफ़ाइल",
+      "in_catalogue": "सूची में",
+      "level_of": "{max} में से {level}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "\"{from}\" को \"{to}\" में मिला दिया गया। स्थानांतरित रिकॉर्ड: {moved}। संयोजित रिकॉर्ड: {merged}।",
       "delete_confirm": "\"{name}\" हटाएँ? तभी संभव है जब कोई इसका उपयोग न करता हो।",
       "deleted_notice": "\"{name}\" हटा दिया गया।",
-      "merge_into_label": "{name} को इसमें मिलाएँ"
+      "merge_into_label": "{name} को इसमें मिलाएँ",
+      "rename_named": "{name} का नाम बदलें",
+      "category_of": "{name} की श्रेणी",
+      "unlink_esco": "{name} से ESCO लिंक हटाएँ",
+      "search_esco": "{name} के लिए ESCO में खोजें"
     },
     "verify": {
       "page_title": "साइन-इन लिंक — कार्यबल योजना प्रबंधन",
@@ -1465,7 +1482,8 @@
       "info_url": "जानकारी का URL",
       "min_age": "न्यूनतम आयु",
       "max_age": "अधिकतम आयु",
-      "doses": "खुराकें"
+      "doses": "खुराकें",
+      "close_named": "{name} बंद करें"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "हाँ या नहीं वाला पड़ाव",
     "reorganization": "पुनर्गठन",
     "funding": "वित्तपोषण",
-    "demand_review": "माँग की समीक्षा"
+    "demand_review": "माँग की समीक्षा",
+    "essential": "आवश्यक",
+    "optional": "वैकल्पिक",
+    "collecting": "संग्रह जारी"
   },
   "engagement": {
     "title": "नियुक्ति",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arrow } from "#lib/locale-format.js";
+  import { arrow, formatNumber } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
@@ -55,7 +55,7 @@
   <p>{t("common.loading")}</p>
 {:else}
   <h1>{requisition.job_title} <span class="chip">{tv(requisition.status)}</span></h1>
-  <p class="muted">{requisition.department} · {t("req.headcount")} {requisition.headcount}</p>
+  <p class="muted">{requisition.department} · {t("req.headcount")} {formatNumber(requisition.headcount)}</p>
 
   <h2>{t("req.applications")}</h2>
   {#if actionError}

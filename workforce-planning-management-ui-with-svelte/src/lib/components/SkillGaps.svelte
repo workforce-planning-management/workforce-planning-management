@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { formatDate, formatDateRange } from "#lib/locale-format.js";
+  import { formatDate, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import { myRecords, recordHref } from "#lib/my-records.js";
   import { guardedLoad, unreadText } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -308,7 +308,7 @@
         {#snippet footer()}
           <tr data-testid="plan-total">
             <th>{t("training.total")}</th>
-            <th>{plan?.total_hours}</th>
+            <th>{formatNumber(plan?.total_hours)}</th>
             <th></th>
             <th></th>
             <th>{t("training.finish")} {formatDate(plan?.finish_on)} ({plan?.total_weeks} {t("training.weeks")})</th>

@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import docs from "../../src/content/docs.json" with { type: "json" };
 import {
+  DESCRIPTION_MAX,
   alternates,
   allBriefs,
   briefsOf,
@@ -39,6 +40,36 @@ import { SEARCH_BUDGET, SEARCH_LANGUAGES, unpackSearch } from "../../src/lib/sea
 const FILES = docs.files as Record<string, string>;
 const route = (r: string) => `/base${r}`;
 const same = (r: string) => r;
+/** Every locale page the site shows, by its file. */
+const localePages = [docs.lists, docs.briefs, docs.homes, docs.productions, docs.privacies].flat().map((entry) => entry.path);
+
+describe("a page's description (WPM-T795)", () => {
+  const of = (path: string, text: string) => {
+    FILES[path] = text;
+    return render(path, same, "en-001").description;
+  };
+  it("is the first paragraph that is a sentence, without its marks", () => {
+    expect(of("t/d1.md", "# T\n\n**A slogan.**\n\n[Run](a.md) [Read](b.md)\n\n> A notice.\n\nA `code` and [a link](x.md)\nin **bold**.\n\nMore.")).toBe(
+      "A code and a link in bold.",
+    );
+  });
+  it("takes a sentence whose last words are in brackets", () => {
+    expect(of("t/d5.md", "# T\n\nThis says what is kept. (Updated.)\n\nMore.")).toBe("This says what is kept. (Updated.)");
+  });
+  it("is cut at a word, or where the limit falls in a language without spaces", () => {
+    const long = of("t/d2.md", `# T\n\n${"word ".repeat(60)}end.`);
+    expect(long).toMatch(/word…$/);
+    expect([...long].length).toBeLessThanOrEqual(DESCRIPTION_MAX);
+    expect([...of("t/d3.md", `# T\n\n${"あ".repeat(200)}。`)]).toHaveLength(DESCRIPTION_MAX);
+  });
+  it("is empty where a page has no sentence", () => {
+    expect(of("t/d4.md", "# T\n\n- one\n- two")).toBe("");
+  });
+  it("is there for every page of the site", () => {
+    const missing = [...DOC_PAGES.map((d) => d.path), ...localePages].filter((path) => !render(path, same, "en-001").description);
+    expect(missing).toEqual([]);
+  });
+});
 
 describe("source, titleOf", () => {
   it("returns a document and names a missing one", () => {
@@ -382,7 +413,10 @@ describe("the site's index and sitemaps", () => {
   it("lists each page's translations as hreflang alternates, with x-default, as the page's own head does", () => {
     const xml = sitemapXml(sitemapRoutes("cy-001"), "https://s.example", routeAlternates);
     expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
-    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="cy-001" href="https://s.example/cy-001/"/>');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="cy" href="https://s.example/cy-001/"/>');
+    expect(xml).not.toMatch(/hreflang="[^"]*(?:001|oxendict)"/);
+    // The Oxford English pages have no value of their own, so they name no translation, and none names them.
+    expect(sitemapXml(sitemapRoutes("en-gb-oxendict"), "https://s.example", routeAlternates)).not.toContain("hreflang");
     expect(xml).toContain('<xhtml:link rel="alternate" hreflang="ja-jp" href="https://s.example/ja-jp/"/>');
     expect(xml).toContain('<xhtml:link rel="alternate" hreflang="x-default" href="https://s.example/en-001/"/>');
     // A translated role page lists the same page in every locale, by its peer id, and not a page of another name.

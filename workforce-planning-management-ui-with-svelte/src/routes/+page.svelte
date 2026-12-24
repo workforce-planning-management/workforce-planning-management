@@ -13,7 +13,7 @@
     listRequisitionsPage,
     successionGaps,
   } from "#lib/api/wpm.js";
-  import { t, tf, l } from "#lib/i18n.svelte.js";
+  import { t, tf, tv, l } from "#lib/i18n.svelte.js";
   import type { MyOrganization } from "#lib/api/types.js";
   import { PAGE_SIZE, counted, type Counted } from "#lib/paged.js";
 
@@ -186,7 +186,7 @@
         {#each organizations as membership (membership.pid)}
           <li class="org-row">
             <code class="org-ref">{membership.organization_ref}</code>
-            <span class="chip">{membership.role}</span>
+            <span class="chip">{tv(membership.role)}</span>
             <span class="chip" class:ok={membership.employed}>
               {membership.employed ? t("org.employed") : t("org.staffOnly")}
             </span>

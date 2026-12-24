@@ -5,6 +5,7 @@
   units (hours or points).
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { todayIso } from "#lib/reader-calendar.js";
@@ -321,7 +322,7 @@
 
 {#if overview}
   <h2>{t("pages.cpd.across_the_workforce")}</h2>
-  <p class="muted">{overview.derivation}</p>
+  <ServiceNote text={overview.derivation} />
   <p data-testid="cpd-registrations">
     {tf("pages.cpd.registrations_expiring_expired", { expiring: overview.registrations.expiring, expired: overview.registrations.expired })}
   </p>
@@ -408,7 +409,7 @@
 </p>
 
 {#if progress}
-  <p class="muted">{progress.derivation}</p>
+  <ServiceNote text={progress.derivation} />
   {#if progress.requirements.length === 0}
     <p class="muted" data-testid="cpd-progress">{t("pages.cpd.no_requirement_applies_to_this")}</p>
   {:else}

@@ -3,6 +3,7 @@
   now, where unknown says so. Approving enrols the person. No reason is asked for or kept. With nothing waiting, the panel is not there.
 -->
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -51,7 +52,7 @@
           <strong>{row.display_name}</strong>:
           <bdi>{row.title ?? row.course_ref}</bdi>
           <span class="muted">
-            {#if row.hours !== null}· {row.hours} {t("training.hours")}{/if}
+            {#if row.hours !== null}· {formatNumber(row.hours)} {t("training.hours")}{/if}
             · <span data-testid="course-request-fee">{row.fee_minor === null ? t("training.noFee") : money(row.fee_minor, row.fee_currency)}</span>
           </span>
           <div>

@@ -71,7 +71,9 @@
     "submit": "Cari",
     "noscript": "Pencarian di situs memerlukan JavaScript.",
     "failed": "Indeks pencarian tidak dapat dimuat: pencarian ini tidak dijalankan.",
-    "count": "{count} halaman berisi semua kata dari “{query}”"
+    "count": "{count} halaman berisi semua kata dari “{query}”",
+    "more": "Tampilkan lebih banyak hasil",
+    "partial": "Beberapa bahasa tidak dapat dicari, sehingga sebagian hasil mungkin tidak muncul. Coba lagi."
   },
   "notFound": {
     "title": "Halaman tidak ditemukan",

@@ -5,7 +5,7 @@
   else's record acts on their behalf.
 -->
 <script lang="ts">
-  import { formatDate } from "#lib/locale-format.js";
+  import { formatDate, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -101,7 +101,7 @@
   <p>
     <select aria-label={t("comp.groupsPanel.group_to_join")} bind:value={choice}>
       <option value="">{t("comp.groupsPanel.join_a_group")}</option>
-      {#each joinable as g (g.pid)}<option value={g.pid}>{g.name} ({g.members})</option>{/each}
+      {#each joinable as g (g.pid)}<option value={g.pid}>{g.name} ({formatNumber(g.members)})</option>{/each}
     </select>
     <button type="button" disabled={!choice} onclick={() => void run(async () => { await (own ? joinMyGroup(choice, workerPid) : joinGroup(choice, workerPid)); choice = ""; })}>{t("comp.groupsPanel.join")}</button>
   </p>

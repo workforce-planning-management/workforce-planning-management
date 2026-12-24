@@ -4,6 +4,7 @@
   see is withheld, and an unknown is shown as unknown.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { arrow, formatDate, formatDecimal, formatNumber } from "#lib/locale-format.js";
   import { money, PLAN_BASES } from "#lib/api/wpm.js";
   import type { planAlignment, planCost, planForecast } from "#lib/api/wpm.js";
@@ -62,7 +63,7 @@
 </script>
 
 {#if forecast}
-  <p class="muted">{forecast.derivation}</p>
+  <ServiceNote text={forecast.derivation} />
   <p data-testid="plan-assumptions">
     {t("pages.planning.attrition_assumption")}
     {#if forecast.assumptions.attrition_bp !== null}
@@ -81,7 +82,7 @@
       {#each forecast.departments as row (row.department + row.target_on)}
         <tr>
           <td>{row.department}</td><td>{formatDate(row.target_on)}</td>
-          <td>{row.opening_headcount}</td><td>{row.planned_demand}</td>
+          <td>{formatNumber(row.opening_headcount)}</td><td>{formatNumber(row.planned_demand)}</td>
           <td>{row.projected_supply ?? "—"}</td>
           <td class:warn={(row.headcount_gap ?? 0) > 0}>{row.headcount_gap ?? "—"}</td>
           <td>{row.levers?.map((lever) => tv(lever)).join(", ") ?? "—"}</td>
@@ -111,12 +112,12 @@
             <td colspan="2">{t("plan.conversions")}</td>
             <td colspan="5">
               <span class="chip" data-testid="conversions-agreed">
-                {t("plan.conversionsAgreed")}: {row.conversions.agreed.headcount}
-                {#if row.conversions.agreed.fte !== null}({row.conversions.agreed.fte} {t("contingent.fte")}){/if}
+                {t("plan.conversionsAgreed")}: {formatNumber(row.conversions.agreed.headcount)}
+                {#if row.conversions.agreed.fte !== null}({formatNumber(row.conversions.agreed.fte)} {t("contingent.fte")}){/if}
               </span>
               <span class="chip" data-testid="conversions-hoped">
-                {t("plan.conversionsHoped")}: {row.conversions.hoped.headcount}
-                {#if row.conversions.hoped.fte !== null}({row.conversions.hoped.fte} {t("contingent.fte")}){/if}
+                {t("plan.conversionsHoped")}: {formatNumber(row.conversions.hoped.headcount)}
+                {#if row.conversions.hoped.fte !== null}({formatNumber(row.conversions.hoped.fte)} {t("contingent.fte")}){/if}
               </span>
               {t("plan.conversionsNote")}
             </td>
@@ -152,7 +153,7 @@
 
 {#if cost}
   <h3>{t("pages.planning.cost_of_closing_the_gaps_by_hiring")}</h3>
-  <p class="muted">{cost.derivation}</p>
+  <ServiceNote text={cost.derivation} />
   {#if !cost.salary_visible}
     <p data-testid="plan-cost-hidden">{t("pages.planning.salary_figures_need_payroll_read")}</p>
   {/if}

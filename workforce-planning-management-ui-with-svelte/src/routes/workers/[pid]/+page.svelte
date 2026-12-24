@@ -339,7 +339,7 @@
           <span class="chip">{tv(item.status)}</span>
           {#if item.mandatory}<strong>·</strong>{/if}
           {#if item.status === "pending"}
-            <button onclick={() => void complete(item.pid)}>✓</button>
+            <button aria-label={tf("emp.completeNamed", { name: item.name })} onclick={() => void complete(item.pid)}>✓</button>
           {/if}
         </li>
       {/each}

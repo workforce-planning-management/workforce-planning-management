@@ -71,7 +71,9 @@
     "submit": "Sök",
     "noscript": "Sökning på webbplatsen kräver JavaScript.",
     "failed": "Sökindexet kunde inte läsas in. Den här sökningen utfördes inte.",
-    "count": "{count} sidor med alla orden \"{query}\""
+    "count": "{count} sidor med alla orden \"{query}\"",
+    "more": "Visa fler resultat",
+    "partial": "Vissa språk kunde inte genomsökas, så resultat kan saknas. Försök igen."
   },
   "notFound": {
     "title": "Sidan hittades inte",

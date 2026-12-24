@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — English text left in every language (WPM-R94, WPM-T781, 2026-12-24)
+
+- **Field names, card titles and notices that were English in every language are translated:** skill lists and their levels, the occupation search, past roles and
+  levels, plan and change boards, what a demand line serves, "never" and "any".
+- **How the service worked something out** is shown as its own words, says so, and is read by a screen reader as English.
+- **Buttons that showed only ✓, ✕ or +** have a name. Counts use the page's number format.
+- The competencies a new 360 starts with are in the page's language, and may be separated by an Arabic or Chinese comma.
+- New text in 21 languages was translated by AI and has not been reviewed.
+
 ### Fixed — refusals are said, and nothing irreversible is one click (WPM-T822, WPM-T824, 2026-12-24)
 
 - **A change you may not make says so** on six pages that showed nothing.

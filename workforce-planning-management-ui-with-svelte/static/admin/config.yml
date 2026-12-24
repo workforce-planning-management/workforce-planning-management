@@ -125,6 +125,7 @@ collections:
               - { name: "reviews", label: "Reviews", widget: string, required: false, i18n: true }
               - { name: "training", label: "Training", widget: string, required: false, i18n: true }
               - { name: "eraseConfirm", label: "Erase Confirm", widget: string, required: false, i18n: true }
+              - { name: "completeNamed", label: "Complete Named", widget: string, required: false, i18n: true }
           - name: "wb"
             label: "Wb"
             widget: object
@@ -178,6 +179,7 @@ collections:
               - { name: "hint", label: "Hint", widget: text, required: false, i18n: true }
               - { name: "competencies", label: "Competencies", widget: string, required: false, i18n: true }
               - { name: "recordLink", label: "Record Link", widget: string, required: false, i18n: true }
+              - { name: "defaultCompetencies", label: "Default Competencies", widget: string, required: false, i18n: true }
           - name: "notif"
             label: "Notif"
             widget: object
@@ -1382,6 +1384,8 @@ collections:
                   - { name: "look_up", label: "Look_up", widget: string, required: false, i18n: true }
                   - { name: "roles_skills", label: "Roles_skills", widget: string, required: false, i18n: true }
                   - { name: "none", label: "None", widget: string, required: false, i18n: true }
+                  - { name: "added", label: "Added", widget: string, required: false, i18n: true }
+                  - { name: "added_level", label: "Added_level", widget: string, required: false, i18n: true }
               - name: "dottedLinePanel"
                 label: "Dotted Line Panel"
                 widget: object
@@ -1448,6 +1452,9 @@ collections:
                   - { name: "relation", label: "Relation", widget: string, required: false, i18n: true }
                   - { name: "role_expects", label: "Role_expects", widget: string, required: false, i18n: true }
                   - { name: "added_by_me", label: "Added_by_me", widget: string, required: false, i18n: true }
+                  - { name: "i_have_skill", label: "I_have_skill", widget: string, required: false, i18n: true }
+                  - { name: "my_level_in", label: "My_level_in", widget: string, required: false, i18n: true }
+                  - { name: "framework_level", label: "Framework_level", widget: string, required: false, i18n: true }
               - name: "groupsPanel"
                 label: "Groups Panel"
                 widget: object
@@ -1616,6 +1623,7 @@ collections:
                   - { name: "direction", label: "Direction", widget: string, required: false, i18n: true }
                   - { name: "rising", label: "Rising", widget: string, required: false, i18n: true }
                   - { name: "declining_2", label: "Declining_2", widget: string, required: false, i18n: true }
+                  - { name: "card_title", label: "Card_title", widget: string, required: false, i18n: true }
               - name: "cpd"
                 label: "Cpd"
                 widget: object
@@ -1835,6 +1843,7 @@ collections:
                   - { name: "unmatched_workers", label: "Unmatched_workers", widget: string, required: false, i18n: true }
                   - { name: "everyone_active_is_in_a_mentorship", label: "Everyone_active_is_in_a_mentorship", widget: string, required: false, i18n: true }
                   - { name: "unmatched_shown", label: "Unmatched_shown", widget: string, required: false, i18n: true }
+                  - { name: "never", label: "Never", widget: string, required: false, i18n: true }
               - name: "metrics"
                 label: "Metrics"
                 widget: object
@@ -1970,6 +1979,8 @@ collections:
                   - { name: "bad_budget", label: "Bad_budget", widget: string, required: false, i18n: true }
                   - { name: "plan_timeline_caption", label: "Plan_timeline_caption", widget: string, required: false, i18n: true }
                   - { name: "plans_unread", label: "Plans_unread", widget: text, required: false, i18n: true }
+                  - { name: "card_title", label: "Card_title", widget: string, required: false, i18n: true }
+                  - { name: "line_serves", label: "Line_serves", widget: string, required: false, i18n: true }
               - name: "requisitionsPid"
                 label: "Requisitions Pid"
                 widget: object
@@ -2056,6 +2067,8 @@ collections:
                   - { name: "minimum_proficiency", label: "Minimum_proficiency", widget: string, required: false, i18n: true }
                   - { name: "add", label: "Add", widget: string, required: false, i18n: true }
                   - { name: "other_profiles", label: "Other_profiles", widget: string, required: false, i18n: true }
+                  - { name: "in_catalogue", label: "In_catalogue", widget: string, required: false, i18n: true }
+                  - { name: "level_of", label: "Level_of", widget: string, required: false, i18n: true }
               - name: "rota"
                 label: "Rota"
                 widget: object
@@ -2138,6 +2151,10 @@ collections:
                   - { name: "delete_confirm", label: "Delete_confirm", widget: string, required: false, i18n: true }
                   - { name: "deleted_notice", label: "Deleted_notice", widget: string, required: false, i18n: true }
                   - { name: "merge_into_label", label: "Merge_into_label", widget: string, required: false, i18n: true }
+                  - { name: "rename_named", label: "Rename_named", widget: string, required: false, i18n: true }
+                  - { name: "category_of", label: "Category_of", widget: string, required: false, i18n: true }
+                  - { name: "unlink_esco", label: "Unlink_esco", widget: string, required: false, i18n: true }
+                  - { name: "search_esco", label: "Search_esco", widget: string, required: false, i18n: true }
               - name: "verify"
                 label: "Verify"
                 widget: object
@@ -2176,6 +2193,7 @@ collections:
                   - { name: "min_age", label: "Min_age", widget: string, required: false, i18n: true }
                   - { name: "max_age", label: "Max_age", widget: string, required: false, i18n: true }
                   - { name: "doses", label: "Doses", widget: string, required: false, i18n: true }
+                  - { name: "close_named", label: "Close_named", widget: string, required: false, i18n: true }
               - name: "workersPid"
                 label: "Workers Pid"
                 widget: object
@@ -2872,6 +2890,9 @@ collections:
               - { name: "reorganization", label: "Reorganization", widget: string, required: false, i18n: true }
               - { name: "funding", label: "Funding", widget: string, required: false, i18n: true }
               - { name: "demand_review", label: "Demand_review", widget: string, required: false, i18n: true }
+              - { name: "essential", label: "Essential", widget: string, required: false, i18n: true }
+              - { name: "optional", label: "Optional", widget: string, required: false, i18n: true }
+              - { name: "collecting", label: "Collecting", widget: string, required: false, i18n: true }
           - name: "engagement"
             label: "Engagement"
             widget: object

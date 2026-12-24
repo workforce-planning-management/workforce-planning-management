@@ -71,7 +71,9 @@
     "submit": "Search",
     "noscript": "Searching this site needs JavaScript.",
     "failed": "The search index could not be loaded, so this search has not run.",
-    "count": "Pages with every word of “{query}”: {count}"
+    "count": "Pages with every word of “{query}”: {count}",
+    "more": "Show more results",
+    "partial": "Some languages could not be searched, so results may be missing. Try again."
   },
   "notFound": {
     "title": "Page not found",

@@ -176,7 +176,7 @@ A person changes these about themselves without HR, each by a route of its own u
 
 ## WPM-R326 — The interface does not lose or invent a person's data (built in part)
 
-From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775 to T780 are built, and T781 and T782 are proposed. It holds for every screen, not only a person's own.
+From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775 to T782 are built. It holds for every screen, not only a person's own.
 
 - A form that replaces a whole record is not offered until that record has been read. (WPM-T775)
 - Dismissing a prompt or a dialog sends nothing. (WPM-T776)

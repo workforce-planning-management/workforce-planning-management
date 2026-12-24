@@ -6,6 +6,7 @@
   stored. Recording that an answer was given is HR's and keeps dates only.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
@@ -139,7 +140,7 @@
     {/if}
     <p data-testid="pay-info-female">{tf("payInfo.female_average", { pay: averageText(working.answer.female_average_minor) })}</p>
     <p data-testid="pay-info-male">{tf("payInfo.male_average", { pay: averageText(working.answer.male_average_minor) })}</p>
-    <p class="muted">{working.derivation}</p>
+    <ServiceNote text={working.derivation} />
     <button type="button" data-testid="pay-info-mark" onclick={() => void answered(working!.request_pid)}>{t("payInfo.mark_answered")}</button>
     <button type="button" onclick={() => (working = null)}>{t("credentials.hide")}</button>
   </section>
