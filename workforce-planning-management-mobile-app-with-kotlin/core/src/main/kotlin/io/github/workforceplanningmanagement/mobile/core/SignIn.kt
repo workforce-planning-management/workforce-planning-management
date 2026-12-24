@@ -97,7 +97,10 @@ public object SignIn {
     internal fun form(vararg pairs: Pair<String, String>): String =
         pairs.joinToString("&") { (k, v) -> "${encode(k)}=${encode(v)}" }
 
-    private fun encode(s: String) = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
+    /** Percent-encoded for a query, a form or a path. The overload that takes a `Charset` needs Android API level 33 (WPM-T792). */
+    internal fun encode(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    private fun decode(s: String): String = URLDecoder.decode(s, "UTF-8")
 
     /** Decodes a query or form body into its parameters; the last of a repeated name wins. */
     public fun parseQuery(raw: String?): Map<String, String> =
@@ -105,7 +108,7 @@ public object SignIn {
             val i = part.indexOf('=')
             val k = if (i < 0) part else part.substring(0, i)
             val v = if (i < 0) "" else part.substring(i + 1)
-            URLDecoder.decode(k, Charsets.UTF_8) to URLDecoder.decode(v, Charsets.UTF_8)
+            decode(k) to decode(v)
         }
 }
 

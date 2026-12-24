@@ -12,11 +12,13 @@ on:
       - "workforce-planning-management-mobile-app-with-swift/**"
       - "workforce-planning-management-mobile-app-with-kotlin/**"
       - ".github/workflows/mobile.yml"
+      - "scripts/check-android-api.py"
   pull_request:
     paths:
       - "workforce-planning-management-mobile-app-with-swift/**"
       - "workforce-planning-management-mobile-app-with-kotlin/**"
       - ".github/workflows/mobile.yml"
+      - "scripts/check-android-api.py"
   workflow_dispatch:
 
 concurrency:
@@ -84,3 +86,5 @@ jobs:
         env:
           LILY_DESIGN_SYSTEM_DIR: ${{ github.workspace }}/lily
         run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin
+      - name: No call in the core is newer than the oldest supported Android
+        run: python3 scripts/check-android-api.py

@@ -56,6 +56,9 @@ both use a library.
 ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin
 ```
 
+Then `python3 ../scripts/check-android-api.py` (needs `ANDROID_HOME`): it reads the built debug app and fails on a platform call from `core` that is newer
+than `minSdk`. Lint does not see these, because `core` is a plain JVM module (WPM-T792).
+
 Report the test counts and lint result in the task entry, and say what was not
 run (an emulator, a device, TalkBack). A Robolectric test clicks a node only
 after `performScrollTo()`; a click on a node outside the viewport does nothing

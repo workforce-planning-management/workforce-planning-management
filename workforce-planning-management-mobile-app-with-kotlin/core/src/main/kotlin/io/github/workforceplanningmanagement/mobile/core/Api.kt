@@ -4,7 +4,6 @@ package io.github.workforceplanningmanagement.mobile.core
 
 import kotlinx.serialization.Serializable
 import java.io.IOException
-import java.net.URLEncoder
 
 /** The service's problem details. [detail] is shown to the person as the service wrote it. */
 @Serializable
@@ -50,7 +49,7 @@ public class WpmApi(private val baseUrl: String, private val token: String, priv
 
     /** `POST /api/me/leave-requests/{pid}/cancel`. */
     public fun cancelRequest(pid: String): HttpRequest =
-        HttpRequest("POST", "$baseUrl/api/me/leave-requests/${URLEncoder.encode(pid, Charsets.UTF_8)}/cancel", headers())
+        HttpRequest("POST", "$baseUrl/api/me/leave-requests/${SignIn.encode(pid)}/cancel", headers())
 
     /** My time off for [year]. */
     public fun timeOff(year: Int): ApiResult<TimeOff> = call(timeOffRequest(year)) { decodeTimeOff(it) }

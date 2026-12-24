@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — sign-in before Android 13 (WPM-T792, 2026-12-24)
+
+- Sign-in called forms of `URLEncoder` and `URLDecoder` that exist only from Android 13 (API 33), so it would have failed on the older versions the app
+  supports (from Android 7). It uses the older forms. CI now checks every platform call of `core` against `minSdk`. Not run on an Android 7 device.
+
 ### Fixed — UTC leave cancellation date and Unicode scalar reason cap (WPM-T736, WPM-T737, 2026-12-07)
 
 - Added `Leave.serviceDate` in `core` and wired `MainActivity` to evaluate cancellation eligibility against UTC today (refreshing on resume), matching the service.
