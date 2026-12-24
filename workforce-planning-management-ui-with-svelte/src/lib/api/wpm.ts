@@ -5192,6 +5192,8 @@ export function listDevelopmentPlans(
 
 /** One goal with its measures and check-ins (WPM-R224). Nothing here is a score. */
 export interface GoalView {
+  /** The goal's words as read: a change and an agreement name it, and `409` says they changed since (WPM-D271). */
+  revision: string;
   goal: {
     pid: string;
     worker_pid: string;
@@ -5356,7 +5358,7 @@ export function proposeGoalFor(
 /** Change a goal until it is agreed. A change to the other person's proposal comes back to them to agree (WPM-D177). */
 export function editGoal(
   pid: string,
-  goal: GoalBody,
+  goal: GoalBody & { revision: string },
 ): Promise<{ pid: string }> {
   return api(`/me/goals/${pid}`, { method: "PUT", body: goal });
 }
@@ -5364,8 +5366,9 @@ export function editGoal(
 /** Agree a goal the other party proposed. */
 export function agreeGoal(
   pid: string,
+  revision: string,
 ): Promise<{ pid: string; status: string }> {
-  return api(`/me/goals/${pid}/agree`, { method: "POST" });
+  return api(`/me/goals/${pid}/agree`, { method: "POST", body: { revision } });
 }
 
 /** Move a goal on. */
@@ -5547,6 +5550,10 @@ export interface PadrView {
   status: string;
   completed_on: string | null;
   versions: PadrVersion[];
+  /** The latest version's content as read: a change names it, and `409` says it changed since (WPM-D271). */
+  revision: string;
+  /** The content and the objectives as read: a signature names it. */
+  sign_revision: string;
   /** The live goals of an unsigned version's period; a signed version holds its own. */
   objectives: GoalView[];
 }
@@ -5563,15 +5570,20 @@ export function editPadr(
     values_summary?: string;
     wellbeing_offered: boolean | null;
     development_needs: PadrNeed[];
+    revision: string;
   },
-): Promise<{ pid: string }> {
+): Promise<{ pid: string; revision: string }> {
   return api(`/me/padrs/${pid}`, { method: "PUT", body });
 }
 
 export function signPadr(
   pid: string,
+  signRevision: string,
 ): Promise<{ pid: string; complete: boolean }> {
-  return api(`/me/padrs/${pid}/sign`, { method: "POST" });
+  return api(`/me/padrs/${pid}/sign`, {
+    method: "POST",
+    body: { sign_revision: signRevision },
+  });
 }
 
 export function commentOnPadr(

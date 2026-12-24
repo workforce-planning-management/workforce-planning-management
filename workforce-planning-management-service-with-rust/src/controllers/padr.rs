@@ -20,17 +20,18 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::individual_goals::{
-    audit_reads, check_plan_item, is_reviewer, reports_of, subject, views,
+    audit_reads, check_plan_item, is_reviewer, measures_of, reports_of, subject, views,
 };
-use super::{ensure_org_in_scope, unprocessable};
+use super::{conflict, ensure_org_in_scope, unprocessable};
 use crate::auth::MaybeAuthUser;
 use crate::db;
-use crate::models::_entities::{goal_measures, padr_versions, reviews, worker_goals, workers};
+use crate::models::_entities::{padr_versions, reviews, worker_goals, workers};
 use crate::models::records;
 use crate::need_to_know::is_line_manager;
 use crate::rules::career::is_self;
 use crate::rules::individual_goals::{self as goals, RollupRow};
 use crate::rules::padr::{self as rules, SignOffs, Signer, Standing};
+use crate::rules::revision;
 
 /// How the caller stands to a PADR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,16 +162,7 @@ pub(super) async fn goal_snapshot(
     connection: &mut sqlx::PgConnection,
     goal: &worker_goals::Model,
 ) -> Result<serde_json::Value> {
-    let measures = sqlx::query_as!(
-        goal_measures::Model,
-        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, goal_pid, worker_pid, name, kind,
-                  unit, start_value, target_value, current_value, done
-             FROM goal_measures WHERE goal_pid = $1
-            ORDER BY id"#,
-        goal.pid,
-    )
-    .fetch_all(connection)
-    .await?;
+    let measures = measures_of(connection, goal.pid).await?;
     Ok(serde_json::json!({
         "pid": goal.pid,
         "title": goal.title,
@@ -179,6 +171,43 @@ pub(super) async fn goal_snapshot(
         "period_end": goal.period_end,
         "measures": measures,
     }))
+}
+
+/// What the first signature would freeze: a snapshot of each of these goals.
+async fn snapshot_of(
+    connection: &mut sqlx::PgConnection,
+    objectives: &[worker_goals::Model],
+) -> Result<serde_json::Value> {
+    let mut snapshot = Vec::new();
+    for goal in objectives {
+        snapshot.push(goal_snapshot(&mut *connection, goal).await?);
+    }
+    Ok(serde_json::json!(snapshot))
+}
+
+/// What the two people write in a version, without its signatures or the person's comment.
+fn content_of(version: &padr_versions::Model) -> serde_json::Value {
+    serde_json::json!({
+        "version": version.version,
+        "period_start": version.period_start,
+        "period_end": version.period_end,
+        "values_summary": version.values_summary,
+        "wellbeing_offered": version.wellbeing_offered,
+        "development_needs": version.development_needs,
+    })
+}
+
+/// The revision a change names: the version's content (WPM-D271).
+fn revision_of(version: &padr_versions::Model) -> String {
+    revision::of(&content_of(version))
+}
+
+/// The revision a signature names: the content and the objectives, which a signature is also given to.
+fn sign_revision_of(
+    version: &padr_versions::Model,
+    objectives: Option<&serde_json::Value>,
+) -> String {
+    revision::of(&serde_json::json!({ "content": content_of(version), "objectives": objectives }))
 }
 
 fn sign_offs(version: &padr_versions::Model) -> SignOffs {
@@ -441,15 +470,22 @@ pub(crate) async fn detail(
     let role = role_of(&ctx, &caller, &review, &worker).await?;
     let versions = versions_of(&ctx, &[review.pid]).await?;
     let latest = versions.last().ok_or(Error::NotFound)?;
-    let live = if sign_offs(latest).frozen() {
-        Vec::new()
+    // The revision is worked out before the objectives are read for show, so a change in between makes it old, never too new.
+    let (live, sign_revision) = if sign_offs(latest).frozen() {
+        (
+            Vec::new(),
+            sign_revision_of(latest, latest.objectives.as_ref()),
+        )
     } else {
-        objectives_of(
-            &mut *db::pool(&ctx).acquire().await?,
+        let mut connection = db::pool(&ctx).acquire().await?;
+        let live = objectives_of(
+            &mut connection,
             worker.pid,
             (latest.period_start.get(), latest.period_end.get()),
         )
-        .await?
+        .await?;
+        let snapshot = snapshot_of(&mut connection, &live).await?;
+        (live, sign_revision_of(latest, Some(&snapshot)))
     };
     db::audit(
         &mut *db::pool(&ctx).acquire().await?,
@@ -481,6 +517,8 @@ pub(crate) async fn detail(
         "status": review.status,
         "completed_on": rules::completed_on(&offs),
         "versions": rows,
+        "revision": revision_of(latest),
+        "sign_revision": sign_revision,
         "objectives": views(&ctx, &live).await?,
     }))
 }
@@ -504,9 +542,12 @@ pub(crate) struct EditPayload {
     wellbeing_offered: Option<bool>,
     #[serde(default)]
     development_needs: Vec<Need>,
+    /// The `revision` being changed (WPM-D271).
+    revision: String,
 }
 
-/// `PUT /api/me/padrs/{pid}` — change the latest version until someone signs it.
+/// `PUT /api/me/padrs/{pid}` — change the latest version until someone signs it. It names the revision its writer read, and `409` says
+/// the other person changed it since (WPM-D271).
 #[debug_handler]
 pub(crate) async fn edit(
     State(ctx): State<AppContext>,
@@ -537,6 +578,7 @@ pub(crate) async fn edit(
     let mut tx = db::pool(&ctx).begin().await?;
     let latest = latest_locked(&mut tx, review.pid).await?;
     rules::check_editable(sign_offs(&latest)).map_err(reject)?;
+    revision::check(&payload.revision, &revision_of(&latest)).map_err(conflict)?;
     sqlx::query!(
         "UPDATE padr_versions SET period_start = $2, period_end = $3, values_summary = $4, wellbeing_offered = $5,
                 development_needs = $6
@@ -550,6 +592,8 @@ pub(crate) async fn edit(
     )
     .execute(&mut *tx)
     .await?;
+    // The writer has read what they wrote, so their next change or a check of this one starts from here.
+    let revision = revision_of(&latest_locked(&mut tx, review.pid).await?);
     db::audit(
         &mut tx,
         "padr",
@@ -560,16 +604,25 @@ pub(crate) async fn edit(
     )
     .await?;
     tx.commit().await?;
-    format::json(serde_json::json!({ "pid": review.pid }))
+    format::json(serde_json::json!({ "pid": review.pid, "revision": revision }))
+}
+
+/// `POST /api/me/padrs/{pid}/sign` body.
+#[derive(Debug, Deserialize)]
+pub(crate) struct SignPayload {
+    /// The `sign_revision` being signed (WPM-D271).
+    sign_revision: String,
 }
 
 /// `POST /api/me/padrs/{pid}/sign` — sign the latest version, dated today. The first signature takes the objectives' snapshot, and
-/// both complete the version. The other person is told their signature is waiting (WPM-R232).
+/// both complete the version. The other person is told their signature is waiting (WPM-R232). It names what its signer read, the
+/// objectives included, and `409` says that changed since (WPM-D271).
 #[debug_handler]
 pub(crate) async fn sign(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
+    Json(payload): Json<SignPayload>,
 ) -> Result<Response> {
     let (review, worker) = padr_and_worker(&ctx, &pid).await?;
     let who = writer(role_of(&ctx, &caller, &review, &worker).await?)?;
@@ -582,14 +635,16 @@ pub(crate) async fn sign(
     let period = (latest.period_start.get(), latest.period_end.get());
     let version = latest.version;
     let objectives = if before.frozen() {
-        latest.objectives
+        latest.objectives.clone()
     } else {
-        let mut snapshot = Vec::new();
-        for goal in objectives_of(&mut tx, worker.pid, period).await? {
-            snapshot.push(goal_snapshot(&mut tx, &goal).await?);
-        }
-        Some(serde_json::json!(snapshot))
+        let live = objectives_of(&mut tx, worker.pid, period).await?;
+        Some(snapshot_of(&mut tx, &live).await?)
     };
+    revision::check(
+        &payload.sign_revision,
+        &sign_revision_of(&latest, objectives.as_ref()),
+    )
+    .map_err(conflict)?;
     sqlx::query!(
         "UPDATE padr_versions SET objectives = $2, reviewer_signed_on = $3, reviewee_signed_on = $4
           WHERE id = $1",

@@ -54,6 +54,8 @@
   let changing = $state(false);
   let notice = $state<string | null>(null);
   let error = $state<string | null>(null);
+  /** The person the rows on show are for. */
+  let shownFor = "";
 
   const message = (cause: unknown) => (errorText(cause));
 
@@ -80,14 +82,22 @@
     },
     ({ role: found, detail, pcf }) => {
       error = null;
+      // What was ticked and not saved stays, for the same person, on every skill still listed or added by hand (WPM-T777).
+      const unsaved = shownFor === workerPid ? changes : [];
+      const added = skills.filter((s) => s.declared === null && s.relation === undefined && s.role_expects === undefined);
+      shownFor = workerPid;
       role = found;
       skills = [];
       rows = {};
       initial = {};
       if (detail) {
-        skills = detail.skills;
-        for (const s of detail.skills) {
-          rows[s.ref] = { have: s.declared !== null, level: s.declared ?? s.role_expects ?? 3 };
+        const listed = new Set(detail.skills.map((s) => s.ref));
+        const extra = added.filter((s) => !listed.has(s.ref) && unsaved.some((c) => c.ref === s.ref));
+        skills = [...detail.skills, ...extra];
+        for (const s of skills) {
+          const typed = unsaved.find((c) => c.ref === s.ref);
+          const level = typed?.proficiency ?? s.declared ?? s.role_expects ?? 3;
+          rows[s.ref] = { have: typed ? typed.proficiency !== null : s.declared !== null, level };
           initial[s.ref] = s.declared;
         }
       }
@@ -176,7 +186,9 @@
     error = null;
     notice = null;
     try {
-      const result = await setFrameworkSkills(workerPid, framework, changes, mine);
+      const sent = changes;
+      const result = await setFrameworkSkills(workerPid, framework, sent, mine);
+      for (const c of sent) initial[c.ref] = c.proficiency;
       notice = tf("comp.frameworkRolePanel.saved", { declared: result.declared, removed: result.removed });
       await load();
     } catch (cause) {

@@ -8815,7 +8815,7 @@
             "$ref": "#/components/responses/IdempotencyRefused"
           }
         },
-        "summary": "Change a goal until it is agreed.",
+        "summary": "Change a goal until it is agreed. Send the `revision` you read; 409 when it changed since.",
         "tags": [
           "development"
         ]
@@ -8839,7 +8839,7 @@
             "$ref": "#/components/responses/IdempotencyRefused"
           }
         },
-        "summary": "Agree a goal the other party proposed. HR is neither party.",
+        "summary": "Agree a goal the other party proposed. Send the `revision` you read; 409 when it changed since. HR is neither party.",
         "tags": [
           "development"
         ]
@@ -9234,7 +9234,7 @@
             "$ref": "#/components/responses/IdempotencyRefused"
           }
         },
-        "summary": "Change the latest version until someone signs it: the reviewer or the person.",
+        "summary": "Change the latest version until someone signs it: the reviewer or the person. Send the `revision` you read; 409 when it changed since.",
         "tags": [
           "development"
         ]
@@ -9282,7 +9282,7 @@
             "$ref": "#/components/responses/IdempotencyRefused"
           }
         },
-        "summary": "Sign the latest version, dated today. The first signature freezes its content and objectives, and both signatures complete it.",
+        "summary": "Sign the latest version, dated today. Send the `sign_revision` you read, which covers the objectives; 409 when anything changed since. The first signature freezes its content and objectives, and both signatures complete it.",
         "tags": [
           "development"
         ]

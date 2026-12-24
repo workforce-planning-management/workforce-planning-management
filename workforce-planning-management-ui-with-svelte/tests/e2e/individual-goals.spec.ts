@@ -10,7 +10,9 @@ const goal = (
   status: string,
   proposed_by = "worker",
   title = "Publish it",
+  revision = "r1",
 ) => ({
+  revision,
   goal: {
     pid: "g1",
     worker_pid: ME,
@@ -215,20 +217,69 @@ test.describe("Individual goals", () => {
   });
 
   test("the proposer waits and the other party agrees", async ({ page }) => {
-    let agreed = false;
+    let agreed: unknown = null;
     await stub(page, [goal("proposed", "manager")]);
     await page.route("**/api/proxy/me/goals/g1/agree", (route) => {
-      agreed = true;
+      agreed = route.request().postDataJSON();
       return route.fulfill({ json: { pid: "g1", status: "agreed" } });
     });
     await page.goto("/me/goals");
     await page.getByTestId("goal-agree").click();
-    await expect.poll(() => agreed).toBe(true);
+    await expect.poll(() => agreed).toEqual({ revision: "r1" });
 
     await stub(page, [goal("proposed", "worker")]);
     await page.reload();
     await expect(page.getByTestId("goal-waiting")).toBeVisible();
     await expect(page.getByTestId("goal-agree")).toHaveCount(0);
+  });
+
+  test("words that changed since they were read are not agreed or replaced unseen", async ({
+    page,
+  }) => {
+    let now = goal("proposed", "manager");
+    const sent: Array<Record<string, unknown>> = [];
+    await stub(page, []);
+    await page.route(`**/api/proxy/workers/${ME}/goals`, (route) =>
+      route.fulfill({
+        json: { worker_pid: ME, has_manager: true, goals: [now] },
+      }),
+    );
+    await page.route("**/api/proxy/me/goals/g1/agree", (route) =>
+      route.fulfill({ status: 409, json: { detail: "changed" } }),
+    );
+    await page.route("**/api/proxy/me/goals/g1", (route) => {
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      return body.revision === now.revision
+        ? route.fulfill({ json: { pid: "g1" } })
+        : route.fulfill({ status: 409, json: { detail: "changed" } });
+    });
+    await page.goto("/me/goals");
+    const card = page.getByTestId("goal");
+    await expect(card.getByRole("heading").first()).toHaveText("Publish it");
+    now = goal("proposed", "manager", "Publish it alone", "r2");
+    await card.getByTestId("goal-agree").click();
+    await expect(card.getByTestId("goal-error")).toContainText(
+      "Read it again before you agree",
+    );
+    await expect(card.getByRole("heading").first()).toHaveText(
+      "Publish it alone",
+    );
+
+    await card.getByTestId("goal-change").locator("summary").click();
+    await card.getByTestId("goal-title").fill("My wording");
+    now = goal("proposed", "manager", "Publish it by May", "r3");
+    await card.getByTestId("goal-propose").click();
+    await expect(card.getByTestId("goal-form-error")).toContainText(
+      "Saving again replaces theirs",
+    );
+    await expect(card.getByRole("heading").first()).toHaveText(
+      "Publish it by May",
+    );
+    await expect(card.getByTestId("goal-title")).toHaveValue("My wording");
+    await card.getByTestId("goal-propose").click();
+    await expect(card.getByTestId("goal-form")).toHaveCount(0);
+    expect(sent.map((body) => body.revision)).toEqual(["r2", "r3"]);
   });
 
   test("proposes a goal with a measure", async ({ page }) => {

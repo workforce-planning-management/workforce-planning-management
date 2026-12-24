@@ -281,6 +281,63 @@ test.describe("tolerances", () => {
     expect(sent[1]).toEqual({ limit: 120 });
   });
 
+  test("a refused escalation keeps its note, and a saved row leaves another row's text alone", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await stub(page);
+    let limit = 120;
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN}/tolerances**`,
+      (route) => {
+        const request = route.request();
+        if (request.method() !== "GET") {
+          limit = request.postDataJSON().limit;
+          return route.fulfill({ json: {} });
+        }
+        return route.fulfill({
+          json: {
+            ...TOLERANCES,
+            dimensions: TOLERANCES.dimensions.map((d) =>
+              d.dimension === "time" ? { ...d, limit } : d,
+            ),
+          },
+        });
+      },
+    );
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN}/escalations`,
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ json: [] })
+          : route.fulfill({ status: 503, json: { detail: "down" } }),
+    );
+    await page.goto("/en-001/planning");
+    const cell = page.getByTestId("escalation-resources");
+    await cell.getByRole("button", { name: "Escalate" }).click();
+    const note = cell.getByRole("textbox");
+    await note.fill("Two people short since May");
+    await cell.getByRole("button", { name: "Escalate" }).last().click();
+    await expect(page.getByTestId("error")).toBeVisible();
+    await expect(note).toHaveValue("Two people short since May");
+
+    const cost = page
+      .getByTestId("tolerance-cost")
+      .getByLabel(/Tolerance \(largest deviation allowed\)/);
+    await cost.fill("777");
+    const time = page.getByTestId("tolerance-time");
+    const timeLimit = time.getByLabel(
+      /Tolerance \(largest deviation allowed\)/,
+    );
+    await timeLimit.fill("030");
+    await time.getByRole("button", { name: "Set tolerance" }).click();
+    // The saved row shows what the service holds; the other row and the note keep what was typed.
+    await expect(timeLimit).toHaveValue("30");
+    await expect(page.getByTestId("error")).toHaveCount(0);
+    await expect(cost).toHaveValue("777");
+    await expect(note).toHaveValue("Two people short since May");
+  });
+
   test("a red breach with no escalation is flagged, can be escalated, raised and decided", async ({
     page,
   }) => {

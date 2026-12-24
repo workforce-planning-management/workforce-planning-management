@@ -13,11 +13,14 @@
     stepLabels,
     liveObjectives,
     onchange,
+    contentOnly = false,
   }: {
     version: PadrVersion;
     stepLabels: Map<string, string>;
     liveObjectives: GoalView[];
     onchange: () => void | Promise<void>;
+    /** Leave out the objectives, where they are already on the page. */
+    contentOnly?: boolean;
   } = $props();
 
   const row = $derived(version.version);
@@ -45,8 +48,10 @@
       <li class="muted">—</li>
     {/each}
   </ul>
-  <h2>{t("padr.objectives")}</h2>
-  {#if row.objectives}
+  {#if !contentOnly}<h2>{t("padr.objectives")}</h2>{/if}
+  {#if contentOnly}
+    <!-- The objectives are beneath the form. -->
+  {:else if row.objectives}
     <p class="muted" data-testid="padr-frozen">{t("padr.frozen")}</p>
     <ul>
       {#each row.objectives as objective (objective.pid)}

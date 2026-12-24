@@ -3374,7 +3374,9 @@
     "noManagerToApprove": "您没有记录在案的经理，因此暂时没有人能批准申请。",
     "courseRequests": "课程申请",
     "approve": "批准",
-    "decline": "拒绝"
+    "decline": "拒绝",
+    "changedAgree": "您打开后，此目标已更改。请重新阅读后再同意。",
+    "changedEdit": "您填写期间，对方更改了此目标。当前内容在上方，您的文字已保留。再次保存将替换对方的内容。"
   },
   "padr": {
     "link": "我的发展评估",
@@ -3417,7 +3419,13 @@
     "correctHint": "这会生成一个待签字的新版本。已签字的版本会保留,下次评估的到期日期不会改变。",
     "earlier": "早期版本",
     "rollupTitle": "按部门划分的发展评估",
-    "rollupNone": "没有登记在册的人员。"
+    "rollupNone": "没有登记在册的人员。",
+    "changedSign": "您打开后，此评估已更改。请重新阅读后再签字。",
+    "changedEdit": "您填写期间，对方更改了此评估。您的文字保留在下方。再次保存将替换对方的内容。",
+    "nowSays": "评估的当前内容",
+    "dropMine": "放弃我的更改",
+    "saveFirst": "签字前请先保存或放弃您的更改。",
+    "signedMeanwhile": "您填写期间，此版本已签字，无法再更改。您的文字在此，可供复制。"
   },
   "separation": {
     "title": "离职记录",

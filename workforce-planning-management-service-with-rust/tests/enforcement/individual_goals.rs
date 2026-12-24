@@ -91,6 +91,23 @@ async fn worker(
     pid
 }
 
+/// What a caller sends to agree a goal: the revision they read (WPM-D271).
+async fn as_read(request: &axa_test::TestServer, who: &str, worker: &str, goal: &str) -> Value {
+    let read: Value = request
+        .get(&format!("/api/workers/{worker}/goals"))
+        .add_header("authorization", who.to_string())
+        .await
+        .json();
+    let revision = read["goals"]
+        .as_array()
+        .expect("goals")
+        .iter()
+        .find(|row| row["goal"]["pid"] == goal)
+        .map(|row| row["revision"].clone())
+        .expect("the goal");
+    json!({ "revision": revision })
+}
+
 fn a_goal() -> Value {
     json!({
         "title": "Publish the runbook", "period_start": "2026-01-01", "period_end": "2026-12-31",
@@ -169,14 +186,16 @@ async fn a_goal_is_agreed_followed_reviewed_and_frozen() {
         let goal = goal["pid"].as_str().expect("goal pid").to_string();
         let agree = format!("/api/me/goals/{goal}/agree");
 
+        let read = as_read(&request, &as_me, &mine, &goal).await;
         let hr_write = request
             .post(&agree)
             .add_header("authorization", hr.clone())
+            .json(&read)
             .await;
         assert_eq!(hr_write.status_code(), 404, "HR sees and does not agree");
-        let own = request.post(&agree).add_header("authorization", as_me.clone()).await;
+        let own = request.post(&agree).add_header("authorization", as_me.clone()).json(&read).await;
         assert_eq!(own.status_code(), 422, "the proposer cannot agree their own goal");
-        let stranger = request.post(&agree).add_header("authorization", as_peer.clone()).await;
+        let stranger = request.post(&agree).add_header("authorization", as_peer.clone()).json(&read).await;
         assert_eq!(stranger.status_code(), 404);
         let early = request
             .post(&format!("/api/me/goals/{goal}/check-ins"))
@@ -184,12 +203,16 @@ async fn a_goal_is_agreed_followed_reviewed_and_frozen() {
             .json(&json!({ "status": "on_track" }))
             .await;
         assert_eq!(early.status_code(), 422, "agree it first");
-        request.post(&agree).add_header("authorization", as_boss.clone()).await.assert_status_ok();
+        request.post(&agree).add_header("authorization", as_boss.clone()).json(&read).await.assert_status_ok();
 
         let edit = request
             .put(&format!("/api/me/goals/{goal}"))
             .add_header("authorization", as_me.clone())
-            .json(&a_goal())
+            .json(&{
+                let mut change = a_goal();
+                change["revision"] = read["revision"].clone();
+                change
+            })
             .await;
         assert_eq!(edit.status_code(), 422, "an agreed goal stays as agreed");
 
@@ -204,6 +227,7 @@ async fn a_goal_is_agreed_followed_reviewed_and_frozen() {
         request
             .post(&format!("/api/me/goals/{theirs}/agree"))
             .add_header("authorization", as_me.clone())
+            .json(&as_read(&request, &as_me, &mine, theirs).await)
             .await
             .assert_status_ok();
         let not_mine = request
@@ -518,7 +542,8 @@ async fn a_skill_goal_shows_the_declared_level_beside_its_target() {
             request
                 .put(&format!("/api/me/goals/{pid}"))
                 .add_header("authorization", as_me.clone())
-                .json(&json!({ "title": "Reach it soon", "period_start": "2026-01-01", "period_end": "2026-12-31", "skill_pid": skill }))
+                .json(&json!({ "title": "Reach it soon", "period_start": "2026-01-01", "period_end": "2026-12-31", "skill_pid": skill,
+                               "revision": as_read(&request, &as_me, &mine, &pid).await["revision"] }))
                 .await
                 .assert_status_ok();
             assert_eq!(evidence().await["target"], 3);
@@ -586,13 +611,15 @@ async fn a_goal_and_a_yearly_limit_are_judged_under_their_lock() {
             "UPDATE worker_goals SET status = 'withdrawn' WHERE pid = $1",
             request
                 .post(&format!("/api/me/goals/{}/agree", goals[0]))
-                .add_header("authorization", as_boss.clone()),
+                .add_header("authorization", as_boss.clone())
+                .json(&as_read(&request, &as_boss, &mine, &goals[0]).await),
         )
         .await;
         assert_eq!(agreed.status_code(), 422, "{}", agreed.text());
         request
             .post(&format!("/api/me/goals/{}/agree", goals[1]))
             .add_header("authorization", as_boss.clone())
+            .json(&as_read(&request, &as_boss, &mine, &goals[1]).await)
             .await
             .assert_status_ok();
         let checked = while_locked(

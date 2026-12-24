@@ -3394,7 +3394,9 @@
     "noManagerToApprove": "Non hai un responsabile registrato, quindi nessuno può ancora approvare una richiesta.",
     "courseRequests": "Richieste di corsi",
     "approve": "Approva",
-    "decline": "Rifiuta"
+    "decline": "Rifiuta",
+    "changedAgree": "Questo obiettivo è cambiato dopo che l'ha aperto. Lo rilegga prima di accettarlo.",
+    "changedEdit": "L'altra persona ha modificato questo obiettivo mentre scriveva. Il testo attuale è qui sopra e il suo è conservato. Salvando di nuovo sostituirà quello dell'altra persona."
   },
   "padr": {
     "link": "I miei colloqui di sviluppo",
@@ -3437,7 +3439,13 @@
     "correctHint": "Questo crea una nuova versione da firmare. La versione firmata viene conservata, e la data del prossimo colloquio non si sposta.",
     "earlier": "Versioni precedenti",
     "rollupTitle": "Colloqui di sviluppo per reparto",
-    "rollupNone": "Nessuna persona registrata."
+    "rollupNone": "Nessuna persona registrata.",
+    "changedSign": "Questo colloquio è cambiato dopo che l'ha aperto. Lo rilegga prima di firmare.",
+    "changedEdit": "L'altra persona ha modificato questo colloquio mentre scriveva. Il suo testo è conservato qui sotto. Salvando di nuovo sostituirà quello dell'altra persona.",
+    "nowSays": "Che cosa dice ora il colloquio",
+    "dropMine": "Scarta le mie modifiche",
+    "saveFirst": "Salvi o scarti le modifiche prima di firmare.",
+    "signedMeanwhile": "Questa versione è stata firmata mentre scriveva e non può più essere modificata. Il suo testo è qui da copiare."
   },
   "separation": {
     "title": "Scheda di cessazione",

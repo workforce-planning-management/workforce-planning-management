@@ -9730,7 +9730,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a goal until it is agreed. */
+        /** Change a goal until it is agreed. Send the `revision` you read; 409 when it changed since. */
         put: {
             parameters: {
                 query?: {
@@ -9766,7 +9766,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Agree a goal the other party proposed. HR is neither party. */
+        /** Agree a goal the other party proposed. Send the `revision` you read; 409 when it changed since. HR is neither party. */
         post: {
             parameters: {
                 query?: {
@@ -10282,7 +10282,7 @@ export interface paths {
             requestBody?: never;
             responses: never;
         };
-        /** Change the latest version until someone signs it: the reviewer or the person. */
+        /** Change the latest version until someone signs it: the reviewer or the person. Send the `revision` you read; 409 when it changed since. */
         put: {
             parameters: {
                 query?: {
@@ -10353,7 +10353,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign the latest version, dated today. The first signature freezes its content and objectives, and both signatures complete it. */
+        /** Sign the latest version, dated today. Send the `sign_revision` you read, which covers the objectives; 409 when anything changed since. The first signature freezes its content and objectives, and both signatures complete it. */
         post: {
             parameters: {
                 query?: {

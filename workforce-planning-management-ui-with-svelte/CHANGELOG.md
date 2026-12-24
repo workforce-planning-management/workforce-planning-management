@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — typed text survives a reload and a refusal (WPM-R326, WPM-T777, 2026-12-24)
+
+- **Yearly review:** adding or agreeing an objective, or saving a comment, no longer empties what you typed and had not saved. The review cannot be signed while there is
+  unsaved text; save it, or drop it.
+- **When the other person changed the review or the goal while you were writing,** the page shows what it says now and keeps your text; saving again replaces theirs.
+  Before, the last one to save won without a word, and a goal could be agreed in words the reader had not seen.
+- When the review was signed while you were writing, your text stays on the page to copy.
+- **Planning:** an escalation or decision note stays when it is refused, and saving one tolerance leaves what is typed in the others.
+- Skills ticked and not saved stay when the framework role is chosen again.
+- The eight new messages are translated by AI and not reviewed.
+
 ### Fixed — a failed read is never shown as none (WPM-R326, WPM-T779, 2026-12-24)
 
 - When your organizations cannot be read, every page says so and offers to try again. Before, pages said that you belong to none.

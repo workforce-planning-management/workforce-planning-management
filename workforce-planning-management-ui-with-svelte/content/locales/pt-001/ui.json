@@ -3394,7 +3394,9 @@
     "noManagerToApprove": "Não tem gestor registado, por isso ninguém pode aprovar um pedido por enquanto.",
     "courseRequests": "Pedidos de cursos",
     "approve": "Aprovar",
-    "decline": "Recusar"
+    "decline": "Recusar",
+    "changedAgree": "Este objetivo mudou depois de o abrir. Leia-o novamente antes de concordar.",
+    "changedEdit": "A outra pessoa alterou este objetivo enquanto escrevia. O que diz agora está acima e o seu texto foi mantido. Guardar de novo substitui o texto da outra pessoa."
   },
   "padr": {
     "link": "As minhas avaliações de desenvolvimento",
@@ -3437,7 +3439,13 @@
     "correctHint": "Isto cria uma nova versão para assinar. A versão assinada é mantida e a data da próxima avaliação não muda.",
     "earlier": "Versões anteriores",
     "rollupTitle": "Avaliações de desenvolvimento por departamento",
-    "rollupNone": "Nenhuma pessoa registada."
+    "rollupNone": "Nenhuma pessoa registada.",
+    "changedSign": "Esta avaliação mudou depois de a abrir. Leia-a novamente antes de assinar.",
+    "changedEdit": "A outra pessoa alterou esta avaliação enquanto escrevia. O seu texto foi mantido abaixo. Guardar de novo substitui o texto da outra pessoa.",
+    "nowSays": "O que a avaliação diz agora",
+    "dropMine": "Descartar as minhas alterações",
+    "saveFirst": "Guarde ou descarte as suas alterações antes de assinar.",
+    "signedMeanwhile": "Esta versão foi assinada enquanto escrevia e já não pode ser alterada. O seu texto está aqui para copiar."
   },
   "separation": {
     "title": "Registo de cessação de funções",

@@ -598,10 +598,10 @@ fn add_governance_paths(document: &mut Value) {
         },
         "/api/me/padrs/{pid}": {
             "get": { "tags": ["development"], "summary": "One PADR with every version and its objectives: the person, the reviewer and managers in the chain, not HR. Audited." },
-            "put": { "tags": ["development"], "summary": "Change the latest version until someone signs it: the reviewer or the person." }
+            "put": { "tags": ["development"], "summary": "Change the latest version until someone signs it: the reviewer or the person. Send the `revision` you read; 409 when it changed since." }
         },
         "/api/me/padrs/{pid}/sign": {
-            "post": { "tags": ["development"], "summary": "Sign the latest version, dated today. The first signature freezes its content and objectives, and both signatures complete it." }
+            "post": { "tags": ["development"], "summary": "Sign the latest version, dated today. Send the `sign_revision` you read, which covers the objectives; 409 when anything changed since. The first signature freezes its content and objectives, and both signatures complete it." }
         },
         "/api/me/padrs/{pid}/comment": {
             "post": { "tags": ["development"], "summary": "The person's comment on the latest version, open after signing because it is not content." }
@@ -635,10 +635,10 @@ fn add_governance_paths(document: &mut Value) {
             "post": { "tags": ["development"], "summary": "Propose a goal for someone in your reporting line." }
         },
         "/api/me/goals/{pid}": {
-            "put": { "tags": ["development"], "summary": "Change a goal until it is agreed." }
+            "put": { "tags": ["development"], "summary": "Change a goal until it is agreed. Send the `revision` you read; 409 when it changed since." }
         },
         "/api/me/goals/{pid}/agree": {
-            "post": { "tags": ["development"], "summary": "Agree a goal the other party proposed. HR is neither party." }
+            "post": { "tags": ["development"], "summary": "Agree a goal the other party proposed. Send the `revision` you read; 409 when it changed since. HR is neither party." }
         },
         "/api/me/goals/{pid}/status": {
             "post": { "tags": ["development"], "summary": "Move a goal on: in progress, an outcome, or withdrawn." }

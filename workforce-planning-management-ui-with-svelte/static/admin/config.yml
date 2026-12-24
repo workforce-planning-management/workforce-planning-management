@@ -4517,6 +4517,8 @@ collections:
               - { name: "courseRequests", label: "Course Requests", widget: string, required: false, i18n: true }
               - { name: "approve", label: "Approve", widget: string, required: false, i18n: true }
               - { name: "decline", label: "Decline", widget: string, required: false, i18n: true }
+              - { name: "changedAgree", label: "Changed Agree", widget: string, required: false, i18n: true }
+              - { name: "changedEdit", label: "Changed Edit", widget: text, required: false, i18n: true }
           - name: "padr"
             label: "Padr"
             widget: object
@@ -4565,6 +4567,12 @@ collections:
               - { name: "earlier", label: "Earlier", widget: string, required: false, i18n: true }
               - { name: "rollupTitle", label: "Rollup Title", widget: string, required: false, i18n: true }
               - { name: "rollupNone", label: "Rollup None", widget: string, required: false, i18n: true }
+              - { name: "changedSign", label: "Changed Sign", widget: string, required: false, i18n: true }
+              - { name: "changedEdit", label: "Changed Edit", widget: text, required: false, i18n: true }
+              - { name: "nowSays", label: "Now Says", widget: string, required: false, i18n: true }
+              - { name: "dropMine", label: "Drop Mine", widget: string, required: false, i18n: true }
+              - { name: "saveFirst", label: "Save First", widget: string, required: false, i18n: true }
+              - { name: "signedMeanwhile", label: "Signed Meanwhile", widget: text, required: false, i18n: true }
           - name: "separation"
             label: "Separation"
             widget: object

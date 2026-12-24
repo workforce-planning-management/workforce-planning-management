@@ -3424,7 +3424,9 @@
     "noManagerToApprove": "Nid oes rheolwr gennych ar gofnod, felly ni all neb gymeradwyo cais eto.",
     "courseRequests": "Ceisiadau am gyrsiau",
     "approve": "Cymeradwyo",
-    "decline": "Gwrthod"
+    "decline": "Gwrthod",
+    "changedAgree": "Newidiodd y nod hwn ar ôl i chi ei agor. Darllenwch ef eto cyn cytuno.",
+    "changedEdit": "Newidiodd y person arall y nod hwn tra oeddech yn ysgrifennu. Mae'r hyn y mae'n ei ddweud nawr uchod, ac mae eich testun wedi'i gadw. Bydd cadw eto yn disodli ei destun."
   },
   "padr": {
     "link": "Fy adolygiadau datblygu",
@@ -3467,7 +3469,13 @@
     "correctHint": "Mae hyn yn creu fersiwn newydd i'w llofnodi. Cedwir y fersiwn a lofnodwyd, ac nid yw dyddiad yr adolygiad nesaf yn symud.",
     "earlier": "Fersiynau cynharach",
     "rollupTitle": "Adolygiadau datblygu yn ôl adran",
-    "rollupNone": "Dim pobl wedi'u cofnodi."
+    "rollupNone": "Dim pobl wedi'u cofnodi.",
+    "changedSign": "Newidiodd yr adolygiad hwn ar ôl i chi ei agor. Darllenwch ef eto cyn llofnodi.",
+    "changedEdit": "Newidiodd y person arall yr adolygiad hwn tra oeddech yn ysgrifennu. Mae eich testun wedi'i gadw isod. Bydd cadw eto yn disodli ei destun.",
+    "nowSays": "Beth mae'r adolygiad yn ei ddweud nawr",
+    "dropMine": "Gollwng fy newidiadau",
+    "saveFirst": "Cadwch neu gollyngwch eich newidiadau cyn llofnodi.",
+    "signedMeanwhile": "Llofnodwyd y fersiwn hon tra oeddech yn ysgrifennu, felly ni ellir ei newid mwyach. Mae eich testun yma i'w gopïo."
   },
   "separation": {
     "title": "Cofnod gadael swydd",

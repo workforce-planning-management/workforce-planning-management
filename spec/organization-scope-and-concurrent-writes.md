@@ -117,6 +117,18 @@ A check made before the transaction can be stale by the time the write lands. Th
 transaction as the write. **Rejected:** retrying on a unique-key violation (not every rule is a unique key); an application-level
 mutex (it holds only within one process).
 
+### WPM-D271 — Two people writing one record name the revision they read (2026-12-24)
+
+A lock settles which of two writes comes first; it does not tell the second writer that the words changed. A yearly review and a proposed goal
+are written by two people, and each signs or agrees the other's words. So a read of either carries a **revision**, a hash of the content itself
+(`rules::revision`), and a change, a signature or an agreement names the revision its writer read. Another revision is refused `409`, and none
+is refused `422`. A review has two: `revision` is its content, which a change replaces, and `sign_revision` is the content with the objectives,
+which a signature is also given to. The person's comment and the first of two signatures make neither
+old. **Rejected:** a
+counter in a column (a migration, and every writer must remember to raise it); `updated_at` (these writes do not set it, and it says that a
+row changed, not that its words did); `If-Match` with an `ETag` (one read carries many goals, each with a revision of its own);
+the last write wins (a person could sign words they never saw).
+
 ## Tasks
 
 [WPM-T681–T684](tasks.md): the organization scope on writes (T681); subject access and the gates around it (T682); the

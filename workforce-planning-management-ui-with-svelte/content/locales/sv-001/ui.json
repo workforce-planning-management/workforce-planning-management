@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "Du har ingen chef registrerad, så ingen kan godkänna en ansökan ännu.",
     "courseRequests": "Kursansökningar",
     "approve": "Godkänn",
-    "decline": "Avslå"
+    "decline": "Avslå",
+    "changedAgree": "Det här målet ändrades efter att du öppnade det. Läs det igen innan du godkänner.",
+    "changedEdit": "Den andra personen ändrade det här målet medan du skrev. Det som står nu finns ovanför, och din text finns kvar. Om du sparar igen ersätts den andras text."
   },
   "padr": {
     "link": "Mina utvecklingssamtal",
@@ -3427,7 +3429,13 @@
     "correctHint": "Detta skapar en ny version att skriva under. Den undertecknade versionen behålls, och datumet då nästa utvärdering förfaller flyttas inte.",
     "earlier": "Tidigare versioner",
     "rollupTitle": "Utvecklingssamtal per avdelning",
-    "rollupNone": "Inga personer registrerade."
+    "rollupNone": "Inga personer registrerade.",
+    "changedSign": "Det här samtalet ändrades efter att du öppnade det. Läs det igen innan du skriver under.",
+    "changedEdit": "Den andra personen ändrade det här samtalet medan du skrev. Din text finns kvar nedanför. Om du sparar igen ersätts den andras text.",
+    "nowSays": "Vad samtalet säger nu",
+    "dropMine": "Släng mina ändringar",
+    "saveFirst": "Spara eller släng dina ändringar innan du skriver under.",
+    "signedMeanwhile": "Den här versionen skrevs under medan du skrev och kan inte längre ändras. Din text finns här så att du kan kopiera den."
   },
   "separation": {
     "title": "Avgångspost",

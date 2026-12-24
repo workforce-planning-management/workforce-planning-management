@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — typed text survives, and nobody signs words they have not read (WPM-T777, 2026-12-24)
+
+- Service: changing, signing or agreeing a yearly review or a goal names the revision that was read, and is refused (`409`) when the other person changed it
+  since. Interface: the page shows their words beside yours and keeps what you typed.
+
 ### Fixed — a failed read is never shown as none (WPM-T779, 2026-12-24)
 
 - Interface: a page says what it could not read, in its own place, and shows the rest; another organization's records are never left under the name of the one

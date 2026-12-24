@@ -18,7 +18,7 @@ use axa::prelude::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::{ensure_org_in_scope, record_rejection, unprocessable};
+use super::{conflict, ensure_org_in_scope, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::models::_entities::{
@@ -29,6 +29,7 @@ use crate::models::records;
 use crate::need_to_know::is_line_manager;
 use crate::rules::career::is_self;
 use crate::rules::individual_goals::{self as rules, MeasureShape, Party};
+use crate::rules::revision;
 use crate::sql_time::SqlDate;
 
 /// The caller's token subject.
@@ -146,6 +147,60 @@ async fn lock_goal(tx: &mut sqlx::PgConnection, id: i32) -> Result<worker_goals:
     .ok_or(Error::NotFound)
 }
 
+/// A goal's measures, in the order they were given.
+pub(crate) async fn measures_of(
+    connection: &mut sqlx::PgConnection,
+    goal: Uuid,
+) -> Result<Vec<goal_measures::Model>> {
+    Ok(sqlx::query_as!(
+        goal_measures::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, goal_pid, worker_pid, name, kind,
+                  unit, start_value, target_value, current_value, done
+             FROM goal_measures WHERE goal_pid = $1
+            ORDER BY id"#,
+        goal,
+    )
+    .fetch_all(connection)
+    .await?)
+}
+
+/// The revision of a goal's words (WPM-D271): what the two parties agree to, without its status or how far it has got.
+fn revision_of(goal: &worker_goals::Model, measures: &[goal_measures::Model]) -> String {
+    let measures: Vec<serde_json::Value> = measures
+        .iter()
+        .map(|m| {
+            serde_json::json!({
+                "name": m.name,
+                "kind": m.kind,
+                "unit": m.unit,
+                "start_value": m.start_value,
+                "target_value": m.target_value,
+            })
+        })
+        .collect();
+    revision::of(&serde_json::json!({
+        "title": goal.title,
+        "description": goal.description,
+        "period_start": goal.period_start,
+        "period_end": goal.period_end,
+        "skill_pid": goal.skill_pid,
+        "skill_target_level": goal.skill_target_level,
+        "plan_item_pid": goal.plan_item_pid,
+        "aligns_to": goal.aligns_to,
+        "measures": measures,
+    }))
+}
+
+/// Refuse a write by someone who has not read the goal as it stands under its lock.
+async fn check_read(
+    tx: &mut sqlx::PgConnection,
+    goal: &worker_goals::Model,
+    read: &str,
+) -> Result<()> {
+    let measures = measures_of(tx, goal.pid).await?;
+    revision::check(read, &revision_of(goal, &measures)).map_err(conflict)
+}
+
 /// Each read leaves one entry per goal, with the pid and no content (WPM-D164).
 pub(crate) async fn audit_reads(
     ctx: &AppContext,
@@ -218,9 +273,11 @@ pub(crate) async fn views(
     Ok(goals
         .iter()
         .map(|goal| {
+            let measures = measures.get(&goal.pid).cloned().or_empty();
             serde_json::json!({
                 "goal": goal,
-                "measures": measures.get(&goal.pid).cloned().or_empty(),
+                "revision": revision_of(goal, &measures),
+                "measures": measures,
                 "check_ins": check_ins.get(&goal.pid).cloned().or_empty(),
                 "skill_name": goal.skill_pid.and_then(|pid| skill_names.get(&pid)),
                 "plan_step": goal.plan_item_pid.and_then(|pid| plan_steps.get(&pid)),
@@ -442,6 +499,9 @@ pub(crate) struct GoalPayload {
     aligns_to: Option<String>,
     #[serde(default)]
     measures: Vec<MeasurePayload>,
+    /// The revision being changed: needed to change a goal, and unused when one is proposed (WPM-D271).
+    #[serde(default)]
+    revision: Option<String>,
 }
 
 /// What is wrong with a goal, if anything; its tidied description.
@@ -560,7 +620,8 @@ pub(crate) async fn propose_for_report(
 }
 
 /// `PUT /api/me/goals/{pid}` — change a goal until it is agreed; after that it is what both agreed to. A change by the party who did
-/// not propose it makes them the proposer, so the other must agree the new words (WPM-D177).
+/// not propose it makes them the proposer, so the other must agree the new words (WPM-D177). It names the revision its writer read,
+/// and `409` says the goal changed since (WPM-D271).
 #[debug_handler]
 pub(crate) async fn edit(
     State(ctx): State<AppContext>,
@@ -571,6 +632,10 @@ pub(crate) async fn edit(
     let (goal, worker) = goal_and_worker(&ctx, &pid).await?;
     let who = require_party(&ctx, &caller, &worker).await?;
     let description = checked(&payload)?;
+    let read = payload
+        .revision
+        .as_deref()
+        .ok_or_else(|| unprocessable("name the revision you read"))?;
     check_links(&ctx, &worker, &payload).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let goal = lock_goal(&mut tx, goal.id).await?;
@@ -579,6 +644,7 @@ pub(crate) async fn edit(
             "an agreed goal cannot be edited; withdraw it and propose another",
         ));
     }
+    check_read(&mut tx, &goal, read).await?;
     let counter_proposal = goal.proposed_by != who.as_str();
     // A form that does not show the target keeps it, as with measures; a different skill drops it.
     let skill_target_level =
@@ -615,12 +681,20 @@ pub(crate) async fn edit(
     format::json(serde_json::json!({ "pid": goal.pid }))
 }
 
-/// `POST /api/me/goals/{pid}/agree` — the other party agrees. HR is neither party.
+/// `POST /api/me/goals/{pid}/agree` body.
+#[derive(Debug, Deserialize)]
+pub(crate) struct AgreePayload {
+    /// The revision being agreed (WPM-D271).
+    revision: String,
+}
+
+/// `POST /api/me/goals/{pid}/agree` — the other party agrees the words they read. HR is neither party.
 #[debug_handler]
 pub(crate) async fn agree(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
+    Json(payload): Json<AgreePayload>,
 ) -> Result<Response> {
     let (goal, worker) = goal_and_worker(&ctx, &pid).await?;
     let who = require_party(&ctx, &caller, &worker).await?;
@@ -631,6 +705,7 @@ pub(crate) async fn agree(
             "only the other party can agree a proposed goal",
         ));
     }
+    check_read(&mut tx, &goal, &payload.revision).await?;
     let status = sqlx::query_scalar!(
         "UPDATE worker_goals SET status = 'agreed', agreed_on = $2 WHERE id = $1 RETURNING status",
         goal.id,

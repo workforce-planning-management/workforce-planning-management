@@ -2,7 +2,6 @@
 //! them for any other. Every route resolves the person from the token. A request names a course and a decision, and holds no reason.
 
 use crate::sql_time::SqlDate;
-use axa::error::ErrorDetail;
 use axa::extract::{Json, Path};
 use axa::prelude::*;
 use serde::Deserialize;
@@ -11,7 +10,7 @@ use uuid::Uuid;
 
 use super::individual_goals::{reports_of, subject};
 use super::me::{me_worker, my_row_owner};
-use super::unprocessable;
+use super::{conflict, unprocessable};
 use crate::auth::MaybeAuthUser;
 use crate::db::{self, is_unique_violation, pool};
 use crate::models::_entities::workers;
@@ -32,13 +31,6 @@ struct CourseRequest {
 #[derive(Debug, Deserialize)]
 pub(crate) struct StartPayload {
     course_ref: String,
-}
-
-fn conflict(message: &str) -> Error {
-    Error::CustomError(
-        axum::http::StatusCode::CONFLICT,
-        ErrorDetail::new("conflict", message),
-    )
 }
 
 /// One catalogue row for a course.

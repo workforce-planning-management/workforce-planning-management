@@ -155,12 +155,16 @@
     },
   );
   async function loadDetail() {
-    plan = null;
-    forecast = null;
-    alignment = null;
-    cost = null;
-    tolerances = null;
-    escalations = [];
+    // Another plan clears the last one's figures at once. The same plan, read again after a save, stays on show until the new
+    // reading is here, so what is typed in it stays too (WPM-T777).
+    if (plan?.pid !== selected) {
+      plan = null;
+      forecast = null;
+      alignment = null;
+      cost = null;
+      tolerances = null;
+      escalations = [];
+    }
     if (!selected) return;
     await readDetail();
   }
@@ -208,14 +212,21 @@
     if (!org && organizationRefs.length > 0) org = organizationRefs[0] ?? "";
   });
 
-  async function run(action: () => Promise<unknown>) {
+  /** Do a write, then read the plans again. `false` when the write was refused, so a form keeps what was typed (WPM-T777). */
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     error = null;
     try {
       await action();
+    } catch (cause) {
+      error = message(cause);
+      return false;
+    }
+    try {
       await loadAll();
     } catch (cause) {
       error = message(cause);
     }
+    return true;
   }
 
   async function toggleObjective(lineId: string, current: string[], objective: string) {

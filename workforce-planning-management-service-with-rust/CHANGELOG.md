@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A yearly review and a goal are changed, signed and agreed by revision** (WPM-D271, WPM-T777). `GET /api/me/padrs/{pid}` answers a `revision` and a `sign_revision`, and
+  every goal a `revision`. *Upgrade:* `PUT /api/me/padrs/{pid}`, `PUT /api/me/goals/{pid}` and `POST /api/me/goals/{pid}/agree` need `revision` in the body, and
+  `POST /api/me/padrs/{pid}/sign` needs `sign_revision`. Another revision is refused `409`, so nobody replaces, signs or agrees words they have not read.
 - **Candidates, expiring training and succession plans are paged** (WPM-R306, WPM-T785): 500 rows at most, with `Link: rel="next"` while more follow. They are filtered
   before they are cut, so a page is no longer short, or empty, because of rows the caller may not see. *Upgrade:* a client that read up to 1,000
   candidates in one call must follow the link.

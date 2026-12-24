@@ -124,6 +124,45 @@ async fn count(ctx: &axa::AppContext, sql: String) -> i64 {
     row.try_get::<i64, _>(0).unwrap()
 }
 
+/// The named revision of a review, as this caller reads it now (WPM-D271).
+async fn revision(request: &axa_test::TestServer, who: &str, padr: &str, name: &str) -> String {
+    let view: Value = request
+        .get(&format!("/api/me/padrs/{padr}"))
+        .add_header("authorization", who.to_string())
+        .await
+        .json();
+    view[name].as_str().expect("a revision").to_string()
+}
+
+/// The content with the revision it changes.
+fn changing(content: &Value, revision: &str) -> Value {
+    let mut body = content.clone();
+    body["revision"] = json!(revision);
+    body
+}
+
+/// The revision of a goal, as this caller reads it now (WPM-D271).
+async fn goal_revision(
+    request: &axa_test::TestServer,
+    who: &str,
+    worker: &str,
+    goal: &str,
+) -> String {
+    let read: Value = request
+        .get(&format!("/api/workers/{worker}/goals"))
+        .add_header("authorization", who.to_string())
+        .await
+        .json();
+    read["goals"]
+        .as_array()
+        .expect("goals")
+        .iter()
+        .find(|row| row["goal"]["pid"] == goal)
+        .and_then(|row| row["revision"].as_str())
+        .expect("the goal's revision")
+        .to_string()
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
@@ -287,6 +326,7 @@ async fn a_padr_is_opened_written_signed_and_corrected() {
         let early = request
             .post(&format!("/api/me/padrs/{padr}/sign"))
             .add_header("authorization", as_boss.clone())
+            .json(&json!({ "sign_revision": revision(&request, &as_boss, &padr, "sign_revision").await }))
             .await;
         assert_eq!(early.status_code(), 422);
         let content = json!({
@@ -298,7 +338,7 @@ async fn a_padr_is_opened_written_signed_and_corrected() {
         let not_theirs = request
             .put(&path)
             .add_header("authorization", as_top.clone())
-            .json(&content)
+            .json(&changing(&content, &revision(&request, &as_top, &padr, "revision").await))
             .await;
         assert_eq!(not_theirs.status_code(), 422, "the chain reads and does not write");
         let wrong_step = request
@@ -307,13 +347,14 @@ async fn a_padr_is_opened_written_signed_and_corrected() {
             .json(&json!({
                 "period_start": "2027-01-01", "period_end": "2027-12-31",
                 "development_needs": [{ "need": "Coaching", "plan_item_pid": uuid::Uuid::new_v4() }],
+                "revision": revision(&request, &as_boss, &padr, "revision").await,
             }))
             .await;
         assert_eq!(wrong_step.status_code(), 422);
         request
             .put(&path)
             .add_header("authorization", as_boss.clone())
-            .json(&content)
+            .json(&changing(&content, &revision(&request, &as_boss, &padr, "revision").await))
             .await
             .assert_status_ok();
 
@@ -321,6 +362,7 @@ async fn a_padr_is_opened_written_signed_and_corrected() {
         let signed: Value = request
             .post(&format!("/api/me/padrs/{padr}/sign"))
             .add_header("authorization", as_boss.clone())
+            .json(&json!({ "sign_revision": revision(&request, &as_boss, &padr, "sign_revision").await }))
             .await
             .json();
         assert_eq!(signed["complete"], false);
@@ -331,23 +373,26 @@ async fn a_padr_is_opened_written_signed_and_corrected() {
         let twice = request
             .post(&format!("/api/me/padrs/{padr}/sign"))
             .add_header("authorization", as_boss.clone())
+            .json(&json!({ "sign_revision": revision(&request, &as_boss, &padr, "sign_revision").await }))
             .await;
         assert_eq!(twice.status_code(), 422);
         let frozen = request
             .put(&path)
             .add_header("authorization", as_me.clone())
-            .json(&content)
+            .json(&changing(&content, &revision(&request, &as_me, &padr, "revision").await))
             .await;
         assert_eq!(frozen.status_code(), 422, "signed content is frozen");
         propose(goal("Added after signing", "2027-02-01", "2027-03-01")).await;
         let top_sign = request
             .post(&format!("/api/me/padrs/{padr}/sign"))
             .add_header("authorization", as_top.clone())
+            .json(&json!({ "sign_revision": revision(&request, &as_top, &padr, "sign_revision").await }))
             .await;
         assert_eq!(top_sign.status_code(), 422);
         let done: Value = request
             .post(&format!("/api/me/padrs/{padr}/sign"))
             .add_header("authorization", as_me.clone())
+            .json(&json!({ "sign_revision": revision(&request, &as_me, &padr, "sign_revision").await }))
             .await
             .json();
         assert_eq!(done["complete"], true);
@@ -468,13 +513,14 @@ async fn a_padr_is_opened_written_signed_and_corrected() {
         request
             .put(&format!("/api/me/padrs/{theirs}"))
             .add_header("authorization", as_boss.clone())
-            .json(&content)
+            .json(&changing(&content, &revision(&request, &as_boss, &theirs, "revision").await))
             .await
             .assert_status_ok();
         let before = count(&ctx, format!("SELECT count(*) FROM notifications WHERE worker_pid = '{boss_pid}' AND kind = 'padr_to_sign'")).await;
         let first: Value = request
             .post(&format!("/api/me/padrs/{theirs}/sign"))
             .add_header("authorization", as_peer.clone())
+            .json(&json!({ "sign_revision": revision(&request, &as_peer, &theirs, "sign_revision").await }))
             .await
             .json();
         assert_eq!(first["complete"], false, "{first}");
@@ -568,7 +614,7 @@ async fn a_waiting_goal_tells_the_other_party_and_a_change_goes_back_to_them() {
         request
             .put(&format!("/api/me/goals/{goal}"))
             .add_header("authorization", as_me.clone())
-            .json(&body)
+            .json(&changing(&body, &goal_revision(&request, &as_me, &mine, &goal).await))
             .await
             .assert_status_ok();
         assert_eq!(waiting(&boss_pid).await, 1);
@@ -578,18 +624,20 @@ async fn a_waiting_goal_tells_the_other_party_and_a_change_goes_back_to_them() {
         request
             .put(&format!("/api/me/goals/{goal}"))
             .add_header("authorization", as_boss.clone())
-            .json(&changed)
+            .json(&changing(&changed, &goal_revision(&request, &as_boss, &mine, &goal).await))
             .await
             .assert_status_ok();
         assert_eq!(waiting(&mine).await, 1);
         let alone = request
             .post(&format!("/api/me/goals/{goal}/agree"))
             .add_header("authorization", as_boss.clone())
+            .json(&json!({ "revision": goal_revision(&request, &as_boss, &mine, &goal).await }))
             .await;
         assert_eq!(alone.status_code(), 422);
         request
             .post(&format!("/api/me/goals/{goal}/agree"))
             .add_header("authorization", as_me.clone())
+            .json(&json!({ "revision": goal_revision(&request, &as_me, &mine, &goal).await }))
             .await
             .assert_status_ok();
 
@@ -656,6 +704,133 @@ async fn a_waiting_goal_tells_the_other_party_and_a_change_goes_back_to_them() {
             .expect("the goal");
         assert_eq!(row["skill_name"], format!("Facilitation {org}"));
         assert_eq!(row["goal"]["aligns_to"], "objective:reliability");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one scenario read top to bottom
+// Nobody replaces, signs or agrees words they have not read (WPM-T777, WPM-D271).
+async fn a_write_over_words_not_read_is_refused() {
+    let (keys, kid) = keys_and_kid();
+    set_env(&keys);
+    let (me, boss) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+    let as_me = bearer(sign_as(&kid, &me.to_string(), &[]));
+    let as_boss = bearer(sign_as(&kid, &boss.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-user", &[("svc", &["true"])]));
+
+    request::<App, _, _>(|request, _ctx| async move {
+        let org = format!("organization:{}", uuid::Uuid::new_v4());
+        let boss_pid = worker(&request, &svc, &org, &boss.to_string(), "R-1", None).await;
+        let mine = worker(&request, &svc, &org, &me.to_string(), "R-2", Some(&boss_pid)).await;
+        let opened: Value = request
+            .post(&format!("/api/me/reports/{mine}/padrs"))
+            .add_header("authorization", as_boss.clone())
+            .json(&json!({ "period_start": "2027-01-01", "period_end": "2027-12-31" }))
+            .await
+            .json();
+        let padr = opened["pid"].as_str().expect("padr pid").to_string();
+        let path = format!("/api/me/padrs/{padr}");
+        let sign_path = format!("{path}/sign");
+        let content = |summary: &str| {
+            json!({ "period_start": "2027-01-01", "period_end": "2027-12-31",
+                    "values_summary": summary, "wellbeing_offered": true })
+        };
+
+        // Both open the review; the reviewer saves first, and the person's save is refused and changes nothing.
+        let both_read = revision(&request, &as_boss, &padr, "revision").await;
+        assert_eq!(both_read, revision(&request, &as_me, &padr, "revision").await);
+        let silent = request
+            .put(&path)
+            .add_header("authorization", as_boss.clone())
+            .json(&content("no revision named"))
+            .await;
+        assert_eq!(silent.status_code(), 422, "{}", silent.text());
+        let saved: Value = request
+            .put(&path)
+            .add_header("authorization", as_boss.clone())
+            .json(&changing(&content("The reviewer's words"), &both_read))
+            .await
+            .json();
+        assert_eq!(saved["revision"], revision(&request, &as_boss, &padr, "revision").await.as_str());
+        let late = request
+            .put(&path)
+            .add_header("authorization", as_me.clone())
+            .json(&changing(&content("The person's words"), &both_read))
+            .await;
+        assert_eq!(late.status_code(), 409, "{}", late.text());
+        let view: Value = request.get(&path).add_header("authorization", as_me.clone()).await.json();
+        assert_eq!(view["versions"][0]["version"]["values_summary"], "The reviewer's words");
+        let read_to_sign = view["sign_revision"].as_str().expect("a revision").to_string();
+
+        // A comment is not content, so it makes nothing old.
+        request
+            .post(&format!("{path}/comment"))
+            .add_header("authorization", as_me.clone())
+            .json(&json!({ "comment": "Thank you." }))
+            .await
+            .assert_status_ok();
+        assert_eq!(read_to_sign, revision(&request, &as_me, &padr, "sign_revision").await);
+
+        // An objective added after reading is part of what a signature is given to, and not of what a change replaces.
+        let before = revision(&request, &as_me, &padr, "revision").await;
+        let made: Value = request
+            .post(&format!("/api/me/reports/{mine}/goals"))
+            .add_header("authorization", as_boss.clone())
+            .json(&json!({ "title": "Run the rota", "period_start": "2027-01-01", "period_end": "2027-06-30" }))
+            .await
+            .json();
+        let goal = made["pid"].as_str().expect("goal pid").to_string();
+        assert_eq!(before, revision(&request, &as_me, &padr, "revision").await);
+        let unseen = request
+            .post(&sign_path)
+            .add_header("authorization", as_me.clone())
+            .json(&json!({ "sign_revision": read_to_sign }))
+            .await;
+        assert_eq!(unseen.status_code(), 409, "{}", unseen.text());
+
+        // The person reads the goal, the manager changes it, and the person's agreement to the old words is refused.
+        let old_goal = goal_revision(&request, &as_me, &mine, &goal).await;
+        request
+            .put(&format!("/api/me/goals/{goal}"))
+            .add_header("authorization", as_boss.clone())
+            .json(&json!({ "title": "Run the rota alone", "period_start": "2027-01-01", "period_end": "2027-06-30",
+                           "revision": old_goal }))
+            .await
+            .assert_status_ok();
+        let agree = format!("/api/me/goals/{goal}/agree");
+        let old_words = request
+            .post(&agree)
+            .add_header("authorization", as_me.clone())
+            .json(&json!({ "revision": old_goal }))
+            .await;
+        assert_eq!(old_words.status_code(), 409, "{}", old_words.text());
+        let over = request
+            .put(&format!("/api/me/goals/{goal}"))
+            .add_header("authorization", as_me.clone())
+            .json(&json!({ "title": "Mine", "period_start": "2027-01-01", "period_end": "2027-06-30", "revision": old_goal }))
+            .await;
+        assert_eq!(over.status_code(), 409, "{}", over.text());
+        request
+            .post(&agree)
+            .add_header("authorization", as_me.clone())
+            .json(&json!({ "revision": goal_revision(&request, &as_me, &mine, &goal).await }))
+            .await
+            .assert_status_ok();
+
+        // Both read the same review; the first signature freezes it and does not make the second reader's reading old.
+        let person_read = revision(&request, &as_me, &padr, "sign_revision").await;
+        for who in [&as_boss, &as_me] {
+            request
+                .post(&sign_path)
+                .add_header("authorization", who.clone())
+                .json(&json!({ "sign_revision": person_read }))
+                .await
+                .assert_status_ok();
+        }
+        assert_eq!(person_read, revision(&request, &as_me, &padr, "sign_revision").await);
     })
     .await;
 }

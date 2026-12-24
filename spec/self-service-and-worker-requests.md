@@ -176,11 +176,12 @@ A person changes these about themselves without HR, each by a route of its own u
 
 ## WPM-R326 — The interface does not lose or invent a person's data (built in part)
 
-From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775, T776, T779 and T780 are built, the rest proposed. It holds for every screen, not only a person's own.
+From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775, T776, T777, T779 and T780 are built, the rest proposed. It holds for every screen, not only a person's own.
 
 - A form that replaces a whole record is not offered until that record has been read. (WPM-T775)
 - Dismissing a prompt or a dialog sends nothing. (WPM-T776)
-- Typed text stays after a reload or a refusal, and a write over a version the writer has not read is refused. (WPM-T777)
+- Typed text stays after a reload or a refusal, and a write over a version the writer has not read is refused (WPM-D271). The person is shown
+  what the record says now beside their own text, and chooses. Nothing is signed while there is unsaved text. (WPM-T777)
 - One action has one idempotency key until it succeeds, and its button is busy meanwhile. This holds for the mobile apps too. (WPM-T778)
 - A failed read says it failed, in the place of what it would have shown, and hides nothing else. It is never shown as empty, none or zero, and the
   records of the last organization chosen are never left under the name of the next. A secondary read that the service refuses is left out without

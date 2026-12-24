@@ -50,7 +50,7 @@ the reviews they feed.
   here may carry an optional `aligns_to` reference (an EntityRef URN) that WPM never resolves or fetches, so WPM works with no sibling (the
   independence rule). WPM holds no company-wide OKR tree.
 
-- **WPM-D177 Changing a proposal makes it yours to propose.** Either party may change a goal until it is agreed. A change by the party who did not propose it makes them the proposer, so the other must agree the new words. Otherwise a manager could rewrite a person's goal and agree it alone, and the person would be held to something they never saw. (Chosen in the build, 2026-11-05.)
+- **WPM-D177 Changing a proposal makes it yours to propose.** Either party may change a goal until it is agreed. A change by the party who did not propose it makes them the proposer, so the other must agree the new words. Otherwise a manager could rewrite a person's goal and agree it alone, and the person would be held to something they never saw. (Chosen in the build, 2026-11-05.) The same holds between reading and pressing: an agreement names the words it was given to, and is refused when they changed (WPM-D271).
 
 - **WPM-D180 Evidence does not move a goal.** Reaching the level does not achieve a goal and falling short does not fail one, because the two people agreed the goal and only they close it. Declared level is the person's own statement, so the evidence is as good as that and no better. (Chosen in the build, 2026-11-05, not yet confirmed by the owner.)
 

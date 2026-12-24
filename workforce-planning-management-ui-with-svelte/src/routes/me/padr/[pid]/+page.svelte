@@ -7,7 +7,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { conflicted, errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import GoalCard from "#lib/components/GoalCard.svelte";
   import GoalForm from "#lib/components/GoalForm.svelte";
@@ -41,6 +41,26 @@
   let wellbeing = $state<"" | "yes" | "no">("");
   let needs = $state<PadrNeed[]>([]);
   let comment = $state("");
+  // What the fields held when they were last filled from the review, and the reading that filled them: a reload replaces only
+  // fields nobody has typed in, so an objective added or a goal agreed below never loses text (WPM-T777).
+  let filled = $state("");
+  let filledFrom = $state("");
+  let filledComment = $state("");
+  let shown = "";
+
+  const draft = $derived({
+    period_start: periodStart,
+    period_end: periodEnd,
+    ...(summary.trim() ? { values_summary: summary.trim() } : {}),
+    wellbeing_offered: wellbeing === "" ? null : wellbeing === "yes",
+    development_needs: needs
+      .filter((row) => row.need.trim())
+      .map((row) => ({ need: row.need.trim(), plan_item_pid: row.plan_item_pid || null })),
+  });
+  const typed = $derived(JSON.stringify(draft));
+  const unsaved = $derived(view !== null && typed !== filled);
+  // The other person changed the review after this text was begun.
+  const moved = $derived(unsaved && view !== null && view.revision !== filledFrom);
 
   const latest = $derived(view?.versions.at(-1) ?? null);
   // An objective starts with this version's period, as a value for the form's date fields.
@@ -58,6 +78,18 @@
   );
   const stepLabels = $derived(new Map(steps.map((step) => [step.pid, step.label])));
 
+  function fill(found: PadrView) {
+    const version = found.versions.at(-1)?.version;
+    if (!version) return;
+    periodStart = version.period_start;
+    periodEnd = version.period_end;
+    summary = version.values_summary ?? "";
+    wellbeing = version.wellbeing_offered === null ? "" : version.wellbeing_offered ? "yes" : "no";
+    needs = version.development_needs.map((row) => ({ ...row }));
+    filled = typed;
+    filledFrom = found.revision;
+  }
+
   const load = guardedLoad(
     async () => {
       const found = await getPadr(pid);
@@ -65,20 +97,16 @@
       return { found, catalogue, plans };
     },
     ({ found, catalogue, plans }) => {
+      const another = shown !== found.pid;
+      if (another || !unsaved) fill(found);
+      const written = found.versions.at(-1)?.version.reviewee_comment ?? "";
+      if (another || comment === filledComment) comment = filledComment = written;
+      shown = found.pid;
       view = found;
       const named = new Map(catalogue.map((skill) => [skill.pid, skill.name]));
       steps = plans.plans.flatMap((plan) =>
         plan.items.map((item) => ({ pid: item.pid, label: named.get(item.skill_pid) ?? t("common.unknown") })),
       );
-      const version = found.versions.at(-1)?.version;
-      if (version) {
-        periodStart = version.period_start;
-        periodEnd = version.period_end;
-        summary = version.values_summary ?? "";
-        wellbeing = version.wellbeing_offered === null ? "" : version.wellbeing_offered ? "yes" : "no";
-        needs = version.development_needs.map((row) => ({ ...row }));
-        comment = version.reviewee_comment ?? "";
-      }
     },
     (cause) => {
       error = errorText(cause);
@@ -100,24 +128,47 @@
     }
   }
 
-  function save(event: SubmitEvent) {
+  async function save(event: SubmitEvent) {
     event.preventDefault();
-    void run(() =>
-      editPadr(pid, {
-        period_start: periodStart,
-        period_end: periodEnd,
-        ...(summary.trim() ? { values_summary: summary.trim() } : {}),
-        wellbeing_offered: wellbeing === "" ? null : wellbeing === "yes",
-        development_needs: needs
-          .filter((row) => row.need.trim())
-          .map((row) => ({ need: row.need.trim(), plan_item_pid: row.plan_item_pid || null })),
-      }),
-    );
+    if (!view) return;
+    error = null;
+    const sent = typed;
+    try {
+      // While `moved`, what the review says now is on show beside the text, so saving is a choice to replace it.
+      const saved = await editPadr(pid, { ...draft, revision: moved ? view.revision : filledFrom });
+      filled = sent;
+      filledFrom = saved.revision;
+      await load();
+    } catch (cause) {
+      const said = errorText(cause);
+      // Changed or signed by the other person: read it again, and say which beside the text.
+      await load();
+      if (editable && !moved) error = said;
+    }
+  }
+
+  /** Sign what is on show, and nothing else: when it changed, show it again and ask again. */
+  async function sign() {
+    if (!view || unsaved) return;
+    error = null;
+    const read = view.sign_revision;
+    try {
+      await signPadr(pid, read);
+      await load();
+    } catch (cause) {
+      const said = errorText(cause);
+      if (conflicted(cause)) await load();
+      error = view.sign_revision === read ? said : t("padr.changedSign");
+    }
   }
 
   function saveComment(event: SubmitEvent) {
     event.preventDefault();
-    void run(() => commentOnPadr(pid, comment));
+    const sent = comment;
+    void run(async () => {
+      await commentOnPadr(pid, sent);
+      filledComment = sent;
+    });
   }
 
   async function addObjective(body: GoalBody) {
@@ -142,8 +193,28 @@
     <p data-testid="padr-completed">{t("padr.completedOn")}: {formatDate(view.completed_on)}</p>
   {/if}
 
+  {#snippet dropMine()}
+    <button type="button" data-testid="padr-drop" onclick={() => view && fill(view)}>{t("padr.dropMine")}</button>
+  {/snippet}
+
+  {#if editable && moved}
+    <div class="moved" data-testid="padr-moved">
+      <p role="alert">{t("padr.changedEdit")}</p>
+      <h2>{t("padr.nowSays")}</h2>
+      <PadrVersionView version={latest} {stepLabels} liveObjectives={[]} onchange={load} contentOnly />
+      {@render dropMine()}
+    </div>
+  {:else if writes && !editable && unsaved}
+    <div class="panel" data-testid="padr-kept">
+      <p role="alert">{t("padr.signedMeanwhile")}</p>
+      <p class="kept">{summary}</p>
+      <ul>{#each draft.development_needs as row, index (index)}<li>{row.need}</li>{/each}</ul>
+      {@render dropMine()}
+    </div>
+  {/if}
+
   {#if editable}
-    <form class="panel" onsubmit={save} data-testid="padr-form">
+    <form class="panel" onsubmit={(event) => void save(event)} data-testid="padr-form">
       <label>{t("padr.periodStart")} <input type="date" bind:value={periodStart} required /></label>
       <label>{t("padr.periodEnd")} <input type="date" bind:value={periodEnd} required /></label>
       <label>
@@ -218,7 +289,17 @@
     </p>
     {#if writes && !mySignature}
       <p class="muted">{t("padr.signHint")}</p>
-      <button type="button" data-testid="padr-sign" onclick={() => void run(() => signPadr(pid))}>{t("padr.sign")}</button>
+      <button
+        type="button"
+        data-testid="padr-sign"
+        disabled={unsaved}
+        aria-describedby={unsaved ? "padr-save-first" : undefined}
+        onclick={() => void sign()}>{t("padr.sign")}</button
+      >
+      {#if unsaved}
+        <p id="padr-save-first" data-testid="padr-save-first">{t("padr.saveFirst")}</p>
+        {#if editable && !moved}{@render dropMine()}{/if}
+      {/if}
     {/if}
   </section>
 
@@ -251,6 +332,13 @@
 {/if}
 
 <style>
+  .moved {
+    margin-block-end: 1rem;
+  }
+  .kept {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   form label {
     display: flex;
     flex-direction: column;
