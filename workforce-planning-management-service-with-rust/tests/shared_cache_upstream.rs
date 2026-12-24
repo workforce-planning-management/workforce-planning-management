@@ -41,6 +41,28 @@ async fn organization_names_are_shared_and_person_names_are_not() {
                 }
             }),
         );
+    // A worker service that answers its first request with an error whose body has a `title`, and then with the name.
+    let refusals = Arc::new(AtomicUsize::new(0));
+    let refused = refusals.clone();
+    let app = app.route(
+        "/api/workers/{id}",
+        get(move |Path(_): Path<String>| {
+            let refused = refused.clone();
+            async move {
+                if refused.fetch_add(1, Ordering::SeqCst) == 0 {
+                    (
+                        axum::http::StatusCode::NOT_FOUND,
+                        Json(json!({ "title": "Not Found" })),
+                    )
+                } else {
+                    (
+                        axum::http::StatusCode::OK,
+                        Json(json!({ "name": "Grace Hopper" })),
+                    )
+                }
+            }
+        }),
+    );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -51,6 +73,7 @@ async fn organization_names_are_shared_and_person_names_are_not() {
             &base,
         );
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_PERSON_SERVICE_URL", &base);
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_WORKER_SERVICE_URL", &base);
         std::env::set_var(
             "WORKFORCE_PLANNING_MANAGEMENT_COURSE_SERVICE_URL",
             "http://127.0.0.1:1",
@@ -123,6 +146,15 @@ async fn organization_names_are_shared_and_person_names_are_not() {
     for namespace in Namespace::ALL {
         assert_eq!(cache::get(namespace, &person).await, None, "{namespace:?}");
     }
+
+    // An error is not a name, and is not remembered: the next lookup asks again (WPM-T787).
+    let worker = EntityRef::from_str(&format!("worker:{}", uuid::Uuid::new_v4())).unwrap();
+    assert_eq!(clients::display_name(&worker).await, None);
+    assert_eq!(
+        clients::display_name(&worker).await.as_deref(),
+        Some("Grace Hopper")
+    );
+    assert_eq!(refusals.load(Ordering::SeqCst), 2);
 
     // A sibling that is down is a plain miss, and nothing is cached for it.
     let course = format!("course:{}", uuid::Uuid::new_v4());

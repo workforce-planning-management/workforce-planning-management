@@ -8667,9 +8667,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [ ] WPM-T768 (2026-12-22) **Ending employment has a date and does what the spec says.** *(WPM-R323)* Medium. An effective date, by default the
       leaver record's last day; future shifts, open enrolments and posts held are dealt with in the same transaction, or [hr-core.md](hr-core.md)
       is corrected. **Owner:** which.
-- [ ] WPM-T769 (2026-12-22) **Hiring follows the requisition and the worker rules.** *(WPM-R324, WPM-R1)* Medium. One validation for create, hire and
+- [x] WPM-T769 (2026-12-22) **Hiring follows the requisition and the worker rules.** *(WPM-R324, WPM-R1)* Medium. One validation for create, hire and
       update; `CHECK` constraints on `workers`; the requisition is locked and judged at the hire; one live application for each candidate and
       requisition.
+      *Done 2026-12-24:* `Problems::employment_figures` and `lifecycle::check_hire`; migration 000151 marks rows already outside the rules and leaves them
+      writable. One live application is held by the requisition's lock, not by an index, because a database may already hold two. Tests:
+      `a_hire_obeys_its_requisition_and_the_worker_rules` and the upgrade from v0.1.4.
 - [x] WPM-T770 (2026-12-22) **No day of leave is charged twice, and a handed-over shift is checked.** *(WPM-R325, WPM-R5, WPM-R6)* Medium. Refuse a
       request that overlaps a live one, under the existing leave lock. Use one overlap-and-leave check for assigning and handing over a shift;
       the bulk handover reports the shifts that could not move.
@@ -8680,13 +8683,17 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       shared review. **Acceptance:** a held-lock test for each in `concurrent_writes.rs` that fails without the lock.
       *Done 2026-12-24.* A position's grade too. The test holds the row's lock and waits until the database reports a request waiting for it, so a handler
       with no lock fails it. The tests for goals and the yearly limit need a signed-in person and are in `tests/enforcement/individual_goals.rs`.
-- [ ] WPM-T772 (2026-12-22) **A finalised payroll stays readable and complete.** *(WPM-R13)* Medium. A run's payslips are read in one query, deleted
+- [x] WPM-T772 (2026-12-22) **A finalised payroll stays readable and complete.** *(WPM-R13)* Medium. A run's payslips are read in one query, deleted
       workers included; a benefit in another currency is refused at enrolment or reported by the run; an absent salary is unknown, not 0.
+      *Done 2026-12-24:* the run reports the benefit, because a salary can change currency after the enrolment; its page shows it in the 21 languages (AI-written,
+      unreviewed). The absent salary has no test of its own.
 - [ ] WPM-T773 (2026-12-22) **A monthly minimum wage is compared by the month.** *(WPM-R218, WPM-D267)* Medium. Pay of exactly the monthly minimum is
       `below` in a month of 31 calendar days, and pay 7.5% under it is `ok` in February (run). **Owner:** WPM-D267.
-- [ ] WPM-T774 (2026-12-22) **The start check and the what-if agree, and an unknown is not a fit.** *(WPM-D141)* Medium. A silent peer's pool answers
+- [x] WPM-T774 (2026-12-22) **The start check and the what-if agree, and an unknown is not a fit.** *(WPM-D141)* Medium. A silent peer's pool answers
       unknown in the start check (missed by WPM-T366); a shift past the horizon does not count; changes for one pool and month are added before the
       limit (all run). **Acceptance:** a test that both give one answer for the same case.
+      *Done 2026-12-24:* `the_start_check_and_the_what_if_give_one_answer_for_one_case` holds six cases. Also: a later start gives back only what is held in
+      the later month, and a finished programme no longer counts against the work-in-progress limit (the audit's second pass).
 
 ### The interface loses or misreports data
 
@@ -8726,9 +8733,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### The service
 
-- [ ] WPM-T786 (2026-12-22) **Workforce gauges say something true.** Medium. Set them from the database when read, or remove them; count every hire.
-- [ ] WPM-T787 (2026-12-22) **Upstream names are right and expire.** Medium. Only a 2xx answer is a name; both process caches get a lifetime and a size
+- [x] WPM-T786 (2026-12-22) **Workforce gauges say something true.** Medium. Set them from the database when read, or remove them; count every hire.
+      *Done 2026-12-24:* counted in one query at each scrape, and left out of it when the database does not answer. A worker created directly counts as hired.
+- [x] WPM-T787 (2026-12-22) **Upstream names are right and expire.** Medium. Only a 2xx answer is a name; both process caches get a lifetime and a size
       limit; one shared client.
+      *Done 2026-12-24:* 15 minutes and 4 MiB for each, with the shared cache's own store. The test holds that an error is no name and is asked for again; that
+      an entry expires is held by the store's own tests, not through a lookup.
 - [ ] WPM-T788 (2026-12-22) **Webhooks and provisioning recover.** *(WPM-R151, WPM-R150)* Medium. Bounded sending for each subscriber; the clock read at each send;
       a lease longer than a run; retention for old deliveries, agreed with WPM-T517; a SCIM `404` creates again. Test the address refusal that
       [integrations.md](integrations.md) wrongly calls unbuilt, and correct the text.

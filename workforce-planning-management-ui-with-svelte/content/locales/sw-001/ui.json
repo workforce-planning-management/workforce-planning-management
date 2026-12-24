@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Hawamo katika uendeshaji huu",
+    "benefitsNotDeducted": "Mafao yasiyokatwa kwa sababu sarafu yake si sarafu ya mshahara",
     "leftOffReason": {
       "off_payroll": "Analipwa nje ya orodha ya mishahara",
       "onboarding": "Bado si amilifu",

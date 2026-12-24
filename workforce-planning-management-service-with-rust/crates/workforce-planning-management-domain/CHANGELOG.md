@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `lifecycle::HIRING` and `lifecycle::check_hire`: whether a requisition can take one more hire (WPM-R324).
+
+### Fixed
+
+- `capacity::start_check` answers `unknown_demand` for a pool whose demand is not known, where it said "fits" (WPM-D141, WPM-T774).
+- `capacity::what_if`: a start that puts a change outside the view is not a fit, and a pool or month the view does not hold is `Unknown`; the changes for one
+  pool and month are added together before the limit on what can be given back, which is what is held in the month they land in.
+
 ## [0.2.4] - 2026-12-23
 
 ### Added

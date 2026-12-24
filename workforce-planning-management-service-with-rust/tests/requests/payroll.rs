@@ -695,6 +695,50 @@ async fn a_run_pays_notice_and_names_who_it_leaves_off() {
     .await;
 }
 
+// WPM-T772: a benefit in another currency than the pay is on no payslip and is named in the answer; and a run's payslips stay readable
+// when a worker's record is deleted.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_run_names_benefits_it_cannot_deduct_and_outlives_a_worker() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let kept = seed_worker!(&request, &org, "E-4811", Some(3_600_000)).await;
+        activate!(&request, &kept).await;
+        let removed = seed_worker!(&request, &org, "E-4812", Some(3_600_000)).await;
+        activate!(&request, &removed).await;
+        for (name, currency) in [("Dental", "GBP"), ("Dental abroad", "EUR")] {
+            let plan: Value = request
+                .post("/api/benefit-plans")
+                .json(&json!({ "name": name, "kind": "dental", "provider": "Provider", "worker_cost_minor": 1_000,
+                               "employer_cost_minor": 0, "currency": currency }))
+                .await
+                .json();
+            request
+                .post(&format!("/api/workers/{kept}/benefit-enrollments"))
+                .json(&json!({ "plan_pid": plan["pid"], "starts_on": "2026-01-05" }))
+                .await
+                .assert_status_ok();
+        }
+        let (run_pid, status, body) = calculate_july(&request, &org).await;
+        assert_eq!(status, 200, "{body}");
+        let calculated: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            calculated["benefits_not_deducted"],
+            json!([{ "worker_pid": kept, "worker_number": "E-4811", "plan": "Dental abroad", "currency": "EUR" }])
+        );
+        request.delete(&format!("/api/workers/{removed}")).await.assert_status_ok();
+        let answer = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await;
+        assert_eq!(answer.status_code(), 200, "{}", answer.text());
+        let payslips: Value = answer.json();
+        let owners: Vec<&str> = payslips.as_array().unwrap().iter().filter_map(|s| s["worker_pid"].as_str()).collect();
+        assert_eq!(owners, [kept.as_str(), removed.as_str()]);
+        let labels = payslips[0]["deductions"].to_string();
+        assert!(labels.contains("Dental") && !labels.contains("Dental abroad"), "{labels}");
+    })
+    .await;
+}
+
 // WPM-R322: one live run for an organization and month, whether the second request comes later or at the same moment.
 #[tokio::test]
 #[serial]

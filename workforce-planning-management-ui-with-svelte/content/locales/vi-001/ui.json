@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Không có trong kỳ lương này",
+    "benefitsNotDeducted": "Phúc lợi chưa được khấu trừ vì đơn vị tiền tệ khác với tiền lương",
     "leftOffReason": {
       "off_payroll": "Được trả ngoài bảng lương",
       "onboarding": "Chưa hoạt động",

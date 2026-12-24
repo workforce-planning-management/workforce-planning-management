@@ -243,6 +243,7 @@
   },
   "pay": {
     "leftOff": "未纳入本次工资核算",
+    "benefitsNotDeducted": "因币种与工资币种不同而未扣除的福利",
     "leftOffReason": {
       "off_payroll": "在工资单之外支付",
       "onboarding": "尚未在职",

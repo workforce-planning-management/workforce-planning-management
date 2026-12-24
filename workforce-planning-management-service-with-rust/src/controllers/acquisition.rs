@@ -37,6 +37,28 @@ async fn find_requisition(ctx: &AppContext, pid: Uuid) -> Result<requisitions::M
     .ok_or(Error::NotFound)
 }
 
+/// Lock a live requisition's row and read its state and headcount as they are now, else `404`.
+async fn lock_requisition(conn: &mut sqlx::PgConnection, id: i32) -> Result<(String, i32)> {
+    sqlx::query_as(
+        "SELECT status, headcount FROM requisitions WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(Error::NotFound)
+}
+
+/// How many people are hired against a requisition.
+async fn hired_count(conn: &mut sqlx::PgConnection, requisition: Uuid) -> Result<i64> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM applications
+            WHERE requisition_pid = $1 AND deleted_at IS NULL AND stage = 'hired'"#,
+        requisition,
+    )
+    .fetch_one(conn)
+    .await?)
+}
+
 /// The live candidate with this pid, else `404`.
 async fn find_candidate(ctx: &AppContext, pid: Uuid) -> Result<candidates::Model> {
     sqlx::query_as!(
@@ -373,13 +395,7 @@ async fn requisition_status(
             .map_err(|e| unprocessable(&e))?;
     }
     if payload.to == "filled" {
-        let hired = sqlx::query_scalar!(
-            r#"SELECT count(*) AS "n!" FROM applications
-                WHERE requisition_pid = $1 AND deleted_at IS NULL AND stage = 'hired'"#,
-            requisition.pid,
-        )
-        .fetch_one(&mut *tx)
-        .await?;
+        let hired = hired_count(&mut tx, requisition.pid).await?;
         if hired < i64::from(headcount) {
             return Err(unprocessable(&format!(
                 "cannot fill: {hired} hired of headcount {headcount}"
@@ -574,15 +590,6 @@ async fn create_application(
     let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
     super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
     let candidate = find_candidate(&ctx, payload.candidate_pid).await?;
-    if requisition.status == "draft"
-        || requisition.status == "cancelled"
-        || requisition.status == "filled"
-    {
-        return Err(unprocessable(&format!(
-            "requisition is {} and not accepting applications",
-            requisition.status
-        )));
-    }
     let today = crate::dates::today();
     if candidate.consent_until.is_some_and(|until| until < today) {
         return Err(unprocessable("candidate consent has expired"));
@@ -592,6 +599,27 @@ async fn create_application(
     ensure_valid(&problems.into_vec())?;
     let app_pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
+    // Judged on the requisition as it is under its lock, which also puts two applications at once in order (WPM-R324).
+    let (status, _) = lock_requisition(&mut tx, requisition.id).await?;
+    if !lifecycle::HIRING.contains(&status.as_str()) {
+        return Err(unprocessable(&format!(
+            "requisition is {status} and not accepting applications"
+        )));
+    }
+    let applied = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM applications
+                           WHERE requisition_pid = $1 AND candidate_pid = $2 AND deleted_at IS NULL
+                             AND stage NOT IN ('rejected', 'withdrawn')) AS "applied!""#,
+        requisition.pid,
+        candidate.pid,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if applied {
+        return Err(unprocessable(
+            "the candidate already has an application for this requisition",
+        ));
+    }
     sqlx::query!(
         "INSERT INTO applications (pid, requisition_pid, candidate_pid, stage, notes) VALUES ($1, $2, $3, 'received', $4)",
         app_pid,
@@ -679,6 +707,12 @@ async fn application_stage(
     .ok_or(Error::NotFound)?;
     lifecycle::check("application", lifecycle::APPLICATION, &from, &payload.to)
         .map_err(|e| unprocessable(&e))?;
+    if payload.to == "hired" {
+        // The requisition is judged under its lock, so two hires at once cannot both take the last place (WPM-R324).
+        let (status, headcount) = lock_requisition(&mut tx, requisition.id).await?;
+        let hired = hired_count(&mut tx, requisition.pid).await?;
+        lifecycle::check_hire(&status, headcount, hired).map_err(|e| unprocessable(&e))?;
+    }
     let stage = sqlx::query_scalar!(
         "UPDATE applications SET stage = $2 WHERE id = $1 RETURNING stage",
         application.id,
@@ -721,6 +755,7 @@ async fn application_stage(
             .ok_or_else(|| unprocessable("hiring requires worker_number"))?;
         let mut problems = Problems::new();
         problems.require_ref("person_ref", entity_ref::EntityType::Person, &person_ref);
+        problems.require_text("worker_number", &worker_number);
         // The hire carries the requisition's basis, and the end it implies, unless told otherwise.
         let employment_type = payload
             .employment_type
@@ -744,7 +779,12 @@ async fn application_stage(
         {
             problems.push(message);
         }
-        problems.currency_opt("salary_currency", payload.salary_currency.as_deref());
+        let fte_percent = payload.fte_percent.unwrap_or(100_i32);
+        problems.employment_figures(
+            Some(fte_percent),
+            payload.salary_minor,
+            payload.salary_currency.as_deref(),
+        );
         ensure_valid(&problems.into_vec())?;
         let hire = Uuid::new_v4();
         sqlx::query!(
@@ -757,7 +797,7 @@ async fn application_stage(
             worker_number,
             candidate.display_name,
             employment_type,
-            payload.fte_percent.unwrap_or(100_i32),
+            fte_percent,
             requisition.department,
             requisition.job_title,
             payload.salary_minor,

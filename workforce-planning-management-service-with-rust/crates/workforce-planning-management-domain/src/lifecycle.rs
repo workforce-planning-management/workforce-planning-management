@@ -33,6 +33,27 @@ pub const REQUISITION: &[(&str, &str)] = &[
     ("offer", "cancelled"),
 ];
 
+/// The requisition states in which people apply and are hired (WPM-R324): it has been opened, and is neither filled nor cancelled.
+pub const HIRING: &[&str] = &["open", "interviewing", "offer"];
+
+/// Whether one more person can be hired against a requisition, given its state, its headcount and how many are hired
+/// already (WPM-R324).
+///
+/// # Errors
+///
+/// A human-readable refusal when the requisition is not hiring, or its headcount is used.
+pub fn check_hire(status: &str, headcount: i32, hired: i64) -> Result<(), String> {
+    if !HIRING.contains(&status) {
+        return Err(format!("the requisition is {status} and is not hiring"));
+    }
+    if hired >= i64::from(headcount) {
+        return Err(format!(
+            "the requisition's headcount is used: {hired} hired of {headcount}"
+        ));
+    }
+    Ok(())
+}
+
 /// The legal application stage transitions (WPM-R2). `rejected` and
 /// `withdrawn` are reachable from every non-terminal stage.
 pub const APPLICATION: &[(&str, &str)] = &[
@@ -122,6 +143,22 @@ mod tests {
                 assert!(tokens::is_token(vocab, from), "unknown token {from}");
                 assert!(tokens::is_token(vocab, to), "unknown token {to}");
             }
+        }
+    }
+
+    #[test]
+    fn a_hire_needs_a_hiring_requisition_with_headcount_left() {
+        for status in tokens::REQUISITION_STATUSES {
+            let hiring = matches!(*status, "open" | "interviewing" | "offer");
+            assert_eq!(check_hire(status, 1, 0).is_ok(), hiring, "{status}");
+        }
+        assert!(check_hire("open", 2, 1).is_ok());
+        for hired in [2, 3] {
+            let refused = check_hire("open", 2, hired).unwrap_err();
+            assert!(
+                refused.contains(&format!("{hired} hired of 2")),
+                "{refused}"
+            );
         }
     }
 

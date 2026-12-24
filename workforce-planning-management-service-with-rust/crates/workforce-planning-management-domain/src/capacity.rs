@@ -656,8 +656,8 @@ pub enum Fit {
     Yes,
     /// At least one line does not fit.
     No,
-    /// Nothing fails, but something cannot be said (an unanswered partner, or a month
-    /// outside the horizon).
+    /// Nothing fails, but something cannot be said (an unanswered partner, a linked pool
+    /// whose peer has sent no demand, or a month outside the horizon).
     Unknown,
 }
 
@@ -682,11 +682,11 @@ pub struct LineResult {
     pub month: Date,
     /// FTE the programme wants there (lines on one pool-month added together).
     pub needed_centi: i64,
-    /// FTE available there: supply less active demand, plus firm partner capacity.
+    /// FTE available there: supply less active demand, plus firm partner capacity. `None` where it cannot be said.
     pub available_centi: Option<i64>,
     /// How far short (`0` when it fits or cannot be said).
     pub short_by_centi: i64,
-    /// `fits`, `short`, `unknown_partner` or `outside_horizon`.
+    /// `fits`, `short`, `unknown_partner`, `unknown_demand` or `outside_horizon`.
     pub outcome: &'static str,
 }
 
@@ -738,7 +738,17 @@ fn check_lines(
             let cell = pools
                 .get(&pool)
                 .and_then(|view| view.cells.iter().find(|c| c.month == month));
+            let demand_known = pools.get(&pool).is_none_or(|view| view.demand_known);
             match cell {
+                // The peer has said nothing: what is free is not known, so nothing fits and nothing is short (WPM-D141).
+                Some(_) if !demand_known => Some(LineResult {
+                    pool,
+                    month,
+                    needed_centi,
+                    available_centi: None,
+                    short_by_centi: 0,
+                    outcome: "unknown_demand",
+                }),
                 None => Some(LineResult {
                     pool,
                     month,
@@ -836,11 +846,11 @@ pub fn start_check(
     };
     let derivation = match (fit, earliest_shift_months) {
         (Fit::Yes, _) => "Every month the programme asks for fits within supply and firm partner capacity.".to_string(),
-        (_, Some(0)) => "Some months cannot be said (an unanswered partner or a month outside the horizon); the check found no month that is short.".to_string(),
         (_, Some(shift)) => format!(
             "Starting {shift} month(s) later is the first delay at which every month fits within supply and firm partner capacity."
         ),
-        (_, None) => "No delay within the horizon makes every month fit.".to_string(),
+        (Fit::Unknown, None) => "Some months cannot be said (an unanswered partner, a peer that has sent no demand, or a month outside the horizon), and no delay within the horizon can be said to fit. The check found no month that is short.".to_string(),
+        (Fit::No, None) => "No delay within the horizon makes every month fit.".to_string(),
     };
     StartCheck {
         fit,
@@ -1013,13 +1023,13 @@ fn pools_of(views: &BTreeMap<String, PoolView>) -> Vec<(&str, &PoolView)> {
     views.iter().map(|(k, v)| (k.as_str(), v)).collect()
 }
 
-/// Apply a proposal to the current views and say what changes. `programme_active` is the programme's own active claim by
-/// `(pool, month)`: a change cannot take back more than the programme holds. `shift` moves every change later by that many months
-/// (used to find the earliest start that fits); a change moved past the last month of the view is dropped and the answer is then `None`
-/// for it in [`what_if`].
 /// A proposal applied: the views with it, and the `(pool, month)` cells it touches.
 type Applied = (BTreeMap<String, PoolView>, Vec<(String, Date)>);
 
+/// Apply a proposal to the current views and say what changes. `programme_active` is the programme's own active claim by
+/// `(pool, month)`: the changes for one pool and month are added together first, and the sum cannot take back more than the programme
+/// holds in the month it lands in. `shift` moves every change later by that many months (used to find the earliest start that fits).
+/// `None` when a change lands outside the views, since what it does there is not known, or when a figure does not fit.
 fn apply(
     views: &BTreeMap<String, PoolView>,
     programme_active: &BTreeMap<(String, Date), i64>,
@@ -1027,24 +1037,25 @@ fn apply(
     shift: u32,
 ) -> Option<Applied> {
     let mut by_pool: BTreeMap<&str, BTreeMap<Date, i64>> = BTreeMap::new();
-    let mut touched = Vec::new();
     for c in changes {
         let month = shift_month(c.month, shift)?;
-        let have = programme_active
-            .get(&(c.pool.clone(), c.month))
-            .copied()
-            .unwrap_or(0);
-        let delta = c.fte_centi.max(have.checked_neg()?);
+        cell_at(views, &c.pool, month)?;
         let slot = by_pool
             .entry(&c.pool)
             .or_default()
             .entry(month)
             .or_insert(0);
-        *slot = slot.checked_add(delta)?;
-        touched.push((c.pool.clone(), month));
+        *slot = slot.checked_add(c.fte_centi)?;
     }
-    touched.sort();
-    touched.dedup();
+    let mut touched = Vec::new();
+    for (pool, moves) in &mut by_pool {
+        for (month, delta) in moves {
+            let key = ((*pool).to_string(), *month);
+            let have = programme_active.get(&key).copied().unwrap_or(0);
+            *delta = (*delta).max(have.checked_neg()?);
+            touched.push(key);
+        }
+    }
     let after = views
         .iter()
         .map(|(k, v)| {
@@ -2255,6 +2266,146 @@ mod tests {
     }
 
     #[test]
+    fn a_start_that_pushes_a_change_past_the_view_is_not_a_fit() {
+        // Room for 200 in January to May but not in June: months 1 and 6 as asked break in June, and one month later leaves the view.
+        let views = wi_pool(500, &[wi_demand("programme:a", 6, 450)], &[]);
+        let w = what_if(&views, &wi_none(), &[wi_change(1, 200), wi_change(6, 200)]);
+        assert_eq!(w.answer, Answer::Breaks);
+        assert_eq!(w.earliest_shift_months, None);
+        // A change outside the view from the start cannot be said, and is not a fit.
+        let w = what_if(&views, &wi_none(), &[wi_change(7, 200)]);
+        assert_eq!((w.answer, w.earliest_shift_months), (Answer::Unknown, None));
+    }
+
+    #[test]
+    fn changes_for_one_pool_and_month_are_added_before_the_limit() {
+        let views = wi_pool(
+            500,
+            &[
+                wi_demand("programme:a", 1, 200),
+                wi_demand("programme:b", 1, 300),
+            ],
+            &[],
+        );
+        let held = BTreeMap::from([(("nurses".to_string(), wi_m(1)), 200)]);
+        let after = |changes: &[Change]| {
+            let w = what_if(&views, &held, changes);
+            assert_eq!(w.cells.len(), 1);
+            w.cells[0].after_balance_centi
+        };
+        assert_eq!(
+            after(&[wi_change(1, -200), wi_change(1, -200)]),
+            200,
+            "two lines give back the programme's 200, not 400"
+        );
+        assert_eq!(
+            after(&[wi_change(1, -300), wi_change(1, 200)]),
+            100,
+            "the lines come to 100 given back"
+        );
+    }
+
+    #[test]
+    fn a_later_start_gives_back_only_what_is_held_in_the_later_month() {
+        // The programme holds 200 in January only; February belongs to another programme and is full.
+        let views = wi_pool(
+            500,
+            &[
+                wi_demand("programme:a", 1, 200),
+                wi_demand("programme:b", 1, 400),
+                wi_demand("programme:b", 2, 500),
+            ],
+            &[],
+        );
+        let held = BTreeMap::from([(("nurses".to_string(), wi_m(1)), 200)]);
+        let (after, _) = apply(&views, &held, &[wi_change(1, -200)], 1).unwrap();
+        assert_eq!(after["nurses"].cells[1].demand_centi, 500);
+    }
+
+    #[test]
+    fn the_start_check_and_the_what_if_give_one_answer_for_one_case() {
+        let partner = commit("organization:p", wi_m(6), 1, CommitmentStatus::Requested);
+        let busy = [
+            wi_demand("programme:a", 1, 450),
+            wi_demand("programme:a", 2, 450),
+        ];
+        let silent = |views: BTreeMap<String, PoolView>| -> BTreeMap<String, PoolView> {
+            views
+                .into_iter()
+                .map(|(k, v)| (k, with_demand_unknown(v)))
+                .collect()
+        };
+        let cases = [
+            ("room", wi_pool(500, &[], &[]), Fit::Yes, Some(0)),
+            ("busy at first", wi_pool(500, &busy, &[]), Fit::No, Some(2)),
+            ("never", wi_pool(100, &[], &[]), Fit::No, None),
+            (
+                "a silent partner",
+                wi_pool(100, &[], &[partner]),
+                Fit::Unknown,
+                None,
+            ),
+            (
+                "a silent peer with room",
+                silent(wi_pool(500, &[], &[])),
+                Fit::Unknown,
+                None,
+            ),
+            (
+                "a silent peer without room",
+                silent(wi_pool(0, &[], &[])),
+                Fit::Unknown,
+                None,
+            ),
+        ];
+        for (name, views, fit, earliest) in cases {
+            let lines = [(1, 200), (2, 100), (2, 100)];
+            let check = start_check(
+                &Candidate {
+                    programme: "programme:new".to_string(),
+                    lines: lines
+                        .iter()
+                        .map(|(m, f)| ("nurses".to_string(), wi_m(*m), *f))
+                        .collect(),
+                },
+                &views,
+                None,
+                None,
+                &BTreeSet::new(),
+            );
+            let changes: Vec<Change> = lines.iter().map(|(m, f)| wi_change(*m, *f)).collect();
+            let w = what_if(&views, &wi_none(), &changes);
+            let same = match w.answer {
+                Answer::Fits => Fit::Yes,
+                Answer::Breaks => Fit::No,
+                Answer::Unknown => Fit::Unknown,
+            };
+            assert_eq!(
+                (check.fit, check.earliest_shift_months),
+                (fit, earliest),
+                "{name}"
+            );
+            assert_eq!((same, w.earliest_shift_months), (fit, earliest), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_silent_peers_pool_neither_fits_nor_is_short_in_the_start_check() {
+        let pools: BTreeMap<String, PoolView> = one_pool(&[300], &[0])
+            .into_iter()
+            .map(|(k, v)| (k, with_demand_unknown(v)))
+            .collect();
+        let check = start_check(&wish(&[(1, 100)]), &pools, None, None, &BTreeSet::new());
+        let line = &check.lines[0];
+        assert_eq!(
+            (line.outcome, line.available_centi, line.short_by_centi),
+            ("unknown_demand", None, 0)
+        );
+        assert!(check.derivation.contains("cannot be said"));
+        assert!(check.derivation.contains("a peer that has sent no demand"));
+    }
+
+    #[test]
     fn an_unknown_month_is_not_a_fit_so_the_search_moves_on_to_a_month_that_is() {
         // Short supply in January to March with a partner who has not answered; plenty from April.
         let partner = Commitment {
@@ -2614,7 +2765,11 @@ mod tests {
             month: jan,
             fte_centi: 100,
         };
-        assert_eq!(what_if(&views, &wi_none(), &[missing]).answer, Answer::Fits);
+        assert_eq!(
+            what_if(&views, &wi_none(), &[missing]).answer,
+            Answer::Unknown,
+            "a pool the view does not hold cannot be said"
+        );
         let far = Change {
             pool: "nurses".to_string(),
             month: Date::MAX,

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — benefits a payroll run did not deduct (WPM-T772, 2026-12-24)
+
+- After a calculation, the run's page lists each benefit cost left off the payslips because it is in another currency than the pay (translations AI-written, not
+  reviewed).
+
 ### Changed — which record a page is about (WPM-R318, WPM-T817, 2026-12-24)
 
 - My payslips, My goals, personal development reviews and development plans ask a person with several records which one they are about, and the links from My

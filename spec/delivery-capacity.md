@@ -40,7 +40,7 @@ All FTE is in **hundredths** (`fte_centi`, 100 = one FTE). A month is its first 
 | `fits` | Supply covers the active demand |
 | `fits_with_partners` | Supply falls short and committed or confirmed partner capacity covers the rest |
 | `over` | Short, and every partner has answered |
-| `unknown` | Short, and at least one partner has made **no commitment** that month. A missing commitment is unknown, never zero (WPM-D46) |
+| `unknown` | Short, and at least one partner has made **no commitment** that month. A missing commitment is unknown, never zero (WPM-D46). Or the pool is linked and its peer has sent no demand (WPM-D141) |
 
 The **constraint pool** is the pool with the largest total shortfall (in `over` months only) over
 the horizon; a tie goes to the lowest id. Months that cannot be said do not count toward it.
@@ -49,15 +49,19 @@ the horizon; a tie goes to the lowest id. Months that cannot be said do not coun
 
 `POST /api/capacity/start-check` takes a programme's proposed claims (or what-if lines, which
 store nothing) and says, per line, whether it fits, is short (and by how much), cannot be said
-(a silent partner), or falls outside the horizon. It also gives the **earliest delay in months**
+(a silent partner or a silent peer), or falls outside the horizon. It also gives the **earliest delay in months**
 at which every line is known to fit (the whole programme moves together; a delay that pushes any
 line past the horizon, or into a month that cannot be said, does not count), and the
 **work-in-progress check**: how many programmes would be active on the constraint pool against
 the organization's limit. It is a capacity answer only; scheduling belongs to
 project-portfolio-management (WPM-D55).
 
-**Known faults (audit of 2026-12-22, WPM-T774, not fixed):** the start check answers "fits" for a linked pool whose demand is unknown, and the
-what-if's earliest start can put part of a programme past the horizon. Both go against the paragraph above.
+A line on a linked pool whose peer has sent no demand cannot be said either: its outcome is `unknown_demand` and its available FTE is `null`
+(WPM-D141). A programme counts against the limit only while it has active demand in the months looked at, so a finished one does not.
+
+The **what-if** (`POST /api/capacity/what-if`, [ppm-issues-and-changes.md](ppm-issues-and-changes.md)) follows the same rules, and the two give one answer for
+one case (WPM-T774): a start that puts any change past the horizon is not a fit. The changes for one pool and month are added together
+first, and the sum cannot give back more than the programme holds in the month it lands in.
 
 `POST /api/capacity/start-decisions` records a person's decision, `proceed` or `defer`, with a
 **required reason**. The check is re-run on the server. A decision to proceed is allowed when the

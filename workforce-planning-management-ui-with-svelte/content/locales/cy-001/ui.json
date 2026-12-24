@@ -248,6 +248,7 @@
   },
   "pay": {
     "leftOff": "Heb eu cynnwys yn y rhediad hwn",
+    "benefitsNotDeducted": "Buddion heb eu didynnu, oherwydd nad arian cyfred y cyflog yw eu harian cyfred",
     "leftOffReason": {
       "off_payroll": "Telir y tu allan i'r gyflogres",
       "onboarding": "Ddim yn weithredol eto",

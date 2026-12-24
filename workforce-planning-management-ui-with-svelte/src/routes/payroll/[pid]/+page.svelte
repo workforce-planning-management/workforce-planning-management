@@ -14,6 +14,7 @@
   import { payslipAmount, payslipWithheld, type PayslipAmountField } from "#lib/withheld.js";
   import { createLoader } from "#lib/loader.svelte.js";
   import type {
+    BenefitNotDeducted,
     MinimumWageCheck,
     MinimumWageRow,
     Payslip,
@@ -46,6 +47,8 @@
   let actionError = $state<string | null>(null);
   // Who the calculation left without a payslip, and why (WPM-R321). It comes with that answer only.
   let leftOff = $state<PayrollLeftOff[]>([]);
+  // The benefit costs it could not deduct, being in another currency (WPM-T772).
+  let notDeducted = $state<BenefitNotDeducted[]>([]);
   // The check is an audited read, so it runs only when asked, and is dropped when the run changes.
   let wage = $state<MinimumWageCheck | null>(null);
   let wageError = $state<string | null>(null);
@@ -98,6 +101,7 @@
   $effect(() => {
     void pid;
     leftOff = [];
+    notDeducted = [];
     wage = null;
     wageError = null;
   });
@@ -124,7 +128,10 @@
     const asked = pid;
     try {
       const answer = await runAction(asked, action);
-      if (asked === pid) leftOff = answer?.left_off ?? [];
+      if (asked === pid) {
+        leftOff = answer?.left_off ?? [];
+        notDeducted = answer?.benefits_not_deducted ?? [];
+      }
       await load();
     } catch (cause) {
       actionError = errorText(cause);
@@ -255,6 +262,16 @@
           <li>
             <a href={l(`/workers/${person.worker_pid}`)}>{person.worker_number}</a>:
             {t(`pay.leftOffReason.${person.reason}`)}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if notDeducted.length > 0}
+      <h2>{t("pay.benefitsNotDeducted")}</h2>
+      <ul data-testid="benefits-not-deducted">
+        {#each notDeducted as cost, i (i)}
+          <li>
+            <a href={l(`/workers/${cost.worker_pid}`)}>{cost.worker_number}</a>: {cost.plan} ({cost.currency})
           </li>
         {/each}
       </ul>

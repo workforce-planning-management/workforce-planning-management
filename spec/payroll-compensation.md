@@ -51,6 +51,13 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; built the same day
   one that got furthest keeps it and the others are marked `repeats_month`: readable, never deleted, and not calculated, approved or paid.
   (WPM-T767)
 
+### What a run leaves out, and what stays readable (WPM-T772, 2026-12-24)
+
+- A benefit's worker cost in another currency than the person's pay is not converted and is on no payslip. The calculation's answer lists each in
+  `benefits_not_deducted` (worker, plan and currency), and the run's page shows them after a calculation.
+- A run's payslips stay readable when the record of someone in it is deleted.
+- A salary nobody recorded is unknown in the overtime check, never 0: whether an exempt post is under the floor, and the premium, are then `null`.
+
 ### Compliance inspection (WPM-R316, WPM-D259)
 
 Payroll is auditable by government entities. A **payroll compliance inspector** (token attribute `payroll_compliance_inspector`,

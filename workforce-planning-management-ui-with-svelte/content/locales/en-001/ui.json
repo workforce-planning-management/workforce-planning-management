@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Left off this run",
+    "benefitsNotDeducted": "Benefits not deducted, because their currency is not the pay currency",
     "leftOffReason": {
       "off_payroll": "Paid outside payroll",
       "onboarding": "Not yet active",

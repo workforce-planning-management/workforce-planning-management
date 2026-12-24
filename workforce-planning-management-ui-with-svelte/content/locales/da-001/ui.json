@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Ikke med i denne kørsel",
+    "benefitsNotDeducted": "Goder, der ikke er trukket fra, fordi deres valuta ikke er lønvalutaen",
     "leftOffReason": {
       "off_payroll": "Betales uden for lønkørslen",
       "onboarding": "Endnu ikke aktiv",

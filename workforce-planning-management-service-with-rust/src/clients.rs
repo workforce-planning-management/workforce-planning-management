@@ -17,9 +17,10 @@
 
 use crate::absent::AbsentIsEmpty as _;
 use jiff::civil::Date;
-use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
+use crate::shared_cache::Memory;
 use entity_ref::EntityRef;
 
 /// Client mode.
@@ -48,10 +49,37 @@ pub fn mode() -> Mode {
     })
 }
 
+/// How long this process keeps an upstream's answer: a name corrected or a person erased there is gone from here within it. The
+/// same as the shared cache's for names.
+const LIFETIME: Duration = Duration::from_mins(15);
+
+/// The most each of this process's two caches holds, in bytes of URNs and values.
+const CAPACITY: usize = 4 * 1024 * 1024;
+
+/// What this process remembers of the upstream services, for [`LIFETIME`] and up to [`CAPACITY`].
+#[derive(Default)]
+struct Remembered(Mutex<Memory>);
+
+impl Remembered {
+    fn get(&self, urn: &str) -> Option<String> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(urn)
+    }
+
+    fn put(&self, urn: &str, value: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(urn, value.to_string(), Some(LIFETIME), CAPACITY);
+    }
+}
+
 /// Process-wide display-name cache (URN → name).
-fn cache() -> &'static Mutex<HashMap<String, String>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+fn cache() -> &'static Remembered {
+    static CACHE: OnceLock<Remembered> = OnceLock::new();
+    CACHE.get_or_init(Remembered::default)
 }
 
 /// Resolve a display name for `entity_ref`, best-effort: the cache,
@@ -60,12 +88,8 @@ fn cache() -> &'static Mutex<HashMap<String, String>> {
 /// WPM request.
 pub async fn display_name(entity_ref: &EntityRef) -> Option<String> {
     let urn = entity_ref.to_string();
-    if let Some(hit) = cache()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&urn)
-    {
-        return Some(hit.clone());
+    if let Some(hit) = cache().get(&urn) {
+        return Some(hit);
     }
     // Organization and course names are not personal: the cache every instance shares may hold them
     // (WPM-D78). A person's or worker's name is never put there.
@@ -83,10 +107,7 @@ pub async fn display_name(entity_ref: &EntityRef) -> Option<String> {
         crate::shared_cache::put(ns, &urn, name).await;
     }
     if let Some(name) = &fetched {
-        cache()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(urn, name.clone());
+        cache().put(&urn, name);
     }
     fetched
 }
@@ -103,19 +124,16 @@ fn shared_namespace(entity_ref: &EntityRef) -> Option<crate::shared_cache::Names
 
 /// Seed the cache (used by tests and the seed task).
 pub fn prime(urn: &str, name: &str) {
-    cache()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(urn.to_string(), name.to_string());
+    cache().put(urn, name);
 }
 
 /// Process-wide birth-date cache (person URN → date). Separate from
 /// the display-name cache; used by the wellbeing age-band evaluation
 /// (WPM-R25). The date is read, used for the whole-year age, and never
 /// stored in a WPM table.
-fn birth_date_cache() -> &'static Mutex<HashMap<String, Date>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Date>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+fn birth_date_cache() -> &'static Remembered {
+    static CACHE: OnceLock<Remembered> = OnceLock::new();
+    CACHE.get_or_init(Remembered::default)
 }
 
 /// Resolve a birth date for a `person:` ref, best-effort: the cache,
@@ -125,11 +143,10 @@ fn birth_date_cache() -> &'static Mutex<HashMap<String, Date>> {
 pub async fn birth_date(entity_ref: &EntityRef) -> Option<Date> {
     let urn = entity_ref.to_string();
     if let Some(hit) = birth_date_cache()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .get(&urn)
+        .and_then(|date| date.parse().ok())
     {
-        return Some(*hit);
+        return Some(hit);
     }
     if mode() != Mode::Http {
         return None;
@@ -147,20 +164,14 @@ pub async fn birth_date(entity_ref: &EntityRef) -> Option<Date> {
         .find_map(|k| body.get(k).and_then(serde_json::Value::as_str))
         .and_then(|s| s.parse::<Date>().ok());
     if let Some(date) = fetched {
-        birth_date_cache()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(urn, date);
+        birth_date_cache().put(&urn, &date.to_string());
     }
     fetched
 }
 
 /// Seed the birth-date cache (used by tests).
 pub fn prime_birth_date(urn: &str, date: Date) {
-    birth_date_cache()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(urn.to_string(), date);
+    birth_date_cache().put(urn, &date.to_string());
 }
 
 /// The env var naming the base URL for an entity type's service.
@@ -193,18 +204,32 @@ fn loggable(error: reqwest::Error) -> String {
     error.without_url().to_string()
 }
 
-/// Minimal GET-JSON helper: short timeout, no redirects (SSRF posture,
-/// security invariant 7). Errors ⇒ `None` (best-effort).
+/// The one client for upstream lookups, so its connections are used again: short timeout, no redirects (SSRF posture,
+/// security invariant 7). `None` if it cannot be built, and then every lookup misses.
+fn client() -> Option<&'static reqwest::Client> {
+    static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            // reqwest has no rustls provider of its own: choose one before building a client, whatever ran first (idempotent).
+            crate::shared_cache::install_tls_provider();
+            reqwest::Client::builder()
+                .timeout(Duration::from_secs(3))
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .ok()
+        })
+        .as_ref()
+}
+
+/// Minimal GET-JSON helper. Only a `2xx` is an answer: the body of an error can hold a `title` such as "Not Found", which is not
+/// anyone's name. Anything else ⇒ `None` (best-effort).
 async fn reqwest_get_json(url: &str) -> Option<serde_json::Value> {
-    // reqwest has no rustls provider of its own: choose `ring` before building a client, whatever ran first (idempotent).
-    crate::shared_cache::install_tls_provider();
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(3))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .ok()?;
-    match client.get(url).send().await {
-        Ok(response) => response.json().await.ok(),
+    match client()?.get(url).send().await {
+        Ok(response) if response.status().is_success() => response.json().await.ok(),
+        Ok(response) => {
+            tracing::debug!(status = %response.status(), "upstream lookup refused; degrading to URN");
+            None
+        }
         Err(error) => {
             let error = loggable(error);
             tracing::debug!(%error, "upstream lookup failed; degrading to URN");

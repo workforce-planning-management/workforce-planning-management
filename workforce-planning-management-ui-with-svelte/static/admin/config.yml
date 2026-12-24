@@ -375,6 +375,7 @@ collections:
             i18n: true
             fields:
               - { name: "leftOff", label: "Left Off", widget: string, required: false, i18n: true }
+              - { name: "benefitsNotDeducted", label: "Benefits Not Deducted", widget: string, required: false, i18n: true }
               - name: "leftOffReason"
                 label: "Left Off Reason"
                 widget: object

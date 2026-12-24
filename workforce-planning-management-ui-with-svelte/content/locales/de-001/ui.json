@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Nicht in diesem Lauf enthalten",
+    "benefitsNotDeducted": "Nicht abgezogene Zusatzleistungen, weil ihre Währung nicht die Gehaltswährung ist",
     "leftOffReason": {
       "off_payroll": "Wird außerhalb der Lohnabrechnung bezahlt",
       "onboarding": "Noch nicht aktiv",

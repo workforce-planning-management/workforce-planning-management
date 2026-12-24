@@ -243,6 +243,7 @@
   },
   "pay": {
     "leftOff": "Tidak termasuk dalam proses ini",
+    "benefitsNotDeducted": "Tunjangan tidak dipotong karena mata uangnya bukan mata uang gaji",
     "leftOffReason": {
       "off_payroll": "Dibayar di luar penggajian",
       "onboarding": "Belum aktif",

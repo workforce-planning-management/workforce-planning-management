@@ -243,6 +243,7 @@
   },
   "pay": {
     "leftOff": "이번 급여 실행에서 제외됨",
+    "benefitsNotDeducted": "통화가 급여 통화와 달라 공제되지 않은 복리후생",
     "leftOffReason": {
       "off_payroll": "급여 외로 지급",
       "onboarding": "아직 활성 상태가 아님",

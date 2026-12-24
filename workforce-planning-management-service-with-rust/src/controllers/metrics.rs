@@ -12,15 +12,35 @@ use axa::prelude::*;
 use axum::http::{HeaderValue, StatusCode, header::CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
 
-use crate::metrics::{self, Metrics};
+use crate::metrics::{self, Live, Metrics};
+
+/// Count the workforce for the gauges, or `None` when the database does not answer: a scrape then still carries the counters.
+async fn count_live(ctx: &AppContext) -> Option<Live> {
+    let counted = sqlx::query_as!(
+        Live,
+        r#"SELECT (SELECT count(*) FROM workers WHERE deleted_at IS NULL AND status = 'active') AS "workers_active!",
+                  (SELECT count(*) FROM requisitions
+                    WHERE deleted_at IS NULL AND status IN ('open', 'interviewing', 'offer')) AS "requisitions_open!",
+                  (SELECT count(*) FROM leave_requests WHERE deleted_at IS NULL AND status = 'requested') AS "leave_pending!""#,
+    )
+    .fetch_one(crate::db::pool(ctx))
+    .await;
+    match counted {
+        Ok(live) => Some(live),
+        Err(error) => {
+            tracing::warn!(%error, "the workforce gauges could not be counted and are left out of this scrape");
+            None
+        }
+    }
+}
 
 /// Render the process-wide registry in Prometheus text-exposition format.
 ///
 /// Responds `200` with `Content-Type: text/plain; version=0.0.4` (see
-/// [`metrics::CONTENT_TYPE`]) and the gathered metric families as the body.
+/// [`metrics::CONTENT_TYPE`]) and the gathered metric families as the body. The workforce gauges are counted at each scrape.
 #[debug_handler]
-async fn metrics_prom() -> Response {
-    let body = Metrics::global().render();
+async fn metrics_prom(State(ctx): State<AppContext>) -> Response {
+    let body = Metrics::global().render(count_live(&ctx).await);
     (
         StatusCode::OK,
         [(

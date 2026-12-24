@@ -664,6 +664,14 @@ export interface PayrollLeftOff {
     | "no_salary";
 }
 
+/** A benefit cost in another currency than the worker's pay, which the calculation put on no payslip (WPM-T772). */
+export interface BenefitNotDeducted {
+  worker_pid: string;
+  worker_number: string;
+  plan: string;
+  currency: string;
+}
+
 /**
  * One payslip. It says whether it is `withheld` from this reader (WPM-D260); withheld, every amount and both lists of
  * lines are `null`, never 0. Read amounts through `payslipAmount` in `#lib/withheld`, so a page never shows a

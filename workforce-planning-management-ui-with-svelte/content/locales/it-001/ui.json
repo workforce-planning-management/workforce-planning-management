@@ -245,6 +245,7 @@
   },
   "pay": {
     "leftOff": "Esclusi da questa elaborazione",
+    "benefitsNotDeducted": "Benefit non trattenuti perché la loro valuta non è quella dello stipendio",
     "leftOffReason": {
       "off_payroll": "Pagato fuori dalle buste paga",
       "onboarding": "Non ancora attivo",
