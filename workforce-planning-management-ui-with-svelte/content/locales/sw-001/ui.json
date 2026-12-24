@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "Huna meneja aliyerekodiwa, kwa hivyo hakuna anayeweza kuidhinisha ombi bado.",
     "courseRequests": "Maombi ya kozi",
     "approve": "Idhinisha",
-    "decline": "Kataa"
+    "decline": "Kataa",
+    "changedAgree": "Lengo hili limebadilika baada ya wewe kulifungua. Lisome tena kabla ya kukubali.",
+    "changedEdit": "Mtu mwingine amebadilisha lengo hili ulipokuwa ukiandika. Linavyosema sasa liko juu, na maandishi yako yamehifadhiwa. Ukihifadhi tena utabadilisha ya mwingine."
   },
   "padr": {
     "link": "Mapitio yangu ya maendeleo",
@@ -3427,7 +3429,13 @@
     "correctHint": "Hii inatengeneza toleo jipya la kusaini. Toleo lililosainiwa linahifadhiwa, na tarehe ambayo tathmini inayofuata inatakiwa haihami.",
     "earlier": "Matoleo ya awali",
     "rollupTitle": "Mapitio ya maendeleo kwa idara",
-    "rollupNone": "Hakuna watu waliorekodiwa."
+    "rollupNone": "Hakuna watu waliorekodiwa.",
+    "changedSign": "Mapitio haya yamebadilika baada ya wewe kuyafungua. Yasome tena kabla ya kusaini.",
+    "changedEdit": "Mtu mwingine amebadilisha mapitio haya ulipokuwa ukiandika. Maandishi yako yako hapa chini. Ukihifadhi tena utabadilisha ya mwingine.",
+    "nowSays": "Mapitio yanavyosema sasa",
+    "dropMine": "Acha mabadiliko yangu",
+    "saveFirst": "Hifadhi au acha mabadiliko yako kabla ya kusaini.",
+    "signedMeanwhile": "Toleo hili lilisainiwa ulipokuwa ukiandika, kwa hiyo haliwezi kubadilishwa tena. Maandishi yako yako hapa uyanakili."
   },
   "separation": {
     "title": "Rekodi ya kuondoka",

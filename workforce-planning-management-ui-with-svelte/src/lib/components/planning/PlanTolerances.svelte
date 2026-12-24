@@ -4,6 +4,7 @@
   the decision recorded. Every change goes through `run`, which saves, then reads the plan again.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { formatDateRange } from "#lib/locale-format.js";
   import {
     decideEscalation,
@@ -32,8 +33,8 @@
     escalations: Escalations;
     /** An archived plan cannot be changed. */
     editable: boolean;
-    /** Do a write, then read the plan again; a failure is the page's to show. */
-    run: (action: () => Promise<unknown>) => Promise<void>;
+    /** Do a write, then read the plan again; a failure is the page's to show, and answers `false`. */
+    run: (action: () => Promise<unknown>) => Promise<boolean>;
   } = $props();
 
   /** The dimension whose escalate or decide form is open, and what is typed in it. */
@@ -46,17 +47,34 @@
   // A number field hands back a number, or null when it is empty.
   let draft = $state<Record<string, { limit: string | number | null; amber: string | number | null }>>({});
 
-  // A fresh reading of the plan closes the forms and puts the saved limits back in the rows. A dimension with no
-  // tolerance shows both fields blank: nothing is saved, so no number is shown (WPM-T723).
+  /** The saved limits each row was last filled with, the plan they are for, and the row whose own change is being saved. */
+  let filled: Record<string, string> = {};
+  let shown = "";
+  let saving: string | null = null;
+
+  // A fresh reading puts the saved limits in the rows nobody has typed in, and in the one just saved; what is typed in another row,
+  // or in a note, stays (WPM-T777). Another plan starts afresh. A dimension with no tolerance shows both fields blank: nothing is
+  // saved, so no number is shown (WPM-T723).
   $effect(() => {
-    escalating = null;
-    deciding = null;
-    draft = Object.fromEntries(
-      tolerances.dimensions.map((d) => [
-        d.dimension,
-        { limit: wholeToInput(d.limit), amber: wholeToInput(d.amber_percent) },
-      ]),
-    );
+    const plan = planPid;
+    const { dimensions } = tolerances;
+    untrack(() => {
+      const another = plan !== shown;
+      shown = plan;
+      if (another) {
+        escalating = deciding = null;
+        escNote = decisionNote = "";
+      }
+      const next: typeof draft = {};
+      for (const d of dimensions) {
+        const saved = { limit: wholeToInput(d.limit), amber: wholeToInput(d.amber_percent) };
+        const typed = draft[d.dimension];
+        const keep = !another && d.dimension !== saving && typed && JSON.stringify(typed) !== filled[d.dimension];
+        next[d.dimension] = keep ? { ...typed } : saved;
+        filled[d.dimension] = JSON.stringify(saved);
+      }
+      draft = next;
+    });
   });
 
   const RAG_SHAPE: Record<Rag, string> = { green: "●", amber: "▲", red: "■", unknown: "?", not_set: "–" };
@@ -66,21 +84,31 @@
     // A blank "amber from" is left out, so the service applies its default: it is never sent as 0 (WPM-T723).
     const body = row ? toleranceBody(row.limit, row.amber) : null;
     if (!body) return;
+    saving = dimension;
     await run(() => setPlanTolerance(planPid, dimension, body));
+    saving = null;
   }
 
   async function escalate(dimension: string) {
-    await run(() => raisePlanEscalation(planPid, { dimension, ...(escNote.trim() ? { note: escNote.trim() } : {}) }));
+    const done = await run(() =>
+      raisePlanEscalation(planPid, { dimension, ...(escNote.trim() ? { note: escNote.trim() } : {}) }),
+    );
+    if (!done) return;
+    escalating = null;
     escNote = "";
   }
 
   async function decide(pid: string) {
-    await run(() => decideEscalation(pid, { decision: decisionPick, note: decisionNote }));
+    const done = await run(() => decideEscalation(pid, { decision: decisionPick, note: decisionNote }));
+    if (!done) return;
+    deciding = null;
     decisionNote = "";
   }
 
   async function dropTolerance(dimension: string) {
+    saving = dimension;
     await run(() => removePlanTolerance(planPid, dimension));
+    saving = null;
   }
 </script>
 

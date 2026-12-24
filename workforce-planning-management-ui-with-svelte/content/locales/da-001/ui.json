@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "Du har ingen leder i registrene, så ingen kan godkende en anmodning endnu.",
     "courseRequests": "Anmodninger om kurser",
     "approve": "Godkend",
-    "decline": "Afslå"
+    "decline": "Afslå",
+    "changedAgree": "Dette mål blev ændret, efter at du åbnede det. Læs det igen, før du siger ja.",
+    "changedEdit": "Den anden person ændrede dette mål, mens du skrev. Det, der står nu, er ovenfor, og din tekst er bevaret. Hvis du gemmer igen, erstatter den deres."
   },
   "padr": {
     "link": "Mine udviklingssamtaler",
@@ -3427,7 +3429,13 @@
     "correctHint": "Det laver en ny version, der skal underskrives. Den underskrevne version bevares, og datoen for næste samtale rykker sig ikke.",
     "earlier": "Tidligere versioner",
     "rollupTitle": "Udviklingssamtaler efter afdeling",
-    "rollupNone": "Ingen personer i registrene."
+    "rollupNone": "Ingen personer i registrene.",
+    "changedSign": "Denne samtale blev ændret, efter at du åbnede den. Læs den igen, før du underskriver.",
+    "changedEdit": "Den anden person ændrede denne samtale, mens du skrev. Din tekst er bevaret nedenfor. Hvis du gemmer igen, erstatter den deres.",
+    "nowSays": "Det, samtalen siger nu",
+    "dropMine": "Kassér mine ændringer",
+    "saveFirst": "Gem eller kassér dine ændringer, før du underskriver.",
+    "signedMeanwhile": "Denne version blev underskrevet, mens du skrev, så den kan ikke længere ændres. Din tekst står her, så du kan kopiere den."
   },
   "separation": {
     "title": "Fratrædelsesregistrering",

@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "You have no manager on record, so nobody can approve a request yet.",
     "courseRequests": "Course requests",
     "approve": "Approve",
-    "decline": "Decline"
+    "decline": "Decline",
+    "changedAgree": "This goal changed after you opened it. Read it again before you agree.",
+    "changedEdit": "The other person changed this goal while you were writing. What it says now is above, and your text is kept. Saving again replaces theirs."
   },
   "padr": {
     "link": "My development reviews",
@@ -3427,7 +3429,13 @@
     "correctHint": "This makes a new version to sign. The signed version is kept, and the date the next review is due does not move.",
     "earlier": "Earlier versions",
     "rollupTitle": "Development reviews by department",
-    "rollupNone": "No people on record."
+    "rollupNone": "No people on record.",
+    "changedSign": "This review changed after you opened it. Read it again before you sign.",
+    "changedEdit": "The other person changed this review while you were writing. Your text is kept below. Saving again replaces theirs.",
+    "nowSays": "What the review says now",
+    "dropMine": "Drop my changes",
+    "saveFirst": "Save or drop your changes before you sign.",
+    "signedMeanwhile": "This version was signed while you were writing, so it can no longer be changed. Your text is here to copy."
   },
   "separation": {
     "title": "Separation record",

@@ -3394,7 +3394,9 @@
     "noManagerToApprove": "Aucun responsable n'est enregistré pour vous, donc personne ne peut encore approuver une demande.",
     "courseRequests": "Demandes de cours",
     "approve": "Approuver",
-    "decline": "Refuser"
+    "decline": "Refuser",
+    "changedAgree": "Cet objectif a changé après que vous l'avez ouvert. Relisez-le avant de donner votre accord.",
+    "changedEdit": "L'autre personne a modifié cet objectif pendant que vous écriviez. Le texte actuel est ci-dessus et le vôtre est conservé. Enregistrer à nouveau remplacera le sien."
   },
   "padr": {
     "link": "Mes entretiens de développement",
@@ -3437,7 +3439,13 @@
     "correctHint": "Cela crée une nouvelle version à signer. La version signée est conservée et la date du prochain entretien ne change pas.",
     "earlier": "Versions précédentes",
     "rollupTitle": "Entretiens de développement par service",
-    "rollupNone": "Aucune personne enregistrée."
+    "rollupNone": "Aucune personne enregistrée.",
+    "changedSign": "Cet entretien a changé après que vous l'avez ouvert. Relisez-le avant de signer.",
+    "changedEdit": "L'autre personne a modifié cet entretien pendant que vous écriviez. Votre texte est conservé ci-dessous. Enregistrer à nouveau remplacera le sien.",
+    "nowSays": "Ce que dit l'entretien maintenant",
+    "dropMine": "Abandonner mes modifications",
+    "saveFirst": "Enregistrez ou abandonnez vos modifications avant de signer.",
+    "signedMeanwhile": "Cette version a été signée pendant que vous écriviez et ne peut plus être modifiée. Votre texte est ici pour que vous puissiez le copier."
   },
   "separation": {
     "title": "Dossier de fin de contrat",

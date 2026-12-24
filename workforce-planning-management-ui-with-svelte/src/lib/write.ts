@@ -8,6 +8,10 @@ import { t, type StringKey } from "./i18n.svelte";
 /** A form's own refusal of what was typed, already in the catalogue's words: it is shown as it is (WPM-T780). */
 export class Unreadable extends Error {}
 
+/** Whether the service refused a write because the record is not as the writer took it to be. */
+export const conflicted = (cause: unknown): boolean =>
+  cause instanceof ApiError && cause.status === 409;
+
 /** The catalogue key that says, in the person's language, what a failed call means (WPM-T261). */
 export function errorKey(cause: unknown): StringKey {
   if (cause instanceof ApiError) {

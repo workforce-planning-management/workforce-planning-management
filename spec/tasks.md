@@ -8703,8 +8703,14 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [x] WPM-T776 (2026-12-22) **Cancel cancels.** *(WPM-R326)* High. Dismissing the note prompt in `AdjustmentRequests` and `ErgonomicAssessments` sends
       nothing; replace the prompt with a form in the page. **Acceptance:** a test that dismisses and sees no request.
       *Done 2026-12-22:* both prompts are forms in the page.
-- [ ] WPM-T777 (2026-12-22) **Typed text survives a reload and a refusal.** *(WPM-R326)* Medium. The yearly review page and the planning notes. Block
+- [x] WPM-T777 (2026-12-22) **Typed text survives a reload and a refusal.** *(WPM-R326, WPM-D271)* Medium. The yearly review page and the planning notes. Block
       signing while there are unsaved edits; the service refuses a write over a version the writer has not read (`409`).
+      *Done 2026-12-24:* a review and a proposed goal carry a revision, a hash of their words, and a change, a signature or an agreement names the one it read
+      (`rules::revision`). The review page fills only fields nobody has typed in, shows what the other person wrote beside the reader's text, blocks signing while
+      text is unsaved, and keeps the text to copy when the version was signed meanwhile; a goal's card and form do the same. A plan's escalation and decision
+      notes and its unsaved limits stay, and so do skills ticked and not saved when the framework role is chosen again. Tests: `tests/enforcement/padr.rs`,
+      `padr.spec.ts`, `individual-goals.spec.ts`, `tolerance.spec.ts`, `framework-role-panel.test.ts`. The eight new messages are AI-translated and
+      not reviewed. **Not done:** other records that two people write (a plan, an adjustment, a consultation) still take the last write.
 - [ ] WPM-T778 (2026-12-22) **One action, one key, on the web and on the phone.** *(WPM-R326, WPM-R132)* Medium. A shared submit helper holds a busy state
       and one idempotency key until it succeeds; the two apps send a key for each draft of a leave request and for a cancellation.
 - [x] WPM-T779 (2026-12-22) **A failed read is never shown as none.** *(WPM-R326)* Medium. Memberships, the workforce page and the home page by section,

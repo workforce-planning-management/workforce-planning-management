@@ -38,6 +38,8 @@ const padr = (over: Record<string, unknown> = {}) => ({
   role: "reviewer",
   status: "draft",
   completed_on: null,
+  revision: "r1",
+  sign_revision: "s1",
   versions: [version()],
   objectives: [],
   ...over,
@@ -144,7 +146,142 @@ test.describe("Personal development review", () => {
       values_summary: "How the team works",
       wellbeing_offered: null,
       development_needs: [{ need: "Coaching", plan_item_pid: null }],
+      revision: "r1",
     });
+  });
+
+  test("text typed and not saved survives an objective, and nothing is signed until it is saved or dropped", async ({
+    page,
+  }) => {
+    let reads = 0;
+    let signed: unknown = null;
+    await stub(page, padr());
+    await page.route(`**/api/proxy/me/padrs/${PADR}`, (route) => {
+      reads += 1;
+      return route.fulfill({ json: padr() });
+    });
+    await page.route(`**/api/proxy/me/padrs/${PADR}/sign`, (route) => {
+      signed = route.request().postDataJSON();
+      return route.fulfill({ json: { pid: PADR, complete: false } });
+    });
+    await page.route(`**/api/proxy/me/reports/${REPORT}/goals`, (route) =>
+      route.fulfill({ json: { pid: "g9" } }),
+    );
+    await page.goto(`/me/padr/${PADR}`);
+    await page.getByTestId("padr-values").fill("Half a thought");
+    const before = reads;
+    await page.getByText("Add an objective").click();
+    const form = page.getByTestId("padr-add-objective");
+    await form.getByTestId("goal-title").fill("Run the rota");
+    await form.getByTestId("goal-propose").click();
+    await expect.poll(() => reads).toBeGreaterThan(before);
+    await expect(form.getByTestId("goal-title")).toHaveValue("");
+    await expect(page.getByTestId("padr-values")).toHaveValue("Half a thought");
+
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+    await expect(page.getByTestId("padr-save-first")).toBeVisible();
+    await page.getByTestId("padr-drop").click();
+    await expect(page.getByTestId("padr-values")).toHaveValue("");
+    await page.getByTestId("padr-sign").click();
+    await expect.poll(() => signed).toEqual({ sign_revision: "s1" });
+  });
+
+  test("a save over the other person's change is refused, shows theirs and keeps mine", async ({
+    page,
+  }) => {
+    const sent: Array<Record<string, unknown>> = [];
+    let now = padr();
+    await stub(page, now);
+    await page.route(`**/api/proxy/me/padrs/${PADR}`, (route) => {
+      if (route.request().method() !== "PUT")
+        return route.fulfill({ json: now });
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      if (body.revision !== now.revision)
+        return route.fulfill({ status: 409, json: { detail: "changed" } });
+      now = padr({
+        revision: "r3",
+        versions: [version({ values_summary: body.values_summary })],
+      });
+      return route.fulfill({ json: { pid: PADR, revision: "r3" } });
+    });
+    await page.goto(`/me/padr/${PADR}`);
+    await page.getByTestId("padr-values").fill("My words");
+    now = padr({
+      revision: "r2",
+      versions: [version({ values_summary: "Their words" })],
+    });
+    await page.getByTestId("padr-save").click();
+    const moved = page.getByTestId("padr-moved");
+    await expect(moved.getByRole("alert")).toContainText(
+      "The other person changed this review",
+    );
+    await expect(moved.getByTestId("padr-values-read")).toHaveText(
+      "Their words",
+    );
+    await expect(page.getByTestId("padr-values")).toHaveValue("My words");
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+
+    // Having seen theirs, saving again replaces them.
+    await page.getByTestId("padr-save").click();
+    await expect(moved).toHaveCount(0);
+    expect(sent.map((body) => body.revision)).toEqual(["r1", "r2"]);
+    await expect(page.getByTestId("padr-values")).toHaveValue("My words");
+    await expect(page.getByTestId("padr-sign")).toBeEnabled();
+  });
+
+  test("a version signed while I was writing keeps my text to copy", async ({
+    page,
+  }) => {
+    let now = padr({ role: "reviewee" });
+    await stub(page, now);
+    await page.route(`**/api/proxy/me/padrs/${PADR}`, (route) =>
+      route.request().method() === "PUT"
+        ? route.fulfill({ status: 422, json: { detail: "frozen" } })
+        : route.fulfill({ json: now }),
+    );
+    await page.goto(`/me/padr/${PADR}`);
+    await page.getByTestId("padr-values").fill("My words");
+    now = padr({
+      role: "reviewee",
+      versions: [
+        version(
+          { reviewer_signed_on: "2026-11-01", objectives: [] },
+          { frozen: true },
+        ),
+      ],
+    });
+    await page.getByTestId("padr-save").click();
+    await expect(page.getByTestId("padr-kept")).toContainText("My words");
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+    await page.getByTestId("padr-drop").click();
+    await expect(page.getByTestId("padr-kept")).toHaveCount(0);
+    await expect(page.getByTestId("padr-sign")).toBeEnabled();
+  });
+
+  test("a review that changed since it was read is not signed, and says so", async ({
+    page,
+  }) => {
+    let now = padr();
+    await stub(page, now);
+    await page.route(`**/api/proxy/me/padrs/${PADR}`, (route) =>
+      route.fulfill({ json: now }),
+    );
+    await page.route(`**/api/proxy/me/padrs/${PADR}/sign`, (route) =>
+      route.fulfill({ status: 409, json: { detail: "changed" } }),
+    );
+    await page.goto(`/me/padr/${PADR}`);
+    await expect(page.getByTestId("padr-sign")).toBeEnabled();
+    now = padr({
+      revision: "r2",
+      sign_revision: "s2",
+      versions: [version({ values_summary: "Their words" })],
+    });
+    await page.getByTestId("padr-sign").click();
+    await expect(page.getByTestId("error")).toContainText(
+      "This review changed after you opened it",
+    );
+    await expect(page.getByTestId("padr-values")).toHaveValue("Their words");
   });
 
   test("an objective is a goal in the review's period", async ({ page }) => {

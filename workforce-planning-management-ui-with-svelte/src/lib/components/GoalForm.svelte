@@ -6,7 +6,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { conflicted, errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { listDevelopmentPlans, listSkills, type GoalBody, type GoalView } from "#lib/api/wpm.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -17,13 +17,17 @@
     submit,
     submitLabel,
     initial = null,
+    reread,
     startsOn = "",
     endsOn = "",
   }: {
     workerPid: string;
-    submit: (body: GoalBody) => Promise<unknown>;
+    /** `revision` is the reading of `initial` that the text answers; it is empty for a new goal. */
+    submit: (body: GoalBody, revision: string) => Promise<unknown>;
     submitLabel: string;
     initial?: GoalView | null;
+    /** Read `initial` again, after the other person changed it: what is typed here stays (WPM-T777). */
+    reread?: () => void | Promise<void>;
     startsOn?: string;
     endsOn?: string;
   } = $props();
@@ -37,6 +41,7 @@
   const others = seed.measures.slice(1);
 
   let error = $state<string | null>(null);
+  let revision = untrack(() => initial?.revision ?? "");
   let skills = $state<Option[]>([]);
   let steps = $state<Option[]>([]);
   let title = $state(seed.goal?.title ?? "");
@@ -115,13 +120,18 @@
       ],
     };
     try {
-      await submit(body);
+      await submit(body, revision);
       if (!seed.goal) {
         title = description = measureName = unit = skillPid = planItemPid = alignsTo = "";
         startValue = targetValue = skillTarget = null;
       }
     } catch (cause) {
-      error = errorText(cause);
+      const said = errorText(cause);
+      if (conflicted(cause) && reread) await reread();
+      const now = initial?.revision ?? "";
+      // What it says now is on the card above the form, so saving again is a choice to replace it.
+      error = now === revision ? said : t("goals.changedEdit");
+      revision = now;
     }
   }
 </script>

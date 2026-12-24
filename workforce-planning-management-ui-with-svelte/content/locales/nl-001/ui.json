@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "Je hebt geen leidinggevende in de administratie, dus niemand kan nog een verzoek goedkeuren.",
     "courseRequests": "Verzoeken om cursussen",
     "approve": "Goedkeuren",
-    "decline": "Afwijzen"
+    "decline": "Afwijzen",
+    "changedAgree": "Dit doel is gewijzigd nadat u het hebt geopend. Lees het opnieuw voordat u akkoord gaat.",
+    "changedEdit": "De andere persoon heeft dit doel gewijzigd terwijl u schreef. Wat er nu staat, ziet u hierboven, en uw tekst is bewaard. Opnieuw opslaan vervangt de andere tekst."
   },
   "padr": {
     "link": "Mijn ontwikkelgesprekken",
@@ -3427,7 +3429,13 @@
     "correctHint": "Dit maakt een nieuwe versie om te tekenen. De getekende versie blijft bewaard, en de datum waarop het volgende gesprek aan de beurt is, verschuift niet.",
     "earlier": "Eerdere versies",
     "rollupTitle": "Ontwikkelgesprekken per afdeling",
-    "rollupNone": "Geen personen in de administratie."
+    "rollupNone": "Geen personen in de administratie.",
+    "changedSign": "Dit gesprek is gewijzigd nadat u het hebt geopend. Lees het opnieuw voordat u ondertekent.",
+    "changedEdit": "De andere persoon heeft dit gesprek gewijzigd terwijl u schreef. Uw tekst is hieronder bewaard. Opnieuw opslaan vervangt de andere tekst.",
+    "nowSays": "Wat er nu in het gesprek staat",
+    "dropMine": "Mijn wijzigingen weggooien",
+    "saveFirst": "Sla uw wijzigingen op of gooi ze weg voordat u ondertekent.",
+    "signedMeanwhile": "Deze versie is ondertekend terwijl u schreef en kan niet meer worden gewijzigd. Uw tekst staat hier om te kopiëren."
   },
   "separation": {
     "title": "Registratie van uitdiensttreding",

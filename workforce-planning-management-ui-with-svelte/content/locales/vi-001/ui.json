@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "Bạn chưa có quản lý được ghi nhận, nên chưa ai có thể duyệt yêu cầu.",
     "courseRequests": "Yêu cầu khóa học",
     "approve": "Duyệt",
-    "decline": "Từ chối"
+    "decline": "Từ chối",
+    "changedAgree": "Mục tiêu này đã thay đổi sau khi bạn mở. Hãy đọc lại trước khi đồng ý.",
+    "changedEdit": "Người kia đã thay đổi mục tiêu này trong khi bạn đang viết. Nội dung hiện tại ở phía trên và văn bản của bạn vẫn còn. Lưu lại lần nữa sẽ thay thế nội dung của họ."
   },
   "padr": {
     "link": "Các buổi đánh giá phát triển của tôi",
@@ -3427,7 +3429,13 @@
     "correctHint": "Việc này tạo ra một phiên bản mới để ký. Phiên bản đã ký được giữ lại, và ngày đến hạn của buổi đánh giá tiếp theo không thay đổi.",
     "earlier": "Các phiên bản trước",
     "rollupTitle": "Đánh giá phát triển theo phòng ban",
-    "rollupNone": "Chưa có ai được ghi nhận."
+    "rollupNone": "Chưa có ai được ghi nhận.",
+    "changedSign": "Bản đánh giá này đã thay đổi sau khi bạn mở. Hãy đọc lại trước khi ký.",
+    "changedEdit": "Người kia đã thay đổi bản đánh giá này trong khi bạn đang viết. Văn bản của bạn vẫn còn bên dưới. Lưu lại lần nữa sẽ thay thế nội dung của họ.",
+    "nowSays": "Nội dung hiện tại của bản đánh giá",
+    "dropMine": "Bỏ các thay đổi của tôi",
+    "saveFirst": "Hãy lưu hoặc bỏ các thay đổi trước khi ký.",
+    "signedMeanwhile": "Phiên bản này đã được ký trong khi bạn đang viết nên không thể thay đổi nữa. Văn bản của bạn ở đây để bạn sao chép."
   },
   "separation": {
     "title": "Hồ sơ nghỉ việc",

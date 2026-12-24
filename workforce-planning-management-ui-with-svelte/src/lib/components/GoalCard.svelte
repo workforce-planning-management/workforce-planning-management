@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { formatDate, formatDateRange } from "#lib/locale-format.js";
-  import { errorText } from "#lib/write.js";
+  import { conflicted, errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import GoalCourses from "#lib/components/GoalCourses.svelte";
   import GoalForm from "#lib/components/GoalForm.svelte";
@@ -51,10 +51,24 @@
     }
   }
 
-  async function change(body: GoalBody) {
-    await editGoal(goal.pid, body);
+  async function change(body: GoalBody, revision: string) {
+    await editGoal(goal.pid, { ...body, revision });
     changing = false;
     await onchange();
+  }
+
+  /** Agree the words on show, and no others: when they changed, show the new ones and ask again (WPM-T777). */
+  async function agree() {
+    const { revision } = view;
+    error = null;
+    try {
+      await agreeGoal(goal.pid, revision);
+      await onchange();
+    } catch (cause) {
+      const said = errorText(cause);
+      if (conflicted(cause)) await onchange();
+      error = view.revision === revision ? said : t("goals.changedAgree");
+    }
   }
 
   function checkIn(event: SubmitEvent) {
@@ -125,7 +139,7 @@
   {/if}
 
   {#if canAgree}
-    <button type="button" data-testid="goal-agree" onclick={() => void run(() => agreeGoal(goal.pid))}>
+    <button type="button" data-testid="goal-agree" onclick={() => void agree()}>
       {t("goals.agree")}
     </button>
   {:else if goal.status === "proposed"}
@@ -137,7 +151,7 @@
       <summary>{t("goals.change")}</summary>
       {#if canAgree}<p class="muted">{t("goals.changeHint")}</p>{/if}
       {#if changing}
-        <GoalForm workerPid={goal.worker_pid} initial={view} submitLabel={t("goals.saveChange")} submit={change} />
+        <GoalForm workerPid={goal.worker_pid} initial={view} submitLabel={t("goals.saveChange")} submit={change} reread={onchange} />
       {/if}
     </details>
   {/if}

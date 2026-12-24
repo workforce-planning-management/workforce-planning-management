@@ -3374,7 +3374,9 @@
     "noManagerToApprove": "Anda tidak memiliki manajer yang tercatat, jadi belum ada yang dapat menyetujui permintaan.",
     "courseRequests": "Permintaan kursus",
     "approve": "Setujui",
-    "decline": "Tolak"
+    "decline": "Tolak",
+    "changedAgree": "Sasaran ini berubah setelah Anda membukanya. Baca lagi sebelum menyetujui.",
+    "changedEdit": "Orang lain mengubah sasaran ini saat Anda menulis. Isinya sekarang ada di atas, dan teks Anda tetap disimpan. Menyimpan lagi akan menggantikan teksnya."
   },
   "padr": {
     "link": "Penilaian pengembangan saya",
@@ -3417,7 +3419,13 @@
     "correctHint": "Ini membuat versi baru untuk ditandatangani. Versi yang sudah ditandatangani tetap disimpan, dan tanggal jatuh tempo penilaian berikutnya tidak berubah.",
     "earlier": "Versi sebelumnya",
     "rollupTitle": "Penilaian pengembangan menurut departemen",
-    "rollupNone": "Tidak ada orang yang tercatat."
+    "rollupNone": "Tidak ada orang yang tercatat.",
+    "changedSign": "Penilaian ini berubah setelah Anda membukanya. Baca lagi sebelum menandatangani.",
+    "changedEdit": "Orang lain mengubah penilaian ini saat Anda menulis. Teks Anda tetap ada di bawah. Menyimpan lagi akan menggantikan teksnya.",
+    "nowSays": "Isi penilaian sekarang",
+    "dropMine": "Buang perubahan saya",
+    "saveFirst": "Simpan atau buang perubahan Anda sebelum menandatangani.",
+    "signedMeanwhile": "Versi ini ditandatangani saat Anda menulis, jadi tidak dapat diubah lagi. Teks Anda ada di sini untuk disalin."
   },
   "separation": {
     "title": "Catatan pemutusan hubungan kerja",

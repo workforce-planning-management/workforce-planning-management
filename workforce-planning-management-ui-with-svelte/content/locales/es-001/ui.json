@@ -3394,7 +3394,9 @@
     "noManagerToApprove": "No tienes un responsable registrado, así que nadie puede aprobar una solicitud todavía.",
     "courseRequests": "Solicitudes de cursos",
     "approve": "Aprobar",
-    "decline": "Rechazar"
+    "decline": "Rechazar",
+    "changedAgree": "Este objetivo cambió después de que lo abrieras. Vuelve a leerlo antes de aceptarlo.",
+    "changedEdit": "La otra persona cambió este objetivo mientras escribías. Lo que dice ahora está arriba y tu texto se conserva. Si guardas de nuevo, sustituirá el de la otra persona."
   },
   "padr": {
     "link": "Mis evaluaciones de desarrollo",
@@ -3437,7 +3439,13 @@
     "correctHint": "Esto crea una versión nueva para firmar. La versión firmada se conserva y la fecha de la próxima evaluación no cambia.",
     "earlier": "Versiones anteriores",
     "rollupTitle": "Evaluaciones de desarrollo por departamento",
-    "rollupNone": "No hay personas registradas."
+    "rollupNone": "No hay personas registradas.",
+    "changedSign": "Esta evaluación cambió después de que la abriera. Vuelva a leerla antes de firmar.",
+    "changedEdit": "La otra persona cambió esta evaluación mientras usted escribía. Su texto se conserva abajo. Si guarda de nuevo, sustituirá el de la otra persona.",
+    "nowSays": "Lo que dice ahora la evaluación",
+    "dropMine": "Descartar mis cambios",
+    "saveFirst": "Guarde o descarte sus cambios antes de firmar.",
+    "signedMeanwhile": "Esta versión se firmó mientras usted escribía, así que ya no se puede cambiar. Su texto está aquí para que lo copie."
   },
   "separation": {
     "title": "Registro de baja laboral",

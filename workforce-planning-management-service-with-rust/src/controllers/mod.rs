@@ -132,6 +132,12 @@ pub fn unprocessable(message: &str) -> Error {
     )
 }
 
+/// A `409`: the record is not in the state the caller took it to be in.
+#[must_use]
+pub fn conflict(message: &str) -> Error {
+    Error::CustomError(StatusCode::CONFLICT, ErrorDetail::new("conflict", message))
+}
+
 /// A stored count as a `usize`. A count that does not fit is corrupt data, so it is an error, never the largest number (RCA-IN-6).
 ///
 /// # Errors

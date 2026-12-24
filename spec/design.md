@@ -501,7 +501,7 @@ The same-origin proof is the control and the cookie's `SameSite` is the second l
 
 ## WPM-D242–D244 — Organization scope on writes, subject access and locks (2026-12-01)
 
-A write uses the scoped read's `404`, with the personas by attribute exempt (WPM-D242); an export's audience is the narrowest of its tables (WPM-D243); a lock is taken and the state re-read inside the transaction (WPM-D244). See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
+A write uses the scoped read's `404`, with the personas by attribute exempt (WPM-D242); an export's audience is the narrowest of its tables (WPM-D243); a lock is taken and the state re-read inside the transaction (WPM-D244); two people writing one record name the revision they read, and an old one is refused `409` (WPM-D271). See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
 
 ## WPM-D245 — One list call that joins the name, not a fan-out (2026-12-02)
 

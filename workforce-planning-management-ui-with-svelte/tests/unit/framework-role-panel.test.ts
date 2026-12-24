@@ -114,6 +114,66 @@ describe("FrameworkRolePanel", () => {
     });
   });
 
+  it("keeps a tick that is not saved when the role is chosen again", async () => {
+    const role = {
+      framework: "esco",
+      role_label: "software developer",
+      role_profile_pid: null,
+      occupation_uri: "http://x/o",
+      selected_on: "2026-10-03",
+    };
+    let reads = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const u = String(url);
+        const method = init?.method ?? "GET";
+        if (u.endsWith("/framework-roles")) return json([role]);
+        if (u.endsWith("/framework-roles/esco/skills") && method === "GET") {
+          reads += 1;
+          return json({
+            framework: "esco",
+            role,
+            skills: [
+              {
+                ref: "http://x/s2",
+                label: "debug software",
+                relation: "essential",
+                declared: null,
+              },
+            ],
+          });
+        }
+        if (u.includes("/esco/occupations")) {
+          return json([
+            { uri: "http://x/o", label: "app developer", isco_code: null },
+          ]);
+        }
+        return json([]);
+      }),
+    );
+    render(FrameworkRolePanel, {
+      workerPid: "w1",
+      framework: "esco",
+      title: "ESCO",
+    });
+    const box = async () =>
+      (await screen.findByLabelText(
+        "I have debug software",
+      )) as HTMLInputElement;
+    await fireEvent.click(await box());
+    await fireEvent.click(screen.getByText("Change"));
+    await fireEvent.input(screen.getByTestId("esco-role-query"), {
+      target: { value: "app" },
+    });
+    await fireEvent.submit(
+      screen.getByTestId("esco-role-query").closest("form")!,
+    );
+    await fireEvent.click(await screen.findByText("app developer"));
+    await waitFor(() => expect(reads).toBe(2));
+    expect((await box()).checked).toBe(true);
+  });
+
   it("offers a role choice when none is selected", async () => {
     vi.stubGlobal(
       "fetch",

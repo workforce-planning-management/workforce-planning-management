@@ -3384,7 +3384,9 @@
     "noManagerToApprove": "Für Sie ist keine Führungskraft erfasst, daher kann noch niemand eine Anfrage genehmigen.",
     "courseRequests": "Kursanfragen",
     "approve": "Genehmigen",
-    "decline": "Ablehnen"
+    "decline": "Ablehnen",
+    "changedAgree": "Dieses Ziel wurde geändert, nachdem Sie es geöffnet haben. Lesen Sie es noch einmal, bevor Sie zustimmen.",
+    "changedEdit": "Die andere Person hat dieses Ziel geändert, während Sie geschrieben haben. Der jetzige Wortlaut steht oben, und Ihr Text ist erhalten. Erneutes Speichern ersetzt den anderen Text."
   },
   "padr": {
     "link": "Meine Entwicklungsgespräche",
@@ -3427,7 +3429,13 @@
     "correctHint": "Dadurch entsteht eine neue Version zum Unterschreiben. Die unterschriebene Version bleibt erhalten, und das Fälligkeitsdatum des nächsten Gesprächs verschiebt sich nicht.",
     "earlier": "Frühere Versionen",
     "rollupTitle": "Entwicklungsgespräche nach Abteilung",
-    "rollupNone": "Keine Personen hinterlegt."
+    "rollupNone": "Keine Personen hinterlegt.",
+    "changedSign": "Dieses Gespräch wurde geändert, nachdem Sie es geöffnet haben. Lesen Sie es noch einmal, bevor Sie unterschreiben.",
+    "changedEdit": "Die andere Person hat dieses Gespräch geändert, während Sie geschrieben haben. Ihr Text ist unten erhalten. Erneutes Speichern ersetzt den anderen Text.",
+    "nowSays": "Was jetzt im Gespräch steht",
+    "dropMine": "Meine Änderungen verwerfen",
+    "saveFirst": "Speichern oder verwerfen Sie Ihre Änderungen, bevor Sie unterschreiben.",
+    "signedMeanwhile": "Diese Version wurde unterschrieben, während Sie geschrieben haben, und kann nicht mehr geändert werden. Ihr Text steht hier zum Kopieren."
   },
   "separation": {
     "title": "Austrittsmeldung",
