@@ -22,12 +22,8 @@ hvad har ingen testet?
 ## Kendte mangler, som registreret
 
 - Der er ikke udført nogen uafhængig penetrationstest. Testene er skrevet af forfatteren.
-- Actions er fastlåst med tag, ikke med digest, og images er ikke signeret.
 - Hastighedsgrænser gælder pr. instans.
-- Applikationen bruger den databaserolle, den får; der findes intet sæt roller med mindst mulige rettigheder.
-- Tilbagekaldelse af tokens og tokens maksimale alder hører under din identitetsudbyder.
-- Indholdsstyringens sti indlæser et script fra et offentligt CDN uden fastlåst version og uden integritetshash.
-- Logge er ikke kontrolleret for personoplysninger, og revisionssporet eksporteres ikke til et overvågningssystem.
+- Tilbagekaldelse af tokens hører under din identitetsudbyder.
 - En administreret Redis (klynge, sentinel, brugere med adgangsstyring) er ikke afprøvet.
 
 ## Hvad kun mennesker kan gøre

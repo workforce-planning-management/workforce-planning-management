@@ -5,10 +5,12 @@ run is a defect. Current state and strategy: [`spec/testing.md`](../spec/testing
 
 ## What to run
 
-| Where | Command | Expect (2026-10-30) |
+How many tests there are now is in [`spec/implementation-status.md`](../spec/implementation-status.md), which is generated; do not write a count here.
+
+| Where | Command | Expect |
 | --- | --- | --- |
-| Service | `cargo test --lib` | 1,063 unit tests |
-| Service | `cargo test --test main -- --ignored --test-threads=1` | 190 request tests (need Postgres; **serial** — they share a database) |
+| Service | `cargo test --lib` | the unit tests |
+| Service | `cargo test --test main -- --ignored --test-threads=1` | the request tests (need Postgres; **serial** — they share a database) |
 | Service | `cargo nextest run --workspace --lib` | the unit tests with cargo-nextest (WPM-T645); one process per test, a failure report that names the test |
 | Service | `cargo nextest run --run-ignored all -E 'kind(test) & !binary(chaos) & !binary(keycloak) & !binary(oidc_entra)'` | every database suite in one run, one test at a time on one database (the `default` profile; needs `DATABASE_URL`) |
 | Service | `cargo nextest run --profile parallel --run-ignored all -E '…'` (same filter) | the same tests in parallel, each in its own database cloned from a migrated template by `scripts/nextest-db.sh` (create `wpm_template`, run `db migrate` on it, point `DATABASE_URL` at the `postgres` database; WPM-T646). CI runs this. A shared database cannot be used in parallel: every test boots the app and migrates |
@@ -23,11 +25,11 @@ run is a defect. Current state and strategy: [`spec/testing.md`](../spec/testing
 | Repo | `LOAD_MIX=1 LOAD_CHECK=1 LOAD_BAR_MS=0 scripts/load-test.sh 1000` | CI's `load-smoke`: no failed request under mixed reads and writes (by hand, without `LOAD_BAR_MS=0`: the 2 s p95 bar) |
 | UI | `pnpm lint` | ESLint, then Prettier: clean |
 | UI | `pnpm check` | svelte-check: 0 errors, 0 warnings |
-| UI | `pnpm test` | 320 vitest in 38 files |
-| UI | `PW_PORT=<free port> pnpm exec playwright test` | 340 pass, 19 skip, stubbed API (4173 is the default port and is often taken) |
+| UI | `pnpm test` | Vitest: all pass |
+| UI | `PW_PORT=<free port> pnpm exec playwright test` | all pass but the few it skips, against a stubbed API (4173 is the default port and is often taken) |
 | UI | `pnpm build` | green |
 | UI | `pnpm exec playwright test tests/e2e/a11y-routes.spec.ts` | axe (WCAG 2 A and AA) on every page route; add a new page to `tests/e2e/axe-routes.ts` or `pnpm test` fails |
-| Site | `node scripts/sync-content.mjs --check`, `pnpm run check`, `pnpm run build`, `PW_PORT=<free port> CI=true pnpm exec playwright test` in `workforce-planning-management.github.io/` | copy current; 0 errors; 258 pages; 111 pass (axe light and dark, locale switch, `ar-001` and `ur-001` right to left, dates) |
+| Site | `node scripts/sync-content.mjs --check`, `pnpm run check`, `pnpm run build`, `PW_PORT=<free port> CI=true pnpm exec playwright test` in `workforce-planning-management.github.io/` | copy current; 0 errors; all pass (axe light and dark, locale switch, `ar-001` and `ur-001` right to left, dates) |
 | Repo | `python3 scripts/status.py --check`, `llms.py --check`, `check-links.py`, `check-days.py`, `check-licenses.py`, `check-actions-pinned.py`, `check-job-timeouts.py` (and `trace.py`, a report of built requirements no test cites, not a gate) | each clean; CI's `docs` job runs them |
 
 `CONTRIBUTING.md` also asks for `cargo fmt --check`, `cargo clippy --all-targets

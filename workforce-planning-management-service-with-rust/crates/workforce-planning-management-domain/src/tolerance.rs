@@ -136,27 +136,29 @@ pub struct Line {
     pub gap: Option<i64>,
 }
 
-/// Time: the most calendar days an unmet line is past its date. `Some(0)` when every known line is
-/// on time or met; `None` when there are no lines or no line's gap is known.
+/// Time: the most calendar days an unmet line is past its date. `Some(0)` when every line is on time or met; `None` when there
+/// are no lines or no line's gap is known, or when none of the known ones is late and one that is past its date is unknown: that one may
+/// be late (WPM-T821). A known late line is a figure all the same, since the rest can only make it worse.
 #[must_use]
 pub fn time_deviation(lines: &[Line], today: Date) -> Option<i64> {
     let known: Vec<&Line> = lines.iter().filter(|l| l.gap.is_some()).collect();
     if known.is_empty() {
         return None;
     }
-    Some(
-        known
-            .iter()
-            .filter(|l| l.gap.is_some_and(|g| g > 0))
-            .map(|l| crate::dates::days_between(l.target_on, today))
-            .max()
-            .unwrap_or(0)
-            .max(0),
-    )
+    let late = known
+        .iter()
+        .filter(|l| l.gap.is_some_and(|g| g > 0))
+        .map(|l| crate::dates::days_between(l.target_on, today))
+        .max()
+        .unwrap_or(0)
+        .max(0);
+    let may_be_late = lines.iter().any(|l| l.gap.is_none() && l.target_on < today);
+    (late > 0 || !may_be_late).then_some(late)
 }
 
 /// Resources: the largest shortfall as basis points of its line's planned demand, rounded down.
-/// `None` when no line has both a known gap and a demand above zero.
+/// `None` when no line has both a known gap and a demand above zero, or when none of the known ones is short and another's gap is
+/// unknown.
 #[must_use]
 pub fn resources_deviation(lines: &[Line]) -> Option<i64> {
     // A share that does not fit an `i64` leaves the whole figure unknown.
@@ -171,7 +173,9 @@ pub fn resources_deviation(lines: &[Line]) -> Option<i64> {
             })
         })
         .collect::<Option<Vec<i64>>>()?;
-    shares.into_iter().max()
+    let worst = shares.into_iter().max()?;
+    let may_be_short = lines.iter().any(|l| l.planned > 0 && l.gap.is_none());
+    (worst > 0 || !may_be_short).then_some(worst)
 }
 
 /// Cost: how far the projected cost is above the budget, in basis points of the budget, rounded down; `0` when
@@ -298,6 +302,17 @@ mod tests {
         // no lines, or no known gap: unknown
         assert_eq!(time_deviation(&[], today), None);
         assert_eq!(time_deviation(&[line(day(10, 1), 5, None)], today), None);
+        // An unknown line past its date may be late: no zero from the ones that are known. Due today it is not late yet.
+        let met = line(day(9, 1), 5, Some(0));
+        let unknown = |on| line(on, 5, None);
+        assert_eq!(time_deviation(&[met, unknown(day(10, 19))], today), None);
+        assert_eq!(time_deviation(&[met, unknown(today)], today), Some(0));
+        // A known late line is a figure all the same: the rest can only make it worse.
+        let late = line(day(10, 10), 5, Some(2));
+        assert_eq!(
+            time_deviation(&[late, unknown(day(10, 1))], today),
+            Some(10)
+        );
     }
 
     #[test]
@@ -322,6 +337,10 @@ mod tests {
             resources_deviation(&[line(t, 0, Some(5)), line(t, 5, None)]),
             None
         );
+        // None of the known ones is short, and one is unknown: not a zero. An unknown line that asks for nobody hides nothing.
+        let met = line(t, 5, Some(0));
+        assert_eq!(resources_deviation(&[met, line(t, 5, None)]), None);
+        assert_eq!(resources_deviation(&[met, line(t, 0, None)]), Some(0));
     }
 
     #[test]

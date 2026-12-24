@@ -21,12 +21,8 @@
 ## Lacunas conhecidas, conforme registadas
 
 - Não foi feito um teste de intrusão independente. Os testes foram escritos pelo autor.
-- As Actions estão fixadas por etiqueta, não por resumo, e as imagens não estão assinadas.
 - Os limites de taxa são por instância.
-- A aplicação usa o papel de base de dados que lhe for dado; não é fornecido um conjunto de papéis de privilégio mínimo.
-- A revogação de tokens e a sua idade máxima são do seu fornecedor de identidade.
-- O caminho do gestor de conteúdos carrega um script de uma CDN pública sem versão fixada nem resumo de integridade.
-- Os registos não foram verificados quanto a dados pessoais, e o registo de auditoria não é exportado para um sistema de monitorização.
+- A revogação de tokens é do seu fornecedor de identidade.
 - O Redis gerido (cluster, sentinela, usuários de controlo de acesso) não foi experimentado.
 
 ## O que só as pessoas podem fazer

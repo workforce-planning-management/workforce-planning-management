@@ -656,6 +656,19 @@ async fn change_status(
             )));
         }
     }
+    if from == "offboarding" && payload.to == "active" {
+        let leaving = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM resignations WHERE worker_pid = $1 AND status = 'accepted') AS "leaving!""#,
+            worker.pid,
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if leaving {
+            return Err(unprocessable(
+                "an accepted resignation stands: record it as rescinded first",
+            ));
+        }
+    }
     let number = worker.worker_number.clone();
     let department = worker.department.clone();
     let ends = (payload.to == "terminated" || payload.to == "retired").then(crate::dates::today);

@@ -66,7 +66,10 @@ turns, swap them, and be reminded.*
   period of 1–31 calendar days, a start date; the duty passes to the next member every
   period, wrapping. Not the shift day-view (`GET /api/shifts`, WPM-R6).
 - **Overrides** (swaps): a worker on call for a date window regardless of the
-  rotation; a later override wins on shared days.
+  rotation; a later override wins on shared days. When the person who took the
+  days is on approved leave or no longer employed, nobody is on call and the
+  gap is shown: the member they stand in for was told that they are free
+  (WPM-T821).
 - **Leave-aware:** a scheduled member on approved leave (or no longer
   employed) is **skipped** to the next available member in order; the stretch
   says so (`source`: `rotation` / `skipped` / `override`). If nobody can take

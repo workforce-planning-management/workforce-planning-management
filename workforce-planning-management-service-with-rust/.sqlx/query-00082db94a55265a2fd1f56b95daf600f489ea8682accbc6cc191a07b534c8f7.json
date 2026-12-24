@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT organization_ref AS \"organization_ref!\" FROM skill_pools WHERE deleted_at IS NULL\n               UNION SELECT organization_ref FROM oversight_positions\n               UNION SELECT organization_ref FROM cutovers\n               UNION SELECT organization_ref FROM early_warnings WHERE cleared_on IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "organization_ref!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "00082db94a55265a2fd1f56b95daf600f489ea8682accbc6cc191a07b534c8f7"
+}

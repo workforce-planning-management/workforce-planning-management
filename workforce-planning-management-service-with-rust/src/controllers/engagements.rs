@@ -59,7 +59,7 @@ async fn get_engagement(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, _) = super::own_or_writable_worker(&ctx, &caller, &pid).await?;
     let today = crate::dates::today();
     let extensions = extensions_of(&ctx, worker.pid).await?;
     let decisions = decisions_of(&ctx, worker.pid).await?;
@@ -137,6 +137,15 @@ async fn decide(
         return Err(unprocessable("the worker's employment has ended"));
     }
     let mut tx = db::pool(&ctx).begin().await?;
+    // The decision is about this end date: an extension or a leaving recorded meanwhile is seen, not decided over (WPM-T821).
+    sqlx::query_scalar!(
+        "SELECT id FROM workers WHERE id = $1 AND engagement_ends_on = $2 AND terminated_on IS NULL FOR UPDATE",
+        worker.id,
+        ends_on,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(changed_since)?;
     let pid = Uuid::new_v4();
     sqlx::query!(
         "INSERT INTO engagement_decisions (pid, worker_pid, ends_on, decision, decided_by, decided_on)
@@ -162,6 +171,10 @@ async fn decide(
     .await?;
     tx.commit().await?;
     format::json(json!({ "pid": pid, "ends_on": ends_on, "decision": payload.decision }))
+}
+
+fn changed_since() -> Error {
+    crate::controllers::conflict("this engagement has changed since; read it again")
 }
 
 /// `POST …/engagement/extensions` body.
@@ -194,6 +207,17 @@ async fn extend(
     })?;
     rules::validate_extension(previous, payload.new_end).map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(&ctx).begin().await?;
+    // From the end that was checked: two extensions at once cannot both start from it, nor the shorter one land last (WPM-T821).
+    sqlx::query_scalar!(
+        "UPDATE workers SET engagement_ends_on = $2
+          WHERE id = $1 AND engagement_ends_on = $3 AND terminated_on IS NULL RETURNING id",
+        worker.id,
+        SqlDate(payload.new_end),
+        SqlDate(previous),
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(changed_since)?;
     let row = sqlx::query_as!(
         engagement_extensions::Model,
         r#"INSERT INTO engagement_extensions (pid, worker_pid, previous_end, new_end, reason, decided_by)
@@ -208,13 +232,6 @@ async fn extend(
         caller.actor(),
     )
     .fetch_one(&mut *tx)
-    .await?;
-    sqlx::query!(
-        "UPDATE workers SET engagement_ends_on = $2 WHERE id = $1",
-        worker.id,
-        SqlDate(payload.new_end),
-    )
-    .execute(&mut *tx)
     .await?;
     // The audit entry names the event, not the reason text.
     db::audit(

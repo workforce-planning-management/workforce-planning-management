@@ -71,7 +71,9 @@ Two requests that change the same state at once must not both succeed where the 
 or a transaction-scoped advisory lock, and re-reads the state under it, for: a worker's manager (no two requests may close a
 cycle); a worker's status change; a payroll run's calculation and lifecycle (WPM-T667); an expense claim's items and submission;
 a learning-path enrolment per worker; a rota swap's acceptance against its cancellation; a worker's time entries (the 24-hour day
-cap, WPM-R4), leave approval (the balance, WPM-R5) and shift assignments (no double booking, WPM-R6). A shift list filters by date
+cap, WPM-R4), leave approval (the balance, WPM-R5) and shift assignments (no double booking, WPM-R6); and a plan's status, an
+escalation, an engagement's extension and end decision, a conversion plan, and an allocation, which are refused rather than written over when
+they changed meanwhile (WPM-T821). A shift list filters by date
 in the database before its limit, so older shifts never hide the day asked for, and never exposes a leave's kind or dates to a
 scheduler (WPM-D29, WPM-D73).
 

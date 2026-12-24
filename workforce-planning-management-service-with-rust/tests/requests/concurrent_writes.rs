@@ -989,3 +989,152 @@ async fn feedback_arriving_as_a_review_is_shared_is_refused() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// Planning records changed as they are changed elsewhere (WPM-T821): each is refused rather than written over.
+async fn plans_escalations_engagements_and_allocations_are_changed_as_they_were_read() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let today = workforce_planning_management::dates::today();
+        let ends = (today + workforce_planning_management::dates::days(60)).to_string();
+        let later = (today + workforce_planning_management::dates::days(90)).to_string();
+        let one = |sql: String| async move {
+            sqlx::query_scalar::<_, uuid::Uuid>(sqlx::AssertSqlSafe(sql))
+                .fetch_one(pool)
+                .await
+                .unwrap()
+                .to_string()
+        };
+        let plan = |status: &str| {
+            one(format!(
+                "INSERT INTO workforce_plans (pid, name, organization_ref, horizon_start, horizon_end, status)
+                 VALUES (gen_random_uuid(), 'Race {status}', '{org}', '2026-01-01', '2027-12-31', '{status}') RETURNING pid"
+            ))
+        };
+        // Another plan becomes the active one meanwhile; and the plan itself moves on.
+        let (first, second) = (plan("draft").await, plan("draft").await);
+        let refused = while_locked(
+            &ctx,
+            &second,
+            "SELECT 1 FROM workforce_plans WHERE pid = $1 FOR UPDATE",
+            "UPDATE workforce_plans SET status = 'active' WHERE pid = $1",
+            request.post(&format!("/api/workforce-plans/{first}/status")).json(&json!({ "to": "active" })),
+        )
+        .await;
+        assert_eq!(refused.status_code(), 422, "one active plan: {}", refused.text());
+        let refused = while_locked(
+            &ctx,
+            &second,
+            "SELECT 1 FROM workforce_plans WHERE pid = $1 FOR UPDATE",
+            "UPDATE workforce_plans SET status = 'draft' WHERE pid = $1",
+            request.post(&format!("/api/workforce-plans/{second}/status")).json(&json!({ "to": "archived" })),
+        )
+        .await;
+        assert_eq!(refused.status_code(), 409, "{}", refused.text());
+
+        // An escalation decided as its level is raised, and as it is decided.
+        for (path, body) in [
+            ("raise-level", json!({})),
+            ("decide", json!({ "decision": "stop", "note": "Synthetic" })),
+        ] {
+            let escalation = one(format!(
+                "INSERT INTO plan_escalations (pid, plan_pid, dimension, level, status, raised_on, level_raised_on, rag_at_raise, limit_at_raise)
+                 VALUES (gen_random_uuid(), '{first}', 'time', 1, 'open', '2026-07-01', '2026-07-01', 'red', 10) RETURNING pid"
+            ))
+            .await;
+            let refused = while_locked(
+                &ctx,
+                &escalation,
+                "SELECT 1 FROM plan_escalations WHERE pid = $1 FOR UPDATE",
+                "UPDATE plan_escalations SET status = 'decided', decision = 'accept_deviation' WHERE pid = $1",
+                request.post(&format!("/api/escalations/{escalation}/{path}")).json(&body),
+            )
+            .await;
+            assert_eq!(refused.status_code(), 409, "{path}: {}", refused.text());
+        }
+
+        // An engagement extended as it is extended, and as a decision about its end is recorded.
+        let engaged = |number: &str| {
+            let (request, body) = (
+                &request,
+                json!({
+                    "person_ref": super::a_person(), "organization_ref": org, "worker_number": number,
+                    "display_name": "Race Contractor", "employment_type": "contractor", "department": "engineering",
+                    "job_title": "Engineer", "hired_on": "2026-01-05", "engagement_ends_on": ends,
+                }),
+            );
+            async move {
+                let made: serde_json::Value = request.post("/api/workers").json(&body).await.json();
+                made["pid"].as_str().unwrap().to_string()
+            }
+        };
+        for (number, path, body) in [
+            ("CW-821A", "extensions", json!({ "new_end": later })),
+            ("CW-821B", "decision", json!({ "decision": "end" })),
+        ] {
+            let worker = engaged(number).await;
+            let refused = while_locked(
+                &ctx,
+                &worker,
+                "SELECT 1 FROM workers WHERE pid = $1 FOR UPDATE",
+                "UPDATE workers SET engagement_ends_on = engagement_ends_on + 45 WHERE pid = $1",
+                request.post(&format!("/api/workers/{worker}/engagement/{path}")).json(&body),
+            )
+            .await;
+            assert_eq!(refused.status_code(), 409, "{path}: {}", refused.text());
+        }
+
+        // A conversion plan carried out as it is dropped.
+        let worker = engaged("CW-821C").await;
+        let conversion = one(format!(
+            "INSERT INTO conversion_plans (pid, worker_pid, intent, target_on, status)
+             VALUES (gen_random_uuid(), '{worker}', 'convert', '{ends}', 'approved') RETURNING pid"
+        ))
+        .await;
+        let refused = while_locked(
+            &ctx,
+            &conversion,
+            "SELECT 1 FROM conversion_plans WHERE pid = $1 FOR UPDATE",
+            "UPDATE conversion_plans SET status = 'done' WHERE pid = $1",
+            request.post(&format!("/api/conversion-plans/{conversion}/abandon")),
+        )
+        .await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+
+        // An allocation ended as it is changed, confirmed and removed.
+        let worker = seed_worker!(&request, &org, "CW-821D", None).await;
+        activate!(&request, &worker).await;
+        let assignments: serde_json::Value = request.get(&format!("/api/workers/{worker}/assignments")).await.json();
+        let assignment = assignments["assignments"][0]["pid"].as_str().unwrap().to_string();
+        for step in ["change", "status", "remove"] {
+            let made: serde_json::Value = request
+                .post(&format!("/api/workers/{worker}/allocations"))
+                .json(&json!({
+                    "assignment_pid": assignment, "source_ref": "thing:programme-race",
+                    "from_month": "2027-01-01", "to_month": "2027-03-01", "fte_centi": 10,
+                }))
+                .await
+                .json();
+            let allocation = made["pid"].as_str().unwrap().to_string();
+            let url = format!("/api/allocations/{allocation}");
+            let sent = match step {
+                "change" => request.put(&url).json(&json!({ "fte_centi": 20 })),
+                "status" => request.post(&format!("{url}/status")).json(&json!({ "to": "confirmed" })),
+                _ => request.delete(&url),
+            };
+            let refused = while_locked(
+                &ctx,
+                &allocation,
+                "SELECT 1 FROM allocations WHERE pid = $1 FOR UPDATE",
+                "UPDATE allocations SET status = 'ended', updated_at = clock_timestamp() WHERE pid = $1",
+                sent,
+            )
+            .await;
+            assert_eq!(refused.status_code(), 409, "{step}: {}", refused.text());
+        }
+    })
+    .await;
+}

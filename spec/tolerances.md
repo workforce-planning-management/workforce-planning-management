@@ -24,7 +24,8 @@ raised by a person, never by the measurement.
   status and the basis, and an `overall` that is the worst status.
 - **Status** (`rag`), per dimension: `green` (the deviation uses less than `amber_percent` of the tolerance, or there is none),
   `amber` (it uses `amber_percent` or more, up to and including the limit), `red` (it is over the limit), `unknown` (the deviation
-  cannot be worked out: no budget, no attrition assumption, no succession plans, salaries not visible to this caller), `not_set`
+  cannot be worked out: no budget, no attrition assumption, no succession plans, salaries not visible to this caller; or, for time and
+  resources, none of the lines that are known is in breach and one that could be is not known, WPM-T821), `not_set`
   (no tolerance has been set for this dimension).
 - **Overall:** `red` if any dimension is red; else `amber` if any is amber; else `unknown` if any set dimension is unknown;
   else `green` if at least one is set; else `not_set`. **An unknown is never green** (WPM-D93).

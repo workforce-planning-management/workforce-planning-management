@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_skill_history h SET skill_pid = $2\n          WHERE h.skill_pid = $1\n            AND NOT EXISTS (SELECT 1 FROM worker_skill_history t WHERE t.worker_pid = h.worker_pid AND t.skill_pid = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1c2461b92a7a97210ca5944a9b7d328e5bb57077890debdc94498f0ca9050726"
+}

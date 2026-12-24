@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE plan_escalations SET status = 'decided', decision = $2, decided_by = $3, decided_on = $4,\n                  decision_note = $5, rag_at_decision = $6, deviation_at_decision = $7\n            WHERE id = $1\n            RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, plan_pid, dimension, level, status,\n                  raised_by, raised_on, level_raised_on, note, rag_at_raise, deviation_at_raise, limit_at_raise, decision,\n                  decided_by, decided_on, decision_note, rag_at_decision, deviation_at_decision",
+  "query": "UPDATE plan_escalations SET status = 'decided', decision = $2, decided_by = $3, decided_on = $4,\n                  decision_note = $5, rag_at_decision = $6, deviation_at_decision = $7\n            WHERE id = $1 AND status = 'open'\n            RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, plan_pid, dimension, level, status,\n                  raised_by, raised_on, level_raised_on, note, rag_at_raise, deviation_at_raise, limit_at_raise, decision,\n                  decided_by, decided_on, decision_note, rag_at_decision, deviation_at_decision",
   "describe": {
     "columns": [
       {
@@ -270,5 +270,5 @@
       true
     ]
   },
-  "hash": "8ff806cd4f7b5b2fdb23bf961dc9b8db3844d76d95d6a1652393d7a6fef60882"
+  "hash": "8d356199139bfeffce1e82c79b5d96e779f85a771ba83187dca419714becf88b"
 }

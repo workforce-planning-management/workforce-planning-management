@@ -7446,7 +7446,7 @@ the entry records only the evidence it needs.
       [regulatory.md](regulatory.md), PKCE and native app in [glossary.md](glossary.md), the roadmap candidate narrowed to push. On
       the branch `wpm-mobile-apps` at the owner's request. **Deliberately not done:** no service change (WPM-D224 needs none); no
       decision on push notifications.
-- [~] WPM-T641 (2026-11-23) **CI for the mobile apps.** *(WPM-D226)* Written 2026-11-24, not yet run on GitHub. `.github/workflows/mobile.yml`
+- [x] WPM-T641 (2026-11-23) **CI for the mobile apps.** *(WPM-D226)* Written 2026-11-24; both jobs pass on GitHub (seen on the pull requests of 2026-12-24). `.github/workflows/mobile.yml`
       (its own workflow, run only when a mobile app or the file changes, so the service's pushes spend no macOS minutes): an `ios` job on
       `macos-latest` (`swift test`, then `make app` for the iOS Simulator) and an `android` job on `ubuntu-latest` with Temurin 21
       (`./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin`). Each checks out
@@ -7459,7 +7459,8 @@ the entry records only the evidence it needs.
       likely to be); that the Android SDK on the runner has the platform and build tools the project asks for; how long either
       job takes. The branch `wpm-mobile-apps` was listed in the push filter so the jobs ran before the merge; it was taken out at the merge (2026-12-05).
       The local Lily checkout was ahead of GitHub (its commit is not published), so the pin is main on GitHub, not what was
-      developed against. Still to do: make both jobs required checks once green; withdrawn in part when Lily publishes.
+      developed against. The two jobs run only when an app changes, so a branch rule cannot require them (WPM-T799). *2026-12-24:* a run on `main` failed because Maven
+      Central refused a download (`429`); the Android job now keeps its libraries between runs.
 - [ ] WPM-T642 (2026-11-23) **The mobile apps in every locale.** *(WPM-R284)* Not started. The first slice ships English only. The
       other locales of the web UI as `Localizable.xcstrings` languages and `res/values-<tag>/strings.xml`, with right-to-left checked
       for Arabic and Urdu, and a check that every key exists in English.
@@ -8184,7 +8185,7 @@ The shift-board and payroll items need owner choices where they say so.
 
 Only work that is safe to describe in public is listed. Read in the source on 2026-12-04; nothing was reproduced by running it.
 
-- [ ] WPM-T716 **The service builds the current matcher.** The domain crate requires `0.2`, so the lock file builds the published 0.2.0 (and two
+- [x] WPM-T716 **The service builds the current matcher.** *Done:* the domain crate requires `0.3`. The domain crate requires `0.2`, so the lock file builds the published 0.2.0 (and two
       versions of `jiff`), and later changes in the matcher directory do not reach the service. Publish 0.3.0 (owner), then require it.
 - [ ] WPM-T717 **A phone extension stays out of the matched number.** The matcher's normalizer appends extension digits to the number.
 - [x] WPM-T718 **Say what happens to older encrypted backups.** `restore.sh` changed how it checks a backup's tag on 2026-11-30 and has no
@@ -8378,16 +8379,16 @@ fix (`testing.md`) were confirmed in source before tasking below.
       `core` and `MainActivity` `onResume` recomposition) now judge cancellation eligibility against the service's UTC calendar
       date rather than the device's local clock, while displaying leave dates without a time-zone shift. **Verified (Swift):**
       `utcUsesServiceDateAcrossTimeZones` (2026-12-07 23:30 UTC vs Asia/Tokyo) and `cancellationFollowsUtcDateAcrossMidnight`
-      in `swift test` (52 core + 26 UI tests pass). **Not verified (Android):** unit tests (`serviceDateJudgesTodayInUtc`) written
-      in `LeaveTest.kt`, not executed locally because no JDK is installed on this machine.
+      in `swift test` (52 core + 26 UI tests pass). **Android:** `serviceDateJudgesTodayInUtc` in `LeaveTest.kt` passes (run
+      2026-12-24, and in CI).
 - [x] WPM-T737 (2026-12-07) **Leave reasons allow 500 Unicode scalar values across clients and service.** *(WPM-R283)*
       `rules::leave::validate_reason` enforces `MAX_REASON_CHARS = 500` Unicode scalar values after trimming; `validation.rs`
       `cap_text` and `cap_list` count Unicode scalar values instead of UTF-8 bytes; Swift `LeaveRules.swift` counts
       `unicodeScalars.count`; Kotlin `Leave.kt` counts `codePointCount`. **Verified (Rust & Swift):** `reason_limit_counts_unicode_scalar_values_up_to_500`,
       `validation::tests::text_rules`, `leave_reason_accepts_500_unicode_scalar_values_and_refuses_501`, and Swift
       `reasonLimitCountsUnicodeScalarValuesUpTo500` pass across 500/501 ASCII, CJK (`界`), supplementary emoji (`🙂`), and decomposed
-      combining-mark (`e\u{0301}`) boundaries. **Not verified (Android):** `reasonCountsUnicodeScalarValues` written in
-      `LeaveTest.kt`, not executed locally because no JDK is installed on this machine.
+      combining-mark (`e\u{0301}`) boundaries. **Android:** `reasonCountsUnicodeScalarValues` in `LeaveTest.kt` passes (run
+      2026-12-24, and in CI).
 - [x] WPM-T738 (2026-12-07) **Database parallel profile uses clean clones directly and allows four threads.** *(WPM-D240; builds on WPM-T646)*
       `workforce-planning-management-service-with-rust/scripts/nextest-db.sh` sets `WORKFORCE_PLANNING_MANAGEMENT_TEST_FRESH_SCHEMA=false`
       and `WORKFORCE_PLANNING_MANAGEMENT_TEST_TRUNCATE=false` by default for child processes running on freshly cloned template databases,
@@ -8860,9 +8861,13 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       review and contact details (cancel, failure keeps input, double submit, reload keeps edits).
 - [ ] WPM-T804 (2026-12-22) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. A table-driven test over the 85 `ControllerDecides`
       routes as an unrelated employee, with each exception listed and explained.
-- [ ] WPM-T805 (2026-12-22) **Documents say what is true today.** Medium. The lines in the report's last table: the image scan and branch protection, the test counts
+- [x] WPM-T805 (2026-12-22) **Documents say what is true today.** Medium. The lines in the report's last table: the image scan and branch protection, the test counts
       in `AGENTS/` (link to [implementation-status.md](implementation-status.md)), the push addresses, the site's locale counts, WPM-T641, T736, T737 and
       T716. With WPM-T727.
+      *Done 2026-12-24.* The chief security officer's brief listed eight known gaps; four were closed long ago (digests and signatures, the database roles, the content
+      manager's script, the logs and the audit export) and half of a fifth, so all 53 language versions lose them. `SECURITY.md`, `production-readiness.md` and the threat
+      model say what CI, the image scan and the branch rule do now (read from GitHub). The guides for agents name no test counts. The deployment guide no longer says the
+      service sends mail. The shortened sentences in 20 languages were written by an AI assistant and not reviewed by a speaker.
 - [ ] WPM-T806 (2026-12-22) **Open work can be found.** Medium. Move finished tasks to dated archive files that `status.py`, `trace.py` and `llms.py` read, and change
       the instruction in `AGENTS.md` from every file in `spec/` to the index and the topic files for the change. **Owner:** the wording of that rule.
 - [ ] WPM-T807 (2026-12-22) **A rehire with new contact details is proposed.** *(WPM-R134)* Low. Full name and birth date agree, email and phone differ: 0.64, under the
@@ -8911,3 +8916,30 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       record; the row now says whose it is. Tests: `my-records.spec.ts`, `my-records.test.ts`, `tests/enforcement/own_answers.rs`.
 - [x] WPM-T818 (2026-12-23) **An erasure removes the person's events from the outbox.** *(WPM-R30, WPM-D22)* Migration 000150 does it for people already erased.
       Test: `tests/event_outbox.rs`. The changelog of service 0.2.4 has the upgrade note.
+
+### The rest of the second pass (queued 2026-12-24)
+
+The findings of the [2026-12-22 audit](../docs/audits/2026-12-22.md#second-pass-the-same-day)'s second pass that no task held. Each is read again before it is fixed:
+some are closed already.
+
+- [x] WPM-T820 (2026-12-24) **Employment, learning and pay records: the medium findings.** Medium. The two tables "Pay, employment, and records" and "Access that is
+      refused by mistake", without the two that extend WPM-T783 and WPM-T785. **Done:** a correction to an assignment that has been followed by another no longer changes
+      the person's current record; `offboarding` goes back to `active` when notice is withdrawn, after an accepted resignation is recorded as rescinded; a learning-system
+      event settles the course under way and an older one changes nothing (`rules::lms::enrollment_action`); a first SCIM run makes no account for somebody who has left; a
+      manager reads their own team's qualifications, and a person their own engagement, and their own aspirations in their training plan and skill gaps. The overtime finding
+      is a question about the law, and is WPM-T826.
+- [x] WPM-T821 (2026-12-24) **Planning, capacity and cover: the medium findings.** Medium. The table of that name. **Done:** the plan cost uses the forecast's projection,
+      contract end dates included, and does not call a plan within budget while a group is not costed; a time or resources tolerance with a line that could be in breach
+      and is not known is unknown, not green; the forecast says that observed attrition covers everybody; a merge of two skills moves pools, courses, mappings, the skill
+      history and people's own records, and those count as use; plans, escalations, engagements, conversion plans and allocations changed meanwhile are refused; a swap
+      taken by somebody who is away leaves the day uncovered; the early-warning task sweeps organizations that have only cutovers, goes on past one that fails and then
+      fails itself; training completion leaves out enrolments made after the date; the checked-arithmetic check leaves out test items only, and found nothing. **Not
+      changed:** the work-in-progress limit (claims whose months have passed were left out already); observed attrition is still not split by basis, which needs the
+      snapshots to record leavers by basis.
+- [ ] WPM-T826 (2026-12-24) **Daily and weekly overtime for the same hours.** Medium. **The owner's question:** may hours paid at a daily overtime band also count towards the
+      week's band? `spec/worldwide.md` says no pyramiding and a unit test expects it (`statutory_overtime.rs`). The law differs between jurisdictions and was not looked up.
+      *Advice:* a setting of the jurisdiction, stated with its source, and no default for one that has not been checked.
+- [ ] WPM-T822 (2026-12-24) **The interface: the medium findings.** Medium. The table of that name.
+- [ ] WPM-T823 (2026-12-24) **The service: the low findings.** Low.
+- [ ] WPM-T824 (2026-12-24) **The interface: the low findings.** Low.
+- [ ] WPM-T825 (2026-12-24) **Scripts, CI and the apps: the low findings.** Low.

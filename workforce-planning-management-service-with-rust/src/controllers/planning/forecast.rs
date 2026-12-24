@@ -264,7 +264,9 @@ pub(super) async fn forecast_value(
         .collect();
     Ok(serde_json::json!({
         "derivation": "opening = employed workers in the department today; projected supply = \
-                       each basis on its own terms: permanent staff leave at the stated attrition, \
+                       each basis on its own terms: permanent staff leave at the stated attrition \
+                       (an observed rate is worked out over everybody in the snapshots, which do not record \
+                       the leavers of each basis, so other leavers can raise it), \
                        fixed-term, contractor and intern engagements on their recorded end dates \
                        (no hires assumed); \
                        gap = planned demand − projected supply (positive = shortfall). Lines for \

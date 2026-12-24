@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cpd_entries SET skill_pid = $2 WHERE skill_pid = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd425cc1efd2abbe5342156faf9df65a59efe85a7310ec5da598803aaa402a81"
+}

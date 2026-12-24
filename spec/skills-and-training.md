@@ -28,6 +28,10 @@ named.*
   over employed workers in the caller's organizations: needed by, met, below,
   undeclared, levels short, critical-below, score, departments. **Counts only;
   nobody is named; aspirations never included.**
+- **Merging two skills** in the catalogue leaves nothing on the one that is retired (WPM-T821): declarations, role requirements, plan
+  items, initiative shifts and framework references as before, and also skill pools (the lower minimum, since whoever counted by either still
+  counts), courses, mappings, the skill history, and people's own aspirations, goals and continuing-development entries. A skill that any of
+  these uses cannot be deleted; `GET /api/skills/{pid}/usage` gives people's own records as one count, since an aspiration may be private.
 - UI: "My skill gaps" on `/me` and `/workers/{pid}`; `/skill-gaps`.
 
 ## WPM-R44 — Training time recommendations

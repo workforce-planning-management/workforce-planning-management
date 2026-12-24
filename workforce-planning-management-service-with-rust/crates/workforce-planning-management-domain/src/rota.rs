@@ -106,7 +106,9 @@ pub fn scheduled(rota: &Rota, date: Date) -> Option<Uuid> {
 }
 
 /// Who is on call on `date`: an override if one covers it (the last one
-/// listed wins); else the scheduled member, or the next available member in
+/// listed wins). When the person it names cannot take the duty, nobody is on
+/// call: the member they stood in for was told that they are free, so to name
+/// that member again would be cover on paper only (WPM-T821). Without one: the scheduled member, or the next available member in
 /// rotation order if they are unavailable. `unavailable(worker, date)` says
 /// who cannot take the duty.
 #[must_use]
@@ -128,10 +130,11 @@ pub fn assign(
         .rev()
         .find(|o| o.starts_on <= date && date <= o.ends_on)
     {
+        let here = !unavailable(o.worker, date);
         return Assignment {
             date,
-            worker: Some(o.worker),
-            source: Some(Source::Override),
+            worker: here.then_some(o.worker),
+            source: here.then_some(Source::Override),
         };
     }
     let Some(start) = turn_index(rota, date) else {
@@ -358,6 +361,22 @@ mod tests {
         let everyone_away = |_: Uuid, _| true;
         let a = assign(&rota, &[], &everyone_away, d(6));
         assert_eq!((a.worker, a.source), (None, None));
+    }
+
+    /// Somebody who took a swap and is then away leaves a gap to be seen: not a name that is away, nor the member who was let off.
+    #[test]
+    fn an_override_by_somebody_away_leaves_nobody_on_call() {
+        let rota = weekly(&[1, 2]);
+        let swap = [Override {
+            worker: w(9),
+            starts_on: d(7),
+            ends_on: d(8),
+        }];
+        let away = |who: Uuid, day: Date| who == w(9) && day == d(8);
+        assert_eq!(assign(&rota, &swap, &away, d(7)).worker, Some(w(9)));
+        let a = assign(&rota, &swap, &away, d(8));
+        assert_eq!((a.worker, a.source), (None, None));
+        assert_eq!(assign(&rota, &swap, &away, d(9)).worker, Some(w(1)));
     }
 
     #[test]

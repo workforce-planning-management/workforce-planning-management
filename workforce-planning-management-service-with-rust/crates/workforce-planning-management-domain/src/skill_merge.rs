@@ -48,6 +48,13 @@ pub struct Usage {
     pub in_development_plans: usize,
     /// Change-initiative skill shifts.
     pub in_initiatives: usize,
+    /// Live members of skill pools that are defined by the skill.
+    pub in_pools: usize,
+    /// Live courses recorded for the skill.
+    pub in_courses: usize,
+    /// People's own live records that name it: aspirations, goals and continuing-development entries, in one count, since an
+    /// aspiration may be private.
+    pub in_personal_records: usize,
 }
 
 impl Usage {
@@ -57,16 +64,16 @@ impl Usage {
         self.declared_by
             .checked_add(self.required_by_profiles)?
             .checked_add(self.in_development_plans)?
-            .checked_add(self.in_initiatives)
+            .checked_add(self.in_initiatives)?
+            .checked_add(self.in_pools)?
+            .checked_add(self.in_courses)?
+            .checked_add(self.in_personal_records)
     }
 
     /// Whether the skill can be deleted outright: nothing uses it.
     #[must_use]
     pub fn deletable(&self) -> bool {
-        self.declared_by == 0
-            && self.required_by_profiles == 0
-            && self.in_development_plans == 0
-            && self.in_initiatives == 0
+        self.total() == Some(0)
     }
 }
 
@@ -110,11 +117,30 @@ mod tests {
                 declared_by: 2,
                 required_by_profiles: 3,
                 in_development_plans: 1,
-                in_initiatives: 4
+                in_initiatives: 4,
+                in_pools: 5,
+                in_courses: 6,
+                in_personal_records: 7,
             }
             .total(),
-            Some(10)
+            Some(28)
         );
+        for one in [
+            Usage {
+                in_pools: 1,
+                ..Usage::default()
+            },
+            Usage {
+                in_courses: 1,
+                ..Usage::default()
+            },
+            Usage {
+                in_personal_records: 1,
+                ..Usage::default()
+            },
+        ] {
+            assert!(!one.deletable(), "{one:?}");
+        }
         assert_eq!(
             Usage {
                 declared_by: usize::MAX,

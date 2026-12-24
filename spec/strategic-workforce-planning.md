@@ -80,10 +80,13 @@ where the shortfall is — in people and in skills.*
 - **Supply projection** per department per period, from the plan's
   assumptions: opening employed headcount, expected leavers (the
   assumption attrition rate, defaulting to the trailing observed rate
-  from snapshots), known moves (succession readiness, pipeline "ready"
+  from snapshots, which is worked out over everybody in them, since they do
+  not record the leavers of each basis, and says so), known moves (succession readiness, pipeline "ready"
   members, development plans landing in the period).
 - **Headcount gap** = demand − projected supply, per department per
-  period; negative = surplus.
+  period; negative = surplus. The cost of closing the gaps uses the same
+  projection, contract end dates included. A cost that leaves a group out can
+  show that a budget is exceeded, never that the plan is within it (WPM-T821).
 - **Competency gap** per demand line with a role profile: for each
   required skill, workers currently proficient at the minimum
   (employed only), against the headcount the line needs — graded with the

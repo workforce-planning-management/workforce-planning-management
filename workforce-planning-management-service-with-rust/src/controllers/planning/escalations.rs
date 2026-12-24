@@ -204,6 +204,11 @@ async fn open_escalation(
     Ok((e, plan))
 }
 
+/// Two people acting on one escalation at once: the second is told, rather than a decision being written over or a level jumped.
+fn changed_since() -> Error {
+    crate::controllers::conflict("this escalation has changed since; read it again")
+}
+
 /// `POST /api/escalations/{pid}/raise-level` — one level up.
 #[debug_handler]
 pub(super) async fn raise_level(
@@ -220,16 +225,19 @@ pub(super) async fn raise_level(
     let mut tx = db::pool(&ctx).begin().await?;
     let row = sqlx::query_as!(
         plan_escalations::Model,
-        r#"UPDATE plan_escalations SET level = $2, level_raised_on = $3 WHERE id = $1
+        r#"UPDATE plan_escalations SET level = $2, level_raised_on = $3
+            WHERE id = $1 AND status = 'open' AND level = $4
            RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, plan_pid, dimension, level, status,
                   raised_by, raised_on, level_raised_on, note, rag_at_raise, deviation_at_raise, limit_at_raise, decision,
                   decided_by, decided_on, decision_note, rag_at_decision, deviation_at_decision"#,
         e.id,
         next.number(),
         SqlDate(today),
+        e.level,
     )
-    .fetch_one(&mut *tx)
-    .await?;
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(changed_since)?;
     db::audit(
         &mut tx,
         "plan_escalation",
@@ -292,7 +300,7 @@ pub(super) async fn decide_escalation(
         plan_escalations::Model,
         r#"UPDATE plan_escalations SET status = 'decided', decision = $2, decided_by = $3, decided_on = $4,
                   decision_note = $5, rag_at_decision = $6, deviation_at_decision = $7
-            WHERE id = $1
+            WHERE id = $1 AND status = 'open'
             RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, plan_pid, dimension, level, status,
                   raised_by, raised_on, level_raised_on, note, rag_at_raise, deviation_at_raise, limit_at_raise, decision,
                   decided_by, decided_on, decision_note, rag_at_decision, deviation_at_decision"#,
@@ -304,8 +312,9 @@ pub(super) async fn decide_escalation(
         rag_at_decision,
         now.and_then(|s| s.deviation),
     )
-    .fetch_one(&mut *tx)
-    .await?;
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(changed_since)?;
     db::audit(
         &mut tx,
         "plan_escalation",

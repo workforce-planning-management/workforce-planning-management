@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM resignations WHERE worker_pid = $1 AND status = 'accepted') AS \"leaving!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "leaving!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "de76638012536f6186d856f62adbed6ee7b6433a5641c26e4e8008a22293c165"
+}

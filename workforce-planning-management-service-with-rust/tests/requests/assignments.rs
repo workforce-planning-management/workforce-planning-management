@@ -714,3 +714,112 @@ async fn an_assignment_carries_its_grade_and_a_change_keeps_or_replaces_it() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T820: a correction to an earlier primary assignment changes the history; the worker row stays the latest one's.
+async fn a_correction_to_an_ended_assignment_leaves_the_worker_as_they_are_now() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let w = seed_worker!(
+            &request,
+            &org,
+            format!("AS-{}", uuid::Uuid::new_v4().simple()),
+            None
+        )
+        .await;
+        activate!(&request, &w).await;
+        let list: Value = request
+            .get(&format!("/api/workers/{w}/assignments"))
+            .await
+            .json();
+        let first = list["assignments"][0]["pid"].as_str().unwrap().to_string();
+        let change = |pid: String, body: Value| {
+            let request = &request;
+            async move {
+                let r = request
+                    .post(&format!("/api/assignments/{pid}/change"))
+                    .json(&body)
+                    .await;
+                assert_eq!(r.status_code(), 200, "{}", r.text());
+                r.json::<Value>()["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let latest = change(
+            first.clone(),
+            json!({ "job_title": "Lead", "fte_percent": 80, "effective_on": "2026-06-01" }),
+        )
+        .await;
+        // The first one, ended on 31 May, was already part time from March.
+        change(
+            first,
+            json!({ "job_title": "Junior", "fte_percent": 60, "effective_on": "2026-03-01" }),
+        )
+        .await;
+        let worker: Value = request.get(&format!("/api/workers/{w}")).await.json();
+        assert_eq!(
+            (worker["job_title"].as_str(), worker["fte_percent"].as_i64()),
+            (Some("Lead"), Some(80)),
+            "{worker}"
+        );
+        // A change to the latest still writes through.
+        change(latest, json!({ "fte_percent": 90 })).await;
+        let worker: Value = request.get(&format!("/api/workers/{w}")).await.json();
+        assert_eq!(
+            (worker["job_title"].as_str(), worker["fte_percent"].as_i64()),
+            (Some("Lead"), Some(90)),
+            "{worker}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T820: notice taken back returns a person to work, but not while an accepted resignation stands.
+async fn a_person_whose_notice_is_withdrawn_is_active_again() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let w = seed_worker!(
+            &request,
+            &org,
+            format!("AS-{}", uuid::Uuid::new_v4().simple()),
+            None
+        )
+        .await;
+        activate!(&request, &w).await;
+        let to = |status: &'static str| {
+            let (request, w) = (&request, &w);
+            async move {
+                request
+                    .post(&format!("/api/workers/{w}/status"))
+                    .json(&json!({ "to": status }))
+                    .await
+            }
+        };
+        to("offboarding").await.assert_status_ok();
+        to("active").await.assert_status_ok();
+        to("offboarding").await.assert_status_ok();
+        let pool = workforce_planning_management::db::pool(&ctx);
+        sqlx::query(
+            "INSERT INTO resignations (pid, worker_pid, logged_on, proposed_last_day, status)
+                     VALUES (gen_random_uuid(), $1::uuid, '2026-06-01', '2026-07-01', 'accepted')",
+        )
+        .bind(&w)
+        .execute(pool)
+        .await
+        .unwrap();
+        let refused = to("active").await;
+        assert_eq!(refused.status_code(), 422);
+        assert!(refused.text().contains("rescinded"), "{}", refused.text());
+        sqlx::query("UPDATE resignations SET status = 'rescinded' WHERE worker_pid = $1::uuid")
+            .bind(&w)
+            .execute(pool)
+            .await
+            .unwrap();
+        to("active").await.assert_status_ok();
+    })
+    .await;
+}

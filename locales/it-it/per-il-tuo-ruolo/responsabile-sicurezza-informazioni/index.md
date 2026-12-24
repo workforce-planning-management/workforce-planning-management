@@ -22,12 +22,8 @@ che cosa nessuno ha ancora testato?
 ## Lacune note, come registrate
 
 - Non è stato eseguito alcun test di intrusione indipendente. I test sono stati scritti dall'autore.
-- Le azioni sono fissate per tag, non per digest, e le immagini non sono firmate.
 - I limiti di frequenza sono per istanza.
-- L'applicazione usa il ruolo di database che le viene dato; non è fornito alcun insieme di ruoli a privilegi minimi.
-- La revoca dei token e la loro età massima dipendono dal tuo provider di identità.
-- Il percorso del gestore dei contenuti carica uno script da una CDN pubblica senza versione fissata né hash di integrità.
-- I log non sono stati controllati per cercarvi dati personali e la traccia di audit non è esportata verso un sistema di monitoraggio.
+- La revoca dei token dipende dal tuo provider di identità.
 - Un Redis gestito (cluster, sentinel, utenti con controllo degli accessi) non è stato provato.
 
 ## Che cosa possono fare solo le persone

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_skill_history SET ended_at = now() WHERE skill_pid = $1 AND ended_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "59f301f79a29d549f5f18225fff640ae4048414fd3f47da615c79370ba343c6a"
+}

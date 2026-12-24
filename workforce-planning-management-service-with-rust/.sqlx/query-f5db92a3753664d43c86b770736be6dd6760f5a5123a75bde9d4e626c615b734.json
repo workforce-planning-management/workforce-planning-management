@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE plan_escalations SET level = $2, level_raised_on = $3 WHERE id = $1\n           RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, plan_pid, dimension, level, status,\n                  raised_by, raised_on, level_raised_on, note, rag_at_raise, deviation_at_raise, limit_at_raise, decision,\n                  decided_by, decided_on, decision_note, rag_at_decision, deviation_at_decision",
+  "query": "UPDATE plan_escalations SET level = $2, level_raised_on = $3\n            WHERE id = $1 AND status = 'open' AND level = $4\n           RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, plan_pid, dimension, level, status,\n                  raised_by, raised_on, level_raised_on, note, rag_at_raise, deviation_at_raise, limit_at_raise, decision,\n                  decided_by, decided_on, decision_note, rag_at_decision, deviation_at_decision",
   "describe": {
     "columns": [
       {
@@ -239,7 +239,8 @@
       "Left": [
         "Int4",
         "Int4",
-        "Date"
+        "Date",
+        "Int4"
       ]
     },
     "nullable": [
@@ -266,5 +267,5 @@
       true
     ]
   },
-  "hash": "fd9a9572bb8508e2c048dc7f86f402d3e3064cb9c014f111fb452d02ba9d3fc0"
+  "hash": "f5db92a3753664d43c86b770736be6dd6760f5a5123a75bde9d4e626c615b734"
 }

@@ -15,6 +15,12 @@ use crate::cpd::to_hundredths;
 /// The most completions accepted in one batch.
 pub const MAX_BATCH: usize = 500;
 
+/// The enrollment status of a finished course.
+const COMPLETED: &str = "completed";
+
+/// The enrollment statuses of a course a person is taking.
+const OPEN: &[&str] = &["enrolled", "in_progress"];
+
 /// The longest accepted external reference.
 pub const MAX_EXTERNAL_REF_LEN: usize = 200;
 
@@ -67,14 +73,14 @@ pub fn cpd_credit(
     }
 }
 
-/// What a completion does to a worker's enrollment in a course.
+/// What a completion does to a worker's enrollments in a course.
 #[derive(Debug, PartialEq, Eq)]
 pub enum EnrollmentAction {
     /// No enrollment exists: create one, already completed.
     Create,
-    /// An enrollment exists but is not (or differently) completed: update it.
-    Complete,
-    /// Already completed with the same dates: a redelivery, nothing to do.
+    /// Record it on this enrollment, by its place in the list given.
+    Complete(usize),
+    /// A redelivery, or an older completion than one already recorded: nothing to do.
     Unchanged,
 }
 
@@ -88,24 +94,43 @@ pub struct Existing<'a> {
     pub certificate_expires_on: Option<Date>,
 }
 
-/// Decide what a completion does to the matching enrollment, if any.
+/// Decide what a completion does to the worker's enrollments in the course, oldest first.
+///
+/// Events arrive late and more than once, and a person takes a course again (WPM-T820). So: the enrollment that already holds this
+/// day's completion keeps it, with a corrected expiry; a day before the newest completion changes nothing, or a lapsed certificate would
+/// replace a valid one; else the newest enrollment still open is the one completed, and with none open the newest completion is renewed.
 #[must_use]
 pub fn enrollment_action(
-    existing: Option<&Existing<'_>>,
+    existing: &[Existing<'_>],
     completed_on: Date,
     certificate_expires_on: Option<Date>,
 ) -> EnrollmentAction {
-    match existing {
-        None => EnrollmentAction::Create,
-        Some(e)
-            if e.status == "completed"
-                && e.completed_on == Some(completed_on)
-                && e.certificate_expires_on == certificate_expires_on =>
-        {
+    let done = |e: &Existing<'_>| e.completed_on.filter(|_| e.status == COMPLETED);
+    if let Some((at, same)) = existing
+        .iter()
+        .enumerate()
+        .rfind(|(_, e)| done(e) == Some(completed_on))
+    {
+        return if same.certificate_expires_on == certificate_expires_on {
             EnrollmentAction::Unchanged
-        }
-        Some(_) => EnrollmentAction::Complete,
+        } else {
+            EnrollmentAction::Complete(at)
+        };
     }
+    let newest = existing
+        .iter()
+        .enumerate()
+        .filter_map(|(at, e)| done(e).map(|day| (day, at)))
+        .max();
+    if newest.is_some_and(|(day, _)| day > completed_on) {
+        return EnrollmentAction::Unchanged;
+    }
+    existing
+        .iter()
+        .rposition(|e| OPEN.contains(&e.status))
+        .or(newest.map(|(_, at)| at))
+        .or(existing.len().checked_sub(1))
+        .map_or(EnrollmentAction::Create, EnrollmentAction::Complete)
 }
 
 /// The longest course-link template accepted.
@@ -208,47 +233,83 @@ mod tests {
         assert!(cpd_credit(None, Some(-3.0)).is_err());
     }
 
+    fn enrollment(
+        status: &str,
+        completed_on: Option<Date>,
+        certificate_expires_on: Option<Date>,
+    ) -> Existing<'_> {
+        Existing {
+            status,
+            completed_on,
+            certificate_expires_on,
+        }
+    }
+
     /// A redelivery changes nothing; new dates update; no enrollment creates.
     #[test]
     fn enrollment_decisions() {
+        use EnrollmentAction::{Complete, Create, Unchanged};
         let (done, exp) = (day(2026, 9, 1), Some(day(2027, 9, 1)));
-        assert_eq!(enrollment_action(None, done, exp), EnrollmentAction::Create);
-        let same = Existing {
-            status: "completed",
-            completed_on: Some(done),
-            certificate_expires_on: exp,
-        };
+        let decide = |existing: &[Existing<'_>]| enrollment_action(existing, done, exp);
+        assert_eq!(decide(&[]), Create);
         assert_eq!(
-            enrollment_action(Some(&same), done, exp),
-            EnrollmentAction::Unchanged
+            decide(&[enrollment("completed", Some(done), exp)]),
+            Unchanged
         );
-        let enrolled = Existing {
-            status: "enrolled",
-            completed_on: None,
-            certificate_expires_on: None,
-        };
         assert_eq!(
-            enrollment_action(Some(&enrolled), done, exp),
-            EnrollmentAction::Complete
+            decide(&[enrollment("completed", Some(done), None)]),
+            Complete(0),
+            "the same completion with a corrected expiry"
         );
-        let renewed = Existing {
-            status: "completed",
-            completed_on: Some(day(2025, 9, 1)),
-            certificate_expires_on: Some(day(2026, 9, 1)),
-        };
+        for open in ["enrolled", "in_progress", "failed"] {
+            assert_eq!(decide(&[enrollment(open, None, None)]), Complete(0));
+        }
+        let last_year = (Some(day(2025, 9, 1)), Some(day(2026, 9, 1)));
         assert_eq!(
-            enrollment_action(Some(&renewed), done, exp),
-            EnrollmentAction::Complete,
+            decide(&[enrollment("completed", last_year.0, last_year.1)]),
+            Complete(0),
             "a renewal updates"
         );
-        let failed = Existing {
-            status: "failed",
-            completed_on: None,
-            certificate_expires_on: None,
-        };
+    }
+
+    /// An event older than the newest completion does not replace it, whatever else is on record.
+    #[test]
+    fn an_older_completion_changes_nothing() {
+        let newer = enrollment("completed", Some(day(2026, 9, 1)), Some(day(2027, 9, 1)));
+        let late = (day(2025, 9, 1), Some(day(2026, 9, 1)));
         assert_eq!(
-            enrollment_action(Some(&failed), done, None),
-            EnrollmentAction::Complete
+            enrollment_action(&[newer], late.0, late.1),
+            EnrollmentAction::Unchanged
+        );
+        let again = [
+            enrollment("completed", Some(day(2026, 9, 1)), Some(day(2027, 9, 1))),
+            enrollment("enrolled", None, None),
+        ];
+        assert_eq!(
+            enrollment_action(&again, late.0, late.1),
+            EnrollmentAction::Unchanged,
+            "an old event does not finish the course being taken now"
+        );
+    }
+
+    /// A course taken again is completed on the enrollment that is open, not on last year's; an old failure is never reopened.
+    #[test]
+    fn a_course_taken_again_is_completed_on_its_own_enrollment() {
+        let last = || enrollment("completed", Some(day(2025, 9, 1)), Some(day(2026, 9, 1)));
+        let open = || enrollment("in_progress", None, None);
+        let failed = || enrollment("failed", None, None);
+        let (done, exp) = (day(2026, 9, 1), None);
+        assert_eq!(
+            enrollment_action(&[last(), open()], done, exp),
+            EnrollmentAction::Complete(1)
+        );
+        assert_eq!(
+            enrollment_action(&[open(), last()], done, exp),
+            EnrollmentAction::Complete(0)
+        );
+        assert_eq!(
+            enrollment_action(&[failed(), last()], done, exp),
+            EnrollmentAction::Complete(1)
         );
     }
 

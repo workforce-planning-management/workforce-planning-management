@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n             (SELECT COUNT(*) FROM worker_skills WHERE skill_pid = $1 AND deleted_at IS NULL) AS \"declared_by!\",\n             (SELECT COUNT(*) FROM role_skill_requirements WHERE skill_pid = $1) AS \"required_by_profiles!\",\n             (SELECT COUNT(*) FROM development_plan_items WHERE skill_pid = $1) AS \"in_development_plans!\",\n             (SELECT COUNT(*) FROM initiative_skill_shifts WHERE skill_pid = $1) AS \"in_initiatives!\",\n             (SELECT COUNT(*) FROM skill_pool_members WHERE skill_pid = $1 AND deleted_at IS NULL) AS \"in_pools!\",\n             (SELECT COUNT(*) FROM skill_courses WHERE skill_pid = $1 AND deleted_at IS NULL) AS \"in_courses!\",\n             (SELECT COUNT(*) FROM worker_aspirations WHERE skill_pid = $1 AND deleted_at IS NULL)\n               + (SELECT COUNT(*) FROM worker_goals WHERE skill_pid = $1 AND deleted_at IS NULL)\n               + (SELECT COUNT(*) FROM cpd_entries WHERE skill_pid = $1 AND deleted_at IS NULL) AS \"in_personal_records!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "declared_by!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "required_by_profiles!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "in_development_plans!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "in_initiatives!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "in_pools!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "in_courses!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "in_personal_records!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "729fe4bbf7f8ded83c2d9b4a93646060fccb4f978763c63c8ad02852a50652c1"
+}

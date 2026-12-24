@@ -352,6 +352,33 @@ async fn an_employee_answers_asks_and_claims_for_themselves_only() {
         assert_eq!(send(path.clone(), other.clone(), Value::Null).await.0, 404);
         let (code, text) = send(path, me.clone(), Value::Null).await;
         assert_eq!(code, 200, "{text}");
+        // What is read by the person's own address, whatever their memberships (WPM-T820): the engagement, the team they manage,
+        // and the aspirations behind their own gaps and plan, which their colleague does not see.
+        sqlx::query("DELETE FROM organization_memberships WHERE worker_pid = $1::uuid").bind(&first).execute(pool).await.unwrap();
+        let skill = ok("/api/skills".into(), json!({ "name": "OA rising", "category": "technical" })).await["pid"].as_str().unwrap().to_string();
+        ok(format!("/api/workers/{first}/aspirations"),
+           json!({ "kind": "skill", "skill_pid": skill, "target_level": 3, "horizon": "within_1y", "status": "in_progress", "visibility": "private" })).await;
+        let read = |path: String, token: String| {
+            let request = &request;
+            async move {
+                let r = request.get(&path).add_header("authorization", token).await;
+                (r.status_code().as_u16(), r.text())
+            }
+        };
+        for path in ["engagement", "team-qualifications"] {
+            let path = format!("/api/workers/{first}/{path}");
+            let (code, text) = read(path.clone(), me.clone()).await;
+            assert_eq!(code, 200, "{path}: {text}");
+            let (code, _) = read(path.clone(), other.clone()).await;
+            assert!(matches!(code, 403 | 404), "{path} by someone else: {code}");
+        }
+        for path in ["skill-gaps", "training-plan"] {
+            let path = format!("/api/workers/{first}/{path}");
+            let (code, text) = read(path.clone(), me.clone()).await;
+            assert_eq!(code, 200, "{path}: {text}");
+            assert!(text.contains(&skill), "{path} leaves out the person's own aspiration: {text}");
+            assert!(!read(path.clone(), other.clone()).await.1.contains(&skill), "{path} shows a private aspiration to someone else");
+        }
         // Deciding stays with the manager and HR: there is no such route here.
         assert!(matches!(send(format!("/api/me/expense-claims/{claim}/approve"), me.clone(), Value::Null).await.0, 403..=405));
     })

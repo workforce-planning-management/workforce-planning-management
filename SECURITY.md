@@ -156,11 +156,10 @@ report under §4. The project watches for one in these ways (checked against
 
 What these do not cover:
 
-- No job runs on a schedule. The CI checks run only when something is pushed. On
-  a quiet repository a new advisory reaches the maintainer through Dependabot
-  alerts alone, and a new finding in an image's base is not seen until the next
-  push.
-- A published image is not scanned again after its release.
+- One workflow runs on a schedule, once a week (`weekly.yml`, from 2026-12-24): the
+  advisories for the locked crates, and a scan of the newest release's API image.
+  Between two runs a new advisory reaches the maintainer through Dependabot alerts
+  alone. Older releases are not scanned again.
 - The image scan cannot see the crates inside the service binary; `cargo deny`
   reads `Cargo.lock` for those. Its vulnerability database is downloaded each
   time it runs and is not pinned.
@@ -168,8 +167,6 @@ What these do not cover:
   hand.
 - CI runs `pnpm audit` for the browser client only, not for the documentation
   site, and it has no advisory check for the two mobile apps.
-- The image scan was added on 2026-12-11. It has run on a developer machine, and
-  not yet in CI or in a release.
 
 What the project does about one, as best effort:
 

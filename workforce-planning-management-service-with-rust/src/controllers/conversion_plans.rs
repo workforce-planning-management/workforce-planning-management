@@ -467,14 +467,15 @@ async fn abandon(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let (row, worker) = plan_and_worker(&ctx, &caller, &pid).await?;
+    let today = crate::dates::today();
+    let mut tx = db::pool(&ctx).begin().await?;
+    let row = locked(&mut tx, row.id).await?;
     if !rules::may_move(&row.status, "abandoned") {
         return Err(unprocessable(&format!(
             "a plan that is {} cannot be abandoned",
             row.status
         )));
     }
-    let today = crate::dates::today();
-    let mut tx = db::pool(&ctx).begin().await?;
     let updated = set_status(&mut tx, row.id, "abandoned", None, Some(today)).await?;
     db::audit(
         &mut tx,

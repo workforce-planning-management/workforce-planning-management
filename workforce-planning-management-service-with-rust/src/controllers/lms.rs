@@ -138,71 +138,73 @@ async fn sync_enrollment(
         "SELECT pid, status, completed_on, certificate_expires_on
          FROM training_enrollments
          WHERE worker_pid = $1 AND course_ref = $2 AND deleted_at IS NULL
-         LIMIT 1",
+         ORDER BY id
+         FOR UPDATE",
         worker,
         event.course_ref,
     )
-    .fetch_optional(&mut *connection)
+    .fetch_all(&mut *connection)
     .await?;
-    let snapshot = existing.as_ref().map(|e| rules::Existing {
-        status: e.status.as_str(),
-        completed_on: e.completed_on.map(SqlDate::get),
-        certificate_expires_on: e.certificate_expires_on.map(SqlDate::get),
-    });
-    let action = rules::enrollment_action(
-        snapshot.as_ref(),
-        event.completed_on,
-        event.certificate_expires_on,
-    );
-    Ok(match (action, existing) {
-        (rules::EnrollmentAction::Unchanged, _) => "unchanged",
-        (rules::EnrollmentAction::Complete, Some(row)) => {
-            sqlx::query!(
-                "UPDATE training_enrollments
+    let snapshot: Vec<rules::Existing<'_>> = existing
+        .iter()
+        .map(|e| rules::Existing {
+            status: e.status.as_str(),
+            completed_on: e.completed_on.map(SqlDate::get),
+            certificate_expires_on: e.certificate_expires_on.map(SqlDate::get),
+        })
+        .collect();
+    let action =
+        rules::enrollment_action(&snapshot, event.completed_on, event.certificate_expires_on);
+    let row = match action {
+        rules::EnrollmentAction::Unchanged => return Ok("unchanged"),
+        rules::EnrollmentAction::Complete(at) => existing.get(at),
+        rules::EnrollmentAction::Create => None,
+    };
+    Ok(if let Some(row) = row {
+        sqlx::query!(
+            "UPDATE training_enrollments
                  SET status = 'completed', completed_on = $2, certificate_expires_on = $3
                  WHERE pid = $1",
-                row.pid,
-                SqlDate(event.completed_on),
-                event.certificate_expires_on.map(SqlDate),
-            )
-            .execute(&mut *connection)
-            .await?;
-            db::audit(
-                connection,
-                "training_enrollment",
-                row.pid,
-                "lms_completed",
-                caller.actor(),
-                None,
-            )
-            .await?;
-            "updated"
-        }
-        (_, _) => {
-            let pid = Uuid::new_v4();
-            sqlx::query!(
-                "INSERT INTO training_enrollments
+            row.pid,
+            SqlDate(event.completed_on),
+            event.certificate_expires_on.map(SqlDate),
+        )
+        .execute(&mut *connection)
+        .await?;
+        db::audit(
+            connection,
+            "training_enrollment",
+            row.pid,
+            "lms_completed",
+            caller.actor(),
+            None,
+        )
+        .await?;
+        "updated"
+    } else {
+        let pid = Uuid::new_v4();
+        sqlx::query!(
+            "INSERT INTO training_enrollments
                      (pid, worker_pid, course_ref, status, completed_on, certificate_expires_on)
                  VALUES ($1, $2, $3, 'completed', $4, $5)",
-                pid,
-                worker,
-                event.course_ref,
-                SqlDate(event.completed_on),
-                event.certificate_expires_on.map(SqlDate),
-            )
-            .execute(&mut *connection)
-            .await?;
-            db::audit(
-                connection,
-                "training_enrollment",
-                pid,
-                "lms_created",
-                caller.actor(),
-                None,
-            )
-            .await?;
-            "created"
-        }
+            pid,
+            worker,
+            event.course_ref,
+            SqlDate(event.completed_on),
+            event.certificate_expires_on.map(SqlDate),
+        )
+        .execute(&mut *connection)
+        .await?;
+        db::audit(
+            connection,
+            "training_enrollment",
+            pid,
+            "lms_created",
+            caller.actor(),
+            None,
+        )
+        .await?;
+        "created"
     })
 }
 

@@ -8,13 +8,15 @@
 /// The legal worker status transitions (WPM-R7).
 /// `onboarding → active` additionally requires the onboarding gate
 /// ([`crate::workforce`] has no say here — the controller checks
-/// item completion; this table is the shape).
+/// item completion; this table is the shape). `offboarding → active` is notice taken back (WPM-T820): the
+/// controller refuses it while an accepted resignation stands.
 pub const WORKER: &[(&str, &str)] = &[
     ("onboarding", "active"),
     ("active", "on_leave"),
     ("on_leave", "active"),
     ("active", "offboarding"),
     ("on_leave", "offboarding"),
+    ("offboarding", "active"), // the notice was withdrawn, or set aside by agreement
     ("offboarding", "terminated"),
     ("offboarding", "retired"),
     ("onboarding", "terminated"), // failed pre-start (e.g. right-to-work)
@@ -173,6 +175,7 @@ mod tests {
             ("active", "offboarding"),
             ("offboarding", "terminated"),
             ("offboarding", "retired"),
+            ("offboarding", "active"), // notice taken back
         ] {
             assert!(permits(WORKER, from, to), "{from}->{to} must be legal");
         }

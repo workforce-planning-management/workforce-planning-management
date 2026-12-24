@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pid, status, completed_on, certificate_expires_on\n         FROM training_enrollments\n         WHERE worker_pid = $1 AND course_ref = $2 AND deleted_at IS NULL\n         LIMIT 1",
+  "query": "SELECT pid, status, completed_on, certificate_expires_on\n         FROM training_enrollments\n         WHERE worker_pid = $1 AND course_ref = $2 AND deleted_at IS NULL\n         ORDER BY id\n         FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -61,5 +61,5 @@
       true
     ]
   },
-  "hash": "fb6a9bddb72b15d51b5b529025e335867d2f601c1e6ad0e9c48ed6057fcebea1"
+  "hash": "25c1ff407024f299fe049366077d72731a8b695f3f9076276c7f4086dd884f53"
 }

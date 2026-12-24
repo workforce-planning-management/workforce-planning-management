@@ -382,8 +382,18 @@ async fn change(
         },
     )
     .await?;
-    if old.is_primary {
-        // The worker row is the record of the primary assignment: write the new values through to it.
+    // The worker row is the record of the latest primary assignment: write the new values through to it. A correction to an
+    // earlier one changes the history only, or it would undo every move since (WPM-T820).
+    let superseded = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM assignments
+                           WHERE worker_pid = $1 AND is_primary AND pid <> $2 AND starts_on > $3) AS "superseded!""#,
+        worker.pid,
+        new_pid,
+        SqlDate(old.starts_on.get()),
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if old.is_primary && !superseded {
         sqlx::query!(
             "UPDATE workers SET job_title = $2, department = $3, location = $4, fte_percent = $5 WHERE id = $1",
             worker.id,

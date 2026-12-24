@@ -21,12 +21,8 @@
 ## Kesenjangan yang diketahui, sebagaimana dicatat
 
 - Belum ada uji penetrasi independen. Pengujian ditulis oleh penulis.
-- Actions disematkan dengan tag, bukan dengan digest, dan citra tidak ditandatangani.
 - Batas laju berlaku per instans.
-- Aplikasi memakai peran basis data apa pun yang diberikan kepadanya; perangkat peran dengan hak minimal tidak disediakan.
-- Pencabutan token dan usia maksimum token adalah urusan penyedia identitas Anda.
-- Jalur pengelola konten memuat skrip dari CDN publik tanpa versi yang disematkan atau hash integritas.
-- Log belum diperiksa untuk data pribadi, dan jejak audit tidak diekspor ke sistem pemantauan.
+- Pencabutan token adalah urusan penyedia identitas Anda.
 - Redis terkelola (klaster, sentinel, pengguna kendali akses) belum dicoba.
 
 ## Yang hanya dapat dilakukan oleh orang

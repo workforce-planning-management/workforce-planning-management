@@ -101,7 +101,7 @@ what was last sent (`scim_pushes`: the provider's id, the fingerprint, the retry
 replaces (`PUT /Users/{id}`) only when it differs. That is idempotent, mends itself after an outage and does not depend on
 `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` (the outbox exists under one transport only). A `409` is resolved by finding the provider's user by
 `externalId` and replacing it. A `404` for a user WPM knew means the provider lost it: the user is created again (WPM-T788). For a
-person no longer active nothing is created; they are taken as closed only when a lookup by `externalId` finds nobody, since a `404` alone
+person no longer active nothing is created, so a first run makes no accounts for those who left before it (WPM-T820); they are taken as closed only when a lookup by `externalId` finds nobody, since a `404` alone
 may be a wrong address. A failure is recorded as `HTTP <status>` (never the provider's body) and retried with a back-off of
 one minute doubling to a day. Managers are sent first so the Enterprise `manager` carries the provider's own id. Mapping: `userName`
 and `employeeNumber` are the employee number (WPM holds no login), `externalId` is `worker:<pid>`, plus display name, title,

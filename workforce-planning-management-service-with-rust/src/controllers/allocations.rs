@@ -148,6 +148,17 @@ async fn allocation_by_pid(ctx: &AppContext, pid: Uuid) -> Result<allocations::M
     .ok_or(Error::NotFound)
 }
 
+/// Refuses with 409 when the write found the allocation no longer as it was read: somebody else changed it in between (WPM-T821).
+fn ensure_written(done: &sqlx::postgres::PgQueryResult) -> Result<()> {
+    if done.rows_affected() == 1 {
+        Ok(())
+    } else {
+        Err(crate::controllers::conflict(
+            "this allocation has changed since; read it again",
+        ))
+    }
+}
+
 /// One assignment as the rules see it, with its pid.
 struct AssignmentRow {
     pid: Uuid,
@@ -857,10 +868,10 @@ async fn change(
     };
     let fte = fte_i32(new.fte_centi)?;
     let mut tx = db::pool(&ctx).begin().await?;
-    sqlx::query!(
+    let done = sqlx::query!(
         "UPDATE allocations SET source_ref = $2, pool_pid = $3, from_month = $4, to_month = $5, fte_centi = $6, note = $7,
                 updated_at = CURRENT_TIMESTAMP
-          WHERE id = $1",
+          WHERE id = $1 AND status = $8 AND updated_at = $9 AND deleted_at IS NULL",
         row.id,
         new.source,
         new.pool,
@@ -868,9 +879,12 @@ async fn change(
         SqlDate(new.to_month),
         fte,
         note,
+        row.status,
+        row.updated_at as _,
     )
     .execute(&mut *tx)
     .await?;
+    ensure_written(&done)?;
     db::audit(
         &mut tx,
         "allocation",
@@ -922,13 +936,15 @@ async fn set_status(
         )));
     }
     let mut tx = db::pool(&ctx).begin().await?;
-    sqlx::query!(
-        "UPDATE allocations SET status = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+    let done = sqlx::query!(
+        "UPDATE allocations SET status = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status = $3 AND deleted_at IS NULL",
         row.id,
         to.as_str(),
+        from.as_str(),
     )
     .execute(&mut *tx)
     .await?;
+    ensure_written(&done)?;
     db::audit(
         &mut tx,
         "allocation",
@@ -970,12 +986,14 @@ async fn remove(
     let worker = writable(&ctx, &caller, row.worker_pid).await?;
     let was = status_of(&row)?;
     let mut tx = db::pool(&ctx).begin().await?;
-    sqlx::query!(
-        "UPDATE allocations SET deleted_at = now() WHERE id = $1",
+    let done = sqlx::query!(
+        "UPDATE allocations SET deleted_at = now() WHERE id = $1 AND status = $2 AND deleted_at IS NULL",
         row.id,
+        was.as_str(),
     )
     .execute(&mut *tx)
     .await?;
+    ensure_written(&done)?;
     db::audit(
         &mut tx,
         "allocation",

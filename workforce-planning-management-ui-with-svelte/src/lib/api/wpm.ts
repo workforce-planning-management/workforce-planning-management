@@ -895,6 +895,9 @@ export function skillUsage(
   required_by_profiles: number;
   in_development_plans: number;
   in_initiatives: number;
+  in_pools: number;
+  in_courses: number;
+  in_personal_records: number;
   total: number;
   deletable: boolean;
 }> {
@@ -3426,8 +3429,10 @@ export function planCost(
   uncosted_groups: number;
   affordability: {
     budget_minor: number;
-    remaining_minor: number;
-    within_budget: boolean;
+    /** Null when a group could not be costed: what is left is not known. */
+    remaining_minor: number | null;
+    /** Null when a group could not be costed and the rest is within the budget. */
+    within_budget: boolean | null;
   } | null;
 }> {
   const qs = currency ? `?currency=${encodeURIComponent(currency)}` : "";
