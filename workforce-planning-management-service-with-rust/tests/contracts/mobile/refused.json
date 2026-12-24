@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "code": "unprocessable",
+  "detail": "end_on 2025-11-01 is before start_on 2025-11-03"
+}

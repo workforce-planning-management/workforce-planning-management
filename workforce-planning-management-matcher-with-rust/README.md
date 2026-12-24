@@ -50,7 +50,7 @@ Run `cargo run --example dedupe_import`.
 | Family name | 1 equal; 0.9 one is a part of the other (`Smith-Jones` / `Jones`); else similarity |
 | Date of birth | 1 same; 0.6 the two numbers of day and month transposed; 0.5 exactly one part of the date differs; else 0 |
 | Email | 1 a shared address; 0.5 only the local part; else 0 |
-| Phone | 1 a shared number once normalised to `+digits`; else 0 |
+| Phone | 1 a shared number once normalised to `+digits`, without an extension; else 0 |
 | Worker number | the same number from the **same organization** settles it; a number is never compared across organizations |
 
 ## Rules it keeps
@@ -59,8 +59,9 @@ Run `cargo run --example dedupe_import`.
 2. **Too little is not a verdict.** Fewer than `min_fields` (2) comparable fields is `Decision::Insufficient`, with no score.
 3. **It says what it rests on.** `Basis::WorkerNumber` or `Basis::Fields`, plus the breakdown.
 4. **A stable fact that disagrees is not averaged away.** A different date of birth, or a different worker number in one organization, caps `Match` at `Review`.
-5. **No values in logs.** `{:?}` of a `WorkerRecord` shows which fields are present, not what they hold.
-6. **Symmetric.** `match_workers(a, b)` equals `match_workers(b, a)`.
+5. **Agreement on who someone is is not averaged away either.** The same family name and date of birth, and the same given name or a nickname from the table, is at least `Review`, whatever the email and phone say. A rehire often has new ones.
+6. **No values in logs.** `{:?}` of a `WorkerRecord` shows which fields are present, not what they hold.
+7. **Symmetric.** `match_workers(a, b)` equals `match_workers(b, a)`.
 
 ## Configuration
 

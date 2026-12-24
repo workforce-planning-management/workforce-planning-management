@@ -1,0 +1,111 @@
+{
+  "unit": "calendar_days",
+  "as_of": "2026-12-24",
+  "year": 2025,
+  "balances": [
+    {
+      "kind": "annual",
+      "year": 2025,
+      "entitled": 25,
+      "used": 5,
+      "taken": 5,
+      "booked": 0,
+      "requested": 3,
+      "remaining": 20,
+      "remaining_if_requested_approved": 17
+    },
+    {
+      "kind": "sick",
+      "year": 2025,
+      "entitled": null,
+      "used": 0,
+      "taken": 2,
+      "booked": 0,
+      "requested": 0,
+      "remaining": null,
+      "remaining_if_requested_approved": null
+    },
+    {
+      "kind": "unpaid",
+      "year": 2025,
+      "entitled": null,
+      "used": 0,
+      "taken": 2,
+      "booked": 0,
+      "requested": 0,
+      "remaining": null,
+      "remaining_if_requested_approved": null
+    }
+  ],
+  "requests": [
+    {
+      "pid": "0f9f3a52-1111-4000-8000-000000000002",
+      "kind": "annual",
+      "start_on": "2025-08-04",
+      "end_on": "2025-08-08",
+      "days": 5,
+      "status": "approved",
+      "reason": "Family visit"
+    },
+    {
+      "pid": "0f9f3a52-1111-4000-8000-000000000003",
+      "kind": "sick",
+      "start_on": "2025-09-15",
+      "end_on": "2025-09-16",
+      "days": 2,
+      "status": "approved",
+      "reason": null
+    },
+    {
+      "pid": "0f9f3a52-1111-4000-8000-000000000004",
+      "kind": "unpaid",
+      "start_on": "2025-10-06",
+      "end_on": "2025-10-07",
+      "days": 2,
+      "status": "approved",
+      "reason": null
+    },
+    {
+      "pid": "0f9f3a52-1111-4000-8000-000000000005",
+      "kind": "annual",
+      "start_on": "2025-12-22",
+      "end_on": "2025-12-24",
+      "days": 3,
+      "status": "requested",
+      "reason": null
+    }
+  ],
+  "history": [
+    {
+      "year": 2024,
+      "absences": [
+        {
+          "kind": "annual",
+          "absences": 1,
+          "days": 5
+        }
+      ]
+    },
+    {
+      "year": 2025,
+      "absences": [
+        {
+          "kind": "annual",
+          "absences": 1,
+          "days": 5
+        },
+        {
+          "kind": "sick",
+          "absences": 1,
+          "days": 2
+        },
+        {
+          "kind": "unpaid",
+          "absences": 1,
+          "days": 2
+        }
+      ]
+    }
+  ],
+  "derivation": "remaining = days allowed less the days the service has already subtracted for approved requests. Taken is approved and over; booked is approved and still to come or under way; requested awaits a decision. A kind with no allowance recorded has no remaining figure (unknown, not zero). A request counts in the year it starts. Past absence counts approved requests that are over. No rate, trigger or score is computed."
+}

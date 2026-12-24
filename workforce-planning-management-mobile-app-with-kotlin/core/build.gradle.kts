@@ -5,7 +5,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    jacoco
 }
+
+jacoco { toolVersion = libs.versions.jacoco.get() }
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -21,3 +24,12 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
 }
+
+// The messages the service and both apps share (WPM-T794): the service answers with these files in a test of its own.
+val contracts = rootDir.resolve("../workforce-planning-management-service-with-rust/tests/contracts/mobile")
+tasks.test {
+    inputs.dir(contracts).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("wpm.contracts", contracts.canonicalPath)
+    finalizedBy(tasks.jacocoTestReport)
+}
+tasks.jacocoTestReport { reports.xml.required = true }

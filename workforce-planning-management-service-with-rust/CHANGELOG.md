@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payroll, salary lists and the audit chain at size** (WPM-T789). A payroll run reads and writes a thousand people at a time: 20,000 people took 2.9 s where they
   took 80.1 s, with the same payslips. Reads that name many people record their audit entries in one statement, a list of expense claims reads its items once, and the
   audit chain is checked in ranges. *Upgrade:* migration `20261224000153` adds two indexes; writes to `benefit_enrollments` and `workers` wait while they are built.
+- **The time-off answer has a schema** (WPM-T794, WPM-D275). `GET /api/me/time-off` is described member by member in the OpenAPI document. The answer itself is unchanged, and
+  a test holds it to the file both mobile apps read.
 - **A start that migrates runs its migrations without the limits on a request's statements** (WPM-T791), as `db migrate` always has.
 
 - **A yearly review and a goal are changed, signed and agreed by revision** (WPM-D271, WPM-T777). `GET /api/me/padrs/{pid}` answers a `revision` and a `sign_revision`, and

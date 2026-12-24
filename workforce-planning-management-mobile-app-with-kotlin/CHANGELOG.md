@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — tests against the service's own messages (WPM-T794, WPM-D275, 2026-12-24)
+
+- The core reads and builds the messages in the service's `tests/contracts/mobile/`, which the service's own test answers with. Tests of the transport over a local socket, and
+  of the token's file with a stand-in for the Android Keystore. The lines the tests run are reported: core 90.7%, app 85.0%. Not run on a device.
+
 ### Fixed — errors lead to their field, and outcomes are announced (WPM-T825, 2026-12-24)
 
 - An entry in the error list opens the date it is about, or goes to the kind or the reason. What was done, and what failed, is a live region that TalkBack reads out.

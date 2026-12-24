@@ -37,11 +37,6 @@ const BUILT_FROM_A_VARIABLE: &[(&str, &str, &str)] = &[
     ),
     (
         "POST",
-        "/api/me/leave-requests",
-        "enforcement_me.rs: the `mine` helper",
-    ),
-    (
-        "POST",
         "/api/me/leave-requests/{pid}/cancel",
         "enforcement_me.rs: the `mine` helper",
     ),

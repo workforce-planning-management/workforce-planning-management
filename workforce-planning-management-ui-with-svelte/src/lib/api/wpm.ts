@@ -5889,33 +5889,7 @@ export function clearMyContactDetails(
   });
 }
 
-export type MyTimeOff = {
-  as_of: string;
-  year: number;
-  balances: Array<{
-    kind: string;
-    year: number;
-    entitled: number;
-    used: number;
-    taken: number;
-    booked: number;
-    requested: number;
-    remaining: number | null;
-  }>;
-  requests: Array<{
-    pid: string;
-    kind: string;
-    start_on: string;
-    end_on: string;
-    days: number;
-    status: string;
-    reason: string | null;
-  }>;
-  history: Array<{
-    year: number;
-    absences: Array<{ kind: string; absences: number; days: number }>;
-  }>;
-};
+export type MyTimeOff = Answer<"/api/me/time-off", "get">;
 
 /** The caller's allowances, requests and past absence for a year, in calendar days. */
 export function getMyTimeOff(

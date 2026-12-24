@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- 2026-12-24: A redirect is not followed, so a request and its token go only to the address the person gave; Android already did this (WPM-T794). The core reads and builds
+  the messages in the service's `tests/contracts/mobile/` (WPM-D275). Tests of the transport over a local socket, and of the Keychain item that would be written.
+  `make coverage` reports the lines the tests run: core 89.7%, screens 34.3%. Not run on a device; no test opens the Keychain.
 - 2026-12-24: An entry in the error list goes to the part of the form it is about, and a refusal by the service is read out instead of being an entry that does
   nothing (WPM-T825). "1 absence", not "1 absences". Not run on a device or with VoiceOver.
 - 2026-12-24: The app says what happened (WPM-T793). A sent request and a cancellation are confirmed, with a warning when the request asks for more days than are

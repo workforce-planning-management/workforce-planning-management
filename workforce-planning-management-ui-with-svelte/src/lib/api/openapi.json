@@ -1763,6 +1763,199 @@
         ],
         "type": "object"
       },
+      "TimeOff": {
+        "description": "One year of the caller's own time off, in calendar days. The mobile apps' cores decode it (WPM-T794).",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "balances": {
+            "items": {
+              "properties": {
+                "booked": {
+                  "type": "integer"
+                },
+                "entitled": {
+                  "description": "Null when no allowance is recorded: unknown, not zero.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "annual",
+                    "public_holiday",
+                    "sick",
+                    "parental",
+                    "unpaid",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "remaining": {
+                  "description": "Null when no allowance is recorded: unknown, not zero.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "remaining_if_requested_approved": {
+                  "description": "Null when no allowance is recorded: unknown, not zero.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "requested": {
+                  "type": "integer"
+                },
+                "taken": {
+                  "type": "integer"
+                },
+                "used": {
+                  "type": "integer"
+                },
+                "year": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "year",
+                "entitled",
+                "used",
+                "taken",
+                "booked",
+                "requested",
+                "remaining",
+                "remaining_if_requested_approved"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "derivation": {
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "properties": {
+                "absences": {
+                  "items": {
+                    "properties": {
+                      "absences": {
+                        "type": "integer"
+                      },
+                      "days": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "enum": [
+                          "annual",
+                          "public_holiday",
+                          "sick",
+                          "parental",
+                          "unpaid",
+                          "other"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "absences",
+                      "days"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "year": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "year",
+                "absences"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "requests": {
+            "items": {
+              "properties": {
+                "days": {
+                  "type": "integer"
+                },
+                "end_on": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "annual",
+                    "public_holiday",
+                    "sick",
+                    "parental",
+                    "unpaid",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "pid": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "Always null for sick leave (WPM-D73).",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "start_on": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "requested",
+                    "approved",
+                    "rejected",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pid",
+                "kind",
+                "start_on",
+                "end_on",
+                "days",
+                "status",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unit": {
+            "enum": [
+              "calendar_days"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unit",
+          "as_of",
+          "year",
+          "balances",
+          "requests",
+          "history",
+          "derivation"
+        ],
+        "type": "object"
+      },
       "WorkerSkill": {
         "properties": {
           "assessed_on": {
@@ -10000,7 +10193,14 @@
         ],
         "responses": {
           "200": {
-            "description": "TimeOff"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOff"
+                }
+              }
+            },
+            "description": "Done"
           },
           "default": {
             "$ref": "#/components/responses/Error"

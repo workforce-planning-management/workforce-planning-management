@@ -34,12 +34,17 @@ public struct KeychainTokenStore: TokenStore {
         return String(data: data, encoding: .utf8)
     }
 
-    public func write(_ token: String) -> Bool {
-        delete()
+    /// The item as it is added: this device only, and only while it is unlocked.
+    func item(_ token: String) -> [String: Any] {
         var q = query
         q[kSecValueData as String] = Data(token.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+        return q
+    }
+
+    public func write(_ token: String) -> Bool {
+        delete()
+        return SecItemAdd(item(token) as CFDictionary, nil) == errSecSuccess
     }
 
     public func delete() {
@@ -59,6 +64,12 @@ public final class InMemoryTokenStore: TokenStore, @unchecked Sendable {
     public func delete() { lock.withLock { token = nil } }
 }
 
+/// Answers a redirect with the redirect itself, so that a request and its token go only to the address the person gave (WPM-T794).
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? { nil }
+}
+
 /// The real transport: an ephemeral `URLSession` (no cache, no cookies on disk).
 public struct URLSessionTransport: Transport {
     let session: URLSession
@@ -69,7 +80,7 @@ public struct URLSessionTransport: Transport {
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.timeoutIntervalForRequest = 30
-        session = URLSession(configuration: configuration)
+        session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }
 
     public func send(_ request: APIRequest) async throws -> APIResponse {

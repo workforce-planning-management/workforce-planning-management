@@ -8187,7 +8187,9 @@ Only work that is safe to describe in public is listed. Read in the source on 20
 
 - [x] WPM-T716 **The service builds the current matcher.** *Done:* the domain crate requires `0.3`. The domain crate requires `0.2`, so the lock file builds the published 0.2.0 (and two
       versions of `jiff`), and later changes in the matcher directory do not reach the service. Publish 0.3.0 (owner), then require it.
-- [ ] WPM-T717 **A phone extension stays out of the matched number.** The matcher's normalizer appends extension digits to the number.
+- [x] WPM-T717 **A phone extension stays out of the matched number.** The matcher's normalizer appends extension digits to the number.
+      *Done 2026-12-24, with WPM-T807's forms:* the number is read from its first digit or `+` to the next letter, `#`, `,` or `;`. So `ext. 12`, `x12` and `;ext=12` are left out, and
+      `(+44)` and `tel:` are understood. People behind one switchboard share its number, as they did when no extension was written. In the next matcher release.
 - [x] WPM-T718 **Say what happens to older encrypted backups.** `restore.sh` changed how it checks a backup's tag on 2026-11-30 and has no
       fallback, so by reading the code it refuses an earlier backup. Confirm by running it, then record it in the changelog and the upgrade guide,
       with what an operator does (take a new backup).
@@ -8818,8 +8820,14 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       Android makes a new Keystore key once when the old one is refused, and holds the token in memory when that fails too. A sent request whose answer cannot be
       read counts as sent. VoiceOver is told the iPhone's confirmation. Tests: `WPMUITests.swift`, `AppViewModelTest.kt`. **Not run:** a real Keystore failure,
       a device, VoiceOver.
-- [ ] WPM-T794 (2026-12-22) **The apps are tested against the service, and their platform code is tested.** *(WPM-R280)* Medium. A response schema and a golden
+- [x] WPM-T794 (2026-12-22) **The apps are tested against the service, and their platform code is tested.** *(WPM-R280)* Medium. A response schema and a golden
       answer for time off that both cores decode (see WPM-T515), in the workflow's paths; tests for token storage and transport; coverage reported.
+      *Done 2026-12-24 (WPM-D275):* four messages in `tests/contracts/mobile/`, which the service answers with, the document describes and both cores read or build;
+      a change to one runs the mobile jobs. A member the service adds and a core does not read fails that core's test. Found on the way: the iPhone app followed a
+      redirect with its request, and now does not, as Android's did not; the web page showed an allowance that is not recorded as an empty cell, and now says "unknown".
+      The transports are tested over a local socket. Lines run by the tests, measured here: iPhone core 89.7% and screens 34.3%, Android core 90.7% and app 85.0%; reported,
+      with no floor. **Not done:** the real Keychain and the real Android Keystore are not opened (the item that would be written is checked, and a stand-in keeps
+      the Android keys); no device; the iPhone's screens are mostly not drawn by a test.
 - [x] WPM-T795 (2026-12-24) **Site search and page descriptions.** *(WPM-R217, WPM-R310)* Medium. A language whose search index cannot be
       fetched hides no other: the page says that results may be missing, and the next search asks for it again. Twenty results are drawn, with a
       button for more. Each page's description is its own first sentence, in its own language, in place of one English line on every page.
@@ -8889,8 +8897,10 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       service sends mail. The shortened sentences in 20 languages were written by an AI assistant and not reviewed by a speaker.
 - [ ] WPM-T806 (2026-12-22) **Open work can be found.** Medium. Move finished tasks to dated archive files that `status.py`, `trace.py` and `llms.py` read, and change
       the instruction in `AGENTS.md` from every file in `spec/` to the index and the topic files for the change. **Owner:** the wording of that rule.
-- [ ] WPM-T807 (2026-12-22) **A rehire with new contact details is proposed.** *(WPM-R134)* Low. Full name and birth date agree, email and phone differ: 0.64, under the
+- [x] WPM-T807 (2026-12-22) **A rehire with new contact details is proposed.** *(WPM-R134)* Low. Full name and birth date agree, email and phone differ: 0.64, under the
       review line (run). The service is not affected. Add the `(+44)` and `tel:` forms to WPM-T717.
+      *Done 2026-12-24:* the same family name and birth date, with the same given name or a known nickname, is at least a review whatever the email and phone say. The score
+      stays 0.64. A name that only looks or sounds alike, or no birth date, is as before. **Not done:** the service still uses the published 0.3.0, until the next matcher release.
 
 ### From the second pass, built 2026-12-22
 

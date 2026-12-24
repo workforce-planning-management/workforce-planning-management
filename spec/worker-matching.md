@@ -19,6 +19,9 @@ modelled on the sixarm `person-matcher` crate and narrowed to what WPM may hold.
   average), and the breakdown holds every field's score. Four decisions: `match`, `review`, `no_match`, `insufficient`.
 - **A stable fact that disagrees is not averaged away.** A different date of birth, or a different worker number inside one
   organization, caps a `match` at `review`: a person decides.
+- **Agreement on who someone is is not averaged away either (WPM-T807).** The same family name and date of birth, with the same given name or a
+  nickname from the table, is at least `review`, whatever the email and phone say: a person hired again often has new ones. The score is unchanged and may be under
+  the review threshold. A phone number is compared without its extension (WPM-T717).
 - **Nothing personal in a log line.** A record prints which fields it has, never their values.
 - **Symmetric.** Comparing `a` with `b` gives the same result as `b` with `a`. Ranking one against many is best-first with a tiebreak on input order.
 

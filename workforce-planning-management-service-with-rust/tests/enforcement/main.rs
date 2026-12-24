@@ -16,6 +16,7 @@ mod individual_goals;
 mod injury_record;
 mod learning_economics;
 mod me;
+mod mobile_contract;
 mod need_to_know;
 mod organizations;
 mod own_answers;

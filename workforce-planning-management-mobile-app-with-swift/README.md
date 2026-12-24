@@ -31,6 +31,7 @@ with the variable set.
 
 ```sh
 make test     # swift test: WPMCore and WPMUI on macOS, no simulator needed
+make coverage # the same tests as CI runs them, and the lines they run
 make app      # xcodebuild for the iOS Simulator
 ```
 

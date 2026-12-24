@@ -1,4 +1,4 @@
-# Mobile apps: iPhone and Android (WPM-R280–R286, WPM-D224–D229)
+# Mobile apps: iPhone and Android (WPM-R280–R286, WPM-D224–D229, WPM-D275)
 
 Proposed 2026-11-23 at the owner's request: two native apps beside the web UI,
 `workforce-planning-management-mobile-app-with-swift/` (Swift, SwiftUI, Lily
@@ -37,7 +37,10 @@ pattern: a pure-core model and rule, then a screen.
 - Each request sends `Accepts-version: 1.0` (the service's version header) and
   `Accept: application/json`. A failure is read as the service's problem
   details (RFC 9457: `status`, `code`, `detail`), and the `detail` is shown to
-  the person as the service wrote it.
+  the person as the service wrote it. A redirect is not followed: a request and
+  its token go only to the address the person gave.
+- The messages the apps read and send are files the service's own test answers
+  with (WPM-D275), in [`tests/contracts/mobile/`](../workforce-planning-management-service-with-rust/tests/contracts/mobile/README.md).
 - **iPhone and iPad:** iOS 18 or later, Swift 6 language mode, SwiftUI. Lily's
   `LilyUI` and `LilyThemes`. No third-party runtime dependency.
 - **Android:** `minSdk` 24 and `compileSdk` 37.2 (what Lily's Compose modules
@@ -202,8 +205,8 @@ and as a worker I know the same of my own record.*
 ## Audit of 2026-12-22 (open)
 
 The [audit](../docs/audits/2026-12-22.md) found that Android sign-in called methods missing before Android 13, though the app supports Android 7
-(WPM-T792, fixed 2026-12-24 and now checked in CI by `scripts/check-android-api.py`; not run on Android 7); that neither app sent an idempotency key (WPM-T778, fixed 2026-12-24); that neither app said enough about what happened (WPM-T793, fixed 2026-12-24); and that the apps' models and platform code are not tested against
-the service (WPM-T794). Not run on a device.
+(WPM-T792, fixed 2026-12-24 and now checked in CI by `scripts/check-android-api.py`; not run on Android 7); that neither app sent an idempotency key (WPM-T778, fixed 2026-12-24); that neither app said enough about what happened (WPM-T793, fixed 2026-12-24); and that the apps' models and platform code were not tested against
+the service (WPM-T794, fixed 2026-12-24). Not run on a device.
 
 ## Decisions
 
@@ -293,3 +296,16 @@ every application, and the same rule then covers the web UI.
 **What it costs.** A deployment without conditional access cannot tell a managed device from a personal one. That is the
 point of WPM-R285 for personal devices, and a gap for an organization that wanted otherwise; it is a decision of its own if
 it comes.
+
+### WPM-D275 — The service and the apps share their messages as files
+
+**Decision** (2026-12-24, WPM-T794). Each message the apps
+use is one file under the service's `tests/contracts/mobile/`. The service's test makes the same record and compares its real answer with the file, except for the day and the
+pids; both cores decode the file and compare every member with what they read, and build the body the file holds; the OpenAPI document is checked against it. A change of
+shape then fails on the side that has not followed. An app already on a phone meets a newer service, so a member may be added and none removed or changed in kind. Coverage
+of the apps is reported and has no floor yet: no test draws most of the iPhone's screens.
+
+**Why.** Each app was tested against answers typed by hand in its own tests, so a change in the service could not fail them.
+
+**Rejected.** Models generated from the OpenAPI document (a generator and its
+output to keep in two languages, for one screen); starting the service in the mobile jobs (a database and a Rust build on a macOS runner).

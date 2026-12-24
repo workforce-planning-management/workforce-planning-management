@@ -1,7 +1,7 @@
 name: Mobile apps
 
 # The iPhone and iPad app and the Android app (spec/mobile-apps.md, WPM-T641). A separate workflow so that a change to the
-# service or the site does not spend macOS minutes: it runs only when a mobile app, this file or the mobile spec changes.
+# service or the site does not spend macOS minutes: it runs only when a mobile app, a message it shares with the service, or this file changes.
 # Both apps build against the Lily Design System from a checkout of its monorepo at a pinned commit (WPM-D226); move the
 # pin on purpose and run both jobs against it. Make both jobs required status checks on `main` once they have passed.
 
@@ -13,12 +13,16 @@ on:
       - "workforce-planning-management-mobile-app-with-kotlin/**"
       - ".github/workflows/mobile.yml"
       - "scripts/check-android-api.py"
+      - "scripts/mobile-coverage.py"
+      - "workforce-planning-management-service-with-rust/tests/contracts/mobile/**"
   pull_request:
     paths:
       - "workforce-planning-management-mobile-app-with-swift/**"
       - "workforce-planning-management-mobile-app-with-kotlin/**"
       - ".github/workflows/mobile.yml"
       - "scripts/check-android-api.py"
+      - "scripts/mobile-coverage.py"
+      - "workforce-planning-management-service-with-rust/tests/contracts/mobile/**"
   workflow_dispatch:
 
 # A newer push to a pull request replaces the run before it. On `main` each commit keeps its own run: a release asks for it (WPM-T799).
@@ -50,12 +54,11 @@ jobs:
           sparse-checkout: |
             lily-design-system-swift
           persist-credentials: false
-      - name: Tests of the core and the screens' logic
+      - name: Tests of the core and the screens' logic, and the lines they run
         working-directory: workforce-planning-management-mobile-app-with-swift
         env:
           LILY_DESIGN_SYSTEM_DIR: ${{ github.workspace }}/lily
-        # xcodebuild, not `swift test`: only it compiles the .xcstrings words on every hosted Xcode.
-        run: xcodebuild test -scheme WorkforcePlanningManagementMobile-Package -destination 'platform=macOS'
+        run: make coverage
       - name: Build the app for the iOS Simulator
         working-directory: workforce-planning-management-mobile-app-with-swift
         env:
@@ -92,6 +95,11 @@ jobs:
         working-directory: workforce-planning-management-mobile-app-with-kotlin
         env:
           LILY_DESIGN_SYSTEM_DIR: ${{ github.workspace }}/lily
-        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin
+        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin
+      - name: Say how many lines the tests run
+        working-directory: workforce-planning-management-mobile-app-with-kotlin
+        run: >-
+          python3 ../scripts/mobile-coverage.py core/build/reports/jacoco/test/jacocoTestReport.xml
+          app/build/reports/coverage/test/debug/report.xml
       - name: No call in the core is newer than the oldest supported Android
         run: python3 scripts/check-android-api.py
