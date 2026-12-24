@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A person reads the lists that are theirs** (WPM-T827). With sign-in on, `GET /api/workers/{pid}/policies`, `/qualifications`, `/assignments`, `/equipment` and
+  `/mandatory-learning` refused the person themself, so "My mandatory learning" never loaded. A colleague and the line manager are still refused.
 - **A misspelt setting or value is refused, not taken for something else** (WPM-T823). An event transport that is neither `memory` nor `outbox` stops the start: it used
   to select the one that loses events at a restart. Overtime bands that cannot be read are refused when they are recorded. *Upgrade:* check
   `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` before you update.

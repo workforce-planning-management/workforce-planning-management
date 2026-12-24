@@ -8965,3 +8965,7 @@ some are closed already.
       about, and a refusal by the service is read out; Android announces what was done, and deals with a sign-in redirect once; the iPhone app says "1 absence".
       **Closed before:** `bin/test-demo`, the mail settings in the deployment guide, `bin/test-github-discussions` and the iPhone's sign-in warning. **Not verified:**
       TalkBack and VoiceOver on a device, and a full crawl of ESCO.
+- [x] WPM-T827 (2026-12-24) **A person reads the lists that are theirs.** *(WPM-R114, WPM-R318)* Medium. Found while starting WPM-T804. With sign-in on, a person was refused their
+      own policies, qualifications, assignments, equipment and mandatory learning at `/api/workers/{pid}/…`, which the spec gives to "the person themself and HR": the
+      five handlers asked for the right to change the record. So "My mandatory learning" on a person's own page never loaded. They use `own_or_writable_worker`
+      (WPM-T759); a colleague and the line manager are still refused. Test: `a_person_reads_their_own_lists`.

@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — a person reads the lists that are theirs (WPM-T827, 2026-12-24)
+
+- With sign-in on, a person was refused their own policies, qualifications, assignments, equipment and mandatory learning, so "My mandatory learning" never loaded.
+
 ### Fixed — the last findings of the 2026-12-22 audit's second pass (WPM-T822 to WPM-T825, 2026-12-24)
 
 - Interface: a refused change says so, nothing irreversible is one click, nothing hidden is sent, and a 360's scores and comment start empty for every rater.

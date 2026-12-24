@@ -14,7 +14,6 @@ use uuid::Uuid;
 use super::pay_transparency::organization_problems;
 use super::{
     ensure_org_in_scope, ensure_valid, ensure_within_ceiling, forbidden, row_json, unprocessable,
-    writable_worker,
 };
 use crate::auth::MaybeAuthUser;
 use crate::db;
@@ -131,7 +130,7 @@ async fn list(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, _) = super::own_or_writable_worker(&ctx, &caller, &pid).await?;
     let today = crate::dates::today();
     let rows = of(&ctx, worker.pid).await?;
     let all: Vec<rules::Assignment> = rows.iter().map(as_rule).collect();

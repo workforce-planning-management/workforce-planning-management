@@ -14,7 +14,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::pay_transparency::organization_problems;
-use super::{ensure_org_in_scope, ensure_valid, forbidden, unprocessable, writable_worker};
+use super::{ensure_org_in_scope, ensure_valid, forbidden, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::models::_entities::{policies, policy_versions, workers};
@@ -310,7 +310,7 @@ async fn of_worker(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, _) = super::own_or_writable_worker(&ctx, &caller, &pid).await?;
     list_for(&ctx, &worker).await
 }
 

@@ -10,9 +10,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::pay_transparency::organization_problems;
-use super::{
-    ensure_org_in_scope, ensure_valid, forbidden, row_json, unprocessable, writable_worker,
-};
+use super::{ensure_org_in_scope, ensure_valid, forbidden, row_json, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db::{self, pool};
 use crate::models::_entities::assets;
@@ -298,7 +296,7 @@ async fn of_worker(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, _) = super::own_or_writable_worker(&ctx, &caller, &pid).await?;
     let issues = sqlx::query!(
         r#"SELECT i.pid, i.asset_pid, i.issued_on, i.returned_on, i.outcome, i.note,
                   a.kind AS "kind?", a.tag AS "tag?"
