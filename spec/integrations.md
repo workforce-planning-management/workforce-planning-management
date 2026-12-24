@@ -100,7 +100,9 @@ rather than replays the outbox**: for each worker it works out the `User` that s
 what was last sent (`scim_pushes`: the provider's id, the fingerprint, the retry state, no body), and creates (`POST /Users`) or
 replaces (`PUT /Users/{id}`) only when it differs. That is idempotent, mends itself after an outage and does not depend on
 `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` (the outbox exists under one transport only). A `409` is resolved by finding the provider's user by
-`externalId` and replacing it. A failure is recorded as `HTTP <status>` (never the provider's body) and retried with a back-off of
+`externalId` and replacing it. A `404` for a user WPM knew means the provider lost it: the user is created again (WPM-T788). For a
+person no longer active nothing is created; they are taken as closed only when a lookup by `externalId` finds nobody, since a `404` alone
+may be a wrong address. A failure is recorded as `HTTP <status>` (never the provider's body) and retried with a back-off of
 one minute doubling to a day. Managers are sent first so the Enterprise `manager` carries the provider's own id. Mapping: `userName`
 and `employeeNumber` are the employee number (WPM holds no login), `externalId` is `worker:<pid>`, plus display name, title,
 `department` and `active`. **No `costCenter`** (WPM holds no cost centre) and **no `name` parts, emails, phone numbers or addresses**.
@@ -135,8 +137,15 @@ refusal and is not repeated. The log keeps the HTTP status and a short reason; *
 WPM-D145: a hire or an ending keeps its handoff `data` in the delivery row, which the schema allows for those three kinds
 only and the log does not list.)* Erasure deletes the
 deliveries that name the worker. Settings: the secret variables only. **A schedule** is in `src/scheduler.rs` (every minute, WPM-T300). **Run against an independent receiver** (`scripts/check-webhook-flow.py`, WPM-T301): a signed, fresh delivery whose body holds exactly the four fields, a 5xx retried after the back-off and a 4xx not repeated. **Not built:** the other events in the spec's list ("movement": WPM emits no movement event on the
-transport); DNS-rebinding protection (a host name that later resolves to an internal address is not caught, only address literals
-are); the secret rotated without a gap; a screen; a replay of a failed delivery.
+transport); the secret rotated without a gap; a screen; a replay of a failed delivery (WPM-T517).
+
+**One subscriber holds up no other (WPM-T788).** A run sends to every subscriber at once and to each in turn, at most 50 deliveries
+each, and starts no send after two minutes. After a delivery that must be retried, the rest of that subscriber's wait for the next run
+and are not counted as tried. A claimed delivery is leased for five minutes, longer than a run can take, so a second run cannot send
+it as well. The signature carries the time of the send, not of the start of the run. **When a delivery is sent**, the host name is
+looked up, a name that leads to an internal address is refused, and the connection goes to the addresses that were checked, so a name
+cannot change between the check and the send. A delivered delivery is kept for 30 calendar days and a given-up one for 90 (WPM-D270), by
+the daily task `webhook_log_purge`; one still waiting is never deleted by it.
 
 ### Decisions
 
@@ -146,6 +155,10 @@ are); the secret rotated without a gap; a screen; a replay of a failed delivery.
   state; contact details stay with the person service (WPM-D23).
 - **WPM-D106 — Events leave as references.** Webhook and SCIM payloads carry URNs and kinds; a subscriber that needs more reads it
   through the API with its own access.
+- **WPM-D270 — The webhook log is kept 30 calendar days, or 90 when a delivery was given up (2026-12-24).** A delivery names the record it
+  was about and, for a hire or an ending, the person by reference, so it is not kept for ever. A given-up one is kept longer so that an
+  administrator has time to find out why and to replay it (WPM-T517). *Rejected alternative:* a setting for each period, which can be added when a deployer's
+  basis needs another one. **The two periods are for the owner to confirm.**
 - **WPM-D145 — A hire or an ending tells a subscriber who, by reference** *(proposed 2026-10-30; confirmed by the product owner,
   2026-10-31)*. For `worker_hired`, `worker_terminated` and `worker_retired` the webhook payload gains `data` holding **exactly**
   the keys of `rules::bridge::handoff_data`: `person_ref`, `organization_ref` and `effective_on`, plus `from` and `to` for the two

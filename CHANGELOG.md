@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — webhooks, provisioning and the scheduler (WPM-T788, T790, 2026-12-24)
+
+- Service: one slow webhook subscriber no longer holds up the others, and the webhook log is kept 30 or 90 calendar days; provisioning creates a user the identity
+  provider has lost; the scheduler stops cleanly, makes up a missed run and reports when each job last succeeded (one migration).
+
 ### Fixed — from the audit (WPM-T769, T772, T774, T786, T787, 2026-12-24)
 
 - Service: a hire obeys its requisition and the worker rules (one migration); a payroll run says which benefits it did not deduct and stays readable when a

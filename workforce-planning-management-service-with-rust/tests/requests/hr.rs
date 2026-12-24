@@ -421,6 +421,37 @@ async fn the_hiring_path_refuses_what_cannot_be() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T790: when a job last succeeded is kept, never moves back, and is on the metrics page.
+async fn a_jobs_last_success_is_kept_and_reported() {
+    use workforce_planning_management::scheduler::{last_successes, record_success};
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let at = |second| jiff::Timestamp::from_second(second).unwrap();
+        for second in [1_800_000_000, 1_800_000_060, 1_800_000_030] {
+            record_success(pool, "test_job", at(second)).await.unwrap();
+        }
+        assert_eq!(
+            last_successes(pool).await.unwrap()["test_job"],
+            at(1_800_000_060)
+        );
+        let page = request.get("/metrics.prom").await.text();
+        assert!(
+            page.contains(
+                "scheduled_job_last_success_timestamp_seconds{job=\"test_job\"} 1800000060"
+            ),
+            "{page}"
+        );
+        sqlx::query("DELETE FROM scheduled_jobs WHERE job = 'test_job'")
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 // WPM-T786: the gauges are what the database holds at the scrape, and a worker created directly counts as hired.
 async fn the_metrics_count_the_workforce_when_read() {
     crate::requests::request_open(|request, ctx| async move {

@@ -289,6 +289,11 @@ fn setting(name: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
     }
 }
 
+/// The database's address as the server finds it, for the scheduler, which has no application context.
+pub(crate) fn database_url() -> Option<String> {
+    setting("DB_URL", |name| std::env::var(name).ok())
+}
+
 /// How long one statement may run on the server's connections before the database cancels it, in milliseconds (WPM-R307).
 const DEFAULT_STATEMENT_TIMEOUT_MS: u64 = 10_000;
 /// How long a statement may wait for a lock before the database gives up, in milliseconds (WPM-R307).
@@ -872,6 +877,7 @@ impl App {
         tasks.register(tasks::import_sfiaplus::ImportSfiaplus);
         tasks.register(tasks::verify_audit_chain::VerifyAuditChain);
         tasks.register(tasks::idempotency_purge::IdempotencyPurge);
+        tasks.register(tasks::webhook_log_purge::WebhookLogPurge);
         tasks.register(tasks::deployment_rename::DeploymentRename);
         // tasks-inject (do not remove)
     }
