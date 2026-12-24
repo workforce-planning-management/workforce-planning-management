@@ -2562,6 +2562,7 @@
     "conflict": "Điều đó xung đột với trạng thái hiện tại",
     "invalid": "Điều đó không được chấp nhận",
     "server": "Đã có sự cố ở phía chúng tôi. Hãy thử lại; nếu vẫn lặp lại, hãy báo cho quản trị viên của bạn.",
+    "tooMany": "Quá nhiều yêu cầu. Hãy đợi một phút rồi thử lại.",
     "generic": "Đã xảy ra sự cố.",
     "next": {
       "retry": "Hãy thử lại, hoặc tải lại trang. Nếu vẫn lặp lại, hãy báo cáo.",

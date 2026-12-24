@@ -79,8 +79,19 @@ pub(crate) async fn latest(
     .await?)
 }
 
-fn status_of(row: &resignations::Model) -> Result<Status> {
-    Status::parse(&row.status).ok_or_else(|| super::internal("a resignation has an unknown status"))
+/// The resignation's status and leaver record as they are under its lock: a decision is made on these, never on what was read
+/// before (WPM-D244).
+async fn locked(tx: &mut sqlx::PgConnection, id: i32) -> Result<(Status, Option<uuid::Uuid>)> {
+    let row = sqlx::query!(
+        "SELECT status, movement_pid FROM resignations WHERE id = $1 FOR UPDATE",
+        id,
+    )
+    .fetch_optional(tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    let status = Status::parse(&row.status)
+        .ok_or_else(|| super::internal("a resignation has an unknown status"))?;
+    Ok((status, row.movement_pid))
 }
 
 /// What the worker themself sees, with their reason and the notice that applies to them.
@@ -190,8 +201,9 @@ pub(crate) async fn withdraw_for(
     worker: &workers::Model,
 ) -> Result<Response> {
     let row = latest(ctx, worker.pid).await?.ok_or(Error::NotFound)?;
-    let to = rules::next(status_of(&row)?, Action::Withdraw).map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(ctx).begin().await?;
+    let (from, _) = locked(&mut tx, row.id).await?;
+    let to = rules::next(from, Action::Withdraw).map_err(|e| unprocessable(&e))?;
     let saved = sqlx::query_as!(
         resignations::Model,
         r#"UPDATE resignations SET status = $2 WHERE id = $1
@@ -260,12 +272,13 @@ async fn accept(
     Json(payload): Json<AcceptPayload>,
 ) -> Result<Response> {
     let (row, worker) = resignation_and_worker(&ctx, &caller, &pid).await?;
-    let to = rules::next(status_of(&row)?, Action::Accept).map_err(|e| unprocessable(&e))?;
     let agreed = payload
         .agreed_last_day
         .unwrap_or(row.proposed_last_day.get());
-    rules::validate_agreed(row.logged_on.get(), agreed).map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(&ctx).begin().await?;
+    let (from, _) = locked(&mut tx, row.id).await?;
+    let to = rules::next(from, Action::Accept).map_err(|e| unprocessable(&e))?;
+    rules::validate_agreed(row.logged_on.get(), agreed).map_err(|e| unprocessable(&e))?;
     let movement = open_in(
         &mut tx,
         &caller,
@@ -323,10 +336,11 @@ async fn rescind(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let (row, worker) = resignation_and_worker(&ctx, &caller, &pid).await?;
-    let to = rules::next(status_of(&row)?, Action::Rescind).map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(&ctx).begin().await?;
+    let (from, movement) = locked(&mut tx, row.id).await?;
+    let to = rules::next(from, Action::Rescind).map_err(|e| unprocessable(&e))?;
     // The leaver record, if still open, is cancelled; a closed one is left as it is.
-    if let Some(movement_pid) = row.movement_pid {
+    if let Some(movement_pid) = movement {
         sqlx::query!(
             "UPDATE movements SET status = 'cancelled' WHERE pid = $1 AND status = 'open'",
             movement_pid

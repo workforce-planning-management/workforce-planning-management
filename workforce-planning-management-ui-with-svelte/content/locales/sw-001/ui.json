@@ -2562,6 +2562,7 @@
     "conflict": "Hilo linakinzana na hali ya sasa",
     "invalid": "Hilo halikukubaliwa",
     "server": "Kitu kimeharibika upande wetu. Jaribu tena; likiendelea, mwambie msimamizi wako.",
+    "tooMany": "Maombi ni mengi mno. Subiri dakika moja, kisha ujaribu tena.",
     "generic": "Kitu kimeharibika.",
     "next": {
       "retry": "Jaribu tena, au pakia upya ukurasa. Likiendelea, liripoti.",

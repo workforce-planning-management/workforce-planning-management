@@ -153,3 +153,6 @@ read those first; `phoneNeeded` must keep the figures 5 and 15.
 The 2026-12-22 additions (WPM-T766, WPM-T775: `common.retry`, `pay.leftOff` and the five `pay.leftOffReason` sentences, in all 20 translated
 locales) were written by an AI assistant, also unreviewed. A reviewer should check that the word for a payroll run matches the one each locale
 uses on the payroll page.
+
+The 2026-12-24 addition for a request refused because too many were sent (WPM-T811: `errors.tooMany`, in all 20 translated locales) was
+written by an AI assistant, also unreviewed. It must keep both halves: wait a minute, then try again.

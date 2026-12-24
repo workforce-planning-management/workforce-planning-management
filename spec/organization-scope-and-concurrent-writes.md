@@ -80,8 +80,11 @@ scheduler (WPM-D29, WPM-D73).
 enrolment, leave approval, expense claim submission, swap acceptance and payroll calculation. Not raced: a swap's cancellation
 against its acceptance, an expense item added against a submission, and a payroll approval against a calculation.
 
-**To extend (proposed 2026-12-22, WPM-T771):** flexible-working decisions and their yearly limit, resignations, individual goals, and a position's
-holder and requisition are not yet on this list, and their handlers do not re-read under a lock.
+**Extended (2026-12-24, WPM-T771)** to flexible-working decisions and their yearly limit, resignations, individual goals, a position's holder,
+requisition and grade, and a leave request for days already asked for (WPM-R325). The people a flexible-working move concerns are told in its own transaction. A performance
+review's goals and feedback are refused once it is shared, judged under the review's lock, so what the person was shown does not change afterwards.
+*Acceptance:* a test for each holds the row's lock, changes the row once a request is waiting for it, and sees the request refused; not raced: a rescinded
+resignation, a goal's edit, and a position's grade.
 
 ### WPM-R305 — A webhook endpoint is https and not local in production
 

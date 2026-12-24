@@ -35,14 +35,16 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   import Aspirations from "#lib/components/Aspirations.svelte";
   import CareerHistory from "#lib/components/CareerHistory.svelte";
   import FrameworkRolePanel from "#lib/components/FrameworkRolePanel.svelte";
+  import { myRecords, recordHref, recordPid } from "#lib/my-records.js";
   import { l, t, tf } from "#lib/i18n.svelte.js";
   import { createLoader } from "#lib/loader.svelte.js";
 
-  type Org = { pid: string; organization_ref: string; worker_pid: string | null; employed: boolean };
-  const memberships = $derived(((page.data.organizations ?? []) as Org[]).filter((m) => m.worker_pid));
+  const memberships = $derived(myRecords(page.data));
 
-  let chosen = $state("");
-  const workerPid = $derived(chosen || memberships[0]?.worker_pid || "");
+  let chosen = $state<string | null>(null);
+  const workerPid = $derived(recordPid(memberships, chosen));
+  // The other pages about the person open on the record chosen here (WPM-T817).
+  const own = (path: string) => l(recordHref(path, memberships, workerPid));
 
   // Every record here is the person's own; the calls name the chosen one (WPM-D269).
   const mine = true;
@@ -69,12 +71,12 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
 <h1>{t("nav.me")}</h1>
 <!-- What is required of me (WPM-R245): first on the page, so an employee finds mandatory training and certifications at once. -->
 <p><a class="btn primary" href={l("/me/required")} data-testid="my-required-link">{t("required.link")}</a></p>
-<p><a href={l("/me/payslips")} data-testid="my-payslips-link">{t("payslips.link")}</a></p>
+<p><a href={own("/me/payslips")} data-testid="my-payslips-link">{t("payslips.link")}</a></p>
 <WaitingForYou />
-<p><a href={l("/me/goals")} data-testid="my-goals-link">{t("goals.link")}</a></p>
-<p><a href={l("/me/padr")} data-testid="my-padr-link">{t("padr.link")}</a></p>
-<p><a href={l("/me/development")} data-testid="my-development-link">{t("economics.link")}</a></p>
-<p><a href={l(memberships.length > 1 ? `/me/details?worker=${workerPid}` : "/me/details")} data-testid="my-details-link">{t("details.link")}</a></p>
+<p><a href={own("/me/goals")} data-testid="my-goals-link">{t("goals.link")}</a></p>
+<p><a href={own("/me/padr")} data-testid="my-padr-link">{t("padr.link")}</a></p>
+<p><a href={own("/me/development")} data-testid="my-development-link">{t("economics.link")}</a></p>
+<p><a href={own("/me/details")} data-testid="my-details-link">{t("details.link")}</a></p>
 {#if error}<ErrorNote testid="error" message={error} />{/if}
 
 {#if memberships.length === 0}
@@ -97,7 +99,7 @@ import TeamQualifications from "#lib/components/TeamQualifications.svelte";
   {/if}
   <CareerHistory {workerPid} {mine} />
   <Aspirations {workerPid} {mine} />
-  <SkillGaps {workerPid} mine propose={proposeMyGoal} />
+  <SkillGaps {workerPid} mine propose={(body) => proposeMyGoal(workerPid, body)} />
   <DeclaredSkills {workerPid} {mine} />
   <JobLevel {workerPid} />
   <PayPosition {workerPid} />

@@ -55,6 +55,23 @@ async fn find_review(ctx: &AppContext, pid: Uuid) -> Result<reviews::Model> {
     .ok_or(Error::NotFound)
 }
 
+/// The review's lock, refused once it is shared: its goals and feedback are then what the person was shown, and stay so (WPM-R10).
+async fn lock_unshared(tx: &mut sqlx::PgConnection, id: i32) -> Result<()> {
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM reviews WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if status == "shared" {
+        return Err(unprocessable(
+            "the review has been shared, so its goals and feedback no longer change",
+        ));
+    }
+    Ok(())
+}
+
 /// Whether the caller may read what a review says before it is shared: its reviewer and HR of the organization (WPM-R10). The
 /// person reviewed may not, HR or not, and neither may their other managers. With enforcement off there is no caller to ask.
 async fn reads_unshared(
@@ -626,6 +643,7 @@ async fn create_goal(
     ensure_valid(&problems.into_vec())?;
     let goal_pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_unshared(&mut tx, review.id).await?;
     sqlx::query!(
         "INSERT INTO goals (pid, review_pid, title, weight_percent, status) VALUES ($1, $2, $3, $4, 'open')",
         goal_pid,
@@ -664,6 +682,7 @@ async fn update_goal(
     let worker = records::worker_by_pid(&ctx, review.worker_pid).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_unshared(&mut tx, review.id).await?;
     let row = sqlx::query_as!(
         goals::Model,
         r#"UPDATE goals SET status = $2
@@ -757,6 +776,7 @@ async fn create_feedback(
     ensure_valid(&problems.into_vec())?;
     let entry_pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_unshared(&mut tx, review.id).await?;
     sqlx::query!(
         "INSERT INTO feedback_entries (pid, review_pid, author_ref, content) VALUES ($1, $2, $3, $4)",
         entry_pid,

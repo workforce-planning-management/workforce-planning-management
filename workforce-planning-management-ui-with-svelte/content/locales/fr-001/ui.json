@@ -2571,6 +2571,7 @@
     "conflict": "Cela est en conflit avec l'état actuel",
     "invalid": "Cela n'a pas été accepté",
     "server": "Un problème est survenu de notre côté. Réessayez ; s'il persiste, prévenez votre administrateur.",
+    "tooMany": "Trop de requêtes. Attendez une minute, puis réessayez.",
     "generic": "Un problème est survenu.",
     "next": {
       "retry": "Réessayez ou rechargez la page. Si cela continue, signalez-le.",

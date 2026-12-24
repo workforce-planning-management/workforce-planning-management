@@ -8,19 +8,21 @@
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import PlanEconomics from "#lib/components/PlanEconomics.svelte";
+  import RecordChoice from "#lib/components/RecordChoice.svelte";
   import { listDevelopmentPlans, type DevelopmentPlans } from "#lib/api/wpm.js";
-  import type { MyOrganization } from "#lib/api/types.js";
+  import { myRecords, recordPid } from "#lib/my-records.js";
   import { t, tv } from "#lib/i18n.svelte.js";
 
-  const me = $derived(
-    ((page.data.organizations ?? []) as MyOrganization[]).find((m) => m.worker_pid !== null)?.worker_pid ?? null,
-  );
+  const records = $derived(myRecords(page.data));
+  // The record the address names, when it is one of the person's own; the first one otherwise (WPM-D269).
+  let chosen = $state(page.url.searchParams.get("worker"));
+  const me = $derived(recordPid(records, chosen));
 
   let plans = $state<DevelopmentPlans["plans"] | null>(null);
   let error = $state<string | null>(null);
 
   const load = guardedLoad(
-    () => listDevelopmentPlans(me ?? ""),
+    () => listDevelopmentPlans(me),
     (found) => {
       plans = found.plans;
     },
@@ -30,7 +32,10 @@
   );
 
   $effect(() => {
-    if (me) void load();
+    if (!me) return;
+    plans = null;
+    error = null;
+    void load();
   });
 </script>
 
@@ -39,6 +44,7 @@
 <h1>{t("economics.title")}</h1>
 <p class="muted">{t("economics.hint")}</p>
 
+<RecordChoice memberships={records} workerPid={me} onchoose={(pid) => (chosen = pid)} />
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
 {:else if !me}

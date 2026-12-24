@@ -13,6 +13,7 @@ export function errorKey(cause: unknown): StringKey {
     if (cause.status === 404) return "errors.notFound";
     if (cause.status === 409) return "errors.conflict";
     if (cause.status === 422) return "errors.invalid";
+    if (cause.status === 429) return "errors.tooMany";
     if (cause.status >= 500) return "errors.server";
     return "errors.generic";
   }

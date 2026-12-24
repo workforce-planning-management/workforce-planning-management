@@ -27,6 +27,7 @@
     type PadrView,
   } from "#lib/api/wpm.js";
   import { formatDate } from "#lib/locale-format.js";
+  import { myRecords, recordHref } from "#lib/my-records.js";
   import { l, t, tf } from "#lib/i18n.svelte.js";
 
   const pid = $derived(page.params.pid ?? "");
@@ -120,7 +121,7 @@
   }
 
   async function addObjective(body: GoalBody) {
-    if (view?.role === "reviewee") await proposeMyGoal(body);
+    if (view?.role === "reviewee") await proposeMyGoal(view.worker_pid, body);
     else if (view) await proposeGoalFor(view.worker_pid, body);
     await load();
   }
@@ -128,7 +129,7 @@
 
 <svelte:head><title>{t("titles.padr")}</title></svelte:head>
 
-<p><a href={l("/me/padr")}>{t("padr.back")}</a></p>
+<p><a href={l(recordHref("/me/padr", myRecords(page.data), view?.worker_pid ?? ""))}>{t("padr.back")}</a></p>
 <h1>{t("padr.title")}{#if view}: {view.display_name}{/if}</h1>
 
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}

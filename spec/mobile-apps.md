@@ -195,8 +195,8 @@ and as a worker I know the same of my own record.*
 
 ## Audit of 2026-12-22 (open)
 
-The [audit](../docs/audits/2026-12-22.md) found that Android sign-in calls methods missing before Android 13, though the app supports Android 7
-(WPM-T792); that neither app sends an idempotency key (WPM-T778); and that the apps' models and platform code are not tested against the service
+The [audit](../docs/audits/2026-12-22.md) found that Android sign-in called methods missing before Android 13, though the app supports Android 7
+(WPM-T792, fixed 2026-12-24 and now checked in CI by `scripts/check-android-api.py`; not run on Android 7); that neither app sends an idempotency key (WPM-T778); and that the apps' models and platform code are not tested against the service
 (WPM-T793, WPM-T794). Not run on a device.
 
 ## Decisions

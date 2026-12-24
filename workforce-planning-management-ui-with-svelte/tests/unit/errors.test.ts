@@ -15,6 +15,7 @@ describe("errorKey", () => {
     expect(key(404)).toBe("errors.notFound");
     expect(key(409)).toBe("errors.conflict");
     expect(key(422)).toBe("errors.invalid");
+    expect(key(429)).toBe("errors.tooMany");
     expect(key(500)).toBe("errors.server");
     expect(key(503)).toBe("errors.server");
     expect(key(418)).toBe("errors.generic");

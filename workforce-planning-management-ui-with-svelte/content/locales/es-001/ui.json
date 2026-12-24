@@ -2571,6 +2571,7 @@
     "conflict": "Eso entra en conflicto con el estado actual",
     "invalid": "Eso no fue aceptado",
     "server": "Algo salió mal por nuestra parte. Inténtelo de nuevo; si sigue ocurriendo, avise a su administrador.",
+    "tooMany": "Demasiadas solicitudes. Espere un minuto y vuelva a intentarlo.",
     "generic": "Algo salió mal.",
     "next": {
       "retry": "Inténtelo de nuevo o vuelva a cargar la página. Si sigue ocurriendo, infórmelo.",

@@ -61,7 +61,7 @@ async function stub(page: Page, view: unknown, list?: unknown) {
       ? route.fulfill({ json: view })
       : route.fallback(),
   );
-  await page.route("**/api/proxy/me/padrs", (route) =>
+  await page.route("**/api/proxy/me/padrs*", (route) =>
     route.fulfill({
       json: list ?? {
         worker_pid: ME,

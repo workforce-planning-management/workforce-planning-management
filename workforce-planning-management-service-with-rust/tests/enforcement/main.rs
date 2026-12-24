@@ -25,3 +25,5 @@ mod persona_matrix;
 mod self_decision;
 mod separation_record;
 mod subject_access;
+#[path = "../while_locked/mod.rs"]
+mod while_locked;

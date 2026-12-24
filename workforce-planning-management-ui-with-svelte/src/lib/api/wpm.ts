@@ -5275,11 +5275,14 @@ export interface TeamCourseRequest {
 }
 
 /** Start a course. The service enrols you on a recorded fee of zero, and otherwise asks a manager above you. */
-export function startCourse(courseRef: string): Promise<{
+export function startCourse(
+  workerPid: string,
+  courseRef: string,
+): Promise<{
   has_manager: boolean;
   started: { outcome: "enrolled" | "requested"; pid: string };
 }> {
-  return api("/me/course-requests", {
+  return api(ownPath(workerPid, true, "course-requests"), {
     method: "POST",
     body: { course_ref: courseRef },
   });
@@ -5287,9 +5290,10 @@ export function startCourse(courseRef: string): Promise<{
 
 /** Your own course requests, newest first. */
 export function myCourseRequests(
+  workerPid: string,
   init?: FetchLike,
 ): Promise<{ has_manager: boolean; requests: CourseRequest[] }> {
-  return api("/me/course-requests", init);
+  return api(ownPath(workerPid, true, "course-requests"), init);
 }
 
 /** Course requests waiting for your decision. */
@@ -5315,8 +5319,14 @@ export function withdrawCourseRequest(pid: string): Promise<unknown> {
 }
 
 /** Propose a goal of your own. */
-export function proposeMyGoal(goal: GoalBody): Promise<{ pid: string }> {
-  return api("/me/goals", { method: "POST", body: goal });
+export function proposeMyGoal(
+  workerPid: string,
+  goal: GoalBody,
+): Promise<{ pid: string }> {
+  return api(ownPath(workerPid, true, "goals"), {
+    method: "POST",
+    body: goal,
+  });
 }
 
 /** Propose a goal for someone in your reporting line. */
@@ -5465,8 +5475,8 @@ export interface MyPadrs {
   }>;
 }
 
-export function myPadrs(init?: FetchLike): Promise<MyPadrs> {
-  return api("/me/padrs", init);
+export function myPadrs(workerPid: string, init?: FetchLike): Promise<MyPadrs> {
+  return api(ownPath(workerPid, true, "padrs"), init);
 }
 
 /** Open a PADR with someone in your reporting line. You become its reviewer. */
@@ -7422,8 +7432,11 @@ export type PayslipQueryRow = PayslipQuery & {
 };
 
 /** The caller's own payslips and year to date; the read is audited. */
-export function myPayslips(init?: FetchLike): Promise<MyPayslips> {
-  return api("/me/payslips", init);
+export function myPayslips(
+  workerPid: string,
+  init?: FetchLike,
+): Promise<MyPayslips> {
+  return api(ownPath(workerPid, true, "payslips"), init);
 }
 
 /** Flag one of your own payslips for payroll. Changes no amount. */

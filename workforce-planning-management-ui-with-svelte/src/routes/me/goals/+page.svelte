@@ -11,14 +11,16 @@
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import GoalCard from "#lib/components/GoalCard.svelte";
   import GoalForm from "#lib/components/GoalForm.svelte";
+  import RecordChoice from "#lib/components/RecordChoice.svelte";
   import SkillGaps from "#lib/components/SkillGaps.svelte";
   import { myTeamGoals, proposeGoalFor, proposeMyGoal, workerGoals, type GoalBody, type GoalView, type TeamGoals } from "#lib/api/wpm.js";
-  import type { MyOrganization } from "#lib/api/types.js";
+  import { myRecords, recordPid } from "#lib/my-records.js";
   import { t, tf } from "#lib/i18n.svelte.js";
 
-  const me = $derived(
-    ((page.data.organizations ?? []) as MyOrganization[]).find((m) => m.worker_pid !== null)?.worker_pid ?? null,
-  );
+  const records = $derived(myRecords(page.data));
+  // The record the address names, when it is one of the person's own; the first one otherwise (WPM-D269).
+  let chosen = $state(page.url.searchParams.get("worker"));
+  const me = $derived(recordPid(records, chosen));
 
   let mine = $state<GoalView[] | null>(null);
   let hasManager = $state(true);
@@ -39,7 +41,7 @@
   );
 
   const load = guardedLoad(
-    () => Promise.all([workerGoals(me ?? ""), myTeamGoals()]),
+    () => Promise.all([workerGoals(me), myTeamGoals()]),
     ([own, reports]) => {
       mine = own.goals;
       hasManager = own.has_manager;
@@ -51,11 +53,15 @@
   );
 
   $effect(() => {
-    if (me) void load();
+    if (!me) return;
+    // Another record starts empty, so what was typed for one is never sent for the other.
+    mine = null;
+    error = null;
+    void load();
   });
 
   async function propose(body: GoalBody) {
-    await proposeMyGoal(body);
+    await proposeMyGoal(me, body);
     await load();
   }
 
@@ -71,6 +77,7 @@
 <h1>{t("goals.title")}</h1>
 <p class="muted">{t("goals.hint")}</p>
 
+<RecordChoice memberships={records} workerPid={me} onchoose={(pid) => (chosen = pid)} />
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 {#if !me}

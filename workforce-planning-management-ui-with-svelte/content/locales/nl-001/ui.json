@@ -2562,6 +2562,7 @@
     "conflict": "Dat is in strijd met de huidige toestand",
     "invalid": "Dat is niet geaccepteerd",
     "server": "Er ging iets mis aan onze kant. Probeer het opnieuw; als het blijft gebeuren, laat het je beheerder weten.",
+    "tooMany": "Te veel verzoeken. Wacht een minuut en probeer het dan opnieuw.",
     "generic": "Er ging iets mis.",
     "next": {
       "retry": "Probeer het opnieuw, of laad de pagina opnieuw. Als het blijft gebeuren, meld het.",

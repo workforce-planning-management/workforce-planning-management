@@ -239,28 +239,33 @@ pub(crate) async fn create_for(
         today,
     )
     .map_err(|e| unprocessable(&e))?;
-    let previous: Vec<(Date, Status)> = sqlx::query!(
-        "SELECT requested_on, status FROM flexible_working_requests WHERE worker_pid = $1",
-        worker.pid,
-    )
-    .fetch_all(db::pool(ctx))
-    .await?
-    .iter()
-    .filter_map(|r| Some((r.requested_on.get(), Status::parse(&r.status)?)))
-    .collect();
     let scope = Scope::for_worker(crate::db::pool(ctx), worker).await?;
     let per_year = requests_per_year(Some(&scope), today);
     let limit = per_year.value;
-    if !rules::within_limit(&previous, today, limit) {
-        return Err(unprocessable(&format!(
-            "you have already made {limit} requests in the last 12 calendar months"
-        )));
-    }
     let months = decision_months(Some(&scope), today);
     let decide_by = rules::decide_by(today, months.value)
         .ok_or_else(|| unprocessable("the decision date runs past the supported calendar"))?;
     let pid = Uuid::new_v4();
     let mut tx = db::pool(ctx).begin().await?;
+    // The year's requests are counted under the worker's lock, so two at once cannot both be the last allowed (WPM-D244).
+    sqlx::query("SELECT 1 FROM workers WHERE pid = $1 FOR UPDATE")
+        .bind(worker.pid)
+        .execute(&mut *tx)
+        .await?;
+    let previous: Vec<(Date, Status)> = sqlx::query!(
+        "SELECT requested_on, status FROM flexible_working_requests WHERE worker_pid = $1",
+        worker.pid,
+    )
+    .fetch_all(&mut *tx)
+    .await?
+    .iter()
+    .filter_map(|r| Some((r.requested_on.get(), Status::parse(&r.status)?)))
+    .collect();
+    if !rules::within_limit(&previous, today, limit) {
+        return Err(unprocessable(&format!(
+            "you have already made {limit} requests in the last 12 calendar months"
+        )));
+    }
     sqlx::query!(
         "INSERT INTO flexible_working_requests (pid, worker_pid, kind, requested_on, proposed_start, proposed_fte_percent,
                                                 effect_on_team, how_to_manage, status, decide_by)
@@ -491,19 +496,49 @@ enum Event {
     AppealDismissed,
 }
 
+impl Event {
+    /// The move of the rules that this event is.
+    const fn action(self) -> Action {
+        match self {
+            Self::Withdrawn => Action::Withdraw,
+            Self::Accepted => Action::Accept,
+            Self::Declined => Action::Decline,
+            Self::Appealed => Action::Appeal,
+            Self::Approved => Action::Approve,
+            Self::Refused => Action::Refuse,
+            Self::CounterProposed => Action::Counter,
+            Self::AppealUpheld => Action::Uphold,
+            Self::AppealDismissed => Action::Dismiss,
+        }
+    }
+}
+
+/// Make one move: the request is read again under its lock and judged as it is there (WPM-D244). `apply` fills in the rest, and may
+/// refuse. The people it concerns are told in the same transaction, so a move is never made without them being told.
 async fn move_to(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     worker: &workers::Model,
-    mut row: requests::Model,
-    action: Action,
+    id: i32,
     event: Event,
-    apply: impl FnOnce(&mut requests::Model),
+    apply: impl FnOnce(&mut requests::Model) -> Result<()> + Send,
 ) -> Result<requests::Model> {
-    let to = rules::next(status_of(&row)?, action).map_err(|e| unprocessable(&e))?;
-    to.as_str().clone_into(&mut row.status);
-    apply(&mut row);
     let mut tx = db::pool(ctx).begin().await?;
+    let mut row = sqlx::query_as!(
+        requests::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, kind, requested_on,
+                  proposed_start, proposed_fte_percent, effect_on_team, how_to_manage, status, decide_by, decided_on,
+                  decided_by, decision_reason, decision_note, counter_note, counter_fte_percent, trial_until, appealed_on,
+                  appeal_note, appeal_decided_by
+             FROM flexible_working_requests WHERE id = $1 FOR UPDATE"#,
+        id,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    let to = rules::next(status_of(&row)?, event.action()).map_err(|e| unprocessable(&e))?;
+    apply(&mut row)?;
+    to.as_str().clone_into(&mut row.status);
     let saved = sqlx::query_as!(
         requests::Model,
         r#"UPDATE flexible_working_requests
@@ -532,20 +567,51 @@ async fn move_to(
     .await?
     .ok_or(Error::NotFound)?;
     audit_move(&mut tx, worker.pid, event, caller.actor()).await?;
+    tell(&mut tx, worker, event, &saved).await?;
     tx.commit().await?;
     Ok(saved)
 }
 
-/// Tell `to` something outside a transaction, as the request's answer is told after its move.
+/// Tell whoever a move concerns: the manager of an appeal, and the worker of an answer. The worker's own other moves tell no one.
 async fn tell(
-    ctx: &AppContext,
-    to: Uuid,
-    kind: &str,
-    body: &str,
-    data: serde_json::Value,
+    tx: &mut sqlx::PgConnection,
+    worker: &workers::Model,
+    event: Event,
+    saved: &requests::Model,
 ) -> Result<()> {
-    let mut connection = db::pool(ctx).acquire().await?;
-    db::notify(&mut connection, to, kind, body, data).await?;
+    let answer = match event {
+        Event::Withdrawn | Event::Accepted | Event::Declined => return Ok(()),
+        Event::Appealed => {
+            if let Some(manager) = worker.manager_pid {
+                db::notify(
+                    tx,
+                    manager,
+                    "flexible_working_appeal",
+                    &format!(
+                        "{} appealed a flexible working decision.",
+                        worker.display_name
+                    ),
+                    json!({ "worker_pid": worker.pid, "request_pid": saved.pid }),
+                )
+                .await?;
+            }
+            return Ok(());
+        }
+        Event::Approved | Event::Refused | Event::CounterProposed => {
+            "Your flexible working request has an answer."
+        }
+        Event::AppealUpheld | Event::AppealDismissed => {
+            "Your flexible working appeal has an answer."
+        }
+    };
+    db::notify(
+        tx,
+        worker.pid,
+        "flexible_working_decided",
+        answer,
+        json!({ "request_pid": saved.pid, "outcome": saved.status }),
+    )
+    .await?;
     Ok(())
 }
 
@@ -557,16 +623,7 @@ pub(crate) async fn withdraw_for(
     pid: &str,
 ) -> Result<Response> {
     let row = own_request(ctx, worker, pid).await?;
-    let saved = move_to(
-        ctx,
-        caller,
-        worker,
-        row,
-        Action::Withdraw,
-        Event::Withdrawn,
-        |_| {},
-    )
-    .await?;
+    let saved = move_to(ctx, caller, worker, row.id, Event::Withdrawn, |_| Ok(())).await?;
     let today = crate::dates::today();
     format::json(view(
         &saved,
@@ -590,18 +647,13 @@ pub(crate) async fn respond_for(
     pid: &str,
     payload: RespondPayload,
 ) -> Result<Response> {
-    let action = match payload.response.as_str() {
-        "accept" => Action::Accept,
-        "decline" => Action::Decline,
+    let event = match payload.response.as_str() {
+        "accept" => Event::Accepted,
+        "decline" => Event::Declined,
         _ => return Err(unprocessable("response must be accept or decline")),
     };
     let row = own_request(ctx, worker, pid).await?;
-    let event = if action == Action::Accept {
-        Event::Accepted
-    } else {
-        Event::Declined
-    };
-    let saved = move_to(ctx, caller, worker, row, action, event, |_| {}).await?;
+    let saved = move_to(ctx, caller, worker, row.id, event, |_| Ok(())).await?;
     let today = crate::dates::today();
     format::json(view(
         &saved,
@@ -633,42 +685,21 @@ pub(crate) async fn appeal_for(
     let row = own_request(ctx, worker, pid).await?;
     let today = crate::dates::today();
     let appeal_days = appeal_days_for(ctx, worker, today).await?;
-    if status_of(&row)? == Status::Refused
-        && !row
+    let note = clean(payload.note.as_ref());
+    let saved = move_to(ctx, caller, worker, row.id, Event::Appealed, |a| {
+        if !a
             .decided_on
             .is_some_and(|on| rules::can_appeal(on.get(), today, appeal_days))
-    {
-        return Err(unprocessable(&format!(
-            "an appeal must be made within {appeal_days} calendar days of the refusal"
-        )));
-    }
-    let note = clean(payload.note.as_ref());
-    let saved = move_to(
-        ctx,
-        caller,
-        worker,
-        row,
-        Action::Appeal,
-        Event::Appealed,
-        |a| {
-            a.appealed_on = Some(SqlDate(today));
-            a.appeal_note = note;
-        },
-    )
+        {
+            return Err(unprocessable(&format!(
+                "an appeal must be made within {appeal_days} calendar days of the refusal"
+            )));
+        }
+        a.appealed_on = Some(SqlDate(today));
+        a.appeal_note = note;
+        Ok(())
+    })
     .await?;
-    if let Some(manager) = worker.manager_pid {
-        tell(
-            ctx,
-            manager,
-            "flexible_working_appeal",
-            &format!(
-                "{} appealed a flexible working decision.",
-                worker.display_name
-            ),
-            json!({ "worker_pid": worker.pid, "request_pid": saved.pid }),
-        )
-        .await?;
-    }
     format::json(view(&saved, today, appeal_days))
 }
 
@@ -756,24 +787,24 @@ async fn decide(
     }
     super::ensure_valid(&problems.into_vec())?;
     let today = crate::dates::today();
-    let (action, event) = match payload.outcome.as_str() {
-        "approve" => (Action::Approve, Event::Approved),
-        "refuse" => (Action::Refuse, Event::Refused),
-        "counter" => (Action::Counter, Event::CounterProposed),
+    let event = match payload.outcome.as_str() {
+        "approve" => Event::Approved,
+        "refuse" => Event::Refused,
+        "counter" => Event::CounterProposed,
         _ => return Err(unprocessable("outcome must be approve, refuse or counter")),
     };
     let scope = Scope::for_worker(crate::db::pool(&ctx), &worker).await?;
     let allowed = refusal_reasons(Some(&scope), today).value;
     let allowed_refs: Vec<&str> = allowed.iter().map(String::as_str).collect();
-    match action {
-        Action::Refuse => {
+    match event {
+        Event::Refused => {
             let reason = payload
                 .reason
                 .as_deref()
                 .ok_or_else(|| unprocessable("a refusal needs a reason from the list"))?;
             rules::validate_refusal_reason(reason, &allowed_refs).map_err(|e| unprocessable(&e))?;
         }
-        Action::Counter => {
+        Event::CounterProposed => {
             if clean(payload.counter_note.as_ref()).is_none() {
                 return Err(unprocessable(
                     "a counter-proposal says what is offered (counter_note)",
@@ -790,22 +821,22 @@ async fn decide(
         }
         _ => {}
     }
-    if action == Action::Approve && payload.trial_until.is_some_and(|t| t < row.proposed_start) {
+    if event == Event::Approved && payload.trial_until.is_some_and(|t| t < row.proposed_start) {
         return Err(unprocessable(
             "a trial cannot end before the arrangement starts",
         ));
     }
     let actor = caller.actor().map(ToString::to_string);
     let (reason, note, counter_note, counter_fte, trial) = (
-        payload.reason.clone().filter(|_| action == Action::Refuse),
+        payload.reason.clone().filter(|_| event == Event::Refused),
         clean(payload.note.as_ref()),
-        clean(payload.counter_note.as_ref()).filter(|_| action == Action::Counter),
+        clean(payload.counter_note.as_ref()).filter(|_| event == Event::CounterProposed),
         payload
             .counter_fte_percent
-            .filter(|_| action == Action::Counter),
-        payload.trial_until.filter(|_| action == Action::Approve),
+            .filter(|_| event == Event::CounterProposed),
+        payload.trial_until.filter(|_| event == Event::Approved),
     );
-    let saved = move_to(&ctx, &caller, &worker, row, action, event, |a| {
+    let saved = move_to(&ctx, &caller, &worker, row.id, event, |a| {
         a.decided_on = Some(SqlDate(today));
         a.decided_by = actor;
         a.decision_reason = reason;
@@ -813,15 +844,8 @@ async fn decide(
         a.counter_note = counter_note;
         a.counter_fte_percent = counter_fte;
         a.trial_until = trial.map(SqlDate);
+        Ok(())
     })
-    .await?;
-    tell(
-        &ctx,
-        worker.pid,
-        "flexible_working_decided",
-        "Your flexible working request has an answer.",
-        json!({ "request_pid": saved.pid, "outcome": saved.status }),
-    )
     .await?;
     let appeal_days = appeal_calendar_days(Some(&scope), today).value;
     format::json(view(&saved, today, appeal_days))
@@ -847,17 +871,11 @@ async fn decide_appeal(
 ) -> Result<Response> {
     let (row, worker) = request_and_worker(&ctx, &caller, &pid).await?;
     ensure_decider(&ctx, &caller, &worker).await?;
-    let (action, event) = match payload.outcome.as_str() {
-        "uphold" => (Action::Uphold, Event::AppealUpheld),
-        "dismiss" => (Action::Dismiss, Event::AppealDismissed),
+    let event = match payload.outcome.as_str() {
+        "uphold" => Event::AppealUpheld,
+        "dismiss" => Event::AppealDismissed,
         _ => return Err(unprocessable("outcome must be uphold or dismiss")),
     };
-    let actor = caller.actor().map(ToString::to_string);
-    if actor.is_some() && actor == row.decided_by {
-        return Err(unprocessable(
-            "an appeal is decided by someone other than who refused the request",
-        ));
-    }
     let mut problems = Problems::new();
     if let Some(t) = &payload.note {
         problems.cap_text("note", t);
@@ -865,20 +883,19 @@ async fn decide_appeal(
     super::ensure_valid(&problems.into_vec())?;
     let note = clean(payload.note.as_ref());
     let today = crate::dates::today();
-    let saved = move_to(&ctx, &caller, &worker, row, action, event, |a| {
+    let actor = caller.actor().map(ToString::to_string);
+    let saved = move_to(&ctx, &caller, &worker, row.id, event, |a| {
+        if actor.is_some() && actor == a.decided_by {
+            return Err(unprocessable(
+                "an appeal is decided by someone other than who refused the request",
+            ));
+        }
         a.appeal_decided_by = actor;
         if note.is_some() {
             a.decision_note = note;
         }
+        Ok(())
     })
-    .await?;
-    tell(
-        &ctx,
-        worker.pid,
-        "flexible_working_decided",
-        "Your flexible working appeal has an answer.",
-        json!({ "request_pid": saved.pid, "outcome": saved.status }),
-    )
     .await?;
     format::json(view(
         &saved,

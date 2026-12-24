@@ -8,30 +8,35 @@
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { listNotifications, markNotificationRead, type Notification } from "#lib/api/wpm.js";
-  import type { MyOrganization } from "#lib/api/types.js";
+  import { myRecords, recordHref } from "#lib/my-records.js";
   import { l, t } from "#lib/i18n.svelte.js";
 
-  const me = $derived(
-    ((page.data.organizations ?? []) as MyOrganization[]).find((m) => m.worker_pid !== null)?.worker_pid ?? null,
-  );
+  // Every record of theirs, each item leading to the page about the record it is for (WPM-D269).
+  const records = $derived(myRecords(page.data));
+  type Item = Notification & { worker: string };
 
-  let rows = $state<Notification[]>([]);
+  let rows = $state<Item[]>([]);
   let error = $state<string | null>(null);
 
-  function padrLink(row: Notification): string {
-    return row.data["padr_pid"] ? `/me/padr/${String(row.data["padr_pid"])}` : "/me/padr";
+  const about = (path: string) => (row: Item) => recordHref(path, records, row.worker);
+  function padrLink(row: Item): string {
+    return row.data["padr_pid"] ? `/me/padr/${String(row.data["padr_pid"])}` : about("/me/padr")(row);
   }
 
-  const shown: Record<string, { text: () => string; href: (row: Notification) => string }> = {
-    goal_waiting: { text: () => t("notif.goalWaiting"), href: () => "/me/goals" },
-    course_requested: { text: () => t("notif.courseRequested"), href: () => "/me/goals" },
-    course_decided: { text: () => t("notif.courseDecided"), href: () => "/me/goals" },
+  const shown: Record<string, { text: () => string; href: (row: Item) => string }> = {
+    goal_waiting: { text: () => t("notif.goalWaiting"), href: about("/me/goals") },
+    course_requested: { text: () => t("notif.courseRequested"), href: about("/me/goals") },
+    course_decided: { text: () => t("notif.courseDecided"), href: about("/me/goals") },
     padr_opened: { text: () => t("notif.padrOpened"), href: padrLink },
     padr_to_sign: { text: () => t("notif.padrToSign"), href: padrLink },
   };
 
   const load = guardedLoad(
-    async () => (me ? await listNotifications(me) : []),
+    async () => {
+      const own = records.map((m) => m.worker_pid ?? "");
+      const lists = await Promise.all(own.map((worker) => listNotifications(worker)));
+      return lists.flatMap((list, i) => list.map((row) => ({ ...row, worker: own[i] ?? "" })));
+    },
     (found) => {
       rows = found.filter((row) => row.read_at === null && row.kind in shown);
     },
@@ -41,7 +46,7 @@
   );
 
   $effect(() => {
-    void me;
+    void records;
     void load();
   });
 

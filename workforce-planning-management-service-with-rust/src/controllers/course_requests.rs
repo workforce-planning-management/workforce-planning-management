@@ -10,7 +10,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::individual_goals::{reports_of, subject};
-use super::me::me_worker;
+use super::me::{me_worker, my_row_owner};
 use super::unprocessable;
 use crate::auth::MaybeAuthUser;
 use crate::db::{self, is_unique_violation, pool};
@@ -355,11 +355,8 @@ pub(crate) async fn withdraw(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = me_worker(&ctx, &caller).await?;
     let row = open_request(&ctx, &pid).await?;
-    if row.worker_pid != worker.pid {
-        return Err(Error::NotFound);
-    }
+    my_row_owner(&ctx, &caller, row.worker_pid).await?;
     let mut tx = pool(&ctx).begin().await?;
     settle(&mut tx, &row, "withdrawn", None).await?;
     db::audit(

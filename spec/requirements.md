@@ -141,6 +141,8 @@ performance is tracked fairly.*
   are told that it exists and its status; the rating, the text, the
   goals and the feedback are marked withheld. HR does not read its own
   unshared review.
+- Once a review is shared, its goals and feedback no longer change: a
+  new or changed one is refused `422` (WPM-T771).
 
 ## WPM-R11 — Learning (LMS over course-service)
 

@@ -8670,12 +8670,16 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [ ] WPM-T769 (2026-12-22) **Hiring follows the requisition and the worker rules.** *(WPM-R324, WPM-R1)* Medium. One validation for create, hire and
       update; `CHECK` constraints on `workers`; the requisition is locked and judged at the hire; one live application for each candidate and
       requisition.
-- [ ] WPM-T770 (2026-12-22) **No day of leave is charged twice, and a handed-over shift is checked.** *(WPM-R325, WPM-R5, WPM-R6)* Medium. Refuse a
+- [x] WPM-T770 (2026-12-22) **No day of leave is charged twice, and a handed-over shift is checked.** *(WPM-R325, WPM-R5, WPM-R6)* Medium. Refuse a
       request that overlaps a live one, under the existing leave lock. Use one overlap-and-leave check for assigning and handing over a shift;
       the bulk handover reports the shifts that could not move.
-- [ ] WPM-T771 (2026-12-22) **The remaining decisions re-read under a lock.** *(WPM-R304, WPM-D244)* Medium. Flexible working (and its yearly limit),
+      *Done 2026-12-24*, following the advice on the owner's question (section AC of [plan.md](plan.md)): any kind of leave counts, so a sick day during
+      approved holiday needs that holiday cancelled first. Tests: `tests/requests/workforce.rs`, `movements.rs` and `concurrent_writes.rs`.
+- [x] WPM-T771 (2026-12-22) **The remaining decisions re-read under a lock.** *(WPM-R304, WPM-D244)* Medium. Flexible working (and its yearly limit),
       resignations, individual goals, a position's holder and requisition. Notify inside the transaction. Refuse goal and feedback changes on a
       shared review. **Acceptance:** a held-lock test for each in `concurrent_writes.rs` that fails without the lock.
+      *Done 2026-12-24.* A position's grade too. The test holds the row's lock and waits until the database reports a request waiting for it, so a handler
+      with no lock fails it. The tests for goals and the yearly limit need a signed-in person and are in `tests/enforcement/individual_goals.rs`.
 - [ ] WPM-T772 (2026-12-22) **A finalised payroll stays readable and complete.** *(WPM-R13)* Medium. A run's payslips are read in one query, deleted
       workers included; a benefit in another currency is refused at enrolment or reported by the run; an absent salary is unknown, not 0.
 - [ ] WPM-T773 (2026-12-22) **A monthly minimum wage is compared by the month.** *(WPM-R218, WPM-D267)* Medium. Pay of exactly the monthly minimum is
@@ -8737,8 +8741,11 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### The mobile apps and the site
 
-- [ ] WPM-T792 (2026-12-22) **Android sign-in works on every version the app supports.** *(WPM-R280, WPM-R281)* High. `URLEncoder` and `URLDecoder` with a
+- [x] WPM-T792 (2026-12-22) **Android sign-in works on every version the app supports.** *(WPM-R280, WPM-R281)* High. `URLEncoder` and `URLDecoder` with a
       `Charset` need API level 33; the app supports 24. **Acceptance:** a test on the oldest supported version, and a check over `core` for later APIs.
+      *Done 2026-12-24:* the older forms of both calls, and `scripts/check-android-api.py` in the mobile workflow, which reads the built app and
+      fails on any call from `core` that is newer than `minSdk` (it found these three calls and no other). Android lint does not report them. **Not done:** a run
+      on an Android 7 device or emulator.
 - [ ] WPM-T793 (2026-12-22) **The apps say what happened.** *(WPM-R283)* Medium. The iPhone app confirms a request and shows its year; both show the
       below-balance warning; Android survives a Keystore failure.
 - [ ] WPM-T794 (2026-12-22) **The apps are tested against the service, and their platform code is tested.** *(WPM-R280)* Medium. A response schema and a golden
@@ -8795,8 +8802,8 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 ### Found while building WPM-T796 and WPM-T797
 
-- [ ] WPM-T811 (2026-12-23) **A refusal for too many requests says so.** Low. The interface shows a `429` as "Something went wrong"; say that there were too many
-      requests and to wait a minute, in every locale.
+- [x] WPM-T811 (2026-12-23) **A refusal for too many requests says so.** Low. The interface shows a `429` as "Something went wrong"; say that there were too many
+      requests and to wait a minute, in every locale. *Done 2026-12-24*; the 20 translations are AI-written and not reviewed.
 - [ ] WPM-T812 (2026-12-23) **`rusty_paseto` 0.10.2.** Low. It fixes RUSTSEC-2026-0714, which does not affect the service: it uses only `core`, not the parsers.
       Update on or after 2026-12-27, when the release is seven calendar days old, and remove the exception from the service's `deny.toml`.
 - [x] WPM-T813 (2026-12-23) **Reviews, pulse responses, erasure and locks keep to their requirements.** *(WPM-R10, WPM-R28, WPM-R30, WPM-R304, WPM-D20, WPM-D22)*
@@ -8818,7 +8825,10 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [x] WPM-T816 (2026-12-23) **Codefloe replaces Codeberg.** The owner's decision. The evaluation page in every locale, the push addresses, and the CI options in
       [local-ci-cd.md](local-ci-cd.md) name Codefloe; the mirrors are three, not four. Codefloe's own pages say that repositories are stored in Germany and
       backups in the Netherlands, so "code escrow in EU" still holds; its operator is Swiss. Entries that record past work keep the old name.
-- [ ] WPM-T817 (2026-12-23) **My payslips, goals, PADR and development say which record.** *(WPM-R318, WPM-D269)* Low. `/me/payslips`, `/me/goals`, `/me/padr`
+- [x] WPM-T817 (2026-12-23) **My payslips, goals, PADR and development say which record.** *(WPM-R318, WPM-D269)* Low. `/me/payslips`, `/me/goals`, `/me/padr`
       and `/me/development` name no record, so a person with several sees the default one's and is not told which. The service accepts `?worker=` already.
+      *Done 2026-12-24:* the four pages offer the choice, the links from My profile and what is waiting there carry it, and a goal proposed from a skill gap or a
+      review goes to the record it is about. In the service, a payslip query, a plan's stated benefits and withdrawing a course request took only the default
+      record; the row now says whose it is. Tests: `my-records.spec.ts`, `my-records.test.ts`, `tests/enforcement/own_answers.rs`.
 - [x] WPM-T818 (2026-12-23) **An erasure removes the person's events from the outbox.** *(WPM-R30, WPM-D22)* Migration 000150 does it for people already erased.
       Test: `tests/event_outbox.rs`. The changelog of service 0.2.4 has the upgrade note.

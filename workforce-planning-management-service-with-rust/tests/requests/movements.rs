@@ -675,3 +675,84 @@ async fn a_joiner_is_completed_and_a_leaver_who_has_left_is_refused() {
     })
     .await;
 }
+
+// WPM-R325 (WPM-T770): a shift is handed over only to someone who could be assigned to it, and a bulk handover says which could not move.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_shift_is_handed_over_only_to_someone_who_can_work_it() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let leaver = seed_worker!(&request, &org, "MV-770-L", None).await;
+        let next = seed_worker!(&request, &org, "MV-770-N", None).await;
+        for pid in [&leaver, &next] {
+            activate!(&request, pid).await;
+        }
+        let last_day =
+            workforce_planning_management::dates::today() + workforce_planning_management::dates::days(14);
+        let day = |n: i64| last_day + workforce_planning_management::dates::days(n);
+        let assign = async |on: jiff::civil::Date, from: &str, to: &str, who: &str| {
+            let shift: Value = request
+                .post("/api/shifts")
+                .json(&json!({ "department": "engineering", "starts_at": format!("{on}T{from}:00Z"),
+                               "ends_at": format!("{on}T{to}:00Z"), "required_headcount": 1 }))
+                .await
+                .json();
+            let made: Value = request
+                .post(&format!("/api/shifts/{}/assignments", shift["pid"].as_str().unwrap()))
+                .json(&json!({ "worker_pid": who }))
+                .await
+                .json();
+            made["pid"].as_str().unwrap().to_string()
+        };
+        let free = assign(day(2), "09:00", "17:00", &leaver).await;
+        let clash = assign(day(3), "09:00", "17:00", &leaver).await;
+        let on_leave = assign(day(4), "09:00", "17:00", &leaver).await;
+        assign(day(3), "16:00", "20:00", &next).await;
+        let leave: Value = request
+            .post(&format!("/api/workers/{next}/leave-requests"))
+            .json(&json!({ "kind": "sick", "start_on": day(4).to_string(), "end_on": day(4).to_string() }))
+            .await
+            .json();
+        request
+            .post(&format!("/api/leave-requests/{}/approve", leave["pid"].as_str().unwrap()))
+            .await
+            .assert_status_ok();
+        let record: Value = request
+            .post(&format!("/api/workers/{leaver}/movements"))
+            .json(&json!({ "kind": "leaver", "effective_on": last_day.to_string(), "reason": "resignation" }))
+            .await
+            .json();
+        let handover = format!("/api/movements/{}/handover", record["pid"].as_str().unwrap());
+        for (subject, why) in [(&clash, "double booking"), (&on_leave, "unavailable")] {
+            let refused = request
+                .post(&handover)
+                .json(&json!({ "kind": "shift", "subject_pid": subject, "to_worker_pid": next }))
+                .await;
+            assert_eq!(refused.status_code(), 422, "{why}");
+            assert!(refused.text().contains(why), "{}", refused.text());
+        }
+        let all: Value = request
+            .post(&format!("{handover}/all"))
+            .json(&json!({ "to_worker_pid": next }))
+            .await
+            .json();
+        let failed: Vec<&str> = all["failed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["kind"] == "shift")
+            .map(|f| f["subject_pid"].as_str().unwrap())
+            .collect();
+        assert_eq!(failed, [clash.as_str(), on_leave.as_str()], "{all}");
+        let held: Value = request.get(&handover).await.json();
+        assert_eq!(held["counts"]["shift"], 2, "the free one ({free}) moved: {held}");
+        // Without a new holder the shift is given up, as before.
+        request
+            .post(&handover)
+            .json(&json!({ "kind": "shift", "subject_pid": clash }))
+            .await
+            .assert_status_ok();
+    })
+    .await;
+}

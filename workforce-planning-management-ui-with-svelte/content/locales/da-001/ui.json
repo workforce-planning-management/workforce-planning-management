@@ -2562,6 +2562,7 @@
     "conflict": "Det er i strid med den nuværende tilstand",
     "invalid": "Det blev ikke accepteret",
     "server": "Noget gik galt hos os. Prøv igen; hvis det bliver ved, så sig det til din administrator.",
+    "tooMany": "For mange forespørgsler. Vent et minut, og prøv igen.",
     "generic": "Noget gik galt.",
     "next": {
       "retry": "Prøv igen, eller genindlæs siden. Hvis det bliver ved, så meld det.",

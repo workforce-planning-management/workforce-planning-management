@@ -1354,6 +1354,6 @@ Step 2 was built on 2026-12-23.
 | Are arrears owed for part-time overtime in runs already paid (T765)? | This is demonstration data; say so in the changelog, and leave paid runs as they are |
 | Is a supplementary run for a month wanted (WPM-R322)? | Not until one is specified with its own kind |
 | Does ending employment cancel shifts and close enrolments (WPM-R323)? | Yes, as [hr-core.md](hr-core.md) already says |
-| May leave requests overlap (WPM-R325)? | No |
+| May leave requests overlap (WPM-R325)? | No (built so on 2026-12-24, WPM-T770; say if it should change) |
 | Is a monthly minimum wage compared by the month (WPM-D267)? | Yes, for a run of one calendar month |
 | Is 99% the floor for the interface, with unit and browser tests together (WPM-D268)? | As the goal, reached by a floor that only rises |

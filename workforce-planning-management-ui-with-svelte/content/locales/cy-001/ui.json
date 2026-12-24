@@ -2598,6 +2598,7 @@
     "conflict": "Mae hynny'n gwrthdaro â'r cyflwr presennol",
     "invalid": "Ni dderbyniwyd hynny",
     "server": "Aeth rhywbeth o'i le ar ein hochr ni. Rhowch gynnig arall arni; os digwydd eto, dywedwch wrth eich gweinyddwr.",
+    "tooMany": "Gormod o geisiadau. Arhoswch funud, yna rhowch gynnig arall arni.",
     "generic": "Aeth rhywbeth o'i le.",
     "next": {
       "retry": "Rhowch gynnig arall arni, neu ail-lwythwch y dudalen. Os yw'n parhau i ddigwydd, rhowch wybod.",

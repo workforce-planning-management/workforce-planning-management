@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, status, kind, start_on, days, worker_pid FROM leave_requests\n          WHERE pid = $1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
+  "query": "SELECT id, status, kind, start_on, end_on, days, worker_pid FROM leave_requests\n          WHERE pid = $1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "end_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "end_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "days",
         "type_info": "Int4",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "worker_pid",
         "type_info": "Uuid",
         "origin": {
@@ -81,8 +92,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "8c770feb3b2cea8cd90bd4fbd12f72166307734cee3a12eea7a6ba4475503ea0"
+  "hash": "19e32fb5668c6e7a76f3e0d6cdf69ea1f3ff5f80a7d99874700cfdc9c87c1b19"
 }
