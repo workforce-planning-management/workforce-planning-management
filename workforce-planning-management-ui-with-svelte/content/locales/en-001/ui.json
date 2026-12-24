@@ -2562,6 +2562,7 @@
     "conflict": "That conflicts with the current state",
     "invalid": "That was not accepted",
     "server": "Something went wrong on our side. Try again; if it keeps happening, tell your administrator.",
+    "tooMany": "Too many requests. Wait a minute, then try again.",
     "generic": "Something went wrong.",
     "next": {
       "retry": "Try again, or reload the page. If it keeps happening, report it.",

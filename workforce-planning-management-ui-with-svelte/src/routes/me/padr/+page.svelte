@@ -8,22 +8,24 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import RecordChoice from "#lib/components/RecordChoice.svelte";
   import { myPadrs, openPadr, type MyPadrs, type PadrDue, type PadrLine } from "#lib/api/wpm.js";
-  import type { MyOrganization } from "#lib/api/types.js";
+  import { myRecords, recordPid } from "#lib/my-records.js";
   import { formatDate, formatDateRange } from "#lib/locale-format.js";
   import { standingWord } from "#lib/padr.js";
   import { l, t, tv } from "#lib/i18n.svelte.js";
 
-  const me = $derived(
-    ((page.data.organizations ?? []) as MyOrganization[]).find((m) => m.worker_pid !== null)?.worker_pid ?? null,
-  );
+  const records = $derived(myRecords(page.data));
+  // The record the address names, when it is one of the person's own; the first one otherwise (WPM-D269).
+  let chosen = $state(page.url.searchParams.get("worker"));
+  const me = $derived(recordPid(records, chosen));
 
   let view = $state<MyPadrs | null>(null);
   let error = $state<string | null>(null);
   let periods = $state<Record<string, { start: string; end: string }>>({});
 
   const load = guardedLoad(
-    () => myPadrs(),
+    () => myPadrs(me),
     (found) => {
       view = found;
       periods = Object.fromEntries(
@@ -36,7 +38,10 @@
   );
 
   $effect(() => {
-    if (me) void load();
+    if (!me) return;
+    view = null;
+    error = null;
+    void load();
   });
 
   const isOpen = (line: PadrLine) => line.status === "draft";
@@ -78,6 +83,7 @@
 <h1>{t("padr.title")}</h1>
 <p class="muted">{t("padr.hint")}</p>
 
+<RecordChoice memberships={records} workerPid={me} onchoose={(pid) => (chosen = pid)} />
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 {#if !me}

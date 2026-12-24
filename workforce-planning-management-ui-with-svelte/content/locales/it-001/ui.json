@@ -2571,6 +2571,7 @@
     "conflict": "Questo è in conflitto con lo stato attuale",
     "invalid": "Non è stato accettato",
     "server": "Qualcosa è andato storto da parte nostra. Riprova; se continua, avvisa il tuo amministratore.",
+    "tooMany": "Troppe richieste. Attendi un minuto, poi riprova.",
     "generic": "Qualcosa è andato storto.",
     "next": {
       "retry": "Riprova, oppure ricarica la pagina. Se continua, segnalalo.",

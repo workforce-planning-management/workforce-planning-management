@@ -2562,6 +2562,7 @@
     "conflict": "Det krockar med det nuvarande tillståndet",
     "invalid": "Det godtogs inte",
     "server": "Något gick fel hos oss. Försök igen; om det fortsätter, berätta för din administratör.",
+    "tooMany": "För många förfrågningar. Vänta en minut och försök sedan igen.",
     "generic": "Något gick fel.",
     "next": {
       "retry": "Försök igen eller ladda om sidan. Om det fortsätter, rapportera det.",

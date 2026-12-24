@@ -5,13 +5,21 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
+  import { page } from "$app/state";
   import { formatDate, formatDateRange } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import RecordChoice from "#lib/components/RecordChoice.svelte";
+  import { myRecords, recordPid } from "#lib/my-records.js";
   import { money, myPayslips, raisePayslipQuery } from "#lib/api/wpm.js";
   import type { MyPayslips, PayslipYearToDate } from "#lib/api/wpm.js";
   import { i18n, t, tf } from "#lib/i18n.svelte.js";
+
+  const records = $derived(myRecords(page.data));
+  // The record the address names, when it is one of the person's own; the first one otherwise (WPM-D269).
+  let chosen = $state(page.url.searchParams.get("worker"));
+  const me = $derived(recordPid(records, chosen));
 
   let data = $state<MyPayslips | null>(null);
   let error = $state<string | null>(null);
@@ -20,7 +28,7 @@
   let printing = $state<string | null>(null);
 
   const load = guardedLoad(
-    () => myPayslips(),
+    () => myPayslips(me),
     (found) => {
       data = found;
     },
@@ -30,6 +38,11 @@
   );
 
   $effect(() => {
+    if (!me) return;
+    data = null;
+    error = null;
+    asking = null;
+    comment = "";
     void load();
   });
 
@@ -59,7 +72,11 @@
 
 <h1>{t("payslips.title")}</h1>
 <p class="muted no-print">{t("payslips.hint")}</p>
+<div class="no-print">
+  <RecordChoice memberships={records} workerPid={me} onchoose={(pid) => (chosen = pid)} />
+</div>
 {#if error}<ErrorNote testid="error" message={error} />{/if}
+{#if !me}<p class="muted" data-testid="payslips-no-worker">{t("kanban.noWorker")}</p>{/if}
 
 {#if data}
   <section class="panel no-print" data-testid="payslips-ytd">

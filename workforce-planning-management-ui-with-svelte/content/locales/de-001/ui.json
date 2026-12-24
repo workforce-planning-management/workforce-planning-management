@@ -2562,6 +2562,7 @@
     "conflict": "Das steht im Widerspruch zum aktuellen Stand",
     "invalid": "Das wurde nicht akzeptiert",
     "server": "Auf unserer Seite ist etwas schiefgelaufen. Versuchen Sie es erneut; wenn es weiter auftritt, informieren Sie Ihre Administration.",
+    "tooMany": "Zu viele Anfragen. Warten Sie eine Minute und versuchen Sie es dann erneut.",
     "generic": "Etwas ist schiefgelaufen.",
     "next": {
       "retry": "Versuchen Sie es erneut oder laden Sie die Seite neu. Wenn es weiter passiert, melden Sie es.",

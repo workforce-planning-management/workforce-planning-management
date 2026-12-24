@@ -6,7 +6,9 @@
   A development conversation starter, not a selection decision.
 -->
 <script lang="ts">
+  import { page } from "$app/state";
   import { formatDate, formatDateRange } from "#lib/locale-format.js";
+  import { myRecords, recordHref } from "#lib/my-records.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -236,7 +238,7 @@
   {#if g.status === "below" && goalled}
     <div>
       {#if goalled.has(g.skill_pid)}
-        <a href={l("/me/goals")} data-testid="gap-goal-open">{t("skillgaps.goalOpen")}</a>
+        <a href={l(recordHref("/me/goals", myRecords(page.data), workerPid))} data-testid="gap-goal-open">{t("skillgaps.goalOpen")}</a>
       {:else}
         <button type="button" data-testid="gap-make-goal" disabled={making !== null} onclick={() => makeGoal(g)}>
           {t("skillgaps.makeGoal")}

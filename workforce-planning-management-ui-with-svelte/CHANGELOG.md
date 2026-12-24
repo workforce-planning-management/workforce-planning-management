@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — which record a page is about (WPM-R318, WPM-T817, 2026-12-24)
+
+- My payslips, My goals, personal development reviews and development plans ask a person with several records which one they are about, and the links from My
+  profile keep the choice. What is waiting on My profile covers every record.
+- A goal proposed from a skill gap or a review goes to the record it is about; before, it went to the default one.
+
+### Fixed — too many requests (WPM-T811, 2026-12-24)
+
+- When the service refuses a request because there were too many, the page says so and to wait a minute, in every locale (AI-written, not reviewed).
+
 ### Changed — what an employee does for themselves (WPM-R318, WPM-T761, WPM-T783)
 
 - An employee's own answers, requests, interests and expense claims go by their own routes, so they work under the reference policy. A person

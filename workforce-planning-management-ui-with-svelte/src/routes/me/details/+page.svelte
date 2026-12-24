@@ -14,16 +14,14 @@
   import HealthPanel from "#lib/components/me/HealthPanel.svelte";
   import ResignationPanel from "#lib/components/me/ResignationPanel.svelte";
   import TimeOffPanel from "#lib/components/me/TimeOffPanel.svelte";
+  import { myRecords, recordPid } from "#lib/my-records.js";
   import { l, t } from "#lib/i18n.svelte.js";
 
-  type Org = { pid: string; organization_ref: string; worker_pid: string | null };
-  const memberships = $derived(((page.data.organizations ?? []) as Org[]).filter((m) => m.worker_pid));
+  const memberships = $derived(myRecords(page.data));
 
   // The record the address names, when it is one of the person's own; the first one otherwise.
-  let chosen = $state(page.url.searchParams.get("worker") ?? "");
-  const workerPid = $derived(
-    (memberships.find((m) => m.worker_pid === chosen) ?? memberships[0])?.worker_pid ?? "",
-  );
+  let chosen = $state(page.url.searchParams.get("worker"));
+  const workerPid = $derived(recordPid(memberships, chosen));
 </script>
 
 <svelte:head><title>{t("titles.my_details")}</title></svelte:head>

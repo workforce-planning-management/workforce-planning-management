@@ -36,7 +36,7 @@ test.describe("My payslips", () => {
   });
 
   test("shows the lines and the year to date", async ({ page }) => {
-    await page.route("**/api/proxy/me/payslips", (route) =>
+    await page.route("**/api/proxy/me/payslips*", (route) =>
       route.fulfill({ json: { payslips: [SLIP], year_to_date: [YEAR] } }),
     );
     await page.goto("/me/payslips");
@@ -52,7 +52,7 @@ test.describe("My payslips", () => {
   test("with no tax year start says so and shows no total", async ({
     page,
   }) => {
-    await page.route("**/api/proxy/me/payslips", (route) =>
+    await page.route("**/api/proxy/me/payslips*", (route) =>
       route.fulfill({ json: { payslips: [SLIP], year_to_date: null } }),
     );
     await page.goto("/me/payslips");
@@ -61,7 +61,7 @@ test.describe("My payslips", () => {
   });
 
   test("with no payslips says so", async ({ page }) => {
-    await page.route("**/api/proxy/me/payslips", (route) =>
+    await page.route("**/api/proxy/me/payslips*", (route) =>
       route.fulfill({ json: { payslips: [], year_to_date: [] } }),
     );
     await page.goto("/me/payslips");
@@ -73,7 +73,7 @@ test.describe("My payslips", () => {
   }) => {
     let raised = false;
     let body: unknown = null;
-    await page.route("**/api/proxy/me/payslips", (route) =>
+    await page.route("**/api/proxy/me/payslips*", (route) =>
       route.fulfill({
         json: {
           payslips: [
@@ -112,7 +112,7 @@ test.describe("My payslips", () => {
   });
 
   test("printing hides the page around the payslip", async ({ page }) => {
-    await page.route("**/api/proxy/me/payslips", (route) =>
+    await page.route("**/api/proxy/me/payslips*", (route) =>
       route.fulfill({ json: { payslips: [SLIP], year_to_date: [YEAR] } }),
     );
     await page.goto("/me/payslips");

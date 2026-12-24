@@ -65,7 +65,7 @@ async function stub(
   await page.route("**/api/proxy/me/team-course-requests", (route) =>
     route.fulfill({ json: { waiting: [] } }),
   );
-  await page.route("**/api/proxy/me/course-requests", (route) =>
+  await page.route("**/api/proxy/me/course-requests*", (route) =>
     route.fulfill({ json: { has_manager: true, requests: [] } }),
   );
   await page.route("**/api/proxy/skills", (route) =>
@@ -234,7 +234,7 @@ test.describe("Individual goals", () => {
   test("proposes a goal with a measure", async ({ page }) => {
     let sent: unknown = null;
     await stub(page, []);
-    await page.route("**/api/proxy/me/goals", (route) => {
+    await page.route("**/api/proxy/me/goals*", (route) => {
       sent = route.request().postDataJSON();
       return route.fulfill({ json: { pid: "g2" } });
     });
@@ -406,7 +406,7 @@ test.describe("from a gap to a goal, and evidence beside the claim (WPM-R233, WP
       { ...goal("agreed"), goal: { ...goal("agreed").goal, skill_pid: "s2" } },
     ]);
     const sent: Record<string, unknown>[] = [];
-    await page.route("**/api/proxy/me/goals", async (route) => {
+    await page.route("**/api/proxy/me/goals*", async (route) => {
       sent.push(route.request().postDataJSON());
       await route.fulfill({ json: { pid: "g9" } });
     });
@@ -481,7 +481,7 @@ test.describe("A goal's target and courses", () => {
   }) => {
     await stub(page, []);
     const sent: Record<string, unknown>[] = [];
-    await page.route("**/api/proxy/me/goals", async (route) => {
+    await page.route("**/api/proxy/me/goals*", async (route) => {
       sent.push(route.request().postDataJSON());
       await route.fulfill({ json: { pid: "g9" } });
     });
@@ -593,7 +593,7 @@ test.describe("A goal's target and courses", () => {
       decided_on: null;
     }> = [];
     const started: string[] = [];
-    await page.route("**/api/proxy/me/course-requests", (route) => {
+    await page.route("**/api/proxy/me/course-requests*", (route) => {
       if (route.request().method() === "GET") {
         return route.fulfill({ json: { has_manager: true, requests } });
       }
@@ -647,7 +647,7 @@ test.describe("A goal's target and courses", () => {
       [skillGoal("agreed")],
       [course("paid", "Priced course", 12500)],
     );
-    await page.route("**/api/proxy/me/course-requests", (route) =>
+    await page.route("**/api/proxy/me/course-requests*", (route) =>
       route.fulfill({ json: { has_manager: false, requests: [] } }),
     );
     await page.goto("/me/goals");

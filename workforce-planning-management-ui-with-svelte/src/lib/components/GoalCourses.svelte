@@ -26,7 +26,7 @@
       Promise.all([
         skillCourses(skillPid),
         listTraining(workerPid).catch(() => null),
-        own ? myCourseRequests() : Promise.resolve({ has_manager: true, requests: [] }),
+        own ? myCourseRequests(workerPid) : Promise.resolve({ has_manager: true, requests: [] }),
       ]),
     ([found, enrolled, mine]) => {
       courses = found.courses;
@@ -90,7 +90,7 @@
               disabled={busy}
               aria-label={`${row.fee_minor === 0 ? t("goals.enrol") : t("goals.askToEnrol")}: ${row.title}`}
               data-testid={row.fee_minor === 0 ? "goal-course-enrol" : "goal-course-ask"}
-              onclick={() => void run(() => startCourse(row.course_ref))}
+              onclick={() => void run(() => startCourse(workerPid, row.course_ref))}
             >
               {row.fee_minor === 0 ? t("goals.enrol") : t("goals.askToEnrol")}
             </button>
