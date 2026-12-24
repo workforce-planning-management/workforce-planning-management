@@ -245,6 +245,7 @@
   },
   "pay": {
     "leftOff": "Non inclus dans cette paie",
+    "benefitsNotDeducted": "Avantages non déduits, car leur devise n’est pas celle du salaire",
     "leftOffReason": {
       "off_payroll": "Payé hors paie",
       "onboarding": "Pas encore actif",

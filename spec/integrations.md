@@ -13,7 +13,10 @@ URNs** and never duplicates upstream records.
 
 Client modules follow the stub-first pattern (patient-flow
 `clients.rs`): display-name lookups are read-only, cached,
-best-effort, and never block writes. The wellbeing engine adds a
+best-effort, and never block writes. Only a `2xx` answer is a name: the text of an
+error is not. Each process forgets a name or a birth date after 15 minutes, so a correction or an
+erasure at the owner reaches WPM within that time (30 minutes for an organization or course
+name, which the shared cache also holds), and holds at most 4 MiB of each (WPM-T787). The wellbeing engine adds a
 second best-effort person lookup — the **birth date** (for age-banded
 entitlement rules, WPM-R25): cached, used only to derive a whole-year
 age, **never stored** in a WPM table; an unknown birth date honestly

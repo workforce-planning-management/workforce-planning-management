@@ -16,7 +16,7 @@ pub const CONTENT_TYPE: &str = "text/plain; version=0.0.4";
 pub struct Metrics {
     /// The underlying registry.
     pub registry: Registry,
-    /// Workers hired (application `hired` transitions).
+    /// Workers hired, from an application or created directly.
     pub worker_hired_total: Counter,
     /// Workers activated (`onboarding → active`).
     pub worker_activated_total: Counter,
@@ -32,6 +32,20 @@ pub struct Metrics {
     pub requisitions_open: IntGauge,
     /// Live gauge: leave requests awaiting decision.
     pub leave_pending: IntGauge,
+}
+
+/// The names of the gauges counted when they are read.
+const GAUGES: [&str; 3] = ["workers_active", "requisitions_open", "leave_pending"];
+
+/// The workforce as the database counts it at one moment, for the gauges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Live {
+    /// Workers whose status is `active`.
+    pub workers_active: i64,
+    /// Requisitions that are hiring (`open`, `interviewing` or `offer`).
+    pub requisitions_open: i64,
+    /// Leave requests awaiting a decision.
+    pub leave_pending: i64,
 }
 
 /// A collector as the registry takes it.
@@ -64,7 +78,10 @@ impl Metrics {
         let payroll_calculated_total =
             counter("payroll_calculated_total", "Total payroll runs calculated.");
         let workers_active = gauge("workers_active", "Workers currently active.");
-        let requisitions_open = gauge("requisitions_open", "Requisitions currently open.");
+        let requisitions_open = gauge(
+            "requisitions_open",
+            "Requisitions open, interviewing or at offer.",
+        );
         let leave_pending = gauge("leave_pending", "Leave requests awaiting decision.");
         for collector in [
             boxed(worker_hired_total.clone()),
@@ -100,15 +117,25 @@ impl Metrics {
         METRICS.get_or_init(Self::new)
     }
 
-    /// Render the registry in Prometheus text-exposition format.
+    /// Render the registry in Prometheus text-exposition format, with the workforce gauges as `live` counts them. With no count (the
+    /// database did not answer) the gauges are left out: a figure that could not be read is absent, never 0 or the last one.
     ///
     /// The text encoder writes into a `Vec` and produces UTF-8, so neither fallback is taken in practice; a failure
     /// gives an empty or lossy page rather than a panic.
     #[must_use]
-    pub fn render(&self) -> String {
+    pub fn render(&self, live: Option<Live>) -> String {
+        if let Some(live) = live {
+            self.workers_active.set(live.workers_active);
+            self.requisitions_open.set(live.requisitions_open);
+            self.leave_pending.set(live.leave_pending);
+        }
+        let mut families = self.registry.gather();
+        if live.is_none() {
+            families.retain(|family| !GAUGES.contains(&family.name()));
+        }
         let encoder = TextEncoder::new();
         let mut buf = Vec::new();
-        if encoder.encode(&self.registry.gather(), &mut buf).is_err() {
+        if encoder.encode(&families, &mut buf).is_err() {
             buf.clear();
         }
         String::from_utf8_lossy(&buf).into_owned()
@@ -125,10 +152,21 @@ mod tests {
     fn render_yields_valid_prometheus_text() {
         let m = Metrics::global();
         m.worker_hired_total.inc();
-        m.workers_active.set(42);
-        let body = m.render();
+        let body = m.render(Some(Live {
+            workers_active: 42,
+            requisitions_open: 7,
+            leave_pending: 0,
+        }));
         assert!(body.contains("# TYPE worker_hired_total counter"));
         assert!(body.contains("# TYPE workers_active gauge"));
         assert!(body.contains("workers_active 42"));
+        assert!(body.contains("requisitions_open 7"));
+        assert!(body.contains("leave_pending 0"));
+        // Not counted: absent, neither 0 nor the last figure. The counters stay.
+        let body = m.render(None);
+        for gauge in GAUGES {
+            assert!(!body.contains(gauge), "{gauge}");
+        }
+        assert!(body.contains("worker_hired_total"));
     }
 }

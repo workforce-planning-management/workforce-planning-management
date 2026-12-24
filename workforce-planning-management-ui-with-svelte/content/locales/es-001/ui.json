@@ -245,6 +245,7 @@
   },
   "pay": {
     "leftOff": "Fuera de esta nómina",
+    "benefitsNotDeducted": "Beneficios no descontados porque su moneda no es la del salario",
     "leftOffReason": {
       "off_payroll": "Se paga fuera de la nómina",
       "onboarding": "Aún no está activo",

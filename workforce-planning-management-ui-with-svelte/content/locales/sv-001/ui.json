@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Inte med i den här körningen",
+    "benefitsNotDeducted": "Förmåner som inte dragits av, eftersom deras valuta inte är lönevalutan",
     "leftOffReason": {
       "off_payroll": "Betalas utanför lönekörningen",
       "onboarding": "Ännu inte aktiv",

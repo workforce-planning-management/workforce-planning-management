@@ -165,7 +165,12 @@ async fn a_v0_1_4_database_is_upgraded() {
          INSERT INTO payroll_runs (pid, organization_ref, period_start, period_end, status, notes)
              VALUES (gen_random_uuid(), 'organization:a', '2026-07-01', '2026-07-31', 'draft', 'second'),
                     (gen_random_uuid(), 'organization:a', '2026-07-01', '2026-07-31', 'paid', 'first'),
-                    (gen_random_uuid(), 'organization:b', '2026-07-01', '2026-07-31', 'draft', 'only');",
+                    (gen_random_uuid(), 'organization:b', '2026-07-01', '2026-07-31', 'draft', 'only');
+         INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, fte_percent,
+                              department, job_title, salary_minor, salary_currency, hired_on)
+             VALUES (gen_random_uuid(), 'person:a', 'organization:a', '1', 'a', 'active', 'permanent', 150, 'd', 't', NULL, NULL, '2026-01-05'),
+                    (gen_random_uuid(), 'person:b', 'organization:a', '2', 'b', 'active', 'permanent', 100, 'd', 't', 1, NULL, '2026-01-05'),
+                    (gen_random_uuid(), 'person:c', 'organization:a', '3', 'c', 'active', 'permanent', 100, 'd', 't', 1, 'GBP', '2026-01-05');",
     )
     .execute(&pool)
     .await
@@ -200,6 +205,37 @@ async fn a_v0_1_4_database_is_upgraded() {
             ("only".to_string(), false)
         ]
     );
+
+    // Figures a hire once stored outside the worker rules are marked and stay writable; a new row outside them is refused (WPM-R324).
+    let marked: Vec<(String, bool)> =
+        sqlx::query_as("SELECT worker_number, figures_before_rules FROM workers ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .expect("workers");
+    assert_eq!(
+        marked,
+        [
+            ("1".to_string(), true),
+            ("2".to_string(), true),
+            ("3".to_string(), false)
+        ]
+    );
+    sqlx::query("UPDATE workers SET display_name = 'erased'")
+        .execute(&pool)
+        .await
+        .expect("a marked row is still writable");
+    for figures in [
+        "fte_percent = 101",
+        "salary_minor = -1",
+        "salary_currency = NULL",
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE workers SET {figures} WHERE worker_number = '3'"
+        )))
+        .execute(&pool)
+        .await
+        .expect_err("figures outside the rules are refused");
+    }
 
     // Any other difference still stops the boot.
     sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = $1")

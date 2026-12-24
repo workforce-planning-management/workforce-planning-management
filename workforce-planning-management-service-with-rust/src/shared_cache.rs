@@ -82,7 +82,8 @@ pub struct Memory {
 }
 
 impl Memory {
-    fn get(&mut self, key: &str) -> Option<String> {
+    /// The held value, unless its time is up.
+    pub(crate) fn get(&mut self, key: &str) -> Option<String> {
         let (value, expires) = self.entries.get(key)?;
         if expires.is_some_and(|at| at <= Instant::now()) {
             self.remove(key);
@@ -103,7 +104,7 @@ impl Memory {
     }
 
     /// Hold `value`. Over `capacity`, expired entries go first and then everything, which only makes later lookups misses.
-    fn put(&mut self, key: &str, value: String, ttl: Option<Duration>, capacity: usize) {
+    pub(crate) fn put(&mut self, key: &str, value: String, ttl: Option<Duration>, capacity: usize) {
         self.remove(key);
         // An expiry that cannot be represented is a value that is not held: a miss, never one that lives forever.
         let expires = match ttl.map(|ttl| Instant::now().checked_add(ttl)) {

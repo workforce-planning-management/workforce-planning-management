@@ -13997,7 +13997,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321). 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers */
+        /** Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321), and in benefits_not_deducted each benefit cost in another currency than the worker's pay, which is on no payslip. 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers */
         post: {
             parameters: {
                 query?: never;
@@ -24900,7 +24900,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Prometheus metrics (public) */
+        /** Prometheus metrics, for a bearer token that may read them: counters since the process started, and the active workers, hiring requisitions and undecided leave requests counted at each read (left out when the database does not answer) */
         get: {
             parameters: {
                 query?: never;

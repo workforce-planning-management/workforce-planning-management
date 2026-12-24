@@ -243,6 +243,7 @@
   },
   "pay": {
     "leftOff": "この給与計算の対象外",
+    "benefitsNotDeducted": "通貨が給与の通貨と異なるため控除されなかった福利厚生",
     "leftOffReason": {
       "off_payroll": "給与計算の外で支払い",
       "onboarding": "まだ在籍開始前",

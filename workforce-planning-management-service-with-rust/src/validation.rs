@@ -99,6 +99,33 @@ impl Problems {
         }
     }
 
+    /// The figures of an employment, by one rule wherever a worker is created, hired or changed (WPM-R324): FTE from 1 to 100, a
+    /// salary that is not negative, and a currency beside it. A figure left out is not judged.
+    pub fn employment_figures(
+        &mut self,
+        fte_percent: Option<i32>,
+        salary_minor: Option<i64>,
+        salary_currency: Option<&str>,
+    ) {
+        if let Some(fte) = fte_percent
+            && !(1_i32..=100_i32).contains(&fte)
+        {
+            self.push(format!("fte_percent {fte} out of range 1-100"));
+        }
+        if salary_minor.is_some_and(|s| s < 0) {
+            self.push("salary_minor must be non-negative");
+        }
+        match salary_currency {
+            Some(code) if !code.trim().is_empty() => {
+                self.require_currency("salary_currency", code);
+            }
+            _ if salary_minor.is_some() => {
+                self.push("salary_currency is required with salary_minor");
+            }
+            _ => {}
+        }
+    }
+
     /// A string list must respect the array and per-item caps, with no
     /// blank entries.
     pub fn cap_list(&mut self, field: &str, values: &[String]) {

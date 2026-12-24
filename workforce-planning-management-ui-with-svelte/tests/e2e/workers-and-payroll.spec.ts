@@ -118,6 +118,14 @@ test.describe("Workers and payroll", () => {
                 reason: "no_salary",
               },
             ],
+            benefits_not_deducted: [
+              {
+                worker_pid: WORKER.pid,
+                worker_number: "E-0001",
+                plan: "Dental abroad",
+                currency: "EUR",
+              },
+            ],
           },
         });
       },
@@ -127,6 +135,9 @@ test.describe("Workers and payroll", () => {
     await page.getByTestId("action-calculate").click();
     await expect(page.getByTestId("left-off")).toContainText(
       "E-0044: No salary recorded",
+    );
+    await expect(page.getByTestId("benefits-not-deducted")).toContainText(
+      "E-0001: Dental abroad (EUR)",
     );
     await expect(page.getByTestId("payslips")).toContainText("Dental: £10.00");
     await expect(page.getByTestId("payslips")).toContainText("Dental: £25.00");

@@ -244,6 +244,7 @@
   },
   "pay": {
     "leftOff": "Niet in deze run opgenomen",
+    "benefitsNotDeducted": "Niet ingehouden voorzieningen, omdat hun valuta niet de loonvaluta is",
     "leftOffReason": {
       "off_payroll": "Buiten de salarisadministratie betaald",
       "onboarding": "Nog niet actief",

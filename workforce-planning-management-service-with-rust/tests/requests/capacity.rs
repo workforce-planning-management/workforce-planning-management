@@ -497,6 +497,18 @@ async fn capacity_view_start_check_and_decisions() {
                 .json();
             assert_eq!(set["wip_limit"], shown);
         }
+        // A programme that ran and finished in 2026 does not use up the limit (WPM-T774).
+        let finished = a_programme();
+        request
+            .put("/api/programme-demands")
+            .json(&json!({ "programme_ref": finished, "pool_pid": pool, "month": "2026-06-01", "fte_centi": 50 }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({ "organization_ref": org, "programme_ref": finished, "decision": "proceed", "reason": "Ran last year." }))
+            .await
+            .assert_status_ok();
         let check: Value = request
             .post("/api/capacity/start-check")
             .json(&json!({ "organization_ref": org, "programme_ref": b }))
@@ -2156,6 +2168,16 @@ async fn a_linked_pool_gives_its_peer_a_floored_supply_and_every_request_is_answ
         assert_eq!(asked.status_code(), 200, "{}", asked.text());
         let answer: Value = asked.json();
         assert_eq!(answer["answer"], "unknown", "{answer}");
+        // The start check says the same of the same case (WPM-T774).
+        let check: Value = request
+            .post("/api/capacity/start-check")
+            .json(&json!({ "organization_ref": org, "programme_ref": a_programme(), "lines": [{ "pool_pid": big, "month": "2027-01-01", "fte_centi": 50 }] }))
+            .await
+            .json();
+        assert_eq!(check["fit"], "unknown", "{check}");
+        assert_eq!(check["lines"][0]["outcome"], "unknown_demand", "{check}");
+        assert_eq!(check["lines"][0]["available_centi"], Value::Null, "{check}");
+        assert_eq!(check["earliest_shift_months"], Value::Null, "{check}");
 
         // What the pools give the peer: five workers make a month visible, three do not; no name, no total.
         let given: Value = request.get(&format!("/api/capacity/peer-supply?pool={big}&from=2027-01-01&months=2")).await.json();

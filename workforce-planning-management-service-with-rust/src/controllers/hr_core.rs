@@ -155,21 +155,11 @@ fn validate_worker(p: &WorkerPayload) -> Vec<String> {
     if let Err(message) = org::normalize_location(p.location.as_deref()) {
         problems.push(message);
     }
-    if !(1_i32..=100_i32).contains(&p.fte_percent) {
-        problems.push(format!("fte_percent {} out of range 1-100", p.fte_percent));
-    }
-    if p.salary_minor.is_some_and(|s| s < 0) {
-        problems.push("salary_minor must be non-negative".to_string());
-    }
-    if p.salary_minor.is_some() && p.salary_currency.as_deref().unwrap_or("").trim().is_empty() {
-        problems.push("salary_currency is required with salary_minor".to_string());
-    } else if let Some(code) = p
-        .salary_currency
-        .as_deref()
-        .filter(|c| !c.trim().is_empty())
-    {
-        problems.require_currency("salary_currency", code);
-    }
+    problems.employment_figures(
+        Some(p.fte_percent),
+        p.salary_minor,
+        p.salary_currency.as_deref(),
+    );
     problems.into_vec()
 }
 
@@ -258,6 +248,7 @@ async fn create_worker(
     )
     .await?;
     tx.commit().await?;
+    Metrics::global().worker_hired_total.inc();
     format::json(PidRef {
         pid: row.pid.to_string(),
     })
@@ -450,11 +441,22 @@ async fn update_worker(
     if let Some(dept) = &payload.department {
         problems.require_text("department", dept);
     }
-    if let Some(fte) = payload.fte_percent
-        && !(1_i32..=100_i32).contains(&fte)
-    {
-        problems.push(format!("fte_percent {fte} out of range 1-100"));
+    if let Some(title) = &payload.job_title {
+        problems.require_text("job_title", title);
     }
+    // A currency given alone must still be one; a salary given alone takes the currency on record.
+    if payload.salary_minor.is_none() {
+        problems.currency_opt("salary_currency", payload.salary_currency.as_deref());
+    }
+    problems.employment_figures(
+        payload.fte_percent,
+        payload.salary_minor,
+        payload
+            .salary_currency
+            .as_deref()
+            .or(worker.salary_currency.as_deref())
+            .filter(|_| payload.salary_minor.is_some()),
+    );
     if let Err(message) = org::normalize_location(payload.location.as_deref()) {
         problems.push(message);
     }
@@ -471,10 +473,6 @@ async fn update_worker(
                 .to_string(),
         );
     }
-    if payload.salary_minor.is_some_and(|s| s < 0) {
-        problems.push("salary_minor must be non-negative".to_string());
-    }
-    problems.currency_opt("salary_currency", payload.salary_currency.as_deref());
     problems.ref_opt(
         "upstream_worker_ref",
         entity_ref::EntityType::Worker,

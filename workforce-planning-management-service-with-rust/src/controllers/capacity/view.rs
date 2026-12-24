@@ -216,7 +216,12 @@ pub(crate) async fn load_org_capacity(
         let demand = parse_demand_rows(
             &demand_rows
                 .iter()
-                .filter(|d| d.pool_pid == pool.pid && counts_here(&d.source, linked))
+                .filter(|d| {
+                    // A claim outside the months looked at does not count, so a finished programme is not one drawing on the pool.
+                    d.pool_pid == pool.pid
+                        && counts_here(&d.source, linked)
+                        && months.contains(&d.month.get())
+                })
                 .cloned()
                 .collect::<Vec<_>>(),
         );

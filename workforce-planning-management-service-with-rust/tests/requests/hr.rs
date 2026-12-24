@@ -421,6 +421,185 @@ async fn the_hiring_path_refuses_what_cannot_be() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T786: the gauges are what the database holds at the scrape, and a worker created directly counts as hired.
+async fn the_metrics_count_the_workforce_when_read() {
+    crate::requests::request_open(|request, ctx| async move {
+        let read = |name: &'static str| {
+            let request = &request;
+            async move {
+                let page = request.get("/metrics.prom").await;
+                page.assert_status_ok();
+                page.text()
+                    .lines()
+                    .find_map(|line| line.strip_prefix(name)?.trim().parse::<i64>().ok())
+                    .unwrap_or_else(|| panic!("{name}"))
+            }
+        };
+        let hired = read("worker_hired_total ").await;
+        let active = read("workers_active ").await;
+        let hiring = read("requisitions_open ").await;
+        let pending = read("leave_pending ").await;
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "MT-1", None).await;
+        assert_eq!(read("worker_hired_total ").await, hired + 1);
+        assert_eq!(read("workers_active ").await, active, "onboarding is not active");
+        activate!(&request, &worker).await;
+        assert_eq!(read("workers_active ").await, active + 1);
+        sqlx::query(
+            "INSERT INTO requisitions (pid, organization_ref, department, job_title, headcount, status)
+             VALUES (gen_random_uuid(), $1, 'd', 't', 1, 'interviewing'), (gen_random_uuid(), $1, 'd', 't', 1, 'draft')",
+        )
+        .bind(&org)
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(read("requisitions_open ").await, hiring + 1);
+        request
+            .post(&format!("/api/workers/{worker}/leave-requests"))
+            .json(&json!({ "kind": "unpaid", "start_on": "2027-03-01", "end_on": "2027-03-01" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(read("leave_pending ").await, pending + 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one requisition, read top to bottom
+// WPM-R324: the requisition is judged at the hire (its state, its headcount, two hires at once), a candidate has one live
+// application for it, and the worker a hire makes obeys the rules of one created directly.
+async fn a_hire_obeys_its_requisition_and_the_worker_rules() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let opening = |headcount: i32| {
+            let (request, org) = (&request, org.clone());
+            async move {
+                let made: Value = request
+                    .post("/api/requisitions")
+                    .json(&json!({ "organization_ref": org, "department": "engineering", "job_title": "Analyst", "headcount": headcount,
+                                   "salary_min_minor": 3_000_000, "salary_max_minor": 4_000_000, "salary_currency": "GBP" }))
+                    .await
+                    .json();
+                let pid = made["pid"].as_str().unwrap().to_string();
+                request.post(&format!("/api/requisitions/{pid}/status")).json(&json!({ "to": "open" })).await.assert_status_ok();
+                pid
+            }
+        };
+        let candidate = || {
+            let request = &request;
+            async move {
+                let made: Value = request
+                    .post("/api/candidates")
+                    .json(&json!({ "display_name": "Applicant", "email": "a@example.com", "source": "web", "person_ref": a_person() }))
+                    .await
+                    .json();
+                made["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let apply = |requisition: &str, candidate: &str| {
+            let (request, url) = (&request, format!("/api/requisitions/{requisition}/applications"));
+            let body = json!({ "candidate_pid": candidate });
+            async move { request.post(&url).json(&body).await }
+        };
+        // Someone with an offer for the requisition: the address that hires them.
+        let offered = |requisition: String| {
+            let (request, candidate, apply) = (&request, &candidate, &apply);
+            async move {
+                let application: Value = apply(&requisition, &candidate().await).await.json();
+                let stage = format!("/api/applications/{}/stage", application["pid"].as_str().unwrap());
+                for to in ["screened", "interviewing", "offer"] {
+                    request.post(&stage).json(&json!({ "to": to })).await.assert_status_ok();
+                }
+                stage
+            }
+        };
+        let hire = |stage: &str, extra: Value| {
+            let (request, stage) = (&request, stage.to_string());
+            let mut body = json!({ "to": "hired", "worker_number": format!("HR-{}", uuid::Uuid::new_v4().simple()) });
+            for (k, v) in extra.as_object().unwrap() {
+                body[k] = v.clone();
+            }
+            async move {
+                let answer = request.post(&stage).json(&body).await;
+                (answer.status_code().as_u16(), answer.text())
+            }
+        };
+
+        // One live application for a candidate and requisition: a second is refused, one at the same moment too, and after a withdrawal
+        // they may apply again.
+        let one = opening(1).await;
+        let person = candidate().await;
+        let (a, b) = tokio::join!(apply(&one, &person), apply(&one, &person));
+        let mut statuses = [a.status_code().as_u16(), b.status_code().as_u16()];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 422], "{} {}", a.text(), b.text());
+        let first: Value = if a.status_code() == 200 { a.json() } else { b.json() };
+        request
+            .post(&format!("/api/applications/{}/stage", first["pid"].as_str().unwrap()))
+            .json(&json!({ "to": "withdrawn" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(apply(&one, &person).await.status_code(), 200);
+
+        // The worker rules hold at the hire, and nothing is stored when they fail.
+        let stage = offered(one.clone()).await;
+        for (extra, word) in [
+            (json!({ "fte_percent": 150 }), "fte_percent"),
+            (json!({ "fte_percent": 0 }), "fte_percent"),
+            (json!({ "salary_minor": -1, "salary_currency": "GBP" }), "salary_minor"),
+            (json!({ "salary_minor": 100 }), "salary_currency"),
+            (json!({ "worker_number": " " }), "worker_number"),
+        ] {
+            let (status, text) = hire(&stage, extra.clone()).await;
+            assert_eq!(status, 422, "{extra}: {text}");
+            assert!(text.contains(word), "{extra}: {text}");
+        }
+
+        // One place: of two hires at once one is made, and a third finds the headcount used.
+        let rival = offered(one.clone()).await;
+        let late = offered(one.clone()).await;
+        let (a, b) = tokio::join!(hire(&stage, json!({})), hire(&rival, json!({})));
+        let mut statuses = [a.0, b.0];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 422], "{a:?} {b:?}");
+        let (status, text) = hire(&late, json!({})).await;
+        assert_eq!(status, 422, "{text}");
+        assert!(text.contains("headcount is used"), "{text}");
+
+        // A cancelled requisition hires nobody, and takes no application.
+        let cancelled = opening(1).await;
+        let stage = offered(cancelled.clone()).await;
+        request.post(&format!("/api/requisitions/{cancelled}/status")).json(&json!({ "to": "cancelled" })).await.assert_status_ok();
+        let (status, text) = hire(&stage, json!({})).await;
+        assert_eq!(status, 422, "{text}");
+        assert!(text.contains("not hiring"), "{text}");
+        assert_eq!(apply(&cancelled, &candidate().await).await.status_code(), 422);
+
+        // A change obeys them too: a salary with no currency is refused, and with one on record it keeps it.
+        let worker = seed_worker!(&request, &org, format!("HR-{tag}"), None).await;
+        let change = |body: Value| {
+            let (request, url) = (&request, format!("/api/workers/{worker}"));
+            async move { request.put(&url).json(&body).await.status_code().as_u16() }
+        };
+        for (body, expected) in [
+            (json!({ "salary_minor": 3_000_000 }), 422),
+            (json!({ "job_title": " " }), 422),
+            (json!({ "fte_percent": 101 }), 422),
+            (json!({ "salary_minor": 3_000_000, "salary_currency": "GBP" }), 200),
+            (json!({ "salary_minor": 3_100_000 }), 200),
+        ] {
+            assert_eq!(change(body.clone()).await, expected, "{body}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 #[allow(clippy::too_many_lines)] // one worker record, read top to bottom
 // The worker record's refusals on hire and on restating, a retirement and a leave, and the benefit plan refusals.
 async fn the_worker_record_refuses_what_cannot_be() {

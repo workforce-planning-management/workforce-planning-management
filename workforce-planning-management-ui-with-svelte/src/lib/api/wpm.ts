@@ -20,6 +20,7 @@ type Answer<
   : null;
 import type {
   Application,
+  BenefitNotDeducted,
   WorkerAllocations,
   JobLevelFramework,
   RoleGrade,
@@ -646,7 +647,12 @@ export function getRun(pid: string, init?: FetchLike): Promise<PayrollRun> {
 export function runAction(
   pid: string,
   action: "calculate" | "approve" | "pay" | "reopen",
-): Promise<PayrollRun & { left_off?: PayrollLeftOff[] }> {
+): Promise<
+  PayrollRun & {
+    left_off?: PayrollLeftOff[];
+    benefits_not_deducted?: BenefitNotDeducted[];
+  }
+> {
   return api(`/payroll-runs/${pid}/${action}`, { method: "POST" });
 }
 

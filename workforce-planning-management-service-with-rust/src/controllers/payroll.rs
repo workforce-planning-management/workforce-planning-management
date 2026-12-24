@@ -509,6 +509,7 @@ async fn calculate_run(
         .collect()
     };
     let mut count: u64 = 0;
+    let mut benefits_not_deducted = Vec::new();
     for worker in &staff {
         let Some(salary) = worker.salary_minor else {
             continue;
@@ -552,7 +553,7 @@ async fn calculate_run(
             .ok_or_else(|| {
                 crate::controllers::internal("overtime minutes could not be computed")
             })?;
-        // Benefit worker-costs (same currency, effective during the run period).
+        // Benefit worker-costs effective during the run period. One in another currency is not deducted, and the answer says so.
         // Each live enrollment's live plan whose effective dates overlap the run, in enrollment order.
         let plans = sqlx::query!(
             r#"SELECT p.name, p.currency, p.worker_cost_minor, e.starts_on, e.ends_on
@@ -574,10 +575,18 @@ async fn calculate_run(
                 plan.ends_on.map(SqlDate::get),
                 run.period_start.get(),
                 run.period_end.get(),
-            ) && plan.currency.eq_ignore_ascii_case(&currency)
-                && plan.worker_cost_minor > 0
+            ) && plan.worker_cost_minor > 0
             {
-                benefit_costs.push((plan.name.clone(), plan.worker_cost_minor));
+                if plan.currency.eq_ignore_ascii_case(&currency) {
+                    benefit_costs.push((plan.name.clone(), plan.worker_cost_minor));
+                } else {
+                    benefits_not_deducted.push(serde_json::json!({
+                        "worker_pid": worker.pid,
+                        "worker_number": worker.worker_number,
+                        "plan": plan.name,
+                        "currency": plan.currency,
+                    }));
+                }
             }
         }
         // The statutory premium: derived only for a person recorded as non-exempt, in a place with bands configured. Anything else adds
@@ -689,7 +698,9 @@ async fn calculate_run(
         run.pid,
         "payroll_run_calculated",
         caller.actor(),
-        Some(serde_json::json!({ "payslips": count, "left_off": left_off.len() })),
+        Some(serde_json::json!({
+            "payslips": count, "left_off": left_off.len(), "benefits_not_deducted": benefits_not_deducted.len(),
+        })),
     )
     .await?;
     streaming::emit_in(
@@ -710,6 +721,8 @@ async fn calculate_run(
         "payslips": count,
         // Who was employed in the period and has no payslip, each with a reason code (WPM-R321).
         "left_off": left_off,
+        // Each benefit cost in another currency than the pay, which is on no payslip (WPM-T772).
+        "benefits_not_deducted": benefits_not_deducted,
         // Whose figures the tax line used: the deployer's, or the example written for GBP (WPM-T383).
         "tax_stub": {
             "currency": stub.currency,
@@ -859,13 +872,29 @@ async fn masked_payslips(
     caller: &MaybeAuthUser,
     rows: Vec<payslips::Model>,
 ) -> Result<Vec<serde_json::Value>> {
+    // One read for all of them, deleted workers included: a run stays readable when a worker's record is deleted (WPM-T772).
+    let owners: Vec<Uuid> = rows.iter().map(|slip| slip.worker_pid).collect();
+    let workers: std::collections::HashMap<Uuid, workers::Model> = sqlx::query_as!(
+        workers::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, person_ref,
+                  upstream_worker_ref, organization_ref, worker_number, display_name, status, employment_type,
+                  fte_percent, department, job_title, location, work_jurisdiction, manager_pid, salary_minor,
+                  salary_currency, hired_on, terminated_on, engagement_ends_on, deleted_at AS "deleted_at: _"
+             FROM workers WHERE pid = ANY($1)"#,
+        &owners,
+    )
+    .fetch_all(db::pool(ctx))
+    .await?
+    .into_iter()
+    .map(|worker| (worker.pid, worker))
+    .collect();
     let mut out = Vec::with_capacity(rows.len());
     for slip in rows {
-        let worker = records::worker_by_pid(ctx, slip.worker_pid).await?;
+        let worker = workers.get(&slip.worker_pid).ok_or(Error::NotFound)?;
         let obligations = auth::authorize_record(
             caller,
             authentication_verifier::Action::Read,
-            &auth::worker_resource_attrs(&worker),
+            &auth::worker_resource_attrs(worker),
         )
         .map_err(record_rejection)?;
         out.push(auth::payslip_view(
@@ -1410,11 +1439,14 @@ fn statutory_outcome(
             }
         };
         if status == ot::Status::Exempt {
-            let below = ot::exempt_below_floor(
-                worker.salary_minor.unwrap_or(0),
-                worker.fte_percent,
-                get("overtime.exempt_salary_floor_minor_weekly").integer(),
-            );
+            // A salary nobody recorded is not a salary of nothing: whether it is under the floor is not known.
+            let below = worker.salary_minor.and_then(|salary| {
+                ot::exempt_below_floor(
+                    salary,
+                    worker.fte_percent,
+                    get("overtime.exempt_salary_floor_minor_weekly").integer(),
+                )
+            });
             extra = json!({ "below_exempt_floor": below });
             break 'outcome (None, "exempt");
         }
@@ -1492,7 +1524,9 @@ fn statutory_outcome(
         match ot::derive_from(status, &rules, on_days, week_start, from, kind_of) {
             ot::Outcome::Derived(d) => {
                 // One rate at every FTE: the full-time month's (WPM-R320, WPM-D266).
-                let base = rules::full_time_month_minor(worker.salary_minor.unwrap_or(0)).ok();
+                let base = worker
+                    .salary_minor
+                    .and_then(|salary| rules::full_time_month_minor(salary).ok());
                 extra = json!({
                     "overtime_minutes": d.overtime_minutes(),
                     "minutes_at": d.minutes_at,

@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — from the audit (WPM-T769, T772, T774, T786, T787, 2026-12-24)
+
+- Service: a hire obeys its requisition and the worker rules (one migration); a payroll run says which benefits it did not deduct and stays readable when a
+  worker is deleted; the start check and the what-if agree, and an unknown demand is not a fit. The workforce figures in
+  `/metrics.prom` are counted, not 0; an error from another service is no longer taken as a name. Interface: the run's page shows those benefits.
+
 ### Fixed — from the audit (WPM-T770, T771, T792, T811, T817, 2026-12-24)
 
 - Service: leave requests no longer overlap, a handed-over shift is checked, and the remaining decisions are judged under a lock.

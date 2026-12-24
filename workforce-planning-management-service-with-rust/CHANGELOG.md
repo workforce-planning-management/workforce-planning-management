@@ -12,12 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leave requests no longer overlap** (WPM-R325, WPM-T770). A request that shares a day with the same person's requested or approved leave is refused with `422`, whatever
   the kinds: cancel approved holiday before recording sick leave for the same days. Overlapping requests made earlier stay, but only one can be approved.
 - **A shift is handed over only to someone who can work it**: the double-booking and leave checks apply, and a bulk handover lists the shifts it could not move.
+- **Hiring obeys the requisition and the worker rules** (WPM-R324, WPM-T769). A hire is refused (`422`) when the requisition is not open, interviewing or at offer, or
+  when its headcount is used, and when the FTE is not from 1 to 100, the salary is negative or has no currency. A candidate has one live application for a
+  requisition. Changing a worker follows the same rules: a first salary needs its currency, and a job title cannot be blank. *Upgrade:* migration 000151 puts
+  the figures' rules in the database; rows already outside them are marked `figures_before_rules` and stay writable (the migration has the query that lists them).
 - A performance review's goals and feedback are refused (`422`) once the review is shared (WPM-T771).
 
 ### Fixed
 
 - Decisions on flexible working, resignations, individual goals and positions are made on the record as it is at that moment, so two at once cannot both succeed, and the yearly
   limit on flexible working requests holds (WPM-R304, WPM-T771). The answer to a flexible working request and its notification are saved together.
+- **The start check and the what-if give one answer for one case** (WPM-D141, WPM-T774). A linked pool whose peer has sent no demand is `unknown` in the start check
+  (outcome `unknown_demand`, no available figure), where it said "fits"; the what-if no longer offers a start that puts part of the programme past
+  the horizon, nor gives back more than the programme holds. A finished programme no longer counts against the work-in-progress limit.
+- **A payroll run says which benefits it did not deduct** (WPM-T772): a cost in another currency than the pay was left out without a word, and is now in the calculation's
+  `benefits_not_deducted`. A run's payslips stay readable after a worker in it is deleted (they answered `404`), and are read in one query. The overtime
+  check no longer reads a missing salary as 0.
+- **`/metrics.prom` counts the workforce** (WPM-T786): `workers_active`, `requisitions_open` and `leave_pending` were always 0. They are counted at each scrape and
+  left out when the database does not answer; `requisitions_open` includes interviewing and offer. `worker_hired_total` counts workers created directly too.
+- **An upstream error is no longer taken as a name** (WPM-T787), such as "Not Found", and names and birth dates looked up from other services are forgotten after 15
+  minutes, where they were kept until the service restarted.
 - A person with several records can query a payslip, state a plan's benefit and withdraw a course request for any of them (WPM-D269, WPM-T817).
 
 ## [0.2.4] - 2026-12-23

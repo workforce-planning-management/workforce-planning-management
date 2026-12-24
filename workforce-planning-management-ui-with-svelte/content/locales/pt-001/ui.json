@@ -245,6 +245,7 @@
   },
   "pay": {
     "leftOff": "Fora deste processamento",
+    "benefitsNotDeducted": "Benefícios não descontados porque a sua moeda não é a do salário",
     "leftOffReason": {
       "off_payroll": "Pago fora da folha de pagamento",
       "onboarding": "Ainda não está ativo",

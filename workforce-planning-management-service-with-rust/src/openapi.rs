@@ -132,7 +132,7 @@ pub fn spec() -> Value {
                 "get": { "tags": ["payroll"], "summary": "List runs", "responses": ok("Runs") }
             },
             "/api/payroll-runs/{pid}": { "get": { "tags": ["payroll"], "summary": "Fetch a run", "responses": ok("Run") } },
-            "/api/payroll-runs/{pid}/calculate": { "post": { "tags": ["payroll"], "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321). 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers", "responses": transition } },
+            "/api/payroll-runs/{pid}/calculate": { "post": { "tags": ["payroll"], "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321), and in benefits_not_deducted each benefit cost in another currency than the worker's pay, which is on no payslip. 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers", "responses": transition } },
             "/api/payroll-runs/{pid}/approve": { "post": { "tags": ["payroll"], "summary": "Approve (immutable thereafter)", "responses": transition } },
             "/api/payroll-runs/{pid}/pay": { "post": { "tags": ["payroll"], "summary": "Mark paid", "responses": transition } },
             "/api/payroll-runs/{pid}/reopen": { "post": { "tags": ["payroll"], "summary": "Reopen calculated → draft", "responses": transition } },
@@ -481,7 +481,7 @@ pub fn spec() -> Value {
             "/api/audits/verify": { "get": { "tags": ["audit"], "summary": "Check the audit trail's hash chain: ok, the number of entries, the head hash (record it elsewhere) and the first entry that does not match; privileged callers only", "responses": ok("ChainReport") } },
             "/api/audits/{entity_pid}": { "get": { "tags": ["audit"], "summary": "One record's audit trail", "responses": ok("Audit entries") } },
             "/api/events/recent": { "get": { "tags": ["events"], "summary": "Recent events (memory ring or outbox)", "responses": ok("Events") } },
-            "/metrics.prom": { "get": { "tags": ["ops"], "summary": "Prometheus metrics (public)", "responses": ok("Exposition text") } }
+            "/metrics.prom": { "get": { "tags": ["ops"], "summary": "Prometheus metrics, for a bearer token that may read them: counters since the process started, and the active workers, hiring requisitions and undecided leave requests counted at each read (left out when the database does not answer)", "responses": ok("Exposition text") } }
         }
     });
     add_governance_paths(&mut document);

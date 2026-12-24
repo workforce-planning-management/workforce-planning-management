@@ -21,12 +21,14 @@ record (`status = onboarding`) with the agreed salary, links back to
 the application for provenance, and counts toward the requisition's
 headcount.
 
-### WPM-R324 — Hiring obeys the requisition and the worker rules (proposed)
+### WPM-R324 — Hiring obeys the requisition and the worker rules
 
-Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); not built. The requisition is locked and judged when the worker is created: a hire is refused when the requisition is not in a
-hiring state or its headcount is used. A candidate has one live application for a requisition. The worker created passes the same
-checks as one created directly: FTE from 1 to 100, a salary that is not negative, and a currency beside it. *Today:* none of these is
-checked at the hire. (WPM-T769)
+From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; built 2026-12-24. The requisition is locked and judged when the worker is created: a hire is
+refused when the requisition is not in a hiring state (`open`, `interviewing` or `offer`) or its headcount is used. A candidate has one live
+application for a requisition: a rejected or withdrawn one does not count, so they may apply again. The worker created passes the same
+checks as one created directly or changed: FTE from 1 to 100, a salary that is not negative, and a currency beside it. The database holds
+those three as well; a row stored earlier outside them is marked `figures_before_rules` and stays writable, so it can be corrected, ended
+or erased. An application made twice before this stays as it is. (WPM-T769)
 
 ## Selection testing
 
