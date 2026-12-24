@@ -506,6 +506,28 @@ async fn enforcement_personas_gate_and_mask() {
             manager_group["comments"][0], "Delegate more.",
             "unmasked read sees words"
         );
+        // A colleague is not told what others think of somebody; once they are the line manager they read it, masked.
+        let as_colleague = with_auth!(
+            request.get(&format!("/api/appraisals/{a_pid}/report")),
+            &other,
+        )
+        .await;
+        assert_eq!(as_colleague.status_code(), 403, "{}", as_colleague.text());
+        let manager = with_auth!(request.post("/api/workers"), &machine)
+            .json(&json!({
+                "person_ref": format!("person:{other_person}"), "organization_ref": org,
+                "worker_number": "E-910", "display_name": "Manager",
+                "employment_type": "permanent", "department": "engineering",
+                "job_title": "Lead", "hired_on": "2026-01-05",
+            }))
+            .await
+            .json::<Value>();
+        sqlx::query("UPDATE workers SET manager_pid = $1::uuid WHERE pid = $2::uuid")
+            .bind(manager["pid"].as_str().unwrap())
+            .bind(&worker_pid)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
         let masked_report: Value = with_auth!(
             request.get(&format!("/api/appraisals/{a_pid}/report")),
             &other,

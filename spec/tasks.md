@@ -8859,8 +8859,11 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [ ] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Now 14.28% from unit tests; the browser tests' share is unknown.
       Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
       review and contact details (cancel, failure keeps input, double submit, reload keeps edits).
-- [ ] WPM-T804 (2026-12-22) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. A table-driven test over the 85 `ControllerDecides`
-      routes as an unrelated employee, with each exception listed and explained.
+- [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
+      asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
+      the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four
+      reads that were too wide, now narrowed: an appraisal's report and a single assessment are read by the person, HR and (the report) the line managers; the
+      aspirations of a person, and of the people below a manager, stop at the caller's organizations. Removing the fixes fails the test on all four.
 - [x] WPM-T805 (2026-12-22) **Documents say what is true today.** Medium. The lines in the report's last table: the image scan and branch protection, the test counts
       in `AGENTS/` (link to [implementation-status.md](implementation-status.md)), the push addresses, the site's locale counts, WPM-T641, T736, T737 and
       T716. With WPM-T727.

@@ -789,6 +789,10 @@ async fn list_aspirations(
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
     let viewer = viewer_of(&ctx, &caller, &worker).await?;
+    // "Everyone" is everyone who may view the record: the person's organization (WPM-T804).
+    if viewer == rules::Viewer::Other {
+        super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    }
     let rows = aspirations_of(&ctx, &[worker.pid]).await?;
     let declared: BTreeMap<Uuid, i32> = sqlx::query!(
         "SELECT skill_pid, proficiency FROM worker_skills
@@ -853,8 +857,15 @@ async fn downline_aspirations(
     } else {
         rules::Viewer::Manager
     };
+    super::ensure_worker_in_scope(&ctx, &caller, &manager).await?;
+    // Somebody who is not the manager sees the people of their own organizations, as in every list (WPM-T804).
+    let scope = if viewer == rules::Viewer::Manager || super::is_org_unscoped(&caller) {
+        None
+    } else {
+        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+    };
     let all = sqlx::query!(
-        "SELECT pid, manager_pid, display_name, job_title, department FROM workers
+        "SELECT pid, manager_pid, display_name, job_title, department, organization_ref FROM workers
           WHERE deleted_at IS NULL ORDER BY id"
     )
     .fetch_all(db::pool(&ctx))
@@ -883,6 +894,12 @@ async fn downline_aspirations(
         let Some(person) = by_pid.get(pid) else {
             continue;
         };
+        if scope
+            .as_ref()
+            .is_some_and(|refs| !refs.contains(&person.organization_ref))
+        {
+            continue;
+        }
         let mine: Vec<&worker_aspirations::Model> = rows
             .iter()
             .filter(|a| a.worker_pid == *pid && rules::can_view(viewer, &a.visibility))
