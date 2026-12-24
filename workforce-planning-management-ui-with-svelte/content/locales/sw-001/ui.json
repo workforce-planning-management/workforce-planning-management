@@ -199,7 +199,9 @@
     "month": "Mwezi",
     "programme": "Rejeleo la programu",
     "badNumber": "{field}: weka nambari kutoka {min} hadi {max}, iliyoandikwa kama ukurasa huu unavyoandika nambari (kwa mfano {example}).",
-    "badNumberAtLeast": "{field}: weka nambari isiyopungua {min}, iliyoandikwa kama ukurasa huu unavyoandika nambari (kwa mfano {example})."
+    "badNumberAtLeast": "{field}: weka nambari isiyopungua {min}, iliyoandikwa kama ukurasa huu unavyoandika nambari (kwa mfano {example}).",
+    "badWhole": "{field}: weka nambari nzima isiyopungua {min} (kwa mfano {example}).",
+    "badCurrency": "{field}: weka msimbo wa sarafu wa herufi tatu (kwa mfano {example})."
   },
   "dash": {
     "title": "Ukurasa wangu wa mwanzo",
@@ -651,7 +653,7 @@
     "removeCourse": "Ondoa",
     "noCourses": "Hakuna kozi zilizoorodheshwa — mapendekezo hutumia makadirio ya kila ngazi.",
     "saveHours": "Hifadhi",
-    "fee": "Ada (vitengo vidogo)",
+    "fee": "Ada",
     "feeCurrency": "Sarafu ya ada",
     "noFee": "hakuna ada iliyorekodiwa"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Halali kuanzia",
     "validTo": "Halali hadi",
     "cover": "Bima ya chini",
-    "coverMinor": "Bima ya chini (vitengo vidogo)",
     "currency": "Sarafu",
     "actions": "Vitendo",
     "retire": "Staafisha",
@@ -3261,7 +3262,7 @@
     "benefits": "Manufaa yaliyotajwa",
     "benefitNote": "Manufaa ni makadirio ya mtu pamoja na chanzo chake. Ngazi ya ujuzi au ukamilishaji haubadilishwi kamwe kuwa pesa.",
     "year": "Mwaka",
-    "amount": "Kiasi (vitengo vidogo)",
+    "amount": "Kiasi",
     "currency": "Sarafu",
     "source": "Chanzo",
     "add": "Taja manufaa",

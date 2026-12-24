@@ -249,7 +249,9 @@ async fn list_time_entries(
         }
     }
     Ok(super::with_next(
-        format::json(serde_json::json!({ "entries": rows, "overtime": overtime }))?,
+        format::json(
+            serde_json::json!({ "entries": super::rows_json(&rows)?, "overtime": overtime }),
+        )?,
         &window,
         more,
     ))
@@ -423,7 +425,7 @@ async fn list_entitlements(
     .fetch_all(db::pool(&ctx))
     .await?;
     audit_leave_read(&ctx, &caller, &worker, "balances", rows.len()).await?;
-    format::json(rows)
+    format::json(super::rows_json(&rows)?)
 }
 
 /// Another person's leave was read: who read whose, which view and how many rows, never the kind or the dates. Leave
@@ -617,7 +619,7 @@ async fn list_leave_requests(
     .fetch_all(db::pool(&ctx))
     .await?;
     audit_leave_read(&ctx, &caller, &worker, "requests", rows.len()).await?;
-    format::json(rows)
+    format::json(super::rows_json(&rows)?)
 }
 
 /// `GET /api/leave-requests` query.
@@ -1080,7 +1082,7 @@ async fn list_shifts(
             seats.push(seat);
         }
         let cover = workforce::cover(shift.required_headcount, &available);
-        out.push(serde_json::json!({ "shift": shift, "assignments": seats, "cover": cover }));
+        out.push(serde_json::json!({ "shift": super::row_json(&shift)?, "assignments": seats, "cover": cover }));
     }
     Ok(super::with_next(format::json(out)?, &window, more))
 }

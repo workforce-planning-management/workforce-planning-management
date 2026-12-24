@@ -199,7 +199,9 @@
     "month": "Month",
     "programme": "Programme reference",
     "badNumber": "{field}: enter a number from {min} to {max}, written the way this page writes numbers (for example {example}).",
-    "badNumberAtLeast": "{field}: enter a number of at least {min}, written the way this page writes numbers (for example {example})."
+    "badNumberAtLeast": "{field}: enter a number of at least {min}, written the way this page writes numbers (for example {example}).",
+    "badWhole": "{field}: enter a whole number of at least {min} (for example {example}).",
+    "badCurrency": "{field}: enter the three-letter currency code (for example {example})."
   },
   "dash": {
     "title": "My Home Page",
@@ -651,7 +653,7 @@
     "removeCourse": "Remove",
     "noCourses": "No courses listed — recommendations use the per-level estimate.",
     "saveHours": "Save",
-    "fee": "Fee (minor units)",
+    "fee": "Fee",
     "feeCurrency": "Fee currency",
     "noFee": "no fee recorded"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Valid from",
     "validTo": "Valid to",
     "cover": "Minimum cover",
-    "coverMinor": "Minimum cover (minor units)",
     "currency": "Currency",
     "actions": "Actions",
     "retire": "Retire",
@@ -3261,7 +3262,7 @@
     "benefits": "Stated benefits",
     "benefitNote": "A benefit is someone's estimate with its source. A skill level or a completion is never turned into money.",
     "year": "Year",
-    "amount": "Amount (minor units)",
+    "amount": "Amount",
     "currency": "Currency",
     "source": "Source",
     "add": "State a benefit",

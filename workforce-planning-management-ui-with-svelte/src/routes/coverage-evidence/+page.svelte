@@ -7,6 +7,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { attempt, errorText } from "#lib/write.js";
+  import { typedAmount } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
   import { i18n, t } from "#lib/i18n.svelte.js";
@@ -74,21 +75,24 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
-    const amount = Number.parseInt(cover, 10);
-    const ok = await done(() =>
-      addCoverageEvidence({
+    const ok = await done(async () => {
+      const amount = typedAmount(cover, currency, {
+        amount: t("coverageEvidence.cover"),
+        currency: t("coverageEvidence.currency"),
+      });
+      await addCoverageEvidence({
         organization,
         jurisdiction: jurisdiction.trim(),
         kind,
         insurer: insurer.trim() || undefined,
         policy_reference: policy.trim() || undefined,
-        minimum_cover_minor: Number.isFinite(amount) ? amount : undefined,
-        currency: currency.trim() || undefined,
+        minimum_cover_minor: amount?.minor,
+        currency: amount?.currency,
         valid_from: validFrom || undefined,
         valid_to: validTo || undefined,
         certificate_ref: certificate.trim() || undefined,
-      }),
-    );
+      });
+    });
     if (ok) {
       jurisdiction = insurer = policy = cover = currency = certificate = "";
       validFrom = validTo = "";
@@ -172,7 +176,7 @@
         <label>{t("coverageEvidence.insurer")} <input bind:value={insurer} required maxlength="120" data-testid="cov-insurer" /></label>
         <label>{t("coverageEvidence.policy")} <input bind:value={policy} required maxlength="120" data-testid="cov-policy" /></label>
       {/if}
-      <label>{t("coverageEvidence.coverMinor")} <input bind:value={cover} inputmode="numeric" data-testid="cov-cover" /></label>
+      <label>{t("coverageEvidence.cover")} <input bind:value={cover} inputmode="decimal" required={currency.trim() !== ""} data-testid="cov-cover" /></label>
       <label>{t("coverageEvidence.currency")} <input bind:value={currency} maxlength="3" data-testid="cov-currency" required={cover !== ""} /></label>
       <label>{t("coverageEvidence.validFrom")} <input type="date" bind:value={validFrom} data-testid="cov-from" /></label>
       <label>{t("coverageEvidence.validTo")} <input type="date" bind:value={validTo} data-testid="cov-to" /></label>

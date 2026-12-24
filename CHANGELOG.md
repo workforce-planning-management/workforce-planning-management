@@ -9,6 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — typed numbers (WPM-T780, 2026-12-24)
+
+- Interface: a number that cannot be read is refused by the field's name, where nine forms dropped it, cut it short or sent it as something else; fees, budgets,
+  benefits and minimum cover are typed as ordinary amounts, not in cents.
+
+### Fixed — lists and the org chart (WPM-T785, 2026-12-24)
+
+- Service: candidates, expiring training and succession plans are filtered before they are cut, and paged; the org chart leaves out leavers and keeps the people
+  who reported to them. Interface: the development page offers the rest of a long list.
+
 ### Fixed — webhooks, provisioning and the scheduler (WPM-T788, T790, 2026-12-24)
 
 - Service: one slow webhook subscriber no longer holds up the others, and the webhook log is kept 30 or 90 calendar days; provisioning creates a user the identity

@@ -199,7 +199,9 @@
     "month": "Månad",
     "programme": "Programreferens",
     "badNumber": "{field}: ange ett tal från {min} till {max}, skrivet på det sätt som den här sidan skriver tal (till exempel {example}).",
-    "badNumberAtLeast": "{field}: ange ett tal på minst {min}, skrivet på det sätt som den här sidan skriver tal (till exempel {example})."
+    "badNumberAtLeast": "{field}: ange ett tal på minst {min}, skrivet på det sätt som den här sidan skriver tal (till exempel {example}).",
+    "badWhole": "{field}: ange ett heltal på minst {min} (till exempel {example}).",
+    "badCurrency": "{field}: ange valutans kod med tre bokstäver (till exempel {example})."
   },
   "dash": {
     "title": "Min startsida",
@@ -651,7 +653,7 @@
     "removeCourse": "Ta bort",
     "noCourses": "Inga kurser listade – rekommendationerna använder uppskattningen per nivå.",
     "saveHours": "Spara",
-    "fee": "Avgift (minsta enheter)",
+    "fee": "Avgift",
     "feeCurrency": "Avgiftens valuta",
     "noFee": "ingen avgift registrerad"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Giltig från",
     "validTo": "Giltig till",
     "cover": "Lägsta skydd",
-    "coverMinor": "Lägsta skydd (minsta enheter)",
     "currency": "Valuta",
     "actions": "Åtgärder",
     "retire": "Avveckla",
@@ -3261,7 +3262,7 @@
     "benefits": "Angivna nyttor",
     "benefitNote": "En nytta är någons uppskattning med sin källa. En kompetensnivå eller ett genomförande omvandlas aldrig till pengar.",
     "year": "År",
-    "amount": "Belopp (minsta enheter)",
+    "amount": "Belopp",
     "currency": "Valuta",
     "source": "Källa",
     "add": "Ange en nytta",

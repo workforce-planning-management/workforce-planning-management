@@ -199,7 +199,9 @@
     "month": "Mes",
     "programme": "Referencia del programa",
     "badNumber": "{field}: introduzca un número de {min} a {max}, escrito como esta página escribe los números (por ejemplo, {example}).",
-    "badNumberAtLeast": "{field}: introduzca un número de al menos {min}, escrito como esta página escribe los números (por ejemplo, {example})."
+    "badNumberAtLeast": "{field}: introduzca un número de al menos {min}, escrito como esta página escribe los números (por ejemplo, {example}).",
+    "badWhole": "{field}: introduzca un número entero de al menos {min} (por ejemplo, {example}).",
+    "badCurrency": "{field}: introduzca el código de tres letras de la moneda (por ejemplo, {example})."
   },
   "dash": {
     "title": "Mi página de inicio",
@@ -652,7 +654,7 @@
     "removeCourse": "Quitar",
     "noCourses": "Sin cursos: las recomendaciones usan la estimación por nivel.",
     "saveHours": "Guardar",
-    "fee": "Tarifa (unidades menores)",
+    "fee": "Tarifa",
     "feeCurrency": "Moneda de la tarifa",
     "noFee": "sin tarifa registrada"
   },
@@ -3133,7 +3135,6 @@
     "validFrom": "Válido desde",
     "validTo": "Válido hasta",
     "cover": "Cobertura mínima",
-    "coverMinor": "Cobertura mínima (céntimos)",
     "currency": "Moneda",
     "actions": "Acciones",
     "retire": "Retirar",
@@ -3271,7 +3272,7 @@
     "benefits": "Beneficios declarados",
     "benefitNote": "Un beneficio es la estimación de una persona con su fuente. Un nivel de competencia o un curso completado nunca se convierte en dinero.",
     "year": "Año",
-    "amount": "Importe (unidades menores)",
+    "amount": "Importe",
     "currency": "Moneda",
     "source": "Fuente",
     "add": "Declarar un beneficio",

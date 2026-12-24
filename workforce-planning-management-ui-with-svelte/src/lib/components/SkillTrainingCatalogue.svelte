@@ -8,6 +8,7 @@
 <script lang="ts">
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
+  import { typedAmount } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     addSkillCourse,
@@ -30,7 +31,7 @@
   let title = $state("");
   let hours = $state<number | null>(null);
   let levels = $state(1);
-  let fee = $state<number | null>(null);
+  let fee = $state("");
   let feeCurrency = $state("");
 
   const message = (cause: unknown) => (errorText(cause));
@@ -115,17 +116,19 @@
       onsubmit={(event) => {
         event.preventDefault();
         void run(async () => {
+          const charged = typedAmount(fee, feeCurrency, {
+            amount: t("training.fee"),
+            currency: t("training.feeCurrency"),
+          });
           await addSkillCourse(chosen, {
             course_ref: ref.trim(),
             title: title.trim(),
             hours: hours ?? 0,
             levels,
-            ...(fee !== null && feeCurrency.trim()
-              ? { fee_minor: fee, fee_currency: feeCurrency.trim().toUpperCase() }
-              : {}),
+            ...(charged ? { fee_minor: charged.minor, fee_currency: charged.currency } : {}),
           });
-          ref = title = feeCurrency = "";
-          hours = fee = null;
+          ref = title = fee = feeCurrency = "";
+          hours = null;
           levels = 1;
         });
       }}
@@ -134,8 +137,8 @@
       <label>{t("training.courseTitle")} <input bind:value={title} required maxlength="200" data-testid="course-title" /></label>
       <label>{t("training.courseHours")} <input type="number" min="1" max="1000" bind:value={hours} required data-testid="course-hours" /></label>
       <label>{t("training.courseLevels")} <input type="number" min="1" max="4" bind:value={levels} /></label>
-      <label>{t("training.fee")} <input type="number" min="0" bind:value={fee} required={feeCurrency.trim() !== ""} data-testid="course-fee-minor" /></label>
-      <label>{t("training.feeCurrency")} <input bind:value={feeCurrency} required={fee !== null} maxlength="3" data-testid="course-fee-currency" /></label>
+      <label>{t("training.fee")} <input inputmode="decimal" bind:value={fee} required={feeCurrency.trim() !== ""} data-testid="course-fee-amount" /></label>
+      <label>{t("training.feeCurrency")} <input bind:value={feeCurrency} required={fee.trim() !== ""} maxlength="3" data-testid="course-fee-currency" /></label>
       <button type="submit" data-testid="course-add">{t("training.addCourse")}</button>
     </form>
   {/if}

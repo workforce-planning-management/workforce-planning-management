@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { attempt, errorText } from "#lib/write.js";
+  import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     addRoleQualificationRequirement,
@@ -57,14 +58,12 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
-    const n = Number.parseInt(level, 10);
-    const withLevel = framework.trim() !== "" && Number.isFinite(n);
-    const failed = await attempt(() =>
+    const failed = await attempt(async () =>
       addRoleQualificationRequirement(role, {
         title,
         kind: kind || undefined,
-        framework: withLevel ? framework.trim() : undefined,
-        min_level: withLevel ? n : undefined,
+        framework: framework.trim() || undefined,
+        min_level: typedWhole(level, t("qualifications.level"), 1),
       }),
     );
     error = failed?.message ?? null;
@@ -117,11 +116,11 @@
       </label>
       <label
         >{t("qualifications.framework")}
-        <input bind:value={framework} maxlength="40" />
+        <input bind:value={framework} maxlength="40" required={level.trim() !== ""} />
       </label>
       <label
         >{t("qualifications.level")}
-        <input bind:value={level} inputmode="numeric" />
+        <input bind:value={level} inputmode="numeric" required={framework.trim() !== ""} data-testid="qualification-level" />
       </label>
       <button type="submit" data-testid="role-requirements-add">{t("qualifications.reqAdd")}</button>
     </form>

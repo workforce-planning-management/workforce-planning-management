@@ -199,7 +199,9 @@
     "month": "Maand",
     "programme": "Programmaverwijzing",
     "badNumber": "{field}: voer een getal in van {min} tot {max}, geschreven zoals deze pagina getallen schrijft (bijvoorbeeld {example}).",
-    "badNumberAtLeast": "{field}: voer een getal in van minstens {min}, geschreven zoals deze pagina getallen schrijft (bijvoorbeeld {example})."
+    "badNumberAtLeast": "{field}: voer een getal in van minstens {min}, geschreven zoals deze pagina getallen schrijft (bijvoorbeeld {example}).",
+    "badWhole": "{field}: voer een geheel getal in van minstens {min} (bijvoorbeeld {example}).",
+    "badCurrency": "{field}: voer de valutacode van drie letters in (bijvoorbeeld {example})."
   },
   "dash": {
     "title": "Mijn startpagina",
@@ -651,7 +653,7 @@
     "removeCourse": "Verwijderen",
     "noCourses": "Geen cursussen vermeld: aanbevelingen gebruiken de schatting per niveau.",
     "saveHours": "Opslaan",
-    "fee": "Kosten (kleinste eenheid)",
+    "fee": "Kosten",
     "feeCurrency": "Valuta van de kosten",
     "noFee": "geen kosten vastgelegd"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Geldig vanaf",
     "validTo": "Geldig tot",
     "cover": "Minimale dekking",
-    "coverMinor": "Minimale dekking (kleinste eenheid)",
     "currency": "Valuta",
     "actions": "Acties",
     "retire": "Beëindigen",
@@ -3261,7 +3262,7 @@
     "benefits": "Opgegeven baten",
     "benefitNote": "Een baat is iemands schatting met haar bron. Een vaardigheidsniveau of een afronding wordt nooit in geld omgezet.",
     "year": "Jaar",
-    "amount": "Bedrag (kleinste eenheid)",
+    "amount": "Bedrag",
     "currency": "Valuta",
     "source": "Bron",
     "add": "Een baat opgeven",

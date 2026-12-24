@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pid, display_name, job_title, department, location, manager_pid, hired_on FROM workers\n          WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))\n            AND manager_pid IS NULL\n          ORDER BY id LIMIT $3",
+  "query": "SELECT pid, display_name, job_title, department, location, manager_pid, hired_on FROM workers\n              WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))\n                AND manager_pid = ANY($3) AND status NOT IN ('terminated', 'retired')\n              ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -85,7 +85,7 @@
       "Left": [
         "Text",
         "TextArray",
-        "Int8"
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -98,5 +98,5 @@
       false
     ]
   },
-  "hash": "19a53da348e1f9286371c2b871415e926ceea571dab508b9ec9951311188a188"
+  "hash": "820e283ed9f08865fb5e78c9d1452a61b991209d397ac196a48158fa73780842"
 }

@@ -2,7 +2,7 @@
 
 > **Status: built for the approver's leave list, the workers page, a worker's timesheet (WPM-T709) and the shift board (WPM-T710,
 > both 2026-12-10); the other screens that show only a first page are not done (WPM-T721).**
-> Requirement **WPM-R306**, decision **WPM-D245** and tasks **WPM-T685**, **WPM-T709** and **WPM-T710** ([tasks.md](tasks.md)).
+> Requirement **WPM-R306**, decision **WPM-D245** and tasks **WPM-T685**, **WPM-T709**, **WPM-T710** and **WPM-T785** ([tasks.md](tasks.md)).
 
 ## Requirements
 
@@ -41,6 +41,20 @@ that start together keep their places. The board asks from today with no end, sa
 until a duty site has a time zone (WPM-T712): the board sends the UTC date of now, so a shift under way is never left off.
 
 *Acceptance:* `tests/requests/workforce.rs` (`the_rota_window_holds_every_shift_in_it_a_page_at_a_time`); `tests/e2e/workforce.spec.ts`.
+
+### A list is filtered before it is cut (WPM-T785, 2026-12-24)
+
+Candidates, expiring training and succession plans used to read the first 500 or 1,000 rows and then drop those the caller may not
+see, or whose consent had run out, so a page could be short or empty while rows that belonged on it were left out. The rule is now in
+the query, and each answers a page (default and most 500) with `Link: rel="next"` while more follow. The development page offers the rest
+of the plans and of the certificates. A list row carries neither the internal `id` nor `deleted_at`.
+
+The org chart leaves out people who have left, in the drawing and in its size. A person whose manager is not drawn (none, a leaver, a
+deleted record, or someone in another organization) is a root, so nobody disappears because their manager did.
+
+*Acceptance:* `tests/requests/lists.rs` (`a_list_is_filtered_before_it_is_cut_and_carries_no_internal_id`); `tests/enforcement_org_scope.rs`
+(`a_page_of_expiring_training_is_full_for_a_caller_who_sees_one_organization`); `tests/requests/hr.rs` (the org chart after a manager
+leaves); `tests/e2e/development.spec.ts`.
 
 ## Design decisions
 

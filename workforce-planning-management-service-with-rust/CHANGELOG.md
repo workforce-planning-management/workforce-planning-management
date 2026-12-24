@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Candidates, expiring training and succession plans are paged** (WPM-R306, WPM-T785): 500 rows at most, with `Link: rel="next"` while more follow. They are filtered
+  before they are cut, so a page is no longer short, or empty, because of rows the caller may not see. *Upgrade:* a client that read up to 1,000
+  candidates in one call must follow the link.
+- List rows no longer carry the internal `id` or `deleted_at` (WPM-T252, WPM-T785); use `pid`. The audit log keeps its `id`.
+- **The org chart leaves out people who have left**, and its size does not count them. A person whose manager is not in the chart is a root, where they and everyone
+  under them used to be missing (WPM-T785).
 - **Leave requests no longer overlap** (WPM-R325, WPM-T770). A request that shares a day with the same person's requested or approved leave is refused with `422`, whatever
   the kinds: cancel approved holiday before recording sick leave for the same days. Overlapping requests made earlier stay, but only one can be approved.
 - **A shift is handed over only to someone who can work it**: the double-booking and leave checks apply, and a bulk handover lists the shifts it could not move.

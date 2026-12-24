@@ -7,6 +7,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { attempt, errorText } from "#lib/write.js";
+  import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     addQualification,
@@ -69,15 +70,13 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
-    const n = Number.parseInt(level, 10);
-    const withLevel = framework.trim() !== "" && Number.isFinite(n);
-    const ok = await done(() =>
+    const ok = await done(async () =>
       addQualification(workerPid, {
         kind,
         title,
         awarding_body: awardingBody.trim() || undefined,
-        framework: withLevel ? framework.trim() : undefined,
-        level: withLevel ? n : undefined,
+        framework: framework.trim() || undefined,
+        level: typedWhole(level, t("qualifications.level"), 1),
         awarded_on: awardedOn || undefined,
         expires_on: expiresOn || undefined,
       }, mine),
@@ -176,8 +175,8 @@
       <input bind:value={title} required maxlength="200" data-testid="qualification-title" /></label
     >
     <label>{t("qualifications.awardingBody")} <input bind:value={awardingBody} maxlength="200" /></label>
-    <label>{t("qualifications.framework")} <input bind:value={framework} maxlength="40" /></label>
-    <label>{t("qualifications.level")} <input bind:value={level} inputmode="numeric" /></label>
+    <label>{t("qualifications.framework")} <input bind:value={framework} maxlength="40" required={level.trim() !== ""} /></label>
+    <label>{t("qualifications.level")} <input bind:value={level} inputmode="numeric" required={framework.trim() !== ""} data-testid="qualification-level" /></label>
     <label>{t("qualifications.awardedOn")} <input type="date" bind:value={awardedOn} /></label>
     <label>{t("qualifications.expiresOn")} <input type="date" bind:value={expiresOn} /></label>
     <button type="submit" data-testid="qualification-save">{t("qualifications.save")}</button>

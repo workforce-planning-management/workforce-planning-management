@@ -179,6 +179,17 @@ describe("parseAmount and toMinor", () => {
     expect(parseAmount("1,234.50", "en-001")).toBe(1234.5);
     expect(parseAmount("1234.5", "en-001")).toBe(1234.5);
   });
+  it("reads the digits of any script, whichever the page writes", () => {
+    for (const twelve of ["12", "١٢", "۱۲", "১২", "१२", "１２"]) {
+      for (const locale of ["en-001", "ar-001", "bn-001", "ja-001"]) {
+        expect(parseAmount(twelve, locale), `${twelve} in ${locale}`).toBe(12);
+      }
+    }
+    // A numeral that is not a decimal digit is not read as one.
+    expect(parseAmount("½", "en-001")).toBeNull();
+    expect(parseAmount("十二", "ja-001")).toBeNull();
+  });
+
   it("reads the locale's own digits", () => {
     expect(parseAmount("১২৩৪.৫০", "bn-001")).toBe(1234.5);
   });

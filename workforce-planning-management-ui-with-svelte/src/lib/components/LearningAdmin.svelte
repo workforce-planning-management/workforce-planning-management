@@ -7,6 +7,7 @@
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { attempt } from "#lib/write.js";
+  import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t } from "#lib/i18n.svelte.js";
   import {
@@ -78,16 +79,14 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
-    const months = Number.parseInt(refresher, 10);
-    const window = Number.parseInt(dueSoon, 10);
-    const ok = await done(() =>
+    const ok = await done(async () =>
       addLearningRequirement({
         organization,
         subject,
         basis,
         source: source.trim() || undefined,
-        refresher_months: Number.isFinite(months) ? months : undefined,
-        due_soon_days: Number.isFinite(window) ? window : undefined,
+        refresher_months: typedWhole(refresher, t("mandatoryLearning.refresher"), 1),
+        due_soon_days: typedWhole(dueSoon, t("mandatoryLearning.dueSoonDays")),
         staff_groups: list(staffGroups),
         job_roles: list(jobRoles),
         areas_of_work: list(areas),

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, role_title, department, criticality,\n                  incumbent_pid, risk_of_loss, vacancy_expected_on, deleted_at AS \"deleted_at: _\"\n             FROM succession_plans WHERE deleted_at IS NULL\n            ORDER BY id LIMIT 500",
+  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, worker_pid, course_ref, status,\n                  completed_on, certificate_expires_on, deleted_at AS \"deleted_at: _\"\n             FROM training_enrollments e\n            WHERE deleted_at IS NULL AND certificate_expires_on IS NOT NULL AND certificate_expires_on <= $1\n              AND ($2::text[] IS NULL OR EXISTS (\n                    SELECT 1 FROM workers w\n                     WHERE w.pid = e.worker_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($2)))\n            ORDER BY certificate_expires_on, id LIMIT $3 OFFSET $4",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "succession_plans",
+            "table": "training_enrollments",
             "name": "created_at"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "succession_plans",
+            "table": "training_enrollments",
             "name": "updated_at"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "succession_plans",
+            "table": "training_enrollments",
             "name": "id"
           }
         }
@@ -42,91 +42,85 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "succession_plans",
+            "table": "training_enrollments",
             "name": "pid"
           }
         }
       },
       {
         "ordinal": 4,
-        "name": "role_title",
-        "type_info": "Varchar",
+        "name": "worker_pid",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "succession_plans",
-            "name": "role_title"
+            "table": "training_enrollments",
+            "name": "worker_pid"
           }
         }
       },
       {
         "ordinal": 5,
-        "name": "department",
+        "name": "course_ref",
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "succession_plans",
-            "name": "department"
+            "table": "training_enrollments",
+            "name": "course_ref"
           }
         }
       },
       {
         "ordinal": 6,
-        "name": "criticality",
-        "type_info": "Int4",
+        "name": "status",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "succession_plans",
-            "name": "criticality"
+            "table": "training_enrollments",
+            "name": "status"
           }
         }
       },
       {
         "ordinal": 7,
-        "name": "incumbent_pid",
-        "type_info": "Uuid",
+        "name": "completed_on",
+        "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "succession_plans",
-            "name": "incumbent_pid"
+            "table": "training_enrollments",
+            "name": "completed_on"
           }
         }
       },
       {
         "ordinal": 8,
-        "name": "risk_of_loss",
-        "type_info": "Varchar",
+        "name": "certificate_expires_on",
+        "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "succession_plans",
-            "name": "risk_of_loss"
+            "table": "training_enrollments",
+            "name": "certificate_expires_on"
           }
         }
       },
       {
         "ordinal": 9,
-        "name": "vacancy_expected_on",
-        "type_info": "Date",
-        "origin": {
-          "Table": {
-            "table": "succession_plans",
-            "name": "vacancy_expected_on"
-          }
-        }
-      },
-      {
-        "ordinal": 10,
         "name": "deleted_at: _",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "succession_plans",
+            "table": "training_enrollments",
             "name": "deleted_at"
           }
         }
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Date",
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -138,9 +132,8 @@
       false,
       true,
       true,
-      true,
       true
     ]
   },
-  "hash": "c4ff6acac37f124cf73ac321f11c7e416946515fb99a4ac21dd325708701e38a"
+  "hash": "de1fb41c0353d28cbb4895111496b205795498771f6c0a0c24d880552e24bcda"
 }

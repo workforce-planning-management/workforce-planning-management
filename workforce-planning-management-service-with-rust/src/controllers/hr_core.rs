@@ -842,7 +842,8 @@ fn build_org_node(
 }
 
 /// `GET /api/org-chart?organization=<ref>&limit=` — the manager forest for
-/// one organization (roots = workers with no manager). At most `limit` people are drawn (default 5,000,
+/// one organization. Leavers are not drawn, and a person whose manager is not drawn (none, a leaver, deleted, or in another
+/// organization) is a root, so nobody is missing because their manager is (WPM-T785). At most `limit` people are drawn (default 5,000,
 /// at most 20,000), the roots first and then each level in turn, so a person is drawn only when their
 /// manager is; `GET /api/org-chart/size` says how many there are in all (WPM-R142).
 #[derive(Debug, Deserialize)]
@@ -873,9 +874,12 @@ async fn org_chart(
     // Breadth first: the roots, then the reports of each level, until `limit` people are held.
     let mut rows: Vec<Person> = sqlx::query_as!(
         Person,
-        "SELECT pid, display_name, job_title, department, location, manager_pid, hired_on FROM workers
+        "SELECT pid, display_name, job_title, department, location, manager_pid, hired_on FROM workers w
           WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))
-            AND manager_pid IS NULL
+            AND status NOT IN ('terminated', 'retired')
+            AND NOT EXISTS (SELECT 1 FROM workers m
+                             WHERE m.pid = w.manager_pid AND m.deleted_at IS NULL AND m.organization_ref = $1
+                               AND m.status NOT IN ('terminated', 'retired'))
           ORDER BY id LIMIT $3",
         params.organization,
         scope.as_deref(),
@@ -884,6 +888,7 @@ async fn org_chart(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
+    let roots = rows.len();
     let mut frontier: Vec<Uuid> = rows.iter().map(|r| r.pid).collect();
     for _ in 0_i32..33_i32 {
         // The room left under the limit; none left ends the walk.
@@ -897,7 +902,7 @@ async fn org_chart(
             Person,
             "SELECT pid, display_name, job_title, department, location, manager_pid, hired_on FROM workers
               WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))
-                AND manager_pid = ANY($3)
+                AND manager_pid = ANY($3) AND status NOT IN ('terminated', 'retired')
               ORDER BY id",
             params.organization,
             scope.as_deref(),
@@ -914,15 +919,15 @@ async fn org_chart(
         children.entry(e.manager_pid).or_default().push(e);
     }
     let as_of = crate::dates::today();
-    let roots: Vec<OrgNode> = children.get(&None).map_or_default(|top| {
-        top.iter()
-            .map(|n| build_org_node(n, &children, 0, as_of))
-            .collect()
-    });
+    let roots: Vec<OrgNode> = rows
+        .iter()
+        .take(roots)
+        .map(|n| build_org_node(n, &children, 0, as_of))
+        .collect();
     format::json(roots)
 }
 
-/// `GET /api/org-chart/size?organization=<ref>` — how many people the organization has in all, so a
+/// `GET /api/org-chart/size?organization=<ref>` — how many people the whole chart has, leavers left out, so a
 /// client can say when the chart it was given is only part of it.
 #[debug_handler]
 async fn org_chart_size(
@@ -933,7 +938,8 @@ async fn org_chart_size(
     let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
     let people = sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "people!" FROM workers
-            WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))"#,
+            WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))
+              AND status NOT IN ('terminated', 'retired')"#,
         params.organization,
         scope.as_deref(),
     )
@@ -1108,7 +1114,7 @@ async fn list_enrollments(
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    format::json(rows)
+    format::json(super::rows_json(&rows)?)
 }
 
 /// `DELETE /api/benefit-enrollments/{pid}` — soft delete (unenrol).

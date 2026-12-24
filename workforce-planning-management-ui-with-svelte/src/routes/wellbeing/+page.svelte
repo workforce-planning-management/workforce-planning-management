@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { errorText } from "#lib/write.js";
+  import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   // HR wellbeing admin: the configured health-entitlement rules
   // (non-clinical predicates only — age band, departments, job titles;
@@ -87,10 +88,10 @@
         kind,
         description,
         info_url: infoUrl.trim() || null,
-        min_age: minAge.trim() ? Number(minAge) : null,
-        max_age: maxAge.trim() ? Number(maxAge) : null,
+        min_age: typedWhole(minAge, t("pages.wellbeing.min_age")) ?? null,
+        max_age: typedWhole(maxAge, t("pages.wellbeing.max_age")) ?? null,
         departments: csv(departments),
-        doses: Number(doses) || 1,
+        doses: typedWhole(doses, t("pages.wellbeing.doses"), 1) ?? 1,
       });
       name = description = infoUrl = minAge = maxAge = departments = "";
       doses = "1";
@@ -212,7 +213,7 @@
     <input placeholder={t("pages.wellbeing.min_age")} aria-label={t("pages.wellbeing.min_age")} bind:value={minAge} inputmode="numeric" />
     <input placeholder={t("pages.wellbeing.max_age")} aria-label={t("pages.wellbeing.max_age")} bind:value={maxAge} inputmode="numeric" />
     <input placeholder={t("labels.departments")} aria-label={t("labels.departments")} bind:value={departments} />
-    <input placeholder={t("pages.wellbeing.doses")} aria-label={t("pages.wellbeing.doses")} bind:value={doses} inputmode="numeric" />
+    <input placeholder={t("pages.wellbeing.doses")} aria-label={t("pages.wellbeing.doses")} bind:value={doses} inputmode="numeric" required />
     <button type="submit">+</button>
     {#if actionError}
       <ErrorNote testid="action-error" message={actionError} />

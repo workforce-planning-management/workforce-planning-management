@@ -2074,7 +2074,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The pool (consent-expired excluded; ?expired=1 = purge queue) */
+        /** The pool (consent-expired excluded; ?expired=1 = purge queue; ?limit=&cursor=, default and at most 500) */
         get: {
             parameters: {
                 query?: never;
@@ -12313,7 +12313,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000) */
+        /** The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000). Leavers are not drawn; a person whose manager is not drawn is a root */
         get: {
             parameters: {
                 query?: never;
@@ -12348,7 +12348,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How many people the organization has in all (?organization=), to say when the chart is only part of it */
+        /** How many people the whole chart has, leavers left out (?organization=), to say when the chart is only part of it */
         get: {
             parameters: {
                 query?: never;
@@ -18738,7 +18738,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Plans + ranked candidates (read audited) */
+        /** Plans + ranked candidates (read audited; ?limit=&cursor=, default and at most 500) */
         get: {
             parameters: {
                 query?: never;
@@ -19157,7 +19157,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Certificates expiring (?within_days=, default 90) */
+        /** Certificates expiring, soonest first (?within_days=, default 90; ?limit=&cursor=, default and at most 500) */
         get: {
             parameters: {
                 query?: never;

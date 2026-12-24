@@ -199,7 +199,9 @@
     "month": "Mis",
     "programme": "Cyfeirnod y rhaglen",
     "badNumber": "{field}: rhowch rif o {min} i {max}, wedi'i ysgrifennu fel y mae'r dudalen hon yn ysgrifennu rhifau (er enghraifft {example}).",
-    "badNumberAtLeast": "{field}: rhowch rif o {min} o leiaf, wedi'i ysgrifennu fel y mae'r dudalen hon yn ysgrifennu rhifau (er enghraifft {example})."
+    "badNumberAtLeast": "{field}: rhowch rif o {min} o leiaf, wedi'i ysgrifennu fel y mae'r dudalen hon yn ysgrifennu rhifau (er enghraifft {example}).",
+    "badWhole": "{field}: rhowch rif cyfan o {min} o leiaf (er enghraifft {example}).",
+    "badCurrency": "{field}: rhowch god tair llythyren yr arian (er enghraifft {example})."
   },
   "dash": {
     "title": "Fy Nhudalen Hafan",
@@ -655,7 +657,7 @@
     "removeCourse": "Tynnu",
     "noCourses": "Dim cyrsiau wedi'u rhestru — mae'r argymhellion yn defnyddio'r amcangyfrif fesul lefel.",
     "saveHours": "Cadw",
-    "fee": "Ffi (unedau lleiaf)",
+    "fee": "Ffi",
     "feeCurrency": "Arian y ffi",
     "noFee": "dim ffi wedi'i chofnodi"
   },
@@ -3163,7 +3165,6 @@
     "validFrom": "Dilys o",
     "validTo": "Dilys tan",
     "cover": "Yswiriant lleiaf",
-    "coverMinor": "Yswiriant lleiaf (unedau lleiaf)",
     "currency": "Arian cyfred",
     "actions": "Camau",
     "retire": "Dod â therfyn",
@@ -3301,7 +3302,7 @@
     "benefits": "Buddion a nodwyd",
     "benefitNote": "Amcangyfrif rhywun gyda'i ffynhonnell yw budd. Ni chaiff lefel sgil na chwblhau cwrs byth ei droi'n arian.",
     "year": "Blwyddyn",
-    "amount": "Swm (unedau lleiaf)",
+    "amount": "Swm",
     "currency": "Arian",
     "source": "Ffynhonnell",
     "add": "Nodi budd",

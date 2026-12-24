@@ -199,7 +199,9 @@
     "month": "Mese",
     "programme": "Riferimento del programma",
     "badNumber": "{field}: inserisci un numero da {min} a {max}, scritto come questa pagina scrive i numeri (per esempio {example}).",
-    "badNumberAtLeast": "{field}: inserisci un numero di almeno {min}, scritto come questa pagina scrive i numeri (per esempio {example})."
+    "badNumberAtLeast": "{field}: inserisci un numero di almeno {min}, scritto come questa pagina scrive i numeri (per esempio {example}).",
+    "badWhole": "{field}: inserisci un numero intero di almeno {min} (per esempio {example}).",
+    "badCurrency": "{field}: inserisci il codice della valuta di tre lettere (per esempio {example})."
   },
   "dash": {
     "title": "La mia pagina iniziale",
@@ -652,7 +654,7 @@
     "removeCourse": "Rimuovi",
     "noCourses": "Nessun corso elencato: le raccomandazioni usano la stima per livello.",
     "saveHours": "Salva",
-    "fee": "Costo (unità minori)",
+    "fee": "Costo",
     "feeCurrency": "Valuta del costo",
     "noFee": "nessun costo registrato"
   },
@@ -3133,7 +3135,6 @@
     "validFrom": "Valida dal",
     "validTo": "Valida fino al",
     "cover": "Copertura minima",
-    "coverMinor": "Copertura minima (unità minori)",
     "currency": "Valuta",
     "actions": "Azioni",
     "retire": "Ritira",
@@ -3271,7 +3272,7 @@
     "benefits": "Benefici dichiarati",
     "benefitNote": "Un beneficio è la stima di qualcuno con la sua fonte. Un livello di competenza o un completamento non viene mai trasformato in denaro.",
     "year": "Anno",
-    "amount": "Importo (unità minori)",
+    "amount": "Importo",
     "currency": "Valuta",
     "source": "Fonte",
     "add": "Dichiara un beneficio",

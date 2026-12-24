@@ -229,7 +229,7 @@ async fn list_entitlements(
     problems.token_opt("kind", rules::ENTITLEMENT_KINDS, query.kind.as_deref());
     ensure_valid(&problems.into_vec())?;
     let rows = live_entitlements(&ctx, query.kind.as_deref()).await?;
-    format::json(rows)
+    format::json(super::rows_json(&rows)?)
 }
 
 /// `PUT /api/wellbeing-entitlements/{pid}` — restate a rule (cohorts

@@ -5,6 +5,9 @@
 import { ApiError } from "./api/client";
 import { t, type StringKey } from "./i18n.svelte";
 
+/** A form's own refusal of what was typed, already in the catalogue's words: it is shown as it is (WPM-T780). */
+export class Unreadable extends Error {}
+
 /** The catalogue key that says, in the person's language, what a failed call means (WPM-T261). */
 export function errorKey(cause: unknown): StringKey {
   if (cause instanceof ApiError) {
@@ -28,6 +31,7 @@ export function errorKey(cause: unknown): StringKey {
  * is the page's own work, in catalogue words, not the service's message.
  */
 export function errorText(cause: unknown): string {
+  if (cause instanceof Unreadable) return cause.message;
   return t(errorKey(cause));
 }
 

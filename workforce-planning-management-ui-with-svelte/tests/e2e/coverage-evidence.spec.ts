@@ -84,9 +84,14 @@ test.describe("Coverage evidence", () => {
     await page.getByTestId("cov-kind").selectOption("private_insurance");
     await page.getByTestId("cov-insurer").fill("Acme");
     await page.getByTestId("cov-policy").fill("P-1");
-    await page.getByTestId("cov-cover").fill("500000");
-    await page.getByTestId("cov-currency").fill("EUR");
+    await page.getByTestId("cov-cover").fill("5000 or so");
+    await page.getByTestId("cov-currency").fill("eur");
     await page.getByTestId("cov-to").fill("2026-12-01");
+    await page.getByTestId("cov-save").click();
+    // An amount that cannot be read is refused, and nothing is sent (WPM-T780).
+    await expect(page.getByTestId("cov-error")).toContainText("Minimum cover");
+    expect(sent).toHaveLength(0);
+    await page.getByTestId("cov-cover").fill("5,000");
     await page.getByTestId("cov-save").click();
     await expect(page.getByTestId("coverage-row")).toContainText("In force");
     expect(sent[0]?.body).toMatchObject({

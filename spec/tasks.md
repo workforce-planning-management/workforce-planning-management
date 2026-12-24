@@ -8709,8 +8709,11 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       and one idempotency key until it succeeds; the two apps send a key for each draft of a leave request and for a cancellation.
 - [ ] WPM-T779 (2026-12-22) **A failed read is never shown as none.** *(WPM-R326)* Medium. Memberships, the workforce page and the home page by section,
       the secondary reads listed in the report, and the proxy when the demo service is down.
-- [ ] WPM-T780 (2026-12-22) **Numbers are parsed or refused.** *(WPM-R326)* Medium. Wellbeing ages and doses through the shared parser, digits of other
+- [x] WPM-T780 (2026-12-22) **Numbers are parsed or refused.** *(WPM-R326)* Medium. Wellbeing ages and doses through the shared parser, digits of other
       scripts included; fees and budgets typed as ordinary amounts.
+      *Done 2026-12-24:* `src/lib/typed.ts` reads a whole number or an amount, or refuses it with the field's name; wellbeing, injury records, mandatory learning,
+      qualification levels, the pay point lookup, coverage evidence, course fees, learning budgets and plan benefits use it. A digit of any script
+      is read on any page. **Not done:** the fields that use the browser's own number input, which takes only what the browser allows.
 - [ ] WPM-T781 (2026-12-22) **No English left in code.** *(WPM-R94)* Medium. Move the strings to the catalogues, extend the scan to expressions, label the
       service's calculation notes with their language, use the locale formatter everywhere, and name the symbol-only buttons.
 - [ ] WPM-T782 (2026-12-22) **Load one language, and only what changed.** Medium. One locale's catalogue with `en-001` as fallback in place of a
@@ -8727,9 +8730,15 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       reference policy refused. Test: `tests/enforcement/own_answers.rs`. What is left is WPM-T814.
 - [ ] WPM-T784 (2026-12-22) **Subject access is whole, or says what it leaves out.** *(WPM-R30)* Medium. Feedback, assessment results, mentorship
       sessions, ergonomic items, and the succession exclusion (WPM-D128). The inventory test follows links from child tables.
-- [ ] WPM-T785 (2026-12-22) **Lists filter before they cut.** *(WPM-R306, WPM-T254)* Medium. Candidates, expiring training and succession plans; one rule
+- [x] WPM-T785 (2026-12-22) **Lists filter before they cut.** *(WPM-R306, WPM-T254)* Medium. Candidates, expiring training and succession plans; one rule
       for a token that is outside organization scope; the org chart keeps people whose manager is gone and leaves out leavers; no internal
       `id` or `deleted_at` in a list (WPM-T252's guard misses them).
+      *Done 2026-12-24:* the three lists filter in the query and are paged, and the development page offers more. Lists answer through `rows_json`, and a
+      guard reads the handlers' source for one that does not (by the names it uses, so not proof). The audit log keeps its `id`, the export's
+      position. The rule for a token that is outside organization scope is not done: it would show more to some callers, so it is WPM-T819.
+- [ ] WPM-T819 (2026-12-24) **Owner question: do lists show every organization to a token that is outside organization scope?** *(WPM-R302, WPM-D242)* An HR,
+      payroll, service or administrator persona by attribute may read and write one record in any organization, but a list shows it only the
+      organizations it is a member of, so with no membership the list is empty. Advice: yes, one rule for both, with an enforcement test for each list.
 
 ### The service
 

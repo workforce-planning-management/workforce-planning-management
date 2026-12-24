@@ -199,7 +199,9 @@
     "month": "Måned",
     "programme": "Programreference",
     "badNumber": "{field}: Indtast et tal fra {min} til {max}, skrevet som denne side skriver tal (for eksempel {example}).",
-    "badNumberAtLeast": "{field}: Indtast et tal på mindst {min}, skrevet som denne side skriver tal (for eksempel {example})."
+    "badNumberAtLeast": "{field}: Indtast et tal på mindst {min}, skrevet som denne side skriver tal (for eksempel {example}).",
+    "badWhole": "{field}: Indtast et helt tal på mindst {min} (for eksempel {example}).",
+    "badCurrency": "{field}: Indtast valutaens kode på tre bogstaver (for eksempel {example})."
   },
   "dash": {
     "title": "Min startside",
@@ -651,7 +653,7 @@
     "removeCourse": "Fjern",
     "noCourses": "Ingen kurser angivet – anbefalinger bruger overslaget pr. niveau.",
     "saveHours": "Gem",
-    "fee": "Gebyr (mindste enhed)",
+    "fee": "Gebyr",
     "feeCurrency": "Gebyrets valuta",
     "noFee": "intet gebyr registreret"
   },
@@ -3123,7 +3125,6 @@
     "validFrom": "Gyldig fra",
     "validTo": "Gyldig til",
     "cover": "Mindste dækning",
-    "coverMinor": "Mindste dækning (mindste enhed)",
     "currency": "Valuta",
     "actions": "Handlinger",
     "retire": "Udfas",
@@ -3261,7 +3262,7 @@
     "benefits": "Angivne fordele",
     "benefitNote": "En fordel er nogens overslag med dens kilde. Et kompetenceniveau eller en gennemførelse omsættes aldrig til penge.",
     "year": "År",
-    "amount": "Beløb (mindste enhed)",
+    "amount": "Beløb",
     "currency": "Valuta",
     "source": "Kilde",
     "add": "Angiv en fordel",

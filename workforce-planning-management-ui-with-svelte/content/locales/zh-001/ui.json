@@ -199,7 +199,9 @@
     "month": "月份",
     "programme": "项目引用",
     "badNumber": "{field}：请输入 {min} 到 {max} 之间的数字，按本页面书写数字的方式书写（例如 {example}）。",
-    "badNumberAtLeast": "{field}：请输入不小于 {min} 的数字，按本页面书写数字的方式书写（例如 {example}）。"
+    "badNumberAtLeast": "{field}：请输入不小于 {min} 的数字，按本页面书写数字的方式书写（例如 {example}）。",
+    "badWhole": "{field}：请输入不小于 {min} 的整数（例如 {example}）。",
+    "badCurrency": "{field}：请输入三个字母的货币代码（例如 {example}）。"
   },
   "dash": {
     "title": "我的主页",
@@ -650,7 +652,7 @@
     "removeCourse": "移除",
     "noCourses": "未列出课程——建议使用按级估算。",
     "saveHours": "保存",
-    "fee": "费用(最小货币单位)",
+    "fee": "费用",
     "feeCurrency": "费用币种",
     "noFee": "未记录费用"
   },
@@ -3113,7 +3115,6 @@
     "validFrom": "生效日期",
     "validTo": "截止日期",
     "cover": "最低保额",
-    "coverMinor": "最低保额（最小货币单位）",
     "currency": "货币",
     "actions": "操作",
     "retire": "终止",
@@ -3251,7 +3252,7 @@
     "benefits": "已声明的收益",
     "benefitNote": "收益是某人的估算并注明来源。技能等级或课程完成情况绝不会换算成金额。",
     "year": "年份",
-    "amount": "金额(最小货币单位)",
+    "amount": "金额",
     "currency": "币种",
     "source": "来源",
     "add": "声明收益",

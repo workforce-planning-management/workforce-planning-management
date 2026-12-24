@@ -38,8 +38,8 @@ pub fn spec() -> Value {
             },
             "/api/workers/possible-duplicates": { "post": { "tags": ["hr-core"], "summary": "Which existing workers might this name (and worker number) be? Read-only; names and worker numbers only; a name alone is review, never match", "responses": ok("Possible duplicates, best first") } },
             "/api/workers/{pid}/status": { "post": { "tags": ["hr-core"], "summary": "Worker lifecycle transition (activation gated on mandatory onboarding items)", "responses": transition } },
-            "/api/org-chart": { "get": { "tags": ["hr-core"], "summary": "The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000)", "responses": ok("OrgNodes") } },
-            "/api/org-chart/size": { "get": { "tags": ["hr-core"], "summary": "How many people the organization has in all (?organization=), to say when the chart is only part of it", "responses": ok("People count") } },
+            "/api/org-chart": { "get": { "tags": ["hr-core"], "summary": "The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000). Leavers are not drawn; a person whose manager is not drawn is a root", "responses": ok("OrgNodes") } },
+            "/api/org-chart/size": { "get": { "tags": ["hr-core"], "summary": "How many people the whole chart has, leavers left out (?organization=), to say when the chart is only part of it", "responses": ok("People count") } },
             "/api/benefit-plans": {
                 "post": { "tags": ["benefits"], "summary": "Create a benefit plan (minor-unit costs)", "responses": created },
                 "get": { "tags": ["benefits"], "summary": "List plans", "responses": ok("Plans") }
@@ -61,7 +61,7 @@ pub fn spec() -> Value {
             },
             "/api/candidates": {
                 "post": { "tags": ["acquisition"], "summary": "Add a candidate (consent_until bounds the pool)", "responses": created },
-                "get": { "tags": ["acquisition"], "summary": "The pool (consent-expired excluded; ?expired=1 = purge queue)", "responses": ok("Candidates") }
+                "get": { "tags": ["acquisition"], "summary": "The pool (consent-expired excluded; ?expired=1 = purge queue; ?limit=&cursor=, default and at most 500)", "responses": ok("Candidates") }
             },
             "/api/applications/{pid}/stage": { "post": { "tags": ["acquisition"], "summary": "Stage transition; hired creates the worker in the same transaction", "responses": transition } },
             "/api/applications/{pid}/interviews": {
@@ -118,10 +118,10 @@ pub fn spec() -> Value {
                 "get": { "tags": ["development"], "summary": "List enrolments", "responses": ok("Enrollments") }
             },
             "/api/training-enrollments/{pid}": { "put": { "tags": ["development"], "summary": "Progress (completed stamps completion + certificate expiry)", "responses": ok("Enrollment") } },
-            "/api/training/expiring": { "get": { "tags": ["development"], "summary": "Certificates expiring (?within_days=, default 90)", "responses": ok("Expiring") } },
+            "/api/training/expiring": { "get": { "tags": ["development"], "summary": "Certificates expiring, soonest first (?within_days=, default 90; ?limit=&cursor=, default and at most 500)", "responses": ok("Expiring") } },
             "/api/succession-plans": {
                 "post": { "tags": ["development"], "summary": "Create a plan (criticality 1-5)", "responses": created },
-                "get": { "tags": ["development"], "summary": "Plans + ranked candidates (read audited)", "responses": ok("Plans") }
+                "get": { "tags": ["development"], "summary": "Plans + ranked candidates (read audited; ?limit=&cursor=, default and at most 500)", "responses": ok("Plans") }
             },
             "/api/succession-plans/gaps": { "get": { "tags": ["development"], "summary": "Criticality ≥ 4 roles with no ready_now candidate", "responses": ok("Gaps") } },
             "/api/succession-plans/{pid}": { "put": { "tags": ["talent"], "summary": "Restate criticality / risk_of_loss / expected vacancy / incumbent", "responses": ok("Plan") } },

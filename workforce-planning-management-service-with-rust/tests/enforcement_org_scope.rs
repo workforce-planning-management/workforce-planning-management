@@ -500,3 +500,44 @@ async fn a_manager_change_needs_one_connection() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn a_page_of_expiring_training_is_full_for_a_caller_who_sees_one_organization() {
+    let (_keys, kid) = init_scope_env();
+    let reader = uuid::Uuid::new_v4();
+    let token = bearer(sign_as(&kid, &reader.to_string(), &[]));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &reader.to_string(), &mine, "hr_admin").await;
+        // Two certificates in the other organization lapse before the one in the caller's.
+        for (n, org, days) in [(1_i32, &theirs, 1_i32), (2, &theirs, 2), (3, &mine, 3)] {
+            let worker = uuid::Uuid::new_v4();
+            for query in [
+                format!("INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on) VALUES ('{worker}', 'person:{}', '{org}', 'EX-{n}', 'Test', 'active', 'permanent', 'engineering', 'Engineer', 100, '2020-01-01')", uuid::Uuid::new_v4()),
+                format!("INSERT INTO training_enrollments (pid, worker_pid, course_ref, status, completed_on, certificate_expires_on) VALUES (gen_random_uuid(), '{worker}', 'course:{}', 'completed', '2026-01-01', CURRENT_DATE + {days})", uuid::Uuid::new_v4()),
+            ] {
+                sqlx::raw_sql(sqlx::AssertSqlSafe(query))
+                    .execute(workforce_planning_management::db::pool(&ctx))
+                    .await
+                    .unwrap();
+            }
+        }
+        let page = request
+            .get("/api/training/expiring?limit=1")
+            .add_header("authorization", token.clone())
+            .await;
+        assert_eq!(page.status_code(), 200, "{}", page.text());
+        assert!(
+            !page.headers().contains_key("link"),
+            "nothing more that the caller may see"
+        );
+        let body: Value = page.json();
+        assert_eq!(body["expiring"].as_array().unwrap().len(), 1, "{body}");
+    })
+    .await;
+}
