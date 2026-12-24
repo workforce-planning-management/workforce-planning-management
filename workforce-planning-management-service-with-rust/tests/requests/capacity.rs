@@ -2188,7 +2188,11 @@ async fn a_linked_pool_gives_its_peer_a_floored_supply_and_every_request_is_answ
             let (request, org) = (&request, org.clone());
             async move {
                 let view: Value = request.get(&format!("/api/capacity?organization={org}&from=2027-01-01&months=2")).await.json();
-                view["pools"].as_array().unwrap().iter().find(|p| p["name"].as_str().is_some_and(|n| n.starts_with(label))).unwrap()["cells"][0]["status"].as_str().unwrap().to_string()
+                let pool = view["pools"].as_array().unwrap().iter().find(|p| p["name"].as_str().is_some_and(|n| n.starts_with(label))).unwrap().clone();
+                let status = pool["cells"][0]["status"].as_str().unwrap().to_string();
+                // The view says whether the demand is known, so nobody reads the 0 beside an unknown as a figure (WPM-T824).
+                assert_eq!(pool["demand_known"], status != "unknown", "{pool}");
+                status
             }
         };
 

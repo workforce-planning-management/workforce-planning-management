@@ -45,8 +45,8 @@ Acceptance criteria:
    hash, and no `style` attribute.
 7. `make publish-github-pages` runs the POSIX script `bin/publish-github-pages`, which runs
    `git subtree push --prefix=workforce-planning-management.github.io github-pages main`
-   after checking that the remote exists, that the document copy is current and
-   that the directory has no uncommitted change.
+   after checking that the remote exists, that the document copy is current,
+   that the directory has no uncommitted change and that the checkout is `origin`'s `main` (WPM-T825).
 8. CI builds the site and runs its Playwright and axe checks, including `ar-001`.
 
 ## WPM-D150 — The site carries a copy, is English around the documents, and is published by the owner

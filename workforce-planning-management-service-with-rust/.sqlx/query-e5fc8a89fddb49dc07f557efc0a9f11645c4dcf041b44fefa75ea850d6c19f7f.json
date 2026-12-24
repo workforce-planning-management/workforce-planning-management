@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pid, worker_number, department, employment_type, engagement_ends_on\n                   FROM workers\n                  WHERE deleted_at IS NULL AND terminated_on IS NULL AND engagement_ends_on IS NOT NULL\n                    AND ($1::text IS NULL OR organization_ref = $1) AND ($2::text[] IS NULL OR organization_ref = ANY($2))\n                  ORDER BY worker_number, id\n                  LIMIT $3 OFFSET $4",
+  "query": "SELECT pid, worker_number, department, employment_type, engagement_ends_on\n                   FROM workers\n                  WHERE deleted_at IS NULL AND terminated_on IS NULL\n                    AND (engagement_ends_on IS NOT NULL\n                         OR EXISTS (SELECT 1 FROM conversion_plans p\n                                     WHERE p.worker_pid = workers.pid AND p.status IN ('proposed', 'approved')))\n                    AND ($1::text IS NULL OR organization_ref = $1) AND ($2::text[] IS NULL OR organization_ref = ANY($2))\n                  ORDER BY worker_number, id\n                  LIMIT $3 OFFSET $4",
   "describe": {
     "columns": [
       {
@@ -75,5 +75,5 @@
       true
     ]
   },
-  "hash": "1c781dcffd0c899259bb7c23c4d8b8a9a25729628fa2d1dcb3f812331c3e0c1f"
+  "hash": "e5fc8a89fddb49dc07f557efc0a9f11645c4dcf041b44fefa75ea850d6c19f7f"
 }

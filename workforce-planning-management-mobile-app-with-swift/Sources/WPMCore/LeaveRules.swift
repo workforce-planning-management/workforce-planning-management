@@ -62,7 +62,19 @@ public struct LeaveDraft: Equatable, Sendable {
         case endBeforeStart
         case tooLong(days: Int)
         case reasonTooLong(max: Int)
+
+        /// The part of the form to go to.
+        public var part: Part {
+            switch self {
+            case .unknownKind: return .kind
+            case .endBeforeStart, .tooLong: return .end
+            case .reasonTooLong: return .reason
+            }
+        }
     }
+
+    /// The parts of the form a problem can be about.
+    public enum Part: Hashable, Sendable { case kind, end, reason }
 
     /// Shape checks only; the service decides the rest (a balance, for example).
     public var problems: [Problem] {

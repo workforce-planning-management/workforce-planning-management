@@ -8939,7 +8939,29 @@ some are closed already.
 - [ ] WPM-T826 (2026-12-24) **Daily and weekly overtime for the same hours.** Medium. **The owner's question:** may hours paid at a daily overtime band also count towards the
       week's band? `spec/worldwide.md` says no pyramiding and a unit test expects it (`statutory_overtime.rs`). The law differs between jurisdictions and was not looked up.
       *Advice:* a setting of the jurisdiction, stated with its source, and no default for one that has not been checked.
-- [ ] WPM-T822 (2026-12-24) **The interface: the medium findings.** Medium. The table of that name.
-- [ ] WPM-T823 (2026-12-24) **The service: the low findings.** Low.
-- [ ] WPM-T824 (2026-12-24) **The interface: the low findings.** Low.
-- [ ] WPM-T825 (2026-12-24) **Scripts, CI and the apps: the low findings.** Low.
+- [x] WPM-T822 (2026-12-24) **The interface: the medium findings.** Medium. The table of that name. **Done:** a refused write says so in the six places that said nothing
+      (`refusal` in `write.ts`); a joint assessment being recorded is closed when the organization changes; a person who changed job starts from the job they have; an
+      ESCO skill found by search keeps its declared level; a check-in marks a milestone done or not; the announcements page goes on past the first twenty; removing a
+      qualification and making somebody permanent are asked about first. **Closed before:** the expense claim, the payslip deductions, the typed minimum cover, the open
+      consultation and the records left from another organization.
+- [x] WPM-T823 (2026-12-24) **The service: the low findings.** Low. **Done:** overtime bands that cannot be read are refused when they are recorded; an assessment or a remedy
+      dated in the future is refused and does not turn the signal off; a resignation is logged only for a day that can be accepted; a department or job title is the same
+      whatever its spaces and case, accented letters included (`rules::same_text`); an open conversion plan is listed without a contract end, and its department is not
+      blank; a frozen post keeps its review date when its holder leaves; raising a worker's FTE counts their other assignments; a renamed pay category takes its
+      assessment records along; joiner and leaver records are changed under a lock; a coverage reminder with nobody to go to is tried again; an unknown event transport
+      stops the start; a deleted skill or wellbeing entitlement gives its name back (migration 000154); a new employee has a policy's days from their first day; the
+      demo seed gives leave for the current year. **Closed before:** the index on `workers.person_ref` (WPM-T789).
+- [x] WPM-T824 (2026-12-24) **The interface: the low findings.** Low. **Done:** a check-in drops no value; an aspiration shows what is recorded after a failed change; a 360's
+      scores and comment start empty for every rater, and are sent when each is given; the capacity heat map shows `?` for a demand that is not known (the service answers
+      `demand_known`); an equality answer set back to unanswered is withdrawn; Enter in the occupation search searches; a review is named by its cycle and period (the
+      service answers `cycle_name`, `period_start`, `period_end`); a value hidden by a changed choice is not sent (conversion plans, positions), nor a consultation
+      reference with another AI feature; a wellbeing link is an `https://` address; one consultation's dates are not shown under another; a consultation's figures start
+      empty; the retention sweep asks first. The English text in the aspirations panel is translated; the rest of it is WPM-T781. **Closed before:** the weekly pace,
+      the announcements' failed read, the training hours, the refresher months, the role panel's unsaved ticks, the loading states and the sign-in page.
+- [x] WPM-T825 (2026-12-24) **Scripts, CI and the apps: the low findings.** Low. **Done:** `cargo deny` reads the crates of every feature, so the OIDC build's token library too
+      (nothing found); the site is published only from `origin`'s `main`; `make run-demo` starts the service and the interface side by side; `demo-data.py` prints a line
+      and goes on when an answer does not come or an earlier step failed, and works on 29 February; `bin/test-coverage` names the Redis variable the tests read, and says
+      when it is not set; `esco-fetch.py` asks for each address once and keeps no half-written answer; in both apps an error's entry goes to the part of the form it is
+      about, and a refusal by the service is read out; Android announces what was done, and deals with a sign-in redirect once; the iPhone app says "1 absence".
+      **Closed before:** `bin/test-demo`, the mail settings in the deployment guide, `bin/test-github-discussions` and the iPhone's sign-in warning. **Not verified:**
+      TalkBack and VoiceOver on a device, and a full crawl of ESCO.

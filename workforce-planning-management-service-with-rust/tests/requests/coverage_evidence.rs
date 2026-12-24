@@ -130,3 +130,41 @@ async fn expiry_reminders_tell_hr_once_and_name_no_policy() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: a reminder with nobody to go to is not counted as sent, and goes out once somebody has the role.
+async fn a_reminder_with_nobody_to_tell_is_kept_for_the_next_run() {
+    use workforce_planning_management::tasks::coverage_expiry_reminders::send_reminders;
+
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let today = workforce_planning_management::dates::today();
+        let ends = (today + workforce_planning_management::dates::days(30)).to_string();
+        request
+            .post("/api/coverage-evidence")
+            .json(&json!({ "organization": org, "jurisdiction": "RA", "kind": "private_insurance", "insurer": "Example Mutual", "policy_reference": "P-1", "valid_to": ends }))
+            .await
+            .assert_status_ok();
+        let first = send_reminders(&ctx, today, 60).await.unwrap();
+        assert_eq!((first.expiring, first.nobody), (0, 1), "nobody was told");
+
+        let hr = super::seed_worker!(&request, &org, format!("CN-{}", uuid::Uuid::new_v4().simple()), None).await;
+        super::activate!(&request, &hr).await;
+        sqlx::query(
+            "INSERT INTO organization_memberships (pid, person_ref, organization_ref, worker_pid, role, starts_on)
+             VALUES ($1, $2, $3, $4::uuid, 'hr_admin', '2023-01-05')",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(super::a_person())
+        .bind(&org)
+        .bind(&hr)
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let second = send_reminders(&ctx, today, 60).await.unwrap();
+        assert_eq!((second.expiring, second.told, second.nobody), (1, 1, 0));
+    })
+    .await;
+}

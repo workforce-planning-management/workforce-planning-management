@@ -619,3 +619,34 @@ async fn the_establishment_is_given_by_band_and_pay_point_and_critical_posts_hav
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: a post stays frozen when its holder leaves, and so does the date its freeze is looked at again.
+async fn a_frozen_post_keeps_its_review_date_when_its_holder_leaves() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let w = worker(&request, &org, "FZ-1", 100).await;
+        let post = seat(&request, &org, "CC-FZ", 100).await;
+        assert_eq!(go(&request, &post, "approved").await.0, 200);
+        let hold = |holder: Value| {
+            let (request, post) = (&request, post.clone());
+            async move {
+                request.put(&format!("/api/positions/{post}/holder")).json(&json!({ "worker_pid": holder })).await
+            }
+        };
+        hold(json!(w)).await.assert_status_ok();
+        let review = (workforce_planning_management::dates::today() + workforce_planning_management::dates::days(30)).to_string();
+        let frozen = request
+            .post(&format!("/api/positions/{post}/status"))
+            .json(&json!({ "to": "frozen", "reason": "funding", "decided_by_role": "Finance director", "review_on": review }))
+            .await;
+        assert_eq!(frozen.status_code(), 200, "{}", frozen.text());
+        hold(Value::Null).await.assert_status_ok();
+        let report: Value = request.get(&format!("/api/positions/vacancy-age?organization={org}")).await.json();
+        let c = group(&report, "cost_centres", "CC-FZ");
+        assert_eq!(c["frozen_without_review_date"], 0, "{c}");
+    })
+    .await;
+}

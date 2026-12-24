@@ -174,6 +174,81 @@ describe("FrameworkRolePanel", () => {
     expect((await box()).checked).toBe(true);
   });
 
+  it("keeps the declared level of a skill added by search", async () => {
+    let saved: unknown = null;
+    const role = {
+      framework: "esco",
+      role_label: "software developer",
+      role_profile_pid: null,
+      occupation_uri: "http://x/o",
+      selected_on: "2026-10-03",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const u = String(url);
+        const method = init?.method ?? "GET";
+        if (u.endsWith("/framework-roles")) return json([role]);
+        if (u.endsWith("/framework-roles/esco/skills")) {
+          if (method === "GET")
+            return json({ framework: "esco", role, skills: [] });
+          saved = JSON.parse(String(init?.body));
+          return json({
+            declared: 0,
+            removed: 1,
+            skills_created: 0,
+            skills_linked: 0,
+          });
+        }
+        if (u.includes("/esco/skills")) {
+          return json([{ uri: "http://x/s9", label: "welding" }]);
+        }
+        if (u.endsWith("/workers/w1/skills")) {
+          return json([
+            {
+              skill_pid: "p9",
+              proficiency: 5,
+              target: null,
+              assessed_on: "2026-10-01",
+              source_framework: null,
+            },
+          ]);
+        }
+        if (u.endsWith("/skills")) {
+          return json([
+            {
+              pid: "p9",
+              name: "Welding",
+              external_refs: [{ framework: "esco", ref: "http://x/s9" }],
+            },
+          ]);
+        }
+        return json([]);
+      }),
+    );
+    render(FrameworkRolePanel, {
+      workerPid: "w1",
+      framework: "esco",
+      title: "ESCO",
+    });
+    await fireEvent.input(await screen.findByTestId("esco-skill-query"), {
+      target: { value: "weld" },
+    });
+    await fireEvent.submit(
+      screen.getByTestId("esco-skill-query").closest("form")!,
+    );
+    await fireEvent.click(await screen.findByText("welding"));
+    const have = (await screen.findByLabelText(
+      "I have welding",
+    )) as HTMLInputElement;
+    expect(have.checked).toBe(true);
+    // Declared already, at 5: adding it to the list changes nothing, so there is nothing to save.
+    expect(
+      (screen.getByTestId("save-esco") as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(saved).toBeNull();
+  });
+
   it("offers a role choice when none is selected", async () => {
     vi.stubGlobal(
       "fetch",

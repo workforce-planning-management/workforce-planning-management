@@ -6,7 +6,7 @@
 <script lang="ts">
   import { formatDate } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { attempt, errorText } from "#lib/write.js";
+  import { attempt, errorText, refusal } from "#lib/write.js";
   import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
@@ -17,7 +17,7 @@
     workerQualifications,
   } from "#lib/api/wpm.js";
   import type { QualificationList } from "#lib/api/types.js";
-  import { t } from "#lib/i18n.svelte.js";
+  import { t, tf } from "#lib/i18n.svelte.js";
 
   /** `mine`: the signed-in person's own record, written by `/me` (WPM-T760). */
   let {
@@ -63,7 +63,7 @@
 
   async function done(action: () => Promise<unknown>) {
     const failed = await attempt(action);
-    message = failed?.message ?? null;
+    message = refusal(failed);
     if (failed === null) reads += 1;
     return failed === null;
   }
@@ -134,7 +134,12 @@
                 >{t("qualifications.verify")}</button
               >
             {/if}
-            <button type="button" onclick={() => void done(() => removeQualification(q.pid, mine))}
+            <button
+              type="button"
+              data-testid="qualification-remove"
+              onclick={() => {
+                if (window.confirm(tf("qualifications.removeConfirm", { title: q.title }))) void done(() => removeQualification(q.pid, mine));
+              }}
               >{t("qualifications.remove")}</button
             >
           </li>

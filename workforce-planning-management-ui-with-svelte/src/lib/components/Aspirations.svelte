@@ -59,14 +59,23 @@
     void load();
   });
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     error = null;
     try {
       await action();
       await load();
+      return true;
     } catch (cause) {
       error = message(cause);
+      return false;
     }
+  }
+
+  /** Save one choice in a row. When it is not saved, the row shows what is recorded, not what was tried (WPM-T824). */
+  async function change(event: Event & { currentTarget: HTMLSelectElement }, a: Aspiration, field: "status" | "visibility") {
+    const select = event.currentTarget;
+    const saved = await run(() => updateAspiration(a.pid, { [field]: select.value }, mine));
+    if (!saved) select.value = a[field];
   }
 
   function describe(a: Aspiration): string {
@@ -105,7 +114,7 @@
             <select
               aria-label={t("comp.aspirations.status")}
               value={a.status}
-              onchange={(event) => void run(() => updateAspiration(a.pid, { status: event.currentTarget.value }, mine))}
+              onchange={(event) => void change(event, a, "status")}
             >
               {#each ASPIRATION_STATUSES as s (s)}<option value={s}>{tv(s)}</option>{/each}
             </select>
@@ -116,12 +125,12 @@
               <select
                 aria-label={t("comp.aspirations.who_can_see_this")}
                 value={a.visibility}
-                onchange={(event) => void run(() => updateAspiration(a.pid, { visibility: event.currentTarget.value as Visibility }, mine))}
+                onchange={(event) => void change(event, a, "visibility")}
               >
                 {#each VISIBILITIES as v (v)}<option value={v}>{v === "manager" ? t("comp.aspirations.visibility_manager") : tv(v)}</option>{/each}
               </select>
             {:else}
-              {a.visibility}
+              {tv(a.visibility)}
             {/if}
           </td>
           <td><button type="button" onclick={() => void run(() => deleteAspiration(a.pid, mine))}>{t("comp.aspirations.remove")}</button></td>
@@ -170,7 +179,7 @@
     {/if}
     <label>{t("comp.aspirations.when")} <select bind:value={horizon}>{#each ASPIRATION_HORIZONS as h (h)}<option value={h}>{tv(h)}</option>{/each}</select></label>
     <label>{t("comp.aspirations.in_my_own_words")} <input bind:value={note} maxlength="1000" placeholder={t("comp.aspirations.a_growth_idea_a_learning_goal")} /></label>
-    <label>{t("comp.aspirations.who_can_see_it")} <select bind:value={visibility}>{#each VISIBILITIES as v (v)}<option value={v}>{v === "manager" ? "my managers (everyone above me)" : v === "everyone" ? "everyone who can view my record" : "only me"}</option>{/each}</select></label>
+    <label>{t("comp.aspirations.who_can_see_it")} <select bind:value={visibility}>{#each VISIBILITIES as v (v)}<option value={v}>{v === "manager" ? t("comp.aspirations.visibility_manager") : tv(v)}</option>{/each}</select></label>
     <button type="submit" data-testid="aspiration-add">{t("comp.aspirations.add")}</button>
   </form>
 </section>

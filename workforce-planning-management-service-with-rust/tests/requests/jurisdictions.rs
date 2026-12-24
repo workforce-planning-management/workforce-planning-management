@@ -47,6 +47,7 @@ async fn a_profile_is_recorded_append_only_and_refuses_what_does_not_fit() {
         assert_eq!(added["value"], json!([5, 6]), "stored sorted");
         for (body, why) in [
             (row("no.such", json!(1), "example"), "not in the registry"),
+            (row("overtime.bands", json!(["day:eight:15000"]), "example"), "a band that cannot be read (WPM-T823)"),
             (row("working_time.reference_weeks", json!(0), "example"), "out of range"),
             (row("working_time.reference_weeks", json!(17), "read"), "read without checked_on"),
             (row("working_time.reference_weeks", json!(17), "verified"), "no such status"),

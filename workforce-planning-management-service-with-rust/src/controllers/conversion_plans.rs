@@ -146,7 +146,10 @@ async fn list_open(
                 Contingent,
                 "SELECT pid, worker_number, department, employment_type, engagement_ends_on
                    FROM workers
-                  WHERE deleted_at IS NULL AND terminated_on IS NULL AND engagement_ends_on IS NOT NULL
+                  WHERE deleted_at IS NULL AND terminated_on IS NULL
+                    AND (engagement_ends_on IS NOT NULL
+                         OR EXISTS (SELECT 1 FROM conversion_plans p
+                                     WHERE p.worker_pid = workers.pid AND p.status IN ('proposed', 'approved')))
                     AND ($1::text IS NULL OR organization_ref = $1) AND ($2::text[] IS NULL OR organization_ref = ANY($2))
                   ORDER BY worker_number, id
                   LIMIT $3 OFFSET $4",
@@ -246,6 +249,13 @@ async fn propose(
             "the worker already has an open plan; approve, carry out or abandon it first",
         ));
     }
+    if let Some(department) = &payload.department
+        && !(1..=120).contains(&department.trim().chars().count())
+    {
+        return Err(unprocessable(
+            "department is 1 to 120 characters; leave it out to keep the worker's own",
+        ));
+    }
     let today = crate::dates::today();
     rules::validate_proposal(
         &Proposal {
@@ -273,7 +283,7 @@ async fn propose(
         worker.pid,
         payload.intent,
         SqlDate(payload.target_on),
-        payload.department,
+        payload.department.as_deref().map(str::trim),
         payload.role_profile_ref,
         payload.post_funding_kind,
         payload.post_funding_ends_on.map(SqlDate),

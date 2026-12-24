@@ -44,6 +44,17 @@ async fn wellbeing_round_trip() {
             422,
             "zero doses refused"
         );
+        for bad in ["www.nhs.uk/flu", "http://www.nhs.uk/flu", "javascript:alert(1)"] {
+            assert_eq!(
+                request
+                    .post("/api/wellbeing-entitlements")
+                    .json(&json!({ "name": "Bad", "description": "x", "info_url": bad }))
+                    .await
+                    .status_code(),
+                422,
+                "{bad} is not a page to link to"
+            );
+        }
         assert_eq!(
             request
                 .post("/api/wellbeing-entitlements")

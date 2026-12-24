@@ -99,7 +99,7 @@ not a statement that your deployment is under that regime.
 | `WORKFORCE_PLANNING_MANAGEMENT_HSTS` | off | Send HSTS even when the request is not seen as TLS |
 | `WORKFORCE_PLANNING_MANAGEMENT_RETENTION_DAYS` | unset | Legacy: one horizon for every record kind without its own override |
 | `WORKFORCE_PLANNING_MANAGEMENT_RETENTION_<KIND>_DAYS` | per kind | Retention per record kind; see [retention-schedule](../governance/retention-schedule.md) |
-| `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` | `memory` | Event transport |
+| `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` | `memory` | Event transport: `memory` or `outbox`; any other word stops the start (WPM-T823) |
 | `WORKFORCE_PLANNING_MANAGEMENT_UPSTREAM_MODE` | `stub` | Upstream identity lookups: `stub` or `http` |
 | `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER` | unset | Public issuer URL for Open Badges 3.0 credentials (`https` required, WPM-R157) |
 | `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY` | unset | Active base64url private signing key for credential issuing (never stored in the DB) |

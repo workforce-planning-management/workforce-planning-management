@@ -1138,3 +1138,45 @@ async fn plans_escalations_engagements_and_allocations_are_changed_as_they_were_
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: a joiner or leaver record that was closed while a request waited is not closed again, and takes no more items.
+async fn a_movement_closed_meanwhile_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let last_day = (workforce_planning_management::dates::today()
+            + workforce_planning_management::dates::days(14))
+        .to_string();
+        for (n, path) in ["complete", "cancel", "items"].into_iter().enumerate() {
+            let worker = seed_worker!(&request, &org, format!("CW-MV-{n}"), None).await;
+            activate!(&request, &worker).await;
+            let made: serde_json::Value = request
+                .post(&format!("/api/workers/{worker}/movements"))
+                .json(
+                    &json!({ "kind": "leaver", "effective_on": last_day, "reason": "resignation" }),
+                )
+                .await
+                .json();
+            let pid = made["pid"].as_str().expect("a movement pid");
+            sqlx::query("DELETE FROM movement_items WHERE movement_pid = $1::uuid")
+                .bind(pid)
+                .execute(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+            let response = while_locked(
+                &ctx,
+                pid,
+                "SELECT id FROM movements WHERE pid = $1 FOR UPDATE",
+                "UPDATE movements SET status = 'cancelled' WHERE pid = $1",
+                request
+                    .post(&format!("/api/movements/{pid}/{path}"))
+                    .json(&json!({ "title": "Badge", "due_on": last_day })),
+            )
+            .await;
+            assert_eq!(response.status_code(), 422, "{path}: {}", response.text());
+        }
+    })
+    .await;
+}

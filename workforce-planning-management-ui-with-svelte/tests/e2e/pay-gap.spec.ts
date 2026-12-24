@@ -1,7 +1,7 @@
 // Pay gap (`/pay-gap`): categories and the seven indicators. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
 import { expect, test } from "@playwright/test";
-import { stubSignedIn } from "./support";
+import { WORKER, stubSignedIn } from "./support";
 
 const gap = (female: number, male: number, bp: number) => ({
   status: "shown",
@@ -163,6 +163,40 @@ test.describe("Pay gap", () => {
       representatives: "Staff council",
     });
     expect(put).not.toHaveProperty("remedied_on");
+  });
+
+  test("choosing another organization closes the form open for the first", async ({
+    page,
+  }) => {
+    const other = "urn:other-organization";
+    await page.route("**/api/proxy/me/organizations/scope", (route) =>
+      route.fulfill({ json: [WORKER.organization_ref, other] }),
+    );
+    await page.route("**/api/proxy/pay-categories?*", (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route("**/api/proxy/pay-transparency/gap-report?*", (route) =>
+      route.fulfill({ json: REPORT }),
+    );
+    await page.route(
+      "**/api/proxy/pay-transparency/joint-assessment?*",
+      (route) =>
+        route.fulfill({
+          json: ASSESSMENT("2026-01-10", null, {
+            status: "due",
+            remedy_by: "2026-07-10",
+          }),
+        }),
+    );
+    await page.goto("/pay-gap");
+    await page
+      .getByTestId("pay-gap-organization")
+      .selectOption(WORKER.organization_ref);
+    await page.getByTestId("assessment-edit").first().click();
+    await expect(page.getByTestId("assessment-save")).toBeVisible();
+    await page.getByTestId("pay-gap-organization").selectOption(other);
+    await expect(page.getByTestId("assessment-row").first()).toBeVisible();
+    await expect(page.getByTestId("assessment-save")).toHaveCount(0);
   });
 
   test("shows the indicators with their reasons, withholds small cells, names no one, and offers the CSV", async ({

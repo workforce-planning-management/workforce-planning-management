@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "absences.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld absence"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld absences"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "action.cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -426,7 +449,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld absences, %2$@"
+            "value": "%1$@, %2$@"
           }
         }
       }

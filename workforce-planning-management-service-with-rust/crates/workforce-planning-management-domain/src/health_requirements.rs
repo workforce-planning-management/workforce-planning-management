@@ -104,7 +104,7 @@ pub fn applies(departments: &[String], department: &str) -> bool {
     departments.is_empty()
         || departments
             .iter()
-            .any(|d| d.eq_ignore_ascii_case(department))
+            .any(|d| crate::same_text::same_text(d, department))
 }
 
 /// The date a record falls due again: the day recorded plus the requirement's re-check period in
@@ -399,6 +399,7 @@ mod tests {
             "case does not matter"
         );
         assert!(!applies(&["Clinic".to_string()], "engineering"));
+        assert!(applies(&[" Élevage ".to_string()], "élevage"));
     }
 
     #[test]

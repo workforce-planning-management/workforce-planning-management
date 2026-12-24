@@ -79,6 +79,9 @@ async fn a_review_moves_through_its_lifecycle_and_shows_content_only_once_shared
         assert_eq!(hidden.len(), 1);
         assert_eq!(hidden[0]["content"], Value::Null);
         assert_eq!(hidden[0]["rating"], Value::Null);
+        // Which review it is, before it is shared as well (WPM-T824).
+        assert_eq!(hidden[0]["cycle_name"], format!("Cycle {tag}"));
+        assert_eq!((&hidden[0]["period_start"], &hidden[0]["period_end"]), (&json!("2026-01-01"), &json!("2026-12-31")));
 
         // Transitions: unknown and illegal ones are refused, the legal ones go in order.
         for bad in ["bogus", "shared", "calibrated"] {

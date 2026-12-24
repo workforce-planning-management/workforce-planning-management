@@ -18,7 +18,7 @@ a long title ("sector specific skills and competences"); the CSV download says
 ESCO is reused under Commission Decision 2011/833/EU with attribution
 (spec/esco/index.md).
 """
-import argparse, concurrent.futures, csv, hashlib, json, os, subprocess, sys, time, urllib.parse
+import argparse, concurrent.futures, csv, hashlib, json, os, subprocess, sys, threading, time, urllib.parse
 
 API = "https://ec.europa.eu/esco/api"
 UA = "workforce-planning-management-esco-fetch/1.0 (reference data import)"
@@ -61,13 +61,19 @@ class Client:
     def fetch(self, url):
         key = os.path.join(self.cache, hashlib.sha1(url.encode()).hexdigest() + ".json")
         if os.path.exists(key):
-            with open(key, encoding="utf8") as f:
-                return json.load(f)
+            try:
+                with open(key, encoding="utf8") as f:
+                    return json.load(f)
+            except ValueError:
+                print(f"fetching again, the kept copy is not whole: {url}", file=sys.stderr)
         for attempt in range(6):
             try:
                 data = json.loads(http_get(url))
-                with open(key, "w", encoding="utf8") as f:
+                # Whole or not there: a write cut short would be read back by the next run (WPM-T825).
+                part = f"{key}.{threading.get_ident()}.part"
+                with open(part, "w", encoding="utf8") as f:
                     json.dump(data, f)
+                os.replace(part, key)
                 return data
             except Exception as error:  # noqa: BLE001 - retry any transport error
                 wait = 2 ** attempt
@@ -175,6 +181,8 @@ def main():
         while frontier:
             batch = [u for u in dict.fromkeys(frontier) if u not in done]
             frontier = []
+            # What was asked for, not only what came back: an address the service answers under another one is not asked for again.
+            done.update(batch)
             for d in pool.map(detail, batch):
                 done.add(d["uri"])
                 if len(done) % 200 == 0:
@@ -200,10 +208,16 @@ def main():
     skill_uris.update(crawl_skills(client))
     resources = bulk_skills(client, sorted(skill_uris))
     # Close over skill → optional-skill links, in case some skills hang off others.
-    extra = {l["uri"] for r in resources.values() for l in (r.get("_links", {}).get("hasOptionalSkill") or [])} - set(resources)
-    while extra:
+    def linked():
+        return {l["uri"] for r in resources.values() for l in (r.get("_links", {}).get("hasOptionalSkill") or [])}
+
+    asked = skill_uris | set(resources)
+    while extra := linked() - asked:
+        asked |= extra
         resources.update(bulk_skills(client, sorted(extra)))
-        extra = {l["uri"] for r in resources.values() for l in (r.get("_links", {}).get("hasOptionalSkill") or [])} - set(resources)
+    missing = asked - set(resources)
+    if missing:
+        print(f"  {len(missing)} skills named and not answered by the service, left out", file=sys.stderr)
     skill_rows = []
     for uri, s in sorted(resources.items(), key=lambda kv: kv[1].get("title", "")):
         links = s.get("_links", {})

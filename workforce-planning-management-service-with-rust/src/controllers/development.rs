@@ -459,7 +459,36 @@ async fn list_reviews(
         )
         .await?;
     }
-    format::json(rows_json(&rows)?)
+    // Which review each one is (WPM-T824): without its cycle, two of the same status cannot be told apart.
+    let pids: Vec<Uuid> = rows.iter().filter_map(|r| r.cycle_pid).collect();
+    let cycles: std::collections::HashMap<Uuid, (String, SqlDate, SqlDate)> = sqlx::query!(
+        "SELECT pid, name, period_start, period_end FROM review_cycles WHERE pid = ANY($1)",
+        &pids,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?
+    .into_iter()
+    .map(|c| (c.pid, (c.name, c.period_start, c.period_end)))
+    .collect();
+    let mut out = rows_json(&rows)?;
+    for (row, review) in out.iter_mut().zip(&rows) {
+        let cycle = review.cycle_pid.and_then(|pid| cycles.get(&pid));
+        if let Some(fields) = row.as_object_mut() {
+            fields.insert(
+                "cycle_name".to_string(),
+                serde_json::json!(cycle.map(|c| &c.0)),
+            );
+            fields.insert(
+                "period_start".to_string(),
+                serde_json::json!(cycle.map(|c| c.1)),
+            );
+            fields.insert(
+                "period_end".to_string(),
+                serde_json::json!(cycle.map(|c| c.2)),
+            );
+        }
+    }
+    format::json(out)
 }
 
 /// `PUT /api/reviews/{pid}` — author edits, drafts only.

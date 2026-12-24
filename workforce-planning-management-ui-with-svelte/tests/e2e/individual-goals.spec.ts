@@ -327,6 +327,40 @@ test.describe("Individual goals", () => {
       });
   });
 
+  test("a check-in marks a measure that is done or not", async ({ page }) => {
+    let sent: unknown = null;
+    const mine = goal("agreed");
+    const measures = [
+      ...mine.measures,
+      {
+        pid: "m2",
+        name: "Reviewed",
+        kind: "milestone",
+        unit: null,
+        start_value: null,
+        target_value: null,
+        current_value: null,
+        done: false,
+      },
+    ];
+    await stub(page, [{ ...mine, measures }]);
+    await page.route("**/api/proxy/me/goals/g1/check-ins", (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ json: { pid: "c1" } });
+    });
+    await page.goto("/me/goals");
+    // A value can be typed only for a measure that takes one, so none is ever dropped.
+    await expect(page.getByTestId("checkin-value")).toHaveCount(0);
+    await page.getByTestId("checkin-measure").selectOption("m2");
+    await expect(page.getByTestId("checkin-value")).toHaveCount(0);
+    await page.getByTestId("checkin-done").selectOption("yes");
+    await page.getByTestId("checkin-add").click();
+    await expect
+      .poll(() => sent)
+      .toMatchObject({ measure_pid: "m2", done: true });
+    expect(sent).not.toHaveProperty("current_value");
+  });
+
   test("a manager sees their team by name", async ({ page }) => {
     await stub(
       page,

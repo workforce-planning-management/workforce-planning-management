@@ -15,6 +15,8 @@
     frameworkRoleSkills,
     listFrameworkRoles,
     listRoleProfiles,
+    listSkills,
+    listWorkerSkills,
     searchEscoOccupations,
     searchEscoSkills,
     setFrameworkRole,
@@ -84,7 +86,7 @@
       error = null;
       // What was ticked and not saved stays, for the same person, on every skill still listed or added by hand (WPM-T777).
       const unsaved = shownFor === workerPid ? changes : [];
-      const added = skills.filter((s) => s.declared === null && s.relation === undefined && s.role_expects === undefined);
+      const added = skills.filter((s) => s.relation === undefined && s.role_expects === undefined);
       shownFor = workerPid;
       role = found;
       skills = [];
@@ -157,12 +159,30 @@
     }
   }
 
-  function addExtra(hit: { uri: string; label: string }) {
+  /** The level the person has declared in the skill with this reference, or null: a framework's list need not hold it. */
+  async function declaredIn(ref: string): Promise<number | null> {
+    const [catalogue, held] = await Promise.all([listSkills(), listWorkerSkills(workerPid)]);
+    const known = catalogue.find((s) => s.external_refs.some((r) => r.framework === framework && r.ref === ref));
+    return held.find((h) => h.skill_pid === known?.pid)?.proficiency ?? null;
+  }
+
+  /** Add a skill found by search. One the person has declared keeps its level: 3 is only where a new one starts (WPM-T822). */
+  async function addExtra(hit: { uri: string; label: string }) {
+    error = null;
+    const person = workerPid;
     if (!skills.some((s) => s.ref === hit.uri)) {
-      skills = [...skills, { ref: hit.uri, label: hit.label, declared: null, relation: undefined }];
-      initial[hit.uri] = null;
+      let declared: number | null;
+      try {
+        declared = await declaredIn(hit.uri);
+      } catch (cause) {
+        error = message(cause);
+        return;
+      }
+      if (person !== workerPid) return;
+      skills = [...skills, { ref: hit.uri, label: hit.label, declared, relation: undefined }];
+      initial[hit.uri] = declared;
     }
-    rows[hit.uri] = { have: true, level: 3 };
+    rows[hit.uri] = { have: true, level: initial[hit.uri] ?? rows[hit.uri]?.level ?? 3 };
     extraHits = [];
     extraQuery = "";
   }
@@ -317,12 +337,12 @@
           void searchExtra();
         }}
       >
-        <label>{t("comp.frameworkRolePanel.add_another_esco_skill")} <input bind:value={extraQuery} minlength="2" /></label>
+        <label>{t("comp.frameworkRolePanel.add_another_esco_skill")} <input data-testid="esco-skill-query" bind:value={extraQuery} minlength="2" /></label>
         <button type="submit">{t("comp.frameworkRolePanel.search")}</button>
       </form>
       <ul>
         {#each extraHits as hit (hit.uri)}
-          <li><button type="button" onclick={() => addExtra(hit)}>{hit.label}</button></li>
+          <li><button type="button" onclick={() => void addExtra(hit)}>{hit.label}</button></li>
         {/each}
       </ul>
     {/if}

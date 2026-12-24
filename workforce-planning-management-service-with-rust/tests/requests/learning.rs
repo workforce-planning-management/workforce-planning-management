@@ -3276,3 +3276,37 @@ async fn a_late_lms_event_does_not_replace_a_newer_completion() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: a skill or a wellbeing entitlement that was taken away gives its name back; two live ones never share it.
+async fn a_deleted_name_can_be_used_again() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        for (list, body) in [
+            (
+                "/api/skills",
+                json!({ "name": format!("Reused {tag}"), "category": "technical" }),
+            ),
+            (
+                "/api/wellbeing-entitlements",
+                json!({ "name": format!("Reused {tag}"), "description": "x" }),
+            ),
+        ] {
+            let first: Value = request.post(list).json(&body).await.json();
+            assert_ne!(
+                request.post(list).json(&body).await.status_code(),
+                200,
+                "{list}: one live row for a name"
+            );
+            request
+                .delete(&format!("{list}/{}", first["pid"].as_str().unwrap()))
+                .await
+                .assert_status_ok();
+            let again = request.post(list).json(&body).await;
+            assert_eq!(again.status_code(), 200, "{list}: {}", again.text());
+        }
+    })
+    .await;
+}

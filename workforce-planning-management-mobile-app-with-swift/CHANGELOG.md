@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-24: An entry in the error list goes to the part of the form it is about, and a refusal by the service is read out instead of being an entry that does
+  nothing (WPM-T825). "1 absence", not "1 absences". Not run on a device or with VoiceOver.
 - 2026-12-24: The app says what happened (WPM-T793). A sent request and a cancellation are confirmed, with a warning when the request asks for more days than are
   left, and the year the leave starts in is shown. The warning that a sign-in could not be saved is now visible. Not run on a device or with VoiceOver.
 - 2026-12-24: One action, one key (WPM-T778, WPM-D272). A leave request and a cancellation carry an `Idempotency-Key`, and a retry of the same one keeps it

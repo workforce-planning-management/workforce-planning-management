@@ -62,6 +62,7 @@
     "payrollCompliance": "Tuân thủ tiền lương"
   },
   "pr": {
+    "sweepConfirm": "Chạy dọn dẹp? Mọi hồ sơ đã quá thời hạn lưu giữ sẽ bị xóa vĩnh viễn.",
     "retention": "Lưu giữ",
     "horizon": "Thời hạn (ngày dương lịch)",
     "pastHorizon": "Đã xóa tạm thời quá thời hạn",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Không có gì trong tháng này"
   },
   "conversion": {
+    "doneConfirm": "Chuyển người này thành nhân viên chính thức và xóa ngày kết thúc hợp đồng? Không thể hoàn tác việc này tại đây.",
     "title": "Kế hoạch chuyển đổi",
     "hint": "Điều một người dự định cho hợp đồng sử dụng này. Một kế hoạch là một quyết định do ai đó ghi nhận, không bao giờ là kết quả của thâm niên.",
     "none": "Chưa ghi nhận kế hoạch nào.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Tỷ lệ còn hiệu lực"
   },
   "qualifications": {
+    "removeConfirm": "Xóa \"{title}\"? Xác minh của mục này, nếu có, cũng mất theo.",
     "title": "Trình độ",
     "none": "Chưa ghi nhận trình độ nào.",
     "declared": "Đã khai báo",

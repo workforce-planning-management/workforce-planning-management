@@ -62,6 +62,7 @@
     "payrollCompliance": "Cumplimiento de nóminas"
   },
   "pr": {
+    "sweepConfirm": "¿Ejecutar la limpieza? Todos los registros que superan su plazo de conservación se borran para siempre.",
     "retention": "Retención",
     "horizon": "Horizonte (días naturales)",
     "pastHorizon": "Borrados lógicos más allá del horizonte",
@@ -2420,6 +2421,7 @@
     "agendaEmpty": "Nada este mes"
   },
   "conversion": {
+    "doneConfirm": "¿Convertir a esta persona en fija y borrar la fecha de fin del contrato? Aquí no se puede deshacer.",
     "title": "Plan de conversión",
     "hint": "Lo que una persona se propone hacer con esta contratación. Un plan es una decisión que alguien registra, nunca el resultado de la antigüedad.",
     "none": "No hay ningún plan registrado.",
@@ -3090,6 +3092,7 @@
     "rollupRate": "Proporción al día"
   },
   "qualifications": {
+    "removeConfirm": "¿Quitar «{title}»? También se pierde su verificación, si la hay.",
     "title": "Cualificaciones",
     "none": "No hay cualificaciones registradas.",
     "declared": "Declarada",

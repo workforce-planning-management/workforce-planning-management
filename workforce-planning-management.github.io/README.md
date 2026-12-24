@@ -127,15 +127,15 @@ step 3. Every later publish is step 4.
    git remote add github-pages git@github.com:workforce-planning-management/workforce-planning-management.github.io.git
    ```
 
-4. Commit any change to this directory, then from the monorepo root run:
+4. Merge any change to this directory into `main` and check `main` out, then from the monorepo root run:
 
    ```sh
    make publish-github-pages
    ```
 
    which runs `bin/publish-github-pages`: it checks that the remote exists, that
-   `src/content/docs.json` is current and that this directory has no uncommitted
-   change, then runs
+   `src/content/docs.json` is current, that this directory has no uncommitted
+   change and that the checkout is `origin`'s `main`, then runs
    `git subtree push --prefix=workforce-planning-management.github.io github-pages main`.
 5. Watch the "Deploy to GitHub Pages" run in the exported repository; the site is
    then at <https://workforce-planning-management.github.io/>.

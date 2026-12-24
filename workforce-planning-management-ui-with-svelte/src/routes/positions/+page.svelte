@@ -156,7 +156,7 @@
         funding_kind: funding,
         ...(overtime !== "unknown" ? { overtime_status: overtime } : {}),
         ...(critical ? { critical: true } : {}),
-        ...(fundingEnds ? { funding_ends_on: fundingEnds } : {}),
+        ...((funding === "time_limited" || funding === "external") && fundingEnds ? { funding_ends_on: fundingEnds } : {}),
         ...(funding === "programme" && programme.trim() ? { programme_ref: programme.trim() } : {}),
       });
       title = "";

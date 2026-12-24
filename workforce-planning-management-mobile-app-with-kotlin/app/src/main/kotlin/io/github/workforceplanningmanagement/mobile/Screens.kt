@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,17 +39,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.lilydesignsystem.compose.ErrorSummary
@@ -60,6 +67,7 @@ import io.github.lilydesignsystem.compose.SummaryListItem
 import io.github.lilydesignsystem.compose.Tag
 import io.github.lilydesignsystem.compose.WarningText
 import io.github.workforceplanningmanagement.mobile.core.AddressProblem
+import io.github.workforceplanningmanagement.mobile.core.DraftProblem
 import io.github.workforceplanningmanagement.mobile.core.Leave
 import io.github.workforceplanningmanagement.mobile.core.ManagedProblem
 import io.github.workforceplanningmanagement.mobile.core.LeaveDraft
@@ -67,6 +75,7 @@ import io.github.workforceplanningmanagement.mobile.core.LeaveRequest
 import io.github.workforceplanningmanagement.mobile.core.TimeOff
 import io.github.workforceplanningmanagement.mobile.core.entitledFigure
 import io.github.workforceplanningmanagement.mobile.core.remainingFigure
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private val Gap = 16.dp
@@ -83,7 +92,15 @@ private fun Heading(text: String, modifier: Modifier = Modifier, large: Boolean 
 
 @Composable
 private fun NoticeText(text: String) {
-    InsetText { Text(text, style = MaterialTheme.typography.bodyMedium) }
+    InsetText { Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Announced) }
+}
+
+/** The outcome of an action: TalkBack says it when it appears, without the person looking for it (WPM-T825). */
+private val Announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+
+@Composable
+private fun FailureText(f: Failure) {
+    WarningText(prefix = stringResource(R.string.problem_title), text = failure(f), modifier = Announced)
 }
 
 @Composable
@@ -253,7 +270,7 @@ private fun RefreshButton(onRefresh: () -> Unit) {
 private fun TimeOffMessages(state: UiState) {
     Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
         state.notice?.let { n -> NoticeText(notice(n)) }
-        state.loadFailure?.let { f -> WarningText(prefix = stringResource(R.string.problem_title), text = failure(f)) }
+        state.loadFailure?.let { f -> FailureText(f) }
         if (state.timeOff == null && state.loading) Text(stringResource(R.string.loading))
     }
 }
@@ -347,18 +364,31 @@ fun RequestLeaveScreen(
     var tried by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     val problems = if (tried) Leave.problems(draft) else emptyList()
+    val scope = rememberCoroutineScope()
+    val kinds = remember { BringIntoViewRequester() }
+    val reason = remember { FocusRequester() }
     Column(modifier.verticalScroll(rememberScrollState()).padding(Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, modifier = Touch) { Text(stringResource(R.string.leave_back)) }
         }
         Heading(stringResource(R.string.request_leave_title), large = true)
         if (problems.isNotEmpty()) {
-            ErrorSummary(title = stringResource(R.string.problem_title), problems = problems.map { Problem(draftProblem(it)) {} })
+            ErrorSummary(title = stringResource(R.string.problem_title), problems = problems.map { problem ->
+                Problem(draftProblem(problem)) {
+                    // Each entry goes to what it is about: the kinds and the reason come into view, and a date opens its picker.
+                    when (problem) {
+                        DraftProblem.KindMissing, DraftProblem.KindUnknown -> scope.launch { kinds.bringIntoView() }
+                        DraftProblem.StartMissing -> picking = "start"
+                        DraftProblem.EndMissing, DraftProblem.EndBeforeStart, DraftProblem.TooLong -> picking = "end"
+                        DraftProblem.ReasonTooLong -> reason.requestFocus()
+                    }
+                }
+            })
         }
-        failure?.let { WarningText(prefix = stringResource(R.string.problem_title), text = failure(it)) }
+        failure?.let { FailureText(it) }
 
         Heading(stringResource(R.string.leave_kind))
-        Column(Modifier.selectableGroup()) {
+        Column(Modifier.bringIntoViewRequester(kinds).selectableGroup()) {
             Leave.KINDS.forEach { kind ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -396,7 +426,7 @@ fun RequestLeaveScreen(
                 OutlinedTextField(
                     value = draft.reason,
                     onValueChange = { onChange(draft.copy(reason = it)) },
-                    modifier = fieldModifier.fillMaxWidth().testTag("reason"),
+                    modifier = fieldModifier.fillMaxWidth().focusRequester(reason).testTag("reason"),
                     minLines = 2,
                     // A no-learning field: no suggestions, so the keyboard keeps none of these words (WPM-R286).
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),

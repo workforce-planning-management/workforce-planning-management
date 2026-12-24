@@ -18,6 +18,20 @@ describe("the person's own records", () => {
     expect(myRecords({})).toEqual([]);
   });
 
+  it("starts from a job the person still has, and keeps the ones that ended", () => {
+    const [first, second] = two as [(typeof two)[0], (typeof two)[0]];
+    const data = {
+      organizations: [
+        { ...first, ends_on: "2026-06-30" },
+        { ...second, ends_on: null },
+      ],
+    };
+    const pids = (today: string) =>
+      myRecords(data, today).map((m) => m.worker_pid);
+    expect(pids("2026-06-30")).toEqual(["w1", "w2"]);
+    expect(pids("2026-07-01")).toEqual(["w2", "w1"]);
+  });
+
   it("takes the one named, and the first when the name is not theirs", () => {
     expect(recordPid(two, "w2")).toBe("w2");
     expect(recordPid(two, "someone-else")).toBe("w1");

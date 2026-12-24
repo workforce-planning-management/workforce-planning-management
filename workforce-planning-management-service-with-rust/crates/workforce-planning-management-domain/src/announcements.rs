@@ -43,6 +43,16 @@ pub fn validate(
 /// Most links one post can carry.
 pub const MAX_LINKS: usize = 3;
 
+/// Whether `url` is an **https** address of at most 500 characters with a host name and no whitespace: the only kind of address a page
+/// links to, so a link can never be a script, a downgrade, or a path on this site by mistake.
+#[must_use]
+pub fn is_https_address(url: &str) -> bool {
+    url.strip_prefix("https://")
+        .is_some_and(|rest| rest.split('/').next().is_some_and(|h| h.contains('.')))
+        && url.chars().count() <= 500
+        && !url.chars().any(char::is_whitespace)
+}
+
 /// Validate a post's link attachments: at most [`MAX_LINKS`], each with a
 /// label (1–100 characters) and an **https** address (up to 500 characters,
 /// no whitespace). Nothing else is accepted — no `javascript:`, `data:` or
@@ -59,10 +69,7 @@ pub fn validate_links(links: &[(String, String)]) -> Result<(), String> {
         if label.trim().is_empty() || label.chars().count() > 100 {
             return Err("each link needs a label (up to 100 characters)".to_string());
         }
-        let host_ok = url
-            .strip_prefix("https://")
-            .is_some_and(|rest| rest.split('/').next().is_some_and(|h| h.contains('.')));
-        if !host_ok || url.chars().count() > 500 || url.chars().any(char::is_whitespace) {
+        if !is_https_address(url) {
             return Err("each link must be an https:// address with no spaces".to_string());
         }
     }
@@ -83,7 +90,7 @@ pub fn audience_includes(
         Some(_) if is_editor => true,
         Some(dept) => reader_departments
             .iter()
-            .any(|d| d.eq_ignore_ascii_case(dept)),
+            .any(|d| crate::same_text::same_text(d, dept)),
     }
 }
 

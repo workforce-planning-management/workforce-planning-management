@@ -228,8 +228,8 @@ describe("api path map", () => {
     await wpm.removeBackup("b1");
     await wpm.workerCover("w1");
     await wpm.workerCover("w1", "2026-10-06");
-    await wpm.listAnnouncements();
-    await wpm.listAnnouncements({
+    await wpm.listAnnouncementsPage();
+    await wpm.listAnnouncementsPage({
       limit: 3,
       includeAll: true,
       organization: "organization:x",
@@ -242,7 +242,7 @@ describe("api path map", () => {
     await wpm.retireAnnouncement("a1");
     await wpm.markAnnouncementRead("a1", "w1");
     await wpm.myAnnouncementReads("w1");
-    await wpm.listAnnouncements({ department: "Finance" });
+    await wpm.listAnnouncementsPage({ department: "Finance" });
     await wpm.listRotas();
     await wpm.getRota("r1");
     await wpm.getRota("r1", { from: "2026-10-05", to: "2026-11-01" });

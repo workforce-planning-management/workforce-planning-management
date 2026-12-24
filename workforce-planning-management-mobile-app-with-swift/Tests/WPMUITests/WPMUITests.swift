@@ -54,6 +54,8 @@ private func catalog() throws -> [String: Any] {
         #expect(Words.days(1) == "1 calendar day")
         #expect(Words.days(5) == "5 calendar days")
         #expect(Words.figure(.days(0)) == "0 calendar days")
+        #expect(Words.absences(1, days: 3) == "1 absence, 3 calendar days")
+        #expect(Words.absences(4, days: 1) == "4 absences, 1 calendar day")
     }
 
     @Test func errorsUseTheServicesWords() {

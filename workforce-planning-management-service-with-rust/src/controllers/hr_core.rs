@@ -484,6 +484,9 @@ async fn update_worker(
         problems.push(message);
     }
     ensure_valid(&problems.into_vec())?;
+    if let Some(fte_percent) = payload.fte_percent {
+        super::assignments::ensure_fte_fits(&ctx, worker.pid, fte_percent).await?;
+    }
     // Where the work is done decides which rules apply to the worker, so it is HR's to set, not the person's (WPM-D144).
     if work_jurisdiction.is_some()
         && !super::policies::privileged(&ctx, &caller, &worker.organization_ref).await?

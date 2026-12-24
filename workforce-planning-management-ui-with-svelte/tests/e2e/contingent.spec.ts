@@ -980,6 +980,11 @@ test.describe("conversion plans (WPM-T164)", () => {
       path: "test-results/conversion-panel-approved.png",
     });
 
+    page.once("dialog", (dialog) => void dialog.dismiss());
+    await page.getByTestId("conversion-done").click();
+    await expect(page.getByTestId("conversion-status")).toHaveText("approved");
+    expect(moves).toEqual(["approve"]);
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByTestId("conversion-done").click();
     // A done plan is history; the form is back only for a worker still on a contract (this stub's worker is).
     await expect(page.getByTestId("conversion-history")).toContainText(

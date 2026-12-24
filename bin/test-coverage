@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Line coverage with cargo-llvm-cov, held at 95% as CI holds it (the `coverage` job in .github/workflows/ci.yml):
 # the domain crate, the whole service (with its database suites, so DATABASE_URL or DB_URL must name a PostgreSQL and
-# WORKFORCE_PLANNING_MANAGEMENT_REDIS_URL a Redis where the shared-cache suite runs), and the matcher.
+# WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL a Redis, without which the shared-cache tests skip), and the matcher.
 # Install: `cargo install cargo-llvm-cov --locked`. The service run takes about twenty minutes.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 service="$root/workforce-planning-management-service-with-rust"
 matcher="$root/workforce-planning-management-matcher-with-rust"
+
+[ -n "${WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL:-}" ] ||
+  echo "test-coverage: WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL is not set, so the Redis tests skip and the figure is lower than CI's" >&2
 
 (cd "$service" && cargo llvm-cov --locked -p workforce-planning-management-domain --lib \
   --summary-only --fail-under-lines 95)

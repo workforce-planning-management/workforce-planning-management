@@ -23,7 +23,7 @@ struct SignInView: View {
                 Section { InsetText { Text(notice) } }
             }
             if let problem {
-                ErrorSummary(title: L("error.title"), problems: [.init(problem) {}])
+                RefusalText(text: problem)
             }
             Section {
                 Text(L("signIn.intro"))

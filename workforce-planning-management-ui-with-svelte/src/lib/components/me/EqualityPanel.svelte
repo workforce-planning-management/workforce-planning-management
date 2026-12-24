@@ -37,6 +37,14 @@
   );
   $effect(() => void load());
 
+  /** Save the answers given, and take back each one set to "unanswered": it is not kept unseen (WPM-T824). */
+  async function save() {
+    const answers = Object.fromEntries(Object.entries(chosen).filter(([, v]) => v));
+    const before = view?.enabled ? Object.keys(view.declarations) : [];
+    if (Object.keys(answers).length > 0) await declareMyEquality(workerPid, answers);
+    for (const category of before.filter((c) => !answers[c])) await withdrawMyEquality(workerPid, category);
+  }
+
   async function run(action: () => Promise<unknown>) {
     error = null;
     try {
@@ -59,7 +67,7 @@
     <form
       onsubmit={(event) => {
         event.preventDefault();
-        void run(() => declareMyEquality(workerPid, Object.fromEntries(Object.entries(chosen).filter(([, v]) => v))));
+        void run(save);
       }}
     >
       {#each Object.entries(view.categories) as [category, values] (category)}

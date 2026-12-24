@@ -62,6 +62,7 @@
     "payrollCompliance": "Lønoverholdelse"
   },
   "pr": {
+    "sweepConfirm": "Kør oprydningen? Alle poster, der er ældre end opbevaringsperioden, slettes for altid.",
     "retention": "Opbevaring",
     "horizon": "Horisont (kalenderdage)",
     "pastHorizon": "Blødt slettet ud over horisonten",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Intet i denne måned"
   },
   "conversion": {
+    "doneConfirm": "Gør denne person fastansat og fjern kontraktens slutdato? Det kan ikke fortrydes her.",
     "title": "Omlægningsplan",
     "hint": "Hvad en person har til hensigt med dette engagement. En plan er en beslutning, som nogen registrerer, aldrig en følge af anciennitet.",
     "none": "Ingen plan registreret.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Andel i orden"
   },
   "qualifications": {
+    "removeConfirm": "Fjern \"{title}\"? En eventuel bekræftelse forsvinder også.",
     "title": "Kvalifikationer",
     "none": "Ingen kvalifikationer registreret.",
     "declared": "Angivet",

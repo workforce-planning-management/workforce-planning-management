@@ -62,6 +62,7 @@
     "payrollCompliance": "Loonnaleving"
   },
   "pr": {
+    "sweepConfirm": "Opschoning starten? Alle records waarvan de bewaartermijn voorbij is, worden definitief verwijderd.",
     "retention": "Bewaartermijn",
     "horizon": "Horizon (kalenderdagen)",
     "pastHorizon": "Zacht verwijderd na de horizon",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Niets in deze maand"
   },
   "conversion": {
+    "doneConfirm": "Deze persoon vast in dienst nemen en de einddatum van het contract wissen? Dit kan hier niet ongedaan worden gemaakt.",
     "title": "Omzettingsplan",
     "hint": "Wat een persoon met deze inzet van plan is. Een plan is een beslissing die iemand vastlegt, nooit een uitkomst van het aantal dienstjaren.",
     "none": "Geen plan vastgelegd.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Aandeel actueel"
   },
   "qualifications": {
+    "removeConfirm": "\"{title}\" verwijderen? Een eventuele verificatie verdwijnt ook.",
     "title": "Kwalificaties",
     "none": "Geen kwalificaties vastgelegd.",
     "declared": "Opgegeven",

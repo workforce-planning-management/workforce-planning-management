@@ -62,6 +62,7 @@
     "payrollCompliance": "Conformità delle paghe"
   },
   "pr": {
+    "sweepConfirm": "Avviare la pulizia? Tutti i record oltre il periodo di conservazione vengono eliminati per sempre.",
     "retention": "Conservazione",
     "horizon": "Orizzonte (giorni di calendario)",
     "pastHorizon": "Cancellati in modo logico oltre l'orizzonte",
@@ -2420,6 +2421,7 @@
     "agendaEmpty": "Nulla in questo mese"
   },
   "conversion": {
+    "doneConfirm": "Rendere questa persona a tempo indeterminato e cancellare la data di fine contratto? Qui non si può annullare.",
     "title": "Piano di trasformazione",
     "hint": "Che cosa una persona intende per questo incarico. Un piano è una decisione che qualcuno registra, mai un esito dell'anzianità di servizio.",
     "none": "Nessun piano registrato.",
@@ -3090,6 +3092,7 @@
     "rollupRate": "Quota in regola"
   },
   "qualifications": {
+    "removeConfirm": "Rimuovere \"{title}\"? Anche l'eventuale verifica andrà persa.",
     "title": "Qualifiche",
     "none": "Nessuna qualifica registrata.",
     "declared": "Dichiarata",

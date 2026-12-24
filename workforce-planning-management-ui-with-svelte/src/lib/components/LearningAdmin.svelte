@@ -6,7 +6,7 @@
 <script lang="ts">
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
-  import { attempt, errorText } from "#lib/write.js";
+  import { attempt, errorText, refusal } from "#lib/write.js";
   import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t } from "#lib/i18n.svelte.js";
@@ -75,7 +75,7 @@
   async function done(action: () => Promise<unknown>) {
     saved = false;
     const failed = await attempt(action);
-    message = failed?.message ?? null;
+    message = refusal(failed);
     if (failed === null) {
       saved = true;
       await reload().catch((cause) => {

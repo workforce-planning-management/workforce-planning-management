@@ -62,6 +62,7 @@
     "payrollCompliance": "Lohnabrechnungs-Compliance"
   },
   "pr": {
+    "sweepConfirm": "Bereinigung starten? Alle Datensätze nach Ablauf der Aufbewahrungsfrist werden endgültig gelöscht.",
     "retention": "Aufbewahrung",
     "horizon": "Horizont (Kalendertage)",
     "pastHorizon": "Soft-Deletes über dem Horizont",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Nichts in diesem Monat"
   },
   "conversion": {
+    "doneConfirm": "Diese Person fest anstellen und das Vertragsende löschen? Das lässt sich hier nicht rückgängig machen.",
     "title": "Umwandlungsplan",
     "hint": "Was eine Person mit diesem Vertragsverhältnis vorhat. Ein Plan ist eine Entscheidung, die jemand festhält, nie die Folge einer Dienstzeit.",
     "none": "Kein Plan erfasst.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Anteil aktuell"
   },
   "qualifications": {
+    "removeConfirm": "„{title}“ entfernen? Eine Bestätigung geht damit verloren.",
     "title": "Qualifikationen",
     "none": "Keine Qualifikationen erfasst.",
     "declared": "Angegeben",

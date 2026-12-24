@@ -4,7 +4,7 @@
   its minimum level go together.
 -->
 <script lang="ts">
-  import { attempt, errorText } from "#lib/write.js";
+  import { attempt, errorText, refusal } from "#lib/write.js";
   import { typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
@@ -66,7 +66,7 @@
         min_level: typedWhole(level, t("qualifications.level"), 1),
       }),
     );
-    error = failed?.message ?? null;
+    error = refusal(failed);
     if (failed === null) {
       title = kind = framework = level = "";
       reads += 1;

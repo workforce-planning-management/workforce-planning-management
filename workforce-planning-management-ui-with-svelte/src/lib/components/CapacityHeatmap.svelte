@@ -13,6 +13,8 @@
     name: string;
     over_months: number;
     unknown_months: number;
+    /** False when a linked application has sent no demand: its figure is not known, and is never shown as 0 (WPM-D141). */
+    demand_known?: boolean;
     cells: Array<{
       month: string;
       supply_centi: number;
@@ -55,7 +57,7 @@
             <td class="cell {cell.status}" data-status={cell.status} data-testid="heat-cell">
               <span class="mark" aria-hidden="true">{MARK[cell.status]}</span>
               <span class="word">{stateLabel(cell.status)}</span>
-              <span class="nums">{fte(cell.supply_centi)} / {fte(cell.demand_centi)}</span>
+              <span class="nums">{fte(cell.supply_centi)} / {pool.demand_known === false ? "?" : fte(cell.demand_centi)}</span>
             </td>
           {/each}
         </tr>

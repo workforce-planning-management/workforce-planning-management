@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { attempt, errorText } from "#lib/write.js";
+  import { attempt, errorText, refusal } from "#lib/write.js";
   import { typedAmount } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
@@ -69,7 +69,7 @@
   async function done(action: () => Promise<unknown>) {
     saved = false;
     const failed = await attempt(action);
-    message = failed?.message ?? null;
+    message = refusal(failed);
     if (failed === null) {
       saved = true;
       reads += 1;

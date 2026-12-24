@@ -1221,3 +1221,45 @@ async fn a_conversion_is_refused_once_employment_has_ended() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: a plan for somebody with no recorded contract end is listed, and a blank department is refused, not written to the worker.
+async fn an_open_plan_without_a_contract_end_is_listed_and_a_blank_department_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let day = |n: i64| {
+            (workforce_planning_management::dates::today() + workforce_planning_management::dates::days(n)).to_string()
+        };
+        let made: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": a_person(), "organization_ref": org, "worker_number": "CN-1", "display_name": "No End",
+                "employment_type": "contractor", "engagement_ends_on": day(60), "department": "engineering",
+                "job_title": "Engineer", "hired_on": "2026-01-05",
+            }))
+            .await
+            .json();
+        let w = made["pid"].as_str().unwrap();
+        // A row from before an end date was asked for.
+        sqlx::query("UPDATE workers SET engagement_ends_on = NULL WHERE pid = $1::uuid")
+            .bind(w)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let plans = format!("/api/workers/{w}/conversion-plans");
+        let plan = |department: &str| {
+            json!({ "intent": "convert", "target_on": day(10), "post_funding_kind": "core", "department": department })
+        };
+        for blank in ["", "   "] {
+            assert_eq!(request.post(&plans).json(&plan(blank)).await.status_code(), 422, "{blank:?}");
+        }
+        let kept: Value = request.post(&plans).json(&plan(" Research ")).await.json();
+        assert_eq!(kept["department"], "Research", "{kept}");
+        let listed: Vec<Value> = request.get(&format!("/api/conversion-plans?organization={org}")).await.json();
+        assert_eq!(listed.len(), 1);
+        assert_eq!((listed[0]["worker_number"].as_str(), &listed[0]["engagement_ends_on"]), (Some("CN-1"), &Value::Null));
+    })
+    .await;
+}

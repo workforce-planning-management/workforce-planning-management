@@ -121,7 +121,10 @@ pub fn eligible(
         }
     }
     let contains = |list: &[String], value: &str| {
-        list.is_empty() || list.iter().any(|entry| entry.eq_ignore_ascii_case(value))
+        list.is_empty()
+            || list
+                .iter()
+                .any(|entry| crate::same_text::same_text(entry, value))
     };
     contains(predicates.departments, department) && contains(predicates.job_titles, job_title)
 }

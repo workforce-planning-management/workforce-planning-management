@@ -53,6 +53,8 @@
     workersOn = value(r.workers_informed_on) ?? "";
     months = value(r.log_retention_months);
     note = value(r.retention_note) ?? "";
+    // A consultation named for one feature is never sent with another (WPM-T824).
+    consultation = "";
   }
 
   async function save() {

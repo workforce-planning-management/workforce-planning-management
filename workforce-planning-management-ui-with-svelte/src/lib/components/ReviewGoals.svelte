@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { guardedLoad } from "#lib/loader.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { recordGoalOutcome, reviewGoals, type ReviewGoalsView } from "#lib/api/wpm.js";
@@ -34,6 +35,16 @@
     void load();
   });
 
+  /** The cycle, its period and the status: several reviews of one status are told apart (WPM-T824). */
+  const label = (review: Review) =>
+    [
+      review.cycle_name,
+      review.period_start && review.period_end ? `${formatDate(review.period_start)} – ${formatDate(review.period_end)}` : null,
+      `${t("goals.reviewStatus")}: ${tv(review.status)}`,
+    ]
+      .filter((part) => part)
+      .join(" · ");
+
   const outcome = (value: string | null) => (value ? tv(value) : "—");
 
   async function record(goal: string) {
@@ -56,7 +67,7 @@
     <select bind:value={chosen} aria-label={t("goals.reviewGoals")} data-testid="review-goals-pick">
       <option value="" disabled>{t("goals.pickReview")}</option>
       {#each reviews as review (review.pid)}
-        <option value={review.pid}>{t("goals.reviewStatus")}: {tv(review.status)}</option>
+        <option value={review.pid}>{label(review)}</option>
       {/each}
     </select>
     {#if view?.frozen}

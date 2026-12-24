@@ -823,3 +823,46 @@ async fn a_person_whose_notice_is_withdrawn_is_active_again() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: the worker's own FTE is their primary assignment's, so raising it may not take the total over 100 either.
+async fn raising_a_workers_fte_counts_their_other_assignments() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let w = seed_worker!(
+            &request,
+            &org,
+            format!("AF-{}", uuid::Uuid::new_v4().simple()),
+            None
+        )
+        .await;
+        activate!(&request, &w).await;
+        let set = |fte: i32| {
+            let (request, w) = (&request, w.clone());
+            async move {
+                request
+                    .put(&format!("/api/workers/{w}"))
+                    .json(&json!({ "fte_percent": fte }))
+                    .await
+            }
+        };
+        set(60).await.assert_status_ok();
+        request
+            .post(&format!("/api/workers/{w}/assignments"))
+            .json(&json!({ "job_title": "Trainer", "department": "learning", "fte_percent": 40 }))
+            .await
+            .assert_status_ok();
+        let over = set(80).await;
+        assert_eq!(over.status_code(), 422, "{}", over.text());
+        assert!(
+            over.text().contains("120"),
+            "the total is named: {}",
+            over.text()
+        );
+        set(50).await.assert_status_ok();
+        set(60).await.assert_status_ok();
+    })
+    .await;
+}

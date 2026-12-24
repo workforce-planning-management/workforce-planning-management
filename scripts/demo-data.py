@@ -11,6 +11,7 @@ library only. Every name is obviously fictitious. Writes are rate-limited by the
 waits the time it is told and carries on. A step that fails prints one line and the rest still run.
 """
 import datetime as dt
+import http.client
 import json
 import sys
 import time
@@ -37,12 +38,18 @@ def call(method, path, body=None, quiet=False):
                 return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                time.sleep(int(e.headers.get("retry-after", "10")) + 1)
+                wait = e.headers.get("retry-after", "")
+                time.sleep((int(wait) if wait.isdigit() else 10) + 1)
                 continue
             if not quiet:
                 msg = e.read()[:160].decode(errors="replace")
                 failures.append(f"{method} {path} -> {e.code} {msg}")
                 print(f"  ! {method} {path} -> {e.code} {msg}")
+            return None
+        except (OSError, http.client.HTTPException, json.JSONDecodeError) as e:  # no answer, a broken one, or one that is not JSON
+            if not quiet:
+                failures.append(f"{method} {path} -> {e}")
+                print(f"  ! {method} {path} -> {e}")
             return None
     return None
 
@@ -53,6 +60,19 @@ def get(path):
 
 def day(n):
     return str(TODAY + dt.timedelta(days=n))
+
+
+def years(n):
+    """Today n years on; 29 February becomes 28 February."""
+    try:
+        return str(TODAY.replace(year=TODAY.year + n))
+    except ValueError:
+        return str(TODAY.replace(year=TODAY.year + n, day=28))
+
+
+def pid(row):
+    """The pid of what an earlier step made; None when that step failed, so the service refuses this one and it prints its line."""
+    return row["pid"] if row else None
 
 
 def month(n):
@@ -72,7 +92,7 @@ for _ in range(15):  # the service may still be starting
         break
     time.sleep(2)
 if not workers:
-    sys.exit("No workers: run `cargo run -- task seed` first.")
+    sys.exit(f"No workers at {BASE}: start the service there and run `cargo run -- task seed` first.")
 ORG = workers[0]["organization_ref"]
 by_dept = {}
 for w in workers:
@@ -157,17 +177,17 @@ if rp and sk_db and sk_ir and sk_sm:
         call("PUT", f"/workers/{w['pid']}/skills", {"skill_pid": sk_db["pid"], "proficiency": [5, 4, 3, 3, 2, 2][i], "target": 4})
         call("PUT", f"/workers/{w['pid']}/skills", {"skill_pid": sk_ir["pid"], "proficiency": [4, 3, 3, 2, 2, 1][i], "target": 4})
         call("PUT", f"/workers/{w['pid']}/skills", {"skill_pid": sk_sm["pid"], "proficiency": [3, 3, 2, 2, 1, 1][i], "target": 3})
-    if len(eng) > 1:
+    if len(eng) > 2:
         call("POST", f"/workers/{eng[2]['pid']}/backups", {"backup_pid": eng[1]["pid"]})
 
 step("capacity: a skill pool, claims, a start decision")
 pool = call("POST", "/skill-pools", {"organization_ref": ORG, "name": "Platform engineers", "operations_reservation_bp": 2000})
 if pool:
-    call("POST", f"/skill-pools/{pool['pid']}/members", {"skill_pid": sk_db["pid"], "min_proficiency": 1})
+    call("POST", f"/skill-pools/{pool['pid']}/members", {"skill_pid": pid(sk_db), "min_proficiency": 1})
     for org in region_orgs[:2]:
         rp_pool = call("POST", "/skill-pools", {"organization_ref": org, "name": "Regional delivery", "operations_reservation_bp": 1500})
         if rp_pool:
-            call("POST", f"/skill-pools/{rp_pool['pid']}/members", {"role_profile_pid": rp["pid"]})
+            call("POST", f"/skill-pools/{rp_pool['pid']}/members", {"role_profile_pid": pid(rp)})
             call("PUT", "/programme-demands", {"programme_ref": PROG2, "pool_pid": rp_pool["pid"], "month": str(month(1)), "fte_centi": 150})
     for n, fte in enumerate([300, 500, 800, 1100]):
         call("PUT", "/programme-demands", {"programme_ref": PROG, "pool_pid": pool["pid"], "month": str(month(n)), "fte_centi": fte})
@@ -228,12 +248,12 @@ if ft:
     call("POST", f"/workers/{ft[0]['pid']}/conversion-plans", {"intent": "convert", "target_on": day(30), "post_funding_kind": "core", "reason": "Fictitious: the post is now core funded"})
 
 step("workforce plan with demand and objectives")
-plan = call("POST", "/workforce-plans", {"name": "Next two years", "organization_ref": ORG, "horizon_start": day(0), "horizon_end": str(TODAY.replace(year=TODAY.year + 2)), "attrition_bp": 800})
+plan = call("POST", "/workforce-plans", {"name": "Next two years", "organization_ref": ORG, "horizon_start": day(0), "horizon_end": years(2), "attrition_bp": 800})
 if plan:
-    nxt = str(TODAY.replace(year=TODAY.year + 1))
+    nxt = years(1)
     call("PUT", f"/workforce-plans/{plan['pid']}/demand-lines", {"department": "engineering", "target_on": nxt, "target_headcount": 14, "programme_ref": PROG})
     call("PUT", f"/workforce-plans/{plan['pid']}/demand-lines", {"department": "clinical", "target_on": nxt, "target_headcount": 9})
-    call("PUT", f"/workforce-plans/{plan['pid']}/demand-lines", {"department": "finance", "target_on": nxt, "target_headcount": 7, "basis": "fixed_term", "expected_ends_on": str(TODAY.replace(year=TODAY.year + 2))})
+    call("PUT", f"/workforce-plans/{plan['pid']}/demand-lines", {"department": "finance", "target_on": nxt, "target_headcount": 7, "basis": "fixed_term", "expected_ends_on": years(2)})
     call("POST", f"/workforce-plans/{plan['pid']}/objectives", {"title": "Grow platform capacity"})
     call("POST", f"/workforce-plans/{plan['pid']}/status", {"to": "active"})
 
@@ -265,8 +285,9 @@ if len(eng) > 3:
 
 step("reviews, goals, succession")
 cyc = call("POST", "/review-cycles", {"name": "Annual review", "period_start": day(-300), "period_end": day(-10)})
-if cyc and perm:
-    rv = call("POST", f"/review-cycles/{cyc['pid']}/reviews", {"worker_pid": perm[0]["pid"], "reviewer_ref": "worker:" + (eng[0]["pid"] if eng else perm[1]["pid"])})
+reviewer = next((w for w in eng + perm[1:] if w is not perm[0]), None) if perm else None
+if cyc and reviewer:
+    rv = call("POST", f"/review-cycles/{cyc['pid']}/reviews", {"worker_pid": perm[0]["pid"], "reviewer_ref": "worker:" + reviewer["pid"]})
     if rv:
         call("POST", f"/reviews/{rv['pid']}/goals", {"title": "Run the incident drill", "weight_percent": 50})
 sp = call("POST", "/succession-plans", {"role_title": "Head of Platform", "department": "engineering", "criticality": 5, "incumbent_pid": eng[0]["pid"] if eng else None})
@@ -277,7 +298,7 @@ step("CPD and development plans")
 call("POST", "/cpd-requirements", {"name": "Annual CPD hours", "unit": "hours", "required": 30, "period_start": day(-100), "period_end": day(260)})
 if eng:
     call("POST", f"/workers/{eng[0]['pid']}/cpd-entries", {"entry_date": day(-20), "activity": "Conference talk", "category": "conference", "unit": "hours", "amount": 6})
-    if sk_db and perm:
+    if sk_db and sk_ir and sk_sm and perm:
         # The demo user's own board (the first permanent worker, as the demo's memberships say): one step in each status.
         dp = call("POST", f"/workers/{perm[0]['pid']}/development-plans", {"kind": "upskill", "rationale": "Fictitious", "target_on": day(180), "items": [
             {"skill_pid": sk_db["pid"], "current_level": 2, "target_level": 4, "method": "course", "course_ref": PLAT_201, "due_on": day(120)},
@@ -286,7 +307,7 @@ if eng:
         ]})
         if dp:
             call("POST", f"/development-plans/{dp['pid']}/status", {"to": "active"})
-            plan_items = (get(f"/workers/{perm[0]['pid']}/development-plans") or {}).get("plans", [{}])[0].get("items", [])
+            plan_items = ((get(f"/workers/{perm[0]['pid']}/development-plans") or {}).get("plans") or [{}])[0].get("items", [])
             for it, to in zip(plan_items, ["planned", "in_progress", "achieved"]):
                 if to != "planned":
                     call("PUT", f"/development-plan-items/{it['pid']}", {"status": to})

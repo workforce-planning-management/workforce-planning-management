@@ -515,7 +515,7 @@ async fn from_sfia(
                 pid
             } else {
                 let taken_name = sqlx::query_scalar!(
-                    r#"SELECT 1 AS "one!" FROM skills WHERE name = $1 LIMIT 1"#,
+                    r#"SELECT 1 AS "one!" FROM skills WHERE name = $1 AND deleted_at IS NULL LIMIT 1"#,
                     sfia.name,
                 )
                 .fetch_optional(&mut *tx)

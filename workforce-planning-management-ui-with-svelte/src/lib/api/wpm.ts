@@ -2227,22 +2227,24 @@ export function workerCover(
 }
 
 /** The announcement feed: live posts, pinned first then newest. */
-export function listAnnouncements(
+export function listAnnouncementsPage(
   options?: {
     limit?: number;
+    cursor?: string | null;
     includeAll?: boolean;
     organization?: string;
     department?: string;
   },
   init?: FetchLike,
-): Promise<Announcement[]> {
+): Promise<Page<Announcement>> {
   const params = new URLSearchParams();
   if (options?.organization) params.set("organization", options.organization);
   if (options?.department) params.set("department", options.department);
   if (options?.includeAll) params.set("include", "all");
   if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.cursor) params.set("cursor", options.cursor);
   const qs = params.size ? `?${params}` : "";
-  return api(`/announcements${qs}`, init);
+  return apiPage(`/announcements${qs}`, init);
 }
 
 /** Post an announcement (organization editors). */
@@ -5392,6 +5394,8 @@ export function checkInGoal(
     note?: string;
     measure_pid?: string;
     current_value?: number;
+    /** For a measure that is done or not. */
+    done?: boolean;
   },
 ): Promise<{ pid: string }> {
   return api(`/me/goals/${pid}/check-ins`, { method: "POST", body: checkIn });

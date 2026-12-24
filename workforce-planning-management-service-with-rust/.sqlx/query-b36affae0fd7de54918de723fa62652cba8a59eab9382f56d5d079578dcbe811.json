@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pay_assessment_records r SET category = $3\n          WHERE organization_ref = $1 AND lower(category) = lower($2)\n            AND (lower($2) = lower($3)\n                 OR NOT EXISTS (SELECT 1 FROM pay_assessment_records o\n                                 WHERE o.organization_ref = $1 AND o.reported_on = r.reported_on\n                                   AND lower(o.category) = lower($3)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b36affae0fd7de54918de723fa62652cba8a59eab9382f56d5d079578dcbe811"
+}

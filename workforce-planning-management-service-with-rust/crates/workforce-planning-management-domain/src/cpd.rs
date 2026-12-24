@@ -104,7 +104,7 @@ pub fn in_period(date: Date, start: Date, end: Date) -> bool {
 /// matches case-insensitively.
 #[must_use]
 pub fn applies_to(requirement_job_title: Option<&str>, worker_job_title: &str) -> bool {
-    requirement_job_title.is_none_or(|t| t.trim().eq_ignore_ascii_case(worker_job_title.trim()))
+    requirement_job_title.is_none_or(|t| crate::same_text::same_text(t, worker_job_title))
 }
 
 /// Progress against a requirement, in hundredths of a unit.

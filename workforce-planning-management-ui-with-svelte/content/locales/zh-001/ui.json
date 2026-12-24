@@ -62,6 +62,7 @@
     "payrollCompliance": "薪资合规"
   },
   "pr": {
+    "sweepConfirm": "要运行清理吗？所有超过保留期限的记录将被永久删除。",
     "retention": "保留",
     "horizon": "期限（自然日）",
     "pastHorizon": "超过期限的软删除",
@@ -2402,6 +2403,7 @@
     "agendaEmpty": "本月没有内容"
   },
   "conversion": {
+    "doneConfirm": "要将此人转为长期员工并清除合同结束日期吗？此处无法撤销。",
     "title": "转正计划",
     "hint": "某人打算如何处理这份聘用。计划是有人记录下的决定，绝不是服务年限的自然结果。",
     "none": "尚未记录计划。",
@@ -3070,6 +3072,7 @@
     "rollupRate": "在有效期内的比例"
   },
   "qualifications": {
+    "removeConfirm": "要移除“{title}”吗？其核实记录也会一并删除。",
     "title": "资格",
     "none": "尚未记录任何资格。",
     "declared": "已申报",

@@ -41,7 +41,7 @@ The two siblings that overlap WPM most, contact-relationship-management and proj
 
 Family envelope via the `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` seam (default
 `memory`; Postgres outbox rows share the mutation's transaction under
-`outbox`). Event kinds are listed in [audit.md](audit.md).
+`outbox`; any other word stops the service at its start, WPM-T823). Event kinds are listed in [audit.md](audit.md).
 
 ## Proposed additions (WPM-R149–R151; spec round WPM-T268, 2026-10-24)
 

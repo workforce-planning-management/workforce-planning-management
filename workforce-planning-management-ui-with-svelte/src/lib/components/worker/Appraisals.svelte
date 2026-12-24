@@ -50,7 +50,8 @@
 
   const roster = createPeople();
 
-  let requestScores = $state<Record<string, number>>({});
+  // Empty until the rater chooses: a score nobody gave is never sent as a 3 (WPM-T824).
+  let requestScores = $state<Record<string, number | null>>({});
   let requestComment = $state("");
   let openRequest = $state<string | null>(null);
   let openAppraisal = $state<Awaited<ReturnType<typeof getAppraisal>> | null>(null);
@@ -59,7 +60,7 @@
   let nomineePid = $state("");
   let nomineeGroup = $state<"manager" | "peer" | "report">("peer");
   let raterPid = $state("");
-  let raterScores = $state<Record<string, number>>({});
+  let raterScores = $state<Record<string, number | null>>({});
   let raterComment = $state("");
   // The competencies a new 360 asks about (WPM-T485): the person running it names them, up to twelve; the three the button
   // used to fix are the starting text.
@@ -70,6 +71,11 @@
       .map((c) => c.trim())
       .filter((c) => c !== ""),
   );
+
+  const blank = (asked: string[]) => Object.fromEntries(asked.map((c) => [c, null]));
+  const given = (scores: Record<string, number | null>) =>
+    Object.fromEntries(Object.entries(scores).filter((e): e is [string, number] => e[1] !== null));
+  const allGiven = (asked: string[], scores: Record<string, number | null>) => asked.every((c) => typeof scores[c] === "number");
 
   async function toggleAppraisal(appraisalPid: string, keepOpen = false) {
     onfail(null);
@@ -82,10 +88,17 @@
       openAppraisal = await getAppraisal(appraisalPid);
       openReport = openAppraisal.status === "shared" ? await appraisalReport(appraisalPid) : null;
       if (canSetUp && !colleagues.length) colleagues = await roster.load();
-      raterScores = Object.fromEntries(openAppraisal.competencies.map((c) => [c, 3]));
+      // Reading the same one again keeps what is typed; another one starts empty.
+      if (!keepOpen) startRater(openAppraisal.competencies);
     } catch (cause) {
       onfail(errorText(cause));
     }
+  }
+
+  /** One rater's scores and comment are never left for the next (WPM-T824). */
+  function startRater(asked: string[]) {
+    raterScores = blank(asked);
+    raterComment = "";
   }
 
   // Whenever the page reads the appraisals again, the one that is open is read again with them.
@@ -121,7 +134,8 @@
           {#each request.competencies as competency (competency)}
             <label>
               {competency}
-              <select bind:value={requestScores[competency]}>
+              <select bind:value={requestScores[competency]} required>
+                <option value={null}></option>
                 {#each [1, 2, 3, 4, 5] as score (score)}
                   <option value={score}>{score}</option>
                 {/each}
@@ -130,8 +144,9 @@
           {/each}
           <input placeholder={t("labels.comment")} aria-label={t("labels.comment")} bind:value={requestComment} />
           <button
+            disabled={!allGiven(request.competencies, requestScores)}
             onclick={() => void act(async () => {
-              await respondAppraisal(request.appraisal_pid, pid, requestScores, requestComment.trim() || undefined, mine);
+              await respondAppraisal(request.appraisal_pid, pid, given(requestScores), requestComment.trim() || undefined, mine);
               openRequest = null;
             })}
           >{t("ap.respond")}</button>
@@ -139,7 +154,7 @@
           <button
             onclick={() => {
               openRequest = request.appraisal_pid;
-              requestScores = Object.fromEntries(request.competencies.map((c) => [c, 3]));
+              requestScores = blank(request.competencies);
               requestComment = "";
             }}
           >{t("ap.respond")}</button>
@@ -206,7 +221,7 @@
             onclick={() => void act(() => nominateRater(appraisal.pid, nomineePid, nomineeGroup))}
           >{t("ap.nominate")}</button>
         {:else if canSetUp && openAppraisal.status === "collecting"}
-          <select aria-label={t("labels.rater")} bind:value={raterPid}>
+          <select aria-label={t("labels.rater")} bind:value={raterPid} onchange={() => startRater(openAppraisal?.competencies ?? [])}>
             <option value="">—</option>
             {#each openAppraisal.nominations.filter((n) => !n.responded) as nomination (nomination.pid)}
               <option value={nomination.rater_pid}>{nomination.display_name ?? nomination.rater_pid.slice(0, 8)}</option>
@@ -215,7 +230,8 @@
           {#each openAppraisal.competencies as competency (competency)}
             <label>
               {competency}
-              <select bind:value={raterScores[competency]}>
+              <select bind:value={raterScores[competency]} required>
+                <option value={null}></option>
                 {#each [1, 2, 3, 4, 5] as score (score)}
                   <option value={score}>{score}</option>
                 {/each}
@@ -224,8 +240,12 @@
           {/each}
           <input placeholder={t("labels.comment")} aria-label={t("labels.comment")} bind:value={raterComment} />
           <button
-            disabled={!raterPid}
-            onclick={() => void act(() => respondAppraisal(appraisal.pid, raterPid, raterScores, raterComment.trim() || undefined))}
+            disabled={!raterPid || !allGiven(openAppraisal.competencies, raterScores)}
+            onclick={() => void act(async () => {
+              await respondAppraisal(appraisal.pid, raterPid, given(raterScores), raterComment.trim() || undefined);
+              raterPid = "";
+              startRater(openAppraisal?.competencies ?? []);
+            })}
           >{t("ap.respond")}</button>
         {/if}
         {#if openReport}

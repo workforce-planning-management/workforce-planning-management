@@ -97,7 +97,8 @@
         intent,
         target_on: targetOn,
         ...(fundingKind ? { post_funding_kind: fundingKind } : {}),
-        ...(fundingEndsOn ? { post_funding_ends_on: fundingEndsOn } : {}),
+        // Asked only for funding that ends: a date typed before the choice changed is not sent (WPM-T822).
+        ...(fundingKind && fundingKind !== "core" && fundingEndsOn ? { post_funding_ends_on: fundingEndsOn } : {}),
         ...(reviewOn ? { review_on: reviewOn } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       });
@@ -220,7 +221,9 @@
             </button>
           {/if}
           {#if open.status === "approved" && open.intent === "convert"}
-            <button type="button" data-testid="conversion-done" onclick={() => void act(() => moveConversionPlan(open.pid, "done"))}>
+            <button type="button" data-testid="conversion-done" onclick={() => {
+              if (window.confirm(t("conversion.doneConfirm"))) void act(() => moveConversionPlan(open.pid, "done"));
+            }}>
               {t("conversion.done")}
             </button>
           {/if}

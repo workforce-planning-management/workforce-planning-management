@@ -442,9 +442,15 @@ test.describe("Worker page panels", () => {
     const requests = page.getByTestId("appraisal-requests");
     await requests.getByRole("button", { name: "Respond" }).click();
     await requests.getByLabel("Comment (optional)").fill("Clear and kind");
+    // No score is filled in for the rater, and nothing is sent until each is given.
+    await expect(requests.getByLabel("communication")).toHaveValue("");
+    await expect(
+      requests.getByRole("button", { name: "Respond" }),
+    ).toBeDisabled();
+    await requests.getByLabel("communication").selectOption("4");
     await requests.getByRole("button", { name: "Respond" }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]).toContain('"comment":"Clear and kind"');
-    expect(writes[0]).toContain('"communication":3');
+    expect(writes[0]).toContain('"communication":4');
   });
 });

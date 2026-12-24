@@ -82,10 +82,11 @@ publish-github-pages:
 	bin/publish-github-pages
 
 ##
-# make run-demo: Start the demo.
+# make run-demo: Start the demo: the service and the interface side by side, until Ctrl-C.
 ##
 .PHONY: run-demo
-run-demo: run-demo-service run-demo-ui
+run-demo:
+	$(MAKE) -j2 run-demo-service run-demo-ui
 
 ##
 # make run-demo-service: Start the demo back-end service.

@@ -673,6 +673,7 @@ impl App {
                 Err(message) => return Err(Error::string(&message)),
             }
         }
+        crate::streaming::EventTransport::from_env().map_err(|message| Error::string(&message))?;
         auth::startup_check(
             auth::require_auth(),
             production,

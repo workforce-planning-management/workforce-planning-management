@@ -92,7 +92,13 @@ impl EntitlementPayload {
             problems.push("benefit_plan_pid requires kind `benefit`");
         }
         problems.require_text("description", &self.description);
-        problems.cap_opt("info_url", self.info_url.as_deref());
+        if self
+            .info_url
+            .as_deref()
+            .is_some_and(|url| !crate::rules::announcements::is_https_address(url))
+        {
+            problems.push("info_url must be an https:// address with no spaces");
+        }
         problems.cap_list("departments", &self.departments);
         problems.cap_list("job_titles", &self.job_titles);
         if !rules::valid_doses(self.doses) {

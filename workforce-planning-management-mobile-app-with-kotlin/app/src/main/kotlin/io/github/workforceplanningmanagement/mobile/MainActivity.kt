@@ -79,7 +79,9 @@ class MainActivity : ComponentActivity() {
             viewModel = vm
             WpmTheme { App(vm, resumeTick = resumeTick, onOpenBrowser = ::openBrowser) }
         }
-        handle(intent)
+        // A screen made again (turned, or resized) still holds the intent that started it: the redirect was dealt with the first time,
+        // and its code works once (WPM-T825).
+        if (savedInstanceState == null) handle(intent)
     }
 
     override fun onResume() {

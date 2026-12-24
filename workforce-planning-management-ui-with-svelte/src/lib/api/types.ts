@@ -742,6 +742,10 @@ export interface ComparisonRow {
 export interface Review {
   pid: string;
   cycle_pid: string;
+  /** The review cycle's name and period, which tell one review from another (WPM-T824). */
+  cycle_name?: string | null;
+  period_start?: string | null;
+  period_end?: string | null;
   worker_pid: string;
   reviewer_ref: string;
   status: string;

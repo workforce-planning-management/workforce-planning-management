@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT 1 AS \"one!\" FROM skills WHERE name = $1 LIMIT 1",
+  "query": "SELECT 1 AS \"one!\" FROM skills WHERE name = $1 AND deleted_at IS NULL LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "bc3b8a7089481f940714bb0c2da1b74b6edee2a6f25d8f88049acea8859e2c8f"
+  "hash": "111aee1d17666c10d292b54e416700a871fece5425ebe760cdb333fb3406a702"
 }

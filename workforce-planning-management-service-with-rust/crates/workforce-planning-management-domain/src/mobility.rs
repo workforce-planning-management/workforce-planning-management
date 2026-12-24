@@ -70,7 +70,7 @@ pub fn interest_target(has_role: bool, has_requisition: bool) -> Result<Target, 
 /// Whether two job titles are the same role (trimmed, case-insensitive).
 #[must_use]
 pub fn same_title(a: &str, b: &str) -> bool {
-    a.trim().eq_ignore_ascii_case(b.trim())
+    crate::same_text::same_text(a, b)
 }
 
 #[cfg(test)]

@@ -99,6 +99,7 @@ collections:
             required: false
             i18n: true
             fields:
+              - { name: "sweepConfirm", label: "Sweep Confirm", widget: string, required: false, i18n: true }
               - { name: "retention", label: "Retention", widget: string, required: false, i18n: true }
               - { name: "horizon", label: "Horizon", widget: string, required: false, i18n: true }
               - { name: "pastHorizon", label: "Past Horizon", widget: string, required: false, i18n: true }
@@ -3289,6 +3290,7 @@ collections:
             required: false
             i18n: true
             fields:
+              - { name: "doneConfirm", label: "Done Confirm", widget: text, required: false, i18n: true }
               - { name: "title", label: "Title", widget: string, required: false, i18n: true }
               - { name: "hint", label: "Hint", widget: text, required: false, i18n: true }
               - { name: "none", label: "None", widget: string, required: false, i18n: true }
@@ -4172,6 +4174,7 @@ collections:
             required: false
             i18n: true
             fields:
+              - { name: "removeConfirm", label: "Remove Confirm", widget: string, required: false, i18n: true }
               - { name: "title", label: "Title", widget: string, required: false, i18n: true }
               - { name: "none", label: "None", widget: string, required: false, i18n: true }
               - { name: "declared", label: "Declared", widget: string, required: false, i18n: true }
