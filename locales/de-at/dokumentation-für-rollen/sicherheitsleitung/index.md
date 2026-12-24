@@ -21,12 +21,8 @@
 ## Bekannte Lücken, wie erfasst
 
 - Es wurde kein unabhängiger Penetrationstest durchgeführt. Die Tests schrieb die Autorin oder der Autor.
-- Actions sind per Tag fixiert, nicht per Digest, und Images sind nicht signiert.
 - Ratenbegrenzungen gelten je Instanz.
-- Die Anwendung nutzt die Datenbankrolle, die ihr gegeben wird; ein Satz von Rollen mit geringsten Rechten wird nicht mitgeliefert.
-- Das Widerrufen von Token und deren maximales Alter liegen bei Ihrem Identitätsanbieter.
-- Der Pfad des Inhaltsmanagers lädt ein Skript von einem öffentlichen CDN ohne fixierte Version und ohne Integritäts-Hash.
-- Protokolle wurden nicht auf personenbezogene Daten geprüft, und das Prüfprotokoll wird nicht in ein Überwachungssystem exportiert.
+- Das Widerrufen von Token liegt bei Ihrem Identitätsanbieter.
 - Verwaltetes Redis (Cluster, Sentinel, Zugriffskontroll-Benutzer) wurde nicht ausprobiert.
 
 ## Was nur Menschen tun können

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM skill_mappings WHERE from_skill_pid = $1 OR to_skill_pid = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "588a52bbf971485cb32f29f949a56f07590503e5bbba19cd6529e99c62cd773a"
+}

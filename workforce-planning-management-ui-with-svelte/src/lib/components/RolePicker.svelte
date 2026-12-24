@@ -41,6 +41,13 @@
       .map(([label, items]) => ({ label, items: items.sort((x, y) => (x.level_order ?? 0) - (y.level_order ?? 0)) }));
   });
 
+  /** Enter searches; it does not send the form around this field (WPM-T824). */
+  function onEnter(event: KeyboardEvent) {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    void search();
+  }
+
   async function search() {
     error = null;
     try {
@@ -67,7 +74,7 @@
   </select>
 {:else}
   <span>
-    <input aria-label={t("comp.rolePicker.search_occupations")} bind:value={query} minlength="2" placeholder={t("comp.rolePicker.search_esco_occupations")} />
+    <input aria-label={t("comp.rolePicker.search_occupations")} bind:value={query} onkeydown={onEnter} minlength="2" placeholder={t("comp.rolePicker.search_esco_occupations")} />
     <button type="button" onclick={() => void search()}>{t("comp.rolePicker.search")}</button>
   </span>
   <ul>

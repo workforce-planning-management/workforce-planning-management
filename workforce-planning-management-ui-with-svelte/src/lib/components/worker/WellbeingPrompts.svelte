@@ -72,7 +72,7 @@
         {#if prompt.kind === "reminder"}<span class="chip">{t("wb.reminder")}</span>{/if}
         <br />
         {prompt.description}
-        {#if prompt.info_url}
+        {#if prompt.info_url?.startsWith("https://")}
           · <a href={prompt.info_url} target="_blank" rel="noreferrer">{t("wb.info")}</a>
         {/if}
         <br />

@@ -22,12 +22,8 @@ what has nobody tested?
 ## Known gaps, as recorded
 
 - No independent penetration test has been done. The tests were written by the author.
-- Actions are pinned by tag, not by digest, and images are not signed.
 - Rate limits are per instance.
-- The application uses whatever database role it is given; no least-privilege role set is provided.
-- Token revocation and maximum token age are your identity provider's.
-- The content manager's path loads a script from a public CDN without a pinned version or an integrity hash.
-- Logs have not been checked for personal data, and the audit trail is not exported to a monitoring system.
+- Token revocation is your identity provider's.
 - A managed Redis (cluster, sentinel, access-control users) has not been tried.
 
 ## What only people can do

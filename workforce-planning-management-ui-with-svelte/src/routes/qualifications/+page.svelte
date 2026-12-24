@@ -6,7 +6,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { formatDate } from "#lib/locale-format.js";
-  import { attempt, errorText } from "#lib/write.js";
+  import { attempt, errorText, refusal } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import QualificationRollup from "#lib/components/QualificationRollup.svelte";
   import RoleQualificationRequirements from "#lib/components/RoleQualificationRequirements.svelte";
@@ -51,7 +51,7 @@
     const failed = await attempt(() =>
       verifyQualification(pid, evidence[pid] ?? ""),
     );
-    error = failed?.message ?? null;
+    error = refusal(failed);
     if (failed === null) reads += 1;
   }
 </script>

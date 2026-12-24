@@ -8,11 +8,13 @@
 <script lang="ts">
   import { formatDate, formatDateRange } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
+  import { createPagedLoader } from "#lib/paged.svelte.js";
+  import LoadMore from "#lib/components/LoadMore.svelte";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
   import {
-    listAnnouncements,
+    listAnnouncementsPage,
     markAnnouncementRead,
     myAnnouncementReads,
     postAnnouncement,
@@ -35,11 +37,15 @@
   /** The posts already read; null when that is not known, and then nothing is marked unread. */
   let read = $state<Set<string> | null>(null);
 
-  let posts = $state<Announcement[] | null>(null);
   let showAll = $state(false);
   let error = $state<string | null>(null);
+  /** The feed, a page at a time (WPM-T822): the latest few where `limit` says so, and otherwise all of it. */
+  const feed = createPagedLoader<Announcement>(
+    () => (size, cursor) => listAnnouncementsPage({ limit: limit ?? size, includeAll: manage && showAll, cursor }),
+  );
+  const posts = $derived(feed.items);
   /** The feed itself could not be read: said in its place, never "no announcements" (WPM-T779). */
-  let loadError = $state<string | null>(null);
+  const loadError = $derived(feed.error);
   let title = $state("");
   let body = $state("");
   let pinned = $state(false);
@@ -56,32 +62,26 @@
   const org = $derived(organization || organizationRefs[0] || "");
   const message = (cause: unknown) => (errorText(cause));
 
-  const load = guardedLoad(
-    async () => {
-      const found = await listAnnouncements({ limit, includeAll: manage && showAll });
-      let seen: Set<string> | null = null;
-      if (records.length > 0) {
-        try {
-          seen = new Set((await Promise.all(records.map((m) => myAnnouncementReads(m.worker_pid ?? "")))).flat());
-        } catch {
-          // No read state is not an error: nothing is flagged unread.
-          seen = null;
-        }
-      }
-      return { found, seen };
-    },
-    ({ found, seen }) => {
-      posts = found;
+  const loadReads = guardedLoad(
+    async () =>
+      records.length > 0
+        ? new Set((await Promise.all(records.map((m) => myAnnouncementReads(m.worker_pid ?? "")))).flat())
+        : null,
+    (seen) => {
       read = seen;
-      loadError = null;
     },
-    (cause) => {
-      loadError = errorText(cause);
+    () => {
+      // No read state is not an error: nothing is flagged unread.
+      read = null;
     },
   );
+  const load = async () => {
+    await Promise.all([feed.load(), loadReads()]);
+  };
 
   $effect(() => {
     void showAll;
+    feed.reset();
     void load();
   });
 
@@ -164,6 +164,10 @@
         </li>
       {/each}
     </ul>
+  {/if}
+  {#if feed.moreError}<ErrorNote testid="announcements-more-error" message={feed.moreError} />{/if}
+  {#if !limit}
+    <LoadMore more={feed.more} loading={feed.loadingMore} onmore={() => void feed.showMore()} />
   {/if}
   {#if limit}
     <p><a href={l("/announcements")}>{t("announcements.seeAll")}</a></p>

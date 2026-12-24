@@ -1,7 +1,8 @@
 //! `cargo run -- task early_warning_sweep [as_of:YYYY-MM-DD]` — look at every organization with a skill
-//! pool or a recorded oversight position, open a warning for each condition newly true, close those
+//! pool, a recorded oversight position, a cutover or a warning still open, open a warning for each condition newly true, close those
 //! that have stopped, and tell the HR administrators (WPM-R68). Run it daily: the date a condition is
-//! first true is the date of the first sweep that saw it. Idempotent within a day.
+//! first true is the date of the first sweep that saw it. Idempotent within a day. An organization whose
+//! sweep fails does not stop the others: each is logged, and the task then fails (WPM-T821).
 
 use jiff::civil::Date;
 use std::collections::BTreeSet;
@@ -34,16 +35,34 @@ impl Task for EarlyWarningSweep {
         };
         let orgs: BTreeSet<String> = sqlx::query_scalar!(
             r#"SELECT organization_ref AS "organization_ref!" FROM skill_pools WHERE deleted_at IS NULL
-               UNION SELECT organization_ref FROM oversight_positions"#
+               UNION SELECT organization_ref FROM oversight_positions
+               UNION SELECT organization_ref FROM cutovers
+               UNION SELECT organization_ref FROM early_warnings WHERE cleared_on IS NULL"#
         )
         .fetch_all(crate::db::pool(ctx))
         .await?
         .into_iter()
         .collect();
+        let mut failed = Vec::new();
         for org in &orgs {
-            let r = sweep(ctx, org, as_of).await?;
-            tracing::info!(%org, %as_of, opened = r.opened, cleared = r.cleared, told = r.told, "early warning sweep");
+            match sweep(ctx, org, as_of).await {
+                Ok(r) => {
+                    tracing::info!(%org, %as_of, opened = r.opened, cleared = r.cleared, told = r.told, "early warning sweep");
+                }
+                Err(error) => {
+                    tracing::error!(%org, %as_of, %error, "early warning sweep failed");
+                    failed.push(org.as_str());
+                }
+            }
         }
-        Ok(())
+        if failed.is_empty() {
+            return Ok(());
+        }
+        Err(Error::string(&format!(
+            "the early warning sweep failed for {} of {} organization(s): {}",
+            failed.len(),
+            orgs.len(),
+            failed.join(", ")
+        )))
     }
 }

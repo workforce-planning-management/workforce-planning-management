@@ -204,12 +204,13 @@ async fn worker_gaps(
     )
     .map_err(record_rejection)?;
     // Aspirations are the person's own: only they (or HR) see them here.
-    let own_view = auth::authorize_record(
-        &caller,
-        authentication_verifier::Action::Write,
-        &auth::worker_resource_attrs(&worker),
-    )
-    .is_ok();
+    let own_view = !auth::acting_for_other(&caller, &worker.person_ref)
+        || auth::authorize_record(
+            &caller,
+            authentication_verifier::Action::Write,
+            &auth::worker_resource_attrs(&worker),
+        )
+        .is_ok();
     let evidence = load_evidence(&ctx, &[worker.pid], own_view).await?;
     let mut gaps = evidence.gaps_for(worker.pid);
     // The crosswalk (WPM-R158): an undeclared need is graded through an exact or close mapping from a skill the person did declare.

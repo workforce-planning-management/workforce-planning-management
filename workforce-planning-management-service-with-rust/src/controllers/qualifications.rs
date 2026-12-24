@@ -393,7 +393,7 @@ async fn team(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let manager = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
-    super::ensure_org_in_scope(&ctx, &caller, &manager.organization_ref).await?;
+    super::ensure_worker_in_scope(&ctx, &caller, &manager).await?;
     if crate::auth::acting_for_other(&caller, &manager.person_ref)
         && !super::policies::privileged(&ctx, &caller, &manager.organization_ref).await?
     {

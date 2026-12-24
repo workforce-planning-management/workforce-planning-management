@@ -628,7 +628,8 @@ jobs:
           workspaces: workforce-planning-management-service-with-rust
           key: deny
       - run: cargo install cargo-deny --version 0.20.2 --locked
-      - run: cargo deny check
+      # Every feature: the token library of the OIDC build (`jsonwebtoken`) is not in the default one (WPM-T825).
+      - run: cargo deny --all-features check
       - name: cargo deny (the matcher crate)
         working-directory: workforce-planning-management-matcher-with-rust
         run: cargo deny check

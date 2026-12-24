@@ -62,8 +62,7 @@ pub fn version_problems(
 /// Whether a worker is in an audience (case-insensitive, trimmed).
 #[must_use]
 pub fn in_audience(kind: &str, value: Option<&str>, department: &str, job_title: &str) -> bool {
-    let same =
-        |a: &str, b: Option<&str>| b.is_some_and(|b| a.trim().eq_ignore_ascii_case(b.trim()));
+    let same = |a: &str, b: Option<&str>| b.is_some_and(|b| crate::same_text::same_text(a, b));
     match kind {
         "all" => true,
         "department" => same(department, value),
@@ -115,13 +114,15 @@ pub enum Standing {
     },
 }
 
-/// Where a worker stands. The day due is the effective day plus the calendar days allowed.
+/// Where a worker stands. The day due is the calendar days allowed after the effective day, or after the day the worker started when that
+/// is later: nobody is asked to have read a policy before they were employed (WPM-T823).
 ///
 /// `None` (unknown) when the allowed days are negative or the day due does not exist: a stored figure out of range is corrupt data
 /// (RCA-IN-6), never read as zero days.
 #[must_use]
 pub fn standing(
     effective_on: Date,
+    hired_on: Date,
     days: i32,
     acknowledged_on: Option<Date>,
     today: Date,
@@ -133,6 +134,7 @@ pub fn standing(
         return None;
     }
     let due_on = effective_on
+        .max(hired_on)
         .checked_add(jiff::Span::new().try_days(days).ok()?)
         .ok()?;
     Some(if today > due_on {
@@ -309,36 +311,49 @@ mod tests {
     fn a_worker_is_done_waiting_or_overdue() {
         let eff = d("2026-10-01");
         assert_eq!(
-            standing(eff, 30, Some(d("2026-10-05")), d("2026-12-31")),
+            standing(eff, eff, 30, Some(d("2026-10-05")), d("2026-12-31")),
             Some(Standing::Done {
                 on: d("2026-10-05")
             }),
             "late and done is done"
         );
         assert_eq!(
-            standing(eff, 30, None, d("2026-10-31")),
+            standing(eff, eff, 30, None, d("2026-10-31")),
             Some(Standing::Waiting {
                 due_on: d("2026-10-31")
             })
         );
         assert_eq!(
-            standing(eff, 30, None, d("2026-11-01")),
+            standing(eff, eff, 30, None, d("2026-11-01")),
             Some(Standing::Overdue {
                 due_on: d("2026-10-31"),
                 calendar_days_late: 1
             })
         );
         assert_eq!(
-            standing(eff, 30, None, d("2026-09-01")),
+            standing(eff, eff, 30, None, d("2026-09-01")),
+            Some(Standing::Waiting {
+                due_on: d("2026-10-31")
+            })
+        );
+        // Someone who starts later has the days from their first day, and someone there before from the policy's.
+        assert_eq!(
+            standing(eff, d("2026-12-01"), 30, None, d("2026-12-02")),
+            Some(Standing::Waiting {
+                due_on: d("2026-12-31")
+            })
+        );
+        assert_eq!(
+            standing(eff, d("2020-01-05"), 30, None, d("2026-10-31")),
             Some(Standing::Waiting {
                 due_on: d("2026-10-31")
             })
         );
         // A stored figure out of range is unknown, never zero days (RCA-IN-6).
-        assert_eq!(standing(eff, -1, None, d("2026-10-31")), None);
-        assert_eq!(standing(eff, i32::MAX, None, d("2026-10-31")), None);
+        assert_eq!(standing(eff, eff, -1, None, d("2026-10-31")), None);
+        assert_eq!(standing(eff, eff, i32::MAX, None, d("2026-10-31")), None);
         assert_eq!(
-            standing(eff, 0, None, d("2026-10-01")),
+            standing(eff, eff, 0, None, d("2026-10-01")),
             Some(Standing::Waiting { due_on: eff })
         );
     }

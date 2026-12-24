@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE skill_pool_members SET skill_pid = $2 WHERE skill_pid = $1 AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62c96e2f171adb18474e71aa0b05a709649762a1d0563917c0ad7216ef2d2da3"
+}

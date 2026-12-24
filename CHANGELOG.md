@@ -9,6 +9,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — the last findings of the 2026-12-22 audit's second pass (WPM-T822 to WPM-T825, 2026-12-24)
+
+- Interface: a refused change says so, nothing irreversible is one click, nothing hidden is sent, and a 360's scores and comment start empty for every rater.
+- Service: a misspelt event transport stops the start, and overtime bands that cannot be read are refused. A deleted skill or wellbeing entitlement gives its name back.
+  Several joiner, leaver, position, policy and pay-assessment records follow their own rules (the service's changelog lists them). *Upgrade:* check
+  `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT`, and run migration `20261224000154`.
+- Both apps: an entry in the error list goes to the part of the form it is about. Android announces what was done.
+- Scripts and CI: `cargo deny` reads the crates of every build, `make run-demo` starts both halves of the demo, and the site is published only from `main`.
+
+### Fixed — plans, cover and records that said more than they knew (WPM-T820, WPM-T821, 2026-12-24)
+
+- A plan is no longer shown as within its budget, or a tolerance as green, while a part of it is not known. A swap taken by somebody who is away is shown as a gap.
+- Merging two skills takes everything with it: pools, courses, mappings, history, and people's own goals, aspirations and learning entries.
+- A person who withdraws their notice goes back to `active`. Late events from a learning system no longer undo newer ones. People see their own engagement and
+  aspirations, and managers their team's qualifications.
+
+### Fixed — documents that described an older state (WPM-T805, 2026-12-24)
+
+- The chief security officer's brief no longer lists four gaps that are closed, in every language. `SECURITY.md`, the threat model and the deployment guide say what is
+  true today: the scheduled and image scans, the branch rule, and that the service sends no mail.
+
 ### Changed — one check for every gate, and no release without green CI (WPM-R308, WPM-T799, 2026-12-24)
 
 - CI ends with one job, `every gate`, that is green only when all the others are, so a branch rule needs one name. A push to `main` no longer cancels the run before it.

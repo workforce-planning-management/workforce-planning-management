@@ -62,6 +62,7 @@
     "payrollCompliance": "Löneefterlevnad"
   },
   "pr": {
+    "sweepConfirm": "Kör rensningen? Alla poster som har passerat sin lagringstid raderas för alltid.",
     "retention": "Gallring",
     "horizon": "Tidsgräns (kalenderdagar)",
     "pastHorizon": "Mjukraderade efter tidsgränsen",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Inget den här månaden"
   },
   "conversion": {
+    "doneConfirm": "Gör den här personen tillsvidareanställd och ta bort avtalets slutdatum? Det går inte att ångra här.",
     "title": "Omvandlingsplan",
     "hint": "Vad en person avser med det här anlitandet. En plan är ett beslut som någon registrerar, aldrig ett resultat av anställningstidens längd.",
     "none": "Ingen plan registrerad.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Andel aktuella"
   },
   "qualifications": {
+    "removeConfirm": "Ta bort \"{title}\"? En eventuell verifiering försvinner också.",
     "title": "Kvalifikationer",
     "none": "Inga kvalifikationer registrerade.",
     "declared": "Angiven",

@@ -22,12 +22,8 @@
 ## Các khoảng trống đã biết, như đã ghi nhận
 
 - Chưa có cuộc kiểm thử xâm nhập độc lập nào. Các bài kiểm thử do tác giả viết.
-- Các action được ghim theo thẻ, không theo mã băm, và ảnh container chưa được ký.
 - Giới hạn tốc độ tính theo từng phiên bản.
-- Ứng dụng dùng bất kỳ vai trò cơ sở dữ liệu nào được cấp; chưa có bộ vai trò với đặc quyền tối thiểu.
-- Việc thu hồi token và tuổi thọ tối đa của token thuộc về nhà cung cấp danh tính của bạn.
-- Đường dẫn của trình quản lý nội dung nạp một tập lệnh từ một CDN công khai mà không ghim phiên bản hay mã băm toàn vẹn.
-- Nhật ký chưa được kiểm tra xem có dữ liệu cá nhân không, và nhật ký kiểm toán chưa được xuất sang hệ thống giám sát.
+- Việc thu hồi token thuộc về nhà cung cấp danh tính của bạn.
 - Redis được quản lý (cụm, sentinel, người dùng kiểm soát truy cập) chưa được thử.
 
 ## Chỉ con người mới làm được

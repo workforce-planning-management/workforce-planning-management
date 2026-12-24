@@ -227,6 +227,21 @@ pub(crate) async fn change_category(
     )
     .execute(&mut *tx)
     .await?;
+    // What was recorded for the category's joint assessments is kept under its name, so it goes along with a new one (WPM-T823). A
+    // report date that already has a record under the new name keeps that one.
+    sqlx::query!(
+        "UPDATE pay_assessment_records r SET category = $3
+          WHERE organization_ref = $1 AND lower(category) = lower($2)
+            AND (lower($2) = lower($3)
+                 OR NOT EXISTS (SELECT 1 FROM pay_assessment_records o
+                                 WHERE o.organization_ref = $1 AND o.reported_on = r.reported_on
+                                   AND lower(o.category) = lower($3)))",
+        row.organization_ref,
+        row.name,
+        payload.name.trim(),
+    )
+    .execute(&mut *tx)
+    .await?;
     db::audit(
         &mut tx,
         "pay_category",

@@ -87,4 +87,42 @@ test.describe("Announcements", () => {
     await page.getByTestId("announcement-post").click();
     await expect(list).toContainText("Town hall Friday");
   });
+
+  test("the posts after the first page can be reached", async ({ page }) => {
+    const post = (n: number) => ({
+      pid: `n${n}`,
+      organization_ref: WORKER.organization_ref,
+      title: `Notice ${n}`,
+      body: "Text",
+      pinned: false,
+      publish_on: "2026-10-01",
+      expires_on: null,
+      department: null,
+      links: [],
+      read_count: 0,
+      status: "live",
+      author: null,
+    });
+    await page.route(
+      `**/api/proxy/workers/${WORKER.pid}/announcement-reads`,
+      (route) => route.fulfill({ json: [] }),
+    );
+    await page.route("**/api/proxy/announcements**", (route) => {
+      const second = new URL(route.request().url()).searchParams.has("cursor");
+      return route.fulfill({
+        headers: second
+          ? {}
+          : { link: '</api/announcements?cursor=c2>; rel="next"' },
+        json: [post(second ? 2 : 1)],
+      });
+    });
+    await page.goto("/announcements");
+    const list = page.getByTestId("announcement-list");
+    await expect(list).toContainText("Notice 1");
+    await expect(list).not.toContainText("Notice 2");
+    await page.getByTestId("load-more-button").click();
+    await expect(list).toContainText("Notice 2");
+    await expect(list).toContainText("Notice 1");
+    await expect(page.getByTestId("load-more")).toHaveCount(0);
+  });
 });

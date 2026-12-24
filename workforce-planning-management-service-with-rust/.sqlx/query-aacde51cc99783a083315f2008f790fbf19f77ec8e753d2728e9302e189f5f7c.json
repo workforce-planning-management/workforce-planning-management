@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pid, deleted_at IS NOT NULL AS \"deleted!\" FROM skills WHERE name = $1 LIMIT 1",
+  "query": "SELECT pid FROM skills WHERE name = $1 AND deleted_at IS NULL LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -13,12 +13,6 @@
             "name": "pid"
           }
         }
-      },
-      {
-        "ordinal": 1,
-        "name": "deleted!",
-        "type_info": "Bool",
-        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -27,9 +21,8 @@
       ]
     },
     "nullable": [
-      false,
-      null
+      false
     ]
   },
-  "hash": "1151da4e4e0aada6d9fa1aaa969c13f2c2c66616667d295ef59071f8684a7f6d"
+  "hash": "aacde51cc99783a083315f2008f790fbf19f77ec8e753d2728e9302e189f5f7c"
 }

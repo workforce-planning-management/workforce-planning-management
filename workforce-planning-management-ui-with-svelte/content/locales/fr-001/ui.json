@@ -62,6 +62,7 @@
     "payrollCompliance": "Conformité de la paie"
   },
   "pr": {
+    "sweepConfirm": "Lancer le nettoyage ? Toutes les données dont la durée de conservation est dépassée sont supprimées définitivement.",
     "retention": "Conservation",
     "horizon": "Horizon (jours calendaires)",
     "pastHorizon": "Suppressions logiques au-delà de l'horizon",
@@ -2420,6 +2421,7 @@
     "agendaEmpty": "Rien ce mois-ci"
   },
   "conversion": {
+    "doneConfirm": "Rendre cette personne permanente et effacer la date de fin du contrat ? Cette action ne peut pas être annulée ici.",
     "title": "Plan de conversion",
     "hint": "Ce qu'une personne compte faire de ce contrat. Un plan est une décision que quelqu'un consigne, jamais la conséquence de l'ancienneté.",
     "none": "Aucun plan enregistré.",
@@ -3090,6 +3092,7 @@
     "rollupRate": "Part à jour"
   },
   "qualifications": {
+    "removeConfirm": "Retirer « {title} » ? Sa vérification éventuelle disparaît aussi.",
     "title": "Qualifications",
     "none": "Aucune qualification enregistrée.",
     "declared": "Déclarée",

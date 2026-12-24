@@ -33,6 +33,9 @@ enum Words {
     /// "N calendar days" (WPM-R282: every figure says calendar days).
     static func days(_ n: Int) -> String { L("days.count", n) }
 
+    /// "N absences, M calendar days", each in its own plural.
+    static func absences(_ n: Int, days: Int) -> String { L("history.total", L("absences.count", n), Self.days(days)) }
+
     static func figure(_ figure: DayFigure) -> String {
         switch figure {
         case .days(let n): return days(n)

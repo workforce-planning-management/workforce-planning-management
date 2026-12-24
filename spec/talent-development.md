@@ -23,6 +23,10 @@ trainings or **expiring certifications** (next 90 calendar days) — the
 strategic reason enrollments live here. Course names are resolved
 best-effort (the display-name client pattern), never copied as truth.
 
+An event from the learning system settles the enrollment it is about (WPM-T820): a completion closes the course now under way, not last year's
+record of it, and a completion older than the one recorded changes nothing, so a valid certificate is not read as expired because an old event
+came late.
+
 ## Succession planning
 
 Succession plans name a key **position** (title + department +

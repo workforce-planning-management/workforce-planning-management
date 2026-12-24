@@ -62,6 +62,7 @@
     "payrollCompliance": "Cydymffurfio cyflogres"
   },
   "pr": {
+    "sweepConfirm": "Rhedeg y clirio? Caiff pob cofnod sydd wedi pasio ei gyfnod cadw ei ddileu am byth.",
     "retention": "Cadw data",
     "horizon": "Gorwel (diwrnodau calendr)",
     "pastHorizon": "Wedi'u dileu'n feddal heibio'r gorwel",
@@ -2447,6 +2448,7 @@
     "agendaEmpty": "Dim byd y mis hwn"
   },
   "conversion": {
+    "doneConfirm": "Gwneud y person hwn yn barhaol a chlirio dyddiad gorffen y contract? Ni ellir dadwneud hyn yma.",
     "title": "Cynllun trosi",
     "hint": "Beth y mae person yn bwriadu ei wneud â'r ymgysylltiad hwn. Penderfyniad a gofnodir gan rywun yw cynllun, byth canlyniad hyd gwasanaeth.",
     "none": "Dim cynllun wedi'i gofnodi.",
@@ -3120,6 +3122,7 @@
     "rollupRate": "Cyfran mewn dyddiad"
   },
   "qualifications": {
+    "removeConfirm": "Dileu \"{title}\"? Bydd unrhyw ddilysiad ohono'n mynd hefyd.",
     "title": "Cymwysterau",
     "none": "Nid oes cymwysterau wedi'u cofnodi.",
     "declared": "Wedi'i ddatgan",

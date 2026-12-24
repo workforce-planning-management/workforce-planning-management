@@ -361,21 +361,27 @@ pub(super) async fn set_status(
     ensure_valid(&problems.into_vec())?;
     let plan = scoped_plan(&ctx, &caller, &pid).await?;
     rules::check_transition(&plan.status, &payload.to).map_err(|e| unprocessable(&e))?;
-    if payload.to == "active" {
-        let other_active = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM workforce_plans
-                               WHERE organization_ref = $1 AND status = 'active' AND deleted_at IS NULL) AS "exists!""#,
-            plan.organization_ref,
-        )
-        .fetch_one(crate::db::pool(&ctx))
-        .await?;
-        if other_active {
-            return Err(unprocessable(
-                "this organization already has an active plan; archive it first",
-            ));
-        }
-    }
     let mut tx = crate::db::pool(&ctx).begin().await?;
+    // The organization's plans are locked, so that two of them activated at once cannot both become the active one (WPM-T821).
+    let plans = sqlx::query!(
+        "SELECT id, status FROM workforce_plans WHERE organization_ref = $1 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+        plan.organization_ref,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if !plans
+        .iter()
+        .any(|p| p.id == plan.id && p.status == plan.status)
+    {
+        return Err(crate::controllers::conflict(
+            "this plan has changed since; read it again",
+        ));
+    }
+    if payload.to == "active" && plans.iter().any(|p| p.status == "active") {
+        return Err(unprocessable(
+            "this organization already has an active plan; archive it first",
+        ));
+    }
     sqlx::query!(
         "UPDATE workforce_plans SET status = $2 WHERE id = $1",
         plan.id,

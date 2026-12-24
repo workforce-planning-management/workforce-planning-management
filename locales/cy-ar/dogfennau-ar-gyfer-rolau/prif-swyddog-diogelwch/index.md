@@ -21,12 +21,8 @@
 ## Bylchau hysbys, fel y'u cofnodwyd
 
 - Ni wnaed prawf treiddio annibynnol. Ysgrifennwyd y profion gan yr awdur.
-- Mae Actions wedi'u pinio gan dag, nid gan grynodeb, ac nid yw delweddau wedi'u llofnodi.
 - Mae terfynau cyfradd fesul enghraifft.
-- Mae'r rhaglen yn defnyddio pa bynnag rôl cronfa ddata a roddir iddi; nid oes set rolau braint leiaf wedi'i darparu.
-- Cyfrifoldeb eich darparwr hunaniaeth chi yw dirymu tocynnau ac uchafswm oedran tocyn.
-- Mae llwybr y rheolwr cynnwys yn llwytho sgript o CDN cyhoeddus heb fersiwn wedi'i phinio na hash cywirdeb.
-- Ni wiriwyd y logiau am ddata personol, ac nid yw'r llwybr archwilio yn cael ei allforio i system fonitro.
+- Cyfrifoldeb eich darparwr hunaniaeth chi yw dirymu tocynnau.
 - Nid yw Redis a reolir (clwstwr, sentinel, defnyddwyr rheoli mynediad) wedi'i roi ar brawf.
 
 ## Yr hyn y gall pobl yn unig ei wneud

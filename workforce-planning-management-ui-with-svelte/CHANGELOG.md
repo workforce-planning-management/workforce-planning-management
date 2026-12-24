@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — refusals are said, and nothing irreversible is one click (WPM-T822, WPM-T824, 2026-12-24)
+
+- **A change you may not make says so** on six pages that showed nothing.
+- **Asked about first:** removing a qualification, making somebody permanent, and the retention sweep, which deletes for good.
+- **Goals:** a check-in can mark a measure done or not, and a typed value is never dropped. Somebody who changed job starts from the job they have.
+- **360 reviews:** scores and comment start empty for each rater. They used to start at 3, and one rater's comment stayed for the next.
+- **Announcements** go on past the first twenty.
+- **Changing the organization** closes a joint pay assessment that was being recorded for the other one.
+- **Nothing is sent that is not on the page:** a funding date hidden by a later choice, or a consultation reference typed for another AI feature. A consultation's
+  size and dismissals start empty, not at 0.
+- **What is shown is what is recorded:** an aspiration's visibility after a failed change, an equality answer set back to unanswered, one consultation's dates under
+  another, and a capacity demand that is not known (`?`, not 0).
+- A skill added by search keeps the level you declared. A review is named by its cycle and period. Enter in the occupation search searches.
+- New text in 21 languages was translated by AI and has not been reviewed.
+
 ### Changed — a page downloads one language (WPM-R328, WPM-T782, 2026-12-24)
 
 - **The text of the other 24 languages is no longer downloaded.** They were 737 kB compressed on every first visit; one language is at most 62 kB. A language that

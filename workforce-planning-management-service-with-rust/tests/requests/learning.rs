@@ -1401,7 +1401,40 @@ async fn workforce_plan_costs_hiring_against_a_budget() {
         assert_eq!(view["total_annual_cost_minor"], eng["annual_cost_minor"]);
         let fit = &view["affordability"];
         assert_eq!(fit["budget_minor"], 20_000_000);
-        assert_eq!(fit["remaining_minor"].as_i64().unwrap(), 20_000_000 - eng["annual_cost_minor"].as_i64().unwrap());
+        // One group could not be costed, so nobody can say that the plan is within its budget, nor what is left (WPM-T821).
+        assert_eq!(fit["within_budget"], Value::Null, "{fit}");
+        assert_eq!(fit["remaining_minor"], Value::Null, "{fit}");
+        // The forecast and the cost work from one projection: a contract that ends before the date is a hire to make.
+        let contractor: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": super::a_person(), "organization_ref": org, "worker_number": "E-C",
+                "display_name": "Synthetic Contractor", "employment_type": "contractor", "department": "engineering",
+                "job_title": "Engineer", "hired_on": "2026-01-05", "engagement_ends_on": "2027-01-31",
+            }))
+            .await
+            .json();
+        let contractor = contractor["pid"].as_str().unwrap().to_string();
+        activate!(&request, &contractor).await;
+        let again: Value = request.get(&format!("/api/workforce-plans/{plan_pid}/cost")).await.json();
+        let eng_again = again["groups"].as_array().unwrap().iter().find(|g| g["department"] == "engineering").unwrap();
+        let forecast: Value = request.get(&format!("/api/workforce-plans/{plan_pid}/forecast")).await.json();
+        assert_eq!(eng_again["hires_needed"], hires, "gone by the date, so as many hires as before: {forecast}");
+        // Costed in full, the same plan is within its budget, with what is left.
+        let whole: Value = request
+            .post("/api/workforce-plans")
+            .json(&plan_body(json!({ "name": "Costed whole", "budget_minor": 20_000_000, "budget_currency": "GBP" })))
+            .await
+            .json();
+        let whole = whole["pid"].as_str().unwrap().to_string();
+        request
+            .put(&format!("/api/workforce-plans/{whole}/demand-lines"))
+            .json(&json!({ "department": "engineering", "role_profile_pid": role, "target_on": "2027-06-30", "target_headcount": 5 }))
+            .await
+            .assert_status_ok();
+        let view: Value = request.get(&format!("/api/workforce-plans/{whole}/cost")).await.json();
+        assert_eq!(view["affordability"]["within_budget"], true, "{view}");
+        assert_eq!(view["affordability"]["remaining_minor"], 20_000_000 - hires * 5_000_000);
 
         assert_eq!(
             request.get(&format!("/api/workforce-plans/{plan_pid}/cost?currency=pounds")).await.status_code(),
@@ -2653,6 +2686,134 @@ async fn past_roles_past_skills_and_aspirations_refuse_what_they_cannot_name() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// A merge leaves nothing pointing at the retired skill (WPM-T821): pools, courses, mappings, people's own records and the skill
+// history follow it, and a skill that only those use cannot be deleted.
+async fn a_merge_takes_the_pools_courses_mappings_history_and_personal_records_along() {
+    crate::requests::request_open(|request, ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let org = an_org();
+        let skill = |name: &str| {
+            let (request, name) = (&request, format!("{name} {tag}"));
+            async move {
+                let made: Value = request.post("/api/skills").json(&json!({ "name": name, "category": "technical" })).await.json();
+                made["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let (source, target, third, fourth) =
+            (skill("Take source").await, skill("Take target").await, skill("Take third").await, skill("Take fourth").await);
+        let both = seed_worker!(&request, &org, format!("T1-{tag}"), None).await;
+        let only = seed_worker!(&request, &org, format!("T2-{tag}"), None).await;
+        for (worker, skill, level) in [(&both, &source, 4), (&both, &target, 2), (&only, &source, 3)] {
+            request
+                .put(&format!("/api/workers/{worker}/skills"))
+                .json(&json!({ "skill_pid": skill, "proficiency": level }))
+                .await
+                .assert_status_ok();
+        }
+        let (shared_pool, own_pool) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        let mut sql = String::new();
+        for (pool, skill, least) in [(shared_pool, &source, 2), (shared_pool, &target, 4), (own_pool, &source, 3)] {
+            sql.push_str(&format!(
+                "INSERT INTO skill_pool_members (pid, pool_pid, skill_pid, min_proficiency) VALUES (gen_random_uuid(), '{pool}', '{skill}', {least});"
+            ));
+        }
+        for (course, skill) in [("C-1", &source), ("C-1", &target), ("C-2", &source)] {
+            sql.push_str(&format!(
+                "INSERT INTO skill_courses (pid, skill_pid, course_ref, title, hours) VALUES (gen_random_uuid(), '{skill}', '{course}', 'Synthetic', 3);"
+            ));
+        }
+        // To each other (now of a skill to itself), one that both have, and one each way that only the source has.
+        for (from, to) in [(&source, &target), (&source, &third), (&target, &third), (&source, &fourth), (&fourth, &source)] {
+            sql.push_str(&format!(
+                "INSERT INTO skill_mappings (pid, from_skill_pid, to_skill_pid, confidence, basis, source, recorded_on) \
+                 VALUES (gen_random_uuid(), '{from}', '{to}', 'close', 'judgement', 'Synthetic', '2026-01-01');"
+            ));
+        }
+        sql.push_str(&format!(
+            "INSERT INTO worker_aspirations (pid, worker_pid, kind, skill_pid, target_level, horizon, status) \
+             VALUES (gen_random_uuid(), '{only}', 'skill', '{source}', 4, 'next_year', 'open'); \
+             INSERT INTO worker_goals (pid, worker_pid, organization_ref, title, period_start, period_end, status, proposed_by, skill_pid) \
+             VALUES (gen_random_uuid(), '{only}', '{org}', 'Synthetic goal', '2026-01-01', '2026-12-31', 'agreed', 'worker', '{source}'); \
+             INSERT INTO cpd_entries (pid, worker_pid, entry_date, activity, category, unit, amount_hundredths, skill_pid) \
+             VALUES (gen_random_uuid(), '{only}', '2026-03-01', 'Synthetic', 'course', 'hours', 100, '{source}');"
+        ));
+        let pool = workforce_planning_management::db::pool(&ctx);
+        sqlx::raw_sql(sqlx::AssertSqlSafe(sql)).execute(pool).await.unwrap();
+
+        let usage: Value = request.get(&format!("/api/skills/{source}/usage")).await.json();
+        assert_eq!(
+            (&usage["in_pools"], &usage["in_courses"], &usage["in_personal_records"], &usage["total"]),
+            (&json!(2), &json!(2), &json!(3), &json!(9)),
+            "{usage}"
+        );
+        let result = request.post(&format!("/api/skills/{source}/merge")).json(&json!({ "into_pid": target })).await;
+        assert_eq!(result.status_code(), 200, "{}", result.text());
+        let result: Value = result.json();
+        // Folded: a declaration, a pool member, a course, the mapping of the two to each other and the one both had.
+        assert_eq!(result["records_merged"], 5, "{result}");
+        // Moved: a declaration, a pool member, a course, two mappings, an aspiration, a goal and an entry.
+        assert_eq!(result["records_moved"], 8, "{result}");
+
+        let count = |sql: String| async move { sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql)).fetch_one(pool).await.unwrap() };
+        for table in ["skill_pool_members", "skill_courses", "worker_aspirations", "worker_goals", "cpd_entries"] {
+            assert_eq!(
+                count(format!("SELECT count(*) FROM {table} WHERE skill_pid = '{source}' AND deleted_at IS NULL")).await,
+                0,
+                "{table}: nothing live is left on the source"
+            );
+        }
+        assert_eq!(
+            count(format!("SELECT count(*) FROM skill_mappings WHERE from_skill_pid = '{source}' OR to_skill_pid = '{source}'")).await,
+            0
+        );
+        assert_eq!(
+            count(format!("SELECT count(*) FROM skill_mappings WHERE from_skill_pid = '{target}' OR to_skill_pid = '{target}'")).await,
+            3
+        );
+        assert_eq!(
+            count(format!(
+                "SELECT min_proficiency::bigint FROM skill_pool_members WHERE pool_pid = '{shared_pool}' AND skill_pid = '{target}' AND deleted_at IS NULL"
+            ))
+            .await,
+            2,
+            "whoever counted by either skill still counts"
+        );
+        // The history: the one who declared only the source has it under the target; the other's now says the level now held.
+        let history = |worker: &str| {
+            let sent = request.get(&format!("/api/workers/{worker}/skill-history?skill_pid={target}"));
+            async move { sent.await.text() }
+        };
+        assert!(history(&only).await.contains("\"proficiency\":3"));
+        assert!(history(&both).await.contains("\"proficiency\":4"));
+        assert_eq!(
+            count(format!("SELECT count(*) FROM worker_skill_history WHERE skill_pid = '{source}' AND ended_at IS NULL")).await,
+            0
+        );
+
+        // A skill that only a pool uses is in use; without it, its mappings go when it is deleted.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO skill_pool_members (pid, pool_pid, skill_pid, min_proficiency) VALUES (gen_random_uuid(), '{own_pool}', '{fourth}', 1);"
+        )))
+        .execute(pool)
+        .await
+        .unwrap();
+        assert_eq!(request.delete(&format!("/api/skills/{fourth}")).await.status_code(), 422);
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("UPDATE skill_pool_members SET deleted_at = now() WHERE skill_pid = '{fourth}'")))
+            .execute(pool)
+            .await
+            .unwrap();
+        request.delete(&format!("/api/skills/{fourth}")).await.assert_status_ok();
+        assert_eq!(
+            count(format!("SELECT count(*) FROM skill_mappings WHERE from_skill_pid = '{fourth}' OR to_skill_pid = '{fourth}'")).await,
+            0
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 // A merge folds the source's initiative shifts, plan items and external references into the target: each moves over unless
 // the target already has one for the same initiative, plan or framework, when the target's stands and the source's goes.
 async fn a_merge_folds_shifts_plan_items_and_references_into_the_target() {
@@ -3062,6 +3223,90 @@ async fn a_pairing_that_has_never_met_is_stale() {
         assert!(stale["last_session"].is_null(), "{stale}");
         assert_eq!(stale["mentor"], format!("Test Worker MS-{tag}-M").as_str());
         assert_eq!(stale["mentee"], format!("Test Worker MS-{tag}-E").as_str());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T820: events arrive late, and a course is taken again: the newest completion stands, and the enrollment that is open is the one completed.
+async fn a_late_lms_event_does_not_replace_a_newer_completion() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "E-1", None).await;
+        activate!(&request, &worker).await;
+        let detail: Value = request.get(&format!("/api/workers/{worker}")).await.json();
+        let person_ref = detail["person_ref"].as_str().unwrap().to_string();
+        let course = "course:44444444-4444-4444-8444-444444444444";
+        let send = |reference: &'static str, on: &'static str, expires: &'static str| {
+            let (request, person_ref) = (&request, &person_ref);
+            async move {
+                let r: Value = request
+                    .post("/api/lms/completions")
+                    .json(&json!({ "completions": [{ "person_ref": person_ref, "course_ref": course, "completed_on": on,
+                                                     "certificate_expires_on": expires, "external_ref": reference }] }))
+                    .await
+                    .json();
+                r["results"][0]["enrollment"].as_str().unwrap_or("none").to_string()
+            }
+        };
+        let rows = || async {
+            sqlx::query_as::<_, (String, Option<String>)>(
+                "SELECT status, certificate_expires_on::text FROM training_enrollments WHERE worker_pid = $1::uuid ORDER BY id",
+            )
+            .bind(&worker)
+            .fetch_all(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap()
+        };
+        let done = |expires: &str| ("completed".to_string(), Some(expires.to_string()));
+        assert_eq!(send("new", "2026-09-01", "2027-09-01").await, "created");
+        assert_eq!(send("old", "2025-09-01", "2026-09-01").await, "unchanged");
+        assert_eq!(rows().await, [done("2027-09-01")], "the valid certificate stays valid");
+
+        sqlx::query("INSERT INTO training_enrollments (pid, worker_pid, course_ref, status) VALUES (gen_random_uuid(), $1::uuid, $2, 'enrolled')")
+            .bind(&worker)
+            .bind(course)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        assert_eq!(send("again", "2026-10-01", "2027-10-01").await, "updated");
+        assert_eq!(rows().await, [done("2027-09-01"), done("2027-10-01")], "each on its own enrollment");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: a skill or a wellbeing entitlement that was taken away gives its name back; two live ones never share it.
+async fn a_deleted_name_can_be_used_again() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        for (list, body) in [
+            (
+                "/api/skills",
+                json!({ "name": format!("Reused {tag}"), "category": "technical" }),
+            ),
+            (
+                "/api/wellbeing-entitlements",
+                json!({ "name": format!("Reused {tag}"), "description": "x" }),
+            ),
+        ] {
+            let first: Value = request.post(list).json(&body).await.json();
+            assert_ne!(
+                request.post(list).json(&body).await.status_code(),
+                200,
+                "{list}: one live row for a name"
+            );
+            request
+                .delete(&format!("{list}/{}", first["pid"].as_str().unwrap()))
+                .await
+                .assert_status_ok();
+            let again = request.post(list).json(&body).await;
+            assert_eq!(again.status_code(), 200, "{list}: {}", again.text());
+        }
     })
     .await;
 }

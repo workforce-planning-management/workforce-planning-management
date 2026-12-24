@@ -58,6 +58,8 @@ pub struct Report {
     pub expired: usize,
     /// Notifications created (one per HR member per record).
     pub told: usize,
+    /// Reminders that were due and had nobody to go to; they are tried again on the next run.
+    pub nobody: usize,
 }
 
 /// Remind about every coverage record that needs it on `as_of`.
@@ -111,7 +113,7 @@ pub async fn send_reminders(ctx: &AppContext, as_of: Date, window: i64) -> Resul
         };
         let data = json!({ "coverage_pid": record.pid, "valid_to": valid_to });
         let mut tx = crate::db::pool(ctx).begin().await?;
-        for pid in sqlx::query_scalar!(
+        let people: Vec<uuid::Uuid> = sqlx::query_scalar!(
             "SELECT worker_pid FROM organization_memberships
               WHERE organization_ref = $1 AND role = 'hr_admin' AND deleted_at IS NULL",
             record.organization_ref,
@@ -120,7 +122,14 @@ pub async fn send_reminders(ctx: &AppContext, as_of: Date, window: i64) -> Resul
         .await?
         .into_iter()
         .flatten()
-        {
+        .collect();
+        // Nobody to tell is not told: nothing is recorded, so the reminder goes out once somebody has the role (WPM-T823).
+        if people.is_empty() {
+            tracing::warn!(coverage = %record.pid, "a coverage reminder has nobody to go to: the organization has no hr_admin with a worker record");
+            crate::controllers::tally::bump(&mut report.nobody);
+            continue;
+        }
+        for pid in people {
             crate::db::notify(&mut tx, pid, kind, &body, data.clone()).await?;
             crate::controllers::tally::bump(&mut report.told);
         }

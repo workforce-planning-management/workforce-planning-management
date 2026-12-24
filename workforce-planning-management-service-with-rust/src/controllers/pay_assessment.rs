@@ -297,6 +297,7 @@ fn checked_category(payload: &RecordPayload) -> Result<String> {
         payload.remedied_on,
         payload.assessed_on,
         payload.outcome.as_deref(),
+        crate::dates::today(),
     )
     .map_err(|e| unprocessable(&e))?;
     Ok(category)

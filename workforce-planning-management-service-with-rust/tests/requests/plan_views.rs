@@ -150,10 +150,10 @@ async fn plan_views_count_every_kind_of_person_once() {
         assert_eq!(d["contract_fte_now"]["contractor"], json!({ "headcount": 1, "fte": 0.8 }));
         let cost: Value = request.get(&format!("/api/workforce-plans/{pid}/cost")).await.json();
         let g = &cost["groups"][0];
-        assert_eq!(g["hires_needed"], 3);
+        assert_eq!(g["hires_needed"], 4, "the forecast's own gap: the contract that ends first is not counted as staying");
         assert_eq!(g["unit_cost_source"], "department_average");
         assert_eq!(g["unit_cost_minor"], 3_040_000, "five GBP salaries; the dollar salary is not mixed in");
-        assert_eq!(g["annual_cost_minor"], 9_120_000);
+        assert_eq!(g["annual_cost_minor"], 12_160_000);
     })
     .await;
 }

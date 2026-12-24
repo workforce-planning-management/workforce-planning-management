@@ -46,6 +46,14 @@ export interface Failure {
   message: string | null;
 }
 
+/** What to show for a write that did not go through, a refusal included; null for one that did. A refused write is never silent (WPM-T822). */
+export const refusal = (failed: Failure | null): string | null =>
+  failed === null
+    ? null
+    : failed.notAllowed
+      ? t("common.notAllowed")
+      : failed.message;
+
 export function failure(cause: unknown): Failure {
   if (cause instanceof ApiError && cause.status === 403) {
     return { notAllowed: true, message: null };

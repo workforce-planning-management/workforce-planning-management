@@ -1363,6 +1363,47 @@ async fn cutover_readiness_reports_the_people_side_and_never_reads_unknown_as_re
         let warnings: Value = request.get(&format!("/api/early-warnings?organization={org}")).await.json();
         assert_eq!(warnings["warnings"][0]["kind"], "cutover_at_risk");
         assert_eq!(warnings["warnings"][0]["subject_name"], "Synthetic go-live");
+        // The scheduled task finds an organization that has only a cutover; one that cannot be swept does not stop it, and the
+        // task then fails and names it (WPM-T821).
+        {
+            use axa::prelude::*;
+            use workforce_planning_management::tasks::early_warning_sweep::EarlyWarningSweep;
+            let pool = workforce_planning_management::db::pool(&ctx);
+            let opened_for = || async {
+                sqlx::query_scalar::<_, i64>("SELECT count(*) FROM early_warnings WHERE organization_ref = $1 AND cleared_on IS NULL")
+                    .bind(&org)
+                    .fetch_one(pool)
+                    .await
+                    .unwrap()
+            };
+            let clear = || async {
+                sqlx::query("DELETE FROM early_warnings WHERE organization_ref = $1").bind(&org).execute(pool).await.unwrap();
+            };
+            clear().await;
+            EarlyWarningSweep.run(&ctx, &task::Vars::default()).await.expect("every organization is swept");
+            assert_eq!(opened_for().await, 1);
+            // Claims that no total can hold: this organization's sweep fails, whichever comes first.
+            clear().await;
+            let broken = an_org();
+            let broken_pool = make_pool(&request, &broken, "Synthetic pool too large", 0).await;
+            for n in 0..2 {
+                sqlx::query(
+                    "INSERT INTO programme_demands (pid, programme_ref, pool_pid, month, fte_centi, status, source)
+                     VALUES (gen_random_uuid(), $1, $2::uuid, date_trunc('month', $3::date)::date, $4, 'active', 'local')",
+                )
+                .bind(format!("thing:too-large-{n}"))
+                .bind(&broken_pool)
+                .bind(today.to_string())
+                .bind(i64::MAX)
+                .execute(pool)
+                .await
+                .unwrap();
+            }
+            let failed = EarlyWarningSweep.run(&ctx, &task::Vars::default()).await.expect_err("one organization fails").to_string();
+            assert!(failed.contains("1 of") && failed.contains(&broken), "{failed}");
+            assert_eq!(opened_for().await, 1, "the others are swept all the same");
+            sqlx::query("DELETE FROM programme_demands WHERE pool_pid = $1::uuid").bind(&broken_pool).execute(pool).await.unwrap();
+        }
         // B completes the course: two trained at the site.
         complete(&b).await;
         assert_eq!(ready().await["checks"]["trained_staff"]["status"], "ready");
@@ -2147,7 +2188,11 @@ async fn a_linked_pool_gives_its_peer_a_floored_supply_and_every_request_is_answ
             let (request, org) = (&request, org.clone());
             async move {
                 let view: Value = request.get(&format!("/api/capacity?organization={org}&from=2027-01-01&months=2")).await.json();
-                view["pools"].as_array().unwrap().iter().find(|p| p["name"].as_str().is_some_and(|n| n.starts_with(label))).unwrap()["cells"][0]["status"].as_str().unwrap().to_string()
+                let pool = view["pools"].as_array().unwrap().iter().find(|p| p["name"].as_str().is_some_and(|n| n.starts_with(label))).unwrap().clone();
+                let status = pool["cells"][0]["status"].as_str().unwrap().to_string();
+                // The view says whether the demand is known, so nobody reads the 0 beside an unknown as a figure (WPM-T824).
+                assert_eq!(pool["demand_known"], status != "unknown", "{pool}");
+                status
             }
         };
 

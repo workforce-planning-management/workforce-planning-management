@@ -165,6 +165,7 @@ pub mod resignation;
 pub mod revision;
 pub mod roles;
 pub mod rota;
+pub mod same_text;
 pub mod scale;
 pub mod scim;
 pub mod scoring;

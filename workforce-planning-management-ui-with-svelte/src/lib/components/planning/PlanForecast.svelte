@@ -169,9 +169,13 @@
       {#if cost.uncosted_groups > 0}<span class="muted">{tn("pages.planning.line_group_s_could_not_be_costed", cost.uncosted_groups, { uncosted_groups: cost.uncosted_groups })}</span>{/if}
       {#if cost.affordability}
         {tf("pages.planning.budget", { currency: money(cost.affordability.budget_minor, cost.currency) })}
-        <span class:warn={!cost.affordability.within_budget}>
-          {tf("pages.planning.remaining", { within_budget: cost.affordability.within_budget ? t("pages.planning.within_budget") : t("pages.planning.over_budget"), currency: money(cost.affordability.remaining_minor, cost.currency) })}
-        </span>
+        {#if cost.affordability.remaining_minor !== null}
+          <span class:warn={!cost.affordability.within_budget}>
+            {tf("pages.planning.remaining", { within_budget: cost.affordability.within_budget ? t("pages.planning.within_budget") : t("pages.planning.over_budget"), currency: money(cost.affordability.remaining_minor, cost.currency) })}
+          </span>
+        {:else if cost.affordability.within_budget === false}
+          <span class="warn">{t("pages.planning.over_budget")}</span>
+        {/if}
       {/if}
     </p>
   {/if}

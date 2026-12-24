@@ -22,12 +22,8 @@ vad har ingen testat?
 ## Kända luckor, som de dokumenterats
 
 - Inget oberoende penetrationstest har gjorts. Testerna skrevs av upphovspersonen.
-- Åtgärder är fastlåsta med tagg, inte med digest, och avbilder är inte signerade.
 - Hastighetsbegränsningarna gäller per instans.
-- Applikationen använder den databasroll den får; ingen uppsättning roller med minsta möjliga behörighet tillhandahålls.
-- Återkallelse av token och tokens maximala ålder hanteras av din identitetsleverantör.
-- Innehållshanterarens väg läser in ett skript från ett offentligt CDN utan fastlåst version eller integritetshash.
-- Loggar har inte kontrollerats avseende personuppgifter, och granskningsspåret exporteras inte till något övervakningssystem.
+- Återkallelse av token hanteras av din identitetsleverantör.
 - En hanterad Redis (kluster, sentinel, användare med åtkomstkontroll) har inte prövats.
 
 ## Vad bara människor kan göra

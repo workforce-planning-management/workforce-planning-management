@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM skill_mappings s\n          WHERE (s.from_skill_pid = $1 AND (s.to_skill_pid = $2 OR EXISTS\n                  (SELECT 1 FROM skill_mappings t WHERE t.from_skill_pid = $2 AND t.to_skill_pid = s.to_skill_pid)))\n             OR (s.to_skill_pid = $1 AND (s.from_skill_pid = $2 OR EXISTS\n                  (SELECT 1 FROM skill_mappings t WHERE t.to_skill_pid = $2 AND t.from_skill_pid = s.from_skill_pid)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b2f5fb9d8b3e125f085df7a07beedced988427d7e0231c7bd78984497ccb6b8"
+}

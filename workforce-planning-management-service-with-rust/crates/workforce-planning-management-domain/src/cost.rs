@@ -145,12 +145,20 @@ pub fn budget_in(
 }
 
 /// Budget remaining after `cost`, and whether the cost fits; `None` when the
-/// difference does not fit an `i64`.
+/// difference does not fit an `i64`. A cost that leaves groups out (`complete` false) only
+/// grows with the rest: it can say that the budget is exceeded, but never that the plan is
+/// within it, nor what is left, so those are then unknown (WPM-T821).
 #[must_use]
-pub fn against_budget(cost_minor: i64, budget_minor: i64) -> Option<(i64, bool)> {
+pub fn against_budget(
+    cost_minor: i64,
+    budget_minor: i64,
+    complete: bool,
+) -> Option<(Option<i64>, Option<bool>)> {
+    let remaining = budget_minor.checked_sub(cost_minor)?;
+    let within = cost_minor <= budget_minor;
     Some((
-        budget_minor.checked_sub(cost_minor)?,
-        cost_minor <= budget_minor,
+        complete.then_some(remaining),
+        (complete || !within).then_some(within),
     ))
 }
 
@@ -252,10 +260,17 @@ mod tests {
     /// Budget comparison and currency codes.
     #[test]
     fn budget_and_currency() {
-        assert_eq!(against_budget(80, 100), Some((20, true)));
-        assert_eq!(against_budget(100, 100), Some((0, true)));
-        assert_eq!(against_budget(120, 100), Some((-20, false)));
-        assert_eq!(against_budget(i64::MAX, i64::MIN), None);
+        assert_eq!(against_budget(80, 100, true), Some((Some(20), Some(true))));
+        assert_eq!(against_budget(100, 100, true), Some((Some(0), Some(true))));
+        assert_eq!(
+            against_budget(120, 100, true),
+            Some((Some(-20), Some(false)))
+        );
+        assert_eq!(against_budget(i64::MAX, i64::MIN, true), None);
+        // Groups left out: over is over, within is not known.
+        assert_eq!(against_budget(80, 100, false), Some((None, None)));
+        assert_eq!(against_budget(100, 100, false), Some((None, None)));
+        assert_eq!(against_budget(120, 100, false), Some((None, Some(false))));
         assert!(valid_currency("GBP"));
         assert!(!valid_currency("gbp") && !valid_currency("GB") && !valid_currency("GBPP"));
         assert!(!valid_currency("ZZZ") && valid_currency("IDR"));

@@ -429,12 +429,13 @@ async fn worker_plan(
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
-    let own_view = auth::authorize_record(
-        &caller,
-        authentication_verifier::Action::Write,
-        &auth::worker_resource_attrs(&worker),
-    )
-    .is_ok();
+    let own_view = !auth::acting_for_other(&caller, &worker.person_ref)
+        || auth::authorize_record(
+            &caller,
+            authentication_verifier::Action::Write,
+            &auth::worker_resource_attrs(&worker),
+        )
+        .is_ok();
     let weekly =
         rules::weekly_hours(q.weekly_hours, worker.fte_percent).map_err(|e| unprocessable(&e))?;
     let start = q.start.unwrap_or_else(crate::dates::today);

@@ -22,12 +22,8 @@ nini hakuna aliyekijaribu?
 ## Mapengo yanayojulikana, kama yalivyorekodiwa
 
 - Hakuna jaribio huru la kuvamia mfumo lililofanyika. Majaribio yaliandikwa na mwandishi.
-- Vitendo vimebandikwa kwa lebo, si kwa heshi, na taswira hazijasainiwa.
 - Vikomo vya maombi ni kwa kila mfano.
-- Programu hutumia jukumu lolote la hifadhidata ililopewa; hakuna seti ya majukumu yenye haki za chini kabisa iliyotolewa.
-- Kubatilisha tokeni na umri wa juu wa tokeni ni jukumu la mtoa utambulisho wako.
-- Njia ya kidhibiti maudhui hupakia hati kutoka CDN ya umma bila toleo lililobandikwa wala heshi ya uadilifu.
-- Kumbukumbu za matukio hazijakaguliwa kwa data za kibinafsi, na kumbukumbu ya ukaguzi haisafirishwi kwenda mfumo wa ufuatiliaji.
+- Kubatilisha tokeni ni jukumu la mtoa utambulisho wako.
 - Redis inayosimamiwa (kundi, sentinel, watumiaji wa udhibiti wa ufikiaji) haijajaribiwa.
 
 ## Kile ambacho watu pekee wanaweza kufanya

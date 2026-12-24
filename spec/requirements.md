@@ -104,6 +104,7 @@ truth.*
   (shape-validated; display names resolved best-effort), employee
   number (unique per organization), status lifecycle
   `onboarding → active ⇄ on_leave → offboarding → terminated | retired`,
+  and `offboarding → active` when notice is withdrawn,
   employment type, FTE percent, department, job title, manager,
   salary (minor units + ISO-4217, sensitive).
 - Org chart derived from `manager_pid`; a cycle is refused `422`.

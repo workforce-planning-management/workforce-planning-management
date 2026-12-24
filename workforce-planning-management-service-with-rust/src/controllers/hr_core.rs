@@ -484,6 +484,9 @@ async fn update_worker(
         problems.push(message);
     }
     ensure_valid(&problems.into_vec())?;
+    if let Some(fte_percent) = payload.fte_percent {
+        super::assignments::ensure_fte_fits(&ctx, worker.pid, fte_percent).await?;
+    }
     // Where the work is done decides which rules apply to the worker, so it is HR's to set, not the person's (WPM-D144).
     if work_jurisdiction.is_some()
         && !super::policies::privileged(&ctx, &caller, &worker.organization_ref).await?
@@ -654,6 +657,19 @@ async fn change_status(
             return Err(unprocessable(&format!(
                 "{open} mandatory onboarding item(s) still pending (complete or waive them first)"
             )));
+        }
+    }
+    if from == "offboarding" && payload.to == "active" {
+        let leaving = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM resignations WHERE worker_pid = $1 AND status = 'accepted') AS "leaving!""#,
+            worker.pid,
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if leaving {
+            return Err(unprocessable(
+                "an accepted resignation stands: record it as rescinded first",
+            ));
         }
     }
     let number = worker.worker_number.clone();

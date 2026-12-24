@@ -21,12 +21,8 @@
 ## Bekende hiaten, zoals vastgelegd
 
 - Er is geen onafhankelijke penetratietest uitgevoerd. De tests zijn door de auteur geschreven.
-- Acties zijn vastgezet op tag, niet op digest, en images zijn niet ondertekend.
 - Aanvraaglimieten gelden per instantie.
-- De applicatie gebruikt elke databaserol die zij krijgt; er is geen rolset met minimale rechten meegeleverd.
-- Intrekking van tokens en de maximale leeftijd van een token zijn aan uw identiteitsprovider.
-- Het pad van de inhoudsbeheerder laadt een script van een openbare CDN zonder vastgezette versie of integriteitshash.
-- Logs zijn niet gecontroleerd op persoonsgegevens en het controlespoor wordt niet naar een monitoringsysteem geëxporteerd.
+- Intrekking van tokens is aan uw identiteitsprovider.
 - Een beheerde Redis (cluster, sentinel, gebruikers met toegangsbeheer) is niet geprobeerd.
 
 ## Wat alleen mensen kunnen doen

@@ -62,6 +62,7 @@
     "payrollCompliance": "Conformidade da folha de pagamento"
   },
   "pr": {
+    "sweepConfirm": "Executar a limpeza? Todos os registos que ultrapassaram o prazo de conservação são eliminados para sempre.",
     "retention": "Retenção",
     "horizon": "Horizonte (dias corridos)",
     "pastHorizon": "Exclusões lógicas além do horizonte",
@@ -2420,6 +2421,7 @@
     "agendaEmpty": "Nada neste mês"
   },
   "conversion": {
+    "doneConfirm": "Tornar esta pessoa permanente e apagar a data de fim do contrato? Isto não pode ser desfeito aqui.",
     "title": "Plano de conversão",
     "hint": "O que uma pessoa pretende fazer com este vínculo. Um plano é uma decisão que alguém regista, nunca o resultado do tempo de serviço.",
     "none": "Nenhum plano registado.",
@@ -3090,6 +3092,7 @@
     "rollupRate": "Proporção em dia"
   },
   "qualifications": {
+    "removeConfirm": "Remover \"{title}\"? A verificação, se existir, também se perde.",
     "title": "Qualificações",
     "none": "Nenhuma qualificação registrada.",
     "declared": "Declarada",

@@ -137,14 +137,30 @@ pub enum EventTransport {
 }
 
 impl EventTransport {
-    /// Parse a transport token (case-insensitive; unknown ⇒ `Memory`).
-    #[must_use]
-    pub fn parse(s: &str) -> Self {
-        if s.trim().eq_ignore_ascii_case("outbox") {
-            Self::Outbox
-        } else {
-            Self::Memory
+    /// Parse a transport token, in any case; empty is the default, `Memory`.
+    ///
+    /// # Errors
+    ///
+    /// A word that is neither: taken for `memory` it would lose the events at a restart, and nobody would know (WPM-T823).
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "" | "memory" => Ok(Self::Memory),
+            "outbox" => Ok(Self::Outbox),
+            other => Err(format!(
+                "WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT is `memory` or `outbox`, not `{other}`"
+            )),
         }
+    }
+
+    /// The transport the environment asks for.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::parse`]. The service does not start on it.
+    pub fn from_env() -> Result<Self, String> {
+        Self::parse(
+            &crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT").or_empty(),
+        )
     }
 
     /// Whether this transport writes outbox rows.
@@ -159,11 +175,8 @@ impl EventTransport {
 #[must_use]
 pub fn transport() -> EventTransport {
     static TRANSPORT: OnceLock<EventTransport> = OnceLock::new();
-    *TRANSPORT.get_or_init(|| {
-        EventTransport::parse(
-            &crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT").or_empty(),
-        )
-    })
+    // An unknown word stopped the service at its start (`App`); a task that got this far keeps its events in the safer place.
+    *TRANSPORT.get_or_init(|| EventTransport::from_env().unwrap_or(EventTransport::Outbox))
 }
 
 /// Emit one event **on the given connection** under the active transport: `outbox` inserts the `event_outbox` row on
@@ -293,11 +306,20 @@ mod tests {
     /// (any case) selects the outbox.
     #[test]
     fn transport_parse_defaults_to_memory() {
-        assert_eq!(EventTransport::parse(""), EventTransport::Memory);
-        assert_eq!(EventTransport::parse("junk"), EventTransport::Memory);
-        assert_eq!(EventTransport::parse("memory"), EventTransport::Memory);
-        assert_eq!(EventTransport::parse("outbox"), EventTransport::Outbox);
-        assert_eq!(EventTransport::parse(" OUTBOX "), EventTransport::Outbox);
+        for (word, transport) in [
+            ("", EventTransport::Memory),
+            ("memory", EventTransport::Memory),
+            ("outbox", EventTransport::Outbox),
+            (" OUTBOX ", EventTransport::Outbox),
+        ] {
+            assert_eq!(EventTransport::parse(word), Ok(transport), "{word:?}");
+        }
+        for word in ["junk", "outbx", "postgres"] {
+            assert!(
+                EventTransport::parse(word).unwrap_err().contains(word),
+                "a word that is neither is refused, never taken for memory"
+            );
+        }
         assert!(EventTransport::Outbox.is_outbox());
         assert!(!EventTransport::Memory.is_outbox());
     }

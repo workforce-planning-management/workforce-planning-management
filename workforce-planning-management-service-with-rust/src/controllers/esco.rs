@@ -515,7 +515,7 @@ async fn has_esco_ref_in(tx: &mut sqlx::PgConnection, skill_pid: Uuid) -> Result
 async fn unique_name_in(tx: &mut sqlx::PgConnection, label: &str) -> Result<String> {
     for candidate in [label.to_string(), format!("{label} (ESCO)")] {
         let taken = sqlx::query_scalar!(
-            r#"SELECT 1 AS "one!" FROM skills WHERE name = $1 LIMIT 1"#,
+            r#"SELECT 1 AS "one!" FROM skills WHERE name = $1 AND deleted_at IS NULL LIMIT 1"#,
             candidate
         )
         .fetch_optional(&mut *tx)

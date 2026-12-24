@@ -660,6 +660,25 @@ test("equality answers are voluntary, changed and taken back one at a time; heal
   await expect(page.getByTestId("health-h2")).toContainText("not cleared");
 });
 
+test("an equality answer set back to unanswered is taken back when saved", async ({
+  page,
+}) => {
+  await signIn(page);
+  const sent = await stub(page, { equality: true });
+  await page.goto("/en-001/me/details");
+  await page.getByTestId("equality-disability").selectOption("");
+  await page.getByTestId("equality-save").click();
+  await expect
+    .poll(() =>
+      sent.some(
+        (s) =>
+          s.url === "/me/equality-monitoring/disability" &&
+          s.method === "DELETE",
+      ),
+    )
+    .toBe(true);
+});
+
 test("a person with no worker record is told there is nothing to show", async ({
   page,
 }) => {

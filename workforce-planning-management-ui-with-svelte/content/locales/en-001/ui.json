@@ -62,6 +62,7 @@
     "payrollCompliance": "Payroll compliance"
   },
   "pr": {
+    "sweepConfirm": "Run the sweep? Every record past its retention period is deleted for good.",
     "retention": "Retention",
     "horizon": "Horizon (calendar days)",
     "pastHorizon": "Soft-deleted past horizon",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Nothing in this month"
   },
   "conversion": {
+    "doneConfirm": "Make this person permanent and clear the contract's end date? This cannot be undone here.",
     "title": "Conversion plan",
     "hint": "What a person intends for this engagement. A plan is a decision someone records, never an outcome of length of service.",
     "none": "No plan recorded.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Share in date"
   },
   "qualifications": {
+    "removeConfirm": "Remove \"{title}\"? Any verification of it goes too.",
     "title": "Qualifications",
     "none": "No qualifications recorded.",
     "declared": "Declared",

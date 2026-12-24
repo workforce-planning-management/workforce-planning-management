@@ -146,7 +146,10 @@ async fn list_open(
                 Contingent,
                 "SELECT pid, worker_number, department, employment_type, engagement_ends_on
                    FROM workers
-                  WHERE deleted_at IS NULL AND terminated_on IS NULL AND engagement_ends_on IS NOT NULL
+                  WHERE deleted_at IS NULL AND terminated_on IS NULL
+                    AND (engagement_ends_on IS NOT NULL
+                         OR EXISTS (SELECT 1 FROM conversion_plans p
+                                     WHERE p.worker_pid = workers.pid AND p.status IN ('proposed', 'approved')))
                     AND ($1::text IS NULL OR organization_ref = $1) AND ($2::text[] IS NULL OR organization_ref = ANY($2))
                   ORDER BY worker_number, id
                   LIMIT $3 OFFSET $4",
@@ -246,6 +249,13 @@ async fn propose(
             "the worker already has an open plan; approve, carry out or abandon it first",
         ));
     }
+    if let Some(department) = &payload.department
+        && !(1..=120).contains(&department.trim().chars().count())
+    {
+        return Err(unprocessable(
+            "department is 1 to 120 characters; leave it out to keep the worker's own",
+        ));
+    }
     let today = crate::dates::today();
     rules::validate_proposal(
         &Proposal {
@@ -273,7 +283,7 @@ async fn propose(
         worker.pid,
         payload.intent,
         SqlDate(payload.target_on),
-        payload.department,
+        payload.department.as_deref().map(str::trim),
         payload.role_profile_ref,
         payload.post_funding_kind,
         payload.post_funding_ends_on.map(SqlDate),
@@ -467,14 +477,15 @@ async fn abandon(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let (row, worker) = plan_and_worker(&ctx, &caller, &pid).await?;
+    let today = crate::dates::today();
+    let mut tx = db::pool(&ctx).begin().await?;
+    let row = locked(&mut tx, row.id).await?;
     if !rules::may_move(&row.status, "abandoned") {
         return Err(unprocessable(&format!(
             "a plan that is {} cannot be abandoned",
             row.status
         )));
     }
-    let today = crate::dates::today();
-    let mut tx = db::pool(&ctx).begin().await?;
     let updated = set_status(&mut tx, row.id, "abandoned", None, Some(today)).await?;
     db::audit(
         &mut tx,

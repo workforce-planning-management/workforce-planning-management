@@ -20,7 +20,7 @@
 # a service that holds real data. To publish the interface on another host port, change ORIGIN to match, or
 # every form is refused (docs/tutorials/first-hour.md, "If a port is taken").
 #
-# Mail (WPM-D81): a Stalwart mail server takes the API's SMTP. It is a catch-all sink for the demo domain
+# Mail (WPM-D81): a Stalwart mail server, for what a later feature sends; the API sends no mail today. It is a catch-all sink for the demo domain
 # wpm.test and refuses to relay anywhere else, so nothing leaves the machine. Read what arrived with
 #   python3 scripts/demo-mailbox.py            (or open http://localhost:8025/account, inbox@wpm.test)
 # The credentials below and in deploy/stalwart/plan.ndjson are demo constants: never reuse them.

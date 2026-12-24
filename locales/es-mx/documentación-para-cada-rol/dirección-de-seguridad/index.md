@@ -21,12 +21,8 @@
 ## Brechas conocidas, tal como constan
 
 - No se ha hecho una prueba de penetración independiente. Las pruebas las escribió el autor.
-- Las Actions se fijan por etiqueta, no por huella, y las imágenes no están firmadas.
 - Los límites de frecuencia son por instancia.
-- La aplicación usa el rol de base de datos que se le dé; no se ofrece un conjunto de roles de mínimo privilegio.
-- La revocación de tokens y su edad máxima son de su proveedor de identidad.
-- La ruta del gestor de contenidos carga un script de un CDN público sin versión fijada ni hash de integridad.
-- No se han comprobado los registros en busca de datos personales, y el registro de auditoría no se exporta a un sistema de monitorización.
+- La revocación de tokens es de su proveedor de identidad.
 - No se ha probado Redis gestionado (clúster, centinela, usuarios de control de acceso).
 
 ## Lo que solo pueden hacer las personas

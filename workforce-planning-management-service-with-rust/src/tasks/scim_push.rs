@@ -358,6 +358,10 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
                 Outcome::Missing => (leave_gone(&http, cfg, &body, &external_id).await, false),
                 outcome => (outcome, false),
             },
+            // Someone who left before they were ever sent: their account is closed if the provider has one, and never created (WPM-T820).
+            (Step::Create, _) if !active => {
+                (leave_gone(&http, cfg, &body, &external_id).await, false)
+            }
             (Step::Create | Step::Replace, _) => {
                 (create(&http, cfg, &body, &external_id).await, true)
             }

@@ -171,7 +171,7 @@ struct TimeOffContent: View {
                         Text(String(year.year)).font(.headline).accessibilityAddTraits(.isHeader)
                         ForEach(year.absences) { total in
                             SummaryListItem(term: Words.kind(total.kind)) {
-                                Text(L("history.total", total.absences, Words.days(total.days)))
+                                Text(Words.absences(total.absences, days: total.days))
                             }
                         }
                     }

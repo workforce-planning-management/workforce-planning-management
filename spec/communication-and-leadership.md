@@ -95,11 +95,12 @@ policy text**), `rules::policy` (pure), `controllers/policies.rs`.
   caller in the organization reads). A version is numbered by the service, never edited (a change is a new version), and holds a
   title, a `document_ref` (a reference with no spaces, so a sentence cannot be pasted in), an effective day, an audience and the
   calendar days allowed to acknowledge (1 to 365, default 30). **Audiences built:** `all`, `department` and `job_title` (matched
-  without regard to case). The spec's "role profile" and "organization" are not built: a policy belongs to one organization already,
+  whatever the case and the spaces around it). The spec's "role profile" and "organization" are not built: a policy belongs to one organization already,
   and WPM has no worker-to-role-profile link to match on.
 - **What a worker is asked.** The **newest version in force** of each policy aimed at them (`current`); a version not yet in force
   is not asked about, and an older one is superseded. Standing is `done` (with the day), `waiting` (with the day due) or `overdue`
-  (with calendar days late): flagged, never forced; a late acknowledgement is just `done`.
+  (with calendar days late): flagged, never forced; a late acknowledgement is just `done`. The days allowed count from the version's effective
+  day, or from the worker's first day when that is later (WPM-T823).
 - **The acknowledgement is the worker's own act.** `POST /api/me/policy-acknowledgements` (body `version_pid`) and `GET
   /api/me/policies` resolve the worker from the caller's token; there is no route that acknowledges for someone else, so HR cannot.
   Only the newest version in force can be acknowledged (422 otherwise); a version not aimed at them is 404; idempotent, the first day

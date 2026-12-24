@@ -62,6 +62,7 @@
     "payrollCompliance": "Kepatuhan penggajian"
   },
   "pr": {
+    "sweepConfirm": "Jalankan pembersihan? Setiap catatan yang melewati masa penyimpanannya dihapus selamanya.",
     "retention": "Retensi",
     "horizon": "Horizon (hari kalender)",
     "pastHorizon": "Soft-delete melewati horizon",
@@ -2402,6 +2403,7 @@
     "agendaEmpty": "Tidak ada di bulan ini"
   },
   "conversion": {
+    "doneConfirm": "Jadikan orang ini karyawan tetap dan hapus tanggal akhir kontrak? Ini tidak dapat dibatalkan di sini.",
     "title": "Rencana konversi",
     "hint": "Apa yang ingin dilakukan seseorang terhadap penugasan ini. Rencana adalah keputusan yang dicatat seseorang, bukan hasil otomatis dari lama bekerja.",
     "none": "Belum ada rencana yang dicatat.",
@@ -3070,6 +3072,7 @@
     "rollupRate": "Persentase terkini"
   },
   "qualifications": {
+    "removeConfirm": "Hapus \"{title}\"? Verifikasinya, jika ada, ikut hilang.",
     "title": "Kualifikasi",
     "none": "Belum ada kualifikasi yang dicatat.",
     "declared": "Dinyatakan",

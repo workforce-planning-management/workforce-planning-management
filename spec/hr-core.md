@@ -8,7 +8,10 @@ terminated | retired`, employment facts (type, FTE, department, job
 title, location), the manager edge, hire/termination dates, and the
 salary (minor units — **sensitive**, masked by default). Terminating
 an employee stamps date + reason, cancels future shift assignments,
-and closes open enrollments (all audited).
+and closes open enrollments (all audited). Somebody who withdraws their
+notice goes from `offboarding` back to `active`, and so back into payroll;
+while an accepted resignation stands, it is recorded as rescinded first
+(WPM-T820).
 
 ### WPM-R323 — Ending employment has a date and settles what is open (proposed)
 

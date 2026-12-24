@@ -895,6 +895,9 @@ export function skillUsage(
   required_by_profiles: number;
   in_development_plans: number;
   in_initiatives: number;
+  in_pools: number;
+  in_courses: number;
+  in_personal_records: number;
   total: number;
   deletable: boolean;
 }> {
@@ -2224,22 +2227,24 @@ export function workerCover(
 }
 
 /** The announcement feed: live posts, pinned first then newest. */
-export function listAnnouncements(
+export function listAnnouncementsPage(
   options?: {
     limit?: number;
+    cursor?: string | null;
     includeAll?: boolean;
     organization?: string;
     department?: string;
   },
   init?: FetchLike,
-): Promise<Announcement[]> {
+): Promise<Page<Announcement>> {
   const params = new URLSearchParams();
   if (options?.organization) params.set("organization", options.organization);
   if (options?.department) params.set("department", options.department);
   if (options?.includeAll) params.set("include", "all");
   if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.cursor) params.set("cursor", options.cursor);
   const qs = params.size ? `?${params}` : "";
-  return api(`/announcements${qs}`, init);
+  return apiPage(`/announcements${qs}`, init);
 }
 
 /** Post an announcement (organization editors). */
@@ -3426,8 +3431,10 @@ export function planCost(
   uncosted_groups: number;
   affordability: {
     budget_minor: number;
-    remaining_minor: number;
-    within_budget: boolean;
+    /** Null when a group could not be costed: what is left is not known. */
+    remaining_minor: number | null;
+    /** Null when a group could not be costed and the rest is within the budget. */
+    within_budget: boolean | null;
   } | null;
 }> {
   const qs = currency ? `?currency=${encodeURIComponent(currency)}` : "";
@@ -5387,6 +5394,8 @@ export function checkInGoal(
     note?: string;
     measure_pid?: string;
     current_value?: number;
+    /** For a measure that is done or not. */
+    done?: boolean;
   },
 ): Promise<{ pid: string }> {
   return api(`/me/goals/${pid}/check-ins`, { method: "POST", body: checkIn });

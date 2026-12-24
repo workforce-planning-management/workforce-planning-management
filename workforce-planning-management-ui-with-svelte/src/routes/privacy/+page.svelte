@@ -31,6 +31,7 @@
   });
 
   async function sweep() {
+    if (!window.confirm(t("pr.sweepConfirm"))) return;
     actionError = null;
     try {
       sweepResult = await retentionSweep();

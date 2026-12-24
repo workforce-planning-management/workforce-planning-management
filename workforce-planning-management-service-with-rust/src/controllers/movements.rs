@@ -522,6 +522,7 @@ async fn add_item(
         .unwrap_or_else(|| "other".to_string());
     let item = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
     sqlx::query!(
         "INSERT INTO movement_items (pid, movement_pid, position, title, category, due_on, assignee_pid)
          VALUES ($1, $2, $3, $4, $5, $6, $7)",
@@ -546,6 +547,22 @@ async fn add_item(
     .await?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": item }))
+}
+
+/// Take the record's lock and check that it is still open: it may have been closed since it was read, and nothing is changed on, or
+/// closed twice from, a record that has (WPM-T823).
+async fn lock_open(connection: &mut sqlx::PgConnection, movement: &movements::Model) -> Result<()> {
+    let status = sqlx::query_scalar!(
+        "SELECT status FROM movements WHERE id = $1 FOR UPDATE",
+        movement.id
+    )
+    .fetch_optional(&mut *connection)
+    .await?
+    .ok_or(Error::NotFound)?;
+    require_open(&movements::Model {
+        status,
+        ..movement.clone()
+    })
 }
 
 async fn find_item(
@@ -575,8 +592,9 @@ async fn item_done(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let (item, _, worker) = find_item(&ctx, &caller, &pid).await?;
+    let (item, movement, worker) = find_item(&ctx, &caller, &pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
     sqlx::query!(
         "UPDATE movement_items SET done_on = $2, done_by = $3, skipped_reason = NULL WHERE id = $1",
         item.id,
@@ -615,8 +633,9 @@ async fn item_skip(
     if payload.reason.trim().is_empty() {
         return Err(unprocessable("a skipped item needs a reason"));
     }
-    let (item, _, worker) = find_item(&ctx, &caller, &pid).await?;
+    let (item, movement, worker) = find_item(&ctx, &caller, &pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
     sqlx::query!(
         "UPDATE movement_items SET skipped_reason = $2, done_on = NULL, done_by = $3 WHERE id = $1",
         item.id,
@@ -645,8 +664,9 @@ async fn item_reopen(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let (item, _, worker) = find_item(&ctx, &caller, &pid).await?;
+    let (item, movement, worker) = find_item(&ctx, &caller, &pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
     sqlx::query!(
         "UPDATE movement_items SET done_on = NULL, done_by = NULL, skipped_reason = NULL WHERE id = $1",
         item.id,
@@ -681,13 +701,14 @@ async fn item_assign(
     Path(pid): Path<String>,
     Json(payload): Json<AssignPayload>,
 ) -> Result<Response> {
-    let (item, _, worker) = find_item(&ctx, &caller, &pid).await?;
+    let (item, movement, worker) = find_item(&ctx, &caller, &pid).await?;
     if let Some(a) = payload.assignee_pid {
         records::worker_by_pid(&ctx, a)
             .await
             .map_err(|_| unprocessable("that assignee is not a worker here"))?;
     }
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
     sqlx::query!(
         "UPDATE movement_items SET assignee_pid = $2 WHERE id = $1",
         item.id,
@@ -744,6 +765,21 @@ async fn complete(
     };
     rules::can_complete(open, held, equipment).map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
+    // An item added since the count above is still to do.
+    let added = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM movement_items WHERE movement_pid = $1 AND done_on IS NULL AND skipped_reason IS NULL"#,
+        movement.pid,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    rules::can_complete(
+        usize::try_from(added)
+            .map_err(|_| super::internal("a count of checklist items is out of range"))?,
+        held,
+        equipment,
+    )
+    .map_err(|e| unprocessable(&e))?;
     sqlx::query!(
         "UPDATE movements SET status = 'completed', completed_at = now() WHERE id = $1",
         movement.id,
@@ -791,6 +827,7 @@ async fn cancel(
     )
     .map_err(record_rejection)?;
     let mut tx = db::pool(&ctx).begin().await?;
+    lock_open(&mut tx, &movement).await?;
     sqlx::query!(
         "UPDATE movements SET status = 'cancelled' WHERE id = $1",
         movement.id,

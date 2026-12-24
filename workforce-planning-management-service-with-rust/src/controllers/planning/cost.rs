@@ -107,15 +107,17 @@ pub(super) async fn cost_value(
     let rows: Vec<serde_json::Value> = groups
         .iter()
         .map(|((department, target_on), group)| {
-            let headcount = people_in.get(department).map_or(0, Vec::len);
+            let people: &[rules::Person] = people_in.get(department).map_or(&[], Vec::as_slice);
             // A demand that does not fit an `i64` is unknown, so is the gap and the hires and the cost (RCA-AGG-1).
             let demand: Option<i64> = group.iter().try_fold(0_i64, |sum, l| {
                 sum.checked_add(i64::from(l.target_headcount))
             });
-            let days = crate::dates::days_between(today, *target_on).max(0);
-            let gap = attrition.zip(demand).and_then(|(bp, demand)| {
-                rules::headcount_gap(demand, rules::project_supply(headcount, bp, days)?)
-            });
+            // The forecast's own projection, contract end dates included, so that the two never disagree about the gap (WPM-T821).
+            let supply = rules::project_by_basis(people, today, *target_on, attrition, source)
+                .total_headcount;
+            let gap = demand
+                .zip(supply)
+                .and_then(|(demand, supply)| rules::headcount_gap(demand, supply));
             let hires = gap.map(cost_rules::hires_to_close);
             let benchmark_parts: Vec<(i64, usize)> = group
                 .iter()
@@ -169,7 +171,7 @@ pub(super) async fn cost_value(
     );
     let affordability = if salary_visible {
         budget.and_then(|b| {
-            let (remaining, within) = cost_rules::against_budget(total, b)?;
+            let (remaining, within) = cost_rules::against_budget(total, b, uncosted == 0)?;
             Some(serde_json::json!({ "budget_minor": b, "remaining_minor": remaining, "within_budget": within }))
         })
     } else {
@@ -182,7 +184,9 @@ pub(super) async fn cost_value(
                        demand line has one, else a department average published only for a cohort \
                        of at least 5 salaried workers. Each department is costed at its latest \
                        target date. Excludes recruitment and onboarding. Salary-derived: withheld \
-                       from callers without unmasked read access. Totals never mix currencies.",
+                       from callers without unmasked read access. Totals never mix currencies. \
+                       When a group could not be costed the total is a part of the cost: it can show \
+                       that the budget is exceeded, never that the plan is within it (null).",
         "plan": { "pid": plan.pid, "name": plan.name, "status": plan.status },
         "currency": currency,
         "salary_visible": salary_visible,

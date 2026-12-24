@@ -117,7 +117,7 @@ impl Task for Seed {
                         Uuid::new_v4(),
                         pid,
                         kind.to_string(),
-                        2_026_i32,
+                        i32::from(crate::dates::today().year()),
                         days,
                         0_i32,
                     )

@@ -36,10 +36,13 @@
   let note = $state("");
   let measure = $state("");
   let current = $state<number | null>(null);
+  let reached = $state("");
   let changing = $state(false);
   let browsing = $state(false);
 
   const shown = (value: number | null) => value ?? "—";
+  /** The measure the check-in updates: a number is given for one kind, done or not for the other (WPM-T822). */
+  const chosen = $derived(view.measures.find((row) => row.pid === measure) ?? null);
 
   async function run(action: () => Promise<unknown>) {
     error = null;
@@ -77,9 +80,10 @@
       await checkInGoal(goal.pid, {
         status: standing,
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(measure && current !== null ? { measure_pid: measure, current_value: current } : {}),
+        ...(chosen?.kind === "number" && current !== null ? { measure_pid: chosen.pid, current_value: current } : {}),
+        ...(chosen?.kind === "milestone" && reached ? { measure_pid: chosen.pid, done: reached === "yes" } : {}),
       });
-      note = "";
+      note = measure = reached = "";
       current = null;
     });
   }
@@ -185,17 +189,28 @@
         </select>
       </label>
       <label>{t("goals.note")} <input bind:value={note} maxlength="2000" data-testid="checkin-note" /></label>
-      {#if view.measures.some((row) => row.kind === "number")}
+      {#if view.measures.length > 0}
         <label>
           {t("goals.measures")}
           <select bind:value={measure} data-testid="checkin-measure">
             <option value=""></option>
-            {#each view.measures.filter((row) => row.kind === "number") as row (row.pid)}
+            {#each view.measures as row (row.pid)}
               <option value={row.pid}>{row.name}</option>
             {/each}
           </select>
         </label>
-        <label>{t("goals.current")} <input type="number" bind:value={current} data-testid="checkin-value" /></label>
+        {#if chosen?.kind === "number"}
+          <label>{t("goals.current")} <input type="number" bind:value={current} required data-testid="checkin-value" /></label>
+        {:else if chosen}
+          <label>
+            {t("goals.current")}
+            <select bind:value={reached} required data-testid="checkin-done">
+              <option value=""></option>
+              <option value="yes">{t("goals.done")}</option>
+              <option value="no">{t("goals.notDone")}</option>
+            </select>
+          </label>
+        {/if}
       {/if}
       <button type="submit" data-testid="checkin-add">{t("goals.addCheckIn")}</button>
     </form>

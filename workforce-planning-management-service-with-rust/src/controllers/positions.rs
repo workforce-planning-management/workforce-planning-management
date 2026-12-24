@@ -924,8 +924,11 @@ async fn vacancy_age(
         std::collections::HashMap::new();
     for m in moves {
         let entry = by_post.entry(m.position_pid).or_default();
-        // The review date in force is the one of the latest move; a move out of frozen leaves none.
-        entry.1 = m.review_on.map(SqlDate::get);
+        // The review date in force is the one of the latest move; a move out of frozen leaves none. A holder leaving is not a move: the
+        // post stays frozen, and so does its date (WPM-T823).
+        if !m.holder_left {
+            entry.1 = m.review_on.map(SqlDate::get);
+        }
         entry.0.push(history::Move {
             to: m.to_state,
             on: m.moved_on.get(),

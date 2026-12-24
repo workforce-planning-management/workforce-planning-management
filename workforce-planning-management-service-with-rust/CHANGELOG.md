@@ -34,6 +34,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A misspelt setting or value is refused, not taken for something else** (WPM-T823). An event transport that is neither `memory` nor `outbox` stops the start: it used
+  to select the one that loses events at a restart. Overtime bands that cannot be read are refused when they are recorded. *Upgrade:* check
+  `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` before you update.
+- **Names and dates** (WPM-T823). A deleted skill or wellbeing entitlement gives its name back (migration `20261224000154`). A department or job title in a health
+  requirement, continuing-development target, policy, wellbeing rule or announcement matches whatever its spaces and case, accented letters included. A new employee
+  has a policy's days from their first day, not from before they were hired. A joint pay assessment or remedy dated in the future is refused, a renamed pay category
+  keeps its assessment records, and a resignation can be logged only for a last day that can be accepted.
+- **Records changed or left meanwhile** (WPM-T823). A joiner or leaver record that was closed meanwhile is not closed again and takes no more items. A frozen post keeps its
+  review date when its holder leaves. An FTE that would take a worker's assignments over 100% is refused. An open conversion plan is listed also for a
+  worker with no contract end. A coverage reminder with nobody to go to is sent once somebody has the `hr_admin` role.
+- **A wellbeing entitlement's `info_url` is an `https://` address** (WPM-T824). *Upgrade:* one without it is refused with `422` when the entitlement is next saved.
+- **Plans and cover say what is not known** (WPM-T821). `GET /api/workforce-plans/{pid}/cost` uses the forecast's projection, contract end dates included, and its
+  `affordability.within_budget` and `remaining_minor` are `null` when a group could not be costed and the rest is within the budget. *Upgrade:* a client must accept
+  `null` there. A time or resources tolerance is `unknown` when a line that could be in breach is not known. An on-call swap taken by somebody who is away leaves the
+  day uncovered. Training completion for a past date leaves out enrolments made after it.
+- **Merging two skills takes everything along** (WPM-T821): skill pools, courses, mappings, the skill history, aspirations, goals and continuing-development entries.
+  `GET /api/skills/{pid}/usage` gains `in_pools`, `in_courses` and `in_personal_records`, and a skill any of them uses cannot be deleted.
+- **Two people changing one plan, escalation, engagement, conversion plan or allocation at once** (WPM-T821): the second is refused (`409`, or `422` where the state no longer
+  allows it) instead of writing over the first.
+- **`early_warning_sweep`** sweeps organizations that have only cutovers, goes on past one that fails, and then fails, naming it (WPM-T821).
+- **Employment and learning records** (WPM-T820). `POST /api/workers/{pid}/status` takes `offboarding` back to `active`; correcting an assignment that another has followed
+  leaves the person's current record alone; an older learning-system event changes nothing; a first SCIM run makes no account for somebody who has left. A manager reads
+  their team's qualifications, and a person their own engagement and their own aspirations in `training-plan` and `skill-gaps`.
 - **A subject-access export has everything that hangs off a person's records** (WPM-R30, WPM-T784): the goals and feedback of their reviews, the feedback they wrote for
   colleagues, development plan items, assessment results, mentorship sessions, ergonomic items and injury reports. It named none of these as missing. Succession
   planning, and what the person recorded about others in their job, are now named as left out. The person's own copy also withholds the goals and feedback of a

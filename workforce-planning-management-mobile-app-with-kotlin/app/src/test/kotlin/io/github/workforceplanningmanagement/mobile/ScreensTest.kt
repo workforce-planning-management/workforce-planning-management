@@ -3,6 +3,7 @@ package io.github.workforceplanningmanagement.mobile
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -145,6 +146,31 @@ class ScreensTest {
         assertFalse(sent)
         rule.onNodeWithText("There is a problem", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Choose the kind of leave").assertExists()
+    }
+
+    @Test fun aProblemsEntryOpensWhatItIsAbout() {
+        requestLeave(LeaveDraft("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 20)))
+        rule.onNodeWithTag("send").performScrollTo().performClick()
+        rule.onAllNodesWithText("OK").assertCountEquals(0)
+        rule.onNodeWithText("The last day must be on or after the first day").performScrollTo().performClick()
+        rule.onNodeWithText("OK").assertExists()
+    }
+
+    @Test fun aReasonThatIsTooLongTakesTheFocus() {
+        requestLeave(LeaveDraft("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 21), "x".repeat(501)))
+        rule.onNodeWithTag("send").performScrollTo().performClick()
+        rule.onNodeWithText("The reason can be at most 500 characters").performScrollTo().performClick()
+        rule.onNodeWithTag("reason").assertIsFocused()
+    }
+
+    @Test fun whatWasDoneIsAnnounced() {
+        timeOff(s = state.copy(notice = Notice.LeaveSent, loadFailure = Failure.Unreachable))
+        rule.onAllNodes(
+            androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                androidx.compose.ui.semantics.SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite,
+            ),
+            useUnmergedTree = true,
+        ).assertCountEquals(2)
     }
 
     @Test fun aCompleteDraftIsSent() {

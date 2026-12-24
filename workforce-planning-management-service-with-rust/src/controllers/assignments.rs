@@ -44,6 +44,32 @@ async fn of(ctx: &AppContext, worker: Uuid) -> Result<Vec<assignments::Model>> {
     .await?)
 }
 
+/// A `422` when a rise of the worker's FTE to `fte_percent` would take their assignments over the most there can be on some day: the
+/// worker row's FTE is their open primary assignment's (WPM-T823).
+pub(super) async fn ensure_fte_fits(
+    ctx: &AppContext,
+    worker: Uuid,
+    fte_percent: i32,
+) -> Result<()> {
+    let rows = of(ctx, worker).await?;
+    let Some(primary) = rows.iter().find(|a| a.is_primary && a.ends_on.is_none()) else {
+        return Ok(());
+    };
+    if fte_percent <= primary.fte_percent {
+        return Ok(());
+    }
+    let others: Vec<rules::Assignment> = rows
+        .iter()
+        .filter(|a| a.pid != primary.pid)
+        .map(as_rule)
+        .collect();
+    let new = rules::Assignment {
+        fte_percent,
+        ..as_rule(primary)
+    };
+    ensure_valid(&rules::fte_problems(&others, &new))
+}
+
 /// Insert one assignment.
 async fn insert(tx: &mut sqlx::PgConnection, a: &New<'_>) -> Result<()> {
     sqlx::query!(
@@ -382,8 +408,18 @@ async fn change(
         },
     )
     .await?;
-    if old.is_primary {
-        // The worker row is the record of the primary assignment: write the new values through to it.
+    // The worker row is the record of the latest primary assignment: write the new values through to it. A correction to an
+    // earlier one changes the history only, or it would undo every move since (WPM-T820).
+    let superseded = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM assignments
+                           WHERE worker_pid = $1 AND is_primary AND pid <> $2 AND starts_on > $3) AS "superseded!""#,
+        worker.pid,
+        new_pid,
+        SqlDate(old.starts_on.get()),
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if old.is_primary && !superseded {
         sqlx::query!(
             "UPDATE workers SET job_title = $2, department = $3, location = $4, fte_percent = $5 WHERE id = $1",
             worker.id,

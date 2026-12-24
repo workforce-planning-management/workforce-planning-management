@@ -183,6 +183,11 @@ test.describe("Wellbeing and privacy", () => {
     const report = page.getByTestId("retention-report");
     await expect(report.getByText("365")).toBeVisible();
     await expect(report.getByText("time_entries")).toBeVisible();
+    // Deleting for good is asked about first, and "no" deletes nothing (WPM-T822).
+    page.once("dialog", (dialog) => void dialog.dismiss());
+    await page.getByTestId("run-sweep").click();
+    await expect(page.getByTestId("sweep-result")).toHaveCount(0);
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByTestId("run-sweep").click();
     await expect(page.getByTestId("sweep-result")).toContainText(
       "16 rows deleted",

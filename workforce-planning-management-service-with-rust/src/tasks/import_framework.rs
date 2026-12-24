@@ -337,12 +337,24 @@ pub async fn import_pcf(
                     .map(|r| (r.pid, r.deleted))
                 }
                 None => sqlx::query!(
-                    r#"SELECT pid, deleted_at IS NOT NULL AS "deleted!" FROM skills WHERE name = $1 LIMIT 1"#,
+                    r#"SELECT pid, deleted_at IS NOT NULL AS "deleted!" FROM skills WHERE name = $1
+                        ORDER BY deleted_at IS NOT NULL, id LIMIT 1"#,
                     skill.name,
                 )
                 .fetch_optional(&mut *tx)
                 .await?
                 .map(|r| (r.pid, r.deleted)),
+            };
+            // A deleted skill whose name a live one has taken since is not brought back beside it: the live one is the skill (WPM-T823).
+            let live = sqlx::query_scalar!(
+                "SELECT pid FROM skills WHERE name = $1 AND deleted_at IS NULL LIMIT 1",
+                skill.name,
+            )
+            .fetch_optional(&mut *tx)
+            .await?;
+            let skill_row = match (skill_row, live) {
+                (Some((_, true)), Some(live)) => Some((live, false)),
+                (found, _) => found,
             };
             let skill_pid = if let Some((pid, deleted)) = skill_row {
                 if deleted {

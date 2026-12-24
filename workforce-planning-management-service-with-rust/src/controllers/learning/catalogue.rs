@@ -114,7 +114,7 @@ pub(super) async fn update_skill(
         let name = rules::normalize_skill_name(name).map_err(|e| unprocessable(&e))?;
         if name != row.name {
             let taken = sqlx::query_scalar!(
-                r#"SELECT 1 AS "one!" FROM skills WHERE name = $1 LIMIT 1"#,
+                r#"SELECT 1 AS "one!" FROM skills WHERE name = $1 AND deleted_at IS NULL LIMIT 1"#,
                 name
             )
             .fetch_optional(db::pool(&ctx))
@@ -270,7 +270,12 @@ async fn skill_usage(ctx: &AppContext, skill_pid: Uuid) -> Result<merge_rules::U
              (SELECT COUNT(*) FROM worker_skills WHERE skill_pid = $1 AND deleted_at IS NULL) AS "declared_by!",
              (SELECT COUNT(*) FROM role_skill_requirements WHERE skill_pid = $1) AS "required_by_profiles!",
              (SELECT COUNT(*) FROM development_plan_items WHERE skill_pid = $1) AS "in_development_plans!",
-             (SELECT COUNT(*) FROM initiative_skill_shifts WHERE skill_pid = $1) AS "in_initiatives!""#,
+             (SELECT COUNT(*) FROM initiative_skill_shifts WHERE skill_pid = $1) AS "in_initiatives!",
+             (SELECT COUNT(*) FROM skill_pool_members WHERE skill_pid = $1 AND deleted_at IS NULL) AS "in_pools!",
+             (SELECT COUNT(*) FROM skill_courses WHERE skill_pid = $1 AND deleted_at IS NULL) AS "in_courses!",
+             (SELECT COUNT(*) FROM worker_aspirations WHERE skill_pid = $1 AND deleted_at IS NULL)
+               + (SELECT COUNT(*) FROM worker_goals WHERE skill_pid = $1 AND deleted_at IS NULL)
+               + (SELECT COUNT(*) FROM cpd_entries WHERE skill_pid = $1 AND deleted_at IS NULL) AS "in_personal_records!""#,
         skill_pid,
     )
     .fetch_one(db::pool(ctx))
@@ -280,6 +285,9 @@ async fn skill_usage(ctx: &AppContext, skill_pid: Uuid) -> Result<merge_rules::U
         required_by_profiles: crate::controllers::count_usize(row.required_by_profiles)?,
         in_development_plans: crate::controllers::count_usize(row.in_development_plans)?,
         in_initiatives: crate::controllers::count_usize(row.in_initiatives)?,
+        in_pools: crate::controllers::count_usize(row.in_pools)?,
+        in_courses: crate::controllers::count_usize(row.in_courses)?,
+        in_personal_records: crate::controllers::count_usize(row.in_personal_records)?,
     })
 }
 
@@ -289,6 +297,9 @@ fn usage_json(u: &merge_rules::Usage) -> serde_json::Value {
         "required_by_profiles": u.required_by_profiles,
         "in_development_plans": u.in_development_plans,
         "in_initiatives": u.in_initiatives,
+        "in_pools": u.in_pools,
+        "in_courses": u.in_courses,
+        "in_personal_records": u.in_personal_records,
         "total": u.total(),
         "deletable": u.deletable(),
     })
@@ -306,7 +317,7 @@ pub(super) async fn skill_usage_view(
 }
 
 /// `DELETE /api/skills/{pid}` — delete a skill **nothing uses** (soft-delete;
-/// its external references go with it). A skill in use is refused with `422`:
+/// its external references and its mappings to other skills go with it). A skill in use is refused with `422`:
 /// merge it into another instead.
 #[debug_handler]
 pub(super) async fn delete_skill(
@@ -332,6 +343,12 @@ pub(super) async fn delete_skill(
     .execute(&mut *tx)
     .await?;
     sqlx::query!(
+        "DELETE FROM skill_mappings WHERE from_skill_pid = $1 OR to_skill_pid = $1",
+        skill.pid
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
         "UPDATE skills SET deleted_at = now() WHERE id = $1",
         skill.id
     )
@@ -346,6 +363,195 @@ pub(super) async fn delete_skill(
 #[derive(Debug, Deserialize)]
 pub(super) struct MergePayload {
     into_pid: Uuid,
+}
+
+/// The skill history through a merge (WPM-T821). Somebody who has a history in only the source keeps it under the target. Somebody who
+/// has one in both keeps the two as they were recorded, the source's ending now, and the level now held is recorded in the target's.
+async fn merge_skill_history(
+    connection: &mut sqlx::PgConnection,
+    source: Uuid,
+    target: Uuid,
+    now_hold: &[(Uuid, i32)],
+    actor: Option<&str>,
+) -> Result<()> {
+    sqlx::query!(
+        "UPDATE worker_skill_history h SET skill_pid = $2
+          WHERE h.skill_pid = $1
+            AND NOT EXISTS (SELECT 1 FROM worker_skill_history t WHERE t.worker_pid = h.worker_pid AND t.skill_pid = $2)",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "UPDATE worker_skill_history SET ended_at = now() WHERE skill_pid = $1 AND ended_at IS NULL",
+        source,
+    )
+    .execute(&mut *connection)
+    .await?;
+    for (worker, level) in now_hold {
+        crate::models::skill_history::record_in(
+            connection,
+            *worker,
+            target,
+            Some(*level),
+            "merged",
+            actor,
+            true,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// How many records a merge folded into one the target already had, and how many it moved over.
+struct Repointed {
+    merged: usize,
+    moved: usize,
+}
+
+/// Repoint the pools, courses, mappings and people's own records that name `source` (WPM-T821).
+async fn merge_skill_elsewhere(
+    connection: &mut sqlx::PgConnection,
+    source: Uuid,
+    target: Uuid,
+) -> Result<Repointed> {
+    let mut rows = Rows::default();
+    merge_skill_supply(connection, source, target, &mut rows).await?;
+    merge_skill_mentions(connection, source, target, &mut rows).await?;
+    let count = |n: u64| {
+        usize::try_from(n)
+            .map_err(|_| crate::controllers::internal("a count of merged records overflowed"))
+    };
+    Ok(Repointed {
+        merged: count(rows.merged)?,
+        moved: count(rows.moved)?,
+    })
+}
+
+/// Rows folded and moved so far, as the database counts them.
+#[derive(Default)]
+struct Rows {
+    merged: u64,
+    moved: u64,
+}
+
+/// The pools and courses. Where the target is already there, a pool keeps the lower minimum, since whoever counted by either still
+/// counts, and a course keeps the target's own row.
+async fn merge_skill_supply(
+    connection: &mut sqlx::PgConnection,
+    source: Uuid,
+    target: Uuid,
+    rows: &mut Rows,
+) -> Result<()> {
+    use crate::controllers::tally;
+    sqlx::query!(
+        "UPDATE skill_pool_members t SET min_proficiency = LEAST(t.min_proficiency, s.least)
+           FROM (SELECT pool_pid, min(min_proficiency) AS least FROM skill_pool_members
+                  WHERE skill_pid = $1 AND deleted_at IS NULL GROUP BY pool_pid) s
+          WHERE t.pool_pid = s.pool_pid AND t.skill_pid = $2 AND t.deleted_at IS NULL",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    let done = sqlx::query!(
+        "UPDATE skill_pool_members s SET deleted_at = now()
+          WHERE s.skill_pid = $1 AND s.deleted_at IS NULL
+            AND EXISTS (SELECT 1 FROM skill_pool_members t WHERE t.pool_pid = s.pool_pid AND t.skill_pid = $2 AND t.deleted_at IS NULL)",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    tally::add(&mut rows.merged, done.rows_affected())?;
+    let done = sqlx::query!(
+        "UPDATE skill_pool_members SET skill_pid = $2 WHERE skill_pid = $1 AND deleted_at IS NULL",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    tally::add(&mut rows.moved, done.rows_affected())?;
+    let done = sqlx::query!(
+        "UPDATE skill_courses s SET deleted_at = now()
+          WHERE s.skill_pid = $1 AND s.deleted_at IS NULL
+            AND EXISTS (SELECT 1 FROM skill_courses t WHERE t.course_ref = s.course_ref AND t.skill_pid = $2 AND t.deleted_at IS NULL)",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    tally::add(&mut rows.merged, done.rows_affected())?;
+    let done = sqlx::query!(
+        "UPDATE skill_courses SET skill_pid = $2 WHERE skill_pid = $1 AND deleted_at IS NULL",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    tally::add(&mut rows.moved, done.rows_affected())?;
+    Ok(())
+}
+
+/// The mappings to other skills, and people's own aspirations, goals and continuing-development entries.
+async fn merge_skill_mentions(
+    connection: &mut sqlx::PgConnection,
+    source: Uuid,
+    target: Uuid,
+    rows: &mut Rows,
+) -> Result<()> {
+    use crate::controllers::tally;
+    // A mapping between the two would now be of a skill to itself; one the target has already is kept as it is.
+    let done = sqlx::query!(
+        "DELETE FROM skill_mappings s
+          WHERE (s.from_skill_pid = $1 AND (s.to_skill_pid = $2 OR EXISTS
+                  (SELECT 1 FROM skill_mappings t WHERE t.from_skill_pid = $2 AND t.to_skill_pid = s.to_skill_pid)))
+             OR (s.to_skill_pid = $1 AND (s.from_skill_pid = $2 OR EXISTS
+                  (SELECT 1 FROM skill_mappings t WHERE t.to_skill_pid = $2 AND t.from_skill_pid = s.from_skill_pid)))",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    tally::add(&mut rows.merged, done.rows_affected())?;
+    let done = sqlx::query!(
+        "UPDATE skill_mappings
+            SET from_skill_pid = CASE WHEN from_skill_pid = $1 THEN $2 ELSE from_skill_pid END,
+                to_skill_pid = CASE WHEN to_skill_pid = $1 THEN $2 ELSE to_skill_pid END
+          WHERE from_skill_pid = $1 OR to_skill_pid = $1",
+        source,
+        target,
+    )
+    .execute(&mut *connection)
+    .await?;
+    tally::add(&mut rows.moved, done.rows_affected())?;
+    for done in [
+        sqlx::query!(
+            "UPDATE worker_aspirations SET skill_pid = $2 WHERE skill_pid = $1",
+            source,
+            target,
+        )
+        .execute(&mut *connection)
+        .await?,
+        sqlx::query!(
+            "UPDATE worker_goals SET skill_pid = $2 WHERE skill_pid = $1",
+            source,
+            target,
+        )
+        .execute(&mut *connection)
+        .await?,
+        sqlx::query!(
+            "UPDATE cpd_entries SET skill_pid = $2 WHERE skill_pid = $1",
+            source,
+            target,
+        )
+        .execute(&mut *connection)
+        .await?,
+    ] {
+        tally::add(&mut rows.moved, done.rows_affected())?;
+    }
+    Ok(())
 }
 
 /// `POST /api/skills/{pid}/merge` — fold this skill into another and retire
@@ -370,6 +576,7 @@ pub(super) async fn merge_skill(
     let target = find_live_skill_by_pid(&ctx, payload.into_pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let (mut merged, mut moved) = (0usize, 0usize);
+    let mut now_hold: Vec<(Uuid, i32)> = Vec::new();
 
     // Worker declarations.
     for row in sqlx::query!(
@@ -381,13 +588,19 @@ pub(super) async fn merge_skill(
     .await?
     {
         let twin = sqlx::query!(
-            "SELECT id, proficiency, target, assessed_on FROM worker_skills WHERE worker_pid = $1 AND skill_pid = $2 LIMIT 1",
+            r#"SELECT id, proficiency, target, assessed_on, deleted_at IS NULL AS "live!" FROM worker_skills WHERE worker_pid = $1 AND skill_pid = $2 LIMIT 1"#,
             row.worker_pid,
             target.pid,
         )
         .fetch_optional(&mut *tx)
         .await?;
         if let Some(twin) = twin {
+            if twin.live || row.deleted_at.is_none() {
+                now_hold.push((
+                    row.worker_pid,
+                    merge_rules::merge_level(twin.proficiency, row.proficiency),
+                ));
+            }
             // The stronger statement is kept; a live declaration revives a retired twin.
             sqlx::query!(
                 "UPDATE worker_skills
@@ -417,6 +630,10 @@ pub(super) async fn merge_skill(
             crate::controllers::tally::bump(&mut moved);
         }
     }
+    merge_skill_history(&mut tx, source.pid, target.pid, &now_hold, caller.actor()).await?;
+    let elsewhere = merge_skill_elsewhere(&mut tx, source.pid, target.pid).await?;
+    crate::controllers::tally::add(&mut merged, elsewhere.merged)?;
+    crate::controllers::tally::add(&mut moved, elsewhere.moved)?;
     // Role requirements.
     for row in sqlx::query!(
         "SELECT id, role_profile_pid, min_proficiency, importance, note, source_level, source_scale_max

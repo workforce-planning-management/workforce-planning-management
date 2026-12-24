@@ -42,8 +42,16 @@
       error = errorText(cause);
     },
   );
+  /** The organization the rows on show, and the form open on one of them, belong to; not shown, so not state. */
+  let listed = "";
   $effect(() => {
-    void organization;
+    // What was being recorded for one organization is never saved to another (WPM-T822).
+    if (organization !== listed) {
+      listed = organization;
+      editing = null;
+      answer = null;
+      error = null;
+    }
     void options.asOf;
     void options.currency;
     void options.variable;

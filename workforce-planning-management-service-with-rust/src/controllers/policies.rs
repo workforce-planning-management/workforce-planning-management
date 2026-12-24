@@ -351,6 +351,7 @@ pub(crate) async fn list_for(ctx: &AppContext, worker: &workers::Model) -> Resul
         }
         let standing = rules::standing(
             v.effective_on.get(),
+            worker.hired_on.get(),
             v.acknowledge_within_days,
             acked.get(&v.pid).copied(),
             today,

@@ -90,6 +90,9 @@ test.describe("Consultations", () => {
     });
     await page.goto("/consultations");
     await expect(page.getByTestId("cs-none")).toBeVisible();
+    // No figure is filled in for the person.
+    await expect(page.getByTestId("cs-size")).toHaveValue("");
+    await expect(page.getByTestId("cs-dismissals")).toHaveValue("");
     await page.getByTestId("cs-establishment").fill("Leeds site");
     await page.getByTestId("cs-size").fill("200");
     await page.getByTestId("cs-dismissals").fill("25");
@@ -125,6 +128,42 @@ test.describe("Consultations", () => {
       "Consultation began in time",
     );
     expect(begun).toEqual({ started_on: "2026-10-01" });
+  });
+
+  test("a slow answer is not shown under another consultation", async ({
+    page,
+  }) => {
+    const other = record({ pid: "c2", establishment: "York site" });
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/api/proxy/recognised-bodies?*", (route) =>
+      route.fulfill({ json: { bodies: [body] } }),
+    );
+    await page.route("**/api/proxy/consultations?*", (route) =>
+      route.fulfill({ json: { consultations: [record(), other] } }),
+    );
+    await page.route(
+      "**/api/proxy/consultations/c1/timeline",
+      async (route) => {
+        await held;
+        await route.fulfill({
+          json: timeline(record(), { kind: "not_begun", days_left: 100 }),
+        });
+      },
+    );
+    await page.route("**/api/proxy/consultations/c2/timeline", (route) =>
+      route.fulfill({
+        json: timeline(other, { kind: "not_begun", days_left: 7 }),
+      }),
+    );
+    await page.goto("/consultations");
+    await page.getByTestId("cs-timeline").nth(0).click();
+    await page.getByTestId("cs-timeline").nth(1).click();
+    await expect(page.getByTestId("cs-timeliness")).toContainText("7 days");
+    const late = page.waitForResponse("**/consultations/c1/timeline");
+    release();
+    await late;
+    await expect(page.getByTestId("cs-timeliness")).toContainText("7 days");
   });
 
   test("a refusal is shown in the service's words", async ({ page }) => {

@@ -62,6 +62,7 @@
     "payrollCompliance": "Uzingatiaji wa mishahara"
   },
   "pr": {
+    "sweepConfirm": "Endesha usafishaji? Kila rekodi iliyopita muda wake wa kuhifadhiwa itafutwa kabisa.",
     "retention": "Uhifadhi",
     "horizon": "Kikomo cha muda (siku za kalenda)",
     "pastHorizon": "Zilizofutwa kwa muda baada ya kikomo",
@@ -2411,6 +2412,7 @@
     "agendaEmpty": "Hakuna kitu mwezi huu"
   },
   "conversion": {
+    "doneConfirm": "Mfanye mtu huyu kuwa wa kudumu na ufute tarehe ya mwisho ya mkataba? Hili haliwezi kutenduliwa hapa.",
     "title": "Mpango wa kubadilisha kuwa wa kudumu",
     "hint": "Kile mtu anachokusudia kwa uajiri huu. Mpango ni uamuzi ambao mtu anaurekodi, kamwe si matokeo ya urefu wa utumishi.",
     "none": "Hakuna mpango uliorekodiwa.",
@@ -3080,6 +3082,7 @@
     "rollupRate": "Sehemu ya kisasa"
   },
   "qualifications": {
+    "removeConfirm": "Ondoa \"{title}\"? Uthibitisho wake, kama upo, utaondoka pia.",
     "title": "Sifa",
     "none": "Hakuna sifa zilizorekodiwa.",
     "declared": "Zilizotangazwa",

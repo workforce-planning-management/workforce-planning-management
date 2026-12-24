@@ -76,12 +76,14 @@
   });
   let establishment = $state("");
   let profile = $state<string>(CONSULTATION_PROFILES[0]);
-  let size = $state(0);
-  let dismissals = $state(0);
+  // Empty until somebody types a figure: a zero nobody typed would be stored as one (WPM-T822).
+  let size = $state<number | null>(null);
+  let dismissals = $state<number | null>(null);
   let terminationOn = $state("");
   let topics = $state<string[]>([]);
   let documentRef = $state("");
   async function open() {
+    if (size === null || dismissals === null) return;
     error = null;
     try {
       await openConsultation({
@@ -95,6 +97,7 @@
         ...(documentRef ? { document_ref: documentRef } : {}),
       });
       establishment = documentRef = "";
+      size = dismissals = null;
       topics = [];
       await load();
     } catch (cause) {
@@ -106,11 +109,15 @@
   let timeline = $state<ConsultationTimeline | null>(null);
   let rowError = $state<string | null>(null);
   async function showTimeline(pid: string) {
+    // One consultation's dates are never shown under another, however slow the answer (WPM-T822).
+    if (shown !== pid) timeline = null;
     shown = pid;
     rowError = null;
     try {
-      timeline = await consultationTimeline(pid);
+      const found = await consultationTimeline(pid);
+      if (shown === pid) timeline = found;
     } catch (cause) {
+      if (shown !== pid) return;
       timeline = null;
       rowError = errorText(cause);
     }

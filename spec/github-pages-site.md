@@ -28,8 +28,7 @@ Acceptance criteria:
    `/evaluating-for-health-and-government/` and [`family-bridges.md`](../docs/tutorials/family-bridges.md) at `/family-bridges/`),
    [`spec/index.md`](index.md), [`spec/worldwide.md`](worldwide.md), each locale's privacy notice
    (`locales/<locale>/privacy/index.md` at `/<locale>/privacy/`, WPM-R253), and every
-   locale's list and role briefs under `locales/<locale>/for/` (53 locales as of
-   2026-11-30; 21 locales as of 2026-10-30).
+   locale's list and role briefs under `locales/<locale>/for/` (53 locales).
 3. A locale switcher on every list and brief that opens **the same page** in the
    chosen locale, matched by its `.locale-peer-id`, because a brief's directory
    name is translated.
@@ -46,8 +45,8 @@ Acceptance criteria:
    hash, and no `style` attribute.
 7. `make publish-github-pages` runs the POSIX script `bin/publish-github-pages`, which runs
    `git subtree push --prefix=workforce-planning-management.github.io github-pages main`
-   after checking that the remote exists, that the document copy is current and
-   that the directory has no uncommitted change.
+   after checking that the remote exists, that the document copy is current,
+   that the directory has no uncommitted change and that the checkout is `origin`'s `main` (WPM-T825).
 8. CI builds the site and runs its Playwright and axe checks, including `ar-001`.
 
 ## WPM-D150 — The site carries a copy, is English around the documents, and is published by the owner

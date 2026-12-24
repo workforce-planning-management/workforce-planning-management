@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE allocations SET source_ref = $2, pool_pid = $3, from_month = $4, to_month = $5, fte_centi = $6, note = $7,\n                updated_at = CURRENT_TIMESTAMP\n          WHERE id = $1 AND status = $8 AND updated_at = $9 AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Varchar",
+        "Uuid",
+        "Date",
+        "Date",
+        "Int4",
+        "Varchar",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "306b2534dc2db22d655ae71fd30c0ab0d101eabc0ae3bfa5587c06d9027389d7"
+}

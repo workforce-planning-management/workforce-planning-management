@@ -143,6 +143,45 @@ async function stub(page: Page) {
 }
 
 test.describe("tolerances", () => {
+  test("a cost with groups left out says over budget, and never within it", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await stub(page);
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN}/tolerances`,
+      (route) => route.fulfill({ json: TOLERANCES }),
+    );
+    let within: boolean | null = null;
+    await page.route(`**/api/proxy/workforce-plans/${PLAN}/cost`, (route) =>
+      route.fulfill({
+        json: {
+          derivation: "",
+          currency: "GBP",
+          salary_visible: true,
+          assumptions: { on_cost_bp: 0 },
+          groups: [],
+          total_annual_cost_minor: 100_000,
+          uncosted_groups: 1,
+          affordability: {
+            budget_minor: 200_000,
+            remaining_minor: null,
+            within_budget: within,
+          },
+        },
+      }),
+    );
+    await page.goto("/en-001/planning");
+    const total = page.getByTestId("plan-cost-total");
+    await expect(total).toContainText("2,000");
+    await expect(total).not.toContainText("within budget");
+    await expect(total).not.toContainText("over budget");
+    within = false;
+    await page.reload();
+    await expect(total).toContainText("over budget");
+    await expect(total).not.toContainText("remaining");
+  });
+
   test("each dimension shows a colour, a shape and a word, and an unknown is not green", async ({
     page,
   }) => {

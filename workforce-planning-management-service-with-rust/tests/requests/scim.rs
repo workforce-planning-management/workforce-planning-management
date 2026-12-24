@@ -425,3 +425,67 @@ async fn a_redirect_is_a_failure_and_nothing_is_sent_to_where_it_points() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T820: the first run makes no account for someone who had already left, and closes one the provider holds.
+async fn a_first_run_makes_no_account_for_someone_who_has_left() {
+    crate::requests::request_open(|request, ctx| async move {
+        let stub: Shared = Arc::default();
+        let org = an_org();
+        let left = hire(&request, &org, "SF-1", None, "2020-01-05").await;
+        sqlx::query("UPDATE workers SET terminated_on = current_date - 2 WHERE pid = $1::uuid")
+            .bind(&left)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let cfg = Config {
+            base_url: serve(stub.clone()).await,
+            token: "scim-secret".into(),
+            organization: Some(org),
+        };
+        let now = Timestamp::now();
+        *stub.lost.lock().unwrap() = true;
+        let methods = || -> Vec<String> {
+            stub.calls
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|c| c.0.clone())
+                .collect()
+        };
+        for want in [
+            Summary {
+                gone: 1,
+                ..Summary::default()
+            },
+            Summary {
+                unchanged: 1,
+                ..Summary::default()
+            },
+        ] {
+            assert_eq!(run(&ctx, &cfg, today(), now).await.unwrap(), want);
+            assert_eq!(methods(), ["GET"], "one lookup, and nothing is created");
+        }
+
+        // A provider that does hold one is told to close it.
+        *stub.lost.lock().unwrap() = false;
+        sqlx::query("DELETE FROM scim_pushes WHERE worker_pid = $1::uuid")
+            .bind(&left)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let again = run(&ctx, &cfg, today(), now).await.unwrap();
+        assert_eq!(
+            again,
+            Summary {
+                replaced: 1,
+                ..Summary::default()
+            }
+        );
+        let last = stub.calls.lock().unwrap().last().cloned().unwrap();
+        assert_eq!((last.0.as_str(), &last.2["active"]), ("PUT", &json!(false)));
+    })
+    .await;
+}

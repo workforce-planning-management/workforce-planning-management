@@ -21,12 +21,8 @@
 ## Écarts connus, tels que consignés
 
 - Aucun test d’intrusion indépendant n’a été fait. Les tests ont été écrits par l’auteur.
-- Les Actions sont épinglées par étiquette et non par condensat, et les images ne sont pas signées.
 - Les limites de débit sont par instance.
-- L’application utilise le rôle de base de données qu’on lui donne ; aucun jeu de rôles à moindre privilège n’est fourni.
-- La révocation des jetons et leur âge maximal relèvent de votre fournisseur d’identité.
-- Le chemin du gestionnaire de contenu charge un script depuis un CDN public sans version épinglée ni condensat d’intégrité.
-- Les journaux n’ont pas été contrôlés pour les données personnelles, et le journal d’audit n’est pas exporté vers un système de supervision.
+- La révocation des jetons relève de votre fournisseur d’identité.
 - Redis géré (cluster, sentinelle, utilisateurs à contrôle d’accès) n’a pas été essayé.
 
 ## Ce que seules des personnes peuvent faire

@@ -26,4 +26,11 @@ if [ -n "$(git status --porcelain -- "$prefix")" ]; then
   exit 1
 fi
 
+# The published site is what `main` says, not whichever branch is checked out here.
+git fetch --quiet origin main
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+  echo "publish-github-pages: this checkout is not origin's main; check that out first (git checkout --detach origin/main)." >&2
+  exit 1
+fi
+
 git subtree push --prefix="$prefix" github-pages main

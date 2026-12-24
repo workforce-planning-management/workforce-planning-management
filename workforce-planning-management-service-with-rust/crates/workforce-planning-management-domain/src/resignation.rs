@@ -126,11 +126,17 @@ pub fn earliest_last_day(logged_on: Date, notice_calendar_days: i64) -> Option<D
         .ok()
 }
 
-/// The worker's proposed last day must allow the notice.
+/// The latest last day there can be: [`MAX_NOTICE_CALENDAR_DAYS`] after the day it is logged.
+fn latest_last_day(logged_on: Date) -> Result<Date, String> {
+    earliest_last_day(logged_on, MAX_NOTICE_CALENDAR_DAYS)
+        .ok_or_else(|| "outside the supported calendar".to_string())
+}
+
+/// The worker's proposed last day must allow the notice and fall within the limit.
 ///
 /// # Errors
 ///
-/// A day earlier than the notice allows (HR can agree an earlier one when accepting).
+/// A day earlier than the notice allows (HR can agree an earlier one when accepting), or later than HR could agree.
 pub fn validate_proposal(
     logged_on: Date,
     proposed_last_day: Date,
@@ -138,6 +144,13 @@ pub fn validate_proposal(
 ) -> Result<(), String> {
     let earliest = earliest_last_day(logged_on, notice_calendar_days)
         .ok_or_else(|| "the notice period runs past the supported calendar".to_string())?;
+    // The same limit as the agreement's, so that what can be logged can also be accepted (WPM-T823).
+    let latest = latest_last_day(logged_on)?;
+    if proposed_last_day > latest {
+        return Err(format!(
+            "the last day cannot be more than {MAX_NOTICE_CALENDAR_DAYS} calendar days from today ({latest})"
+        ));
+    }
     if proposed_last_day >= earliest {
         Ok(())
     } else {
@@ -154,10 +167,7 @@ pub fn validate_proposal(
 ///
 /// A day outside that range.
 pub fn validate_agreed(logged_on: Date, agreed: Date) -> Result<(), String> {
-    let latest = logged_on
-        .checked_add(jiff::Span::new().days(366_i32))
-        .ok()
-        .ok_or_else(|| "outside the supported calendar".to_string())?;
+    let latest = latest_last_day(logged_on)?;
     if agreed < logged_on {
         Err(format!(
             "the agreed last day cannot be before it was logged ({logged_on})"
@@ -298,6 +308,11 @@ mod tests {
             "a day short"
         );
         assert!(validate_proposal(logged, d(2027, 1, 1), 28).is_ok());
+        // What can be logged can also be agreed: both end on the same day.
+        for (day, fits) in [(d(2027, 6, 2), true), (d(2027, 6, 3), false)] {
+            assert_eq!(validate_proposal(logged, day, 28).is_ok(), fits, "{day}");
+            assert_eq!(validate_agreed(logged, day).is_ok(), fits, "{day}");
+        }
         let msg = validate_proposal(logged, d(2026, 6, 10), 28).unwrap_err();
         assert!(msg.contains("2026-06-29") && msg.contains("ask HR"));
     }

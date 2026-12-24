@@ -110,6 +110,52 @@ test.describe("Qualifications", () => {
     await expect.poll(() => reads).toBeGreaterThan(before);
   });
 
+  test("removing one is asked about first, and a refusal is said", async ({
+    page,
+  }) => {
+    let removals = 0;
+    await page.route(URL, (route) =>
+      route.fulfill({
+        json: list({
+          qualifications: [
+            {
+              pid: "q1",
+              kind: "academic",
+              title: "Degree",
+              awarding_body: null,
+              framework: "RQF",
+              level: 6,
+              awarded_on: "2015-06-30",
+              expires_on: null,
+              status: "verified",
+              expired: false,
+              verified_on: "2026-01-01",
+              evidence_ref: null,
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route("**/api/proxy/**/qualifications/q1*", (route) => {
+      removals += 1;
+      return route.fulfill({ status: 403, json: { code: "forbidden" } });
+    });
+    await page.goto("/me");
+    const panel = page.getByTestId("my-qualifications");
+    page.once("dialog", (dialog) => {
+      expect(dialog.message()).toContain("Degree");
+      void dialog.dismiss();
+    });
+    await panel.getByTestId("qualification-remove").click();
+    expect(removals).toBe(0);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await panel.getByTestId("qualification-remove").click();
+    await expect.poll(() => removals).toBe(1);
+    await expect(panel).toContainText(
+      "You do not have the right to make this change.",
+    );
+  });
+
   test("a manager sees reports whose role asks for a qualification they do not hold verified, by name", async ({
     page,
   }) => {

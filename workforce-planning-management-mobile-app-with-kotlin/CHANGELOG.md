@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — errors lead to their field, and outcomes are announced (WPM-T825, 2026-12-24)
+
+- An entry in the error list opens the date it is about, or goes to the kind or the reason. What was done, and what failed, is a live region that TalkBack reads out.
+- A screen that is made again (turned or resized) no longer handles the sign-in redirect a second time. Not run on a device or with TalkBack.
+
 ### Fixed — the app says what happened (WPM-T793, 2026-12-24)
 
 - A request that asks for more days than are left says so when it is sent, and the year the leave starts in is shown.

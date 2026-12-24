@@ -145,7 +145,8 @@ pub fn signal(
     }
     let by = reported_on.and_then(|on| remedy_by(on, config));
     if let Some(record) = record {
-        if record.assessed_on.is_some() {
+        // An assessment dated after today has not been carried out yet (WPM-T823).
+        if record.assessed_on.is_some_and(|on| on <= today) {
             return Signal::NotDue {
                 why: NotDue::Assessed,
             };
@@ -157,6 +158,7 @@ pub fn signal(
         }
         // Remedied in time: on or before the last day. A remedy after it does not undo that the period ran out.
         if let Some(done) = record.remedied_on
+            && done <= today
             && by.is_none_or(|last| done <= last)
         {
             return Signal::NotDue {
@@ -186,6 +188,7 @@ pub fn validate_record(
     remedied_on: Option<Date>,
     assessed_on: Option<Date>,
     outcome: Option<&str>,
+    today: Date,
 ) -> Result<(), String> {
     let words = justification.map_or(0, |t| t.trim().chars().count());
     if justified && !(10..=1_000).contains(&words) {
@@ -200,6 +203,12 @@ pub fn validate_record(
     if remedied_on.is_some_and(|d| d < reported_on) || assessed_on.is_some_and(|d| d < reported_on)
     {
         return Err("a remedy or an assessment cannot be dated before the report".to_string());
+    }
+    if remedied_on.is_some_and(|d| d > today) || assessed_on.is_some_and(|d| d > today) {
+        return Err(
+            "a remedy or an assessment is recorded once it is done, not dated in the future"
+                .to_string(),
+        );
     }
     match (assessed_on, outcome) {
         (Some(_), Some(o)) if OUTCOMES.contains(&o) => Ok(()),
@@ -386,6 +395,35 @@ mod tests {
                 why: NotDue::Assessed
             }
         );
+        // One dated tomorrow has not been carried out: the signal stands until the day comes.
+        let planned = Record {
+            assessed_on: late.tomorrow().ok(),
+            ..Record::default()
+        };
+        assert!(matches!(
+            signal(&gap(900), Some(&planned), reported(), c, late),
+            Signal::Due { .. }
+        ));
+        // Nor is a remedy dated after today one, even inside the time there is for it.
+        let in_time = day(2027, 7, 1);
+        let promised = Record {
+            remedied_on: in_time.tomorrow().ok(),
+            ..Record::default()
+        };
+        assert!(matches!(
+            signal(&gap(900), Some(&promised), reported(), c, in_time),
+            Signal::Pending { .. }
+        ));
+        let remedied = Record {
+            remedied_on: Some(in_time),
+            ..Record::default()
+        };
+        assert_eq!(
+            signal(&gap(900), Some(&remedied), reported(), c, in_time),
+            Signal::NotDue {
+                why: NotDue::Remedied
+            }
+        );
         // An assessment outranks a justification: it was carried out.
         let both = Record {
             justified: true,
@@ -464,7 +502,7 @@ mod tests {
     fn what_a_person_records_is_checked() {
         let on = day(2027, 6, 7);
         let ok = |j: bool, t: Option<&str>, r: Option<Date>, a: Option<Date>, o: Option<&str>| {
-            validate_record(on, j, t, r, a, o)
+            validate_record(on, j, t, r, a, o, day(2028, 12, 31))
         };
         assert!(ok(false, None, None, None, None).is_ok());
         assert!(
@@ -508,6 +546,24 @@ mod tests {
                 Some("difference_remedied")
             )
             .is_err()
+        );
+        for (remedied, assessed) in [(Some(day(2029, 1, 1)), None), (None, Some(day(2029, 1, 1)))] {
+            assert!(
+                ok(
+                    false,
+                    None,
+                    remedied,
+                    assessed,
+                    assessed.map(|_| "difference_remedied")
+                )
+                .unwrap_err()
+                .contains("future")
+            );
+        }
+        let last = Some(day(2028, 12, 31));
+        assert!(
+            ok(false, None, last, last, Some("difference_remedied")).is_ok(),
+            "today is not the future"
         );
         assert!(
             ok(false, None, None, Some(on), Some("difference_remedied")).is_ok(),

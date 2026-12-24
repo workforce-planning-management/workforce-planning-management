@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pid, status, completed_on, certificate_expires_on\n         FROM training_enrollments\n         WHERE worker_pid = $1 AND course_ref = $2 AND deleted_at IS NULL\n         ORDER BY id\n         FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "training_enrollments",
+            "name": "pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "training_enrollments",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "completed_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "training_enrollments",
+            "name": "completed_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "certificate_expires_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "training_enrollments",
+            "name": "certificate_expires_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "25c1ff407024f299fe049366077d72731a8b695f3f9076276c7f4086dd884f53"
+}

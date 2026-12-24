@@ -90,6 +90,38 @@ async fn the_report_counts_withholds_and_says_what_it_cannot_know() {
         let text = body.to_string();
         assert!(!text.contains("Human Capital") && !text.contains("person:"), "{text}");
 
+        // An enrolment made after the date is not part of it, unless it was completed by then: entered late, done in time (WPM-T821).
+        let worker: uuid::Uuid = sqlx::query_scalar("SELECT pid FROM workers WHERE organization_ref = $1 AND terminated_on IS NULL ORDER BY id LIMIT 1")
+            .bind(&org)
+            .fetch_one(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        // Ten of each, so that the share is over the floor.
+        for (n, (course, made, status, done)) in (0..10).flat_map(|n| {
+            [
+            ("HC-1", "2026-06-01", "completed", Some("2026-07-01")),
+            ("HC-2", "2026-10-24", "enrolled", None),
+            ("HC-3", "2026-10-25", "enrolled", None),
+            ("HC-4", "2026-11-20", "completed", Some("2026-10-20")),
+            ("HC-5", "2026-11-20", "completed", Some("2026-11-21")),
+            ].map(|row| (n, row))
+        }) {
+            sqlx::query(
+                "INSERT INTO training_enrollments (created_at, pid, worker_pid, course_ref, status, completed_on)
+                 VALUES (($1::text || ' 12:00+00')::timestamptz, gen_random_uuid(), $2, $3, $4, $5::date)",
+            )
+            .bind(made)
+            .bind(worker)
+            .bind(format!("{course}-{n}"))
+            .bind(status)
+            .bind(done)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        }
+        let counted: Value = request.get(&url).await.json();
+        assert_eq!(figure(&counted, "training_completion")["value"], 6_667, "two of three: {counted}");
+
         // Another organization sees none of these people.
         let other: Value = request
             .get(&format!("/api/reports/human-capital?organization={}&as_of=2026-10-24", an_org()))

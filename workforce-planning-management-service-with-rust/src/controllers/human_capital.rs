@@ -83,6 +83,7 @@ async fn read(ctx: &AppContext, organization: &str, as_of: Date) -> Result<Input
                   count(*) FILTER (WHERE e.status = 'completed' AND e.completed_on <= $2) AS "completed!"
            FROM training_enrollments e JOIN workers w ON w.pid = e.worker_pid
            WHERE e.deleted_at IS NULL
+             AND (e.created_at < $2::date + 1 OR e.completed_on <= $2)
              AND w.deleted_at IS NULL AND w.organization_ref = $1 AND w.hired_on <= $2
              AND (w.terminated_on IS NULL OR w.terminated_on > $2)"#,
         organization,

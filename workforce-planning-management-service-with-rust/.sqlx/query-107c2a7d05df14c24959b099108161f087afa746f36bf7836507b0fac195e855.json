@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM assignments\n                           WHERE worker_pid = $1 AND is_primary AND pid <> $2 AND starts_on > $3) AS \"superseded!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "superseded!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "107c2a7d05df14c24959b099108161f087afa746f36bf7836507b0fac195e855"
+}

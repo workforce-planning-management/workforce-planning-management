@@ -128,8 +128,9 @@ pub fn step(
     match (due, known_id) {
         (false, _) => Step::Skip,
         (true, false) if deleted => Step::Skip,
+        // With no id kept, this is someone who had left before they were ever sent, whom the provider does not have.
+        (true, _) if sent_fingerprint == Some(wanted) => Step::Unchanged,
         (true, false) => Step::Create,
-        (true, true) if sent_fingerprint == Some(wanted) => Step::Unchanged,
         (true, true) => Step::Replace,
     }
 }
@@ -313,6 +314,12 @@ mod tests {
         let f = fingerprint(&body);
         assert_eq!(step(false, false, false, None, &f), Step::Skip);
         assert_eq!(step(true, false, false, None, &f), Step::Create);
+        assert_eq!(
+            step(true, false, false, Some(&f), &f),
+            Step::Unchanged,
+            "nobody to deactivate, and not asked again"
+        );
+        assert_eq!(step(true, false, false, Some("old"), &f), Step::Create);
         assert_eq!(
             step(true, true, false, None, &f),
             Step::Skip,

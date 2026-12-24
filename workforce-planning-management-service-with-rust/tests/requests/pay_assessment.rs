@@ -250,3 +250,35 @@ async fn when_the_audit_row_cannot_be_written_the_write_is_refused_and_not_kept(
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-T823: what was recorded for a category goes along when it is renamed, and nothing is recorded as done in the future.
+async fn a_renamed_category_keeps_its_record_and_a_future_assessment_is_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        let _on = MonitoringOn::new();
+        let org = an_org();
+        let body = |name: &str| json!({ "organization_ref": org, "name": name, "basis": "Same skills, effort, responsibility and conditions.", "job_titles": ["Engineer"] });
+        let made: Value = request.post("/api/pay-categories").json(&body("Engineering")).await.json();
+        let record = |extra: Value| {
+            let mut b = json!({ "organization_ref": org, "category": "Engineering", "reported_on": "2026-01-01" });
+            b.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            let request = &request;
+            async move { request.put("/api/pay-transparency/assessment-records").json(&b).await }
+        };
+        let tomorrow = (workforce_planning_management::dates::today() + workforce_planning_management::dates::days(1)).to_string();
+        for body in [json!({ "assessed_on": tomorrow, "outcome": "difference_remedied" }), json!({ "remedied_on": tomorrow })] {
+            assert_eq!(record(body.clone()).await.status_code(), 422, "{body}");
+        }
+        record(json!({ "justified": true, "justification": "Different grades under the published scheme." })).await.assert_status_ok();
+        request.put(&format!("/api/pay-categories/{}", made["pid"].as_str().unwrap())).json(&body("Engineers")).await.assert_status_ok();
+        let names: Vec<String> = sqlx::query_scalar("SELECT category FROM pay_assessment_records WHERE organization_ref = $1")
+            .bind(&org)
+            .fetch_all(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        assert_eq!(names, ["Engineers"]);
+    })
+    .await;
+}

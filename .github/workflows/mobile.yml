@@ -82,6 +82,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Without it every run downloaded every library, and Maven Central refused one (`429`, 2026-12-24).
+          cache: gradle
+          cache-dependency-path: |
+            workforce-planning-management-mobile-app-with-kotlin/**/*.gradle*
+            workforce-planning-management-mobile-app-with-kotlin/gradle/libs.versions.toml
+            workforce-planning-management-mobile-app-with-kotlin/gradle/wrapper/gradle-wrapper.properties
       - name: Tests, lint and the debug build
         working-directory: workforce-planning-management-mobile-app-with-kotlin
         env:

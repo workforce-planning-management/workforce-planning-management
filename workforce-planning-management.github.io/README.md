@@ -127,15 +127,15 @@ step 3. Every later publish is step 4.
    git remote add github-pages git@github.com:workforce-planning-management/workforce-planning-management.github.io.git
    ```
 
-4. Commit any change to this directory, then from the monorepo root run:
+4. Merge any change to this directory into `main` and check `main` out, then from the monorepo root run:
 
    ```sh
    make publish-github-pages
    ```
 
    which runs `bin/publish-github-pages`: it checks that the remote exists, that
-   `src/content/docs.json` is current and that this directory has no uncommitted
-   change, then runs
+   `src/content/docs.json` is current, that this directory has no uncommitted
+   change and that the checkout is `origin`'s `main`, then runs
    `git subtree push --prefix=workforce-planning-management.github.io github-pages main`.
 5. Watch the "Deploy to GitHub Pages" run in the exported repository; the site is
    then at <https://workforce-planning-management.github.io/>.
@@ -150,8 +150,7 @@ Every later publish is step 4 again (and a `git pull` in the sibling export).
 
 ## Not done
 
-- `/<locale>/path-to-production/` (WPM-R246): the readiness estimates are the author's, and the sliders keep nothing. In the 10
-  locales without a site catalogue the note above the list and the slider's name prefix are English.
+- `/<locale>/path-to-production/` (WPM-R246): the readiness estimates are the author's, and the sliders keep nothing.
 
 - The site's own words are in 23 catalogues (`src/content/locales/`), which cover the 21 languages of all 53 locales;
   every locale has a landing page and a tutorial (counted 2026-12-11). README, Install, the specification and
@@ -165,4 +164,4 @@ Every later publish is step 4 again (and a `git pull` in the sibling export).
   page uses the light fallbacks of the tokens, whatever the system preference.
 - GitHub Pages cannot send HTTP headers, so the content security policy is a
   `<meta http-equiv>` tag, which cannot carry `frame-ancestors`.
-- Axe audits every document and list but one brief per locale (21 of 231).
+- Axe audits every document and list, but only one brief of each locale.

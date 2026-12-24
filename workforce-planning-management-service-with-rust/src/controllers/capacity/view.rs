@@ -318,6 +318,7 @@ pub(crate) async fn pack_view(
                 "name": pool.name,
                 "over_months": view.over_months,
                 "unknown_months": view.unknown_months,
+                "demand_known": view.demand_known,
                 "cells": view.cells.iter().map(|c| json!({
                     "month": c.month,
                     "supply_centi": c.supply_centi,
@@ -370,6 +371,7 @@ pub(super) async fn capacity_view(
                 "members": capacity.member_counts.get(&key).copied().unwrap_or(0),
                 "over_months": view.over_months,
                 "unknown_months": view.unknown_months,
+                "demand_known": view.demand_known,
                 "over_total_centi": view.over_total_centi,
                 "cells": view.cells.iter().map(cell_json).collect::<Vec<_>>(),
             }))
