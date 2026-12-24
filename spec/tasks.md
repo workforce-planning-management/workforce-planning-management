@@ -7773,8 +7773,11 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       the change's transaction, and a lost response (cleared and aged in the table) is answered twice with one change. The recovered answer has no
       original body; the caller reads the resource. **Not done:** a change with no audit entry has no mark (the audit invariant, WPM-R16, says every
       change has one; no scan yet checks keyed routes); takeover still reads then deletes in two statements for an uncommitted claim (the delete
-      is conditional on staleness and on no commit); no test drops a real in-flight response or races two recoveries; two mutations that
-      each audit twice are not specially treated.
+      is conditional on staleness and on no commit); no test drops a real in-flight response; two mutations that
+      each audit twice are not specially treated. **Done 2026-12-24:** four recoveries at once, ten times over, run the action once each time
+      (`retries_that_race_for_an_abandoned_key_run_it_once`). The 386 routes that change something were traced by a script to the audit write in the
+      transaction of their change: all reach it but marking an announcement read, which is the same however often it runs. The script reads the source
+      by name and is not kept, so it is a finding of that day and not a standing check. What a stalled request did after a take-over: WPM-T829.
 - [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
       keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline
@@ -7830,13 +7833,15 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       on failure) with an injected clock and key source, used by the OIDC backend and the PASETO key URL. Measure how long a real rollover leaves the old
       key published before choosing the cooldown and timeout, and make both settings, documented in [auth.md](auth.md) and the runbook. **Acceptance:** the
       five cases in WPM-R300, none using a fixed pause; the existing `unknown_kid_is_401` test still refuses a `kid` no refetch finds.
-      **Part done (2026-11-29):** the gate (`src/auth/key_refetch.rs`), both backends, the middleware and extractors, and the setting `..._KEY_REFETCH_COOLDOWN_SECS` (default 60; 0 off) are built. Verified: 51 auth unit tests (PASETO build) and 52 (Keycloak build) pass; clippy clean on both; a mutation check (cooldown test removed) fails 6 of the gate's tests. **Not done:** the 60 s cooldown and 5 s timeout are WPM's starting values, not measured against a real Entra or Keycloak rollover; no test drives the HTTP middleware end to end with a rolled key; the PASETO fetch's own internal timeout is unmeasured.
+      **Part done (2026-11-29):** the gate (`src/auth/key_refetch.rs`), both backends, the middleware and extractors, and the setting `..._KEY_REFETCH_COOLDOWN_SECS` (default 60; 0 off) are built. Verified: 51 auth unit tests (PASETO build) and 52 (Keycloak build) pass; clippy clean on both; a mutation check (cooldown test removed) fails 6 of the gate's tests. **Not done:** the 60 s cooldown and 5 s timeout are WPM's starting values, not measured against a real Entra or Keycloak rollover; the PASETO fetch's own internal timeout is unmeasured. *2026-12-24:* `tests/enforcement_key_rotation.rs` drives the middleware end to end with a rolled key (WPM-T802).
 - [~] WPM-T675 (2026-11-29) **The threat model covers the browser session.** *(WPM-R121)* Builds on WPM-T673. Section 5 of
       [threat-model.md](governance/threat-model.md) leaves "the interface's session handling" out and T14 says "not assessed". Add rows for the sign-in return,
       the session cookie, the token exchange and cache (WPM-T264), the proxy and the demo path; give each row one of five dispositions
       (mitigated and the test that keeps it so, mitigated by design and its task, accepted risk, pending, under review); change `Control as built` rows
       that cite no test to cite one or to say none. The public-gaps question is answered (owner, 2026-11-30: private-first now) and recorded in `SECURITY.md` 2.2.0 §6 and the model's header; the rows still to write must follow it. **Acceptance:** every `mitigated` row names a test that exists (a check script reads the names); no row says "not assessed".
-      **Part done (2026-11-30):** T14 reassessed with its tests cited; rows T25 (sign-in return), T26 (session cookie), T27 (token exchange and cache), T28 (proxy), T29 (demo path) added; the session handling is out of section 5's list; T2 now cites the key refetch; the private-first rule is recorded in `SECURITY.md` 2.2.0 §6 and `security.txt`. Dispositions are in the Gap column's wording, not yet a column of their own, and rows T1 to T13 and T15 to T24 are not yet given one. **Not done:** the check script that reads the test names; a standing check that each cited test file exists.
+      **Part done (2026-11-30):** T14 reassessed with its tests cited; rows T25 (sign-in return), T26 (session cookie), T27 (token exchange and cache), T28 (proxy), T29 (demo path) added; the session handling is out of section 5's list; T2 now cites the key refetch; the private-first rule is recorded in `SECURITY.md` 2.2.0 §6 and `security.txt`. Dispositions are in the Gap column's wording, not yet a column of their own, and rows T1 to T13 and T15 to T24 are not yet given one. **Not done:** a disposition for each row.
+      **Done 2026-12-24:** `check-links.py`, which CI runs, fails when the model names a test file or a test that does not exist (checked with two planted names; it
+      found none missing). It reads names of four words or more, so a shorter one is not checked, and that a test exists does not say that it proves the row.
 - [~] WPM-T676 (2026-11-29) **Tests wait on state.** *(WPM-D240)* Replace the fixed pauses: `tests/chaos.rs` (two sleeps), `tests/requests/audit_chain.rs` (a
       hold, kept as a named exception with its reason), and the UI's `skills.spec.ts` and `pay-range.spec.ts` (`waitForTimeout(300)`, both asserting that
       nothing was sent: wait on the next response or a sentinel), `tests/unit/role-picker.test.ts` (a 300 ms timer). Add the lint rules: clippy
@@ -9011,3 +9016,8 @@ some are closed already.
       and removing a pay category. On `/roles`, the answer for one profile could arrive after another was chosen and stand under the other's name; it is dropped. On
       `/roles` and `/learning`, one part that cannot be read says so in its own place, and no longer hides the parts after it; `/learning` says "no learning paths" only when
       the list was read. Tests: `rota.spec.ts` (no sends nothing, yes sends once), `roles.spec.ts`, `failed-reads.spec.ts`. Writes that are easily redone still do not ask.
+- [x] WPM-T829 (2026-12-24) **A request that lost its key keeps nothing.** *(WPM-R132)* Medium. Found while finishing WPM-T668. A request that stalls for 300 seconds
+      has its idempotency key taken over by the retry. If it then went on, both changes were kept: only opening a payroll run checked that it still held the key.
+      The audit write now checks for every change, in the change's own transaction; the request that lost its key is rolled back and answers `409`. A take-over
+      cannot pass between that check and the commit, because the check locks the row. Test: `a_stalled_request_whose_key_was_taken_over_keeps_nothing`, which fails
+      without the check (`200`, and the change kept). **Limit:** a request without a key is not covered, as before.

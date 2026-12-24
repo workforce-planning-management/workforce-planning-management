@@ -257,6 +257,21 @@ for script in check-links check-days; do
     "$(printf '%s\n' "$out" | grep -q "^$odd: listed by git but missing" && echo yes || echo no)"
 done
 
+# 9. A test the threat model names must exist, and so must the model (WPM-T675).
+model="spec/governance/threat-model.md"
+check "check-links.py reports a missing threat model" "yes" \
+  "$(python3 scripts/check-links.py 2>&1 | grep -q "^$model: missing" && echo yes || echo no)"
+mkdir -p spec/governance tests
+printf 'fn a_test_that_is_there() {}\n' >tests/real.rs
+printf 'Kept by `tests/real.rs` and `a_test_that_is_there`.\n' >"$model"
+git add -A
+rc=0
+python3 scripts/check-links.py >/dev/null 2>&1 || rc=$?
+check "check-links.py accepts a threat model whose tests exist" "0" "$rc"
+printf 'Kept by `tests/gone.rs` and `a_test_that_is_gone`.\n' >>"$model"
+out="$(python3 scripts/check-links.py 2>&1)" || true
+check "check-links.py names a test file and a test that are gone" "2" "$(printf '%s\n' "$out" | grep -c "^$model:2: names ")"
+
 if [ "$fails" -ne 0 ]; then
   echo "$fails check(s) failed" >&2
   exit 1

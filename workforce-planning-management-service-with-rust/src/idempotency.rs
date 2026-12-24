@@ -10,6 +10,9 @@
 //! (WPM-D20). A request with no key is untouched. The rules are pure, in
 //! [`crate::rules::idempotency`].
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use crate::absent::AbsentIsEmpty as _;
 use axa::AppContext;
 use axum::{
@@ -87,6 +90,8 @@ pub struct Claim {
     actor: String,
     key: String,
     token: uuid::Uuid,
+    /// Set when another request was found to hold the key, so nothing this one did was kept.
+    lost: Arc<AtomicBool>,
 }
 
 tokio::task_local! {
@@ -97,21 +102,31 @@ tokio::task_local! {
 /// Stamp the current request's claim as committed, **inside the transaction that makes the change** (WPM-T668). Called by the
 /// audit write, which every change makes. With no keyed request in scope it does nothing.
 ///
+/// A request that stalled may have had its key taken over by a retry. Its change must not be kept as well as the retry's, so
+/// this is then an error, which rolls the change back, and the middleware answers `409` (WPM-T829). A take-over cannot pass
+/// between this and the commit: it deletes the row this statement has locked, and leaves a committed one alone.
+///
 /// # Errors
-/// The database error.
+/// The database error, or that the key is another request's now.
 pub async fn mark_committed(connection: &mut sqlx::PgConnection) -> Result<(), sqlx::Error> {
     let Ok(claim) = CURRENT.try_with(Clone::clone) else {
         return Ok(());
     };
-    sqlx::query(
-        "UPDATE idempotency_keys SET committed_at = now()
-          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3 AND committed_at IS NULL",
+    let held = sqlx::query(
+        "UPDATE idempotency_keys SET committed_at = COALESCE(committed_at, now())
+          WHERE actor = $1 AND idem_key = $2 AND claim_token = $3",
     )
     .bind(&claim.actor)
     .bind(&claim.key)
     .bind(claim.token)
     .execute(connection)
     .await?;
+    if held.rows_affected() == 0 {
+        claim.lost.store(true, Ordering::Relaxed);
+        return Err(sqlx::Error::Protocol(
+            "the Idempotency-Key was taken over by another request".to_string(),
+        ));
+    }
     Ok(())
 }
 
@@ -124,6 +139,7 @@ impl Claim {
             actor: actor.to_string(),
             key: key.to_string(),
             token,
+            lost: Arc::default(),
         }
     }
 }
@@ -434,6 +450,7 @@ pub async fn idempotency_mw(
         actor,
         key,
         token: uuid::Uuid::new_v4(),
+        lost: Arc::default(),
     };
     if let Err(response) = claim_or_answer(&ctx, &mine, &fingerprint).await {
         return *response;
@@ -447,6 +464,10 @@ pub async fn idempotency_mw(
             next.run(Request::from_parts(parts, Body::from(bytes))),
         )
         .await;
+    if mine.lost.load(Ordering::Relaxed) {
+        tracing::warn!("idempotency: a stalled request lost its key and was rolled back");
+        return still_running();
+    }
     let (response_parts, response_body) = response.into_parts();
     let Ok(buffered) = to_bytes(response_body, MAX_BUFFERED_RESPONSE_BYTES).await else {
         let _ = release(&ctx, &mine).await;
