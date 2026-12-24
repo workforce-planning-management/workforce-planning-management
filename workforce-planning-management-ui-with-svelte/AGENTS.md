@@ -78,7 +78,7 @@ masked fields render as first-class masked states, never errors or fake zeros.
    `tests/unit/wpm.test.ts`, in call order), parity, locale logic and helpers;
    Playwright over a `page.route`-stubbed API (**unstubbed = 404-loud**) — one
    spec per new area; screenshots go to `test-results/` and **should be looked
-   at**. `pnpm run coverage` joins both suites and CI holds the result at 94%
+   at**. `pnpm run coverage` joins both suites and CI holds the result at 95%
    (WPM-T803); raise `FLOOR` in `scripts/coverage.mjs` when the figure rises,
    never lower it.
 8. **Charts and dashboards** follow the data-viz method: one series colour per

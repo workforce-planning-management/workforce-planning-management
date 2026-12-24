@@ -26,7 +26,8 @@
     if (!organization && organizations.length > 0) organization = organizations[0] ?? "";
   });
 
-  let groups = $state<Group[]>([]);
+  /** Null until this organization's groups were read. */
+  let groups = $state<Group[] | null>(null);
   let selected = $state<string | null>(null);
   let members = $state<Awaited<ReturnType<typeof groupMembers>> | null>(null);
   let know = $state<Awaited<ReturnType<typeof groupSkills>> | null>(null);
@@ -76,18 +77,29 @@
   );
   $effect(() => {
     void organization;
+    // Another organization's groups are never left under this one's name.
+    groups = null;
     selected = null;
+    error = null;
     void load();
   });
 
+  const readGroup = guardedLoad(
+    async () => (selected ? await Promise.all([groupMembers(selected), groupSkills(selected)]) : null),
+    (found) => {
+      members = found?.[0] ?? null;
+      know = found?.[1] ?? null;
+    },
+    (cause) => {
+      error = message(cause);
+    },
+  );
   async function open(pid: string) {
     selected = pid;
+    // Nor is one group's membership left under another's.
+    members = know = null;
     error = null;
-    try {
-      [members, know] = await Promise.all([groupMembers(pid), groupSkills(pid)]);
-    } catch (cause) {
-      error = message(cause);
-    }
+    await readGroup();
   }
 
   async function create(event: SubmitEvent) {
@@ -128,7 +140,9 @@
     </label>
   </p>
 
-{#if groups.length === 0}
+{#if groups === null}
+  {#if !error}<p>{t("common.loading")}</p>{/if}
+{:else if groups.length === 0}
   <p class="muted" data-testid="group-list">{t("pages.groups.no_groups_yet")}</p>
 {:else}
   <DataTable

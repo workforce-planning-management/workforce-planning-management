@@ -26,10 +26,13 @@
   let issued = $state<CredentialIssuance[]>([]);
   let shown = $state<{ entry: string; token: string } | null>(null);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
 
   const load = guardedLoad(
     () => Promise.all([listCpdEntries(workerPid), listMyCredentials(workerPid)]),
     ([rows, mine]) => {
+      read = true;
       entries = rows.filter((e) => e.verified_on);
       issued = mine.credentials;
     },
@@ -75,7 +78,7 @@
   <p class="muted">{t("credentials.hint")}</p>
   {#if error}<ErrorNote testid="error" message={error} />{/if}
   {#if entries.length === 0}
-    <p class="muted" data-testid="credentials-none">{t("credentials.none")}</p>
+    {#if read}<p class="muted" data-testid="credentials-none">{t("credentials.none")}</p>{/if}
   {:else}
     <ul data-testid="credential-list">
       {#each entries as e (e.pid)}

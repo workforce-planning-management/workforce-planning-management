@@ -39,6 +39,8 @@
     if (!organization && organizations.length > 0) organization = organizations[0] ?? "";
   });
 
+  /** This organization's seats were read: until then nothing is said about there being none. */
+  let read = $state(false);
   let positions = $state<Position[]>([]);
   let centres = $state<CostCentre[]>([]);
   let bands = $state<EstablishmentGroup[]>([]);
@@ -115,6 +117,7 @@
         ? await Promise.all([listPositions(organization), positionEstablishment(organization)])
         : null,
     (found) => {
+      read = found !== null;
       positions = found?.[0].positions ?? [];
       centres = found?.[1].cost_centres ?? [];
       bands = found?.[1].bands ?? [];
@@ -127,6 +130,13 @@
   );
   $effect(() => {
     void organization;
+    // Another organization's seats are never left under this one's name, whether or not the read succeeds.
+    read = false;
+    positions = [];
+    centres = [];
+    bands = payPoints = [];
+    holdersOf = null;
+    error = null;
     void load();
   });
 
@@ -221,7 +231,7 @@
     </label>
   </p>
   {#if establishmentRows.length === 0}
-    <p class="muted" data-testid="establishment">{t("pages.positions.no_positions")}</p>
+    {#if read}<p class="muted" data-testid="establishment">{t("pages.positions.no_positions")}</p>{/if}
   {:else}
     <DataTable
       testid="establishment"
@@ -235,7 +245,7 @@
 
   <h2>{t("pages.positions.positions")}</h2>
   {#if positions.length === 0}
-    <p class="muted" data-testid="position-list">{t("pages.positions.no_positions")}</p>
+    {#if read}<p class="muted" data-testid="position-list">{t("pages.positions.no_positions")}</p>{/if}
   {:else}
     <DataTable
       testid="position-list"

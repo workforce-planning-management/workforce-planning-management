@@ -64,6 +64,7 @@
   async function chooseLadder(event: Event) {
     const id = (event.currentTarget as HTMLSelectElement).value;
     level = "";
+    error = null;
     try {
       ladder = await getJobLevelFramework(id);
     } catch (cause) {
@@ -122,7 +123,7 @@
       {/if}
     </p>
     <button data-testid="role-grade-clear" onclick={clear}>{t("grades.clear")}</button>
-  {:else}
+  {:else if grade}
     <p class="muted" data-testid="role-grade-none">{t("grades.noRoleGrade")}</p>
   {/if}
   <form class="cx-form" onsubmit={save} data-testid="role-grade-form">

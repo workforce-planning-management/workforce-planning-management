@@ -39,6 +39,8 @@
   let all = $state<Group[]>([]);
   let organization = $state<string | null>(null);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let choice = $state("");
   let name = $state("");
   let kind = $state<string>("practice");
@@ -57,6 +59,7 @@
       return { worker, theirs, everyGroup };
     },
     ({ worker, theirs, everyGroup }) => {
+      read = true;
       organization = worker.organization_ref;
       mine = theirs;
       all = everyGroup;
@@ -95,7 +98,7 @@
         <button type="button" onclick={() => void run(() => leaveGroup(g.group_pid, workerPid, own))}>{t("comp.groupsPanel.leave")}</button>
       </li>
     {:else}
-      <li class="muted">{t("comp.groupsPanel.not_in_any_group_yet")}</li>
+      {#if read}<li class="muted">{t("comp.groupsPanel.not_in_any_group_yet")}</li>{/if}
     {/each}
   </ul>
   <p>
@@ -112,8 +115,14 @@
       event.preventDefault();
       void run(async () => {
         const made = await createGroup({ organization_ref: organization ?? "", name: name.trim(), kind });
-        await joinGroup(made.pid, workerPid, "lead");
+        // It exists from here on, so trying again must not make a second one.
         name = "";
+        try {
+          await joinGroup(made.pid, workerPid, "lead");
+        } catch (cause) {
+          await load();
+          throw cause;
+        }
       });
     }}
   >

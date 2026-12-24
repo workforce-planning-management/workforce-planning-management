@@ -22,7 +22,7 @@ UI of the later tasks in [../spec/tasks.md](../spec/tasks.md) (57 pages).
 `pnpm lint` and svelte-check clean (0 errors, 0 warnings); **308 vitest and 335
 Playwright tests** pass, 19 skipped (`page.route`-stubbed — runs without the Rust
 service); the production build is green. Quick start: `pnpm install && pnpm dev` (expects the API
-sibling on :1241; `pnpm test` / `pnpm exec playwright test`; `pnpm run coverage` measures both together and fails below 94% of lines, WPM-T803).
+sibling on :1241; `pnpm test` / `pnpm exec playwright test`; `pnpm run coverage` measures both together and fails below 95% of lines, WPM-T803).
 
 ## Environment variables
 

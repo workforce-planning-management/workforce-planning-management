@@ -31,6 +31,8 @@
   let claims = $state<ExpenseClaimSummary[]>([]);
   let allowed = $state(true);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let open = $state<string | null>(null);
   let title = $state("");
   // No currency is assumed: the person names the one they spent (WPM-T376).
@@ -41,6 +43,7 @@
   const load = guardedLoad(
     () => listExpenseClaims(workerPid),
     (rows) => {
+      read = true;
       claims = rows;
       allowed = true;
     },
@@ -84,7 +87,7 @@
     <p class="muted">{t("expenses.panelHint")}</p>
     {#if error}<ErrorNote testid="error" message={error} />{/if}
     {#if claims.length === 0}
-      <p class="muted" data-testid="expense-none">{t("expenses.none")}</p>
+      {#if read}<p class="muted" data-testid="expense-none">{t("expenses.none")}</p>{/if}
     {:else}
       <ul data-testid="expense-list">
         {#each claims as c (c.pid)}

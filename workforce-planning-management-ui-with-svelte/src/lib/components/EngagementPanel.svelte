@@ -153,7 +153,7 @@
             <span class="muted">{t("engagement.rateMasked")}</span>
           {:else if details.rate_minor !== null && details.rate_currency}
             {money(details.rate_minor, details.rate_currency, i18n.locale)}{#if details.rate_basis}
-              / {tv(details.rate_basis)}{/if}
+              {" "}{tv(details.rate_basis)}{/if}
           {:else}
             —
           {/if}

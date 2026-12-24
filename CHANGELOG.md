@@ -11,8 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added — the interface's coverage is measured and held (WPM-T803, 2026-12-24)
 
-- `pnpm run coverage` joins the interface's unit and browser tests: 94.27% of lines. A new CI job, `ui-coverage`, fails below 94%.
-- Five faults the new tests found are fixed: see the interface's changelog.
+- `pnpm run coverage` joins the interface's unit and browser tests: 95.35% of lines. A new CI job, `ui-coverage`, fails below 95%.
+- The faults the new tests found are fixed: a list that could not be read is no longer called empty, and HR's roll-ups offer every organization. See the interface's changelog.
 
 ### Fixed — the site's search and what search engines read (WPM-T795, 2026-12-24)
 

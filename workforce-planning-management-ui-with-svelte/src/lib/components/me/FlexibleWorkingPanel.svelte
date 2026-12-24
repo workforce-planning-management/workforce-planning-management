@@ -23,6 +23,8 @@
 
   let requests = $state<MyFlexibleRequest[]>([]);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let kind = $state("hours");
   let start = $state("");
   let fte = $state("");
@@ -38,6 +40,7 @@
   const load = guardedLoad(
     () => listMyFlexibleRequests(workerPid),
     (rows) => {
+      read = true;
       requests = rows;
     },
     (cause) => {
@@ -108,7 +111,7 @@
         {/if}
       </li>
     {:else}
-      <li class="muted">{t("details.flex.none")}</li>
+      {#if read}<li class="muted">{t("details.flex.none")}</li>{/if}
     {/each}
   </ul>
   <h3>{t("details.flex.new")}</h3>

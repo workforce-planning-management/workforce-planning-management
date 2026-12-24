@@ -8867,12 +8867,17 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [~] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Was 14.28% from unit tests; the browser tests' share was unknown.
       Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
       review and contact details (cancel, failure keeps input, double submit, reload keeps edits). **Part done (2026-12-24):** `pnpm run coverage` measures both;
-      90.92% at first, **94.27%** (13,301 of 14,109 lines) with 30 new tests; CI's `ui-coverage` job holds 94%. The new tests cover panels and writes that none
+      90.92% at first, **95.35%** (13,539 of 14,200 lines) with the new tests; CI's `ui-coverage` job holds 95%. The new tests cover panels and writes that none
       reached: career panels, the organization chart's other views, health entitlements, a leaver's checklist, erasure, a 360 answered for a rater, ESCO links,
       training hours and recognised bodies. **Faults they found, fixed here:** a reason typed for skipping one checklist item stayed for the next; a leaver's reason
       and the handover trail were codes; closing an entitlement and cancelling a joiner's or leaver's record were one click; a list typed with an Arabic, Chinese or
-      Japanese comma was one entry in three forms; one organization's recognised bodies stayed under another's name when that one could not be read.
-      **Left:** 94% to 99% (808 lines; the command lists the files).
+      Japanese comma was one entry in three forms; one organization's recognised bodies stayed under another's name when that one could not be read, and so did seats and groups; thirteen panels and two pages said
+      "none recorded" before the answer came, or when it never did (emergency contacts, backups, expense claims, job level and others); an on-call panel that failed was
+      not there at all; four HR panels (the goals and yearly-review roll-ups, the learning budget, the separation export) read only the first of a person's organizations;
+      what was typed on `/me` for one job stayed for the other; a group whose lead could not be named was made again on the next try; a contractor's rate read
+      "£450.00 / per day". A test of the read-only job-level panel passed because of one of these faults, and now has the data it needs. **Preventive:** the worker's page
+      clears itself for another person, though nothing in the interface leads from one to another today. **Limit:** a load that the page starts itself (signing in,
+      erasing a record) loses that page's counts. **Left:** 95% to 99% (661 lines; the command lists the files).
 - [ ] WPM-T804 (2026-12-22) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. A table-driven test over the 85 `ControllerDecides`
       routes as an unrelated employee, with each exception listed and explained.
 - [x] WPM-T805 (2026-12-22) **Documents say what is true today.** Medium. The lines in the report's last table: the image scan and branch protection, the test counts

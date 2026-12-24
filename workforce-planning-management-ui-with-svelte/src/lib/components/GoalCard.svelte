@@ -3,7 +3,7 @@
   check-ins, and what the reader may do next. An unknown value shows a dash, never a zero, and nothing here is a score.
 -->
 <script lang="ts">
-  import { formatDate, formatDateRange } from "#lib/locale-format.js";
+  import { formatDate, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import { conflicted, errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import GoalCourses from "#lib/components/GoalCourses.svelte";
@@ -40,7 +40,7 @@
   let changing = $state(false);
   let browsing = $state(false);
 
-  const shown = (value: number | null) => value ?? "—";
+  const shown = (value: number | null) => formatNumber(value);
   /** The measure the check-in updates: a number is given for one kind, done or not for the other (WPM-T822). */
   const chosen = $derived(view.measures.find((row) => row.pid === measure) ?? null);
 

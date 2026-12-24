@@ -51,6 +51,7 @@
   });
 
   async function dismiss(pid: string) {
+    error = null;
     try {
       await markNotificationRead(pid);
       await load();

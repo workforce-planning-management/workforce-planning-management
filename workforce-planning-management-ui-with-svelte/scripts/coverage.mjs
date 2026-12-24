@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseAstAsync } from "vite";
 
 /** Per cent of lines. Raise it with the figure; never lower it. */
-const FLOOR = 94;
+const FLOOR = 95;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const client = join(root, ".svelte-kit", "output", "client");

@@ -3,11 +3,13 @@
   decides who may read it. Only a person with HR's view of an organization needs this, and anyone else is refused there.
 -->
 <script lang="ts">
-  import { page } from "$app/state";
+  import OrgPicker from "#lib/components/OrgPicker.svelte";
+  import { offeredOrganizations } from "#lib/offered-organization.svelte.js";
   import { separationExportUrl } from "#lib/api/wpm.js";
   import { t } from "#lib/i18n.svelte.js";
 
-  const organization = $derived(((page.data.scope ?? []) as string[])[0] ?? "");
+  const organizations = offeredOrganizations();
+  const organization = $derived(organizations.current);
   let from = $state("");
   let to = $state("");
   const ready = $derived(Boolean(organization && from && to && from <= to));
@@ -17,6 +19,7 @@
   <details class="panel" data-testid="separation-export">
     <summary>{t("separation.exportTitle")}</summary>
     <p class="muted">{t("separation.exportHint")}</p>
+    {#if organizations.offered.length > 1}<OrgPicker bind:value={organizations.current} offered={organizations.offered} />{/if}
     <label>{t("separation.from")} <input type="date" bind:value={from} data-testid="separation-from" /></label>
     <label>{t("separation.to")} <input type="date" bind:value={to} data-testid="separation-to" /></label>
     {#if ready}

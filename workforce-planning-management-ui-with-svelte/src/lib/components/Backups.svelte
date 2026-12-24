@@ -27,6 +27,8 @@
   let cover = $state<Cover | null>(null);
   let everyone = $state<Array<{ pid: string; display_name: string }>>([]);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
   let choice = $state("");
   let from = $state("");
   let until = $state("");
@@ -41,6 +43,7 @@
   const load = guardedLoad(
     () => Promise.all([listBackups(workerPid), workerCover(workerPid), roster.load()]),
     ([rows, today, workers]) => {
+      read = true;
       backups = rows;
       cover = today;
       everyone = workers;
@@ -93,7 +96,7 @@
         </button>
       </li>
     {:else}
-      <li class="muted">{t("backups.none")}</li>
+      {#if read}<li class="muted">{t("backups.none")}</li>{/if}
     {/each}
   </ol>
   <form

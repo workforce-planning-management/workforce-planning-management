@@ -30,6 +30,8 @@
   let isPerson = $state(true);
   let catalogue = $state<Awaited<ReturnType<typeof listSkills>>>([]);
   let error = $state<string | null>(null);
+  /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
+  let read = $state(false);
 
   let kind = $state<"skill" | "role">("skill");
   let skillPid = $state("");
@@ -45,6 +47,7 @@
   const load = guardedLoad(
     () => Promise.all([listAspirations(workerPid), listSkills()]),
     ([list, skills]) => {
+      read = true;
       items = list.aspirations;
       isPerson = list.viewer_is_the_person;
       catalogue = skills;
@@ -136,7 +139,7 @@
           <td><button type="button" onclick={() => void run(() => deleteAspiration(a.pid, mine))}>{t("comp.aspirations.remove")}</button></td>
         </tr>
       {:else}
-        <tr><td colspan="6" class="muted">{t("comp.aspirations.nothing_here_yet")}</td></tr>
+        {#if read}<tr><td colspan="6" class="muted">{t("comp.aspirations.nothing_here_yet")}</td></tr>{/if}
       {/each}
     </tbody>
   </table>

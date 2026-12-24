@@ -10,49 +10,13 @@ import {
 } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { api, refused } from "./api-stub";
 import CareerHistory from "../../src/lib/components/CareerHistory.svelte";
 import Mobility from "../../src/lib/components/Mobility.svelte";
 import ReviewGoals from "../../src/lib/components/ReviewGoals.svelte";
 import RoleGap from "../../src/lib/components/RoleGap.svelte";
 import SkillGaps from "../../src/lib/components/SkillGaps.svelte";
 import TrendChart from "../../src/lib/components/TrendChart.svelte";
-
-type Answer = unknown | ((body: unknown) => unknown);
-const refused = (status: number, description: string) =>
-  new Response(JSON.stringify({ error: "refused", description }), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-
-/** Stub the API: "METHOD /path?query" → the answer, or a function of the body. Gives back the writes, in order. */
-function api(answers: Record<string, Answer>): string[] {
-  const writes: string[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET";
-      const path = String(url).replace(/^.*\/api\/proxy/, "");
-      if (method !== "GET")
-        writes.push(`${method} ${path} ${init?.body ?? ""}`.trim());
-      const key = `${method} ${path}`;
-      if (!(key in answers)) return refused(404, `no stub for ${key}`);
-      const answer = answers[key];
-      const body =
-        typeof answer === "function"
-          ? (answer as (b: unknown) => unknown)(
-              init?.body ? JSON.parse(String(init.body)) : null,
-            )
-          : answer;
-      return body instanceof Response
-        ? body
-        : new Response(JSON.stringify(body), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          });
-    }),
-  );
-  return writes;
-}
 
 afterEach(() => vi.unstubAllGlobals());
 

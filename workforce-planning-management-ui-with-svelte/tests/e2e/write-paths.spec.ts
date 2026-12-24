@@ -408,6 +408,90 @@ test.describe("A worker's record", () => {
   });
 });
 
+test.describe("Another person's record in the same place", () => {
+  test("leaves neither the first one's name and pay nor what was typed for them", async ({
+    page,
+  }) => {
+    const other = "99999999-9999-4999-8999-999999999999";
+    await base(page);
+    await stubWorkerPage(page);
+    await json(page, `**/api/proxy/workers/${WORKER.pid}/dotted-line`, {
+      dotted_line_managers: [],
+      dotted_line_reports: [],
+    });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/api/proxy/workers/${other}`, async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          ...WORKER,
+          pid: other,
+          display_name: "Another Person",
+          location: null,
+        },
+      });
+    });
+    await page.goto(`/workers/${WORKER.pid}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      WORKER.display_name,
+    );
+    const note = page.getByTestId("dotted-new").getByRole("textbox");
+    await note.fill("About the first person");
+    // A link on the page, followed by the app itself: the page is the same, and the person is not.
+    await page.evaluate((href) => {
+      const link = document.createElement("a");
+      link.href = href;
+      document.querySelector("main")!.append(link);
+      link.click();
+    }, `/en-001/workers/${other}`);
+    await expect(page).toHaveURL(new RegExp(other));
+    await expect(page.locator("main")).not.toContainText(WORKER.display_name);
+    await expect(page.getByTestId("dotted-new")).toHaveCount(0);
+    answer();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Another Person",
+    );
+    await expect(note).toHaveValue("");
+  });
+
+  test("on the person's own page, another of their records starts every panel again", async ({
+    page,
+  }) => {
+    const second = "77777777-7777-4777-8777-777777777777";
+    await base(page);
+    await stubWorkerPage(page);
+    const mine = (
+      pid: string,
+      organization_ref: string,
+      worker_pid: string,
+    ) => ({
+      pid,
+      person_ref: WORKER.person_ref,
+      organization_ref,
+      worker_pid,
+      employed: true,
+      role: "member",
+      starts_on: "2026-01-05",
+      ends_on: null,
+    });
+    await json(page, "**/api/proxy/me/organizations", [
+      mine("m1", "first", WORKER.pid),
+      mine("m2", "second", second),
+    ]);
+    await json(page, "**/api/proxy/frameworks", []);
+    await json(page, /\/api\/proxy\/workers\/[^/]+\/dotted-line$/, {
+      dotted_line_managers: [],
+      dotted_line_reports: [],
+    });
+    await page.goto("/me");
+    const note = page.getByTestId("dotted-new").getByRole("textbox");
+    await note.fill("About the first job");
+    await page.getByTestId("record-choice").selectOption(second);
+    await expect(note).toHaveValue("");
+  });
+});
+
 test.describe("The skills catalogue", () => {
   test("links a skill to ESCO, and one already linked is not offered", async ({
     page,
