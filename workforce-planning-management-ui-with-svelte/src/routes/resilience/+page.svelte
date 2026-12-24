@@ -5,6 +5,7 @@
   skills are read for the chosen organization (a named read is a separate, audited route).
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDecimal } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -129,7 +130,7 @@
     <details>
       <summary>{t("cap.basis")}</summary>
       <p class="muted">{t("res.basisKeyPerson")}</p>
-      <p class="muted small">{t("common.fromService")}: {people.basis}</p>
+      <ServiceNote text={people.basis} />
     </details>
   {/if}
 </section>
@@ -161,13 +162,7 @@
     <details>
       <summary>{t("cap.basis")}</summary>
       <p class="muted">{t("res.basisGovernance")}</p>
-      <p class="muted small">{t("common.fromService")}: {load.basis}</p>
+      <ServiceNote text={load.basis} />
     </details>
   {/if}
 </section>
-
-<style>
-  .small {
-    font-size: 0.82rem;
-  }
-</style>

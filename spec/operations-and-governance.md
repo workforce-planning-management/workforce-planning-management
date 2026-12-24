@@ -133,7 +133,10 @@ can complete their own assessment from it:
   `content/locales/<locale>/ui.json`, read with `t()`, `tf()` (with `{name}` values) or `tv()`
   (a closed-vocabulary token such as a status, under `values.<token>`); the per-route page titles
   are `titles.*`.
-- A CI test (`tests/unit/untranslated.test.ts`) fails when a template holds literal visible text,
+- The words the service itself writes to explain a figure are English in every language. `ServiceNote.svelte` shows
+  them, says whose words they are, and marks them as English for a screen reader (WPM-T781).
+- A CI test (`tests/unit/untranslated.test.ts`) fails when a template holds literal visible text, when a component's code
+  holds words of its own or falls back to one, when a button shows only a symbol and has no name,
   when a non-English locale repeats the English string for a key not on a short, reasoned
   allow-list, and when a token in the server's closed vocabularies has no `values.*` entry. The
   existing parity test still pins that every locale holds the same keys.

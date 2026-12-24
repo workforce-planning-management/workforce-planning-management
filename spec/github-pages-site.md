@@ -260,6 +260,17 @@ once); end-to-end tests over the built pages (a default-locale page, the root, n
 English-only documents and the not-found page: one canonical that exists and names itself, every alternate a page of the build in the locale it
 is named for that lists the same alternates back, `x-default` the `en-001` page; every address a sitemap lists is the canonical of its page).
 
+**The values search engines read (WPM-T795).** Google's guidance on localized versions (read 2026-12-24) takes a language in ISO 639-1, with an
+optional script and an optional two-letter region, and ignores other codes. So `hreflang` writes a language's worldwide pages as the language
+alone (`fr-001` is `fr`), and a regional page as it is (`pt-br`). `en-gb-oxendict` has no value of its own: its pages list no alternate, and
+no page lists them. The page's address and its `lang` attribute keep the whole locale. `hreflangLinks` in the site's `src/lib/site.ts` is the one
+rule, for a page's `<head>` and for the sitemaps. *Acceptance:* a unit test (every value is a language, or a language and a two-letter region, once
+each) and the end-to-end tests above.
+
+**A description for each page (WPM-T795).** `<meta name="description">` is the page's own first paragraph that is a sentence, in its own language, cut
+at a word at 160 characters. Slogans, rows of links and the demo notice are passed over. The search pages and `/404.html` have none.
+*Acceptance:* unit tests (the choice, the cut, and one for every page) and an end-to-end test over built pages.
+
 ## WPM-D249 — The index points at the existing per-locale files, and the repository copy is generated
 
 A second set of locale files under another name (as the shared `tools/gen_sitemap.py` writes) would be two sources for one list. The locale's
@@ -297,6 +308,10 @@ it before the first result. `SEARCH_BUDGET` in the site's `src/lib/search.ts` ho
 *Acceptance:* unit tests (the files together give back every page in the index's order; the page asks for exactly the files that exist; the
 budget, compressed; a reader's language first); an end-to-end test (no index request on a page or on a search page without a query; with a
 query the reader's language's file is the first request; the built files are within the budget; `/search-index.json` is gone).
+
+**When a file cannot be fetched (WPM-T795).** The results of the languages that arrived are kept, the page says that some languages could not be
+searched, and the next search asks for them again. Only when no file arrives does the page say that the search has not run. Twenty results are
+drawn; a button draws twenty more and moves the focus to the first of them. *Acceptance:* end-to-end tests of all three.
 
 **Rejected:** one file with each text once (half the bytes, but still all of them before the first result); a file per locale (regional locales
 repeat their language's text, and 53 requests); searching only the reader's language (a query in another language, or for an English document,

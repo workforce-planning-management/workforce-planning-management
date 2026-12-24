@@ -82,7 +82,8 @@
     "payslips": "Hati za mshahara",
     "reviews": "Tathmini",
     "training": "Mafunzo",
-    "eraseConfirm": "Futa (ficha utambulisho wa) rekodi hii?"
+    "eraseConfirm": "Futa (ficha utambulisho wa) rekodi hii?",
+    "completeNamed": "Weka alama kuwa {name} imekamilika"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Maombi yangu ya 360",
     "hint": "Tathmini ya 360° hukusanya maoni kutoka kwa meneja, wenzake na walio chini yake pamoja na mtu mwenyewe. Taja umahiri, anzisha 360 mpya, teua angalau watathmini watatu, kisha anza kukusanya. Kundi lenye majibu chini ya matatu haliwahi kuonyeshwa.",
     "competencies": "Umahiri (tenganisha kwa koma, hadi kumi na mbili)",
-    "recordLink": "Rekodi yangu: likizo, hati za mshahara, tathmini na tathmini za 360°"
+    "recordLink": "Rekodi yangu: likizo, hati za mshahara, tathmini na tathmini za 360°",
+    "defaultCompetencies": "mawasiliano, ushirikiano, utekelezaji"
   },
   "notif": {
     "markRead": "Weka alama kuwa imesomwa",
@@ -909,7 +911,9 @@
       "date": "Tarehe",
       "look_up": "Tafuta",
       "roles_skills": "Majukumu: {role_label} · Ujuzi: {proficiency}",
-      "none": "hakuna"
+      "none": "hakuna",
+      "added": "{label} imeongezwa.",
+      "added_level": "Ngazi ya ujuzi ya awali imeongezwa."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Kuripoti kwa mstari wa vitone",
@@ -956,7 +960,10 @@
       "choose_current": "Chagua jukumu ulilo nalo sasa.",
       "relation": "Uhusiano",
       "role_expects": "Jukumu linatarajia",
-      "added_by_me": "imeongezwa nami"
+      "added_by_me": "imeongezwa nami",
+      "i_have_skill": "Nina {skill}",
+      "my_level_in": "Ngazi yangu katika {skill}",
+      "framework_level": "mfumo: {level} kati ya {max}"
     },
     "groupsPanel": {
       "groups": "Vikundi",
@@ -1065,7 +1072,8 @@
       "skill": "Ujuzi",
       "direction": "Mwelekeo",
       "rising": "unaoongezeka",
-      "declining_2": "unaopungua"
+      "declining_2": "unaopungua",
+      "card_title": "{name} · Majukumu: {roles} · Ujuzi: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Kikao cha mwisho",
       "unmatched_workers": "Wafanyakazi wasio na mshirika",
       "everyone_active_is_in_a_mentorship": "Kila aliye hai yuko kwenye ushauri.",
-      "unmatched_shown": "Inaonyesha {shown} wa hivi karibuni kati ya {total}."
+      "unmatched_shown": "Inaonyesha {shown} wa hivi karibuni kati ya {total}.",
+      "never": "kamwe"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "Bajeti inahitaji sarafu yake: weka msimbo wa herufi tatu, kama EUR, JPY au INR.",
       "bad_budget": "Weka bajeti kama nambari, sifuri au zaidi.",
       "plan_timeline_caption": "Vipindi vya mipango na tarehe lengwa za mistari ya mahitaji",
-      "plans_unread": "Mipango ambayo haikuweza kusomwa ({count}): {names}. Haipo kwenye ratiba, na idadi yake ya watu iliyopangwa haijulikani."
+      "plans_unread": "Mipango ambayo haikuweza kusomwa ({count}): {names}. Haipo kwenye ratiba, na idadi yake ya watu iliyopangwa haijulikani.",
+      "card_title": "{name} · Mistari ya mahitaji: {lines}",
+      "line_serves": "{department} inachangia {objective}"
     },
     "requisitionsPid": {
       "hired": "→ ameajiriwa"
@@ -1389,7 +1400,9 @@
       "choose": "Chagua…",
       "minimum_proficiency": "Ustadi wa chini",
       "add": "Ongeza",
-      "other_profiles": "Wasifu mwingine"
+      "other_profiles": "Wasifu mwingine",
+      "in_catalogue": "katika orodha",
+      "level_of": "{level} kati ya {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "\"{from}\" imeunganishwa na \"{to}\". Rekodi zilizohamishwa: {moved}. Rekodi zilizounganishwa: {merged}.",
       "delete_confirm": "Futa \"{name}\"? Inawezekana tu ikiwa hakuna kinachoitumia.",
       "deleted_notice": "\"{name}\" imefutwa.",
-      "merge_into_label": "Unganisha {name} na"
+      "merge_into_label": "Unganisha {name} na",
+      "rename_named": "Badilisha jina la {name}",
+      "category_of": "Kundi la {name}",
+      "unlink_esco": "Tenganisha ESCO na {name}",
+      "search_esco": "Tafuta {name} katika ESCO"
     },
     "verify": {
       "page_title": "Kiungo cha kuingia — Usimamizi wa Mipango ya Wafanyakazi",
@@ -1465,7 +1482,8 @@
       "info_url": "Anwani ya taarifa",
       "min_age": "Umri wa chini",
       "max_age": "Umri wa juu",
-      "doses": "Dozi"
+      "doses": "Dozi",
+      "close_named": "Funga {name}"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "Hatua muhimu ya ndiyo au hapana",
     "reorganization": "Upangaji upya",
     "funding": "Ufadhili",
-    "demand_review": "Mapitio ya mahitaji"
+    "demand_review": "Mapitio ya mahitaji",
+    "essential": "muhimu",
+    "optional": "ya hiari",
+    "collecting": "inakusanywa"
   },
   "engagement": {
     "title": "Uajiri",

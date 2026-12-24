@@ -384,3 +384,76 @@ async fn an_employee_answers_asks_and_claims_for_themselves_only() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+/// WPM-T827: the lists that are "the person's own and HR's" are read by the person, not refused because HR alone may change them. A
+/// colleague and the line manager are still refused.
+async fn a_person_reads_their_own_lists() {
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+            keys.to_string(),
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE",
+            REFERENCE_POLICY_FILE,
+        );
+    }
+    let people = [(); 4].map(|()| uuid::Uuid::new_v4());
+    let bearer =
+        |sub: &str, attrs: &[(&str, &[&str])]| format!("Bearer {}", sign_as(&kid, sub, attrs));
+    let svc = bearer("svc-user", &[("svc", &["true"])]);
+    let tokens = people.map(|p| bearer(&p.to_string(), &[]));
+
+    request::<App, _, _>(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let [org, elsewhere] = [(); 2].map(|()| format!("organization:{}", uuid::Uuid::new_v4()));
+        let mut pids: Vec<String> = Vec::new();
+        // The manager, the person, a colleague, and somebody in another organization.
+        for (n, person) in people.iter().enumerate() {
+            let org = if n == 3 { &elsewhere } else { &org };
+            let manager = if n == 1 { pids.first() } else { None };
+            let made = request
+                .post("/api/workers")
+                .add_header("authorization", svc.clone())
+                .json(&json!({
+                    "person_ref": format!("person:{person}"), "organization_ref": org, "worker_number": format!("OL-{n}"),
+                    "display_name": format!("OL {n}"), "employment_type": "permanent", "department": "engineering",
+                    "job_title": "Engineer", "hired_on": "2026-01-05", "manager_pid": manager,
+                }))
+                .await;
+            assert_eq!(made.status_code(), 200, "{}", made.text());
+            let pid = made.json::<Value>()["pid"].as_str().unwrap().to_string();
+            sqlx::query(
+                "INSERT INTO organization_memberships (pid, person_ref, organization_ref, worker_pid, role, starts_on)
+                 VALUES (gen_random_uuid(), $1, $2, $3::uuid, 'member', '2026-01-05')",
+            )
+            .bind(format!("person:{person}"))
+            .bind(org)
+            .bind(&pid)
+            .execute(pool)
+            .await
+            .unwrap();
+            pids.push(pid);
+        }
+        let mine = &pids[1];
+        for list in ["policies", "qualifications", "assignments", "equipment", "mandatory-learning"] {
+            let url = format!("/api/workers/{mine}/{list}");
+            for (who, token, expected) in [
+                ("the manager", &tokens[0], 403),
+                ("the person", &tokens[1], 200),
+                ("a colleague", &tokens[2], 403),
+                ("a stranger", &tokens[3], 404),
+                ("the service", &svc, 200),
+            ] {
+                let read = request.get(&url).add_header("authorization", token.clone()).await;
+                assert_eq!(read.status_code(), expected, "{list}, {who}: {}", read.text());
+            }
+        }
+    })
+    .await;
+}

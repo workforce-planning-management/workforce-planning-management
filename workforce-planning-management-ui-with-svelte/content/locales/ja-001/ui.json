@@ -82,7 +82,8 @@
     "payslips": "給与明細",
     "reviews": "評価",
     "training": "研修",
-    "eraseConfirm": "この記録を消去（匿名化）しますか？"
+    "eraseConfirm": "この記録を消去（匿名化）しますか？",
+    "completeNamed": "{name}を完了にする"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "自分への360評価の依頼",
     "hint": "360°評価では、本人に加えて上司・同僚・部下からフィードバックを集めます。コンピテンシーを指定して新しい360評価を作成し、評価者を3人以上推薦してから収集を開始してください。回答が3件未満のグループは表示されません。",
     "competencies": "コンピテンシー（カンマ区切り、最大12個）",
-    "recordLink": "自分の記録：休暇、給与明細、評価、360°評価"
+    "recordLink": "自分の記録：休暇、給与明細、評価、360°評価",
+    "defaultCompetencies": "コミュニケーション、協働、遂行"
   },
   "notif": {
     "markRead": "既読にする",
@@ -908,7 +910,9 @@
       "date": "日付",
       "look_up": "検索",
       "roles_skills": "役割：{role_label}・スキル：{proficiency}",
-      "none": "なし"
+      "none": "なし",
+      "added": "{label}を追加しました。",
+      "added_level": "過去のスキルレベルを追加しました。"
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "点線の報告",
@@ -954,7 +958,10 @@
       "choose_current": "現在の役割を選択してください。",
       "relation": "関係",
       "role_expects": "役割が求めるもの",
-      "added_by_me": "自分で追加"
+      "added_by_me": "自分で追加",
+      "i_have_skill": "{skill}を持っている",
+      "my_level_in": "{skill}の自分のレベル",
+      "framework_level": "フレームワーク：{max}段階中{level}"
     },
     "groupsPanel": {
       "groups": "グループ",
@@ -1062,7 +1069,8 @@
       "skill": "スキル",
       "direction": "方向",
       "rising": "高まる",
-      "declining_2": "低下"
+      "declining_2": "低下",
+      "card_title": "{name}・役割：{roles}・スキル：{skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1216,7 +1224,8 @@
       "last_session": "前回のセッション",
       "unmatched_workers": "未マッチの従業員",
       "everyone_active_is_in_a_mentorship": "在籍中の全員がメンタリングに参加しています。",
-      "unmatched_shown": "{total}人中、新しい{shown}人を表示しています。"
+      "unmatched_shown": "{total}人中、新しい{shown}人を表示しています。",
+      "never": "なし"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1316,7 +1325,9 @@
       "budget_needs_currency": "予算には通貨が必要です。EUR、JPY、INRなどの3文字のコードを入力してください。",
       "bad_budget": "予算を0以上の数値で入力してください。",
       "plan_timeline_caption": "計画の期間と需要行の目標日",
-      "plans_unread": "読み込めなかった計画（{count}件）：{names}。タイムラインには表示されず、計画人数は不明です。"
+      "plans_unread": "読み込めなかった計画（{count}件）：{names}。タイムラインには表示されず、計画人数は不明です。",
+      "card_title": "{name}・需要の明細行：{lines}",
+      "line_serves": "{department}は{objective}に貢献する"
     },
     "requisitionsPid": {
       "hired": "→ 採用済み"
@@ -1382,7 +1393,9 @@
       "choose": "選択…",
       "minimum_proficiency": "最低習熟度",
       "add": "追加",
-      "other_profiles": "その他のプロファイル"
+      "other_profiles": "その他のプロファイル",
+      "in_catalogue": "カタログにあり",
+      "level_of": "{max}段階中{level}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1434,7 +1447,11 @@
       "merged_notice": "「{from}」を「{to}」に統合しました。移動した記録：{moved}。まとめた記録：{merged}。",
       "delete_confirm": "「{name}」を削除しますか？どこにも使われていない場合のみ可能です。",
       "deleted_notice": "「{name}」を削除しました。",
-      "merge_into_label": "{name}の統合先"
+      "merge_into_label": "{name}の統合先",
+      "rename_named": "{name}の名前を変更",
+      "category_of": "{name}の区分",
+      "unlink_esco": "{name}からESCOのリンクを解除",
+      "search_esco": "{name}をESCOで検索"
     },
     "verify": {
       "page_title": "サインイン用リンク — ワークフォース・プランニング・マネジメント",
@@ -1457,7 +1474,8 @@
       "info_url": "情報のURL",
       "min_age": "最低年齢",
       "max_age": "最高年齢",
-      "doses": "回数"
+      "doses": "回数",
+      "close_named": "{name}を終了"
     },
     "workersPid": {
       "fte": "・FTE {fte_percent}%",
@@ -2069,7 +2087,10 @@
     "milestone": "はい／いいえのマイルストーン",
     "reorganization": "組織再編",
     "funding": "資金",
-    "demand_review": "需要の見直し"
+    "demand_review": "需要の見直し",
+    "essential": "必須",
+    "optional": "任意",
+    "collecting": "収集中"
   },
   "engagement": {
     "title": "契約・起用",

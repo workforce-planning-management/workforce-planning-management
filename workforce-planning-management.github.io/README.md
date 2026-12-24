@@ -70,6 +70,10 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
   `/search-index.json` this replaced was 918,502 bytes (4,741,160), all of it before the first result.
   `SEARCH_BUDGET` in `src/lib/search.ts` is the limit (125,000 for one file, 650,000 together); a unit test and an
   end-to-end test fail above it.
+- **A search that is partly answered** (WPM-T795): a language that cannot be fetched hides no other, and the page says so. Twenty
+  results are drawn at a time.
+- **`hreflang` and descriptions** (WPM-T795): `hreflangLinks` in `src/lib/site.ts` writes `fr-001` as `fr` and leaves out
+  `en-gb-oxendict`; `describe` in `src/lib/server/content.ts` takes a page's description from its first sentence.
 - **One canonical rule** (`canonicalRoute` in `src/lib/site.ts`): `/` shows `/en-001/` and `/search/` is
   `/en-001/search/`, so those two name the `en-001` page as canonical; every other page is its own. The sitemaps
   list canonical addresses only. `/404.html` has no canonical.

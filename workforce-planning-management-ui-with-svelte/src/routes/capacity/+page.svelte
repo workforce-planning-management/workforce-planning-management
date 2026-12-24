@@ -4,6 +4,7 @@
   programmes draw on it. Pools and months, never people. An unknown month is shown as unknown.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { numberToInput, parseScaled } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import NoOrganization from "#lib/components/NoOrganization.svelte";
@@ -138,7 +139,7 @@
     <details>
       <summary>{t("cap.basis")}</summary>
       <p class="muted">{t("cap.basisText")}</p>
-      <p class="muted small">{t("common.fromService")}: {view.derivation}</p>
+      <ServiceNote text={view.derivation} />
     </details>
   </section>
 {/if}

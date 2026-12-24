@@ -82,7 +82,8 @@
     "payslips": "Lønsedler",
     "reviews": "Samtaler",
     "training": "Uddannelse",
-    "eraseConfirm": "Slet (anonymiser) denne post?"
+    "eraseConfirm": "Slet (anonymiser) denne post?",
+    "completeNamed": "Markér {name} som udført"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Mine 360-anmodninger",
     "hint": "En 360° indsamler feedback fra en leder, kolleger og medarbejdere samt fra personen selv. Angiv kompetencerne, start en ny, indstil mindst tre bedømmere, og start så indsamlingen. En gruppe med færre end tre svar vises aldrig.",
     "competencies": "Kompetencer (kommasepareret, op til tolv)",
-    "recordLink": "Min journal: orlov, lønsedler, samtaler og 360°-vurderinger"
+    "recordLink": "Min journal: orlov, lønsedler, samtaler og 360°-vurderinger",
+    "defaultCompetencies": "kommunikation, samarbejde, levering"
   },
   "notif": {
     "markRead": "Markér som læst",
@@ -909,7 +911,9 @@
       "date": "Dato",
       "look_up": "Slå op",
       "roles_skills": "Roller: {role_label} · Kompetencer: {proficiency}",
-      "none": "ingen"
+      "none": "ingen",
+      "added": "{label} er tilføjet.",
+      "added_level": "Det tidligere kompetenceniveau er tilføjet."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Rapportering på stiplet linje",
@@ -956,7 +960,10 @@
       "choose_current": "Vælg den rolle, du har nu.",
       "relation": "Relation",
       "role_expects": "Rollen forventer",
-      "added_by_me": "tilføjet af mig"
+      "added_by_me": "tilføjet af mig",
+      "i_have_skill": "Jeg har {skill}",
+      "my_level_in": "Mit niveau i {skill}",
+      "framework_level": "ramme: {level} af {max}"
     },
     "groupsPanel": {
       "groups": "Grupper",
@@ -1065,7 +1072,8 @@
       "skill": "Kompetence",
       "direction": "Retning",
       "rising": "stigende",
-      "declining_2": "faldende"
+      "declining_2": "faldende",
+      "card_title": "{name} · Roller: {roles} · Kompetencer: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Seneste samtale",
       "unmatched_workers": "Medarbejdere uden match",
       "everyone_active_is_in_a_mentorship": "Alle aktive er med i en mentorordning.",
-      "unmatched_shown": "Viser de nyeste {shown} af {total}."
+      "unmatched_shown": "Viser de nyeste {shown} af {total}.",
+      "never": "aldrig"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "Et budget kræver sin valuta: indtast koden på tre bogstaver, for eksempel EUR, JPY eller INR.",
       "bad_budget": "Indtast budgettet som et tal, nul eller mere.",
       "plan_timeline_caption": "Planernes horisonter og måldatoer for behovslinjer",
-      "plans_unread": "Planer, der ikke kunne læses ({count}): {names}. De er ikke på tidslinjen, og deres planlagte antal er ikke kendt."
+      "plans_unread": "Planer, der ikke kunne læses ({count}): {names}. De er ikke på tidslinjen, og deres planlagte antal er ikke kendt.",
+      "card_title": "{name} · Behovslinjer: {lines}",
+      "line_serves": "{department} understøtter {objective}"
     },
     "requisitionsPid": {
       "hired": "→ ansat"
@@ -1389,7 +1400,9 @@
       "choose": "Vælg…",
       "minimum_proficiency": "Mindste færdighedsniveau",
       "add": "Tilføj",
-      "other_profiles": "Andre profiler"
+      "other_profiles": "Andre profiler",
+      "in_catalogue": "i kataloget",
+      "level_of": "{level} af {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "\"{from}\" er flettet ind i \"{to}\". Flyttede poster: {moved}. Sammenlagte poster: {merged}.",
       "delete_confirm": "Slet \"{name}\"? Kun muligt, når intet bruger den.",
       "deleted_notice": "\"{name}\" er slettet.",
-      "merge_into_label": "Flet {name} ind i"
+      "merge_into_label": "Flet {name} ind i",
+      "rename_named": "Omdøb {name}",
+      "category_of": "Kategori for {name}",
+      "unlink_esco": "Fjern ESCO-koblingen fra {name}",
+      "search_esco": "Søg i ESCO efter {name}"
     },
     "verify": {
       "page_title": "Link til at logge ind — Planlægning af arbejdsstyrken",
@@ -1465,7 +1482,8 @@
       "info_url": "Info-URL",
       "min_age": "Mindstealder",
       "max_age": "Højeste alder",
-      "doses": "Doser"
+      "doses": "Doser",
+      "close_named": "Luk {name}"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent} %",
@@ -2077,7 +2095,10 @@
     "milestone": "En ja/nej-milepæl",
     "reorganization": "Omorganisering",
     "funding": "Finansiering",
-    "demand_review": "Gennemgang af behov"
+    "demand_review": "Gennemgang af behov",
+    "essential": "nødvendig",
+    "optional": "valgfri",
+    "collecting": "indsamler"
   },
   "engagement": {
     "title": "Engagement",

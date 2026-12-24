@@ -9,6 +9,7 @@
   nothing recorded says unknown.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -99,7 +100,7 @@
     {#each answer.features as r (r.feature.id)}
       <li class="panel" data-testid="ai-feature">
         <h2>{r.feature.id} — {r.feature.name}</h2>
-        <p class="muted">{t("common.fromService")}: {r.advisory}</p>
+        <ServiceNote text={r.advisory} />
         <dl>
           <dt>{t("aiRegister.computed_by")}</dt><dd>{r.feature.computed_by}</dd>
           <dt>{t("aiRegister.informs")}</dt><dd>{r.feature.informs}</dd>

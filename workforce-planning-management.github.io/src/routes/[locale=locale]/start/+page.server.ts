@@ -11,6 +11,6 @@ export const load: PageServerLoad = ({ params }) => {
   const locale = params.locale as BriefLocale;
   if (!hasHome(locale)) error(404, "Not found");
   const path = sectionPath(locale, "start");
-  const { title, html } = render(path, href, locale);
-  return { title, html, path, locale, alternates: startAlternates() };
+  const { title, html, description } = render(path, href, locale);
+  return { title, description, html, path, locale, alternates: startAlternates() };
 };

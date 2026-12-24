@@ -4,8 +4,9 @@
   the decision recorded. Every change goes through `run`, which saves, then reads the plan again.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { untrack } from "svelte";
-  import { formatDateRange } from "#lib/locale-format.js";
+  import { formatDateRange, formatNumber } from "#lib/locale-format.js";
   import {
     decideEscalation,
     raiseEscalationLevel,
@@ -118,7 +119,7 @@
 
 {#if tolerances}
   <h3>{t("pages.planning.tolerances")} {@render ragChip(tolerances.overall)}</h3>
-  <p class="muted" data-testid="tolerance-derivation">{tolerances.derivation}</p>
+  <ServiceNote text={tolerances.derivation} testid="tolerance-derivation" />
   {#if tolerances.breaches_without_escalation > 0}
     <p class="warn" data-testid="breaches-without-escalation">
       {tf("pages.planning.breaches_without_escalation", { count: tolerances.breaches_without_escalation })}
@@ -140,7 +141,7 @@
       {#each tolerances.dimensions as d (d.dimension)}
         <tr data-testid="tolerance-{d.dimension}">
           <th scope="row" title={d.basis}>{tv(d.dimension)}</th>
-          <td>{#if d.deviation === null}<span class="muted" title={d.reason ?? ""}>{tv("unknown")}</span>{:else}{d.deviation} {tv(d.unit)}{/if}</td>
+          <td>{#if d.deviation === null}<span class="muted" title={d.reason ?? ""}>{tv("unknown")}</span>{:else}{formatNumber(d.deviation)} {tv(d.unit)}{/if}</td>
           <td>
             {#if draft[d.dimension]}
               <input type="number" min="0" step="1" aria-label="{tv(d.dimension)}: {t('pages.planning.tolerance_limit')}" bind:value={draft[d.dimension]!.limit} /> {tv(d.unit)}

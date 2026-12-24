@@ -1,5 +1,5 @@
 // Server-only (prerender time): the repository documents and their Markdown, rendered to HTML.
-import { Marked, type Tokens } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 import docs from "../../content/docs.json" with { type: "json" };
 import {
   BRIEF_LOCALES,
@@ -7,11 +7,11 @@ import {
   DOC_PAGES,
   HOME_LOCALES,
   REPO_URL,
-  ROOT_HOME_LOCALE,
   SITE_LOCALE,
   briefRoute,
   canonicalRoute,
   hasHome,
+  hreflangLinks,
   isBriefLocale,
   localeLanding,
   routeOfRepoPath,
@@ -218,7 +218,39 @@ export function localiseDates(text: string, locale: string): string {
   return out + escapeHtml(text.slice(at));
 }
 
-export type Rendered = { title: string; html: string };
+export type Rendered = { title: string; html: string; description: string };
+
+/** The words of some Markdown, as a reader sees them: no marks, no addresses. */
+function plainText(tokens: Token[]): string {
+  return tokens
+    .map((t) => ("tokens" in t && t.tokens ? plainText(t.tokens) : t.type === "br" ? " " : t.type === "escape" || t.type === "text" || t.type === "codespan" ? t.text : ""))
+    .join("");
+}
+
+/** At most this many characters of a description: more is cut by whoever shows it. */
+export const DESCRIPTION_MAX = 160;
+
+/**
+ * What a page is about, in its own language, for its `<meta name="description">` (WPM-T795): its first paragraph that is a sentence. A line
+ * wholly in bold or italics is a slogan or a note, a row of links or languages does not end as a sentence, and a quotation is the demo
+ * notice every page has. Cut at a word, with an ellipsis, where it is longer than `DESCRIPTION_MAX`. Empty when a page has no such paragraph.
+ */
+export function describe(tokens: Token[]): string {
+  for (const token of tokens) {
+    if (token.type !== "paragraph" || !token.tokens) continue;
+    const parts = token.tokens.filter((t) => t.raw.trim());
+    if (parts.length === 1 && (parts[0]!.type === "strong" || parts[0]!.type === "em")) continue;
+    const text = plainText(token.tokens).replace(/\s+/g, " ").trim();
+    if (!/[.!?。！？।۔؟:：][)\]）」』"”»]*$/u.test(text)) continue;
+    const letters = [...text];
+    if (letters.length <= DESCRIPTION_MAX) return text;
+    const cut = letters.slice(0, DESCRIPTION_MAX - 1).join("");
+    // Languages written without spaces are cut where the limit falls.
+    const space = cut.lastIndexOf(" ");
+    return `${(space > DESCRIPTION_MAX / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.،、，–—-]+$/u, "")}…`;
+  }
+  return "";
+}
 
 // A readiness item begins with its estimate in bold, ASCII digits and a per cent sign, then its name in bold:
 // `- **75%** **Sign-in and need-to-know access.** …`. The form reads the same on GitHub as on the site.
@@ -331,17 +363,18 @@ export function render(
       },
     },
   });
+  const description = describe(new Marked({ gfm: true }).lexer(text));
   const html = md.parse(text, { async: false });
-  return { title: title || path, html };
+  return { title: title || path, html, description };
 }
 
 /**
  * Render a path-to-production page as prose and readiness lists. The markers are HTML comments, which a document
  * cannot write itself because its raw HTML is escaped.
  */
-export function renderSegments(path: string, route: (r: string) => string, locale: string): { title: string; segments: Segment[] } {
+export function renderSegments(path: string, route: (r: string) => string, locale: string): { title: string; segments: Segment[]; description: string } {
   const lists: ReadinessItem[][] = [];
-  const { title, html } = render(path, route, locale, lists);
+  const { title, html, description } = render(path, route, locale, lists);
   const segments: Segment[] = [];
   const parts = html.split(SEGMENT);
   parts.forEach((part, i) => {
@@ -349,7 +382,7 @@ export function renderSegments(path: string, route: (r: string) => string, local
     else if (part.trim()) segments.push({ kind: "html", html: part });
   });
   if (lists.length === 0) throw new Error(`${path}: no readiness list (every item of one begins **NN%** **Name.**)`);
-  return { title, segments };
+  return { title, segments, description };
 }
 
 /** The path to production in every locale: every locale has one. */
@@ -449,9 +482,9 @@ export function sitemapXml(
   const entries = routes.map((route) => {
     const found = translations?.(route) ?? null;
     const links = found
-      ? Object.entries(found)
-          .map(([l, r]) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(l)}" href="${escapeHtml(url(r!))}"/>`)
-          .concat(found[ROOT_HOME_LOCALE] ? [`    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(url(found[ROOT_HOME_LOCALE]!))}"/>`] : [])
+      ? hreflangLinks(found, route.split("/")[1] as BriefLocale).map(
+          ([value, r]) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(value)}" href="${escapeHtml(url(r))}"/>`,
+        )
       : [];
     return links.length
       ? `  <url>\n    <loc>${escapeHtml(url(route))}</loc>\n${links.join("\n")}\n  </url>`

@@ -4,6 +4,7 @@
   (WPM-R236, WPM-D182). The service decides which, so a fee that has just changed cannot slip through. Anyone else reads the list only.
 -->
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
   import { guardedLoad, unreadText } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -84,7 +85,7 @@
       <li data-testid="goal-course">
         <bdi>{row.title}</bdi>
         <span class="muted">
-          · {row.hours} {t("training.hours")} ·
+          · {formatNumber(row.hours)} {t("training.hours")} ·
           <span data-testid="goal-course-fee">{row.fee_minor === null ? t("training.noFee") : money(row.fee_minor, row.fee_currency)}</span>
           {#if status}· <span data-testid="goal-course-standing">{tv(status)}</span>{/if}
           {#if asked && asked.status !== "approved"}· <span data-testid="goal-course-request">{tv(asked.status)}</span>{/if}

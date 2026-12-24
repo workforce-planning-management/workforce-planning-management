@@ -82,7 +82,8 @@
     "payslips": "Loonstroken",
     "reviews": "Beoordelingen",
     "training": "Opleiding",
-    "eraseConfirm": "Dit record wissen (anonimiseren)?"
+    "eraseConfirm": "Dit record wissen (anonimiseren)?",
+    "completeNamed": "{name} als klaar markeren"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Mijn 360-verzoeken",
     "hint": "Een 360° verzamelt feedback van een leidinggevende, collega's en medewerkers, naast die van de persoon zelf. Benoem de competenties, start een nieuwe, draag minstens drie beoordelaars voor en start dan het verzamelen. Een groep met minder dan drie antwoorden wordt nooit getoond.",
     "competencies": "Competenties (gescheiden door komma's, maximaal twaalf)",
-    "recordLink": "Mijn dossier: verlof, loonstroken, beoordelingen en 360°-beoordelingen"
+    "recordLink": "Mijn dossier: verlof, loonstroken, beoordelingen en 360°-beoordelingen",
+    "defaultCompetencies": "communicatie, samenwerking, uitvoering"
   },
   "notif": {
     "markRead": "Als gelezen markeren",
@@ -909,7 +911,9 @@
       "date": "Datum",
       "look_up": "Opzoeken",
       "roles_skills": "Rollen: {role_label} · Vaardigheden: {proficiency}",
-      "none": "geen"
+      "none": "geen",
+      "added": "{label} is toegevoegd.",
+      "added_level": "Het eerdere vaardigheidsniveau is toegevoegd."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Rapportage op stippellijn",
@@ -956,7 +960,10 @@
       "choose_current": "Kies de rol die je nu hebt.",
       "relation": "Relatie",
       "role_expects": "De rol verwacht",
-      "added_by_me": "door mij toegevoegd"
+      "added_by_me": "door mij toegevoegd",
+      "i_have_skill": "Ik heb {skill}",
+      "my_level_in": "Mijn niveau in {skill}",
+      "framework_level": "raamwerk: {level} van {max}"
     },
     "groupsPanel": {
       "groups": "Groepen",
@@ -1065,7 +1072,8 @@
       "skill": "Vaardigheid",
       "direction": "Richting",
       "rising": "stijgend",
-      "declining_2": "dalend"
+      "declining_2": "dalend",
+      "card_title": "{name} · Rollen: {roles} · Vaardigheden: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Laatste gesprek",
       "unmatched_workers": "Niet-gekoppelde medewerkers",
       "everyone_active_is_in_a_mentorship": "Iedereen die actief is, zit in een mentorschap.",
-      "unmatched_shown": "De nieuwste {shown} van {total} worden getoond."
+      "unmatched_shown": "De nieuwste {shown} van {total} worden getoond.",
+      "never": "nooit"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "Een budget heeft een valuta nodig: voer de code van drie letters in, zoals EUR, JPY of INR.",
       "bad_budget": "Voer het budget in als getal, nul of meer.",
       "plan_timeline_caption": "Planhorizonten en streefdata van de behoefteregels",
-      "plans_unread": "Plannen die niet konden worden gelezen ({count}): {names}. Ze staan niet op de tijdlijn en hun geplande bezetting is niet bekend."
+      "plans_unread": "Plannen die niet konden worden gelezen ({count}): {names}. Ze staan niet op de tijdlijn en hun geplande bezetting is niet bekend.",
+      "card_title": "{name} · Vraagregels: {lines}",
+      "line_serves": "{department} draagt bij aan {objective}"
     },
     "requisitionsPid": {
       "hired": "→ aangenomen"
@@ -1389,7 +1400,9 @@
       "choose": "Kies…",
       "minimum_proficiency": "Minimale beheersing",
       "add": "Toevoegen",
-      "other_profiles": "Andere profielen"
+      "other_profiles": "Andere profielen",
+      "in_catalogue": "in de catalogus",
+      "level_of": "{level} van {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "\"{from}\" is samengevoegd met \"{to}\". Verplaatste records: {moved}. Gecombineerde records: {merged}.",
       "delete_confirm": "\"{name}\" verwijderen? Alleen mogelijk als niets deze gebruikt.",
       "deleted_notice": "\"{name}\" is verwijderd.",
-      "merge_into_label": "{name} samenvoegen met"
+      "merge_into_label": "{name} samenvoegen met",
+      "rename_named": "{name} hernoemen",
+      "category_of": "Categorie van {name}",
+      "unlink_esco": "ESCO loskoppelen van {name}",
+      "search_esco": "{name} zoeken in ESCO"
     },
     "verify": {
       "page_title": "Inloglink — Personeelsplanning",
@@ -1465,7 +1482,8 @@
       "info_url": "Info-URL",
       "min_age": "Minimumleeftijd",
       "max_age": "Maximumleeftijd",
-      "doses": "Doses"
+      "doses": "Doses",
+      "close_named": "{name} sluiten"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "Een ja-of-nee-mijlpaal",
     "reorganization": "Reorganisatie",
     "funding": "Financiering",
-    "demand_review": "Beoordeling van de vraag"
+    "demand_review": "Beoordeling van de vraag",
+    "essential": "essentieel",
+    "optional": "optioneel",
+    "collecting": "wordt verzameld"
   },
   "engagement": {
     "title": "Inzet",

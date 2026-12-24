@@ -71,7 +71,9 @@
     "submit": "Rechercher",
     "noscript": "La recherche sur ce site nécessite JavaScript.",
     "failed": "L’index de recherche n’a pas pu être chargé : cette recherche n’a pas été effectuée.",
-    "count": "Pages contenant tous les mots de « {query} » : {count}"
+    "count": "Pages contenant tous les mots de « {query} » : {count}",
+    "more": "Afficher plus de résultats",
+    "partial": "La recherche n'a pas pu se faire dans certaines langues ; des résultats peuvent manquer. Réessayez."
   },
   "notFound": {
     "title": "Page introuvable",

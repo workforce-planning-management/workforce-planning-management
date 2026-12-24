@@ -6,6 +6,7 @@
   completed training enrolment). All server-derived; derivations shown.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDecimal } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -204,7 +205,7 @@
 
 {#if capability}
   <h2>{t("pages.learning.capability_analysis")}</h2>
-  <p class="muted">{capability.derivation}</p>
+  <ServiceNote text={capability.derivation} />
   <p>
     <label>
       {t("pages.learning.proficiency_bar")}
@@ -264,7 +265,7 @@
 {/if}
 
 {#if progress}
-  <p class="muted">{progress.derivation}</p>
+  <ServiceNote text={progress.derivation} />
   {#if progress.members.length === 0}
     <p class="muted">{t("pages.learning.no_one_enrolled")}</p>
   {:else}

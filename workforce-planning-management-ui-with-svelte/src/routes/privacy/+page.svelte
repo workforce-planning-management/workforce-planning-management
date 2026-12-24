@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatNumber } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { errorText } from "#lib/write.js";
@@ -71,7 +72,7 @@
       />
     {/if}
     <p>{t("pr.candidates")}: <strong>{formatNumber(report.expired_consent_candidates)}</strong></p>
-    <p class="muted">{report.derivation}</p>
+    <ServiceNote text={report.derivation} />
     <button onclick={() => void sweep()} data-testid="run-sweep">{t("pr.sweep")}</button>
     {#if actionError}
       <ErrorNote testid="action-error" message={actionError} />

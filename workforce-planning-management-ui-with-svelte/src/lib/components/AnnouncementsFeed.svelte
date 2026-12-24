@@ -6,7 +6,7 @@
   editor of the organization).
 -->
 <script lang="ts">
-  import { formatDate, formatDateRange } from "#lib/locale-format.js";
+  import { formatDate, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { createPagedLoader } from "#lib/paged.svelte.js";
   import LoadMore from "#lib/components/LoadMore.svelte";
@@ -154,7 +154,7 @@
             </button>
           {/if}
           {#if a.read_count !== undefined}
-            <span class="muted" data-testid="read-count">{a.read_count} {t("announcements.readBy")}</span>
+            <span class="muted" data-testid="read-count">{formatNumber(a.read_count)} {t("announcements.readBy")}</span>
           {/if}
           {#if manage}
             <button type="button" onclick={() => void run(() => retireAnnouncement(a.pid))}>

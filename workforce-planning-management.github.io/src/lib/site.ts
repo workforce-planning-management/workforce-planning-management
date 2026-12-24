@@ -156,6 +156,34 @@ export function canonicalRoute(route: string): string {
   return route;
 }
 
+/**
+ * A locale as a search engine reads it in `hreflang` (WPM-T795): a language, with a two-letter region where there is one. A
+ * language's `-001` pages are for the whole world, which is the language alone (`fr-001` is `fr`); a number for a region is not a value search
+ * engines take (Google's guidance on localized versions, read 2026-12-24, allows ISO 639-1, ISO 15924 and ISO 3166-1 alpha-2). `null`
+ * for a variant (`en-gb-oxendict`): it has no value of its own, and another page already is `en-gb`.
+ */
+export function hreflangOf(locale: BriefLocale): string | null {
+  const [language = "", region = "", variant] = locale.split("-");
+  if (variant) return null;
+  return region === "001" ? language : `${language}-${region}`;
+}
+
+/**
+ * The `hreflang` links of a page: [value, route] for each translation that has a value, then `x-default`. A page's `<head>` and the sitemaps
+ * both use this. None on a page that has no value itself: it could not name itself, and the others would not name it back.
+ */
+export function hreflangLinks(alternates: Partial<Record<BriefLocale, string>>, own: BriefLocale | null): [string, string][] {
+  if (own && hreflangOf(own) === null) return [];
+  const links: [string, string][] = [];
+  for (const [locale, route] of Object.entries(alternates)) {
+    const value = hreflangOf(locale as BriefLocale);
+    if (value && route) links.push([value, route]);
+  }
+  const root = alternates[ROOT_HOME_LOCALE];
+  if (root) links.push(["x-default", root]);
+  return links;
+}
+
 /** The address of the site, for sitemaps. */
 export const SITE_URL = "https://workforce-planning-management.github.io";
 

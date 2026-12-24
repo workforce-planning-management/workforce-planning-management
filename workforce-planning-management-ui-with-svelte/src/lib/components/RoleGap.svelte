@@ -4,6 +4,7 @@
   below. A development conversation starter, never a selection decision.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t, tf, tv } from "#lib/i18n.svelte.js";
@@ -90,7 +91,7 @@
     </label>
     {#if error}<ErrorNote message={error} />{/if}
     {#if gap}
-      <p class="muted">{gap.derivation}</p>
+      <ServiceNote text={gap.derivation} />
       <p>
         {tf("comp.roleGap.critical_requirements_met_all", { critical_met: percentWithWorkings(gap.critical_met), all_met: percentWithWorkings(
           gap.all_met,

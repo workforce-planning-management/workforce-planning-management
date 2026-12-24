@@ -159,3 +159,7 @@ unreviewed. It must say that the cost was *not* taken from the pay.
 
 The 2026-12-24 addition for a request refused because too many were sent (WPM-T811: `errors.tooMany`, in all 20 translated locales) was
 written by an AI assistant, also unreviewed. It must keep both halves: wait a minute, then try again.
+
+The 2026-12-24 additions for text that was built in components (WPM-T781: 21 keys, such as `pages.skills.rename_named`, `ap.defaultCompetencies` and
+`pages.planning.line_serves`, in all 20 translated locales) were written by an AI assistant, also unreviewed. Read the names of buttons and fields in a
+sentence: a name is put into them, and some languages need another word order or ending.

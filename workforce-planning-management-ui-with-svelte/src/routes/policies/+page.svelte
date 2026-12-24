@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { todayIso } from "#lib/reader-calendar.js";
-  import { formatDate } from "#lib/locale-format.js";
+  import { formatDate, formatNumber } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -137,7 +137,7 @@
                     <td>{v.document_ref}</td>
                     <td>{formatDate(v.effective_on)}</td>
                     <td>{tv(v.audience)}{#if v.audience_value}: {v.audience_value}{/if}</td>
-                    <td>{v.acknowledge_within_days}</td>
+                    <td>{formatNumber(v.acknowledge_within_days)}</td>
                     <td><button type="button" data-testid="policy-record" onclick={() => void open(v.pid)}>{t("policies.record")}</button></td>
                   </tr>
                 {/each}

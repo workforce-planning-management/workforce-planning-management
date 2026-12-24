@@ -10,8 +10,8 @@ export const load: PageServerLoad = ({ params }) => {
   const locale = params.locale as BriefLocale;
   const brief = findBrief(locale, params.role);
   if (!brief) error(404, "Not found");
-  const { title, html } = render(brief.path, href, locale);
+  const { title, html, description } = render(brief.path, href, locale);
   // The link back to the list is the list's own title, in the brief's language.
   const listTitle = titleOf(sectionPath(locale, "for"));
-  return { title, html, path: brief.path, locale, role: params.role, listTitle, alternates: alternates(locale, params.role) };
+  return { title, description, html, path: brief.path, locale, role: params.role, listTitle, alternates: alternates(locale, params.role) };
 };

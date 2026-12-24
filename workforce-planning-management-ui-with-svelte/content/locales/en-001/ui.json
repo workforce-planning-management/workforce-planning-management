@@ -82,7 +82,8 @@
     "payslips": "Payslips",
     "reviews": "Reviews",
     "training": "Training",
-    "eraseConfirm": "Erase (anonymise) this record?"
+    "eraseConfirm": "Erase (anonymise) this record?",
+    "completeNamed": "Mark {name} as done"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "My 360 requests",
     "hint": "A 360° gathers feedback from a manager, peers and reports as well as the person. Name the competencies, start a new one, nominate at least three raters, then start collecting. A group with fewer than three responses is never shown.",
     "competencies": "Competencies (comma separated, up to twelve)",
-    "recordLink": "My record: leave, payslips, reviews and 360° appraisals"
+    "recordLink": "My record: leave, payslips, reviews and 360° appraisals",
+    "defaultCompetencies": "communication, collaboration, delivery"
   },
   "notif": {
     "markRead": "Mark read",
@@ -909,7 +911,9 @@
       "date": "Date",
       "look_up": "Look up",
       "roles_skills": "Roles: {role_label} · Skills: {proficiency}",
-      "none": "none"
+      "none": "none",
+      "added": "Added {label}.",
+      "added_level": "Added the past skill level."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Dotted-line reporting",
@@ -956,7 +960,10 @@
       "choose_current": "Choose the role you hold now.",
       "relation": "Relation",
       "role_expects": "Role expects",
-      "added_by_me": "added by me"
+      "added_by_me": "added by me",
+      "i_have_skill": "I have {skill}",
+      "my_level_in": "My level in {skill}",
+      "framework_level": "framework: {level} of {max}"
     },
     "groupsPanel": {
       "groups": "Groups",
@@ -1065,7 +1072,8 @@
       "skill": "Skill",
       "direction": "Direction",
       "rising": "rising",
-      "declining_2": "declining"
+      "declining_2": "declining",
+      "card_title": "{name} · Roles: {roles} · Skills: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Last session",
       "unmatched_workers": "Unmatched workers",
       "everyone_active_is_in_a_mentorship": "Everyone active is in a mentorship.",
-      "unmatched_shown": "Showing the newest {shown} of {total}."
+      "unmatched_shown": "Showing the newest {shown} of {total}.",
+      "never": "never"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "A budget needs its currency: enter the three-letter code, such as EUR, JPY or INR.",
       "bad_budget": "Enter the budget as a number, zero or more.",
       "plan_timeline_caption": "Plan horizons and demand-line target dates",
-      "plans_unread": "Plans that could not be read ({count}): {names}. They are not on the timeline, and their planned headcount is not known."
+      "plans_unread": "Plans that could not be read ({count}): {names}. They are not on the timeline, and their planned headcount is not known.",
+      "card_title": "{name} · Demand lines: {lines}",
+      "line_serves": "{department} serves {objective}"
     },
     "requisitionsPid": {
       "hired": "→ hired"
@@ -1389,7 +1400,9 @@
       "choose": "Choose…",
       "minimum_proficiency": "Minimum proficiency",
       "add": "Add",
-      "other_profiles": "Other profiles"
+      "other_profiles": "Other profiles",
+      "in_catalogue": "in the catalogue",
+      "level_of": "{level} of {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "Merged \"{from}\" into \"{to}\". Records moved: {moved}. Records combined: {merged}.",
       "delete_confirm": "Delete \"{name}\"? Only possible when nothing uses it.",
       "deleted_notice": "Deleted \"{name}\".",
-      "merge_into_label": "Merge {name} into"
+      "merge_into_label": "Merge {name} into",
+      "rename_named": "Rename {name}",
+      "category_of": "Category of {name}",
+      "unlink_esco": "Unlink ESCO from {name}",
+      "search_esco": "Search ESCO for {name}"
     },
     "verify": {
       "page_title": "Sign-in link — Workforce Planning Management",
@@ -1465,7 +1482,8 @@
       "info_url": "Info URL",
       "min_age": "Min age",
       "max_age": "Max age",
-      "doses": "Doses"
+      "doses": "Doses",
+      "close_named": "Close {name}"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "A yes or no milestone",
     "reorganization": "Reorganization",
     "funding": "Funding",
-    "demand_review": "Demand review"
+    "demand_review": "Demand review",
+    "essential": "essential",
+    "optional": "optional",
+    "collecting": "collecting"
   },
   "engagement": {
     "title": "Engagement",

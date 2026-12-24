@@ -82,7 +82,8 @@
     "payslips": "تنخواہ سلپ",
     "reviews": "جائزے",
     "training": "تربیت",
-    "eraseConfirm": "کیا یہ ریکارڈ مٹائیں (گمنام کریں)؟"
+    "eraseConfirm": "کیا یہ ریکارڈ مٹائیں (گمنام کریں)؟",
+    "completeNamed": "{name} پر مکمل کا نشان لگائیں"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "میری 360 درخواستیں",
     "hint": "360° جائزہ خود اس شخص کے علاوہ مینیجر، ساتھیوں اور ماتحتوں سے بھی رائے جمع کرتا ہے۔ صلاحیتوں کے نام لکھیں، نیا جائزہ شروع کریں، کم از کم تین جائزہ کاروں کو نامزد کریں، پھر جمع کرنا شروع کریں۔ تین سے کم جوابات والا گروپ کبھی نہیں دکھایا جاتا۔",
     "competencies": "صلاحیتیں (کوما سے الگ، زیادہ سے زیادہ بارہ)",
-    "recordLink": "میرا ریکارڈ: چھٹی، تنخواہ کی پرچیاں، جائزے اور 360° جائزے"
+    "recordLink": "میرا ریکارڈ: چھٹی، تنخواہ کی پرچیاں، جائزے اور 360° جائزے",
+    "defaultCompetencies": "رابطہ، تعاون، کام کی تکمیل"
   },
   "notif": {
     "markRead": "پڑھا ہوا نشان لگائیں",
@@ -909,7 +911,9 @@
       "date": "تاریخ",
       "look_up": "تلاش کریں",
       "roles_skills": "کردار: {role_label} · مہارتیں: {proficiency}",
-      "none": "کوئی نہیں"
+      "none": "کوئی نہیں",
+      "added": "{label} شامل کر دیا گیا۔",
+      "added_level": "مہارت کا سابقہ درجہ شامل کر دیا گیا۔"
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "نقطہ دار لکیر رپورٹنگ",
@@ -956,7 +960,10 @@
       "choose_current": "وہ کردار منتخب کریں جو آپ اب نبھا رہے ہیں۔",
       "relation": "تعلق",
       "role_expects": "کردار توقع رکھتا ہے",
-      "added_by_me": "میری طرف سے شامل کیا گیا"
+      "added_by_me": "میری طرف سے شامل کیا گیا",
+      "i_have_skill": "میرے پاس {skill} ہے",
+      "my_level_in": "{skill} میں میرا درجہ",
+      "framework_level": "فریم ورک: {max} میں سے {level}"
     },
     "groupsPanel": {
       "groups": "گروہ",
@@ -1065,7 +1072,8 @@
       "skill": "مہارت",
       "direction": "رخ",
       "rising": "ابھرتی ہوئی",
-      "declining_2": "گھٹتی ہوئی"
+      "declining_2": "گھٹتی ہوئی",
+      "card_title": "{name} · کردار: {roles} · مہارتیں: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "آخری نشست",
       "unmatched_workers": "بغیر جوڑی کے کارکن",
       "everyone_active_is_in_a_mentorship": "تمام فعال افراد کسی رہنمائی میں ہیں۔",
-      "unmatched_shown": "{total} میں سے نئے ترین {shown} دکھائے گئے ہیں۔"
+      "unmatched_shown": "{total} میں سے نئے ترین {shown} دکھائے گئے ہیں۔",
+      "never": "کبھی نہیں"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "بجٹ کو اس کی کرنسی چاہیے: تین حرفی کوڈ درج کریں، جیسے EUR، JPY یا INR۔",
       "bad_budget": "بجٹ ایک عدد کے طور پر درج کریں، صفر یا زیادہ۔",
       "plan_timeline_caption": "منصوبوں کی مدت اور طلب کی سطروں کی ہدفی تاریخیں",
-      "plans_unread": "جو منصوبے پڑھے نہیں جا سکے ({count}): {names}۔ وہ ٹائم لائن پر نہیں ہیں، اور ان کی منصوبہ بند تعداد معلوم نہیں۔"
+      "plans_unread": "جو منصوبے پڑھے نہیں جا سکے ({count}): {names}۔ وہ ٹائم لائن پر نہیں ہیں، اور ان کی منصوبہ بند تعداد معلوم نہیں۔",
+      "card_title": "{name} · طلب کی قطاریں: {lines}",
+      "line_serves": "{department} {objective} میں حصہ ڈالتا ہے"
     },
     "requisitionsPid": {
       "hired": "← بھرتی ہو گیا"
@@ -1389,7 +1400,9 @@
       "choose": "منتخب کریں…",
       "minimum_proficiency": "کم از کم مہارت",
       "add": "شامل کریں",
-      "other_profiles": "دیگر خاکے"
+      "other_profiles": "دیگر خاکے",
+      "in_catalogue": "فہرست میں",
+      "level_of": "{max} میں سے {level}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "\"{from}\" کو \"{to}\" میں ضم کر دیا گیا۔ منتقل شدہ ریکارڈ: {moved}۔ یکجا کیے گئے ریکارڈ: {merged}۔",
       "delete_confirm": "\"{name}\" حذف کریں؟ صرف تب ممکن ہے جب کوئی چیز اسے استعمال نہ کرتی ہو۔",
       "deleted_notice": "\"{name}\" حذف کر دی گئی۔",
-      "merge_into_label": "{name} کو اس میں ضم کریں"
+      "merge_into_label": "{name} کو اس میں ضم کریں",
+      "rename_named": "{name} کا نام تبدیل کریں",
+      "category_of": "{name} کا زمرہ",
+      "unlink_esco": "{name} سے ESCO کا ربط ہٹائیں",
+      "search_esco": "ESCO میں {name} تلاش کریں"
     },
     "verify": {
       "page_title": "سائن اِن لنک — افرادی قوت کے منصوبے کا انتظام",
@@ -1465,7 +1482,8 @@
       "info_url": "معلومات کا URL",
       "min_age": "کم از کم عمر",
       "max_age": "زیادہ سے زیادہ عمر",
-      "doses": "خوراکیں"
+      "doses": "خوراکیں",
+      "close_named": "{name} بند کریں"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "ہاں یا نہیں کا سنگِ میل",
     "reorganization": "تنظیم نو",
     "funding": "فنڈنگ",
-    "demand_review": "طلب کا جائزہ"
+    "demand_review": "طلب کا جائزہ",
+    "essential": "لازمی",
+    "optional": "اختیاری",
+    "collecting": "جمع ہو رہا ہے"
   },
   "engagement": {
     "title": "تقرری",

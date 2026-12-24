@@ -9,7 +9,7 @@
 <script lang="ts">
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
-  import { arrow, formatDate, formatDateTime } from "#lib/locale-format.js";
+  import { arrow, formatDate, formatDateTime, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -129,7 +129,7 @@
     {#if movement.reason}· {movement.reason}{/if}
   </p>
 
-  <h2>{t("movements.checklist")} ({movement.progress.closed}/{movement.progress.total})</h2>
+  <h2>{t("movements.checklist")} ({formatNumber(movement.progress.closed)}/{formatNumber(movement.progress.total)})</h2>
   <!-- Left as a plain table: rows carry data-state on a real <tr> (specs and styles rely on it) and cells hold inline skip inputs. -->
   <table data-testid="movement-items">
     <thead>

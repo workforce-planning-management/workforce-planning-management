@@ -12,6 +12,6 @@ export const load: PageServerLoad = ({ params }) => {
   const locale = params.locale as BriefLocale;
   if (!isBriefLocale(locale)) error(404, "Not found");
   const path = sectionPath(locale, "privacy");
-  const { title, html } = render(path, href, locale);
-  return { title, html, path, locale, alternates: privacyAlternates() };
+  const { title, html, description } = render(path, href, locale);
+  return { title, description, html, path, locale, alternates: privacyAlternates() };
 };

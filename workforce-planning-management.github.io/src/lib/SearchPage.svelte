@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
   import { page } from "$app/state";
   import { href } from "#lib/href.js";
   import { formatInteger } from "#lib/locale-format.js";
@@ -19,27 +20,56 @@
   // language first, whose hits are shown as soon as it arrives, and the other languages after it, listed below.
   const language = $derived(searchLanguage(locale));
   let packs = $state.raw<Record<string, SearchPack>>({});
-  let failed = $state(false);
-  let asked = false;
+  // One language that cannot be fetched hides no other (WPM-T795): its name is kept here, and the next search asks again.
+  let missing = $state.raw<readonly string[]>([]);
+  let settled = $state(false);
+  let busy = false;
   const load = (l: string): Promise<[string, SearchPack]> =>
     fetch(href(`/search-index/${l}.json`))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((pack: SearchPack) => [l, pack]);
+  /** Fetch some languages together, keep what came, and answer with those that did not. */
+  async function fetchAll(languages: readonly string[]): Promise<string[]> {
+    const results = await Promise.allSettled(languages.map(load));
+    const came = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    if (came.length > 0) packs = { ...packs, ...Object.fromEntries(came) };
+    return languages.filter((_, i) => results[i]?.status === "rejected");
+  }
   $effect(() => {
-    if (!query || asked) return;
-    asked = true;
-    const first = language;
-    load(first)
-      .then((own) => {
-        packs = Object.fromEntries([own]);
-        return Promise.all(SEARCH_LANGUAGES.filter((l) => l !== first).map(load));
-      })
-      .then((rest) => (packs = { ...packs, ...Object.fromEntries(rest) }))
-      .catch(() => (failed = true));
+    // Every search, the same words again included, asks for what is still missing.
+    void page.url;
+    if (!query || busy) return;
+    const wanted = SEARCH_LANGUAGES.filter((l) => !(l in untrack(() => packs)));
+    if (wanted.length === 0) return;
+    busy = true;
+    settled = false;
+    const own = wanted.filter((l) => l === language);
+    void (async () => {
+      const first = await fetchAll(own);
+      missing = [...first, ...(await fetchAll(wanted.filter((l) => l !== language)))];
+      settled = true;
+      busy = false;
+    })();
   });
 
-  const complete = $derived(SEARCH_LANGUAGES.every((l) => l in packs));
-  const hits = $derived(failed ? [] : searchLoaded(packs, language, query));
+  const failed = $derived(settled && missing.length === SEARCH_LANGUAGES.length);
+  const hits = $derived(searchLoaded(packs, language, query));
+
+  // A common word is on hundreds of pages: a screenful is drawn, and more when asked for (WPM-T795).
+  const STEP = 20;
+  let limit = $state(STEP);
+  $effect(() => {
+    void query;
+    limit = STEP;
+  });
+  let list = $state<HTMLOListElement>();
+  async function more() {
+    const next = limit;
+    limit += STEP;
+    await tick();
+    // The first of the new results takes the focus, since the button may be gone.
+    list?.children[next]?.querySelector("a")?.focus();
+  }
   const languageOf = (locale: string) => (isBriefLocale(locale) ? LOCALE_LABELS[locale] : "English");
 </script>
 
@@ -57,17 +87,18 @@
 <div aria-live="polite">
   {#if failed}
     <p data-testid="search-failed">{s.search.failed}</p>
-  {:else if query && complete}
+  {:else if query && settled}
     <p data-testid="search-count">
       {fill(s.search.count, { query, count: formatInteger(hits.length, s.locale) })}
     </p>
+    {#if missing.length > 0}<p data-testid="search-partial">{s.search.partial}</p>{/if}
   {/if}
 </div>
 </div>
 
 {#if hits.length > 0}
-  <ol class="hits">
-    {#each hits as hit (hit.route)}
+  <ol class="hits" bind:this={list}>
+    {#each hits.slice(0, limit) as hit (hit.route)}
       <li>
         <a href={href(hit.route)} lang={hit.locale} dir={isRtl(hit.locale) ? "rtl" : "ltr"}>{hit.title}</a>
         <span class="hit-language">{languageOf(hit.locale)}</span>
@@ -75,6 +106,9 @@
       </li>
     {/each}
   </ol>
+  {#if hits.length > limit}
+    <button type="button" class="more" lang={s.locale} data-testid="search-more" onclick={() => void more()}>{s.search.more}</button>
+  {/if}
 {/if}
 
 <style>
@@ -95,7 +129,8 @@
     border: 1px solid var(--muted);
     border-radius: var(--radius);
   }
-  .search-form button {
+  .search-form button,
+  .more {
     min-height: 2.5rem;
     padding-inline: 0.75rem;
     font: inherit;
@@ -104,6 +139,9 @@
     border: 0;
     border-radius: var(--radius);
     cursor: pointer;
+  }
+  .more {
+    margin-block-start: 1rem;
   }
   .hits {
     list-style: none;

@@ -82,7 +82,8 @@
     "payslips": "বেতন স্লিপ",
     "reviews": "পর্যালোচনা",
     "training": "প্রশিক্ষণ",
-    "eraseConfirm": "এই রেকর্ডটি মুছবেন (বেনামী করবেন)?"
+    "eraseConfirm": "এই রেকর্ডটি মুছবেন (বেনামী করবেন)?",
+    "completeNamed": "{name} সম্পন্ন চিহ্নিত করুন"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "আমার ৩৬০ অনুরোধ",
     "hint": "360° মূল্যায়ন ব্যক্তির নিজের পাশাপাশি ব্যবস্থাপক, সহকর্মী ও অধস্তনদের কাছ থেকে মতামত সংগ্রহ করে। দক্ষতাগুলোর নাম লিখুন, নতুন একটি শুরু করুন, অন্তত তিনজন মূল্যায়নকারী মনোনীত করুন, তারপর সংগ্রহ শুরু করুন। তিনটির কম উত্তর থাকা দল কখনো দেখানো হয় না।",
     "competencies": "দক্ষতা (কমা দিয়ে আলাদা, সর্বোচ্চ বারোটি)",
-    "recordLink": "আমার রেকর্ড: ছুটি, বেতন স্লিপ, পর্যালোচনা ও 360° মূল্যায়ন"
+    "recordLink": "আমার রেকর্ড: ছুটি, বেতন স্লিপ, পর্যালোচনা ও 360° মূল্যায়ন",
+    "defaultCompetencies": "যোগাযোগ, সহযোগিতা, কাজ সম্পাদন"
   },
   "notif": {
     "markRead": "পঠিত চিহ্নিত করুন",
@@ -909,7 +911,9 @@
       "date": "তারিখ",
       "look_up": "খুঁজুন",
       "roles_skills": "ভূমিকা: {role_label} · দক্ষতা: {proficiency}",
-      "none": "নেই"
+      "none": "নেই",
+      "added": "{label} যোগ করা হয়েছে।",
+      "added_level": "অতীতের দক্ষতার স্তর যোগ করা হয়েছে।"
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "বিন্দুযুক্ত-রেখা প্রতিবেদন",
@@ -956,7 +960,10 @@
       "choose_current": "আপনি এখন যে ভূমিকায় আছেন সেটি বেছে নিন।",
       "relation": "সম্পর্ক",
       "role_expects": "ভূমিকা প্রত্যাশা করে",
-      "added_by_me": "আমি যোগ করেছি"
+      "added_by_me": "আমি যোগ করেছি",
+      "i_have_skill": "আমার {skill} আছে",
+      "my_level_in": "{skill}-এ আমার স্তর",
+      "framework_level": "কাঠামো: {max}-এর মধ্যে {level}"
     },
     "groupsPanel": {
       "groups": "দল",
@@ -1065,7 +1072,8 @@
       "skill": "দক্ষতা",
       "direction": "দিক",
       "rising": "ঊর্ধ্বমুখী",
-      "declining_2": "নিম্নমুখী"
+      "declining_2": "নিম্নমুখী",
+      "card_title": "{name} · ভূমিকা: {roles} · দক্ষতা: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "শেষ অধিবেশন",
       "unmatched_workers": "জুটিহীন কর্মী",
       "everyone_active_is_in_a_mentorship": "সক্রিয় সবাই একটি মেন্টরশিপে আছেন।",
-      "unmatched_shown": "{total} জনের মধ্যে সবচেয়ে নতুন {shown} জনকে দেখানো হচ্ছে।"
+      "unmatched_shown": "{total} জনের মধ্যে সবচেয়ে নতুন {shown} জনকে দেখানো হচ্ছে।",
+      "never": "কখনও নয়"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "বাজেটের জন্য তার মুদ্রা দরকার: তিন অক্ষরের কোডটি লিখুন, যেমন EUR, JPY বা INR।",
       "bad_budget": "বাজেট একটি সংখ্যা হিসেবে দিন, শূন্য বা তার বেশি।",
       "plan_timeline_caption": "পরিকল্পনার মেয়াদ এবং চাহিদা-সারির লক্ষ্য তারিখ",
-      "plans_unread": "যে পরিকল্পনাগুলো পড়া যায়নি ({count}): {names}। সেগুলো সময়রেখায় নেই, এবং তাদের পরিকল্পিত জনসংখ্যা জানা নেই।"
+      "plans_unread": "যে পরিকল্পনাগুলো পড়া যায়নি ({count}): {names}। সেগুলো সময়রেখায় নেই, এবং তাদের পরিকল্পিত জনসংখ্যা জানা নেই।",
+      "card_title": "{name} · চাহিদার সারি: {lines}",
+      "line_serves": "{department} {objective}-এ অবদান রাখে"
     },
     "requisitionsPid": {
       "hired": "→ নিয়োগ হয়েছে"
@@ -1389,7 +1400,9 @@
       "choose": "বেছে নিন…",
       "minimum_proficiency": "ন্যূনতম দক্ষতা",
       "add": "যোগ করুন",
-      "other_profiles": "অন্যান্য প্রোফাইল"
+      "other_profiles": "অন্যান্য প্রোফাইল",
+      "in_catalogue": "তালিকায় আছে",
+      "level_of": "{max}-এর মধ্যে {level}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "«{from}» কে «{to}»-এর সঙ্গে একীভূত করা হয়েছে। সরানো রেকর্ড: {moved}। মেলানো রেকর্ড: {merged}।",
       "delete_confirm": "«{name}» মুছবেন? কিছুই এটি ব্যবহার না করলে তবেই সম্ভব।",
       "deleted_notice": "«{name}» মুছে ফেলা হয়েছে।",
-      "merge_into_label": "{name} যার সঙ্গে একীভূত হবে"
+      "merge_into_label": "{name} যার সঙ্গে একীভূত হবে",
+      "rename_named": "{name}-এর নাম পরিবর্তন",
+      "category_of": "{name}-এর বিভাগ",
+      "unlink_esco": "{name} থেকে ESCO সংযোগ সরান",
+      "search_esco": "{name}-এর জন্য ESCO-তে খুঁজুন"
     },
     "verify": {
       "page_title": "সাইন-ইন লিঙ্ক — কর্মীবাহিনী পরিকল্পনা ব্যবস্থাপনা",
@@ -1465,7 +1482,8 @@
       "info_url": "তথ্যের URL",
       "min_age": "ন্যূনতম বয়স",
       "max_age": "সর্বোচ্চ বয়স",
-      "doses": "মাত্রা"
+      "doses": "মাত্রা",
+      "close_named": "{name} বন্ধ করুন"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2077,7 +2095,10 @@
     "milestone": "হ্যাঁ বা না মাইলফলক",
     "reorganization": "পুনর্গঠন",
     "funding": "তহবিল",
-    "demand_review": "চাহিদা পর্যালোচনা"
+    "demand_review": "চাহিদা পর্যালোচনা",
+    "essential": "অপরিহার্য",
+    "optional": "ঐচ্ছিক",
+    "collecting": "সংগ্রহ চলছে"
   },
   "engagement": {
     "title": "নিয়োগ",

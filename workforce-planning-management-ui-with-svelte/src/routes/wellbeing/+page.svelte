@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { page } from "$app/state";
   import { errorText } from "#lib/write.js";
   import { typedWhole } from "#lib/typed.js";
@@ -18,7 +19,8 @@
     type WellbeingEntitlement,
   } from "#lib/api/wpm.js";
   import { mean, percentWithWorkings } from "#lib/format.js";
-  import { t } from "#lib/i18n.svelte.js";
+  import { formatInteger } from "#lib/locale-format.js";
+  import { t, tf, tv } from "#lib/i18n.svelte.js";
   import { createLoader } from "#lib/loader.svelte.js";
   import { readEach } from "#lib/bounded.js";
   import { joinByPid } from "#lib/batch.js";
@@ -173,12 +175,12 @@
 {/snippet}
 
 {#snippet closeCell({ row }: { row: DataGridRow })}
-  <button onclick={() => void close(String(row.pid))}>✕</button>
+  <button aria-label={tf("pages.wellbeing.close_named", { name: String(row.name) })} onclick={() => void close(String(row.pid))}>✕</button>
 {/snippet}
 
 {#snippet responsesCell({ row }: { row: DataGridRow })}
   {#each Object.entries(row.by_response as Record<string, number>) as [response, count] (response)}
-    <span class="chip">{response}: {count}</span>
+    <span class="chip">{tv(response)}: {formatInteger(count)}</span>
   {/each}
 {/snippet}
 
@@ -214,7 +216,7 @@
     <input placeholder={t("pages.wellbeing.max_age")} aria-label={t("pages.wellbeing.max_age")} bind:value={maxAge} inputmode="numeric" />
     <input placeholder={t("labels.departments")} aria-label={t("labels.departments")} bind:value={departments} />
     <input placeholder={t("pages.wellbeing.doses")} aria-label={t("pages.wellbeing.doses")} bind:value={doses} inputmode="numeric" required />
-    <button type="submit">+</button>
+    <button type="submit">{t("common.add")}</button>
     {#if actionError}
       <ErrorNote testid="action-error" message={actionError} />
     {/if}
@@ -236,7 +238,7 @@
             rows={result.departments as unknown as DataGridRow[]}
             rowId={(row) => String(row.department)}
           />
-          <p class="muted">{result.derivation}</p>
+          <ServiceNote text={result.derivation} />
         {:else if !pulseAllFailed}
           <ErrorNote testid="pulse-not-read" message={t("wb.pulseFailed")} />
         {/if}
@@ -246,7 +248,7 @@
 
   {#if uptake}
     <h2>{t("wb.uptake")}</h2>
-    <p class="muted">{uptake.derivation}</p>
+    <ServiceNote text={uptake.derivation} />
   <DataTable
     testid="wellbeing-uptake"
     label={t("wb.uptake")}

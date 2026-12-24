@@ -202,7 +202,7 @@
           started_on: roleFrom,
           ended_on: roleTo,
         }, mine),
-        `Added ${p.label}.`,
+        tf("comp.careerHistory.added", { label: p.label }),
       );
     }}
   >
@@ -239,7 +239,7 @@
       event.preventDefault();
       void run(
         () => addPastSkill(workerPid, { skill_pid: skillPid, proficiency: skillLevel, started_on: skillFrom, ended_on: skillTo }, mine),
-        "Added the past level.",
+        t("comp.careerHistory.added_level"),
       );
     }}
   >

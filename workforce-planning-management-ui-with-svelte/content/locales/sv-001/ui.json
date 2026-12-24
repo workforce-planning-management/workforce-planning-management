@@ -82,7 +82,8 @@
     "payslips": "Lönebesked",
     "reviews": "Utvärderingar",
     "training": "Utbildning",
-    "eraseConfirm": "Radera (anonymisera) den här posten?"
+    "eraseConfirm": "Radera (anonymisera) den här posten?",
+    "completeNamed": "Markera {name} som klar"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Mina 360-förfrågningar",
     "hint": "En 360° samlar in återkoppling från en chef, kollegor och medarbetare samt från personen själv. Ange kompetenserna, starta en ny 360, nominera minst tre bedömare och börja sedan samla in svar. En grupp med färre än tre svar visas aldrig.",
     "competencies": "Kompetenser (kommaseparerade, högst tolv)",
-    "recordLink": "Min journal: ledighet, lönebesked, utvärderingar och 360°-bedömningar"
+    "recordLink": "Min journal: ledighet, lönebesked, utvärderingar och 360°-bedömningar",
+    "defaultCompetencies": "kommunikation, samarbete, leverans"
   },
   "notif": {
     "markRead": "Markera som läst",
@@ -909,7 +911,9 @@
       "date": "Datum",
       "look_up": "Slå upp",
       "roles_skills": "Roller: {role_label} · Kompetenser: {proficiency}",
-      "none": "ingen"
+      "none": "ingen",
+      "added": "{label} har lagts till.",
+      "added_level": "Den tidigare kompetensnivån har lagts till."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Rapportering via streckad linje",
@@ -956,7 +960,10 @@
       "choose_current": "Välj den roll du har nu.",
       "relation": "Relation",
       "role_expects": "Rollen förväntar sig",
-      "added_by_me": "tillagd av mig"
+      "added_by_me": "tillagd av mig",
+      "i_have_skill": "Jag har {skill}",
+      "my_level_in": "Min nivå i {skill}",
+      "framework_level": "ramverk: {level} av {max}"
     },
     "groupsPanel": {
       "groups": "Grupper",
@@ -1065,7 +1072,8 @@
       "skill": "Kompetens",
       "direction": "Riktning",
       "rising": "växande",
-      "declining_2": "avtagande"
+      "declining_2": "avtagande",
+      "card_title": "{name} · Roller: {roles} · Kompetenser: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Senaste samtal",
       "unmatched_workers": "Medarbetare utan match",
       "everyone_active_is_in_a_mentorship": "Alla aktiva ingår i ett mentorskap.",
-      "unmatched_shown": "Visar de {shown} senaste av {total}."
+      "unmatched_shown": "Visar de {shown} senaste av {total}.",
+      "never": "aldrig"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "En budget behöver sin valuta: ange koden på tre bokstäver, till exempel EUR, JPY eller INR.",
       "bad_budget": "Ange budgeten som ett tal, noll eller mer.",
       "plan_timeline_caption": "Planernas horisonter och måldatum för behovsrader",
-      "plans_unread": "Planer som inte kunde läsas ({count}): {names}. De finns inte på tidslinjen och deras planerade antal är inte känt."
+      "plans_unread": "Planer som inte kunde läsas ({count}): {names}. De finns inte på tidslinjen och deras planerade antal är inte känt.",
+      "card_title": "{name} · Behovsrader: {lines}",
+      "line_serves": "{department} stödjer {objective}"
     },
     "requisitionsPid": {
       "hired": "→ anställd"
@@ -1389,7 +1400,9 @@
       "choose": "Välj…",
       "minimum_proficiency": "Lägsta färdighetsnivå",
       "add": "Lägg till",
-      "other_profiles": "Andra profiler"
+      "other_profiles": "Andra profiler",
+      "in_catalogue": "i katalogen",
+      "level_of": "{level} av {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "\"{from}\" har slagits ihop med \"{to}\". Flyttade poster: {moved}. Sammanslagna poster: {merged}.",
       "delete_confirm": "Ta bort \"{name}\"? Går bara när inget använder den.",
       "deleted_notice": "\"{name}\" har tagits bort.",
-      "merge_into_label": "Slå ihop {name} med"
+      "merge_into_label": "Slå ihop {name} med",
+      "rename_named": "Byt namn på {name}",
+      "category_of": "Kategori för {name}",
+      "unlink_esco": "Ta bort ESCO-länken från {name}",
+      "search_esco": "Sök i ESCO efter {name}"
     },
     "verify": {
       "page_title": "Inloggningslänk – Arbetskraftsplanering",
@@ -1465,7 +1482,8 @@
       "info_url": "Informationsadress",
       "min_age": "Lägsta ålder",
       "max_age": "Högsta ålder",
-      "doses": "Doser"
+      "doses": "Doser",
+      "close_named": "Stäng {name}"
     },
     "workersPid": {
       "fte": "· heltidsekvivalent {fte_percent} %",
@@ -2077,7 +2095,10 @@
     "milestone": "En ja/nej-milstolpe",
     "reorganization": "Omorganisation",
     "funding": "Finansiering",
-    "demand_review": "Översyn av behovet"
+    "demand_review": "Översyn av behovet",
+    "essential": "nödvändig",
+    "optional": "valfri",
+    "collecting": "samlar in"
   },
   "engagement": {
     "title": "Anlitande",

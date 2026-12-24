@@ -440,7 +440,7 @@ async fn of_worker(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, _) = super::own_or_writable_worker(&ctx, &caller, &pid).await?;
     of_worker_for(&ctx, &worker).await
 }
 

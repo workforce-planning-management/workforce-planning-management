@@ -6,6 +6,7 @@
   catalogue (the service enforces it).
 -->
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import { typedAmount } from "#lib/typed.js";
@@ -108,7 +109,7 @@
       {#each courses as c (c.pid)}
         <li>
           <strong>{c.title}</strong>
-          <span class="muted">· {c.course_ref} · {c.hours} {t("training.hours")} · +{c.levels}</span>
+          <span class="muted">· {c.course_ref} · {formatNumber(c.hours)} {t("training.hours")} · +{c.levels}</span>
           <span class="muted" data-testid="course-fee">
             · {c.fee_minor === null ? t("training.noFee") : money(c.fee_minor, c.fee_currency)}
           </span>

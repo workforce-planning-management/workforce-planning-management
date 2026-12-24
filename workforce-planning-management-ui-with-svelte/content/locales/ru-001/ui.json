@@ -82,7 +82,8 @@
     "payslips": "Расчётные листки",
     "reviews": "Оценки",
     "training": "Обучение",
-    "eraseConfirm": "Стереть (анонимизировать) эту запись?"
+    "eraseConfirm": "Стереть (анонимизировать) эту запись?",
+    "completeNamed": "Отметить выполненным: {name}"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Мои запросы 360",
     "hint": "Оценка 360° собирает отзывы руководителя, коллег и подчинённых, а также самого сотрудника. Укажите компетенции, создайте новую оценку, назначьте не менее трёх оценщиков, затем начните сбор. Группа, в которой меньше трёх ответов, никогда не показывается.",
     "competencies": "Компетенции (через запятую, не более двенадцати)",
-    "recordLink": "Моя карточка: отпуска, расчётные листки, оценки и оценки 360°"
+    "recordLink": "Моя карточка: отпуска, расчётные листки, оценки и оценки 360°",
+    "defaultCompetencies": "коммуникация, сотрудничество, выполнение работы"
   },
   "notif": {
     "markRead": "Отметить прочитанным",
@@ -911,7 +913,9 @@
       "date": "Дата",
       "look_up": "Найти",
       "roles_skills": "Должности: {role_label} · Навыки: {proficiency}",
-      "none": "нет"
+      "none": "нет",
+      "added": "Добавлено: {label}.",
+      "added_level": "Прошлый уровень навыка добавлен."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Функциональное подчинение",
@@ -960,7 +964,10 @@
       "choose_current": "Выберите должность, которую вы занимаете сейчас.",
       "relation": "Связь",
       "role_expects": "Должность ожидает",
-      "added_by_me": "добавлено мной"
+      "added_by_me": "добавлено мной",
+      "i_have_skill": "Владею: {skill}",
+      "my_level_in": "Мой уровень: {skill}",
+      "framework_level": "по модели: {level} из {max}"
     },
     "groupsPanel": {
       "groups": "Группы",
@@ -1071,7 +1078,8 @@
       "skill": "Навык",
       "direction": "Направление",
       "rising": "растёт",
-      "declining_2": "снижается"
+      "declining_2": "снижается",
+      "card_title": "{name} · Должности: {roles} · Навыки: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1231,7 +1239,8 @@
       "last_session": "Последняя встреча",
       "unmatched_workers": "Работники без пары",
       "everyone_active_is_in_a_mentorship": "Все активные участвуют в наставничестве.",
-      "unmatched_shown": "Показаны {shown} новейших из {total}."
+      "unmatched_shown": "Показаны {shown} новейших из {total}.",
+      "never": "никогда"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1334,7 +1343,9 @@
       "budget_needs_currency": "У бюджета должна быть валюта: введите трёхбуквенный код, например EUR, JPY или INR.",
       "bad_budget": "Введите бюджет числом, ноль или больше.",
       "plan_timeline_caption": "Горизонты планов и целевые даты строк потребности",
-      "plans_unread": "Планы, которые не удалось прочитать ({count}): {names}. Их нет на временной шкале, и их плановая численность неизвестна."
+      "plans_unread": "Планы, которые не удалось прочитать ({count}): {names}. Их нет на временной шкале, и их плановая численность неизвестна.",
+      "card_title": "{name} · Строки потребности: {lines}",
+      "line_serves": "{department}: вклад в цель «{objective}»"
     },
     "requisitionsPid": {
       "hired": "→ принят"
@@ -1403,7 +1414,9 @@
       "choose": "Выберите…",
       "minimum_proficiency": "Минимальное владение",
       "add": "Добавить",
-      "other_profiles": "Другие профили"
+      "other_profiles": "Другие профили",
+      "in_catalogue": "есть в каталоге",
+      "level_of": "{level} из {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1458,7 +1471,11 @@
       "merged_notice": "«{from}» объединён с «{to}». Перенесено записей: {moved}. Объединено записей: {merged}.",
       "delete_confirm": "Удалить «{name}»? Возможно, только если он нигде не используется.",
       "deleted_notice": "«{name}» удалён.",
-      "merge_into_label": "Объединить {name} с"
+      "merge_into_label": "Объединить {name} с",
+      "rename_named": "Переименовать: {name}",
+      "category_of": "Категория: {name}",
+      "unlink_esco": "Отвязать ESCO: {name}",
+      "search_esco": "Искать в ESCO: {name}"
     },
     "verify": {
       "page_title": "Ссылка для входа — Workforce Planning Management",
@@ -1481,7 +1498,8 @@
       "info_url": "URL с информацией",
       "min_age": "Мин. возраст",
       "max_age": "Макс. возраст",
-      "doses": "Дозы"
+      "doses": "Дозы",
+      "close_named": "Закрыть: {name}"
     },
     "workersPid": {
       "fte": "· ставка {fte_percent} %",
@@ -2093,7 +2111,10 @@
     "milestone": "Веха «да или нет»",
     "reorganization": "Реорганизация",
     "funding": "Финансирование",
-    "demand_review": "Пересмотр потребности"
+    "demand_review": "Пересмотр потребности",
+    "essential": "ключевой",
+    "optional": "дополнительный",
+    "collecting": "идёт сбор"
   },
   "engagement": {
     "title": "Трудовые отношения",

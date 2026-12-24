@@ -71,7 +71,9 @@
     "submit": "搜索",
     "noscript": "搜索本站需要 JavaScript。",
     "failed": "无法加载搜索索引，因此本次搜索未运行。",
-    "count": "包含“{query}”全部词语的页面：{count}"
+    "count": "包含“{query}”全部词语的页面：{count}",
+    "more": "显示更多结果",
+    "partial": "部分语言无法搜索，结果可能不完整。请重试。"
   },
   "notFound": {
     "title": "未找到页面",

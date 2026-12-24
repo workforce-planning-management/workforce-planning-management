@@ -8,6 +8,8 @@
   read.
 -->
 <script lang="ts">
+  import { formatNumber } from "#lib/locale-format.js";
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
@@ -68,7 +70,7 @@
 
 {#snippet figure(f: PayRangeFigure<PayRangeStat>)}
   {#if f.kind === "shown"}
-    <td data-testid="pay-range-workers">{f.value.workers}</td>
+    <td data-testid="pay-range-workers">{formatNumber(f.value.workers)}</td>
     <td>{basisPoints(f.value.compa_mean_bp)}</td>
     <td>
       {#if f.value.penetration.kind === "shown"}
@@ -110,7 +112,7 @@
   {#if answer}
     <section class="panel" data-testid="pay-range-basis">
       <p>{answer.basis}</p>
-      <p class="muted">{answer.derivation}</p>
+      <ServiceNote text={answer.derivation} />
       <p class="muted" data-testid="pay-range-audited">{t("payRange.audited")}</p>
       <p>
         {tf("payRange.currency", { currency: answer.currency ?? "—" })} ·

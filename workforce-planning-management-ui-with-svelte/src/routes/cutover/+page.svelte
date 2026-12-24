@@ -5,6 +5,7 @@
   Whether to go live is a human decision outside this service. No person is named.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
@@ -235,7 +236,7 @@
         <details>
           <summary>{t("cap.basis")}</summary>
           <p class="muted">{t("cut.basisText")}</p>
-          <p class="muted small">{t("common.fromService")}: {r.basis}</p>
+          <ServiceNote text={r.basis} />
         </details>
       {:else}
         <ErrorNote testid="readiness-not-read" message={t("cut.notReadHint")} />

@@ -128,7 +128,9 @@ test.describe("Worker page panels", () => {
       (r) => r.url().endsWith("/onboarding") && r.request().method() === "GET",
     );
     reads.length = 0;
-    await page.getByRole("button", { name: "✓" }).click();
+    await page
+      .getByRole("button", { name: "Mark Laptop issued as done" })
+      .click();
     await again;
     await page.waitForLoadState("networkidle");
     expect(reads).toEqual([`/workers/${WORKER.pid}/onboarding`]);

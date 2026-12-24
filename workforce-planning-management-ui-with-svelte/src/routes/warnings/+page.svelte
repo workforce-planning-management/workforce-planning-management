@@ -6,6 +6,7 @@
   runs a sweep (an administrator), which opens, closes and notifies.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { formatDate } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import NoOrganization from "#lib/components/NoOrganization.svelte";
@@ -126,7 +127,7 @@
     <details>
       <summary>{t("cap.basis")}</summary>
       <p class="muted">{t("ew.basisText")}</p>
-      <p class="muted small">{t("common.fromService")}: {view.basis}</p>
+      <ServiceNote text={view.basis} />
     </details>
   </section>
 {/if}
@@ -138,8 +139,5 @@
   }
   .warnings li {
     margin: 0.5rem 0;
-  }
-  .small {
-    font-size: 0.82rem;
   }
 </style>

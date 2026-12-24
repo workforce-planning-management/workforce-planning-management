@@ -28,7 +28,7 @@ test.describe("Dashboard (home page)", () => {
     await expect(section).toContainText(
       "organization:44444444-4444-4444-8444-444444444444",
     );
-    await expect(section).toContainText("hr_admin");
+    await expect(section).toContainText("HR administrator");
     await expect(section).toContainText("Staff access");
   });
 

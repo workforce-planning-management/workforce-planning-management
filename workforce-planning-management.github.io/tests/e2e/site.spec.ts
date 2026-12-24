@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import docs from "../../src/content/docs.json" with { type: "json" };
 import { readdirSync } from "node:fs";
-import { BRIEF_LOCALES, COMPARE_SLUGS, DOC_PAGES, HOME_LOCALES, LOCALE_LABELS, pickerLocales } from "../../src/lib/site.ts";
+import { BRIEF_LOCALES, COMPARE_SLUGS, DOC_PAGES, HOME_LOCALES, LOCALE_LABELS, hreflangOf, pickerLocales, type BriefLocale } from "../../src/lib/site.ts";
 import { catalogues, ui } from "../../src/lib/i18n.ts";
 
 /** A locale's page for a section, by the directory that holds it: the directories are named in each locale's language (WPM-R311). */
@@ -450,6 +450,52 @@ test("a search from the bar lists the pages holding every word, in their own lan
   await expect(page.getByTestId("search-count")).toHaveText(/: 0$/);
 });
 
+// WPM-T795: one language that cannot be fetched hides no other, and the next search asks for it again.
+test("a search keeps the other languages' results when one language's index fails, says so, and tries again", async ({ page }) => {
+  let broken = true;
+  await page.route("**/search-index/fr.json", (r) => (broken ? r.fulfill({ status: 503 }) : r.continue()));
+  await page.goto("/search/?q=WPM");
+  await expect(page.getByTestId("search-partial")).toBeVisible();
+  await expect(page.getByTestId("search-count")).toBeVisible();
+  expect(await page.locator(".hits li").count()).toBeGreaterThan(0);
+  broken = false;
+  await page.locator(".search-form button").click();
+  await expect(page.getByTestId("search-partial")).toHaveCount(0);
+  await expect(page.getByTestId("search-count")).toBeVisible();
+});
+
+test("a search whose every index fails says it has not run, and shows no count", async ({ page }) => {
+  await page.route("**/search-index/*.json", (r) => r.fulfill({ status: 503 }));
+  await page.goto("/search/?q=WPM");
+  await expect(page.getByTestId("search-failed")).toBeVisible();
+  await expect(page.getByTestId("search-count")).toHaveCount(0);
+  await expect(page.locator(".hits")).toHaveCount(0);
+});
+
+test("a search with many results draws twenty, and more when asked, moving the focus to the first new one", async ({ page }) => {
+  await page.goto("/search/?q=WPM");
+  await expect(page.getByTestId("search-count")).toBeVisible();
+  await expect(page.locator(".hits li")).toHaveCount(20);
+  await page.getByTestId("search-more").click();
+  await expect(page.locator(".hits li")).toHaveCount(40);
+  await expect(page.locator(".hits li").nth(20).locator("a")).toBeFocused();
+});
+
+// WPM-T795: a page's description is its own first sentence, in its own language, and there is one at most.
+test("each page describes itself in its own language", async ({ request }) => {
+  const described = new Map<string, string>();
+  for (const route of ["/install/", "/en-001/", "/fr-001/", "/ja-001/", "/ar-001/privacy/", "/cy-001/path-to-production/", "/compare/adp/"]) {
+    const html = await (await request.get(route)).text();
+    const found = [...html.matchAll(/<meta name="description" content="([^"]*)"/g)].map((m) => m[1] ?? "");
+    expect(found, route).toHaveLength(1);
+    expect(found[0]?.length, route).toBeGreaterThan(20);
+    described.set(route, found[0] ?? "");
+  }
+  expect(new Set(described.values()).size).toBe(described.size);
+  expect(described.get("/ja-001/")).toMatch(/\p{Script=Hiragana}/u);
+  expect(described.get("/ar-001/privacy/")).toMatch(/\p{Script=Arabic}/u);
+});
+
 // WPM-T728: what a search costs a reader. No page asks for the index until there is a query; then the reader's own
 // language's file comes first, the others after it, and all of them stay within the budget.
 test("the search index is fetched only for a query, the reader's language first, and is within its size budget", async ({ page, request }) => {
@@ -837,11 +883,11 @@ test.describe("the canonical and hreflang links of the built pages", () => {
       // Each locale once, and x-default, which the site uses: the en-001 page.
       const codes = own.alternates.map(([code]) => code);
       expect(new Set(codes).size).toBe(codes.length);
-      expect([...codes].sort()).toEqual([...BRIEF_LOCALES, "x-default"].sort());
+      expect([...codes].sort()).toEqual([...BRIEF_LOCALES.map(hreflangOf).filter((v) => v !== null), "x-default"].sort());
       const byCode = new Map(own.alternates);
-      expect(byCode.get("x-default")).toBe(byCode.get("en-001"));
+      expect(byCode.get("x-default")).toBe(byCode.get("en"));
       // The canonical page is among the alternates, under its own locale: hreflang must name the page itself.
-      expect(byCode.get(p.locale ?? "en-001")).toBe(own.canonical[0]);
+      expect(byCode.get(hreflangOf((p.locale ?? "en-001") as BriefLocale) ?? "")).toBe(own.canonical[0]);
 
       // Every alternate is a page of the build, in the locale it is named for, that is its own canonical and lists
       // the same alternates back.
@@ -849,7 +895,7 @@ test.describe("the canonical and hreflang links of the built pages", () => {
         const other = await head(request, pathOf(address));
         expect(other.status, `${code} ${address}`).toBe(200);
         expect(other.canonical, `${code} ${address}`).toEqual([address]);
-        if (code !== "x-default") expect(other.lang, address).toBe(code);
+        if (code !== "x-default") expect(hreflangOf(other.lang as BriefLocale), address).toBe(code);
         expect(other.alternates, `${code} ${address}`).toEqual(own.alternates);
       }
     });

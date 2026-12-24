@@ -12,6 +12,6 @@ export const load: PageServerLoad = ({ params }) => {
   const locale = params.locale as BriefLocale;
   if (!isBriefLocale(locale)) error(404, "Not found");
   const path = sectionPath(locale, "path-to-production");
-  const { title, segments } = renderSegments(path, href, locale);
-  return { title, segments, path, locale, alternates: productionAlternates() };
+  const { title, segments, description } = renderSegments(path, href, locale);
+  return { title, description, segments, path, locale, alternates: productionAlternates() };
 };

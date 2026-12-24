@@ -82,7 +82,8 @@
     "payslips": "급여명세서",
     "reviews": "평가",
     "training": "교육",
-    "eraseConfirm": "이 기록을 삭제(익명화)할까요?"
+    "eraseConfirm": "이 기록을 삭제(익명화)할까요?",
+    "completeNamed": "{name} 완료로 표시"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "내 360 평가 요청",
     "hint": "360° 평가는 본인뿐 아니라 상사, 동료, 부하 직원으로부터 피드백을 모읍니다. 역량을 지정하고 새 360 평가를 만든 뒤 평가자를 3명 이상 지명하고 수집을 시작하세요. 응답이 3건 미만인 그룹은 표시되지 않습니다.",
     "competencies": "역량(쉼표로 구분, 최대 12개)",
-    "recordLink": "내 기록: 휴가, 급여명세서, 평가, 360° 평가"
+    "recordLink": "내 기록: 휴가, 급여명세서, 평가, 360° 평가",
+    "defaultCompetencies": "의사소통, 협업, 실행"
   },
   "notif": {
     "markRead": "읽음으로 표시",
@@ -908,7 +910,9 @@
       "date": "날짜",
       "look_up": "조회",
       "roles_skills": "직무: {role_label} · 기술: {proficiency}",
-      "none": "없음"
+      "none": "없음",
+      "added": "{label} 추가됨.",
+      "added_level": "과거 기술 수준이 추가되었습니다."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "점선 보고",
@@ -954,7 +958,10 @@
       "choose_current": "현재 맡고 있는 직무를 선택하세요.",
       "relation": "관계",
       "role_expects": "직무가 요구하는 것",
-      "added_by_me": "내가 추가함"
+      "added_by_me": "내가 추가함",
+      "i_have_skill": "{skill} 보유",
+      "my_level_in": "{skill}의 내 수준",
+      "framework_level": "프레임워크: {max} 중 {level}"
     },
     "groupsPanel": {
       "groups": "그룹",
@@ -1062,7 +1069,8 @@
       "skill": "기술",
       "direction": "방향",
       "rising": "증가",
-      "declining_2": "감소"
+      "declining_2": "감소",
+      "card_title": "{name} · 직무: {roles} · 기술: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1216,7 +1224,8 @@
       "last_session": "최근 세션",
       "unmatched_workers": "매칭되지 않은 직원",
       "everyone_active_is_in_a_mentorship": "재직 중인 모든 사람이 멘토링에 참여하고 있습니다.",
-      "unmatched_shown": "{total}명 중 최근 {shown}명을 표시합니다."
+      "unmatched_shown": "{total}명 중 최근 {shown}명을 표시합니다.",
+      "never": "없음"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1316,7 +1325,9 @@
       "budget_needs_currency": "예산에는 통화가 필요합니다. EUR, JPY, INR처럼 세 글자 코드를 입력하세요.",
       "bad_budget": "예산을 0 이상의 숫자로 입력하세요.",
       "plan_timeline_caption": "계획 기간과 수요 항목의 목표일",
-      "plans_unread": "읽지 못한 계획({count}건): {names}. 타임라인에 없으며 계획 인원은 알 수 없습니다."
+      "plans_unread": "읽지 못한 계획({count}건): {names}. 타임라인에 없으며 계획 인원은 알 수 없습니다.",
+      "card_title": "{name} · 수요 항목: {lines}",
+      "line_serves": "{department}: {objective}에 기여"
     },
     "requisitionsPid": {
       "hired": "→ 채용됨"
@@ -1382,7 +1393,9 @@
       "choose": "선택…",
       "minimum_proficiency": "최저 숙련도",
       "add": "추가",
-      "other_profiles": "다른 프로필"
+      "other_profiles": "다른 프로필",
+      "in_catalogue": "카탈로그에 있음",
+      "level_of": "{max} 중 {level}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1434,7 +1447,11 @@
       "merged_notice": "\"{from}\"을(를) \"{to}\"에 병합했습니다. 옮긴 기록: {moved}. 합친 기록: {merged}.",
       "delete_confirm": "\"{name}\"을(를) 삭제할까요? 아무 데도 쓰이지 않을 때만 가능합니다.",
       "deleted_notice": "\"{name}\"을(를) 삭제했습니다.",
-      "merge_into_label": "{name}의 병합 대상"
+      "merge_into_label": "{name}의 병합 대상",
+      "rename_named": "{name} 이름 변경",
+      "category_of": "{name}의 분류",
+      "unlink_esco": "{name}에서 ESCO 연결 해제",
+      "search_esco": "ESCO에서 {name} 검색"
     },
     "verify": {
       "page_title": "로그인 링크 — 인력 계획 관리",
@@ -1457,7 +1474,8 @@
       "info_url": "정보 URL",
       "min_age": "최소 연령",
       "max_age": "최대 연령",
-      "doses": "횟수"
+      "doses": "횟수",
+      "close_named": "{name} 종료"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2069,7 +2087,10 @@
     "milestone": "예/아니요 마일스톤",
     "reorganization": "조직 개편",
     "funding": "재원",
-    "demand_review": "수요 검토"
+    "demand_review": "수요 검토",
+    "essential": "필수",
+    "optional": "선택",
+    "collecting": "수집 중"
   },
   "engagement": {
     "title": "계약·투입",

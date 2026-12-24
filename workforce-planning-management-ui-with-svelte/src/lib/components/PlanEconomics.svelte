@@ -6,7 +6,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import { requiredAmount } from "#lib/typed.js";
-  import { formatDecimal, formatPercent } from "#lib/locale-format.js";
+  import { formatDecimal, formatPercent, formatNumber } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     developmentPlanCost,
@@ -108,7 +108,7 @@
     </dd>
     <dt>{t("economics.hours")}</dt>
     <dd>
-      {cost.cost.hours}
+      {formatNumber(cost.cost.hours)}
       {#if cost.cost.estimated_hours > 0}
         <span class="muted">{tf("economics.estimated", { count: cost.cost.estimated_hours })}</span>
       {/if}

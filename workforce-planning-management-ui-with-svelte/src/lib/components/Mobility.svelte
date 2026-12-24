@@ -4,6 +4,7 @@
   Compares declarations; never ranks people. Others see only aggregate counts.
 -->
 <script lang="ts">
+  import ServiceNote from "#lib/components/ServiceNote.svelte";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -137,7 +138,7 @@
 {#if matches && (matches.roles.length > 0 || (open?.opportunities.length ?? 0) > 0)}
   <div class="panel" data-testid="mobility">
     <h3>{t("comp.mobility.roles_that_fit_my_skills")}</h3>
-    <p class="muted">{matches.derivation}</p>
+    <ServiceNote text={matches.derivation} />
     {#if error}<ErrorNote message={error} />{/if}
     <DataTable
       label={t("comp.mobility.roles_that_fit_my_skills")}

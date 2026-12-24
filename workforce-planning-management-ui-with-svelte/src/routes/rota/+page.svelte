@@ -10,7 +10,7 @@
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { todayIso } from "#lib/reader-calendar.js";
-  import { arrow, formatDateRange } from "#lib/locale-format.js";
+  import { arrow, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
@@ -203,7 +203,7 @@
 
     <h3>{t("rota.load")}</h3>
     <ul data-testid="rota-load">
-      {#each view.load as l (l.worker_pid)}<li>{l.name ?? l.worker_pid}: {l.days}</li>{/each}
+      {#each view.load as l (l.worker_pid)}<li>{l.name ?? l.worker_pid}: {formatNumber(l.days)}</li>{/each}
     </ul>
 
     <h3>{t("rota.members")}</h3>

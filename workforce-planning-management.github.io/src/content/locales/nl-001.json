@@ -71,7 +71,9 @@
     "submit": "Zoeken",
     "noscript": "Zoeken op de website vereist JavaScript.",
     "failed": "De zoekindex kon niet worden geladen. Deze zoekopdracht is niet uitgevoerd.",
-    "count": "{count} pagina's met alle woorden \"{query}\""
+    "count": "{count} pagina's met alle woorden \"{query}\"",
+    "more": "Meer resultaten tonen",
+    "partial": "Sommige talen konden niet worden doorzocht, dus er kunnen resultaten ontbreken. Probeer het opnieuw."
   },
   "notFound": {
     "title": "Pagina niet gevonden",

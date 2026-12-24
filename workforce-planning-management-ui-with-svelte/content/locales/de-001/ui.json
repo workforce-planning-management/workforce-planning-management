@@ -82,7 +82,8 @@
     "payslips": "Gehaltsabrechnungen",
     "reviews": "Beurteilungen",
     "training": "Schulung",
-    "eraseConfirm": "Diesen Datensatz löschen (anonymisieren)?"
+    "eraseConfirm": "Diesen Datensatz löschen (anonymisieren)?",
+    "completeNamed": "{name} als erledigt markieren"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Meine 360-Anfragen",
     "hint": "Ein 360°-Feedback sammelt Rückmeldungen von Führungskraft, Kolleginnen und Kollegen und Mitarbeitenden sowie von der Person selbst. Nennen Sie die Kompetenzen, legen Sie ein neues an, nominieren Sie mindestens drei Bewertende und starten Sie dann die Sammlung. Eine Gruppe mit weniger als drei Antworten wird nie angezeigt.",
     "competencies": "Kompetenzen (durch Kommas getrennt, höchstens zwölf)",
-    "recordLink": "Meine Akte: Abwesenheit, Gehaltsabrechnungen, Beurteilungen und 360°-Feedback"
+    "recordLink": "Meine Akte: Abwesenheit, Gehaltsabrechnungen, Beurteilungen und 360°-Feedback",
+    "defaultCompetencies": "Kommunikation, Zusammenarbeit, Umsetzung"
   },
   "notif": {
     "markRead": "Als gelesen markieren",
@@ -909,7 +911,9 @@
       "date": "Datum",
       "look_up": "Nachschlagen",
       "roles_skills": "Rollen: {role_label} · Fähigkeiten: {proficiency}",
-      "none": "keine"
+      "none": "keine",
+      "added": "{label} wurde hinzugefügt.",
+      "added_level": "Die frühere Fähigkeitsstufe wurde hinzugefügt."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Fachliche Berichtslinie",
@@ -956,7 +960,10 @@
       "choose_current": "Wählen Sie die Rolle, die Sie jetzt innehaben.",
       "relation": "Beziehung",
       "role_expects": "Rolle erwartet",
-      "added_by_me": "von mir hinzugefügt"
+      "added_by_me": "von mir hinzugefügt",
+      "i_have_skill": "Ich habe {skill}",
+      "my_level_in": "Meine Stufe in {skill}",
+      "framework_level": "Rahmenwerk: {level} von {max}"
     },
     "groupsPanel": {
       "groups": "Gruppen",
@@ -1065,7 +1072,8 @@
       "skill": "Fähigkeit",
       "direction": "Richtung",
       "rising": "zunehmend",
-      "declining_2": "abnehmend"
+      "declining_2": "abnehmend",
+      "card_title": "{name} · Rollen: {roles} · Fähigkeiten: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1221,7 +1229,8 @@
       "last_session": "Letzte Sitzung",
       "unmatched_workers": "Beschäftigte ohne Paarung",
       "everyone_active_is_in_a_mentorship": "Alle Aktiven sind in einem Mentoring.",
-      "unmatched_shown": "Die neuesten {shown} von {total} werden angezeigt."
+      "unmatched_shown": "Die neuesten {shown} von {total} werden angezeigt.",
+      "never": "nie"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1322,7 +1331,9 @@
       "budget_needs_currency": "Ein Budget braucht seine Währung: Geben Sie den dreistelligen Code ein, etwa EUR, JPY oder INR.",
       "bad_budget": "Geben Sie das Budget als Zahl ein, null oder mehr.",
       "plan_timeline_caption": "Planungshorizonte und Zieltermine der Bedarfspositionen",
-      "plans_unread": "Pläne, die nicht gelesen werden konnten ({count}): {names}. Sie stehen nicht auf der Zeitleiste, und ihre geplante Personenzahl ist nicht bekannt."
+      "plans_unread": "Pläne, die nicht gelesen werden konnten ({count}): {names}. Sie stehen nicht auf der Zeitleiste, und ihre geplante Personenzahl ist nicht bekannt.",
+      "card_title": "{name} · Bedarfszeilen: {lines}",
+      "line_serves": "{department} dient {objective}"
     },
     "requisitionsPid": {
       "hired": "→ eingestellt"
@@ -1389,7 +1400,9 @@
       "choose": "Auswählen…",
       "minimum_proficiency": "Mindestkompetenz",
       "add": "Hinzufügen",
-      "other_profiles": "Weitere Profile"
+      "other_profiles": "Weitere Profile",
+      "in_catalogue": "im Katalog",
+      "level_of": "{level} von {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1442,7 +1455,11 @@
       "merged_notice": "„{from}“ wurde mit „{to}“ zusammengeführt. Verschobene Einträge: {moved}. Zusammengelegte Einträge: {merged}.",
       "delete_confirm": "„{name}“ löschen? Nur möglich, wenn nichts sie verwendet.",
       "deleted_notice": "„{name}“ wurde gelöscht.",
-      "merge_into_label": "{name} zusammenführen mit"
+      "merge_into_label": "{name} zusammenführen mit",
+      "rename_named": "{name} umbenennen",
+      "category_of": "Kategorie von {name}",
+      "unlink_esco": "ESCO-Verknüpfung von {name} lösen",
+      "search_esco": "ESCO nach {name} durchsuchen"
     },
     "verify": {
       "page_title": "Anmeldelink — Workforce Planning Management",
@@ -1465,7 +1482,8 @@
       "info_url": "Info-URL",
       "min_age": "Mindestalter",
       "max_age": "Höchstalter",
-      "doses": "Dosen"
+      "doses": "Dosen",
+      "close_named": "{name} schließen"
     },
     "workersPid": {
       "fte": "· VZÄ {fte_percent} %",
@@ -2077,7 +2095,10 @@
     "milestone": "Ein Ja-oder-Nein-Meilenstein",
     "reorganization": "Umstrukturierung",
     "funding": "Finanzierung",
-    "demand_review": "Bedarfsprüfung"
+    "demand_review": "Bedarfsprüfung",
+    "essential": "wesentlich",
+    "optional": "optional",
+    "collecting": "in Sammlung"
   },
   "engagement": {
     "title": "Beschäftigungsverhältnis",

@@ -14,6 +14,8 @@ import {
   localeOfPath,
   pickerLocales,
   routeOfRepoPath,
+  hreflangLinks,
+  hreflangOf,
   searchAlternates,
   startRoute,
 } from "../../src/lib/site.js";
@@ -32,6 +34,20 @@ describe("locale lists", () => {
     expect(pickerLocales(null)).not.toContain("cy-gb");
     expect(pickerLocales("cy-gb")).toContain("cy-gb");
     expect(pickerLocales(null)).toContain("cy-001");
+  });
+  it("names each locale in hreflang as search engines read it (WPM-T795)", () => {
+    expect(hreflangOf("fr-001")).toBe("fr");
+    expect(hreflangOf("pt-br")).toBe("pt-br");
+    expect(hreflangOf("en-gb-oxendict")).toBeNull();
+    const values = BRIEF_LOCALES.map(hreflangOf).filter((v) => v !== null);
+    for (const v of values) expect(v).toMatch(/^[a-z]{2}(-[a-z]{2})?$/);
+    expect(new Set(values).size).toBe(values.length);
+    const links = hreflangLinks(searchAlternates(), "fr-001");
+    expect(links).toContainEqual(["fr", "/fr-001/search/"]);
+    expect(links.at(-1)).toEqual(["x-default", "/en-001/search/"]);
+    expect(links).toHaveLength(BRIEF_LOCALES.length);
+    expect(hreflangLinks(searchAlternates(), "en-gb-oxendict")).toEqual([]);
+    expect(hreflangLinks({}, null)).toEqual([]);
   });
   it("has a search page in each locale", () => {
     const alt = searchAlternates();

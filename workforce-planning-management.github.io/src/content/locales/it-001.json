@@ -71,7 +71,9 @@
     "submit": "Cerca",
     "noscript": "La ricerca nel sito richiede JavaScript.",
     "failed": "Impossibile caricare l'indice di ricerca. Questa ricerca non è stata eseguita.",
-    "count": "{count} pagine con tutte le parole «{query}»"
+    "count": "{count} pagine con tutte le parole «{query}»",
+    "more": "Mostra altri risultati",
+    "partial": "Non è stato possibile cercare in alcune lingue, quindi possono mancare dei risultati. Riprovare."
   },
   "notFound": {
     "title": "Pagina non trovata",

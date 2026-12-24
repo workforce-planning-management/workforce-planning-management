@@ -16,7 +16,7 @@
     "tests": {
       "service_unit_declared": 1625,
       "service_request_declared": 356,
-      "ui_unit_declared": 441,
+      "ui_unit_declared": 446,
       "ui_e2e_declared": 430,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },

@@ -82,7 +82,8 @@
     "payslips": "Slip gaji",
     "reviews": "Penilaian",
     "training": "Pelatihan",
-    "eraseConfirm": "Hapus (anonimkan) catatan ini?"
+    "eraseConfirm": "Hapus (anonimkan) catatan ini?",
+    "completeNamed": "Tandai {name} selesai"
   },
   "wb": {
     "kind": {
@@ -120,7 +121,8 @@
     "requests": "Permintaan 360 saya",
     "hint": "Penilaian 360° mengumpulkan masukan dari atasan, rekan, dan bawahan, selain dari orang itu sendiri. Sebutkan kompetensinya, buat yang baru, nominasikan setidaknya tiga penilai, lalu mulai mengumpulkan. Kelompok dengan kurang dari tiga tanggapan tidak pernah ditampilkan.",
     "competencies": "Kompetensi (dipisahkan koma, paling banyak dua belas)",
-    "recordLink": "Catatan saya: cuti, slip gaji, tinjauan, dan penilaian 360°"
+    "recordLink": "Catatan saya: cuti, slip gaji, tinjauan, dan penilaian 360°",
+    "defaultCompetencies": "komunikasi, kolaborasi, penyelesaian kerja"
   },
   "notif": {
     "markRead": "Tandai dibaca",
@@ -908,7 +910,9 @@
       "date": "Tanggal",
       "look_up": "Cari",
       "roles_skills": "Peran: {role_label} · Keterampilan: {proficiency}",
-      "none": "tidak ada"
+      "none": "tidak ada",
+      "added": "{label} ditambahkan.",
+      "added_level": "Tingkat keterampilan sebelumnya ditambahkan."
     },
     "dottedLinePanel": {
       "dotted_line_reporting": "Pelaporan garis putus-putus",
@@ -954,7 +958,10 @@
       "choose_current": "Pilih peran yang Anda emban sekarang.",
       "relation": "Hubungan",
       "role_expects": "Peran mengharapkan",
-      "added_by_me": "ditambahkan oleh saya"
+      "added_by_me": "ditambahkan oleh saya",
+      "i_have_skill": "Saya punya {skill}",
+      "my_level_in": "Tingkat saya dalam {skill}",
+      "framework_level": "kerangka: {level} dari {max}"
     },
     "groupsPanel": {
       "groups": "Grup",
@@ -1062,7 +1069,8 @@
       "skill": "Keterampilan",
       "direction": "Arah",
       "rising": "menanjak",
-      "declining_2": "menurun"
+      "declining_2": "menurun",
+      "card_title": "{name} · Peran: {roles} · Keterampilan: {skills}"
     },
     "cpd": {
       "page_title": "{cpd} — WPM",
@@ -1216,7 +1224,8 @@
       "last_session": "Sesi terakhir",
       "unmatched_workers": "Pekerja belum berpasangan",
       "everyone_active_is_in_a_mentorship": "Semua orang yang aktif sudah ikut mentoring.",
-      "unmatched_shown": "Menampilkan {shown} terbaru dari {total}."
+      "unmatched_shown": "Menampilkan {shown} terbaru dari {total}.",
+      "never": "belum pernah"
     },
     "metrics": {
       "page_title": "{metrics} — WPM"
@@ -1316,7 +1325,9 @@
       "budget_needs_currency": "Anggaran memerlukan mata uangnya: masukkan kode tiga huruf, misalnya EUR, JPY, atau INR.",
       "bad_budget": "Masukkan anggaran sebagai angka, nol atau lebih.",
       "plan_timeline_caption": "Cakrawala rencana dan tanggal target baris kebutuhan",
-      "plans_unread": "Rencana yang tidak dapat dibaca ({count}): {names}. Rencana tersebut tidak ada di lini masa, dan jumlah orang yang direncanakan tidak diketahui."
+      "plans_unread": "Rencana yang tidak dapat dibaca ({count}): {names}. Rencana tersebut tidak ada di lini masa, dan jumlah orang yang direncanakan tidak diketahui.",
+      "card_title": "{name} · Baris kebutuhan: {lines}",
+      "line_serves": "{department} mendukung {objective}"
     },
     "requisitionsPid": {
       "hired": "→ direkrut"
@@ -1382,7 +1393,9 @@
       "choose": "Pilih…",
       "minimum_proficiency": "Kecakapan minimum",
       "add": "Tambah",
-      "other_profiles": "Profil lainnya"
+      "other_profiles": "Profil lainnya",
+      "in_catalogue": "dalam katalog",
+      "level_of": "{level} dari {max}"
     },
     "rota": {
       "page_title": "{rota} — WPM"
@@ -1434,7 +1447,11 @@
       "merged_notice": "\"{from}\" digabungkan ke \"{to}\". Catatan dipindahkan: {moved}. Catatan disatukan: {merged}.",
       "delete_confirm": "Hapus \"{name}\"? Hanya bisa jika tidak ada yang memakainya.",
       "deleted_notice": "\"{name}\" dihapus.",
-      "merge_into_label": "Gabungkan {name} ke"
+      "merge_into_label": "Gabungkan {name} ke",
+      "rename_named": "Ubah nama {name}",
+      "category_of": "Kategori {name}",
+      "unlink_esco": "Putuskan tautan ESCO dari {name}",
+      "search_esco": "Cari {name} di ESCO"
     },
     "verify": {
       "page_title": "Tautan masuk — Workforce Planning Management",
@@ -1457,7 +1474,8 @@
       "info_url": "URL informasi",
       "min_age": "Usia minimum",
       "max_age": "Usia maksimum",
-      "doses": "Dosis"
+      "doses": "Dosis",
+      "close_named": "Tutup {name}"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2069,7 +2087,10 @@
     "milestone": "Tonggak ya atau tidak",
     "reorganization": "Reorganisasi",
     "funding": "Pendanaan",
-    "demand_review": "Peninjauan kebutuhan"
+    "demand_review": "Peninjauan kebutuhan",
+    "essential": "esensial",
+    "optional": "opsional",
+    "collecting": "sedang dikumpulkan"
   },
   "engagement": {
     "title": "Keterlibatan",

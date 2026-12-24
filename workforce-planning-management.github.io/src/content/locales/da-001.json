@@ -71,7 +71,9 @@
     "submit": "Søg",
     "noscript": "Søgning på webstedet kræver JavaScript.",
     "failed": "Søgeindekset kunne ikke indlæses. Denne søgning blev ikke udført.",
-    "count": "{count} sider med alle ordene «{query}»"
+    "count": "{count} sider med alle ordene «{query}»",
+    "more": "Vis flere resultater",
+    "partial": "Nogle sprog kunne ikke gennemsøges, så der kan mangle resultater. Prøv igen."
   },
   "notFound": {
     "title": "Siden blev ikke fundet",

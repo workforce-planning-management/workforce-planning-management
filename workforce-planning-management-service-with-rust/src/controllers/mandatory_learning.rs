@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{ensure_org_in_scope, ensure_valid, ensure_within_ceiling, forbidden, writable_worker};
+use super::{ensure_org_in_scope, ensure_valid, ensure_within_ceiling, forbidden};
 use crate::auth::MaybeAuthUser;
 use crate::db;
 use crate::models::_entities::{learning_requirements, workers};
@@ -491,7 +491,7 @@ async fn of_worker(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = writable_worker(&ctx, &caller, &pid).await?;
+    let (worker, _) = super::own_or_writable_worker(&ctx, &caller, &pid).await?;
     let today = crate::dates::today();
     let due_soon = due_soon_days()?;
     let reqs = live_requirements(&ctx, &worker.organization_ref, today).await?;

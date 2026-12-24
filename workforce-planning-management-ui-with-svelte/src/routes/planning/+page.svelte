@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { todayIso } from "#lib/reader-calendar.js";
-  import { arrow, formatDate, formatDateRange, formatList, numberToInput, parseScaled } from "#lib/locale-format.js";
+  import { arrow, formatDate, formatDateRange, formatList, numberToInput, parseScaled, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { readEach } from "#lib/bounded.js";
   import { listCarriesLines, overviewFromList, overviewFromReads, type PlanOverview } from "#lib/plan-overview.js";
@@ -121,9 +121,9 @@
   });
   const today = todayIso();
 
-  const PLAN_COLUMNS = ["draft", "active", "archived"].map((id) => ({ id, title: id }));
+  const PLAN_COLUMNS = $derived(["draft", "active", "archived"].map((id) => ({ id, title: tv(id) })));
   const planCards = $derived(
-    plans.map((p) => ({ id: p.pid, columnId: p.status, title: `${p.name} · ${p.demand_lines} line(s)` })),
+    plans.map((p) => ({ id: p.pid, columnId: p.status, title: tf("pages.planning.card_title", { name: p.name, lines: p.demand_lines }) })),
   );
 
   async function movePlan(pid: string, to: string) {
@@ -399,7 +399,7 @@
     <tbody>
       {#each plan.demand_lines as line (line.pid)}
         <tr>
-          <td>{line.department}</td><td>{line.job_title ?? "any"}</td><td>{formatDate(line.target_on)}</td><td>{line.target_headcount}</td>
+          <td>{line.department}</td><td>{line.job_title ?? t("pages.planning.any")}</td><td>{formatDate(line.target_on)}</td><td>{formatNumber(line.target_headcount)}</td>
           <td>{line.target_fte ?? "—"}</td>
           <td>{tv(line.basis)}{#if line.expected_ends_on} <span class="muted">{arrow()} {formatDate(line.expected_ends_on)}</span>{/if}</td>
           <td>{line.programme_ref ?? "—"}</td>
@@ -407,7 +407,7 @@
             <td>
               <input
                 type="checkbox"
-                aria-label={`${line.department} serves ${o.title}`}
+                aria-label={tf("pages.planning.line_serves", { department: line.department, objective: o.title })}
                 checked={line.objective_pids.includes(o.pid)}
                 disabled={!editable(plan)}
                 onchange={() => void toggleObjective(line.pid, line.objective_pids, o.pid)}
