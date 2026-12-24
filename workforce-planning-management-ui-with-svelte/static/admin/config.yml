@@ -299,6 +299,7 @@ collections:
               - { name: "badNumberAtLeast", label: "Bad Number At Least", widget: text, required: false, i18n: true }
               - { name: "badWhole", label: "Bad Whole", widget: string, required: false, i18n: true }
               - { name: "badCurrency", label: "Bad Currency", widget: string, required: false, i18n: true }
+              - { name: "partNotRead", label: "Part Not Read", widget: text, required: false, i18n: true }
           - name: "dash"
             label: "Dash"
             widget: object
@@ -582,6 +583,8 @@ collections:
             fields:
               - { name: "myOrganizations", label: "My Organizations", widget: string, required: false, i18n: true }
               - { name: "noOrganizations", label: "No Organizations", widget: string, required: false, i18n: true }
+              - { name: "unread", label: "Unread", widget: string, required: false, i18n: true }
+              - { name: "sizeUnread", label: "Size Unread", widget: text, required: false, i18n: true }
               - name: "view"
                 label: "View"
                 widget: object

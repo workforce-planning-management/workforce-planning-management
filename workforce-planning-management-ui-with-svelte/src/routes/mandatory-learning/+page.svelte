@@ -31,16 +31,20 @@
 
   // Bumped after HR changes something, so the roll-up is read again.
   let reads = $state(0);
+  /** The organization and grouping the rows on the page belong to; not shown, so not state. */
+  let listed = "";
 
   $effect(() => {
     const chosen = organization;
     const grouped = by;
     void reads;
     error = null;
-    if (!chosen) {
+    // Rows read for another organization or grouping are never left under this one's name (WPM-T779).
+    if (`${chosen} ${grouped}` !== listed) {
+      listed = `${chosen} ${grouped}`;
       rows = null;
-      return;
     }
+    if (!chosen) return;
     let stale = false;
     void (async () => {
       try {

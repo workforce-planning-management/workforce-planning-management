@@ -58,6 +58,17 @@ function refuse(
   });
 }
 
+/** The service behind this one, or the one that signs people in, could not be reached or read. */
+function unavailable(requestId: string): Response {
+  return new Response(JSON.stringify({ error: "upstream_unavailable" }), {
+    status: 502,
+    headers: {
+      "content-type": "application/json",
+      "x-request-id": requestId,
+    },
+  });
+}
+
 const proxy: RequestHandler = async ({
   request,
   params,
@@ -106,23 +117,26 @@ const proxy: RequestHandler = async ({
     });
   }
   // Nothing at the authentication service says who the demo user is, so the memberships are made up here.
-  if (demo && request.method === "GET" && params.path === "me/organizations") {
-    return Response.json(
-      await demoMemberships(fetch, WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL),
-    );
-  }
   if (
     demo &&
     request.method === "GET" &&
-    params.path === "me/organizations/scope"
+    (params.path === "me/organizations" ||
+      params.path === "me/organizations/scope")
   ) {
-    const memberships = await demoMemberships(
-      fetch,
-      WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL,
+    let memberships: Awaited<ReturnType<typeof demoMemberships>>;
+    try {
+      memberships = await demoMemberships(
+        fetch,
+        WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL,
+      );
+    } catch {
+      return unavailable(requestId);
+    }
+    return Response.json(
+      params.path === "me/organizations"
+        ? memberships
+        : [...new Set(memberships.map((m) => m.organization_ref))],
     );
-    return Response.json([
-      ...new Set(memberships.map((m) => m.organization_ref)),
-    ]);
   }
   const base = demo
     ? WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL
@@ -146,13 +160,7 @@ const proxy: RequestHandler = async ({
   try {
     token = sid ? await tokens.get(sid, () => exchangeToken(fetch, sid)) : null;
   } catch {
-    return new Response(JSON.stringify({ error: "upstream_unavailable" }), {
-      status: 502,
-      headers: {
-        "content-type": "application/json",
-        "x-request-id": requestId,
-      },
-    });
+    return unavailable(requestId);
   }
   let clientAddress: string | null = null;
   try {
@@ -169,13 +177,7 @@ const proxy: RequestHandler = async ({
   try {
     upstream = await fetch(target, init);
   } catch {
-    return new Response(JSON.stringify({ error: "upstream_unavailable" }), {
-      status: 502,
-      headers: {
-        "content-type": "application/json",
-        "x-request-id": requestId,
-      },
-    });
+    return unavailable(requestId);
   }
   // A token the API refused is not kept: the next call exchanges again.
   if (upstream.status === 401 && sid) tokens.forget(sid);

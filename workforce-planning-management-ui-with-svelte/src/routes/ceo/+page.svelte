@@ -15,6 +15,7 @@
   import { todayIso } from "#lib/reader-calendar.js";
   import { formatNumber, formatPercentValue, formatSigned } from "#lib/locale-format.js";
   import { onMount } from "svelte";
+  import { unreadText } from "#lib/loader.svelte.js";
   import { PAGE_SIZE, counted, type Counted } from "#lib/paged.js";
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
@@ -54,11 +55,19 @@
   const dash = "—";
   const today = todayIso();
 
-  /** A failed load is "no figure" for that tile, never an error over the whole screen. */
-  async function settle<T>(promise: Promise<T>): Promise<T | null> {
+  /** Reads that failed: of the figures that depend on the period, and of the rest. The screen says so once (WPM-T779). */
+  let onceUnread = $state(false);
+  let periodUnread = $state(false);
+
+  /**
+   * A failed load is "no figure" for that tile, never an error over the whole screen; `failed` hears of it, unless the
+   * service refused the reader, who is not told that something broke.
+   */
+  async function settle<T>(promise: Promise<T>, failed: () => void): Promise<T | null> {
     try {
       return await promise;
-    } catch {
+    } catch (cause) {
+      if (unreadText(cause) !== null) failed();
       return null;
     }
   }
@@ -79,15 +88,16 @@
     document.body.classList.add("ceo-screen");
     void (async () => {
       const dates = trendDates(today);
+      const failed = () => (onceUnread = true);
       const [g, open, ...months] = await Promise.all([
-        settle(successionGaps()),
-        settle(listRequisitionsPage({ status: "open", limit: PAGE_SIZE })),
-        ...dates.map((d) => settle(workforceMetrics({ from: d, to: d }))),
+        settle(successionGaps(), failed),
+        settle(listRequisitionsPage({ status: "open", limit: PAGE_SIZE }), failed),
+        ...dates.map((d) => settle(workforceMetrics({ from: d, to: d }), failed)),
       ]);
       gaps = g ? g.gaps.length : null;
       openRoles = open ? counted(open) : null;
       if (organizationRefs.length > 0) {
-        const lists = await Promise.all(organizationRefs.map((o) => settle(listOpenEscalations(o))));
+        const lists = await Promise.all(organizationRefs.map((o) => settle(listOpenEscalations(o), failed)));
         if (lists.every((x) => x !== null)) {
           const open = lists.flat();
           const ages = open.flatMap((e) => (e?.days_open == null ? [] : [e.days_open]));
@@ -108,11 +118,14 @@
     const window = rangeDates(range, today);
     let current = true;
     void (async () => {
+      let missed = false;
+      const failed = () => (missed = true);
       const [m, ins] = await Promise.all([
-        settle(workforceMetrics(window)),
-        settle(workforceInsights(window)),
+        settle(workforceMetrics(window), failed),
+        settle(workforceInsights(window), failed),
       ]);
       if (!current) return;
+      periodUnread = missed;
       metrics = m;
       insights = ins?.insights ?? null;
     })();
@@ -142,6 +155,9 @@
         {t(`ceo.range${r === "ytd" ? "Ytd" : r}` as "ceo.range30d")}
       </button>
     {/each}
+    {#if onceUnread || periodUnread}
+      <span class="cx-status cx-serious" role="alert" data-testid="ceo-not-read">▲ {t("common.partNotRead")}</span>
+    {/if}
   </div>
 
   <a class="cx-tile cx-kpi" href={l("/metrics")} data-testid="kpi-headcount">
@@ -371,6 +387,12 @@
   }
   .cx-status {
     font-weight: 600;
+  }
+  /* In the bar the words stand on the page, not on a tile: they bring the tile's own background with them. */
+  .cx-bar .cx-status {
+    padding: 0.4em 0.9em;
+    border-radius: 0.6em;
+    background: var(--viz-surface);
   }
   .cx-status.cx-good {
     color: var(--viz-good-text);

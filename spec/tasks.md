@@ -8707,8 +8707,14 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       signing while there are unsaved edits; the service refuses a write over a version the writer has not read (`409`).
 - [ ] WPM-T778 (2026-12-22) **One action, one key, on the web and on the phone.** *(WPM-R326, WPM-R132)* Medium. A shared submit helper holds a busy state
       and one idempotency key until it succeeds; the two apps send a key for each draft of a leave request and for a cancellation.
-- [ ] WPM-T779 (2026-12-22) **A failed read is never shown as none.** *(WPM-R326)* Medium. Memberships, the workforce page and the home page by section,
+- [x] WPM-T779 (2026-12-22) **A failed read is never shown as none.** *(WPM-R326)* Medium. Memberships, the workforce page and the home page by section,
       the secondary reads listed in the report, and the proxy when the demo service is down.
+      *Done 2026-12-24:* the layout says when the memberships could not be read, with a button to try again, and no page then says "no organization"
+      (`NoOrganization.svelte`); the workforce page, the home page and the organization chart say what failed in its own place and show the rest; choosing
+      another organization clears the last one's records on six pages; allocations, plans, announcements, course hours and the lists that forms choose from
+      say a failure; the proxy answers `502` when the demo service is down, and signing in says "failed" when the authentication service is. A read the
+      service refuses (`403`) in a secondary place stays silent. Tests: `tests/e2e/failed-reads.spec.ts`, `workforce.spec.ts`, `demo.test.ts`. The three new
+      messages are AI-translated and not reviewed. Not done: a skill-gap goal control whose read fails is only left out.
 - [x] WPM-T780 (2026-12-22) **Numbers are parsed or refused.** *(WPM-R326)* Medium. Wellbeing ages and doses through the shared parser, digits of other
       scripts included; fees and budgets typed as ordinary amounts.
       *Done 2026-12-24:* `src/lib/typed.ts` reads a whole number or an amount, or refuses it with the field's name; wellbeing, injury records, mandatory learning,

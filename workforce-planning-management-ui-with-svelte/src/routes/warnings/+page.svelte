@@ -8,6 +8,7 @@
 <script lang="ts">
   import { formatDate } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     acknowledgeEarlyWarning,
     listEarlyWarnings,
@@ -76,7 +77,7 @@
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
 {:else if !org}
-  <p class="muted">{t("common.noOrganization")}</p>
+  <NoOrganization />
 {:else if view === null}
   <p>{t("common.loading")}</p>
 {:else}

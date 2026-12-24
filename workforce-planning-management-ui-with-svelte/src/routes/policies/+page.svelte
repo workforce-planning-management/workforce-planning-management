@@ -13,6 +13,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     POLICY_AUDIENCES,
     addPolicyVersion,
@@ -88,7 +89,7 @@
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 {#if organizations.length === 0}
-  <p class="muted">{t("org.noOrganizations")}</p>
+  <NoOrganization memberships />
 {:else}
   <p>
     <label>

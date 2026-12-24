@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     addCutoverPool,
     addCutoverRole,
@@ -25,6 +26,7 @@
   import WriteResult from "#lib/components/WriteResult.svelte";
   import { t, tf, tp } from "#lib/i18n.svelte.js";
   import { attempt, type Failure } from "#lib/write.js";
+  import { unreadText } from "#lib/loader.svelte.js";
   import { stateLabel } from "#lib/stateLabel.js";
   import { readEach } from "#lib/bounded.js";
   import { routeMissing } from "#lib/batch.js";
@@ -74,6 +76,8 @@
   let pools = $state<SkillPool[]>([]);
   let roleProfiles = $state<Array<{ pid: string; job_title: string }>>([]);
   let failed = $state<Failure | null>(null);
+  /** The pools or roles a form chooses from could not be read (WPM-T779). */
+  let choicesError = $state<string | null>(null);
   let reload = $state(0);
 
   // Another organization is another list, from its first page; a write reads the pages already shown again.
@@ -90,17 +94,27 @@
     void list.load();
   });
 
-  // What the planning forms choose from; a caller who may not read them just gets empty lists.
+  // What the planning forms choose from; a caller who may not read them just gets empty lists, and a read that failed says so.
   $effect(() => {
     const chosen = org;
     if (!chosen) return;
+    pools = [];
+    choicesError = null;
     let current = true;
     void listSkillPools(chosen)
       .then((p) => current && (pools = p))
-      .catch(() => current && (pools = []));
+      .catch((cause) => {
+        if (!current) return;
+        pools = [];
+        choicesError = unreadText(cause) ?? choicesError;
+      });
     void listRoleProfiles()
       .then((p) => current && (roleProfiles = p))
-      .catch(() => current && (roleProfiles = []));
+      .catch((cause) => {
+        if (!current) return;
+        roleProfiles = [];
+        choicesError = unreadText(cause) ?? choicesError;
+      });
     return () => {
       current = false;
     };
@@ -165,7 +179,7 @@
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
 {:else if !org}
-  <p class="muted">{t("common.noOrganization")}</p>
+  <NoOrganization />
 {:else if cutovers === null}
   <p>{t("common.loading")}</p>
 {:else if cutovers.length === 0}
@@ -323,6 +337,7 @@
       <label>{t("cut.rotaRef")} <input bind:value={rota} /></label>
       <button type="submit" data-testid="plan-create">{t("cut.create")}</button>
     </form>
+    {#if choicesError}<ErrorNote testid="choices-error" message={choicesError} />{/if}
     <WriteResult {failed} />
   </section>
 {/if}

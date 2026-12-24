@@ -1,8 +1,8 @@
 <script lang="ts">
   import { formatNumber } from "#lib/locale-format.js";
-  import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { settleEach, unreadText } from "#lib/loader.svelte.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import AnnouncementsFeed from "#lib/components/AnnouncementsFeed.svelte";
   import { page } from "$app/state";
   import {
@@ -36,29 +36,34 @@
   let warnings = $state<number | null>(null);
   let poolsOver = $state<number | null>(null);
 
+  /** Why each of those three could not be read; a tile left out for a reader who may not see it says nothing. */
+  let unread = $state<Record<string, string | null>>({});
+  const secondError = $derived(Object.values(unread).find((x) => x) ?? null);
+  /** The first three are in, or have failed: until then the page is loading, not empty. */
+  let settled = $state(false);
+
   // Only a signed-in visitor reaches the dashboard tiles; a signed-out
-  // one gets the splash below and never touches the API.
-  const loadTiles = guardedLoad(
-    () =>
-      Promise.all([
-        listWorkersPage({ status: "active", limit: PAGE_SIZE }),
-        listRequisitionsPage({ status: "open", limit: PAGE_SIZE }),
-        successionGaps(),
-      ]),
-    ([workers, requisitions, gaps]) => {
-      active = counted(workers);
-      open = counted(requisitions);
-      gapCount = gaps.gaps.length;
-    },
-    (cause) => {
-      error = errorText(cause);
-    },
-  );
+  // one gets the splash below and never touches the API. Each tile is read apart: one that fails is a dash
+  // and is said to have failed, and hides none of the others (WPM-T779).
   $effect(() => {
     if (!signedIn) return;
-    void loadTiles();
+    let current = true;
+    void settleEach({
+      workers: () => listWorkersPage({ status: "active", limit: PAGE_SIZE }),
+      requisitions: () => listRequisitionsPage({ status: "open", limit: PAGE_SIZE }),
+      gaps: () => successionGaps(),
+    }).then(({ workers, requisitions, gaps }) => {
+      if (!current) return;
+      active = workers.value ? counted(workers.value) : null;
+      open = requisitions.value ? counted(requisitions.value) : null;
+      gapCount = gaps.value ? gaps.value.gaps.length : null;
+      error = workers.error ?? requisitions.error ?? gaps.error;
+      settled = true;
+    });
+    return () => {
+      current = false;
+    };
   });
-
 
   // Across every organization the person belongs to; one that cannot be read leaves the tile unknown.
   $effect(() => {
@@ -66,16 +71,26 @@
     const refs = [...new Set(organizations.map((m) => m.organization_ref))];
     let current = true;
     const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+    unread = {};
+    const failed = (tile: string, cause: unknown) => {
+      if (current) unread[tile] = unreadText(cause);
+    };
     void keyPersonRisk()
       .then((v) => current && (singlePoints = v.single_points_of_failure))
-      .catch(() => current && (singlePoints = null));
+      .catch((cause) => {
+        if (current) singlePoints = null;
+        failed("singlePoints", cause);
+      });
     if (refs.length === 0) {
       warnings = null;
       poolsOver = null;
     } else {
       void Promise.all(refs.map((org) => listEarlyWarnings(org)))
         .then((all) => current && (warnings = sum(all.map((w) => w.unacknowledged))))
-        .catch(() => current && (warnings = null));
+        .catch((cause) => {
+          if (current) warnings = null;
+          failed("warnings", cause);
+        });
       void Promise.all(refs.map((org) => capacityView(org)))
         .then(
           (all) =>
@@ -84,7 +99,10 @@
               all.map((v) => v.pools.filter((p) => p.over_months > 0).length),
             )),
         )
-        .catch(() => current && (poolsOver = null));
+        .catch((cause) => {
+          if (current) poolsOver = null;
+          failed("poolsOver", cause);
+        });
     }
     return () => {
       current = false;
@@ -121,9 +139,11 @@
 {#if signedIn}
   <h1>{t("dash.title")}</h1>
 
-  {#if error}
-    <ErrorNote testid="error" prefixed message={error} />
-  {:else if active === null}
+  {#if error ?? secondError}
+    <ErrorNote testid="error" prefixed message={error ?? secondError ?? ""} />
+    <p class="muted" data-testid="tiles-not-read">{t("common.partNotRead")}</p>
+  {/if}
+  {#if !settled}
     <p>{t("common.loading")}</p>
   {:else}
     <div class="tiles">
@@ -160,7 +180,7 @@
   <section class="my-organizations" data-testid="my-organizations">
     <h2>{t("org.myOrganizations")}</h2>
     {#if organizations.length === 0}
-      <p class="muted">{t("org.noOrganizations")}</p>
+      <NoOrganization memberships />
     {:else}
       <ul class="org-list">
         {#each organizations as membership (membership.pid)}

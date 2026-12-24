@@ -6,6 +6,7 @@
 <script lang="ts">
   import { numberToInput, parseScaled } from "#lib/locale-format.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     addSkillPoolMember,
     capacityView,
@@ -20,6 +21,7 @@
   import WriteResult from "#lib/components/WriteResult.svelte";
   import { t, tf } from "#lib/i18n.svelte.js";
   import { attempt, errorText, type Failure } from "#lib/write.js";
+  import { unreadText } from "#lib/loader.svelte.js";
 
   let org = $state("");
   let view = $state<CapacityView | null>(null);
@@ -27,6 +29,8 @@
   let loading = $state(false);
   let reload = $state(0);
   let failed = $state<Failure | null>(null);
+  /** The roles or skills a form chooses from could not be read: said, never an empty list (WPM-T779). */
+  let choicesError = $state<string | null>(null);
   let roleProfiles = $state<Array<{ pid: string; job_title: string }>>([]);
   let skills = $state<Array<{ pid: string; name: string }>>([]);
 
@@ -54,10 +58,14 @@
     let current = true;
     void listRoleProfiles()
       .then((p) => current && (roleProfiles = p))
-      .catch(() => current && (roleProfiles = []));
+      .catch((cause) => {
+        if (current) choicesError = unreadText(cause) ?? choicesError;
+      });
     void listSkills()
       .then((p) => current && (skills = p))
-      .catch(() => current && (skills = []));
+      .catch((cause) => {
+        if (current) choicesError = unreadText(cause) ?? choicesError;
+      });
     return () => {
       current = false;
     };
@@ -103,7 +111,7 @@
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
 {:else if !org}
-  <p class="muted">{t("common.noOrganization")}</p>
+  <NoOrganization />
 {:else if view === null || loading}
   <p>{t("common.loading")}</p>
 {:else if view.pools.length === 0}
@@ -251,6 +259,7 @@
       <label>{t("cap.fte")} <input inputmode="decimal" bind:value={claimFte} required data-testid="claim-fte" /></label>
       <button type="submit" data-testid="save-claim">{t("cap.saveClaim")}</button>
     </form>
+    {#if choicesError}<ErrorNote testid="choices-error" message={choicesError} />{/if}
     <WriteResult {failed} />
   </section>
 {/if}

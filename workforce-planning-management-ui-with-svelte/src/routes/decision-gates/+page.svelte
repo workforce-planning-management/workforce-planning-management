@@ -8,6 +8,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     checkDecisionGate,
     createDecisionGate,
@@ -46,7 +47,14 @@
     },
   );
   $effect(() => {
-    if (organization) void load();
+    if (!organization) return;
+    // Another organization's gates and bodies are never left under this one's name (WPM-T779).
+    gates = null;
+    bodies = [];
+    bodyPid = "";
+    checked = null;
+    error = null;
+    void load();
   });
 
   const bodyName = (pid: string) => bodies.find((b) => b.pid === pid)?.name ?? "";
@@ -95,7 +103,7 @@
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 {#if organizations.length === 0}
-  <p>{t("common.noOrganization")}</p>
+  <NoOrganization />
 {:else}
   {#if organizations.length > 1}
     <label>{t("bargaining.organization")}
@@ -133,7 +141,9 @@
     </div>
   {/if}
 
-  {#if bodies.length === 0}
+  {#if gates === null}
+    <!-- Not read, so nothing is said about which bodies there are. -->
+  {:else if bodies.length === 0}
     <p data-testid="dg-need-body">{t("consultations.need_body")}</p>
   {:else}
     <form class="panel" data-testid="dg-form" onsubmit={(e) => { e.preventDefault(); void add(); }}>

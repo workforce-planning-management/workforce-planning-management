@@ -27,6 +27,8 @@
   let saved = $state(false);
   // Bumped after HR changes something, so the list is read again.
   let reads = $state(0);
+  /** The organization the rows on the page belong to; not shown, so not state. */
+  let listed = "";
 
   let jurisdiction = $state("");
   let kind = $state("statutory_scheme");
@@ -42,10 +44,12 @@
     const chosen = organization;
     void reads;
     error = null;
-    if (!chosen) {
+    // Another organization's records are never left under this one's name, whether or not the read succeeds (WPM-T779).
+    if (chosen !== listed) {
+      listed = chosen;
       records = null;
-      return;
     }
+    if (!chosen) return;
     let stale = false;
     void (async () => {
       try {

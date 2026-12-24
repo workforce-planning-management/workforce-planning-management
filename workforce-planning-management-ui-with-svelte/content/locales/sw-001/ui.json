@@ -201,7 +201,8 @@
     "badNumber": "{field}: weka nambari kutoka {min} hadi {max}, iliyoandikwa kama ukurasa huu unavyoandika nambari (kwa mfano {example}).",
     "badNumberAtLeast": "{field}: weka nambari isiyopungua {min}, iliyoandikwa kama ukurasa huu unavyoandika nambari (kwa mfano {example}).",
     "badWhole": "{field}: weka nambari nzima isiyopungua {min} (kwa mfano {example}).",
-    "badCurrency": "{field}: weka msimbo wa sarafu wa herufi tatu (kwa mfano {example})."
+    "badCurrency": "{field}: weka msimbo wa sarafu wa herufi tatu (kwa mfano {example}).",
+    "partNotRead": "Sehemu ya ukurasa huu haikuweza kusomwa. Kinachokosekana kimeachwa wazi; si sifuri."
   },
   "dash": {
     "title": "Ukurasa wangu wa mwanzo",
@@ -346,6 +347,8 @@
   "org": {
     "myOrganizations": "Mashirika yangu",
     "noOrganizations": "Bado hakuna uanachama katika shirika lolote",
+    "unread": "Mashirika yako hayakuweza kusomwa.",
+    "sizeUnread": "Idadi ya watu wote haikuweza kusomwa, kwa hiyo huenda chati hii haionyeshi kila mtu.",
     "view": {
       "label": "Mwonekano",
       "manager": "Kwa meneja",

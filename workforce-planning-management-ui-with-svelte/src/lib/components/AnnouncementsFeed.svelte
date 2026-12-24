@@ -32,11 +32,14 @@
   );
   const readerOf = (a: Announcement) =>
     records.find((m) => m.organization_ref === a.organization_ref)?.worker_pid ?? "";
-  let read = $state<Set<string>>(new Set());
+  /** The posts already read; null when that is not known, and then nothing is marked unread. */
+  let read = $state<Set<string> | null>(null);
 
   let posts = $state<Announcement[] | null>(null);
   let showAll = $state(false);
   let error = $state<string | null>(null);
+  /** The feed itself could not be read: said in its place, never "no announcements" (WPM-T779). */
+  let loadError = $state<string | null>(null);
   let title = $state("");
   let body = $state("");
   let pinned = $state(false);
@@ -62,19 +65,18 @@
           seen = new Set((await Promise.all(records.map((m) => myAnnouncementReads(m.worker_pid ?? "")))).flat());
         } catch {
           // No read state is not an error: nothing is flagged unread.
-          seen = new Set();
+          seen = null;
         }
       }
       return { found, seen };
     },
     ({ found, seen }) => {
       posts = found;
-      if (seen) read = seen;
+      read = seen;
+      loadError = null;
     },
-    () => {
-      // The feed is an extra on the dashboard: a failure shows no feed
-      // rather than an error over the page's real content.
-      posts = manage ? posts : [];
+    (cause) => {
+      loadError = errorText(cause);
     },
   );
 
@@ -93,7 +95,7 @@
     }
   }
 
-  const unread = (a: Announcement) => readerOf(a) !== "" && !read.has(a.pid);
+  const unread = (a: Announcement) => read !== null && readerOf(a) !== "" && !read.has(a.pid);
 
   const safeLink = (url: string) => url.startsWith("https://");
 
@@ -110,7 +112,9 @@
       {t("announcements.all")}
     </label>
   {/if}
-  {#if posts === null}
+  {#if loadError}
+    <ErrorNote testid="announcements-error" message={loadError} />
+  {:else if posts === null}
     <p>{t("common.loading")}</p>
   {:else if posts.length === 0}
     <p class="muted" data-testid="announcements-none">{t("announcements.none")}</p>

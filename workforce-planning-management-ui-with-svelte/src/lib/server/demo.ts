@@ -29,13 +29,14 @@ export const isDemoSession = (id: string | null | undefined): boolean =>
 
 /** The demo user's memberships, made up from the demo service's own people: the demo has no sign-in at the
  *  authentication service, so nothing there says who the demo user is. They are an administrator of the
- *  organization the demo data belongs to, and the first permanent worker is "me". */
+ *  organization the demo data belongs to, and the first permanent worker is "me". Throws when the demo service
+ *  cannot be read: the caller answers `502`, never an empty list, which would say "no organization" (WPM-T779). */
 export async function demoMemberships(
   fetchFn: typeof fetch,
   demoApiUrl: string,
 ): Promise<Array<Record<string, unknown>>> {
   const response = await fetchFn(`${demoApiUrl}/api/workers`);
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error("the demo service did not list its people");
   const people = (await response.json()) as Array<{
     pid: string;
     organization_ref: string;
@@ -55,7 +56,8 @@ export async function demoMemberships(
     const edges = await fetchFn(
       `${demoApiUrl}/api/organization-confederations?child_organization_ref=${encodeURIComponent(child)}`,
     );
-    if (!edges.ok) continue;
+    if (!edges.ok)
+      throw new Error("the demo service did not list its organizations");
     for (const e of (await edges.json()) as Array<{
       parent_organization_ref?: string;
     }>) {

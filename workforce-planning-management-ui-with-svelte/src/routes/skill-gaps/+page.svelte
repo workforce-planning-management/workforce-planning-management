@@ -7,6 +7,7 @@
 <script lang="ts">
   import { compareText, formatDecimal, formatNumber } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
+  import { unreadText } from "#lib/loader.svelte.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { trainingDemand, workforceSkillGaps } from "#lib/api/wpm.js";
   import type { TrainingDemand, WorkforceSkillGap } from "#lib/api/types.js";
@@ -22,6 +23,7 @@
   let departments = $state<string[]>([]);
   let skills = $state<WorkforceSkillGap[] | null>(null);
   let demand = $state<TrainingDemand | null>(null);
+  let demandError = $state<string | null>(null);
   let error = $state<string | null>(null);
 
   $effect(() => {
@@ -31,11 +33,15 @@
       try {
         const [result, hours] = await Promise.all([
           workforceSkillGaps({ department: dept || undefined, limit: 50 }),
-          trainingDemand({ department: dept || undefined }).catch(() => null),
+          trainingDemand({ department: dept || undefined }).then(
+            (value) => ({ value, unread: null }),
+            (cause: unknown) => ({ value: null, unread: unreadText(cause) }),
+          ),
         ]);
         if (!current) return;
         skills = result.skills;
-        demand = hours;
+        demand = hours.value;
+        demandError = hours.unread;
         error = null;
         departments = [
           ...new Set([...departments, ...result.skills.flatMap((s) => s.departments.map((d) => d.department))]),
@@ -116,7 +122,10 @@
   />
 {/if}
 
-{#if demand}
+{#if demandError}
+  <h2>{t("training.demandTitle")}</h2>
+  <ErrorNote testid="demand-error" message={demandError} />
+{:else if demand}
   <h2>{t("training.demandTitle")}</h2>
   <p class="muted">{t("training.demandHint")}</p>
   <p data-testid="demand-total">

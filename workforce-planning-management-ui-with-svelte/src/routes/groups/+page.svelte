@@ -9,6 +9,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import { createGroup, groupMembers, groupSkills, listGroups, GROUP_KINDS, type Group } from "#lib/api/wpm.js";
   import { page } from "$app/state";
   import { t, tf, tn } from "#lib/i18n.svelte.js";
@@ -116,7 +117,7 @@
 <h1>{t("nav.groups")}</h1>
 {#if error}<ErrorNote testid="error" message={error} />{/if}
 {#if organizations.length === 0}
-  <p class="muted">{t("org.noOrganizations")}</p>
+  <NoOrganization memberships />
 {:else}
   <p>
     <label>

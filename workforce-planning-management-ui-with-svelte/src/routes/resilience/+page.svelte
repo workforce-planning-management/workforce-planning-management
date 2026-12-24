@@ -8,6 +8,7 @@
   import { formatDecimal } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
     governanceLoad,
     keyPersonRisk,
@@ -102,7 +103,7 @@
 <section class="panel" data-testid="key-person">
   <h2>{t("res.keyPerson")}</h2>
   {#if !org}
-    <p class="muted">{t("common.noOrganization")}</p>
+    <NoOrganization />
   {:else if peopleError}
     <ErrorNote testid="error" prefixed message={peopleError} />
   {:else if people === null}
@@ -136,7 +137,7 @@
 <section class="panel" data-testid="governance">
   <h2>{t("res.governance")}</h2>
   {#if !org}
-    <p class="muted">{t("common.noOrganization")}</p>
+    <NoOrganization />
   {:else if loadError}
     <ErrorNote testid="error" prefixed message={loadError} />
   {:else if load === null}

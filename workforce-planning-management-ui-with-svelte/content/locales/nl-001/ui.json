@@ -201,7 +201,8 @@
     "badNumber": "{field}: voer een getal in van {min} tot {max}, geschreven zoals deze pagina getallen schrijft (bijvoorbeeld {example}).",
     "badNumberAtLeast": "{field}: voer een getal in van minstens {min}, geschreven zoals deze pagina getallen schrijft (bijvoorbeeld {example}).",
     "badWhole": "{field}: voer een geheel getal in van minstens {min} (bijvoorbeeld {example}).",
-    "badCurrency": "{field}: voer de valutacode van drie letters in (bijvoorbeeld {example})."
+    "badCurrency": "{field}: voer de valutacode van drie letters in (bijvoorbeeld {example}).",
+    "partNotRead": "Een deel van deze pagina kon niet worden gelezen. Wat ontbreekt, is leeg gelaten; het is geen nul."
   },
   "dash": {
     "title": "Mijn startpagina",
@@ -346,6 +347,8 @@
   "org": {
     "myOrganizations": "Mijn organisaties",
     "noOrganizations": "Nog geen lidmaatschappen van organisaties",
+    "unread": "Uw organisaties konden niet worden gelezen.",
+    "sizeUnread": "Het totale aantal personen kon niet worden gelezen, dus dit schema toont mogelijk niet iedereen.",
     "view": {
       "label": "Weergave",
       "manager": "Per leidinggevende",

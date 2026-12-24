@@ -1,9 +1,17 @@
+import { ApiError } from "./api/client";
 import { errorText } from "./write";
 
 // One way to load: the data, the error and the loading flag in one place, and a guard so a slow
 // response to an earlier request can never overwrite the answer to a later one (WPM-T260).
 // Navigating from one worker to another, or changing a filter, starts a new load; whatever the
 // first one brings back is dropped.
+
+/**
+ * What a page says about a secondary read that did not arrive, or `null` when there is nothing to say: a caller the
+ * service refuses (`403`) is not told that something broke, only a read that really failed is (WPM-T779).
+ */
+export const unreadText = (cause: unknown): string | null =>
+  cause instanceof ApiError && cause.status === 403 ? null : errorText(cause);
 
 /** Hands out a ticket per load; only the newest ticket is still current. */
 export function latestOnly() {

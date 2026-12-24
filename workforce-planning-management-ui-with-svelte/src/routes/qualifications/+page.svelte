@@ -20,15 +20,19 @@
   let error = $state<string | null>(null);
   let evidence = $state<Record<string, string>>({});
   let reads = $state(0);
+  /** The organization the rows on the page belong to; not shown, so not state. */
+  let listed = "";
 
   $effect(() => {
     const chosen = organization;
     void reads;
     error = null;
-    if (!chosen) {
+    // Another organization's records are never left under this one's name, whether or not the read succeeds (WPM-T779).
+    if (chosen !== listed) {
+      listed = chosen;
       queue = null;
-      return;
     }
+    if (!chosen) return;
     let stale = false;
     void (async () => {
       try {

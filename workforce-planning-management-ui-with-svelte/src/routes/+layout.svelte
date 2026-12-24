@@ -2,7 +2,7 @@
   import "../app.css";
   import { page } from "$app/state";
   import { untrack } from "svelte";
-  import { goto } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
   import {
     i18n,
     isRtl,
@@ -21,6 +21,7 @@
   import { stepAt } from "#lib/demoTour.js";
   import { Drawer } from "@lilydesignsystem/svelte-headless";
   import { privacyNoticeUrl } from "#lib/help.js";
+  import ErrorNote from "#lib/components/ErrorNote.svelte";
 
   let { children } = $props();
 
@@ -384,6 +385,16 @@
 </Drawer>
 
 <main id="main" tabindex="-1" bind:this={mainElement}>
+  {#if page.data.organizationsUnread}
+    <!-- Which organizations the reader belongs to is not known: said once here, and no page says "none" (WPM-T779). -->
+    <div data-testid="organizations-unread">
+      <ErrorNote
+        testid="organizations-error"
+        message={`${t("org.unread")} ${t(page.data.organizationsUnread)}`}
+      />
+      <button type="button" data-testid="organizations-retry" onclick={() => void invalidateAll()}>{t("common.retry")}</button>
+    </div>
+  {/if}
   {@render children()}
 </main>
 

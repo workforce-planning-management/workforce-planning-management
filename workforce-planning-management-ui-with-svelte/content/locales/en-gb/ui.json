@@ -1,7 +1,8 @@
 {
   "org": {
     "myOrganizations": "My organisations",
-    "noOrganizations": "No organisation memberships yet"
+    "noOrganizations": "No organisation memberships yet",
+    "unread": "Your organisations could not be read."
   },
   "tour": {
     "people": {

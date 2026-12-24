@@ -20,6 +20,7 @@
   import { ApiError } from "#lib/api/client.js";
   import type { AllocationMonth, AllocationSignal, WorkerAllocations } from "#lib/api/types.js";
   import { page } from "$app/state";
+  import NoOrganization from "#lib/components/NoOrganization.svelte";
   import { t, tp, i18n } from "#lib/i18n.svelte.js";
 
   const organizations = $derived((page.data.scope ?? []) as string[]);
@@ -28,13 +29,14 @@
     if (!organization && organizations.length > 0) organization = organizations[0] ?? "";
   });
 
-  let people = $state<WorkerAllocations[]>([]);
+  /** Null until read for the chosen organization: not known, which is not the same as nobody (WPM-T779). */
+  let people = $state<WorkerAllocations[] | null>(null);
   let allowed = $state(true);
   let error = $state<string | null>(null);
-  const months = $derived(people[0]?.months.map((m) => m.month) ?? []);
+  const months = $derived(people?.[0]?.months.map((m) => m.month) ?? []);
 
   const load = guardedLoad(
-    async () => (organization ? (await listAllocations(organization)).items : []),
+    async () => (organization ? (await listAllocations(organization)).items : null),
     (found) => {
       people = found;
       allowed = true;
@@ -43,6 +45,7 @@
     (cause) => {
       if (cause instanceof ApiError && (cause.status === 403 || cause.status === 401)) {
         allowed = false;
+        error = null;
       } else {
         error = errorText(cause);
       }
@@ -51,6 +54,9 @@
 
   $effect(() => {
     void organization;
+    people = null;
+    who = "";
+    error = null;
     void load();
   });
 
@@ -146,14 +152,14 @@
 
 {#if error}<ErrorNote testid="allocations-page-error" message={error} />{/if}
 
-{#if allowed && people.length > 0}
+{#if allowed && people && people.length > 0}
   <form class="panel al-form" data-testid="allocation-form" onsubmit={add}>
     <h2>{t("pages.allocations.add")}</h2>
     <label>
       {t("pages.allocations.person")}
       <select bind:value={who} data-testid="allocation-person">
         <option value="">—</option>
-        {#each people as p (p.worker_pid)}<option value={p.worker_pid}>{p.display_name}</option>{/each}
+        {#each people ?? [] as p (p.worker_pid)}<option value={p.worker_pid}>{p.display_name}</option>{/each}
       </select>
     </label>
     <label>
@@ -188,6 +194,10 @@
 
 {#if !allowed}
   <p data-testid="allocations-not-allowed">● {t("pages.allocations.notAllowed")}</p>
+{:else if organizations.length === 0}
+  <NoOrganization />
+{:else if people === null}
+  {#if !error}<p>{t("common.loading")}</p>{/if}
 {:else if people.length === 0}
   <p data-testid="allocations-empty">{t("pages.allocations.empty")}</p>
 {:else}

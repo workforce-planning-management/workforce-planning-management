@@ -201,7 +201,8 @@
     "badNumber": "{field}: rhowch rif o {min} i {max}, wedi'i ysgrifennu fel y mae'r dudalen hon yn ysgrifennu rhifau (er enghraifft {example}).",
     "badNumberAtLeast": "{field}: rhowch rif o {min} o leiaf, wedi'i ysgrifennu fel y mae'r dudalen hon yn ysgrifennu rhifau (er enghraifft {example}).",
     "badWhole": "{field}: rhowch rif cyfan o {min} o leiaf (er enghraifft {example}).",
-    "badCurrency": "{field}: rhowch god tair llythyren yr arian (er enghraifft {example})."
+    "badCurrency": "{field}: rhowch god tair llythyren yr arian (er enghraifft {example}).",
+    "partNotRead": "Ni fu modd darllen rhan o’r dudalen hon. Mae’r hyn sydd ar goll wedi’i adael yn wag; nid sero ydyw."
   },
   "dash": {
     "title": "Fy Nhudalen Hafan",
@@ -350,6 +351,8 @@
   "org": {
     "myOrganizations": "Fy sefydliadau",
     "noOrganizations": "Dim aelodaeth sefydliad eto",
+    "unread": "Ni fu modd darllen eich sefydliadau.",
+    "sizeUnread": "Ni fu modd darllen faint o bobl sydd i gyd, felly efallai nad yw’r siart hwn yn dangos pawb.",
     "view": {
       "label": "Golwg",
       "manager": "Yn ôl rheolwr",

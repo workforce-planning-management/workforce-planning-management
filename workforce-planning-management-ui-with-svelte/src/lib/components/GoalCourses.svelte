@@ -4,7 +4,7 @@
   (WPM-R236, WPM-D182). The service decides which, so a fee that has just changed cannot slip through. Anyone else reads the list only.
 -->
 <script lang="ts">
-  import { guardedLoad } from "#lib/loader.svelte.js";
+  import { guardedLoad, unreadText } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { listTraining, money, myCourseRequests, skillCourses, startCourse, withdrawCourseRequest, type CourseRequest } from "#lib/api/wpm.js";
@@ -15,6 +15,7 @@
 
   let courses = $state<SkillCourse[] | null>(null);
   let training = $state<TrainingEnrollment[] | null>(null);
+  let trainingError = $state<string | null>(null);
   let requests = $state<CourseRequest[]>([]);
   let hasManager = $state(true);
   let error = $state<string | null>(null);
@@ -25,12 +26,16 @@
     () =>
       Promise.all([
         skillCourses(skillPid),
-        listTraining(workerPid).catch(() => null),
+        listTraining(workerPid).then(
+          (rows) => ({ rows, unread: null }),
+          (cause: unknown) => ({ rows: null, unread: unreadText(cause) }),
+        ),
         own ? myCourseRequests(workerPid) : Promise.resolve({ has_manager: true, requests: [] }),
       ]),
     ([found, enrolled, mine]) => {
       courses = found.courses;
-      training = enrolled;
+      training = enrolled.rows;
+      trainingError = enrolled.unread;
       requests = mine.requests;
       hasManager = mine.has_manager;
     },
@@ -66,6 +71,7 @@
 </script>
 
 {#if error}<ErrorNote testid="goal-courses-error" message={error} />{/if}
+{#if trainingError}<ErrorNote testid="goal-training-error" message={trainingError} />{/if}
 {#if courses === null}
   {#if !error}<p>{t("common.loading")}</p>{/if}
 {:else if courses.length === 0}

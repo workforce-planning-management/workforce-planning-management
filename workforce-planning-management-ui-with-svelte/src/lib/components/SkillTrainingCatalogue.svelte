@@ -27,6 +27,8 @@
   let perLevel = $state<number | null>(null);
   let defaultPerLevel = $state(30);
   let error = $state<string | null>(null);
+  /** The skill the courses and hours on the page belong to: another skill's are never shown, or saved, under this one's name. */
+  let readFor = $state("");
   let ref = $state("");
   let title = $state("");
   let hours = $state<number | null>(null);
@@ -47,9 +49,11 @@
   });
 
   const load = guardedLoad(
-    async () => (chosen ? await skillCourses(chosen) : null),
-    (view) => {
-      if (!view) return;
+    async () => (chosen ? { pid: chosen, view: await skillCourses(chosen) } : null),
+    (found) => {
+      if (!found) return;
+      const { view } = found;
+      readFor = found.pid;
       courses = view.courses;
       perLevel = view.hours_per_level;
       defaultPerLevel = view.default_hours_per_level;
@@ -61,6 +65,7 @@
 
   $effect(() => {
     void chosen;
+    error = null;
     void load();
   });
 
@@ -83,7 +88,9 @@
     {#each skills as s (s.pid)}<option value={s.pid}>{s.name}</option>{/each}
   </select>
 
-  {#if chosen}
+  {#if chosen && readFor !== chosen}
+    {#if !error}<p>{t("common.loading")}</p>{/if}
+  {:else if chosen}
     <form
       onsubmit={(event) => {
         event.preventDefault();

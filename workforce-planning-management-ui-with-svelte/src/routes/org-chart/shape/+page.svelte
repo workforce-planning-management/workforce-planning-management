@@ -14,7 +14,8 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn, DataGridRow } from "@lilydesignsystem/svelte-data-grid";
 
-  let plans = $state<Awaited<ReturnType<typeof listWorkforcePlans>>>([]);
+  /** Null until read: not known, which is not "no plans" (WPM-T779). */
+  let plans = $state<Awaited<ReturnType<typeof listWorkforcePlans>> | null>(null);
   let chosen = $state("");
   let shown = $state<OrganizationDiff | null>(null);
   let error = $state<string | null>(null);
@@ -41,8 +42,9 @@
     },
   );
   $effect(() => {
-    void chosen;
+    if (!chosen) return;
     shown = null;
+    error = null;
     void loadDiff();
   });
 
@@ -83,7 +85,9 @@
 <p><a href={l("/org-chart")}>{t("nav.orgChart")}</a></p>
 {#if error}<ErrorNote testid="error" message={error} />{/if}
 
-{#if plans.length === 0}
+{#if plans === null}
+  {#if !error}<p>{t("common.loading")}</p>{/if}
+{:else if plans.length === 0}
   <p class="muted" data-testid="shape-none">{t("pages.orgshape.no_plans")}</p>
 {:else}
   <p>

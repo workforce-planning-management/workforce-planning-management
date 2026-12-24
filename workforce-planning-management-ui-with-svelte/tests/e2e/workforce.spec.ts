@@ -459,7 +459,7 @@ test.describe("Workforce", () => {
     await expect(page.getByTestId("rota")).toContainText("support");
   });
 
-  test("one failed read is the page's error and nothing is drawn as empty", async ({
+  test("one failed read is said in its own section, leave can still be decided, and nothing is drawn as empty", async ({
     page,
   }) => {
     await stubWorkforce(page);
@@ -467,10 +467,13 @@ test.describe("Workforce", () => {
       route.fulfill({ status: 500, json: { description: "boom" } }),
     );
     await page.goto("/workforce");
-    await expect(page.getByTestId("error")).toContainText(
+    await expect(page.getByTestId("rota-error")).toContainText(
       "Something went wrong on our side",
     );
-    await expect(page.getByTestId("pending-leave")).toHaveCount(0);
+    await expect(page.getByTestId("pending-leave")).toContainText(
+      WORKER.display_name,
+    );
+    await expect(page.getByTestId("working-time-clear")).toBeVisible();
     // The board is not drawn empty either: an unknown is never a zero.
     await expect(page.getByTestId("rota")).toHaveCount(0);
     await expect(page.getByTestId("rota-window")).toHaveCount(0);

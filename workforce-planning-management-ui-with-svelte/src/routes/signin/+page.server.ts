@@ -42,11 +42,12 @@ export const actions: Actions = {
         localePath(splitLocale(url.pathname).locale ?? "en-001", "/demo"),
       );
     }
+    // A sign-in service that cannot be reached is a failed request like any other, not a broken page.
     const ok = await requestMagicLink(
       fetch,
       email,
       WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL || url.origin,
-    );
+    ).catch(() => false);
     return ok ? { sent: true, error: null } : { sent: false, error: "failed" };
   },
 };

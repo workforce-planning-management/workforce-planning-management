@@ -201,7 +201,8 @@
     "badNumber": "{field}：{min}から{max}までの数値を、このページの数値の表記方法で入力してください（例：{example}）。",
     "badNumberAtLeast": "{field}：{min}以上の数値を、このページの数値の表記方法で入力してください（例：{example}）。",
     "badWhole": "{field}：{min}以上の整数を入力してください（例：{example}）。",
-    "badCurrency": "{field}：3文字の通貨コードを入力してください（例：{example}）。"
+    "badCurrency": "{field}：3文字の通貨コードを入力してください（例：{example}）。",
+    "partNotRead": "このページの一部を読み込めませんでした。足りない部分は空欄にしています。ゼロではありません。"
   },
   "dash": {
     "title": "マイホーム",
@@ -345,6 +346,8 @@
   "org": {
     "myOrganizations": "所属組織",
     "noOrganizations": "まだ所属している組織はありません",
+    "unread": "所属する組織を読み込めませんでした。",
+    "sizeUnread": "全体の人数を読み込めなかったため、この図に全員が表示されていない可能性があります。",
     "view": {
       "label": "表示",
       "manager": "上司別",
