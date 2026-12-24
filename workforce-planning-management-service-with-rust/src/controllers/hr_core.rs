@@ -341,19 +341,21 @@ async fn list_workers(
     }
     // No audit, no answer (WPM-D107): every salary read is recorded, together, before the list is sent.
     if !salary_reads.is_empty() {
-        let mut tx = db::pool(&ctx).begin().await?;
-        for (pid, department) in salary_reads {
-            db::audit(
-                &mut tx,
-                "worker",
-                pid,
-                "salary_read",
-                caller.actor(),
-                Some(serde_json::json!({ "department": department, "via": "list" })),
-            )
-            .await?;
-        }
-        tx.commit().await?;
+        let rows: Vec<_> = salary_reads
+            .into_iter()
+            .map(|(pid, department)| {
+                let snapshot = serde_json::json!({ "department": department, "via": "list" });
+                (pid, Some(snapshot))
+            })
+            .collect();
+        db::audit_many(
+            &mut *db::pool(&ctx).acquire().await?,
+            "worker",
+            "salary_read",
+            caller.actor(),
+            &rows,
+        )
+        .await?;
     }
     Ok(super::with_next(
         axum::Json(out).into_response(),

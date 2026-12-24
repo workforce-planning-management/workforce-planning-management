@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT holder_worker_pid AS \"worker_pid!\", overtime_status FROM positions\n            WHERE holder_worker_pid = ANY($1) AND state <> 'abolished' ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "worker_pid!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "holder_worker_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "overtime_status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "overtime_status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "2481937d6926f72c42cb19332a254dd3caadacdf1d160c6f04271c6d74e158bc"
+}

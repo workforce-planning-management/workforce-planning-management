@@ -157,7 +157,9 @@ The audit trail is protected by the database, not by convention. Two triggers on
 
 `GET /api/audits/verify` (privileged callers) and `cargo run -- task verify_audit_chain` re-compute the chain and
 report `ok`, the number of `entries`, the `head_hash` and the `first_break`. A rewritten row breaks at that row;
-a removed row breaks at the row after it; the task exits with an error when the chain is broken.
+a removed row breaks at the row after it; the task exits with an error when the chain is broken. The check walks the chain 20,000
+entries at a time, each range starting from the last entry of the one before, so a long chain does not meet the server's time limit for
+a statement (WPM-T789). A read that names many people writes its entries in one statement (`db::audit_many`), in the order shown.
 
 **What it does not prove.** A chain proves rows were not changed or removed from the middle. Cutting rows off
 the end leaves a valid shorter chain, so the operator must **record the head hash somewhere the database cannot

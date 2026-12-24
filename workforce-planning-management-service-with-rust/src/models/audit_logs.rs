@@ -51,6 +51,8 @@ mod tests {
         ("controllers/conversion_plans.rs", "conversion_plans_read"),
         ("controllers/conversion_plans.rs", "conversion_plans_listed"),
         ("controllers/me.rs", "contact_details_read"),
+        // A read: whose telephone number a search found, one entry each.
+        ("controllers/me.rs", "contact_details_found"),
         ("controllers/appraisals.rs", "report_read"),
         ("controllers/funding.rs", "contingent_list_read"),
         ("controllers/funding.rs", "contingent_workforce_read"),
@@ -89,8 +91,8 @@ mod tests {
         ("controllers/positions.rs", "position_holders_read"),
     ];
 
-    /// The audit writer (WPM-D184).
-    const WRITER: &str = "db::audit(";
+    /// The audit writers, one entry (WPM-D184) and many (WPM-T789), each with the place of the action among its arguments.
+    const WRITERS: &[(&str, usize)] = &[("db::audit(", 3), ("db::audit_many(", 2)];
 
     /// The connection arguments that are, or are handed, a transaction.
     const IN_TRANSACTION: &[&str] = &["&txn", "txn", "db", "&mut tx", "connection"];
@@ -159,9 +161,16 @@ mod tests {
                 continue;
             }
             let source = std::fs::read_to_string(&path).unwrap();
-            for (at, _) in source.match_indices(WRITER) {
-                let args = arguments(&source, at + WRITER.len());
-                let action = args.get(3).map_or("", |a| a.trim_matches('"')).to_string();
+            for (at, writer, action_at) in WRITERS.iter().flat_map(|&(writer, action_at)| {
+                source
+                    .match_indices(writer)
+                    .map(move |(at, _)| (at, writer, action_at))
+            }) {
+                let args = arguments(&source, at + writer.len());
+                let action = args
+                    .get(action_at)
+                    .map_or("", |a| a.trim_matches('"'))
+                    .to_string();
                 if IN_TRANSACTION.contains(&args[0].as_str()) {
                     continue;
                 }

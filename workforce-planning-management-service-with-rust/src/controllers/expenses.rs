@@ -167,6 +167,28 @@ async fn items_of(ctx: &AppContext, claim_pid: Uuid) -> Result<Vec<expense_items
     .await?)
 }
 
+/// The items of each of `claims`, in one read, for a list of claims.
+async fn items_by_claim(
+    ctx: &AppContext,
+    claims: &[expense_claims::Model],
+) -> Result<HashMap<Uuid, Vec<expense_items::Model>>> {
+    let pids: Vec<Uuid> = claims.iter().map(|c| c.pid).collect();
+    let mut out: HashMap<Uuid, Vec<expense_items::Model>> = HashMap::new();
+    for item in sqlx::query_as!(
+        expense_items::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, claim_pid, worker_pid, incurred_on,
+                  category, amount_minor, description, receipt_ref
+             FROM expense_items WHERE claim_pid = ANY($1) ORDER BY incurred_on, id"#,
+        &pids,
+    )
+    .fetch_all(db::pool(ctx))
+    .await?
+    {
+        out.entry(item.claim_pid).or_default().push(item);
+    }
+    Ok(out)
+}
+
 fn total(items: &[expense_items::Model]) -> Result<i64> {
     let amounts: Vec<i64> = items.iter().map(|i| i.amount_minor).collect();
     rules::total_minor(&amounts).map_err(|e| unprocessable(&e))
@@ -299,9 +321,10 @@ async fn list_claims(
     .fetch_all(db::pool(&ctx))
     .await?;
     let mut out = Vec::with_capacity(claims.len());
+    let items = items_by_claim(&ctx, &claims).await?;
     for c in &claims {
-        let items = items_of(&ctx, c.pid).await?;
-        out.push(claim_row(c, total(&items)?, items.len()));
+        let items = items.get(&c.pid).map_or(&[][..], Vec::as_slice);
+        out.push(claim_row(c, total(items)?, items.len()));
     }
     audit_claims_read(&ctx, &caller, &worker, "list", out.len()).await?;
     format::json(out)
@@ -951,9 +974,10 @@ async fn queue(
     .map(|w| (w.pid, w.display_name))
     .collect();
     let mut out = Vec::with_capacity(claims.len());
+    let items = items_by_claim(&ctx, &claims).await?;
     for c in &claims {
-        let items = items_of(&ctx, c.pid).await?;
-        let mut row = claim_row(c, total(&items)?, items.len());
+        let items = items.get(&c.pid).map_or(&[][..], Vec::as_slice);
+        let mut row = claim_row(c, total(items)?, items.len());
         if let Some(object) = row.as_object_mut() {
             object.insert("worker_name".into(), json!(names.get(&c.worker_pid)));
         }

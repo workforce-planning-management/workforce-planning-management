@@ -8782,14 +8782,23 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       *Done 2026-12-24:* subscribers are sent to at the same time, each in turn, and the rest of a failing one's deliveries wait uncounted; the lease is longer than a
       run can be, held by a compile-time check; the log is kept 30 or 90 calendar days (WPM-D270, **for the owner to confirm**). A leaver whose account answers `404` is
       taken as closed only when a lookup finds nobody. **Not done:** a SCIM run is still one worker after another, so a provider that does not answer makes it long.
-- [ ] WPM-T789 (2026-12-22) **Payroll and audit at size.** *(WPM-R115)* Medium. Batch the payroll reads and inserts; add the missing indexes; insert a list
+- [x] WPM-T789 (2026-12-22) **Payroll and audit at size.** *(WPM-R115)* Medium. Batch the payroll reads and inserts; add the missing indexes; insert a list
       read's audit rows in one statement; verify the chain in ranges. Measure before and after with a stated number of workers.
+      *Done 2026-12-24:* a payroll run reads and writes a thousand people at a time; `db::audit_many` records a read that names many in one statement (the salary
+      list, the telephone search, goals); a list of expense claims reads their items once; `verify_chain` walks the chain 20,000 entries at a time; migration
+      `20261224000153` adds `benefit_enrollments (worker_pid)` and `workers (person_ref)`. **Measured** once each on one laptop, a debug build and PostgreSQL 19, with 20,000
+      workers, 540,000 time entries and 26,667 enrolments: a run went from 80.1 s to 2.9 s, and the 20,000 payslips are the same in both; a list of 500 people with
+      salaries from about 200 ms to 36 ms; the chain of 303,002 entries is checked in 1.7 s, no faster than the 1.5 s of the
+      one statement it replaces, but in sixteen short ones, so its length no longer meets the 10-second limit. **Not done:** the entries of one chain are still written one after another,
+      by design (WPM-D72); a release build and the supported 200,000 workers were not measured.
 - [x] WPM-T790 (2026-12-22) **The scheduler stops cleanly and catches up.** Low. Handle SIGTERM; store each job's last success, run a missed daily job at
       start, and report the age of the last success.
       *Done 2026-12-24:* any missed job, not only a daily one, runs once at start; migration 000152 keeps the last success and `/metrics.prom` reports its time.
       **Not done:** a stop of several days leaves days with no headcount figure, since `snapshot_headcount` records yesterday only.
-- [ ] WPM-T791 (2026-12-22) **Migrations at start, and foreign keys.** Low. Migrate on a connection without the server's time limits. Record why 183 of 189
+- [x] WPM-T791 (2026-12-22) **Migrations at start, and foreign keys.** Low. Migrate on a connection without the server's time limits. Record why 183 of 189
       tables declare no foreign key, or add them, payroll first.
+      *Done 2026-12-24:* `migrations::up` opens a connection of its own with both limits off. WPM-D274 records why links are not constraints: records of one person go at
+      different times, and erasure keeps a `pid` that names no one. **Not done:** nothing looks for a `pid` that names nothing in rows written by hand.
 
 ### The mobile apps and the site
 

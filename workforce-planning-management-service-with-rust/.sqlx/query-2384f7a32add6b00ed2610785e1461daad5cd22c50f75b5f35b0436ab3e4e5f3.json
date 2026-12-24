@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_logs (entity, entity_pid, action, actor, snapshot)\n         SELECT $1, r.pid, $2, $3, NULLIF(r.snapshot, 'null'::jsonb)\n           FROM unnest($4::uuid[], $5::jsonb[]) WITH ORDINALITY AS r (pid, snapshot, n)\n          ORDER BY r.n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "UuidArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2384f7a32add6b00ed2610785e1461daad5cd22c50f75b5f35b0436ab3e4e5f3"
+}

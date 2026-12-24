@@ -265,6 +265,23 @@ past the floored horizon (`WORKFORCE_PLANNING_MANAGEMENT_RETENTION_DAYS`, defaul
 30) across the pinned 41-table list and scrubs expired-consent
 candidates.
 
+## Links between tables
+
+**WPM-D274 A record names another by `pid`, and the database enforces the link only inside one record (2026-12-24, WPM-T791).** Six of the 190
+tables declare a foreign key, and each is a part of one record that means nothing without it: a goal's measures and check-ins, a yearly
+review's versions, a plan's organization nodes, an injury's reports, a webhook's deliveries. Every other link is a `pid` with no constraint, on
+purpose:
+
+- **Records go at different times.** Each kind has its own retention horizon, set by the deployer ([retention schedule](governance/retention-schedule.md)). A
+  worker's row may go years before or after their payslips. A key from a payslip to a worker would stop one sweep, or delete pay records with
+  the other.
+- **Erasure keeps what the law keeps.** After it a payslip holds a `pid` that identifies no one (WPM-D22). That is a link to a row that will be gone, by design.
+- **Some records belong to other services** (a course, an organization, a person). No key can reach them.
+
+The cost is that the database does not refuse a `pid` that names nothing. The service checks instead: a write that names a record reads that record
+first, and refuses when it is not there. That is a rule for a reviewer to hold; no test holds it for every write, and a row written by hand has no check. A new table that is a part of one record, and is deleted with it, declares the key.
+*Rejected:* keys on every link, payroll first, for the reasons above; keys marked `NOT VALID`, which the sweep would still meet.
+
 ## Entities added since WPM-T36
 
 Every table below is plural, carries a public UUID `pid` (join tables use a

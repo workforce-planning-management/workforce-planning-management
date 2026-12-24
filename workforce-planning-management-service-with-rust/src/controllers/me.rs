@@ -492,19 +492,15 @@ async fn search_by_phone(
         }
     }
     found.sort_by(|a, b| a.0.worker_number.cmp(&b.0.worker_number));
-    let mut tx = db::pool(&ctx).begin().await?;
-    for (worker, _) in &found {
-        db::audit(
-            &mut tx,
-            "worker",
-            worker.pid,
-            "contact_details_found",
-            caller.actor(),
-            None,
-        )
-        .await?;
-    }
-    tx.commit().await?;
+    let rows: Vec<_> = found.iter().map(|(worker, _)| (worker.pid, None)).collect();
+    db::audit_many(
+        &mut *db::pool(&ctx).acquire().await?,
+        "worker",
+        "contact_details_found",
+        caller.actor(),
+        &rows,
+    )
+    .await?;
     format::json(json!({
         "workers": found.iter().map(|(w, matched)| json!({
             "pid": w.pid,
