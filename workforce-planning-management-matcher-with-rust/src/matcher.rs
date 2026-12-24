@@ -13,7 +13,11 @@
 //! 4. **Disagreement on a stable fact cannot be averaged away.** A date of birth
 //!    that differs, or a different worker number inside the same organization,
 //!    caps the decision at [`Decision::Review`]: a person decides, not a threshold.
-//! 5. **Symmetric and stateless.** `match_workers(a, b)` equals `match_workers(b, a)`;
+//! 5. **Agreement on who someone is cannot be averaged away either.** The same
+//!    family name and date of birth, and the same given name or a known short
+//!    form of it, is at least [`Decision::Review`], whatever the emails and
+//!    phones say: those change between one job and the next.
+//! 6. **Symmetric and stateless.** `match_workers(a, b)` equals `match_workers(b, a)`;
 //!    the engine holds configuration only and is `Send + Sync`.
 
 use std::cmp::Ordering;
@@ -170,7 +174,9 @@ impl MatchConfig {
 pub enum Decision {
     /// The same worker.
     Match,
-    /// Possibly the same worker; a person should decide.
+    /// Possibly the same worker; a person should decide. The score may be under
+    /// `review_threshold` when the name and the date of birth agree and the
+    /// contact details do not.
     Review,
     /// Not the same worker, on the evidence given.
     NoMatch,
@@ -336,7 +342,10 @@ impl MatchingEngine {
         } else {
             Decision::NoMatch
         };
-        if decision == Decision::Match && stable_fact_disagrees {
+        let same_person_on_paper = self.name_and_birth_agree(&breakdown);
+        if (decision == Decision::Match && stable_fact_disagrees)
+            || (decision == Decision::NoMatch && same_person_on_paper)
+        {
             decision = Decision::Review;
         }
         MatchResult {
@@ -346,6 +355,19 @@ impl MatchingEngine {
             breakdown,
             fields_compared,
         }
+    }
+
+    /// Whether the full name and the date of birth agree, each a field this configuration counts. A nickname
+    /// from the table (0.95) agrees; a name that only sounds or looks alike does not.
+    fn name_and_birth_agree(&self, breakdown: &Breakdown) -> bool {
+        let w = &self.config.weights;
+        [
+            (breakdown.given_name, w.given_name, 0.95),
+            (breakdown.family_name, w.family_name, 1.0),
+            (breakdown.date_of_birth, w.date_of_birth, 1.0),
+        ]
+        .iter()
+        .all(|(score, weight, least)| *weight > 0.0 && score.is_some_and(|s| s >= *least))
     }
 
     /// Score one query against many candidates; the output is parallel to the input.
@@ -888,6 +910,79 @@ mod tests {
             bad(|c| c.default_phone_country_code = Some("+44".into())),
             MatchError::BadCountryCode(_)
         ));
+    }
+
+    /// The same person hired again: a new email and phone. The two records and what the default engine makes of them.
+    fn hired_again(change: impl Fn(WorkerRecord) -> WorkerRecord) -> MatchResult {
+        let first = dob(
+            WorkerRecord::new()
+                .with_given_name("Michael")
+                .with_family_name("Brown"),
+            1980,
+            5,
+            15,
+        );
+        let again = change(first.clone())
+            .with_email("mike@new.example")
+            .with_phone("+44 7700 900222");
+        let first = first
+            .with_email("m.brown@old.example")
+            .with_phone("+44 7700 900111");
+        MatchingEngine::default().match_workers(&first, &again)
+    }
+
+    // WPM-T807: it scored 0.64, under the review line, so nobody was asked.
+    #[test]
+    fn the_same_name_and_birth_date_are_reviewed_whatever_the_contact_details() {
+        let r = hired_again(|w| w);
+        assert_eq!((r.decision, r.basis), (Decision::Review, Basis::Fields));
+        assert!((r.score.unwrap() - 0.64).abs() < 1e-9, "{r:?}");
+        let nickname = hired_again(|w| w.with_given_name("Mike"));
+        assert_eq!(nickname.breakdown.given_name, Some(0.95));
+        assert_eq!(nickname.decision, Decision::Review);
+    }
+
+    #[test]
+    fn a_name_or_birth_date_that_only_resembles_is_still_no_match() {
+        for r in [
+            hired_again(|w| w.with_given_name("Micheal")),
+            hired_again(|w| w.with_family_name("Browne")),
+            hired_again(|w| dob(w, 1980, 5, 16)),
+            hired_again(|w| WorkerRecord {
+                date_of_birth: None,
+                ..w
+            }),
+        ] {
+            assert_eq!(r.decision, Decision::NoMatch, "{r:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_field_with_weight_zero_does_not_ask_for_a_review() {
+        let without = |change: fn(&mut Weights)| {
+            let mut config = MatchConfig::default();
+            change(&mut config.weights);
+            let a = dob(
+                WorkerRecord::new()
+                    .with_given_name("Michael")
+                    .with_family_name("Brown"),
+                1980,
+                5,
+                15,
+            );
+            MatchingEngine::new(config)
+                .unwrap()
+                .match_workers(
+                    &a.clone().with_email("a@x.example"),
+                    &a.with_email("b@y.example"),
+                )
+                .decision
+        };
+        assert_eq!(without(|w| w.email = 9.0), Decision::Review);
+        assert_eq!(
+            without(|w| (w.email, w.given_name) = (9.0, 0.0)),
+            Decision::NoMatch
+        );
     }
 
     #[test]

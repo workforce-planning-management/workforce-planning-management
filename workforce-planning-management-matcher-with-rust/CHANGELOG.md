@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A rehire with new contact details is proposed** (WPM-T807). When the family name and date of birth are the same, and the given name is the same or a nickname in the
+  table, the decision is at least `Decision::Review`. Before, a different email and phone took the score to 0.64, under the review line. The score itself is unchanged, so a
+  `Review` may now carry a score under `review_threshold`; a caller that compares scores itself should use the decision. This holds for `MatchConfig::strict` too.
+- **A phone extension is not part of the number** (WPM-T717): `ext. 12`, `x12`, `#12`, `,,12` and `;ext=12` are left out. Their digits were added to the number.
+  A number is read from its first digit or `+`, so `(+44) 20 7946 0958` and `tel:+44-20-7946-0958` are understood, and it ends at a letter, `,` or `;`.
+
 ## 0.3.1 (2026-12-20)
 
 - Folded `tests/contract.rs` into `tests/main.rs` (`tests/contract/mod.rs`), added `[profile.mutants]` (`inherits = "test"`, `debug = "none"`, `incremental = false`), updated dependencies, and updated `README.md`.

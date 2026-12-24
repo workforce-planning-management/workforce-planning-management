@@ -129,14 +129,28 @@ pub fn email(text: &str, fold_gmail: bool) -> Option<String> {
     Some(lower)
 }
 
+/// The part of `text` that is the number itself: from its first digit or `+` to what follows it.
+///
+/// What is in front may be `tel:`, a word or a bracket. A letter, `#`, `,` or `;` ends the number: `ext. 12`,
+/// `x12`, `poste 12`, `;ext=12`, a pause that dials an extension, or a second number.
+fn number_itself(text: &str) -> &str {
+    let is_number = |c: char| c == '+' || c.is_ascii_digit();
+    let from = text.trim_start_matches(|c| !is_number(c));
+    from.split(|c: char| c.is_alphabetic() || matches!(c, '#' | ',' | ';'))
+        .next()
+        .unwrap_or(from)
+}
+
 /// Phone number in `+<digits>` form, or `None`.
 ///
-/// `+44 20 7946 0958`, `+44 (0) 20 7946 0958` and `0044 20 7946 0958` are international. A number
+/// `+44 20 7946 0958`, `(+44) 20 7946 0958`, `tel:+44-20-7946-0958`, `+44 (0) 20 7946 0958` and
+/// `0044 20 7946 0958` are international. An extension is left out, so everyone behind one
+/// switchboard shares its number. A number
 /// with a leading `0` (or a 10-digit NANP number when `default_country_code` is `"1"`) is national
 /// and needs `default_country_code` (digits, no `+`); without one it is unknown, because guessing a
 /// country would match strangers. Anything outside 8 to 15 digits is not a phone number.
 pub fn phone(text: &str, default_country_code: Option<&str>) -> Option<String> {
-    let trimmed = text.trim();
+    let trimmed = number_itself(text);
     // International forms often write the national trunk prefix in parentheses, e.g. "+44 (0) 20…".
     let without_trunk = if trimmed.starts_with('+') || trimmed.starts_with("00") {
         trimmed.replacen("(0)", "", 1)
@@ -341,5 +355,50 @@ mod tests {
             Some("+14155550199")
         );
         assert_eq!(phone("(415) 555-0199", None), None);
+    }
+
+    // WPM-T717: extension digits were added to the number, so it matched nothing or, at 15 digits or fewer, a stranger.
+    #[test]
+    fn a_phone_extension_is_not_part_of_the_number() {
+        for written in [
+            "+44 20 7946 0958 ext. 12",
+            "+44 20 7946 0958 x12",
+            "+44 20 7946 0958 #12",
+            "+44 20 7946 0958,,12",
+            "+33 20 7946 0958 poste 12",
+            "tel:+44-20-7946-0958;ext=12",
+        ] {
+            let number = phone(written, None).unwrap();
+            assert!(number.ends_with("2079460958"), "{written}: {number}");
+        }
+        assert_eq!(
+            phone("020 7946 0958 ext 12", Some("44")).as_deref(),
+            Some("+442079460958")
+        );
+        assert_eq!(phone("0800 CALL 123", Some("44")), None);
+    }
+
+    // WPM-T807: the country code in brackets, and an RFC 3966 address.
+    #[test]
+    fn a_phone_number_may_have_something_in_front() {
+        for written in [
+            "(+44) 20 7946 0958",
+            "tel:+442079460958",
+            "TEL: +44 20 7946 0958",
+            "(0044) 20 7946 0958",
+            "mobile +44 (0)20 7946 0958",
+        ] {
+            assert_eq!(
+                phone(written, None).as_deref(),
+                Some("+442079460958"),
+                "{written}"
+            );
+        }
+        assert_eq!(
+            phone("(020) 7946 0958", Some("44")).as_deref(),
+            Some("+442079460958")
+        );
+        assert_eq!(phone("ext.", Some("44")), None);
+        assert_eq!(phone("", Some("44")), None);
     }
 }
