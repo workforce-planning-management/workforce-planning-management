@@ -7,7 +7,7 @@
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { attempt, errorText, refusal } from "#lib/write.js";
-  import { typedWhole } from "#lib/typed.js";
+  import { typedList, typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t } from "#lib/i18n.svelte.js";
   import {
@@ -66,12 +66,6 @@
     });
   });
 
-  const list = (text: string) =>
-    text
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
   async function done(action: () => Promise<unknown>) {
     saved = false;
     const failed = await attempt(action);
@@ -96,10 +90,10 @@
         source: source.trim() || undefined,
         refresher_months: typedWhole(refresher, t("mandatoryLearning.refresher"), 1),
         due_soon_days: typedWhole(dueSoon, t("mandatoryLearning.dueSoonDays")),
-        staff_groups: list(staffGroups),
-        job_roles: list(jobRoles),
-        areas_of_work: list(areas),
-        positions: list(positionNumbers),
+        staff_groups: typedList(staffGroups),
+        job_roles: typedList(jobRoles),
+        areas_of_work: typedList(areas),
+        positions: typedList(positionNumbers),
       }),
     );
     if (ok) {

@@ -725,7 +725,8 @@
     "statusCompleted": "مكتمل",
     "statusCancelled": "ملغى",
     "kindJoiner": "منضمّ",
-    "kindLeaver": "مغادر"
+    "kindLeaver": "مغادر",
+    "cancel_confirm": "هل تريد إلغاء هذا السجل؟ لا يمكن فتحه مرة أخرى."
   },
   "payScales": {
     "from": "اعتبارًا من",
@@ -1515,7 +1516,8 @@
       "min_age": "الحد الأدنى للعمر",
       "max_age": "الحد الأقصى للعمر",
       "doses": "الجرعات",
-      "close_named": "إغلاق {name}"
+      "close_named": "إغلاق {name}",
+      "close_confirm": "هل تريد إغلاق \"{name}\"؟ لن يُعرض على أحد من الآن فصاعدًا."
     },
     "workersPid": {
       "fte": "· ما يعادل دوام كامل {fte_percent}٪",
@@ -2130,7 +2132,9 @@
     "demand_review": "مراجعة الطلب",
     "essential": "أساسية",
     "optional": "اختيارية",
-    "collecting": "قيد الجمع"
+    "collecting": "قيد الجمع",
+    "reassigned": "أُعيد إسناده",
+    "revoked": "أُلغي"
   },
   "engagement": {
     "title": "التعاقد",

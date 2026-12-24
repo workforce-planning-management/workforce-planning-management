@@ -721,7 +721,8 @@
     "statusCompleted": "Afgerond",
     "statusCancelled": "Geannuleerd",
     "kindJoiner": "Instromer",
-    "kindLeaver": "Uitstromer"
+    "kindLeaver": "Uitstromer",
+    "cancel_confirm": "Dit dossier annuleren? Het kan niet opnieuw worden geopend."
   },
   "payScales": {
     "from": "vanaf",
@@ -1483,7 +1484,8 @@
       "min_age": "Minimumleeftijd",
       "max_age": "Maximumleeftijd",
       "doses": "Doses",
-      "close_named": "{name} sluiten"
+      "close_named": "{name} sluiten",
+      "close_confirm": "\"{name}\" sluiten? Het wordt vanaf nu aan niemand meer aangeboden."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "Beoordeling van de vraag",
     "essential": "essentieel",
     "optional": "optioneel",
-    "collecting": "wordt verzameld"
+    "collecting": "wordt verzameld",
+    "reassigned": "opnieuw toegewezen",
+    "revoked": "ingetrokken"
   },
   "engagement": {
     "title": "Inzet",

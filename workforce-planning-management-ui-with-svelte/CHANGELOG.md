@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — what tests of the untested writes found (WPM-T803, 2026-12-24)
+
+- **A leaver's checklist:** a reason typed for skipping one item is not left for the next. The reason for leaving and the handover trail are words in the page's
+  language, not codes. Cancelling the record asks first.
+- **Closing a health entitlement** asks first. It was one click.
+- **Lists typed with an Arabic, Chinese or Japanese comma** are split in mandatory learning, health entitlements and cutovers too. They were saved as one entry.
+- **Recognised bodies:** changing the organization clears the other one's bodies and units, also when the new ones cannot be read.
+
+### Added — line coverage of unit and browser tests together (WPM-R327, WPM-T803, 2026-12-24)
+
+- `pnpm run coverage` runs both suites, joins them line by line, lists the files with the most lines not run, and fails below 94%. Measured: 94.27%.
+- Development dependencies: `@vitest/coverage-v8`, `@bcoe/v8-coverage` and `ast-v8-to-istanbul` (all MIT).
+
 ### Fixed — English text left in every language (WPM-R94, WPM-T781, 2026-12-24)
 
 - **Field names, card titles and notices that were English in every language are translated:** skill lists and their levels, the occupation search, past roles and

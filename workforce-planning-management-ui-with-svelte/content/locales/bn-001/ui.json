@@ -721,7 +721,8 @@
     "statusCompleted": "সম্পূর্ণ",
     "statusCancelled": "বাতিল",
     "kindJoiner": "নতুন যোগদানকারী",
-    "kindLeaver": "বিদায়ী"
+    "kindLeaver": "বিদায়ী",
+    "cancel_confirm": "এই রেকর্ড বাতিল করবেন? এটি আর খোলা যাবে না।"
   },
   "payScales": {
     "from": "থেকে",
@@ -1483,7 +1484,8 @@
       "min_age": "ন্যূনতম বয়স",
       "max_age": "সর্বোচ্চ বয়স",
       "doses": "মাত্রা",
-      "close_named": "{name} বন্ধ করুন"
+      "close_named": "{name} বন্ধ করুন",
+      "close_confirm": "\"{name}\" বন্ধ করবেন? এখন থেকে এটি আর কাউকে দেওয়া হবে না।"
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "চাহিদা পর্যালোচনা",
     "essential": "অপরিহার্য",
     "optional": "ঐচ্ছিক",
-    "collecting": "সংগ্রহ চলছে"
+    "collecting": "সংগ্রহ চলছে",
+    "reassigned": "পুনরায় অর্পিত",
+    "revoked": "প্রত্যাহৃত"
   },
   "engagement": {
     "title": "নিয়োগ",

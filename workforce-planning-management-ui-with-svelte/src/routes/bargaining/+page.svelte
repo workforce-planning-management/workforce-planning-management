@@ -52,6 +52,10 @@
     },
   );
   $effect(() => {
+    // Another organization's bodies and units are never left under this one's name while it is read, or when it cannot be.
+    bodies = null;
+    open = null;
+    pack = null;
     if (organization) void load();
   });
 

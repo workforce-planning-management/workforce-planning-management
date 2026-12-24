@@ -632,11 +632,13 @@ year. So the same pay passes in February and fails in January. **Proposed:** for
 floor, scaled by FTE; keep the share by calendar days for any other period. This changes what WPM-T414 described, so the owner decides. See
 [statutory-pay-protections.md](statutory-pay-protections.md).
 
-## WPM-D268 — Coverage floors only rise, and the interface is measured with all its tests (proposed 2026-12-22)
+## WPM-D268 — Coverage floors only rise, and the interface is measured with all its tests (proposed 2026-12-22, part built 2026-12-24)
 
 WPM-R327. CI holds the service at 95% while it measures 98.01%, so three points could be lost unseen, and nothing measures the interface.
 **Proposed:** each floor is set just under the last measured figure and is raised, never lowered, until it is 99%; the interface's figure joins its
 unit and browser tests, since most screens are tested only in a browser; generated files are left out and named. **Rejected:** a 99% gate at once,
 which would block every change until 872 lines are covered; counting unit tests only, which would ask for tests that repeat the browser's.
-**Limit:** a covered line is not a correct one (WPM-T765 is on a covered line), so a fault still needs a test of its behaviour. See
-[testing.md](testing.md).
+**Limit:** a covered line is not a correct one (WPM-T765 is on a covered line), so a fault still needs a test of its behaviour. **Built for the
+interface (WPM-T803):** the browser's own (V8) coverage is read after every page of the Playwright suite, over a production build that keeps its source
+maps, and is joined by line with Vitest's; a line counts when either ran it. The server's files (`hooks.server.ts`, `+server.ts`) run in Node, where the
+browser tests cannot see them, so only unit tests count for those. See [testing.md](testing.md).

@@ -722,7 +722,8 @@
     "statusCompleted": "Terminé",
     "statusCancelled": "Annulé",
     "kindJoiner": "Arrivée",
-    "kindLeaver": "Départ"
+    "kindLeaver": "Départ",
+    "cancel_confirm": "Annuler ce dossier ? Il ne pourra pas être rouvert."
   },
   "payScales": {
     "from": "à partir du",
@@ -1491,7 +1492,8 @@
       "min_age": "Âge minimum",
       "max_age": "Âge maximum",
       "doses": "Doses",
-      "close_named": "Clôturer {name}"
+      "close_named": "Clôturer {name}",
+      "close_confirm": "Fermer « {name} » ? Ce ne sera plus proposé à personne."
     },
     "workersPid": {
       "fte": "· ETP {fte_percent} %",
@@ -2106,7 +2108,9 @@
     "demand_review": "Examen des besoins",
     "essential": "essentielle",
     "optional": "facultative",
-    "collecting": "collecte en cours"
+    "collecting": "collecte en cours",
+    "reassigned": "réattribué",
+    "revoked": "révoqué"
   },
   "engagement": {
     "title": "Engagement",

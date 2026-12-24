@@ -8864,9 +8864,15 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [ ] WPM-T802 (2026-12-22) **Service coverage to 99% of lines.** *(WPM-R327, WPM-D268)* Now 98.01%: 872 more lines. Start with `app.rs`, `payroll.rs`,
       `paseto.rs`, `assessments.rs`, `development.rs`, `scheduler.rs`, `organizations.rs` and `idempotency.rs`. Raise CI's floor to 98% at once, then with
       each step. Domain and matcher floors go to 99%.
-- [ ] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Now 14.28% from unit tests; the browser tests' share is unknown.
+- [~] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Was 14.28% from unit tests; the browser tests' share was unknown.
       Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
-      review and contact details (cancel, failure keeps input, double submit, reload keeps edits).
+      review and contact details (cancel, failure keeps input, double submit, reload keeps edits). **Part done (2026-12-24):** `pnpm run coverage` measures both;
+      90.92% at first, **94.27%** (13,301 of 14,109 lines) with 30 new tests; CI's `ui-coverage` job holds 94%. The new tests cover panels and writes that none
+      reached: career panels, the organization chart's other views, health entitlements, a leaver's checklist, erasure, a 360 answered for a rater, ESCO links,
+      training hours and recognised bodies. **Faults they found, fixed here:** a reason typed for skipping one checklist item stayed for the next; a leaver's reason
+      and the handover trail were codes; closing an entitlement and cancelling a joiner's or leaver's record were one click; a list typed with an Arabic, Chinese or
+      Japanese comma was one entry in three forms; one organization's recognised bodies stayed under another's name when that one could not be read.
+      **Left:** 94% to 99% (808 lines; the command lists the files).
 - [ ] WPM-T804 (2026-12-22) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. A table-driven test over the 85 `ControllerDecides`
       routes as an unrelated employee, with each exception listed and explained.
 - [x] WPM-T805 (2026-12-22) **Documents say what is true today.** Medium. The lines in the report's last table: the image scan and branch protection, the test counts

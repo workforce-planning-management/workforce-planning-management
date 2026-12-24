@@ -28,6 +28,7 @@
   import { t, tf, tp } from "#lib/i18n.svelte.js";
   import { attempt, type Failure } from "#lib/write.js";
   import { unreadText } from "#lib/loader.svelte.js";
+  import { typedList } from "#lib/typed.js";
   import { stateLabel } from "#lib/stateLabel.js";
   import { readEach } from "#lib/bounded.js";
   import { routeMissing } from "#lib/batch.js";
@@ -136,11 +137,7 @@
   let aliases = $state("");
   let rota = $state("");
 
-  const aliasList = () =>
-    aliases
-      .split(",")
-      .map((a) => a.trim())
-      .filter((a) => a.length > 0);
+  const aliasList = () => typedList(aliases);
 
   // The add-role and add-pool forms, one set for whichever cutover they are used under.
   let roleProfile = $state("");

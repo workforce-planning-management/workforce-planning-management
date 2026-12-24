@@ -665,6 +665,31 @@ jobs:
       - run: pnpm audit --audit-level high
         continue-on-error: true
 
+  # The interface's line coverage, from its unit and browser tests together (WPM-R327, WPM-T803). A job of its own, because the browser suite
+  # runs here against a build that keeps its source maps; `ui` runs it against the build that ships.
+  ui-coverage:
+    name: ui · coverage floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: workforce-planning-management-ui-with-svelte
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.0.8
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: workforce-planning-management-ui-with-svelte/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run coverage
+
   site:
     name: site · GitHub Pages (content copy, check, build, Playwright and axe)
     runs-on: ubuntu-latest
@@ -893,7 +918,7 @@ jobs:
   every-gate:
     name: every gate
     needs: [docs, secrets, workflow-lint, api-lint, matcher, coverage, plpgsql-check, mutants, msrv,
-            api-db, api-oidc, restore-drill, load-smoke, api-keycloak, api-roles, deny, ui, site, image, demo-smoke, zap]
+            api-db, api-oidc, restore-drill, load-smoke, api-keycloak, api-roles, deny, ui, ui-coverage, site, image, demo-smoke, zap]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10

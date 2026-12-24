@@ -723,7 +723,8 @@
     "statusCompleted": "Завершено",
     "statusCancelled": "Отменено",
     "kindJoiner": "Новый сотрудник",
-    "kindLeaver": "Увольняющийся"
+    "kindLeaver": "Увольняющийся",
+    "cancel_confirm": "Отменить эту запись? Её нельзя будет открыть снова."
   },
   "payScales": {
     "from": "с",
@@ -1499,7 +1500,8 @@
       "min_age": "Мин. возраст",
       "max_age": "Макс. возраст",
       "doses": "Дозы",
-      "close_named": "Закрыть: {name}"
+      "close_named": "Закрыть: {name}",
+      "close_confirm": "Закрыть «{name}»? С этого момента это никому не предлагается."
     },
     "workersPid": {
       "fte": "· ставка {fte_percent} %",
@@ -2114,7 +2116,9 @@
     "demand_review": "Пересмотр потребности",
     "essential": "ключевой",
     "optional": "дополнительный",
-    "collecting": "идёт сбор"
+    "collecting": "идёт сбор",
+    "reassigned": "переназначено",
+    "revoked": "отозвано"
   },
   "engagement": {
     "title": "Трудовые отношения",

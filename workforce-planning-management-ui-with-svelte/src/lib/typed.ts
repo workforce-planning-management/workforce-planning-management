@@ -78,3 +78,11 @@ export function requiredAmount(
   if (amount === undefined) throw badAmount(fields.amount, min);
   return amount;
 }
+
+/** Several values typed in one field, in any of the marks a language separates a list with: , ، 、 ， (WPM-T781). */
+export function typedList(text: string): string[] {
+  return text
+    .split(/[,،、，]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+}

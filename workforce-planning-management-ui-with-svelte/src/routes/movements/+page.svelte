@@ -18,20 +18,12 @@
   import { listMovementsPage, openMovement } from "#lib/api/wpm.js";
   import type { Movement } from "#lib/api/types.js";
   import { t, l, tf } from "#lib/i18n.svelte.js";
+  import { LEAVER_REASONS } from "#lib/movement-reasons.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type {
     DataGridColumn,
     DataGridRow,
   } from "@lilydesignsystem/svelte-data-grid";
-
-  const REASONS = [
-    ["resignation", "movements.reasonResignation"],
-    ["redundancy", "movements.reasonRedundancy"],
-    ["retirement", "movements.reasonRetirement"],
-    ["end_of_contract", "movements.reasonEndOfContract"],
-    ["dismissal", "movements.reasonDismissal"],
-    ["other", "movements.reasonOther"],
-  ] as const;
 
   const list = createPagedLoader<Movement>(() => (limit, cursor) => listMovementsPage(undefined, limit, cursor));
   const rows = $derived(list.items);
@@ -175,7 +167,7 @@
       <label>
         {t("movements.reason")}
         <select bind:value={reason} data-testid="movement-reason">
-          {#each REASONS as [value, key] (value)}<option {value}>{t(key)}</option>{/each}
+          {#each LEAVER_REASONS as [value, key] (value)}<option {value}>{t(key)}</option>{/each}
         </select>
       </label>
     {/if}

@@ -722,7 +722,8 @@
     "statusCompleted": "Concluído",
     "statusCancelled": "Cancelado",
     "kindJoiner": "Entrada",
-    "kindLeaver": "Saída"
+    "kindLeaver": "Saída",
+    "cancel_confirm": "Cancelar este registo? Não pode ser reaberto."
   },
   "payScales": {
     "from": "a partir de",
@@ -1491,7 +1492,8 @@
       "min_age": "Idade mínima",
       "max_age": "Idade máxima",
       "doses": "Doses",
-      "close_named": "Fechar {name}"
+      "close_named": "Fechar {name}",
+      "close_confirm": "Fechar \"{name}\"? A partir de agora não é oferecido a ninguém."
     },
     "workersPid": {
       "fte": "· ETI {fte_percent} %",
@@ -2106,7 +2108,9 @@
     "demand_review": "Revisão da procura",
     "essential": "essencial",
     "optional": "opcional",
-    "collecting": "em coleta"
+    "collecting": "em coleta",
+    "reassigned": "reatribuído",
+    "revoked": "revogado"
   },
   "engagement": {
     "title": "Vínculo",

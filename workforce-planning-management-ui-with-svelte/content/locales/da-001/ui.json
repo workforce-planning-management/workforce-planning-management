@@ -721,7 +721,8 @@
     "statusCompleted": "Afsluttet",
     "statusCancelled": "Annulleret",
     "kindJoiner": "Ny medarbejder",
-    "kindLeaver": "Afgående"
+    "kindLeaver": "Afgående",
+    "cancel_confirm": "Annuller denne post? Den kan ikke åbnes igen."
   },
   "payScales": {
     "from": "fra",
@@ -1483,7 +1484,8 @@
       "min_age": "Mindstealder",
       "max_age": "Højeste alder",
       "doses": "Doser",
-      "close_named": "Luk {name}"
+      "close_named": "Luk {name}",
+      "close_confirm": "Luk \"{name}\"? Den tilbydes ingen fra nu af."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent} %",
@@ -2098,7 +2100,9 @@
     "demand_review": "Gennemgang af behov",
     "essential": "nødvendig",
     "optional": "valgfri",
-    "collecting": "indsamler"
+    "collecting": "indsamler",
+    "reassigned": "overdraget",
+    "revoked": "tilbagekaldt"
   },
   "engagement": {
     "title": "Engagement",

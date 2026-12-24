@@ -126,10 +126,11 @@ binaries, each in its own process. Sign-in enforcement is **on by default**
 
 **Benchmarks** (Criterion, WPM-D195): `cargo bench -p workforce-planning-management-domain --bench rules` (the domain crate, from the service's directory; WPM-T538) and `cargo bench --bench matching` in the matcher measure the pure functions a view runs once per worker, at 1,000, 10,000 and 50,000; `cargo bench --bench requests` (WPM-T527) measures what a request pays apart from the database: the read classification, the directory search and its JSON, the CSV import and export, and a link token's hash. `scripts/bench-compare.py` reads Criterion's change estimates after `--baseline <name>` and exits 1 when the whole 95% interval of a benchmark's change is above a threshold (10% by default), for a comparison on one quiet machine; CI does not run it. CI runs each once with `cargo test --bench`, so a benchmark that panics or stops building fails; the timings are in [`BENCHMARKS.md`](../BENCHMARKS.md).
 
-- **WPM-R327 — Line coverage is held at 99%, by floors that only rise** (WPM-D268; proposed 2026-12-22, not built). Measured at `08bb9d86`: the matcher 100%, the domain crate
+- **WPM-R327 — Line coverage is held at 99%, by floors that only rise** (WPM-D268; proposed 2026-12-22, part built). Measured at `08bb9d86`: the matcher 100%, the domain crate
 99.62%, the whole service **98.01%** (86,631 of 88,386 lines, CI run 50628029573), and the interface **14.28%** from unit tests alone (1,936 of
-13,549 lines, run locally; its browser tests are not counted). The mobile apps are not measured. Floors are to rise to 99% in steps
-(WPM-T802, WPM-T803). See the [audit](../docs/audits/2026-12-22.md).
+13,549 lines, run locally; its browser tests were not counted). **The interface, built 2026-12-24 (WPM-T803):** `pnpm run coverage` joins its unit and
+browser tests, line by line, and CI's `ui-coverage` job fails below **94%**; measured **94.27%** (13,301 of 14,109 lines, run locally). The mobile apps are not
+measured. The floors are to rise to 99% in steps (WPM-T802, WPM-T803). See the [audit](../docs/audits/2026-12-22.md).
 
 **Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
 crate, the matcher and the complete default-feature service at 95% of lines or more. The service command includes every

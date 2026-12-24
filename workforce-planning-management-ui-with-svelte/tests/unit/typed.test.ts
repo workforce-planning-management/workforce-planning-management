@@ -3,7 +3,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { i18n } from "../../src/lib/i18n.svelte";
-import { requiredAmount, typedAmount, typedWhole } from "../../src/lib/typed";
+import {
+  requiredAmount,
+  typedAmount,
+  typedList,
+  typedWhole,
+} from "../../src/lib/typed";
 import { errorText, Unreadable } from "../../src/lib/write";
 
 const FIELDS = { amount: "Fee", currency: "Fee currency" };
@@ -57,6 +62,13 @@ describe("typed numbers", () => {
     });
     i18n.set("de-001");
     expect(typedAmount("1.250,50", "EUR", FIELDS)?.minor).toBe(125050);
+  });
+
+  it("splits a list on the mark each language writes, and keeps no empty part", () => {
+    expect(typedList("nursing, , pharmacy ")).toEqual(["nursing", "pharmacy"]);
+    expect(typedList("التمريض، الصيدلة")).toEqual(["التمريض", "الصيدلة"]);
+    expect(typedList("看護、薬剤，検査")).toEqual(["看護", "薬剤", "検査"]);
+    expect(typedList("  ")).toEqual([]);
   });
 
   it("refuses an amount or a currency it cannot read", () => {

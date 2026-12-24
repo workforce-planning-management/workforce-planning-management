@@ -720,7 +720,8 @@
     "statusCompleted": "Selesai",
     "statusCancelled": "Dibatalkan",
     "kindJoiner": "Karyawan baru",
-    "kindLeaver": "Karyawan keluar"
+    "kindLeaver": "Karyawan keluar",
+    "cancel_confirm": "Batalkan catatan ini? Catatan ini tidak dapat dibuka lagi."
   },
   "payScales": {
     "from": "mulai",
@@ -1475,7 +1476,8 @@
       "min_age": "Usia minimum",
       "max_age": "Usia maksimum",
       "doses": "Dosis",
-      "close_named": "Tutup {name}"
+      "close_named": "Tutup {name}",
+      "close_confirm": "Tutup \"{name}\"? Mulai sekarang ini tidak ditawarkan kepada siapa pun."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2090,7 +2092,9 @@
     "demand_review": "Peninjauan kebutuhan",
     "essential": "esensial",
     "optional": "opsional",
-    "collecting": "sedang dikumpulkan"
+    "collecting": "sedang dikumpulkan",
+    "reassigned": "dialihkan",
+    "revoked": "dicabut"
   },
   "engagement": {
     "title": "Keterlibatan",

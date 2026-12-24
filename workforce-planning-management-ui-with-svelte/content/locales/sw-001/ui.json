@@ -721,7 +721,8 @@
     "statusCompleted": "Imekamilika",
     "statusCancelled": "Imeghairiwa",
     "kindJoiner": "Anayejiunga",
-    "kindLeaver": "Anayeondoka"
+    "kindLeaver": "Anayeondoka",
+    "cancel_confirm": "Ghairi rekodi hii? Haiwezi kufunguliwa tena."
   },
   "payScales": {
     "from": "kuanzia",
@@ -1483,7 +1484,8 @@
       "min_age": "Umri wa chini",
       "max_age": "Umri wa juu",
       "doses": "Dozi",
-      "close_named": "Funga {name}"
+      "close_named": "Funga {name}",
+      "close_confirm": "Funga \"{name}\"? Kuanzia sasa haitolewi kwa mtu yeyote."
     },
     "workersPid": {
       "fte": "· FTE {fte_percent}%",
@@ -2098,7 +2100,9 @@
     "demand_review": "Mapitio ya mahitaji",
     "essential": "muhimu",
     "optional": "ya hiari",
-    "collecting": "inakusanywa"
+    "collecting": "inakusanywa",
+    "reassigned": "imekabidhiwa upya",
+    "revoked": "imebatilishwa"
   },
   "engagement": {
     "title": "Uajiri",
