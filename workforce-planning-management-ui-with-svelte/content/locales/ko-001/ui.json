@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: {min} 이상의 숫자를 이 페이지의 숫자 표기 방식으로 입력하세요(예: {example}).",
     "badWhole": "{field}: {min} 이상의 정수를 입력하세요(예: {example}).",
     "badCurrency": "{field}: 세 글자 통화 코드를 입력하세요(예: {example}).",
-    "partNotRead": "이 페이지의 일부를 읽지 못했습니다. 빠진 부분은 비워 두었으며 0이 아닙니다."
+    "partNotRead": "이 페이지의 일부를 읽지 못했습니다. 빠진 부분은 비워 두었으며 0이 아닙니다.",
+    "saving": "저장하는 중…"
   },
   "dash": {
     "title": "내 홈",

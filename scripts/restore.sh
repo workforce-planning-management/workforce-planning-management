@@ -18,6 +18,9 @@
 #   pass --skip-replay as the first argument to restore without it (the script
 #   then says loudly that erased people may have come back). In production (the default here) set
 #   WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID too: the name of the deployment the backup came from.
+# - Where the service connects as its own user (postgres-roles/roles.sql, WPM-R123), a backup holds no grants, so: run roles.sql on the
+#   empty database, give this script TARGET_DATABASE_URL as wpm_migrator, which then owns the tables, and run roles.sql again after it.
+#   The script ends by saying so when wpm_app exists on the server and cannot use what was restored (WPM-T800).
 # - LEDGER_FILE is an export from scripts/export-erasure-ledger.sh; without it
 #   only the ledger inside the dump is replayed.
 set -euo pipefail
@@ -166,7 +169,26 @@ start="$(date +%s)"
 pg_restore --no-owner --no-privileges --single-transaction --dbname "$target" "$restore_from"
 echo "restored in $(( $(date +%s) - start )) seconds" >&2
 
+# The service's own user, when the server has one: it needs its grants, and must not be able to rewrite the audit trail (WPM-T800).
+check_roles() {
+  local wrong
+  wrong="$(psql -X -At -v ON_ERROR_STOP=1 "$target" <<'SQL'
+select concat_ws('; ',
+  case when exists (select 1 from pg_tables where schemaname = 'public'
+                     and not has_table_privilege('wpm_app', format('%I.%I', schemaname, tablename), 'SELECT'))
+       then 'wpm_app cannot read every table, so the service will not work' end,
+  case when has_table_privilege('wpm_app', 'public.audit_logs', 'UPDATE') or has_table_privilege('wpm_app', 'public.audit_logs', 'DELETE')
+       then 'wpm_app may change the audit trail' end)
+where exists (select 1 from pg_roles where rolname = 'wpm_app') and to_regclass('public.audit_logs') is not null;
+SQL
+)" || { echo "warning: could not check the grants of wpm_app" >&2; return 0; }
+  if [ -n "$wrong" ]; then
+    echo "NEXT: run postgres-roles/roles.sql on this database as an administrator before you start the service: $wrong." >&2
+  fi
+}
+
 if [ "$skip" = "1" ]; then
+  check_roles
   echo "WARNING: erasures were NOT replayed. Anyone erased after this backup is back." >&2
   echo "Run: DATABASE_URL=… \$WORKFORCE_PLANNING_MANAGEMENT_BIN task replay_erasures [file:LEDGER_FILE] before starting the service." >&2
   exit 0
@@ -179,3 +201,4 @@ DATABASE_URL="$target" APP_ENV="${APP_ENV:-production}" "$WORKFORCE_PLANNING_MAN
   exit "$status"
 }
 echo "erasures replayed" >&2
+check_roles

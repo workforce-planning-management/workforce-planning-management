@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 2026-12-24: The app says what happened (WPM-T793). A sent request and a cancellation are confirmed, with a warning when the request asks for more days than are
+  left, and the year the leave starts in is shown. The warning that a sign-in could not be saved is now visible. Not run on a device or with VoiceOver.
+- 2026-12-24: One action, one key (WPM-T778, WPM-D272). A leave request and a cancellation carry an `Idempotency-Key`, and a retry of the same one keeps it
+  until something succeeds, so a lost answer no longer asks for leave twice. `ActionKeys` in `WPMCore`. Not run on a device.
 - 2026-12-07: Fixed leave cancellation clock and reason length unit (WPM-T736, WPM-T737, spec/mobile-apps.md). `CalendarDate.utc(_:)`
   evaluates today in UTC matching the service, `TimeOffView` refreshes eligibility on returning to `.active`, and
   `LeaveDraft.problems` counts Unicode scalar values up to 500.

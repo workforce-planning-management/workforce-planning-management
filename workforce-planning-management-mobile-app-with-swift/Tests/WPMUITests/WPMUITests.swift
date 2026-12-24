@@ -184,6 +184,78 @@ private func catalog() throws -> [String: Any] {
         #expect(!model.canCancel(approved))
     }
 
+    @Test func aSignInThatCannotBeSavedStillSignsInAndSaysSo() {
+        struct Refusing: TokenStore {
+            func read() -> String? { nil }
+            func write(_ token: String) -> Bool { false }
+            func delete() {}
+        }
+        let defaults = UserDefaults(suiteName: "wpm-test-\(UUID().uuidString)")!
+        let s = Session(tokens: Refusing(), defaults: defaults, transport: StubTransport { _ in APIResponse(status: 200, body: Data()) })
+        s.connect("https://a.example.org")
+        s.signIn(token: "t")
+        #expect(s.phase == .signedIn)
+        #expect(s.notice == L("signIn.notSaved"))
+    }
+
+    @Test func aSentRequestIsConfirmedAndItsYearShown() async {
+        final class Asked: @unchecked Sendable {
+            private let lock = NSLock()
+            private var urls: [URL] = []
+            func add(_ url: URL) { lock.withLock { urls.append(url) } }
+            var last: URL? { lock.withLock { urls.last } }
+        }
+        let asked = Asked()
+        let (s, _, _) = session(transport: StubTransport { request in
+            asked.add(request.url)
+            if request.url.path.hasSuffix("/cancel") { return APIResponse(status: 200, body: Data()) }
+            guard request.method == "POST" else { return APIResponse(status: 200, body: Data(timeOffJSON.utf8)) }
+            let below = String(decoding: request.body ?? Data(), as: UTF8.self).contains("2027-01-06")
+            return APIResponse(status: 200, body: Data((below ? #"{"pid":"p9","days":3,"negative_balance":true}"# : "?").utf8))
+        })
+        s.connect("https://a.example.org")
+        s.signIn(token: "t")
+        let model = TimeOffModel(session: s, now: { Date(timeIntervalSince1970: 1_795_430_000) })
+        let start = CalendarDate(iso: "2027-01-04")!
+        #expect(await model.submit(LeaveDraft(kind: "annual", startOn: start, endOn: CalendarDate(iso: "2027-01-06")!)) == nil)
+        #expect(asked.last?.query == "year=2027", "the year the leave is in")
+        #expect(model.notice == L("request.sentBelowBalance"))
+        // The service took it and its answer could not be read: it was still sent.
+        #expect(await model.submit(LeaveDraft(kind: "annual", startOn: start, endOn: start)) == nil)
+        #expect(model.notice == L("request.sent"))
+        guard case .loaded(let timeOff) = model.state else { Issue.record("not loaded"); return }
+        await model.cancel(timeOff.requests[2])
+        #expect(model.notice == L("cancel.done"))
+        await model.show(year: 2026)
+        #expect(model.notice == nil)
+    }
+
+    @Test func aLostAnswerIsRetriedUnderTheSameKey() async {
+        final class Keys: @unchecked Sendable {
+            private let lock = NSLock()
+            private var seen: [String?] = []
+            func add(_ key: String?) -> Int { lock.withLock { seen.append(key); return seen.count } }
+            var all: [String?] { lock.withLock { seen } }
+        }
+        let seen = Keys()
+        let (s, _, _) = session(transport: StubTransport { request in
+            guard request.method == "POST" else { return APIResponse(status: 200, body: Data(timeOffJSON.utf8)) }
+            // The first answer is lost on the way back.
+            if seen.add(request.headers["Idempotency-Key"]) == 1 { throw URLError(.networkConnectionLost) }
+            return APIResponse(status: 200, body: Data(#"{"pid":"p9","days":1,"negative_balance":false}"#.utf8))
+        })
+        s.connect("https://a.example.org")
+        s.signIn(token: "t")
+        let model = TimeOffModel(session: s)
+        let draft = LeaveDraft(kind: "annual", startOn: CalendarDate(iso: "2026-12-28")!, endOn: CalendarDate(iso: "2026-12-28")!)
+        #expect(await model.submit(draft) != nil)
+        #expect(await model.submit(draft) == nil)
+        #expect(await model.submit(draft) == nil)
+        #expect(seen.all.count == 3)
+        #expect(seen.all[0] != nil && seen.all[0] == seen.all[1], "one action, one key")
+        #expect(seen.all[2] != seen.all[1], "asked for again after it succeeded")
+    }
+
     @Test func aDraftWithAProblemIsNotSent() async {
         let calls = Counter()
         let (s, _, _) = session(transport: StubTransport { _ in calls.increment(); return APIResponse(status: 200, body: Data()) })

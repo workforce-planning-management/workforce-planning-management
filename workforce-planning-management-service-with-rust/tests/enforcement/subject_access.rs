@@ -122,6 +122,34 @@ async fn the_export_is_full_for_the_subject_and_unmasked_hr_and_masked_for_hr_al
         assert_eq!(made.status_code(), 200, "{}", made.text());
         let worker = made.json::<Value>()["pid"].as_str().unwrap().to_string();
         let url = format!("/api/workers/{worker}/subject-access");
+        // A review not shared yet, one that is, and a scored assessment.
+        for status in ["draft", "shared"] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "WITH r AS (INSERT INTO reviews (pid, cycle_pid, worker_pid, reviewer_ref, status) VALUES (gen_random_uuid(), gen_random_uuid(), '{worker}', 'worker:{stranger_p}', '{status}') RETURNING pid),
+                      g AS (INSERT INTO goals (pid, review_pid, title, weight_percent, status) SELECT gen_random_uuid(), pid, '{status}', 100, 'open' FROM r)
+                 INSERT INTO feedback_entries (pid, review_pid, author_ref, content) SELECT gen_random_uuid(), pid, 'worker:{stranger_p}', '{status}' FROM r"
+            )))
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        }
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "WITH a AS (INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid) VALUES (gen_random_uuid(), gen_random_uuid(), 'worker', '{worker}') RETURNING pid)
+             INSERT INTO assessment_results (pid, assessment_pid, scale, raw_score, band, narrative) SELECT gen_random_uuid(), pid, 'judgement_test', 7, 'high', 'words' FROM a"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let said = |body: &Value, part: &str, field: &str| -> Vec<String> {
+            let mut all: Vec<String> = body[part]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r[field].as_str().unwrap().to_string())
+                .collect();
+            all.sort();
+            all
+        };
         let read = |token: String| {
             let (request, url) = (&request, url.clone());
             async move {
@@ -143,6 +171,17 @@ async fn the_export_is_full_for_the_subject_and_unmasked_hr_and_masked_for_hr_al
                 "{who} sees the salary"
             );
             assert!(body.get("masked").is_none(), "{who} gets the full export");
+            assert_eq!(body["assessment_results"][0]["narrative"], "words", "{who}");
+            // The person's own copy leaves out what a review not shared yet says (WPM-R10), and says so.
+            let own = who == "the worker";
+            let expected = if own { vec!["shared"] } else { vec!["draft", "shared"] };
+            assert_eq!(said(&body, "review_goals", "title"), expected, "{who}");
+            assert_eq!(said(&body, "review_feedback", "content"), expected, "{who}");
+            assert_eq!(
+                body["exclusions"].to_string().contains("not shared yet"),
+                own,
+                "{who}"
+            );
         }
         // HR alone, and an HR admin by membership, get a masked export: the money is withheld, the rest is disclosed.
         for (who, token) in [
@@ -161,6 +200,9 @@ async fn the_export_is_full_for_the_subject_and_unmasked_hr_and_masked_for_hr_al
                 body["worker"]["job_title"], "Engineer",
                 "{who} still sees the employment facts"
             );
+            let result = &body["assessment_results"][0];
+            assert_eq!(result["band"], "high", "{who}: the band stays");
+            assert!(result["raw_score"].is_null() && result["narrative"].is_null(), "{who}: the score does not");
             for section in ["payslips", "pay_position", "expense_claims"] {
                 assert!(body[section].is_string(), "{who}: {section} is withheld");
             }

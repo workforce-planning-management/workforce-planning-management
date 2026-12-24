@@ -116,7 +116,7 @@ final class StubTransport: Transport, @unchecked Sendable {
         }
         let draft = LeaveDraft(kind: "annual", startOn: CalendarDate(iso: "2026-07-01")!,
                                endOn: CalendarDate(iso: "2026-07-03")!)
-        #expect(try await c.requestLeave(draft) == LeaveRequestCreated(pid: "p1", days: 3, negativeBalance: false))
+        #expect(try await c.requestLeave(draft, key: "k") == LeaveRequestCreated(pid: "p1", days: 3, negativeBalance: false))
     }
 
     @Test func a401IsUnauthorized() async {
@@ -128,7 +128,7 @@ final class StubTransport: Transport, @unchecked Sendable {
         let body = #"{"type":"about:blank","title":"Unprocessable Entity","status":422,"code":"unprocessable","detail":"requested 5 calendar days exceeds remaining balance 2 calendar days"}"#
         let (c, _) = client { _ in APIResponse(status: 422, body: Data(body.utf8)) }
         do {
-            try await c.cancelLeave(pid: "p")
+            try await c.cancelLeave(pid: "p", key: "k")
             Issue.record("expected a refusal")
         } catch {
             guard case .refused(422, let problem?) = error else { Issue.record("got \(error)"); return }

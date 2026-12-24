@@ -200,7 +200,8 @@ The audit trail is already append-only by trigger for every role; removing the p
 refused by the privilege check before the trigger, and cannot switch the trigger off (that needs ownership). Create the extensions
 (`citext`, `unaccent`, `pg_trgm`, `pgcrypto`) as an administrator before the first migration. `scripts/verify-db-roles.sh` proves the
 set: it migrates as `wpm_migrator`, shows `wpm_app` is refused each schema and audit change, and runs the service's request tests as
-`wpm_app` (CI runs it as the `api-roles` job). It does not cover your backup and restore role, which needs its own grants.
+`wpm_app` (CI runs it as the `api-roles` job). It does not cover your backup role, which needs its own grants. A restore runs as
+`wpm_migrator` between two runs of `roles.sql` ([backup-and-restore.md](backup-and-restore.md), WPM-T800).
 
 ## Probes
 
@@ -256,7 +257,7 @@ which has one series for each job that has ever succeeded. A job run by cron or 
 | `task policy_reminders` | daily | Reminds workers who have not acknowledged a policy aimed at them, once the day due is within 3 calendar days (or past); once per version |
 | `POST /api/retention/sweep` | daily or weekly | Hard-deletes rows past their kind's retention horizon (an admin action) |
 | `scripts/backup.sh` | nightly or more often | [backup-and-restore.md](backup-and-restore.md) |
-| `scripts/export-erasure-ledger.sh` | every few minutes | Keeps erasures safe across a restore |
+| `scripts/export-erasure-ledger.sh` | every few minutes | Keeps erasures safe across a restore; alert on exit code 3 |
 
 ## First start
 

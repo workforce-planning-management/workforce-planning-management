@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — the app says what happened (WPM-T793, 2026-12-24)
+
+- A request that asks for more days than are left says so when it is sent, and the year the leave starts in is shown.
+- A failure of the Android Keystore no longer closes the app: a new key is tried once, and otherwise the person stays signed in until the app closes and is told.
+  Not run on a device.
+
+### Fixed — one action, one key (WPM-T778, WPM-D272, 2026-12-24)
+
+- A leave request and a cancellation carry an `Idempotency-Key`, and a retry of the same one keeps it until something succeeds, so a lost answer no longer
+  asks for leave twice (`ActionKeys` in `core`). Not run on a device.
+
 ### Fixed — sign-in before Android 13 (WPM-T792, 2026-12-24)
 
 - Sign-in called forms of `URLEncoder` and `URLDecoder` that exist only from Android 13 (API 33), so it would have failed on the older versions the app

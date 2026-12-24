@@ -29,8 +29,13 @@ public sealed interface ApiResult<out T> {
     public data class Unreachable(val unreadable: Boolean = false) : ApiResult<Nothing>
 }
 
-/** The client for one deployment and one token. */
-public class WpmApi(private val baseUrl: String, private val token: String, private val transport: Transport) {
+/** The client for one deployment and one token. [keys] outlives it: a retry must go out under the key of the first try (WPM-T778). */
+public class WpmApi(
+    private val baseUrl: String,
+    private val token: String,
+    private val transport: Transport,
+    private val keys: ActionKeys,
+) {
     /** The request headers every call sends. */
     public fun headers(json: Boolean = false): Map<String, String> = buildMap {
         put("Accept", "application/json")
@@ -54,11 +59,20 @@ public class WpmApi(private val baseUrl: String, private val token: String, priv
     /** My time off for [year]. */
     public fun timeOff(year: Int): ApiResult<TimeOff> = call(timeOffRequest(year)) { decodeTimeOff(it) }
 
-    /** Ask for leave. The service decides; its refusal comes back as [ApiResult.Refused]. */
-    public fun requestLeave(payload: LeaveRequestPayload): ApiResult<Unit> = call(requestLeaveRequest(payload)) { }
+    /**
+     * Ask for leave. The service decides; its refusal comes back as [ApiResult.Refused]. An answer that cannot be read after the service
+     * took the request is still [ApiResult.Ok]: it was sent, and saying otherwise would be wrong.
+     */
+    public fun requestLeave(payload: LeaveRequestPayload): ApiResult<LeaveAsked> = write(requestLeaveRequest(payload)) { body ->
+        runCatching { Json.decodeFromString(LeaveAsked.serializer(), body) }.getOrDefault(LeaveAsked())
+    }
 
     /** Cancel one of my requests. */
-    public fun cancel(pid: String): ApiResult<Unit> = call(cancelRequest(pid)) { }
+    public fun cancel(pid: String): ApiResult<Unit> = write(cancelRequest(pid)) { }
+
+    /** One action under one key until it succeeds. */
+    private fun <T> write(request: HttpRequest, decode: (String) -> T): ApiResult<T> =
+        call(keys.keyed(request), decode).also { if (it is ApiResult.Ok) keys.succeeded() }
 
     private fun <T> call(request: HttpRequest, decode: (String) -> T): ApiResult<T> {
         val response = try {

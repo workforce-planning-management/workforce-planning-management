@@ -1,6 +1,7 @@
 package io.github.workforceplanningmanagement.mobile.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +11,10 @@ import java.time.LocalDate
 class ApiTest {
     private val timeOffJson = javaClass.getResource("/time-off.json")!!.readText()
     private val sent = mutableListOf<HttpRequest>()
-    private fun api(response: HttpResponse) = WpmApi("https://wpm.example.org", "v4.public.t", Transport { sent += it; response })
+    private var next: Byte = 0
+    private var now = 0L
+    private val keys = ActionKeys({ n -> next++; ByteArray(n) { next } }, { now })
+    private fun api(response: HttpResponse) = WpmApi("https://wpm.example.org", "v4.public.t", Transport { sent += it; response }, keys)
 
     @Test fun everyRequestSaysTheVersionAndCarriesTheToken() {
         val h = api(HttpResponse(200, "")).headers()
@@ -51,7 +55,7 @@ class ApiTest {
 
     @Test fun aLeaveRequestIsPostedAsJson() {
         val p = LeaveRequestPayload("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23))
-        assertEquals(ApiResult.Ok(Unit), api(HttpResponse(201, "{}")).requestLeave(p))
+        assertEquals(ApiResult.Ok(LeaveAsked(belowBalance = false)), api(HttpResponse(201, "{}")).requestLeave(p))
         val r = sent.single()
         assertEquals("POST", r.method)
         assertEquals("https://wpm.example.org/api/me/leave-requests", r.url)
@@ -85,8 +89,42 @@ class ApiTest {
     }
 
     @Test fun nothingBackIsUnreachable() {
-        val api = WpmApi("https://wpm.example.org", "t", Transport { throw IOException("offline") })
+        val api = WpmApi("https://wpm.example.org", "t", Transport { throw IOException("offline") }, keys)
         assertEquals(ApiResult.Unreachable(), api.timeOff(2026))
+    }
+
+    @Test fun aSentRequestSaysWhetherItIsBelowTheBalance() {
+        val p = LeaveRequestPayload("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23))
+        val below = """{"pid":"p","days":3,"negative_balance":true}"""
+        assertEquals(ApiResult.Ok(LeaveAsked(belowBalance = true)), api(HttpResponse(200, below)).requestLeave(p))
+        // The service took it; an answer that cannot be read does not make it unsent.
+        assertEquals(ApiResult.Ok(LeaveAsked()), api(HttpResponse(200, "?")).requestLeave(p))
+    }
+
+    private fun key(at: Int) = sent[at].headers["Idempotency-Key"]
+
+    @Test fun aRetryKeepsItsKeyUntilTheActionSucceeds() {
+        val p = LeaveRequestPayload("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23))
+        api(HttpResponse(502, "")).requestLeave(p)
+        api(HttpResponse(502, "")).requestLeave(p.copy(kind = "unpaid"))
+        api(HttpResponse(201, "{}")).requestLeave(p)
+        api(HttpResponse(201, "{}")).requestLeave(p)
+        assertEquals("one action, one key", key(0), key(2))
+        assertNotEquals("a changed draft is another action", key(0), key(1))
+        assertNotEquals("asked for again after it succeeded", key(2), key(3))
+        assertTrue("one the service accepts", key(0)!!.matches(Regex("[0-9a-f]{32}")))
+    }
+
+    @Test fun aKeyIsNotKeptForLongAndAReadHasNone() {
+        api(HttpResponse(502, "")).cancel("p")
+        now += ActionKeys.RETRY_WITHIN_MILLIS - 1
+        api(HttpResponse(502, "")).cancel("p")
+        now += 1
+        api(HttpResponse(502, "")).cancel("p")
+        assertEquals(key(0), key(1))
+        assertNotEquals(key(1), key(2))
+        api(HttpResponse(200, timeOffJson)).timeOff(2026)
+        assertNull(key(3))
     }
 
     @Test fun anUnreadableBodyIsNotShownAsData() {

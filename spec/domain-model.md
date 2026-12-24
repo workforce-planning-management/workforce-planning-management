@@ -256,8 +256,8 @@ as `worker_hired`, `leave_approved`, `payroll_run_calculated`,
 ## Subject rights & retention (WPM-R30 — WPM-D22)
 
 Not record types but the lifecycle over all of them: the
-**subject-access export** gathers every table keyed to one employee
-(exclusions named in the payload); **erasure anonymises** (identity
+**subject-access export** gathers every table keyed to one employee,
+and every table that hangs off those rows (exclusions named in the payload); **erasure anonymises** (identity
 fields scrubbed to a tombstone `person:` URN, authored free text
 scrubbed, row soft-deleted; payroll rows remain under statutory
 retention); the **retention sweep** hard-deletes soft-deleted rows

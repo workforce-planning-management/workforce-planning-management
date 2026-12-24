@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field} : saisissez un nombre d’au moins {min}, écrit comme cette page écrit les nombres (par exemple {example}).",
     "badWhole": "{field} : saisissez un nombre entier d’au moins {min} (par exemple {example}).",
     "badCurrency": "{field} : saisissez le code de la devise en trois lettres (par exemple {example}).",
-    "partNotRead": "Une partie de cette page n’a pas pu être lue. Ce qui manque est laissé vide ; ce n’est pas zéro."
+    "partNotRead": "Une partie de cette page n’a pas pu être lue. Ce qui manque est laissé vide ; ce n’est pas zéro.",
+    "saving": "Enregistrement…"
   },
   "dash": {
     "title": "Ma page d'accueil",

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(json_agg(t), '[]') AS \"rows!\" FROM feedback_entries t WHERE author_ref = 'worker:' || $1::uuid::text OR author_ref = (SELECT upstream_worker_ref FROM workers WHERE pid = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rows!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0c1a1d720ee2dc2beba27ec845227c8755f57d031a1634ec4f089e456da7121f"
+}

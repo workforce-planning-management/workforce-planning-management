@@ -18,15 +18,16 @@ use crate::models::_entities::{
     adjustment_requests, allocations, announcement_reads, applications, appraisal_nominations,
     appraisal_responses, appraisals, assessment_results, assessments, asset_issues, assignments,
     benefit_enrollments, candidates, conversion_plans, course_requests, cpd_entries,
-    credential_issuances, development_plan_benefits, development_plans, dotted_line_reports,
-    emergency_contacts, engagement_decisions, engagement_extensions, engagement_reminders,
-    engagement_status_assessments, entitlement_acknowledgements, equality_declarations,
-    ergonomic_assessments, expense_claims, expense_items, flexible_working_requests,
-    goal_check_ins, goal_measures, group_members, handover_actions, injury_records, interviews,
-    learning_completions, leave_entitlements, leave_requests, mentorships, mobility_interests,
-    movements, notifications, onboarding_items, organization_memberships, padr_versions,
-    path_enrollments, pay_information_requests, payslip_queries, payslips, pipeline_members,
-    policy_acknowledgements, position_holders, positions, post_fundings,
+    credential_issuances, development_plan_benefits, development_plan_items, development_plans,
+    dotted_line_reports, emergency_contacts, engagement_decisions, engagement_extensions,
+    engagement_reminders, engagement_status_assessments, entitlement_acknowledgements,
+    equality_declarations, ergonomic_assessments, ergonomic_items, expense_claims, expense_items,
+    feedback_entries, flexible_working_requests, goal_check_ins, goal_measures, goals,
+    group_members, handover_actions, injury_records, injury_reports, interviews,
+    learning_completions, leave_entitlements, leave_requests, mentorship_sessions, mentorships,
+    mobility_interests, movements, notifications, onboarding_items, organization_memberships,
+    padr_versions, path_enrollments, pay_information_requests, payslip_queries, payslips,
+    pipeline_members, policy_acknowledgements, position_holders, positions, post_fundings,
     professional_registrations, program_placements, qualification_reminders, qualifications,
     resignations, review_goal_outcomes, reviews, rota_members, rota_overrides, rota_swap_requests,
     scim_pushes, separation_records, shift_assignments, time_entries, training_enrollments,
@@ -92,21 +93,28 @@ const MASKED_EXPORT_SECTIONS: &[&str] = &[
     "expense_items",
 ];
 
-/// What the person's own export leaves out of a review that is not shared with them yet (WPM-R10): the rating and the text. The row
-/// stays, marked, and the exclusions say who can disclose the rest; HR's export has it in full.
+/// What the person's own export leaves out of a review that is not shared with them yet (WPM-R10): the rating, the text, the goals and
+/// the feedback. The review's row stays, marked, and the exclusions say who can disclose the rest; HR's export has it in full.
 fn withhold_unshared_reviews(export: &mut serde_json::Value) {
-    let mut any = false;
+    let mut unshared = Vec::new();
     for review in export["reviews"].as_array_mut().into_iter().flatten() {
         if review["kind"] == "performance" && review["status"] != "shared" {
             review["rating"] = serde_json::Value::Null;
             review["content"] = serde_json::Value::Null;
             review["withheld"] = serde_json::json!(true);
-            any = true;
+            unshared.push(review["pid"].clone());
         }
     }
-    if any && let Some(exclusions) = export["exclusions"].as_array_mut() {
+    for part in ["review_goals", "review_feedback"] {
+        if let Some(rows) = export[part].as_array_mut() {
+            rows.retain(|row| !unshared.contains(&row["review_pid"]));
+        }
+    }
+    if !unshared.is_empty()
+        && let Some(exclusions) = export["exclusions"].as_array_mut()
+    {
         exclusions.push(serde_json::json!(
-            "the rating and text of a review not shared yet: withheld from this copy (WPM-R10); \
+            "the rating, text, goals and feedback of a review not shared yet: withheld from this copy (WPM-R10); \
              ask HR, whose export includes them"
         ));
     }
@@ -115,8 +123,9 @@ fn withhold_unshared_reviews(export: &mut serde_json::Value) {
 /// `GET /api/workers/{pid}/subject-access` — everything WPM holds
 /// keyed to this worker, in one audited JSON document. Exclusions
 /// are named, not hidden: pulse responses (no author link exists,
-/// WPM-D20) and other raters' 360° content about the subject
-/// (third-party data; the shared report aggregate stands in).
+/// WPM-D20), other raters' 360° content about the subject
+/// (third-party data; the shared report aggregate stands in), and
+/// succession planning (WPM-T784).
 #[debug_handler]
 #[expect(clippy::too_many_lines, reason = "one gather over every table")]
 async fn subject_access(
@@ -204,6 +213,21 @@ async fn subject_access(
         r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM mentorships t WHERE mentor_pid = $1 OR mentee_pid = $1"#,
         epid
     );
+    // A masked caller learns that a dimension was measured and its band, as at `GET /api/assessments/{pid}`.
+    let mut results: Vec<assessment_results::Model> = as_models(
+        sqlx::query_scalar!(
+            r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM assessment_results t WHERE assessment_pid IN (SELECT pid FROM assessments WHERE subject_pid = $1)"#,
+            epid,
+        )
+        .fetch_one(&mut *db)
+        .await?,
+    )?;
+    if masked {
+        results = results
+            .into_iter()
+            .map(super::assessments::mask_result)
+            .collect();
+    }
     let mut export = serde_json::json!({
         "as_of": Timestamp::now(),
         "worker": worker,
@@ -213,10 +237,15 @@ async fn subject_access(
         "shift_assignments": rows_for!(db, shift_assignments, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM shift_assignments t WHERE worker_pid = $1"#, epid),
         "benefit_enrollments": rows_for!(db, benefit_enrollments, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM benefit_enrollments t WHERE worker_pid = $1"#, epid),
         "reviews": rows_for!(db, reviews, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM reviews t WHERE worker_pid = $1"#, epid),
+        "review_goals": rows_for!(db, goals, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM goals t WHERE review_pid IN (SELECT pid FROM reviews WHERE worker_pid = $1)"#, epid),
+        "review_feedback": rows_for!(db, feedback_entries, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM feedback_entries t WHERE review_pid IN (SELECT pid FROM reviews WHERE worker_pid = $1)"#, epid),
+        // What they wrote in a colleague's review: their own words, as with a 360 comment.
+        "review_feedback_given": rows_for!(db, feedback_entries, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM feedback_entries t WHERE author_ref = 'worker:' || $1::uuid::text OR author_ref = (SELECT upstream_worker_ref FROM workers WHERE pid = $1)"#, epid),
         "training_enrollments": rows_for!(db, training_enrollments, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM training_enrollments t WHERE worker_pid = $1"#, epid),
         "skills": rows_for!(db, worker_skills, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM worker_skills t WHERE worker_pid = $1"#, epid),
         "learning_path_enrollments": rows_for!(db, path_enrollments, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM path_enrollments t WHERE worker_pid = $1"#, epid),
         "development_plans": rows_for!(db, development_plans, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM development_plans t WHERE worker_pid = $1"#, epid),
+        "development_plan_items": rows_for!(db, development_plan_items, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM development_plan_items t WHERE plan_pid IN (SELECT pid FROM development_plans WHERE worker_pid = $1)"#, epid),
         "development_plan_benefits": rows_for!(db, development_plan_benefits, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM development_plan_benefits t WHERE worker_pid = $1"#, epid),
         "worker_goals": rows_for!(db, worker_goals, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM worker_goals t WHERE worker_pid = $1"#, epid),
         "padr_versions": rows_for!(db, padr_versions, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM padr_versions t WHERE worker_pid = $1"#, epid),
@@ -276,6 +305,7 @@ async fn subject_access(
         "separation_records": rows_for!(db, separation_records, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM separation_records t WHERE worker_pid = $1"#, epid),
         "course_requests": rows_for!(db, course_requests, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM course_requests t WHERE worker_pid = $1"#, epid),
         "injury_records": rows_for!(db, injury_records, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM injury_records t WHERE worker_pid = $1"#, epid),
+        "injury_reports": rows_for!(db, injury_reports, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM injury_reports t WHERE record_pid IN (SELECT pid FROM injury_records WHERE worker_pid = $1)"#, epid),
         "allocations": rows_for!(db, allocations, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM allocations t WHERE worker_pid = $1"#, epid),
         "handover_actions_from": rows_for!(db, handover_actions, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM handover_actions t WHERE from_worker = $1"#, epid),
         "handover_actions_to": rows_for!(db, handover_actions, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM handover_actions t WHERE to_worker = $1"#, epid),
@@ -296,10 +326,13 @@ async fn subject_access(
             rows_for!(db, entitlement_acknowledgements, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM entitlement_acknowledgements t WHERE worker_pid = $1"#, epid),
         "notifications": rows_for!(db, notifications, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM notifications t WHERE worker_pid = $1"#, epid),
         "ergonomic_assessments": rows_for!(db, ergonomic_assessments, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM ergonomic_assessments t WHERE worker_pid = $1"#, epid),
+        "ergonomic_items": rows_for!(db, ergonomic_items, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM ergonomic_items t WHERE assessment_pid IN (SELECT pid FROM ergonomic_assessments WHERE worker_pid = $1)"#, epid),
         "adjustment_requests": rows_for!(db, adjustment_requests, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM adjustment_requests t WHERE worker_pid = $1"#, epid),
         "assessments": rows_for!(db, assessments, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM assessments t WHERE subject_pid = $1"#, epid),
+        "assessment_results": results,
         "pipeline_memberships": rows_for!(db, pipeline_members, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM pipeline_members t WHERE subject_pid = $1"#, epid),
         "mentorships": mentorship_rows,
+        "mentorship_sessions": rows_for!(db, mentorship_sessions, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM mentorship_sessions t WHERE mentorship_pid IN (SELECT pid FROM mentorships WHERE mentor_pid = $1 OR mentee_pid = $1)"#, epid),
         "appraisals_as_subject": rows_for!(db, appraisals, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM appraisals t WHERE worker_pid = $1"#, epid),
         "appraisal_nominations_as_rater": their_nominations,
         "appraisal_responses_authored": authored_responses,
@@ -307,6 +340,10 @@ async fn subject_access(
             "pulse responses: structurally impossible — responses store no author (WPM-D20)",
             "other raters' 360 content about the subject: third-party data; the shared \
              report aggregate stands in (WPM-D21)",
+            "succession planning: whether the person is named as a possible successor, or holds a role that has a \
+             succession plan, is not in this copy; ask HR (WPM-D129)",
+            "what the person recorded about other people in their job (interview notes, decisions on requests) and \
+             the reviews they wrote, and the audit trail of what they did: ask HR; their 360 views and feedback are included",
             "upstream person/worker/organization records: held by the identity services, \
              not WPM — coordinate subject access there too (WPM-D22)",
         ],
@@ -485,6 +522,19 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
             format!(
                 "UPDATE mentorship_sessions SET notes = '{ERASED}' WHERE mentorship_pid IN \
                  (SELECT pid FROM mentorships WHERE mentor_pid = '{epid}' OR mentee_pid = '{epid}')"
+            ),
+        ),
+        (
+            "mentorship_focus_scrubbed",
+            format!(
+                "UPDATE mentorships SET focus = '{ERASED}' WHERE mentor_pid = '{epid}' OR mentee_pid = '{epid}'"
+            ),
+        ),
+        // The plan is the role's; how likely its holder was to leave, and when, was about them (WPM-D129).
+        (
+            "succession_outlook_cleared",
+            format!(
+                "UPDATE succession_plans SET risk_of_loss = NULL, vacancy_expected_on = NULL WHERE incumbent_pid = '{epid}'"
             ),
         ),
         (

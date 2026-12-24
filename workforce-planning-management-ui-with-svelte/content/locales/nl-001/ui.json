@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: voer een getal in van minstens {min}, geschreven zoals deze pagina getallen schrijft (bijvoorbeeld {example}).",
     "badWhole": "{field}: voer een geheel getal in van minstens {min} (bijvoorbeeld {example}).",
     "badCurrency": "{field}: voer de valutacode van drie letters in (bijvoorbeeld {example}).",
-    "partNotRead": "Een deel van deze pagina kon niet worden gelezen. Wat ontbreekt, is leeg gelaten; het is geen nul."
+    "partNotRead": "Een deel van deze pagina kon niet worden gelezen. Wat ontbreekt, is leeg gelaten; het is geen nul.",
+    "saving": "Bezig met opslaan…"
   },
   "dash": {
     "title": "Mijn startpagina",

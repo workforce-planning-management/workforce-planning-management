@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: rhowch rif o {min} o leiaf, wedi'i ysgrifennu fel y mae'r dudalen hon yn ysgrifennu rhifau (er enghraifft {example}).",
     "badWhole": "{field}: rhowch rif cyfan o {min} o leiaf (er enghraifft {example}).",
     "badCurrency": "{field}: rhowch god tair llythyren yr arian (er enghraifft {example}).",
-    "partNotRead": "Ni fu modd darllen rhan o’r dudalen hon. Mae’r hyn sydd ar goll wedi’i adael yn wag; nid sero ydyw."
+    "partNotRead": "Ni fu modd darllen rhan o’r dudalen hon. Mae’r hyn sydd ar goll wedi’i adael yn wag; nid sero ydyw.",
+    "saving": "Wrthi'n cadw…"
   },
   "dash": {
     "title": "Fy Nhudalen Hafan",

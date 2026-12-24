@@ -22,8 +22,27 @@
   import { Drawer } from "@lilydesignsystem/svelte-headless";
   import { privacyNoticeUrl } from "#lib/help.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import { actions } from "#lib/api/client.js";
 
   let { children } = $props();
+
+  // A change that takes more than a moment says so, whichever form sent it; pressing again meanwhile sends nothing (WPM-T778).
+  const SAYS_AFTER_MS = 400;
+  let slow = $state(false);
+  $effect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = actions.watch((running) => {
+      if (running === 0) {
+        clearTimeout(timer);
+        timer = undefined;
+        slow = false;
+      } else timer ??= setTimeout(() => (slow = true), SAYS_AFTER_MS);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  });
 
   // Left nav drawer (hamburger menu): the section links used to sit in
   // the header itself; moved into a drawer to keep the header from
@@ -384,6 +403,8 @@
   </nav>
 </Drawer>
 
+<div class="saving" class:shown={slow} aria-live="polite" data-testid="saving">{slow ? t("common.saving") : ""}</div>
+
 <main id="main" tabindex="-1" bind:this={mainElement}>
   {#if page.data.organizationsUnread}
     <!-- Which organizations the reader belongs to is not known: said once here, and no page says "none" (WPM-T779). -->
@@ -542,6 +563,17 @@
   }
   .linklike:hover {
     text-decoration: underline;
+  }
+  .saving.shown {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline-end: 1rem;
+    z-index: 60;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--panel);
+    color: var(--ink);
   }
   .demo-banner {
     display: flex;

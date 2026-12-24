@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A subject-access export has everything that hangs off a person's records** (WPM-R30, WPM-T784): the goals and feedback of their reviews, the feedback they wrote for
+  colleagues, development plan items, assessment results, mentorship sessions, ergonomic items and injury reports. It named none of these as missing. Succession
+  planning, and what the person recorded about others in their job, are now named as left out. The person's own copy also withholds the goals and feedback of a
+  review not shared yet, and a masked caller gets the scale and band of an assessment only.
+- An erasure also scrubs the focus of the person's mentorships, and clears the leaving risk and expected vacancy on a succession plan for the role they held (WPM-T784).
 - Decisions on flexible working, resignations, individual goals and positions are made on the record as it is at that moment, so two at once cannot both succeed, and the yearly
   limit on flexible working requests holds (WPM-R304, WPM-T771). The answer to a flexible working request and its notification are saved together.
 - **The start check and the what-if give one answer for one case** (WPM-D141, WPM-T774). A linked pool whose peer has sent no demand is `unknown` in the start check

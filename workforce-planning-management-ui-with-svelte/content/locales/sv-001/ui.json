@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}: ange ett tal på minst {min}, skrivet på det sätt som den här sidan skriver tal (till exempel {example}).",
     "badWhole": "{field}: ange ett heltal på minst {min} (till exempel {example}).",
     "badCurrency": "{field}: ange valutans kod med tre bokstäver (till exempel {example}).",
-    "partNotRead": "En del av sidan kunde inte läsas. Det som saknas lämnas tomt; det är inte noll."
+    "partNotRead": "En del av sidan kunde inte läsas. Det som saknas lämnas tomt; det är inte noll.",
+    "saving": "Sparar…"
   },
   "dash": {
     "title": "Min startsida",

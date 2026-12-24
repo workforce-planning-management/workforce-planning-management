@@ -21,9 +21,13 @@ public final class TimeOffModel {
     public private(set) var eligibilityEpoch = 0
     /// A refusal of a cancel, in the service's words.
     public var actionProblem: String?
+    /// What was just done, in words, until the next action (WPM-T793).
+    public private(set) var notice: String?
 
     @ObservationIgnored let session: Session
     @ObservationIgnored let now: @Sendable () -> Date
+    /// The keys of writes whose outcome is not known (WPM-T778).
+    @ObservationIgnored private var keys = ActionKeys()
 
     public init(session: Session, now: @escaping @Sendable () -> Date = Date.init) {
         self.session = session
@@ -51,6 +55,7 @@ public final class TimeOffModel {
 
     public func show(year newYear: Int) async {
         year = newYear
+        notice = nil
         state = .loading
         await load()
     }
@@ -65,8 +70,12 @@ public final class TimeOffModel {
         sending = true
         defer { sending = false }
         actionProblem = nil
+        notice = nil
         do {
-            try await client.cancelLeave(pid: request.pid)
+            let write = Endpoints.cancelLeave(client.connection, token: client.token, pid: request.pid)
+            try await client.cancelLeave(pid: request.pid, key: keys.key(for: write, now: now()))
+            keys.succeeded()
+            notice = L("cancel.done")
             await load()
         } catch {
             session.handle(error)
@@ -80,8 +89,15 @@ public final class TimeOffModel {
         guard !sending, let client = session.client else { return nil }
         sending = true
         defer { sending = false }
+        actionProblem = nil
+        notice = nil
         do {
-            _ = try await client.requestLeave(draft)
+            let write = Endpoints.requestLeave(client.connection, token: client.token, draft: draft)
+            let created = try await client.requestLeave(draft, key: keys.key(for: write, now: now()))
+            keys.succeeded()
+            notice = created?.negativeBalance == true ? L("request.sentBelowBalance") : L("request.sent")
+            // The year the leave starts in, so the request is on the screen that follows.
+            year = draft.startOn.year
             await load()
             return nil
         } catch {

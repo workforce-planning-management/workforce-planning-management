@@ -202,7 +202,8 @@
     "badNumberAtLeast": "{field}：请输入不小于 {min} 的数字，按本页面书写数字的方式书写（例如 {example}）。",
     "badWhole": "{field}：请输入不小于 {min} 的整数（例如 {example}）。",
     "badCurrency": "{field}：请输入三个字母的货币代码（例如 {example}）。",
-    "partNotRead": "本页有一部分无法读取。缺少的内容留空，并不是零。"
+    "partNotRead": "本页有一部分无法读取。缺少的内容留空，并不是零。",
+    "saving": "正在保存…"
   },
   "dash": {
     "title": "我的主页",

@@ -22,6 +22,10 @@ public data class LeaveDraft(
     val reason: String = "",
 )
 
+/** The part of the answer to a leave request the app shows: whether it asks for more days than are left. */
+@Serializable
+public data class LeaveAsked(@kotlinx.serialization.SerialName("negative_balance") val belowBalance: Boolean = false)
+
 /** The body of `POST /api/me/leave-requests`. */
 @Serializable
 public data class LeaveRequestPayload(

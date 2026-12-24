@@ -16,17 +16,22 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelTest {
-    private class MemoryTokens(var token: String? = null) : TokenStore {
+    private class MemoryTokens(var token: String? = null, private val keeps: Boolean = true) : TokenStore {
         override fun load() = token
-        override fun save(token: String) { this.token = token }
+        override fun save(token: String): Boolean {
+            if (keeps) this.token = token
+            return keeps
+        }
         override fun clear() { token = null }
     }
 
@@ -179,6 +184,48 @@ class AppViewModelTest {
         assertEquals(Notice.LeaveSent, v.state.value.notice)
         assertEquals(Screen.TimeOff, v.state.value.screen)
         assertEquals(2, sent.size) // the request, then the reload
+    }
+
+    @Test fun aSignInThatCannotBeSavedStillSignsInAndSaysSo() {
+        val v = vm(MemoryTokens(keeps = false), MemoryAddresses("https://wpm.example.org"))
+        v.useToken("t")
+        assertTrue(v.state.value.signedIn)
+        assertEquals(Notice.SignInNotSaved, v.state.value.notice)
+        assertEquals("Bearer t", sent.last().headers["Authorization"])
+        assertNotNull("the year is loaded with the token in use", v.state.value.timeOff)
+        v.signOut()
+        assertFalse(v.state.value.signedIn)
+        sent.clear()
+        v.load()
+        assertTrue("nothing is sent once signed out", sent.isEmpty())
+    }
+
+    @Test fun leaveInAnotherYearShowsThatYearAndTheBalanceWarning() {
+        val v = vm(MemoryTokens("t"), MemoryAddresses("https://wpm.example.org"))
+        respond = { if (it.method == "POST") HttpResponse(201, """{"pid":"p","days":3,"negative_balance":true}""") else HttpResponse(200, TIME_OFF_JSON) }
+        v.openRequestLeave()
+        v.updateDraft(LeaveDraft("annual", LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 6)))
+        v.sendLeave()
+        assertEquals(2027, v.state.value.year)
+        assertEquals("https://wpm.example.org/api/me/time-off?year=2027", sent.last().url)
+        assertEquals(Notice.LeaveSentBelowBalance, v.state.value.notice)
+    }
+
+    @Test fun aLostAnswerIsRetriedUnderTheSameKey() {
+        val v = vm(MemoryTokens("t"), MemoryAddresses("https://wpm.example.org"))
+        sent.clear()
+        respond = { throw IOException("the answer was lost") }
+        v.openRequestLeave()
+        v.updateDraft(LeaveDraft("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23)))
+        v.sendLeave()
+        assertEquals(Failure.Unreachable, v.state.value.sendFailure)
+        respond = { HttpResponse(201, "{}") }
+        v.sendLeave()
+        assertEquals(Notice.LeaveSent, v.state.value.notice)
+        val keys = sent.filter { it.method == "POST" }.map { it.headers["Idempotency-Key"] }
+        assertEquals(2, keys.size)
+        assertNotNull(keys[0])
+        assertEquals(keys[0], keys[1])
     }
 
     @Test fun anIncompleteDraftSendsNothing() {

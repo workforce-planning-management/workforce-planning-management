@@ -25,6 +25,7 @@
     <string name="signin_denied">Sign-in was refused by your organization\'s sign-in page.</string>
     <string name="signin_no_browser">There is no browser on this device to sign in with.</string>
     <string name="signed_out_expired">You were signed out. Sign in again.</string>
+    <string name="signin_not_saved">You are signed in, but this device could not save your sign-in. You will sign in again next time.</string>
     <string name="sign_out">Sign out</string>
 
     <!-- Developer token (debug builds only) -->
@@ -85,6 +86,7 @@
     <string name="leave_span">This is %1$s.</string>
     <string name="leave_send">Send the request</string>
     <string name="leave_sent">Your request was sent. A person with authority decides it.</string>
+    <string name="leave_sent_below_balance">Your request was sent, and it asks for more days than you have left. A person with authority decides it.</string>
     <string name="leave_back">Back</string>
     <string name="date_ok">OK</string>
     <string name="date_cancel">Cancel</string>

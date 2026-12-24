@@ -31,6 +31,9 @@ struct TimeOffView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { model.refreshEligibility() }
             }
+            .onChange(of: model.notice) { _, notice in
+                if let notice { AccessibilityNotification.Announcement(notice).post() }
+            }
             .sheet(isPresented: $requesting) { LeaveRequestForm(model: model) }
             .confirmationDialog(
                 L("cancel.confirm.title"), isPresented: Binding(get: { confirming != nil },
@@ -50,6 +53,7 @@ struct TimeOffView: View {
             ProgressView(L("timeOff.loading"))
         case .failed(let message):
             Form {
+                NoticeSection(model: model)
                 ErrorSummary(title: L("error.title"), problems: [.init(message) { Task { await model.load() } }])
                 Button(L("action.retry")) { Task { await model.load() } }.frame(minHeight: 44)
             }
@@ -91,14 +95,14 @@ struct TimeOffContent: View {
         GeometryReader { window in
             if WideWindow.isWide(width: window.size.width) {
                 HStack(alignment: .top, spacing: 0) {
-                    List { yearSection; problemSection; balancesSection; historySection; derivationSection }
+                    List { yearSection; NoticeSection(model: model); problemSection; balancesSection; historySection; derivationSection }
                         .accessibilityIdentifier("time-off-summary")
                     List { requestsSection }
                         .accessibilityIdentifier("time-off-requests")
                 }
             } else {
                 List {
-                    yearSection; problemSection; balancesSection; requestsSection; historySection; derivationSection
+                    yearSection; NoticeSection(model: model); problemSection; balancesSection; requestsSection; historySection; derivationSection
                 }
                 .accessibilityIdentifier("time-off")
             }
@@ -180,6 +184,17 @@ struct TimeOffContent: View {
                 InsetText { Text(timeOff.derivation) }
                 Text(L("timeOff.asOf", Words.date(timeOff.asOf))).font(.footnote)
             }
+    }
+}
+
+/// What was just done, and that the sign-in will not be remembered when it could not be saved (WPM-T793).
+struct NoticeSection: View {
+    let model: TimeOffModel
+
+    var body: some View {
+        ForEach([model.session.notice, model.notice].compactMap { $0 }, id: \.self) { notice in
+            Section { InsetText { Text(notice) } }
+        }
     }
 }
 

@@ -450,8 +450,12 @@ pretending WPM can do things it cannot.*
   audited). Named exclusions, stated in the payload: pulse responses
   (structurally impossible — no author link exists, WPM-D20) and
   other raters' 360° content about the subject (third-party data; the
-  shared report aggregate stands in). A person's own copy also withholds
-  the rating and text of a review not shared yet (WPM-R10) and says so;
+  shared report aggregate stands in), succession planning (WPM-D129),
+  and what the person recorded about others in their job. What hangs off
+  a person's record is exported with it: a review's goals and feedback,
+  a plan's steps, an assessment's results, a mentorship's sessions
+  (WPM-T784). A person's own copy also withholds
+  the rating, text, goals and feedback of a review not shared yet (WPM-R10) and says so;
   HR's copy has them, so HR can answer a formal request in full.
 - **Erasure** — `POST /api/employees/{pid}/erase` (destructive-
   classified) **anonymises rather than deletes**
