@@ -11,7 +11,7 @@
   import MorePeople from "#lib/components/MorePeople.svelte";
   import { arrow, formatDate, formatDateTime, formatNumber } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import SeparationPanel from "#lib/components/SeparationPanel.svelte";
   import { page } from "$app/state";
@@ -271,7 +271,9 @@
 
   {#if movement.status === "open"}
     <p>
-      <button type="button" data-testid="movement-complete" onclick={() => void run(() => closeMovement(pid, "complete"))}>{t("movements.complete")}</button>
+      <button type="button" data-testid="movement-complete" onclick={() => {
+        if (sure(t("movements.complete"))) void run(() => closeMovement(pid, "complete"));
+      }}>{t("movements.complete")}</button>
       <button type="button" data-testid="movement-cancel" onclick={() => {
         if (confirm(t("movements.cancel_confirm"))) void run(() => closeMovement(pid, "cancel"));
       }}>{t("movements.cancel")}</button>

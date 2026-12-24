@@ -76,3 +76,14 @@ export async function attempt(
     return failure(cause);
   }
 }
+
+/**
+ * Ask before a write that cannot be taken back: the button's own words, what it is about, and that there is no way back
+ * (WPM-T828). `false` means the person said no, and nothing may be sent.
+ */
+export const sure = (action: string, about?: string | null): boolean =>
+  confirm(
+    [action, about, "", t("common.cannotBeUndone")]
+      .filter((line) => line !== undefined && line !== null)
+      .join("\n"),
+  );

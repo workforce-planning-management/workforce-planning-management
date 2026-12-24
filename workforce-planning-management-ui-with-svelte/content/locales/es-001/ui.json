@@ -195,6 +195,7 @@
     "noOrganization": "No hay ninguna organización disponible para usted.",
     "unknown": "desconocido",
     "notAllowed": "No tiene derecho a hacer este cambio.",
+    "cannotBeUndone": "Esta acción no se puede deshacer.",
     "fromService": "Texto original del servicio (en inglés)",
     "add": "Añadir",
     "save": "Guardar",

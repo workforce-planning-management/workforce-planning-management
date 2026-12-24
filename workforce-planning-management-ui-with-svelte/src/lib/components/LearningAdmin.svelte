@@ -6,7 +6,7 @@
 <script lang="ts">
   import { createPeople } from "#lib/people.svelte.js";
   import MorePeople from "#lib/components/MorePeople.svelte";
-  import { attempt, errorText, refusal } from "#lib/write.js";
+  import { attempt, errorText, refusal, sure } from "#lib/write.js";
   import { typedList, typedWhole } from "#lib/typed.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t } from "#lib/i18n.svelte.js";
@@ -147,7 +147,9 @@
         <li data-testid="req-row">
           {r.subject}
           <span class="chip">{t(`mandatoryLearning.${r.basis}` as "mandatoryLearning.mandatory")}</span>
-          <button type="button" onclick={() => void done(() => retireLearningRequirement(r.pid))}>
+          <button type="button" onclick={() => {
+            if (sure(t("mandatoryLearning.retire"), r.subject)) void done(() => retireLearningRequirement(r.pid));
+          }}>
             {t("mandatoryLearning.retire")}
           </button>
         </li>

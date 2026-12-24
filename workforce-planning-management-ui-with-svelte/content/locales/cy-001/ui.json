@@ -195,6 +195,7 @@
     "noOrganization": "Nid oes sefydliad ar gael i chi.",
     "unknown": "anhysbys",
     "notAllowed": "Nid oes gennych yr hawl i wneud y newid hwn.",
+    "cannotBeUndone": "Ni ellir dadwneud hyn.",
     "fromService": "Geiriad y gwasanaeth ei hun (Saesneg)",
     "add": "Ychwanegu",
     "save": "Cadw",

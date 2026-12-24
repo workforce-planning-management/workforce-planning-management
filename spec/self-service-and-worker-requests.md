@@ -188,6 +188,7 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775 to T782 are b
   records of the last organization chosen are never left under the name of the next. A secondary read that the service refuses is left out without
   an error: nothing broke. (WPM-T779)
 - A number that cannot be read is refused, never dropped or replaced. (WPM-T780)
+- A write that cannot be taken back asks first, and names what it is about. One that is easily redone does not. (WPM-T828)
 
 ## Decisions
 

@@ -195,6 +195,7 @@
     "noOrganization": "Tidak ada organisasi yang tersedia untuk Anda.",
     "unknown": "tidak diketahui",
     "notAllowed": "Anda tidak berhak melakukan perubahan ini.",
+    "cannotBeUndone": "Tindakan ini tidak dapat dibatalkan.",
     "fromService": "Redaksi asli layanan (bahasa Inggris)",
     "add": "Tambah",
     "save": "Simpan",

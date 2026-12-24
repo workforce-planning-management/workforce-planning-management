@@ -166,6 +166,7 @@ test.describe("Joiners and leavers", () => {
     await expect(heldTable).toContainText("Ada Reports");
     await expect(heldTable).toContainText("Revoke");
     // Completion is refused while anything is open, and the service says what.
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByTestId("movement-complete").click();
     // The catalogue's words, not the service's.
     await expect(page.getByTestId("error")).toContainText(

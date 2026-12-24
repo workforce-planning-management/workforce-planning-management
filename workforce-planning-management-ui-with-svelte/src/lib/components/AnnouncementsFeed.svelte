@@ -10,7 +10,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { createPagedLoader } from "#lib/paged.svelte.js";
   import LoadMore from "#lib/components/LoadMore.svelte";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
   import {
@@ -157,7 +157,9 @@
             <span class="muted" data-testid="read-count">{formatNumber(a.read_count)} {t("announcements.readBy")}</span>
           {/if}
           {#if manage}
-            <button type="button" onclick={() => void run(() => retireAnnouncement(a.pid))}>
+            <button type="button" onclick={() => {
+              if (sure(t("announcements.retire"), a.title)) void run(() => retireAnnouncement(a.pid));
+            }}>
               {t("announcements.retire")}
             </button>
           {/if}

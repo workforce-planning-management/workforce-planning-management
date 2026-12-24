@@ -47,6 +47,55 @@ test.describe("Role profiles", () => {
     ).toBeVisible();
   });
 
+  test("a slow answer for one profile never stands under the next, and one part that fails hides no other", async ({
+    page,
+  }) => {
+    const R2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const row = { profession: null, role_name: null, level_order: null };
+    const listed = (pid: string, job_title: string) => ({
+      ...row,
+      pid,
+      job_title,
+      requirement_count: 0,
+    });
+    await page.route("**/api/proxy/role-profiles", (route) =>
+      route.fulfill({
+        json: [listed(R1, "Support Agent"), listed(R2, "Data Steward")],
+      }),
+    );
+    // The first profile's coverage answers only when the test says so.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/api/proxy/role-profiles/${R1}/gap`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.route(`**/api/proxy/role-profiles/${R2}`, (route) =>
+      route.fulfill({
+        json: {
+          ...listed(R2, "Data Steward"),
+          summary: null,
+          requirements: [],
+        },
+      }),
+    );
+    for (const part of ["gap", "progression"])
+      await page.route(`**/api/proxy/role-profiles/${R2}/${part}`, (route) =>
+        route.fulfill({ status: 500, json: {} }),
+      );
+    await page.goto("/roles");
+    await page.getByTestId("role-select").selectOption(R2);
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Data Steward" }),
+    ).toBeVisible();
+    await expect(page.getByTestId("coverage-error")).toBeVisible();
+    const late = page.waitForResponse(`**/api/proxy/role-profiles/${R1}/gap`);
+    answer();
+    await (await late).finished();
+    await expect(page.getByTestId("coverage-error")).toBeVisible();
+    await expect(page.getByTestId("role-coverage")).toHaveCount(0);
+  });
+
   test("requires a skill and removes one", async ({ page }) => {
     const writes: string[] = [];
     await record(page, `**/api/proxy/role-profiles/${R1}/requirements`, writes);
