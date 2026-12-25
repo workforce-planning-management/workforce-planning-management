@@ -117,14 +117,17 @@ class ApiTest {
 
     @Test fun aKeyIsNotKeptForLongAndAReadHasNone() {
         api(HttpResponse(502, "")).cancel("p")
-        now += ActionKeys.RETRY_WITHIN_MILLIS - 1
+        now += 540_000
         api(HttpResponse(502, "")).cancel("p")
-        now += 1
+        now += 120_000
+        api(HttpResponse(502, "")).cancel("p")
+        assertEquals(key(1), key(2))
+        now += ActionKeys.RETRY_WITHIN_MILLIS
         api(HttpResponse(502, "")).cancel("p")
         assertEquals(key(0), key(1))
-        assertNotEquals(key(1), key(2))
+        assertNotEquals(key(2), key(3))
         api(HttpResponse(200, timeOffJson)).timeOff(2026)
-        assertNull(key(3))
+        assertNull(key(4))
     }
 
     @Test fun anUnreadableBodyIsNotShownAsData() {

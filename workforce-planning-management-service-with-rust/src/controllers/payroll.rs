@@ -77,7 +77,7 @@ async fn payroll_scope_refs(
 
 /// A run's live payslips, or one worker's, in the order they were made.
 async fn live_payslips(
-    ctx: &AppContext,
+    connection: &mut sqlx::PgConnection,
     run: Option<Uuid>,
     worker: Option<Uuid>,
 ) -> Result<Vec<payslips::Model>> {
@@ -92,7 +92,7 @@ async fn live_payslips(
         run,
         worker,
     )
-    .fetch_all(db::pool(ctx))
+    .fetch_all(connection)
     .await?)
 }
 
@@ -417,7 +417,7 @@ struct RunReads {
     /// The overtime status of each seat they hold.
     seats: HashMap<Uuid, Vec<String>>,
     /// The gross pay of each earlier run of the year.
-    earlier: HashMap<Uuid, Vec<i64>>,
+    earlier: HashMap<Uuid, Vec<(String, i64)>>,
 }
 
 async fn run_reads(
@@ -483,7 +483,7 @@ async fn run_reads(
     }
     if !earlier_runs.is_empty() {
         for row in sqlx::query!(
-            "SELECT worker_pid, gross_minor FROM payslips
+            "SELECT worker_pid, currency, gross_minor FROM payslips
               WHERE run_pid = ANY($1) AND worker_pid = ANY($2) AND deleted_at IS NULL",
             earlier_runs,
             people,
@@ -494,7 +494,7 @@ async fn run_reads(
             out.earlier
                 .entry(row.worker_pid)
                 .or_default()
-                .push(row.gross_minor);
+                .push((row.currency, row.gross_minor));
         }
     }
     Ok(out)
@@ -791,18 +791,23 @@ async fn calculate_run(
             .map_err(|e| unprocessable(&format!("payslip for {}: {e}", worker.worker_number)))?;
             // The persist gate re-checks the invariant (WPM-R13).
             rules::reconcile(&slip).map_err(|e| unprocessable(&e))?;
-            let earlier = reads
-                .earlier
-                .remove(&worker.pid)
-                .or_empty()
-                .into_iter()
-                .try_fold(0_i64, i64::checked_add)
-                .ok_or_else(|| {
-                    unprocessable(&format!(
-                        "payslip for {}: earlier gross pay is too large to total",
-                        worker.worker_number
-                    ))
-                })?;
+            let history = reads.earlier.remove(&worker.pid).or_empty();
+            let earlier = if history.iter().all(|(unit, _)| unit == &currency) {
+                Some(
+                    history
+                        .into_iter()
+                        .map(|(_, gross)| gross)
+                        .try_fold(0_i64, i64::checked_add)
+                        .ok_or_else(|| {
+                            unprocessable(&format!(
+                                "payslip for {}: earlier gross pay is too large to total",
+                                worker.worker_number
+                            ))
+                        })?,
+                )
+            } else {
+                None
+            };
             let (employer_cost, employer_costs) = employer_costs_for(
                 profile,
                 worker,
@@ -826,9 +831,24 @@ async fn calculate_run(
         }
         slips.write(&mut tx, run.pid).await?;
     }
+    let revision = Uuid::new_v4();
+    for items in [&left_off, &benefits_not_deducted] {
+        for batch in items.chunks(RUN_BATCH) {
+            sqlx::query!(
+                "INSERT INTO payroll_exceptions (run_pid, worker_pid, reason, plan, currency)
+                 SELECT $1, worker_pid, reason, plan, currency FROM jsonb_to_recordset($2)
+                 AS item(worker_pid uuid, reason text, plan text, currency text)",
+                run.pid,
+                serde_json::Value::Array(batch.to_vec())
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
     sqlx::query!(
-        "UPDATE payroll_runs SET status = 'calculated' WHERE id = $1",
-        run.id
+        "UPDATE payroll_runs SET status = 'calculated', calculation_revision = $2 WHERE id = $1",
+        run.id,
+        revision
     )
     .execute(&mut *tx)
     .await?;
@@ -855,14 +875,12 @@ async fn calculate_run(
     .await?;
     tx.commit().await?;
     Metrics::global().payroll_calculated_total.inc();
-    format::json(serde_json::json!({
+    // Preserve small inline answers. Large lists are available only by page.
+    let mut answer = serde_json::json!({
         "pid": run.pid,
+        "revision": revision,
         "status": "calculated",
         "payslips": count,
-        // Who was employed in the period and has no payslip, each with a reason code (WPM-R321).
-        "left_off": left_off,
-        // Each benefit cost in another currency than the pay, which is on no payslip (WPM-T772).
-        "benefits_not_deducted": benefits_not_deducted,
         // Whose figures the tax line used: the deployer's, or the example written for GBP (WPM-T383).
         "tax_stub": {
             "currency": stub.currency,
@@ -874,7 +892,28 @@ async fn calculate_run(
             "note": "a stub, not any country's tax; the example is the shape of the UK's 2025-26 personal \
                      allowance and basic rate, written for GBP, and a payslip in another currency is refused",
         },
-    }))
+    });
+    attach_exceptions(&mut answer, left_off, benefits_not_deducted);
+    format::json(answer)
+}
+
+// A bounded writer avoids copying an unbounded list to decide whether it fits the replay cache.
+fn attach_exceptions(
+    answer: &mut serde_json::Value,
+    omitted: Vec<serde_json::Value>,
+    benefits: Vec<serde_json::Value>,
+) {
+    use serde_json::Value;
+    let empty = omitted.is_empty() && benefits.is_empty();
+    answer["left_off"] = Value::Array(omitted);
+    answer["benefits_not_deducted"] = Value::Array(benefits);
+    if !empty {
+        let mut buffer = vec![0; crate::rules::idempotency::MAX_STORED_RESPONSE_BYTES];
+        if serde_json::to_writer(buffer.as_mut_slice(), &answer).is_err() {
+            answer["left_off"] = Value::Null;
+            answer["benefits_not_deducted"] = Value::Null;
+        }
+    }
 }
 
 /// Why a run stored before one run a month was enforced goes no further (WPM-R322).
@@ -888,29 +927,40 @@ async fn run_transition(
     caller: &MaybeAuthUser,
     pid: &str,
     to: &str,
+    revision: Option<Uuid>,
 ) -> Result<Response> {
     let run = scoped_run(ctx, caller, pid).await?;
     lifecycle::check("payroll run", lifecycle::PAYROLL, &run.status, to)
         .map_err(|e| unprocessable(&e))?;
     let mut tx = db::pool(ctx).begin().await?;
     // Lock the run row so concurrent approve / reopen / calculate calls serialize and cannot both commit (WPM-T667).
-    let (from, repeats_month): (String, bool) = sqlx::query_as(
-        "SELECT status, repeats_month FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    let locked = sqlx::query!(
+        "SELECT status, repeats_month, calculation_revision FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        run.id
     )
-    .bind(run.id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
+    let from = locked.status;
+    let repeats_month = locked.repeats_month;
     // Reopening is allowed: it moves the run away from being paid.
     if repeats_month && to != "draft" {
         return Err(unprocessable(REPEATS_MONTH_REASON));
     }
     lifecycle::check("payroll run", lifecycle::PAYROLL, &from, to)
         .map_err(|e| unprocessable(&e))?;
+    if to == "approved" {
+        require_revision(revision, locked.calculation_revision)?;
+    }
+    if from == "calculated" {
+        sqlx::query!("DELETE FROM payroll_exceptions WHERE run_pid = $1", run.pid)
+            .execute(&mut *tx)
+            .await?;
+    }
     let row = sqlx::query_as!(
         payroll_runs::Model,
         r#"UPDATE payroll_runs
-              SET status = $2::text, approved_by = CASE WHEN $2::text = 'approved' THEN $3 ELSE approved_by END
+              SET status = $2::text, calculation_revision = CASE WHEN $2 = 'draft' THEN NULL ELSE calculation_revision END, approved_by = CASE WHEN $2::text = 'approved' THEN $3 ELSE approved_by END
             WHERE id = $1
         RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, organization_ref, period_start,
                   period_end, status, approved_by, notes, deleted_at AS "deleted_at: _""#,
@@ -980,8 +1030,9 @@ async fn approve_run(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
+    Query(review): Query<Review>,
 ) -> Result<Response> {
-    run_transition(&ctx, &caller, &pid, "approved").await
+    run_transition(&ctx, &caller, &pid, "approved", review.revision).await
 }
 
 /// `POST /api/payroll-runs/{pid}/pay`.
@@ -991,7 +1042,7 @@ async fn pay_run(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    run_transition(&ctx, &caller, &pid, "paid").await
+    run_transition(&ctx, &caller, &pid, "paid", None).await
 }
 
 /// `POST /api/payroll-runs/{pid}/reopen` — calculated → draft.
@@ -1001,7 +1052,7 @@ async fn reopen_run(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    run_transition(&ctx, &caller, &pid, "draft").await
+    run_transition(&ctx, &caller, &pid, "draft", None).await
 }
 
 /// Payslip read + mask helper: the record-level pass runs against the
@@ -1045,6 +1096,66 @@ async fn masked_payslips(
     Ok(out)
 }
 
+#[derive(Deserialize)]
+struct Review {
+    revision: Option<Uuid>,
+}
+
+fn require_revision(sent: Option<Uuid>, current: Option<Uuid>) -> Result<()> {
+    let sent =
+        sent.ok_or_else(|| unprocessable("read the payslips and supply the calculation revision"))?;
+    if Some(sent) != current {
+        return Err(super::conflict(
+            "the payroll calculation changed; read it again",
+        ));
+    }
+    Ok(())
+}
+
+async fn read_revision(tx: &mut sqlx::PgConnection, pid: Uuid) -> Result<Option<Uuid>> {
+    sqlx::query_scalar!(
+        "SELECT calculation_revision FROM payroll_runs WHERE pid = $1 AND deleted_at IS NULL FOR SHARE", pid
+    ).fetch_optional(tx).await?.ok_or(Error::NotFound)
+}
+
+/// A page of the omissions still awaiting payroll approval, for exactly this calculation.
+#[debug_handler]
+async fn exceptions(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Query(review): Query<Review>,
+    page: super::Page,
+) -> Result<Response> {
+    let run = scoped_run(&ctx, &caller, &pid).await?;
+    let window = super::window(&page)?;
+    let (limit, offset) = window.bounds();
+    let mut tx = db::pool(&ctx).begin().await?;
+    let current = sqlx::query_scalar!(
+        "SELECT calculation_revision FROM payroll_runs WHERE pid = $1 AND status = 'calculated' AND deleted_at IS NULL FOR SHARE",
+        run.pid
+    ).fetch_optional(&mut *tx).await?.flatten();
+    require_revision(review.revision, current)?;
+    let items = sqlx::query_scalar!(
+        r#"SELECT jsonb_strip_nulls(jsonb_build_object('worker_pid', e.worker_pid, 'worker_number', w.worker_number,
+            'reason', e.reason, 'plan', e.plan, 'currency', e.currency)) AS "item!"
+           FROM payroll_exceptions e JOIN workers w ON w.pid = e.worker_pid
+           WHERE e.run_pid = $1 ORDER BY e.id LIMIT $2 OFFSET $3"#,
+        run.pid,limit,offset
+    ).fetch_all(&mut *tx).await?;
+    db::audit(
+        &mut tx,
+        "payroll_run",
+        run.pid,
+        "payroll_exceptions_read",
+        caller.actor(),
+        None,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(window.respond(items))
+}
+
 /// `GET /api/payroll-runs/{pid}/payslips` — the run's payslips; the
 /// read is audited (WPM-D7).
 #[debug_handler]
@@ -1054,7 +1165,11 @@ async fn run_payslips(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let run = scoped_run(&ctx, &caller, &pid).await?;
-    let rows = live_payslips(&ctx, Some(run.pid), None).await?;
+    // Keep the header and the payslips on the same calculation, even for an empty run.
+    let mut tx = db::pool(&ctx).begin().await?;
+    let revision = read_revision(&mut tx, run.pid).await?;
+    let rows = live_payslips(&mut tx, Some(run.pid), None).await?;
+    tx.commit().await?;
     db::audit(
         &mut *read_connection(&ctx).await?,
         "payroll_run",
@@ -1064,7 +1179,16 @@ async fn run_payslips(
         None,
     )
     .await?;
-    format::json(masked_payslips(&ctx, &caller, rows).await?)
+    let mut answer = format::json(masked_payslips(&ctx, &caller, rows).await?)?;
+    if let Some(id) = revision {
+        answer.headers_mut().insert(
+            "payroll-revision",
+            id.to_string()
+                .parse()
+                .map_err(|_| super::internal("invalid payroll revision"))?,
+        );
+    }
+    Ok(answer)
 }
 
 /// `GET /api/workers/{pid}/payslips` — one worker's payslips
@@ -1077,7 +1201,7 @@ async fn worker_payslips(
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
     ensure_worker_in_scope(&ctx, &caller, &worker).await?;
-    let rows = live_payslips(&ctx, None, Some(worker.pid)).await?;
+    let rows = live_payslips(&mut *read_connection(&ctx).await?, None, Some(worker.pid)).await?;
     db::audit(
         &mut *read_connection(&ctx).await?,
         "worker",
@@ -1248,7 +1372,7 @@ pub(crate) async fn check_minimum_wage(
     use std::collections::BTreeMap;
     use std::str::FromStr;
 
-    let slips = live_payslips(ctx, Some(run.pid), None).await?;
+    let slips = live_payslips(&mut *read_connection(ctx).await?, Some(run.pid), None).await?;
     let worker_pids: Vec<Uuid> = slips.iter().map(|slip| slip.worker_pid).collect();
     let people: BTreeMap<Uuid, workers::Model> = workers_by_pid(ctx, &worker_pids).await?;
     // Recorded minutes in the period, by worker. On-call entries are not hours worked.
@@ -1428,7 +1552,7 @@ fn employer_costs_for(
     worker: &workers::Model,
     as_of: Date,
     gross_minor: i64,
-    earlier_gross_minor: i64,
+    earlier_gross_minor: Option<i64>,
 ) -> std::result::Result<(i64, serde_json::Value), String> {
     use crate::rules::employer_contribution as ec;
     use crate::rules::jurisdiction::Resolution;
@@ -1449,7 +1573,8 @@ fn employer_costs_for(
         }
         _ => None,
     };
-    let outcome = ec::cost_lines(&lines, class.as_deref(), gross_minor, earlier_gross_minor)?;
+    let outcome =
+        ec::cost_lines_with_history(&lines, class.as_deref(), gross_minor, earlier_gross_minor)?;
     let total = outcome.total_minor()?;
     let mut shown = serde_json::to_value(&outcome.costs).map_err(|e| e.to_string())?;
     if let Some(list) = shown.as_array_mut() {
@@ -1790,7 +1915,7 @@ pub(crate) async fn check_overtime(
     use serde_json::json;
     use std::collections::BTreeMap;
 
-    let slips = live_payslips(ctx, Some(run.pid), None).await?;
+    let slips = live_payslips(&mut *read_connection(ctx).await?, Some(run.pid), None).await?;
     let worker_pids: Vec<Uuid> = slips.iter().map(|slip| slip.worker_pid).collect();
     let people: BTreeMap<Uuid, workers::Model> = workers_by_pid(ctx, &worker_pids).await?;
     // The status a person recorded on each seat a worker holds.
@@ -2035,6 +2160,7 @@ pub fn routes() -> Routes {
         .add("/payroll-runs/{pid}/pay", post(pay_run))
         .add("/payroll-runs/{pid}/reopen", post(reopen_run))
         .add("/payroll-runs/{pid}/payslips", get(run_payslips))
+        .add("/payroll-runs/{pid}/exceptions", get(exceptions))
         .add(
             "/payroll-runs/{pid}/minimum-wage-check",
             get(minimum_wage_check),
@@ -2050,6 +2176,24 @@ pub fn routes() -> Routes {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn large_exceptions_are_paged_without_truncating_either_list() {
+        use serde_json::json;
+        for size in [10, 256 * 1024, 16 * 1024 * 1024] {
+            let mut answer = json!({"revision":"v1"});
+            super::attach_exceptions(
+                &mut answer,
+                vec![json!({"reason":"no_salary"})],
+                vec![json!({"plan":"x".repeat(size)})],
+            );
+            assert_eq!(answer["revision"], "v1");
+            for key in ["left_off", "benefits_not_deducted"] {
+                assert_eq!(answer[key].is_null(), size > 10);
+            }
+            assert!(answer.to_string().len() < 1024);
+        }
+    }
+
     use super::*;
 
     /// A lookup over a fixed table, standing in for the environment.

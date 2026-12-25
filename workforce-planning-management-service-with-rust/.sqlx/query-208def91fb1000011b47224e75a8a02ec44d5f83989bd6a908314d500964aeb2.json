@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status, repeats_month, calculation_revision FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "repeats_month",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "repeats_month"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "calculation_revision",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payroll_runs",
+            "name": "calculation_revision"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "208def91fb1000011b47224e75a8a02ec44d5f83989bd6a908314d500964aeb2"
+}

@@ -113,7 +113,8 @@ the sign-in guard and decides each `GET` under `/api` from a table in code
 **Organization scope on payroll runs (WPM-R13, WPM-R302, WPM-D242, WPM-T666):** callers holding a deployment-wide attribute (`hr`, `payroll`,
 `svc`, or `access=admin`, checked by `is_org_unscoped`) list, read, check, and act on payroll runs across organizations (subject to ABAC actions
 and payslip masking: a masked payslip says `withheld` and its amounts and lines are `null`, never `0`, WPM-D260). Callers authorized by organization membership alone (`payroll_admin` or `hr_admin` in their organization or a confederation
-parent) see only those organizations in `GET /api/payroll-runs` and get `404` on any out-of-scope run read, check, create, or transition; worker
+parent) see only those organizations in `GET /api/payroll-runs` and get `404` on any out-of-scope run read, check, create, or transition.
+The privileged exception list follows the same run scope (WPM-R329). Worker
 self-service payslips (`/api/me/payslips`, `/api/workers/{pid}/payslips`) remain unchanged.
 
 **Privileged** means an attribute (`hr`, `payroll` or `svc` is `true`, or `access` is `admin`) **or** an

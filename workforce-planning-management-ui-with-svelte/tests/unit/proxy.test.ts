@@ -132,6 +132,23 @@ describe("the proxy route", () => {
     expect(seen).toEqual([null]);
   });
 
+  it("passes the reviewed revision back even if the run has no payslips", async () => {
+    const GET = await route();
+    const path = "payroll-runs/123/payslips";
+    const url = new URL(`http://ui.test/api/proxy/${path}`);
+    const response = await GET({
+      request: new Request(url),
+      params: { path },
+      url,
+      locals: { sessionId: null },
+      fetch: async () =>
+        new Response("[]", { headers: { "Payroll-Revision": "revision" } }),
+      getClientAddress: () => "203.0.113.4",
+    } as unknown as Parameters<typeof GET>[0]);
+    expect(response.headers.get("payroll-revision")).toBe("revision");
+    expect(await response.json()).toEqual([]);
+  });
+
   it("answers 400 for a dot segment and calls nothing", async () => {
     const GET = await route();
     const fetchStub = vi.fn();

@@ -112,6 +112,7 @@ pub mod path_enrollments;
 pub mod pay_assessment_records;
 pub mod pay_categories;
 pub mod pay_information_requests;
+pub mod payroll_exceptions;
 pub mod payroll_runs;
 pub mod payslip_queries;
 pub mod payslips;

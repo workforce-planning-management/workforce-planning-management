@@ -116,7 +116,8 @@ has not started.*
   WPM-R284). The
   person confirms first. The service remains the authority; a refusal is shown.
 - A write is sent once per tap; a second tap while it is in flight does nothing. It carries an `Idempotency-Key`, and a retry of the
-  same draft, or of the same cancellation, keeps the key until something succeeds, so a lost answer never asks for leave twice
+  same draft, or of the same cancellation, keeps the key for ten minutes from the latest failure.
+  Success clears it. A failed retry restarts the window
   (WPM-R132, WPM-D272).
 - A request that was sent is confirmed, with a warning when it asks for more days than are left, and the screen shows the year the
   leave starts in. A cancellation is confirmed too. An answer that cannot be read after the service took the request is still a

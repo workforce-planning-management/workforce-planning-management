@@ -16,7 +16,7 @@
   };
 
   let actionError = $state<string | null>(null);
-  let hireNumber = $state("");
+  let hireNumbers = $state<Record<string, string>>({});
 
   const pid = $derived(page.params.pid ?? "");
 
@@ -38,8 +38,9 @@
     try {
       await applicationStage(application.pid, {
         to,
-        ...(to === "hired" ? { worker_number: hireNumber } : {}),
+        ...(to === "hired" ? { worker_number: hireNumbers[application.pid] ?? "" } : {}),
       });
+      if (to === "hired") delete hireNumbers[application.pid];
       await load();
     } catch (cause) {
       actionError = errorText(cause);
@@ -75,11 +76,11 @@
             {#if NEXT[application.stage]}
               {@const next = NEXT[application.stage] ?? ""}
               <button onclick={() => void move(application, next)}>
-                {arrow()} {next}
+                {arrow()} {tv(next)}
               </button>
             {/if}
             {#if application.stage === "offer"}
-              <input placeholder="E-0000" aria-label={t("labels.hireNumber")} bind:value={hireNumber} size="8" />
+              <input placeholder="E-0000" aria-label={t("labels.hireNumber")} bind:value={hireNumbers[application.pid]} size="8" />
               <button onclick={() => void move(application, "hired")}>{t("pages.requisitionsPid.hired")}</button>
             {/if}
           </td>

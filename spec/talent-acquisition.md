@@ -9,6 +9,9 @@ pure-core rules, off-path actions refused with the current state
 named (the PPM proposal-pipeline pattern). `filled` is reached when
 hires meet headcount.
 
+When several applicants have offers, each worker number draft belongs to one application. A refusal keeps
+the draft for retry. A successful hire clears only that application’s draft (WPM-T830).
+
 ## Applications (the ATS pipeline)
 
 Each application binds a candidate to a requisition and advances

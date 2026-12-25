@@ -218,7 +218,8 @@ async fn the_report_counts_incidents_and_pay_periods_below_a_floor() {
             request.post(&format!("/api/payroll-runs/{pid}/calculate")).await.assert_status_ok();
             // The last run stays calculated: it has not been approved, so it does not count.
             if i < 10 {
-                request.post(&format!("/api/payroll-runs/{pid}/approve")).await.assert_status_ok();
+                let revision = request.get(&format!("/api/payroll-runs/{pid}/payslips")).await.header("payroll-revision").to_str().unwrap().to_owned();
+                request.post(&format!("/api/payroll-runs/{pid}/approve?revision={revision}")).await.assert_status_ok();
             }
         }
 

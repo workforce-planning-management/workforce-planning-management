@@ -181,6 +181,16 @@ export function nextCursor(link: string | null): string | null {
   return null;
 }
 
+/** Keep a response header alongside the exact representation it describes. */
+export async function apiWithHeader<T>(
+  path: string,
+  name: string,
+  init?: { fetch?: typeof fetch },
+) {
+  const { parsed, response } = await send<T>(path, init);
+  return { body: parsed, header: response.headers.get(name) };
+}
+
 /** A GET of a paged answer whose body is not a bare list: the body and the next page's cursor. */
 export async function apiBodyPage<B>(
   path: string,

@@ -186,6 +186,8 @@ const proxy: RequestHandler = async ({
   for (const name of [
     "content-type",
     "etag",
+    "payroll-revision",
+    "idempotent-replayed",
     // The next page's signed cursor (WPM-T478). Its target is the service's path; the UI reads only its `cursor`.
     "link",
   ]) {

@@ -130,7 +130,22 @@ pub fn cost_lines(
     gross_minor: i64,
     earlier_gross_minor: i64,
 ) -> Result<Outcome, String> {
-    if gross_minor < 0 || earlier_gross_minor < 0 {
+    cost_lines_with_history(lines, class, gross_minor, Some(earlier_gross_minor))
+}
+
+/// As [`cost_lines`], with unknown earlier gross when the currency changed.
+/// Only capped lines depend on that amount.
+///
+/// # Errors
+///
+/// A negative amount or overflow.
+pub fn cost_lines_with_history(
+    lines: &[Line],
+    class: Option<&str>,
+    gross_minor: i64,
+    earlier: Option<i64>,
+) -> Result<Outcome, String> {
+    if gross_minor < 0 || earlier.is_some_and(|v| v < 0) {
         return Err("pay must not be negative".to_string());
     }
     let mut names: Vec<&str> = lines.iter().map(|l| l.name.as_str()).collect();
@@ -145,7 +160,7 @@ pub fn cost_lines(
                     .find(|l| l.name == name && l.class.as_deref() == Some(c))
             })
             .or_else(|| lines.iter().find(|l| l.name == name && l.class.is_none()));
-        let Some(line) = chosen else {
+        let Some(line) = chosen.filter(|l| l.wage_base_minor == 0 || earlier.is_some()) else {
             out.unresolved.push(name.to_string());
             continue;
         };
@@ -154,7 +169,7 @@ pub fn cost_lines(
         } else {
             let room = line
                 .wage_base_minor
-                .checked_sub(earlier_gross_minor)
+                .checked_sub(earlier.ok_or("missing wage base history")?)
                 .ok_or("employer cost overflows")?;
             gross_minor.min(room.max(0))
         };
@@ -181,6 +196,17 @@ mod tests {
 
     fn lines(items: &[&str]) -> Vec<Line> {
         parse_lines(&items.iter().map(ToString::to_string).collect::<Vec<_>>()).unwrap()
+    }
+
+    #[test]
+    fn unknown_history_only_affects_the_selected_capped_rate() {
+        let rates = lines(&["cap:100:100000", "flat:100:0"]);
+        let unknown = cost_lines_with_history(&rates, None, 10000, None).unwrap();
+        assert_eq!(unknown.unresolved, ["cap"]);
+        assert_eq!(unknown.total_minor().unwrap(), 100);
+        let known = cost_lines_with_history(&rates, None, 10000, Some(95000)).unwrap();
+        assert_eq!(known.unresolved, [] as [String; 0]);
+        assert_eq!(known.total_minor().unwrap(), 150);
     }
 
     #[test]
@@ -277,7 +303,11 @@ mod tests {
     }
 
     #[test]
-    fn negative_pay_is_refused() {
+    fn zero_pay_is_valid_and_negative_pay_is_refused() {
+        let rates = lines(&["cap:100:100000"]);
+        let zero = cost_lines(&rates, None, 0, 0).unwrap();
+        assert_eq!(zero.unresolved, [] as [String; 0]);
+        assert_eq!(zero.total_minor().unwrap(), 0);
         assert!(cost_lines(&[], None, -1, 0).is_err());
         assert!(cost_lines(&[], None, 0, -1).is_err());
     }

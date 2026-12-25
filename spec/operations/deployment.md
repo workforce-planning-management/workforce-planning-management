@@ -235,7 +235,8 @@ test fails if a task is neither scheduled there nor named as run by hand. Or sch
 running, so give it a grace period longer than your slowest job; a second signal ends the wait. It records when each job last
 succeeded (`scheduled_jobs`), and at start runs at once, one time, any job that should have run since. That makes up a day's
 reminders or sweep, but `snapshot_headcount` still records yesterday only, so a stop of several days leaves days with no figure. A job
-with no recorded success waits for its turn. Alert on `time() - scheduled_job_last_success_timestamp_seconds` from `/metrics.prom`,
+with no recorded success waits for its turn. A turn due while the scheduler reads that history runs as soon as the
+read finishes. A late wake-up runs each due job once (WPM-T831). Alert on `time() - scheduled_job_last_success_timestamp_seconds` from `/metrics.prom`,
 which has one series for each job that has ever succeeded. A job run by cron or a CronJob instead records nothing there.
 
 | Task | When | Why |

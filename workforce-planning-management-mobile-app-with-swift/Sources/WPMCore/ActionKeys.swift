@@ -4,7 +4,7 @@ import Foundation
 /// The keys of writes whose outcome is not known. When an answer is lost, the same action again goes out under the same key,
 /// and the service replays its first answer instead of doing it twice. Held in memory only (WPM-D227).
 public struct ActionKeys: Sendable {
-    /// How long after its first try the same action is still taken as a retry: ten minutes.
+    /// How long after its most recent failure the same action is still taken as a retry: ten minutes.
     public static let retryWithin: TimeInterval = 10 * 60
 
     private var held: [APIRequest: (key: String, since: Date)] = [:]
@@ -19,6 +19,11 @@ public struct ActionKeys: Sendable {
         let key = new()
         held[request] = (key, now)
         return key
+    }
+
+    /// Start a fresh retry window when the failure reaches the caller.
+    public mutating func failed(_ request: APIRequest, now: Date) {
+        if let previous = held[request] { held[request] = (previous.key, now) }
     }
 
     /// An action succeeded. Every key is let go: after another change, the same words again may mean "do it again", and a

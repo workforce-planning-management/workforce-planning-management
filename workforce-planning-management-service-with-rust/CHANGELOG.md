@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Approval requires the revision read with the payslips** (WPM-T830). Pass the `Payroll-Revision` header value as
+  `?revision=` on approval and on the new paged exceptions read. Reopen and recalculate legacy pending runs. A large
+  calculation returns null for both exception lists. Capped employer costs with mixed currencies are unresolved.
+- A scheduled turn due while the last successes load runs once (WPM-T831).
+
 ### Changed
 
 - **A place with a daily and a weekly overtime band states whether daily overtime counts towards the week** (WPM-D276, WPM-T826): the new jurisdiction setting `overtime.daily_counts_towards_weekly`.

@@ -202,7 +202,8 @@ async fn a_payroll_compliance_inspector_sees_anonymous_aggregates_and_nothing_el
             }
         };
         let approved = new_run("2026-07-01", "2026-07-31").await;
-        request.post(&format!("/api/payroll-runs/{approved}/approve")).add_header("authorization", svc.clone())
+        let revision = request.get(&format!("/api/payroll-runs/{approved}/payslips")).add_header("authorization", svc.clone()).await.header("payroll-revision").to_str().unwrap().to_owned();
+        request.post(&format!("/api/payroll-runs/{approved}/approve?revision={revision}")).add_header("authorization", svc.clone())
             .await.assert_status_ok();
         let calculated = new_run("2026-08-01", "2026-08-31").await;
 

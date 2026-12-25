@@ -640,8 +640,9 @@ async fn my_payslips_are_mine_and_a_query_changes_no_amount() {
             .await;
         assert_eq!(early.status_code(), 404);
 
+        let revision = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).add_header("authorization", svc.clone()).await.header("payroll-revision").to_str().unwrap().to_owned();
         request
-            .post(&format!("/api/payroll-runs/{run_pid}/approve"))
+            .post(&format!("/api/payroll-runs/{run_pid}/approve?revision={revision}"))
             .add_header("authorization", svc.clone())
             .await
             .assert_status_ok();

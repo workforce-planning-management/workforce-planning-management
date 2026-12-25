@@ -72,7 +72,7 @@ public class WpmApi(
 
     /** One action under one key until it succeeds. */
     private fun <T> write(request: HttpRequest, decode: (String) -> T): ApiResult<T> =
-        call(keys.keyed(request), decode).also { if (it is ApiResult.Ok) keys.succeeded() }
+        call(keys.keyed(request), decode).also { if (it is ApiResult.Ok) keys.succeeded() else keys.failed(request) }
 
     private fun <T> call(request: HttpRequest, decode: (String) -> T): ApiResult<T> {
         val response = try {

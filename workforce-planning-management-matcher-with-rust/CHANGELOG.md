@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.2 (2026-12-25)
+
+- **Similar spelling alone no longer counts as a nickname** (WPM-T831). The review floor needs equal normalized given names or a pair from the nickname table. Similarity still contributes to the score.
+
 - **A rehire with new contact details is proposed** (WPM-T807). When the family name and date of birth are the same, and the given name is the same or a nickname in the
   table, the decision is at least `Decision::Review`. Before, a different email and phone took the score to 0.64, under the review line. The score itself is unchanged, so a
   `Review` may now carry a score under `review_threshold`; a caller that compares scores itself should use the decision. This holds for `MatchConfig::strict` too.

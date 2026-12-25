@@ -9,19 +9,19 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 
 | Measure | Count |
 | --- | ---: |
-| Tasks done in `spec/tasks.md` | 635 |
+| Tasks done in `spec/tasks.md` | 637 |
 | Tasks not done (open or proposed) | 190 |
-| Highest task number marked done | WPM-T829 |
-| Database migrations | 154 |
+| Highest task number marked done | WPM-T831 |
+| Database migrations | 155 |
 | Controllers | 99 |
 | Pure rule modules | 136 |
-| OpenAPI paths | 557 |
-| Rust unit tests (`#[test]` in `src/`) | 1631 |
-| Rust request tests (`tests/requests/`) | 364 |
+| OpenAPI paths | 558 |
+| Rust unit tests (`#[test]` in `src/`) | 1634 |
+| Rust request tests (`tests/requests/`) | 365 |
 | Rust test binaries beside the request suite | 26 |
-| Front-end unit test files | 72 |
-| Front-end unit tests (`it(` / `test(`) | 479 |
-| Playwright tests (`test(`) | 449 |
+| Front-end unit test files | 73 |
+| Front-end unit tests (`it(` / `test(`) | 481 |
+| Playwright tests (`test(`) | 457 |
 | Front-end pages (`+page.svelte`) | 72 |
 | Content locales | 25 |
 | Topic files in `spec/` (not counting this one) | 76 |

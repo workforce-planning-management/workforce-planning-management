@@ -31,6 +31,11 @@
       cell: periodCell,
     },
     {
+      id: "organization_ref",
+      header: t("payrollCompliance.organization"),
+      sortable: true,
+    },
+    {
       id: "status",
       header: t("common.status"),
       sortable: true,

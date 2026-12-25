@@ -21,6 +21,17 @@ import Testing
         #expect(keys.key(for: ask("2027-07-01"), now: start) != first, "asked for again on purpose")
     }
 
+    @Test func failureRestartsTheRetryWindow() {
+        var keys = ActionKeys()
+        let request = ask("2027-07-01")
+        let key = keys.key(for: request, now: start)
+        keys.failed(request, now: start)
+        #expect(keys.key(for: request, now: start.addingTimeInterval(530)) == key)
+        keys.failed(request, now: start.addingTimeInterval(540))
+        #expect(keys.key(for: request, now: start.addingTimeInterval(660)) == key)
+        #expect(keys.key(for: request, now: start.addingTimeInterval(1140)) != key)
+    }
+
     @Test func aKeyIsNotKeptForLong() {
         var keys = ActionKeys()
         let first = keys.key(for: ask("2027-07-01"), now: start)
