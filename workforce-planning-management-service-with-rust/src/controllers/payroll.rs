@@ -757,6 +757,18 @@ async fn calculate_run(
                     holidays: &holidays,
                 },
             );
+            // Paying no premium here would leave out overtime the place's bands say is due (WPM-D276).
+            if found.reason == Some(crate::rules::statutory_overtime::DAILY_COUNTS_NOT_STATED) {
+                return Err(unprocessable(&format!(
+                    "payslip for {}: {} sets a daily and a longer overtime band, and overtime.daily_counts_towards_weekly does not say \
+                     whether minutes past the daily one also count towards the other",
+                    worker.worker_number,
+                    worker
+                        .work_jurisdiction
+                        .as_deref()
+                        .unwrap_or("the place of work"),
+                )));
+            }
             let premium = if found.name == "derived" {
                 found
                     .extra
@@ -1615,6 +1627,10 @@ fn statutory_outcome(
                 ot::Stacking::Add
             } else {
                 ot::Stacking::Highest
+            },
+            daily_counts: match get("overtime.daily_counts_towards_weekly") {
+                Resolution::Resolved { value, .. } => value.as_flag(),
+                _ => None,
             },
             kinds,
         };

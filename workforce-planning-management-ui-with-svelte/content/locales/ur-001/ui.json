@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "عہدے آپس میں مطابقت نہیں رکھتے",
     "reason_status_not_recorded": "اوور ٹائم کی حالت درج نہیں",
     "reason_bands_unreadable": "اوور ٹائم کے اصول پڑھے نہ جا سکے",
-    "reason_monthly_band": "ماہانہ حدیں شمار نہیں کی جاتیں"
+    "reason_monthly_band": "ماہانہ حدیں شمار نہیں کی جاتیں",
+    "reason_daily_counts_not_stated": "یہ طے نہیں کہ روزانہ کا اوور ٹائم ہفتے میں شمار ہوگا یا نہیں"
   },
   "mandatoryLearning": {
     "title": "قانونی اور لازمی تربیت",

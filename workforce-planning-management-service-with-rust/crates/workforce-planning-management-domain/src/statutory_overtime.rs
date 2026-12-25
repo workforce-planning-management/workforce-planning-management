@@ -5,6 +5,9 @@
 //! points. A minute worked past a band's threshold in its period is paid at that band's multiplier. Where bands overlap, the rule set
 //! says whether the highest multiplier applies ([`Stacking::Highest`], no pyramiding) or the premiums add ([`Stacking::Add`]).
 //!
+//! **Whether minutes past a daily band also count towards the week** is the law of the place, and places differ (WPM-D276). It is a
+//! stated fact, [`Rules::daily_counts`]; where a daily and a longer band are both set and nobody stated it, nothing is derived.
+//!
 //! **Exemption is a recorded fact, never inferred** from a role's duties: an exempt post has nothing to derive, and an unrecorded status
 //! is `Unknown`, never "no overtime". No rule set configured says so ([`Outcome::NoLimitConfigured`]). The figures here are
 //! parameters a deployer enters; none is built in. Pay uses the base hourly rate as the regular rate, and says so.
@@ -20,6 +23,10 @@ const NO_EXTRA_BP: u32 = 0;
 
 /// The most minutes in a day.
 const DAY: u32 = 1_440;
+
+/// Why nothing is derived where a daily and a weekly (or monthly) band are both set and nobody stated whether the minutes past the daily
+/// one also count towards the longer one.
+pub const DAILY_COUNTS_NOT_STATED: &str = "daily_counts_not_stated";
 
 /// The period a band's threshold is counted over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,8 +98,29 @@ pub struct Rules {
     pub bands: Vec<Band>,
     /// How overlapping bands combine.
     pub stacking: Stacking,
+    /// Whether minutes past a daily band also count towards a weekly or monthly band's threshold; `None` where nobody stated it.
+    pub daily_counts: Option<bool>,
     /// The multipliers for a rest day and a holiday. They combine with the bands as another band would.
     pub kinds: Kinds,
+}
+
+impl Rules {
+    /// Whether a daily and a longer band are both set and nobody stated how the one counts towards the other.
+    fn lacks_daily_counts(&self) -> bool {
+        self.daily_counts.is_none()
+            && self.bands.iter().any(|b| b.period == Period::Day)
+            && self.bands.iter().any(|b| b.period != Period::Day)
+    }
+
+    /// Whether the minute at `day_pos` of a day counts towards the week and the month: every minute does, unless the rules leave out
+    /// those past a daily band and this is one.
+    fn counts_beyond_the_day(&self, day_pos: u32) -> bool {
+        self.daily_counts != Some(false)
+            || !self
+                .bands
+                .iter()
+                .any(|b| b.period == Period::Day && day_pos > b.threshold_minutes)
+    }
 }
 
 /// Read a bands setting: each name is `period:threshold_minutes:multiplier_bp`, and the one name `none` is no bands. A name that does not
@@ -458,6 +486,9 @@ pub fn derive_kinds(
     if rules.bands.is_empty() && rules.kinds == Kinds::default() {
         return Outcome::NoLimitConfigured;
     }
+    if rules.lacks_daily_counts() {
+        return Outcome::NotDerived(DAILY_COUNTS_NOT_STATED);
+    }
     minutes_at_each(rules, days, month_before_minutes)
         .map_or(Outcome::NotDerived("overflow"), |minutes_at| {
             Outcome::Derived(Derived { minutes_at })
@@ -471,10 +502,15 @@ fn minutes_at_each(
     month_before_minutes: u32,
 ) -> Option<BTreeMap<u32, u32>> {
     let mut minutes_at: BTreeMap<u32, u32> = BTreeMap::new();
-    let mut week_pos: u32 = 0;
+    // The minutes of the week so far that count towards it.
+    let mut counted: u32 = 0;
     for (worked, kind) in days {
         for day_pos in 1..=(*worked).min(DAY) {
-            week_pos = week_pos.checked_add(1)?;
+            // This minute's place in the week. One that does not count is still past the week's threshold where the others filled it.
+            let week_pos = counted.checked_add(1)?;
+            if rules.counts_beyond_the_day(day_pos) {
+                counted = week_pos;
+            }
             let bp = multiplier(
                 rules,
                 day_pos,
@@ -502,6 +538,7 @@ mod tests {
         let rules = Rules {
             bands: vec![band(Period::Day, 8, 12_500), band(Period::Week, 40, 15_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         };
         let first = jiff::civil::date(2026, 7, 20);
@@ -553,6 +590,7 @@ mod tests {
             let rules = Rules {
                 bands: vec![band_of],
                 stacking: Stacking::Highest,
+                daily_counts: Some(true),
                 kinds: Kinds::default(),
             };
             let days: BTreeMap<Date, u32> = (0..).zip(worked).map(|(n, m)| (on(n), *m)).collect();
@@ -581,6 +619,7 @@ mod tests {
         Rules {
             bands: vec![band(Period::Week, 40, 15_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         }
     }
@@ -590,6 +629,7 @@ mod tests {
         let rules = Rules {
             bands: Vec::new(),
             stacking: Stacking::Add,
+            daily_counts: Some(true),
             kinds: Kinds {
                 rest_day_bp: Some(5_000),
                 holiday_bp: None,
@@ -637,6 +677,7 @@ mod tests {
         let rules = Rules {
             bands: vec![band(Period::Day, 8, 15_000), band(Period::Day, 12, 20_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         };
         let eight = derived(derive(Status::NonExempt, &rules, &[8 * H], 0));
@@ -669,6 +710,7 @@ mod tests {
             &Rules {
                 bands: bands.clone(),
                 stacking: Stacking::Highest,
+                daily_counts: Some(true),
                 kinds: Kinds::default(),
             },
             &days,
@@ -685,6 +727,7 @@ mod tests {
             &Rules {
                 bands,
                 stacking: Stacking::Add,
+                daily_counts: Some(true),
                 kinds: Kinds::default(),
             },
             &days,
@@ -698,10 +741,63 @@ mod tests {
     }
 
     #[test]
+    fn daily_overtime_counts_towards_the_week_only_where_the_rules_say_so() {
+        let rules = |daily_counts| Rules {
+            bands: vec![band(Period::Day, 8, 12_500), band(Period::Week, 40, 15_000)],
+            stacking: Stacking::Highest,
+            kinds: Kinds::default(),
+            daily_counts,
+        };
+        let at = |daily_counts, days: &[u32]| {
+            derived(derive(Status::NonExempt, &rules(daily_counts), days, 0)).minutes_at
+        };
+        // Five days of ten hours. Counted twice, the whole last day is past forty; counted once, only its last two hours are.
+        let five = [10 * H; 5];
+        assert_eq!(
+            at(Some(true), &five),
+            BTreeMap::from([(REGULAR_BP, 32 * H), (12_500, 8 * H), (15_000, 10 * H)])
+        );
+        assert_eq!(
+            at(Some(false), &five),
+            BTreeMap::from([(REGULAR_BP, 40 * H), (12_500, 8 * H), (15_000, 2 * H)])
+        );
+        // A sixth day is past forty in full either way.
+        let six = [10 * H; 6];
+        assert_eq!(at(Some(false), &six)[&15_000], 12 * H);
+        // A week with no long day is the same either way.
+        let level = [8 * H; 6];
+        assert_eq!(at(Some(true), &level), at(Some(false), &level));
+        // Nobody stated it: not derived, and never one of the two. An exempt post and one band alone do not need it.
+        assert_eq!(
+            derive(Status::NonExempt, &rules(None), &five, 0),
+            Outcome::NotDerived(DAILY_COUNTS_NOT_STATED)
+        );
+        assert_eq!(
+            derive_period(Status::NonExempt, &rules(None), &[five.to_vec()]),
+            Outcome::NotDerived(DAILY_COUNTS_NOT_STATED)
+        );
+        assert_eq!(
+            derive(Status::Exempt, &rules(None), &five, 0),
+            Outcome::Exempt
+        );
+        for alone in [band(Period::Day, 8, 12_500), band(Period::Week, 40, 15_000)] {
+            let one = Rules {
+                bands: vec![alone],
+                ..rules(None)
+            };
+            assert!(matches!(
+                derive(Status::NonExempt, &one, &five, 0),
+                Outcome::Derived(_)
+            ));
+        }
+    }
+
+    #[test]
     fn a_monthly_band_counts_from_what_was_worked_earlier_in_the_month() {
         let rules = Rules {
             bands: vec![band(Period::Month, 100, 15_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         };
         let d = derived(derive(Status::NonExempt, &rules, &[8 * H; 5], 80 * H));
@@ -725,6 +821,7 @@ mod tests {
         let none = Rules {
             bands: vec![],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         };
         assert_eq!(
@@ -738,6 +835,7 @@ mod tests {
         let rules = Rules {
             bands: vec![band(Period::Week, 1, 5_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         };
         let d = derived(derive(Status::NonExempt, &rules, &[2 * H], 0));
@@ -804,6 +902,7 @@ mod tests {
         let monthly = Rules {
             bands: vec![band(Period::Month, 100, 15_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds::default(),
         };
         assert_eq!(
@@ -883,6 +982,7 @@ mod tests {
         let rules = Rules {
             bands: vec![band(Period::Week, 40, 15_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds {
                 rest_day_bp: Some(20_000),
                 holiday_bp: Some(30_000),
@@ -904,6 +1004,7 @@ mod tests {
         let rules = Rules {
             bands: vec![band(Period::Day, 8, 15_000)],
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             kinds: Kinds {
                 rest_day_bp: None,
                 holiday_bp: Some(20_000),
@@ -928,6 +1029,7 @@ mod tests {
         let add = Rules {
             bands: vec![band(Period::Day, 8, 15_000)],
             stacking: Stacking::Add,
+            daily_counts: Some(true),
             kinds,
         };
         let day = [(9 * H, DayKind::Holiday)];
@@ -936,6 +1038,7 @@ mod tests {
         assert_eq!(got.minutes_at[&25_000], H);
         let highest = Rules {
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
             ..add
         };
         let got = derived(derive_kinds(Status::NonExempt, &highest, &day, 0));
@@ -1042,6 +1145,7 @@ mod tests {
             bands: vec![band(Period::Day, 0, 15_000)],
             kinds: Kinds::default(),
             stacking: Stacking::Highest,
+            daily_counts: Some(true),
         };
         assert_eq!(
             derive(Status::NonExempt, &rules, &[1], u32::MAX),
@@ -1055,6 +1159,7 @@ mod tests {
             ],
             kinds: Kinds::default(),
             stacking: Stacking::Add,
+            daily_counts: Some(true),
         };
         assert_eq!(
             derive(Status::NonExempt, &stacked, &[1], 0),

@@ -3078,7 +3078,8 @@
     "reason_positions_disagree": "Должности не совпадают",
     "reason_status_not_recorded": "Статус сверхурочных не записан",
     "reason_bands_unreadable": "Не удалось прочитать правила сверхурочных",
-    "reason_monthly_band": "Месячные лимиты не рассчитываются"
+    "reason_monthly_band": "Месячные лимиты не рассчитываются",
+    "reason_daily_counts_not_stated": "Не указано, учитывается ли ежедневная сверхурочная работа в недельной"
   },
   "mandatoryLearning": {
     "title": "Обязательное обучение по закону и по правилам организации",

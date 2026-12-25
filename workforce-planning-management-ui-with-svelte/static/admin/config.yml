@@ -4141,6 +4141,7 @@ collections:
               - { name: "reason_status_not_recorded", label: "Reason_status_not_recorded", widget: string, required: false, i18n: true }
               - { name: "reason_bands_unreadable", label: "Reason_bands_unreadable", widget: string, required: false, i18n: true }
               - { name: "reason_monthly_band", label: "Reason_monthly_band", widget: string, required: false, i18n: true }
+              - { name: "reason_daily_counts_not_stated", label: "Reason_daily_counts_not_stated", widget: string, required: false, i18n: true }
           - name: "mandatoryLearning"
             label: "Mandatory Learning"
             widget: object

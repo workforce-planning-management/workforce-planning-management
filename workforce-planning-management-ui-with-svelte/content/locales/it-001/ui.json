@@ -3068,7 +3068,8 @@
     "reason_positions_disagree": "Le posizioni sono in disaccordo",
     "reason_status_not_recorded": "Stato dello straordinario non registrato",
     "reason_bands_unreadable": "Le regole sullo straordinario non si sono potute leggere",
-    "reason_monthly_band": "I limiti mensili non vengono ricavati"
+    "reason_monthly_band": "I limiti mensili non vengono ricavati",
+    "reason_daily_counts_not_stated": "Non è indicato se lo straordinario giornaliero conta per la settimana"
   },
   "mandatoryLearning": {
     "title": "Formazione di legge e obbligatoria",

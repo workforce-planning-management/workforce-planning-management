@@ -3048,7 +3048,8 @@
     "reason_positions_disagree": "ポジションの内容が一致しません",
     "reason_status_not_recorded": "時間外労働の区分が記録されていません",
     "reason_bands_unreadable": "時間外労働のルールを読み取れませんでした",
-    "reason_monthly_band": "月単位の上限は算出されません"
+    "reason_monthly_band": "月単位の上限は算出されません",
+    "reason_daily_counts_not_stated": "1日の時間外労働を週の時間に算入するかどうかが設定されていません"
   },
   "mandatoryLearning": {
     "title": "法定研修と必須研修",

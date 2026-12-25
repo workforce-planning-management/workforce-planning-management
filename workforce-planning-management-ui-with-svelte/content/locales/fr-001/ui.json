@@ -3068,7 +3068,8 @@
     "reason_positions_disagree": "Les postes ne concordent pas",
     "reason_status_not_recorded": "Statut d'heures supplémentaires non enregistré",
     "reason_bands_unreadable": "Règles d'heures supplémentaires illisibles",
-    "reason_monthly_band": "Les limites mensuelles ne sont pas calculées"
+    "reason_monthly_band": "Les limites mensuelles ne sont pas calculées",
+    "reason_daily_counts_not_stated": "Il n'est pas précisé si les heures supplémentaires journalières comptent dans la semaine"
   },
   "mandatoryLearning": {
     "title": "Formations légales et obligatoires",

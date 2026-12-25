@@ -3048,7 +3048,8 @@
     "reason_positions_disagree": "职位不一致",
     "reason_status_not_recorded": "未记录加班状态",
     "reason_bands_unreadable": "无法读取加班规则",
-    "reason_monthly_band": "不推算每月上限"
+    "reason_monthly_band": "不推算每月上限",
+    "reason_daily_counts_not_stated": "未设置每日加班是否计入每周工时"
   },
   "mandatoryLearning": {
     "title": "法定及必修培训",

@@ -1296,6 +1296,93 @@ async fn the_overtime_premium_is_in_gross_and_the_check_follows_the_seat_and_the
     .await;
 }
 
+// Whether daily overtime counts towards the week is a fact of the place (WPM-D276): two places with the same bands and the same hours pay
+// different premiums, and a place where nobody stated it is refused, by name, and never paid as if no overtime were due.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn daily_overtime_counts_towards_the_week_as_the_place_states_and_is_refused_unstated() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let state = |code: &str, key: &str, value: Value| {
+            let body = json!({ "organization_ref": org, "code": code, "key": key, "value": value,
+                               "effective_from": "2000-01-01", "source": "synthetic test profile", "status": "example" });
+            let request = &request;
+            async move {
+                request.post("/api/jurisdiction-parameters").json(&body).await.assert_status_ok();
+            }
+        };
+        let mut pids = std::collections::BTreeMap::new();
+        for (number, code) in [("DW-ONCE", "XA"), ("DW-TWICE", "XB"), ("DW-UNSTATED", "XC")] {
+            let pid = seed_worker!(&request, &org, number, Some(3_600_000)).await;
+            activate!(&request, &pid).await;
+            request
+                .put(&format!("/api/workers/{pid}"))
+                .json(&json!({ "work_jurisdiction": code }))
+                .await
+                .assert_status_ok();
+            let seat: Value = request
+                .post("/api/positions")
+                .json(&json!({ "organization_ref": org, "cost_centre": "CC-DW", "title": number,
+                               "budget_fte_percent": 100, "funding_kind": "core", "overtime_status": "non_exempt" }))
+                .await
+                .json();
+            let seat = seat["pid"].as_str().unwrap().to_string();
+            for (path, body) in [("status", json!({ "to": "approved" })), ("holder", json!({ "worker_pid": pid }))] {
+                let path = format!("/api/positions/{seat}/{path}");
+                let made = if path.ends_with("status") { request.post(&path) } else { request.put(&path) };
+                made.json(&body).await.assert_status_ok();
+            }
+            // Monday 2026-07-06 to Friday 2026-07-10: ten hours a day.
+            for day in 6..=10 {
+                let entry = json!({ "worked_on": format!("2026-07-{day:02}"), "minutes": 600 });
+                approved_time(&request, &pid, entry).await;
+            }
+            request
+                .post("/api/jurisdictions")
+                .json(&json!({ "organization_ref": org, "code": code, "layer": "national" }))
+                .await
+                .assert_status_ok();
+            state(code, "overtime.bands", json!(["day:480:12500", "week:2400:15000"])).await;
+            pids.insert(number, pid);
+        }
+        state("XA", "overtime.daily_counts_towards_weekly", json!(false)).await;
+        state("XB", "overtime.daily_counts_towards_weekly", json!(true)).await;
+
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run_pid = run["pid"].as_str().unwrap().to_string();
+        let refused = request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        for named in ["DW-UNSTATED", "XC", "overtime.daily_counts_towards_weekly"] {
+            assert!(refused.text().contains(named), "{named}: {}", refused.text());
+        }
+        let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        assert_eq!(slips.as_array().map(Vec::len), Some(0), "a refused calculation pays nobody");
+
+        state("XC", "overtime.daily_counts_towards_weekly", json!(false)).await;
+        request.post(&format!("/api/payroll-runs/{run_pid}/calculate")).await.assert_status_ok();
+        let check: Value = request.get(&format!("/api/payroll-runs/{run_pid}/overtime-check")).await.json();
+        let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        let of = |list: &Value, number: &str| {
+            list.as_array().unwrap().iter().find(|w| w["worker_pid"] == pids[number].as_str()).cloned().unwrap()
+        };
+        for (number, minutes_at) in [
+            ("DW-ONCE", json!({ "10000": 2400, "12500": 480, "15000": 120 })),
+            ("DW-TWICE", json!({ "10000": 1920, "12500": 480, "15000": 600 })),
+            ("DW-UNSTATED", json!({ "10000": 2400, "12500": 480, "15000": 120 })),
+        ] {
+            let row = of(&check["workers"], number);
+            assert_eq!(row["minutes_at"], minutes_at, "{number}: {row}");
+            assert_eq!(of(&slips, number)["statutory_overtime_minor"], row["premium_minor"], "{number}");
+        }
+    })
+    .await;
+}
+
 // A rest day and a stored holiday are paid at their own multipliers where the place sets them (WPM-T426); a place with neither
 // parameter pays them as ordinary days, and a place with no weekend configured never guesses a rest day.
 #[tokio::test]

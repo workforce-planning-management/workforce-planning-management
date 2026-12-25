@@ -3048,7 +3048,8 @@
     "reason_positions_disagree": "직위 정보가 일치하지 않음",
     "reason_status_not_recorded": "초과근무 구분이 기록되지 않음",
     "reason_bands_unreadable": "초과근무 규칙을 읽을 수 없음",
-    "reason_monthly_band": "월 단위 한도는 산출되지 않음"
+    "reason_monthly_band": "월 단위 한도는 산출되지 않음",
+    "reason_daily_counts_not_stated": "일일 연장근로를 주간 시간에 포함할지 설정되지 않았습니다"
   },
   "mandatoryLearning": {
     "title": "법정 및 필수 교육",
