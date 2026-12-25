@@ -8695,8 +8695,10 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       workers included; a benefit in another currency is refused at enrolment or reported by the run; an absent salary is unknown, not 0.
       *Done 2026-12-24:* the run reports the benefit, because a salary can change currency after the enrolment; its page shows it in the 21 languages (AI-written,
       unreviewed). The absent salary has no test of its own.
-- [ ] WPM-T773 (2026-12-22) **A monthly minimum wage is compared by the month.** *(WPM-R218, WPM-D267)* Medium. Pay of exactly the monthly minimum is
-      `below` in a month of 31 calendar days, and pay 7.5% under it is `ok` in February (run). **Owner:** WPM-D267.
+- [x] WPM-T773 (2026-12-22) **A monthly minimum wage is compared by the month.** *(WPM-R218, WPM-D267)* Medium. Pay of exactly the monthly minimum was
+      `below` in a month of 31 calendar days, and pay 7.5% under it was `ok` in February (run). The owner decided WPM-D267 on 2026-12-25.
+      *Done 2026-12-25:* `minimum_wage::Period` is a calendar month or a number of calendar days. Tests: months of 28, 29, 30 and 31, twelve and fourteen payments, half
+      time, and January and February through the API.
 - [x] WPM-T774 (2026-12-22) **The start check and the what-if agree, and an unknown is not a fit.** *(WPM-D141)* Medium. A silent peer's pool answers
       unknown in the start check (missed by WPM-T366); a shift past the horizon does not count; changes for one pool and month are added before the
       limit (all run). **Acceptance:** a test that both give one answer for the same case.

@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   org chart, vacancies, applicants, succession, training, skills, ergonomics, working time, health clearance and the headcount history now follow the single record.
   *Upgrade:* give these attributes only to people who may see every organization; use an `hr_admin` or `payroll_admin` membership for the rest, who see what they saw.
 
+### Fixed
+
+- **A monthly minimum wage is compared by the month** (WPM-D267, WPM-T773). The floor followed the number of calendar days, so pay of exactly the monthly minimum was `below`
+  in a month of 31, and pay 7.5% under it was `ok` in February. A check of an old run may now answer differently; hourly floors are unchanged.
+
 ## [0.3.0] - 2026-12-25
 
 A minor version, because some requests must now carry more and some answers changed: read every line marked *Upgrade*.

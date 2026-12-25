@@ -625,11 +625,12 @@ FTE by those minutes scales the rate twice. **Decided:** hourly rate = full-time
 overtime and for the statutory premium; FTE scales base pay only. **Rejected:** scaling the month's minutes by FTE, which gives the same figure with
 more rounding. See [payroll-compensation.md](payroll-compensation.md).
 
-## WPM-D267 — A monthly minimum wage is compared by the month for a monthly run (proposed 2026-12-22, for the owner)
+## WPM-D267 — A monthly minimum wage is compared by the month for a monthly run (decided by the owner, 2026-12-25)
 
 WPM-R218. The floor for a period is a share of the year by calendar days, but a run is always one calendar month (WPM-D261) paid one twelfth of the
-year. So the same pay passes in February and fails in January. **Proposed:** for a whole calendar month, compare with one twelfth of the yearly
-floor, scaled by FTE; keep the share by calendar days for any other period. This changes what WPM-T414 described, so the owner decides. See
+year. So the same pay passed in February and failed in January. **Decided:** for a whole calendar month, compare with one twelfth of the yearly
+floor, scaled by FTE; keep the share by calendar days for any other period, which only a run opened before WPM-D261 can have. This changes what
+WPM-T414 described. **Rejected:** the share by calendar days for a month as well, whose answer depends on the month's length. See
 [statutory-pay-protections.md](statutory-pay-protections.md).
 
 ## WPM-D268 — Coverage floors only rise, and the interface is measured with all its tests (proposed 2026-12-22, part built 2026-12-24)

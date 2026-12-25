@@ -162,8 +162,9 @@ large (back pay, naming, an offence for missing records), and it needs no new pe
 is **indicative**; it does not model accommodation offsets, tips, piece work, apprentices' special rules or which pay counts, and a
 passing check is not a statement of compliance.
 
-**Proposed 2026-12-22 (WPM-D267, WPM-T773, for the owner):** for a run of one calendar month, compare a monthly floor with one twelfth of the yearly
-figure. Today the floor follows the number of calendar days, so pay of exactly the monthly minimum is `below` in a month of 31 calendar days.
+**A monthly floor is compared by the month (WPM-D267, WPM-T773, the owner's decision of 2026-12-25):** for a run of one calendar month, pay is compared with one
+twelfth of the yearly figure (the monthly floor × its payments a year ÷ 12 × FTE), so pay of exactly the monthly minimum meets it in every month. Any other
+period keeps the share of the year by calendar days. *Not modelled:* a month in which somebody started or left; a payslip pays the whole month (WPM-T670).
 
 Parameters (registry, dated, one key per band, in minor units of the profile's currency): `minimum_wage.hourly_minor.adult`,
 `.age_18_to_20`, `.under_18` and `.apprentice`, with the age cut-offs as their own integer parameters, combined **strictest-min** (the

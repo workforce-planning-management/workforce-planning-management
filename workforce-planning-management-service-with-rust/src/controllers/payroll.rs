@@ -1264,9 +1264,7 @@ pub(crate) async fn check_minimum_wage(
     let empty = super::jurisdictions::Profile::default();
     let profile = profiles.get(&run.organization_ref).unwrap_or(&empty);
     let as_of = run.period_end.get();
-    let period_days = crate::dates::days_between(run.period_start.get(), run.period_end.get())
-        .checked_add(1)
-        .ok_or_else(|| super::internal("the run's day count overflowed"))?;
+    let period = mw::Period::between(run.period_start.get(), run.period_end.get());
 
     let mut counts: BTreeMap<&'static str, u64> = ["below", "near", "ok", "none_by_law", "unknown"]
         .into_iter()
@@ -1333,7 +1331,7 @@ pub(crate) async fn check_minimum_wage(
             let inputs = mw::Inputs {
                 pay_minor: slip.gross_minor,
                 worked_minutes: minutes.get(&slip.worker_pid).copied().unwrap_or(0),
-                period_days,
+                period,
                 fte_percent: i64::from(worker.fte_percent),
                 payments_per_year: int(mw::PAYMENTS_PER_YEAR_KEY)
                     .unwrap_or(mw::DEFAULT_PAYMENTS_PER_YEAR),
