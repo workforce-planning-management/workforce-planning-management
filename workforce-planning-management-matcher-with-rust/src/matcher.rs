@@ -1006,6 +1006,14 @@ mod tests {
             without(|w| (w.email, w.given_name) = (9.0, 0.0)),
             Decision::NoMatch
         );
+        assert_eq!(
+            without(|w| (w.email, w.family_name) = (9.0, 0.0)),
+            Decision::NoMatch
+        );
+        assert_eq!(
+            without(|w| (w.email, w.date_of_birth) = (9.0, 0.0)),
+            Decision::NoMatch
+        );
     }
 
     #[test]

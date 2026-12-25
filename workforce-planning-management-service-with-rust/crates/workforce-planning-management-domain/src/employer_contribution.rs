@@ -303,7 +303,11 @@ mod tests {
     }
 
     #[test]
-    fn negative_pay_is_refused() {
+    fn zero_pay_is_valid_and_negative_pay_is_refused() {
+        let rates = lines(&["cap:100:100000"]);
+        let zero = cost_lines(&rates, None, 0, 0).unwrap();
+        assert!(zero.unresolved.is_empty());
+        assert_eq!(zero.total_minor().unwrap(), 0);
         assert!(cost_lines(&[], None, -1, 0).is_err());
         assert!(cost_lines(&[], None, 0, -1).is_err());
     }
