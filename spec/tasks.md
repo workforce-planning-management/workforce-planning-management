@@ -6224,9 +6224,11 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   answer as accepted, rejected or deferred. A rejected delivery is not retried, and a deferred one that runs out of retries
   is marked given up. The webhook admin screen lists given-up deliveries with the reason, the last answer and the attempt
   count, never the payload. (M)
+  *Agreed by the owner on 2026-12-25, to be built later.*
 - [ ] WPM-T517 **Replay a chosen batch** (WPM-R250, WPM-D198). An administrator selects given-up deliveries and replays
   them. Each keeps its event id and gains a replay id; the replay is audited and safe to run again; no payload is logged.
   Needs WPM-T516. (M)
+  *Agreed by the owner on 2026-12-25, to be built later.*
 - [ ] WPM-T518 **A catalogue of metric and log-event names** (WPM-R252). List every metric and event, with its labels, in
   [rust-tracing-stack.md](rust-tracing-stack.md). A test asserts the emitted names match the list exactly, and that no
   label value comes from a person's data. Flag any listed metric that nothing emits. (M)
@@ -9048,3 +9050,16 @@ some are closed already.
       34.4% for WPMUI. Both CI script test suites passed. No device tests. WPM-T802 and WPM-T803 track the remaining
       service and interface coverage work. Across WPM-T830 and WPM-T831, 1,684 Rust workspace tests and checks passed.
       Clippy passed with warnings denied for the libraries and the three selected integration test targets.
+
+### Agreed by the owner on 2026-12-25, not started
+
+With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay) were agreed the same day.
+
+- [ ] WPM-T832 (2026-12-25) **GitHub requires `every gate` on `main`.** *(WPM-R308)* Medium. The step WPM-T799 left to the owner. Make the check `every gate` required in the
+      branch protection of `main` (a repository setting, not a file). Then read the setting back, see on a pull request that a merge waits for the check, and bring
+      row T21 of the [threat model](governance/threat-model.md) and [production-readiness.md](production-readiness.md) into line. The two jobs of `mobile.yml` stay
+      outside it. (S)
+- [ ] WPM-T833 (2026-12-25) **The container base images are kept current.** Medium. Before the release after 0.4.0, move the Debian image pinned in the service's `Containerfile` to
+      its current digest, then build, start and scan the image. Have Dependabot watch the `Containerfile`s and the `Dockerfile`, with the same seven calendar days'
+      wait as the other entries. The comment in `.github/dependabot.yml` says that Dependabot does not read a `Containerfile`: check that first, and if it is still
+      so, choose another way to notice a newer digest. (S)
