@@ -291,6 +291,30 @@ pub(crate) fn is_org_unscoped(caller: &crate::auth::MaybeAuthUser) -> bool {
     })
 }
 
+/// The organizations whose people a list may show the caller: `None` is every organization, with sign-in off and for an HR,
+/// payroll, service or administrator persona in the token itself, who may open one of these records in any organization and
+/// so sees them all in the list (WPM-T819, WPM-D242). Anyone else sees the organizations they are a member of.
+///
+/// For a list of records that [`ensure_worker_in_scope`] or [`ensure_org_writable`] guards one by one. A list whose
+/// single record answers to membership alone ([`ensure_org_in_scope`]) asks
+/// [`scope_organization_refs`](crate::models::memberships::scope_organization_refs) itself.
+///
+/// # Errors
+///
+/// A database error.
+pub(crate) async fn list_scope(
+    ctx: &AppContext,
+    caller: &crate::auth::MaybeAuthUser,
+) -> Result<Option<Vec<String>>> {
+    if caller
+        .claims()
+        .is_some_and(crate::need_to_know::has_privileged_attrs)
+    {
+        return Ok(None);
+    }
+    crate::models::memberships::scope_organization_refs(ctx, caller.claims()).await
+}
+
 /// A write into an organization needs it in the caller's scope; a persona by attribute is outside
 /// organization scope (WPM-R302, WPM-D242). `404` when out of scope, as for every scoped read.
 ///

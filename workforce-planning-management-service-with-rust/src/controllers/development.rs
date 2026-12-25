@@ -1009,7 +1009,7 @@ async fn expiring_training(
     let horizon = crate::controllers::tally::date_plus_days(today, within_days)?;
     let window = super::window(&page)?;
     let (limit, offset) = window.bounds();
-    let refs = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = super::list_scope(&ctx, &caller).await?;
     // Filtered before the page is cut (WPM-T785).
     let rows = sqlx::query_as!(
         training_enrollments::Model,
@@ -1103,7 +1103,7 @@ async fn list_succession(
 ) -> Result<Response> {
     let window = super::window(&page)?;
     let (limit, offset) = window.bounds();
-    let refs = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = super::list_scope(&ctx, &caller).await?;
     // Filtered before the page is cut (WPM-T785). A plan belongs to its incumbent's organization.
     let plans = sqlx::query_as!(
         succession_plans::Model,
@@ -1212,19 +1212,18 @@ async fn add_succession_candidate(
 /// with no `ready_now` candidate (WPM-R12).
 #[debug_handler]
 async fn succession_gaps(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
-    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
-        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
-    {
-        let pids: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
-        )
-        .bind(&orgs)
-        .fetch_all(db::pool(&ctx))
-        .await?;
-        Some(pids.into_iter().collect())
-    } else {
-        None
-    };
+    let scoped_workers: Option<std::collections::HashSet<Uuid>> =
+        if let Some(orgs) = super::list_scope(&ctx, &caller).await? {
+            let pids: Vec<Uuid> = sqlx::query_scalar(
+                "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+            )
+            .bind(&orgs)
+            .fetch_all(db::pool(&ctx))
+            .await?;
+            Some(pids.into_iter().collect())
+        } else {
+            None
+        };
     let gaps = sqlx::query_as!(
         succession_plans::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, role_title, department, criticality,

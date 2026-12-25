@@ -720,3 +720,193 @@ async fn a_list_across_organizations_shows_a_reader_their_own() {
     })
     .await;
 }
+
+/// What the lists below read besides [`side`]: a certificate about to end, a workstation problem, a place on a learning path, a headcount
+/// snapshot and a group, for a contractor whose end date nobody has recorded.
+async fn more_of(ctx: &axa::AppContext, org: &str, worker: uuid::Uuid, shared: uuid::Uuid) {
+    let assessment = uuid::Uuid::new_v4();
+    for query in [
+        format!("UPDATE workers SET employment_type = 'contractor' WHERE pid = '{worker}'"),
+        format!(
+            "INSERT INTO training_enrollments (pid, worker_pid, course_ref, status, completed_on, certificate_expires_on) VALUES (gen_random_uuid(), '{worker}', 'course:{shared}', 'completed', CURRENT_DATE - 300, CURRENT_DATE + 7)"
+        ),
+        format!(
+            "INSERT INTO ergonomic_assessments (pid, worker_pid, workstation, status) VALUES ('{assessment}', '{worker}', 'Desk', 'open')"
+        ),
+        format!(
+            "INSERT INTO ergonomic_items (pid, assessment_pid, name, item_key, ok) VALUES (gen_random_uuid(), '{assessment}', 'Chair', 'chair', false)"
+        ),
+        format!(
+            "INSERT INTO path_enrollments (pid, path_pid, worker_pid) VALUES (gen_random_uuid(), '{shared}', '{worker}')"
+        ),
+        format!(
+            "INSERT INTO headcount_snapshots (pid, organization_ref, department, as_of, headcount, fte_percent_total) VALUES (gen_random_uuid(), '{org}', 'engineering', '2026-01-31', 1, 100)"
+        ),
+        format!(
+            "INSERT INTO groups (pid, organization_ref, scope, name, kind) VALUES (gen_random_uuid(), '{org}', 'organization', '{org}', 'team')"
+        ),
+    ] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(query.clone()))
+            .execute(workforce_planning_management::db::pool(ctx))
+            .await
+            .unwrap_or_else(|e| panic!("{query}: {e}"));
+    }
+}
+
+/// An HR, payroll, service or administrator persona opens one record in any organization, so a list of those records shows it every
+/// organization's, with no membership at all (WPM-T819). HR by membership still sees its own organization only, in each of the same
+/// lists; so does occupational health, which the owner's decision does not name; and a list whose single record is read by membership
+/// alone (a group) stays as narrow as the record.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn a_list_shows_every_organization_to_a_persona_who_may_open_each_record() {
+    let (_keys, kid) = init_scope_env();
+    unsafe {
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_HEALTH_REQUIREMENTS_BASIS",
+            "a basis for the test",
+        );
+    }
+    let reader = uuid::Uuid::new_v4();
+    let as_member = bearer(sign_as(&kid, &reader.to_string(), &[]));
+    let persona = |attr: &str, value: &str| {
+        bearer(sign_as(
+            &kid,
+            &uuid::Uuid::new_v4().to_string(),
+            &[(attr, &[value])],
+        ))
+    };
+    let personas = [
+        ("hr", persona("hr", "true")),
+        ("payroll", persona("payroll", "true")),
+        ("service", persona("svc", "true")),
+        ("administrator", persona("access", "admin")),
+    ];
+    let occupational_health = persona("occupational_health", "true");
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &reader.to_string(), &mine, "hr_admin").await;
+        let (shared, pipeline) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        for query in [
+            format!("INSERT INTO skills (pid, name, category) VALUES ('{shared}', '{shared}', 'technical')"),
+            format!("INSERT INTO assessment_instruments (pid, name, category) VALUES ('{shared}', '{shared}', 'cognitive')"),
+            format!("INSERT INTO talent_pipelines (pid, name, purpose) VALUES ('{pipeline}', '{shared}', 'leadership')"),
+            format!("INSERT INTO learning_paths (pid, name) VALUES ('{shared}', '{shared}')"),
+            format!("INSERT INTO health_requirements (pid, name) VALUES ('{shared}', 'Hearing test')"),
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(query))
+                .execute(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        }
+        let inside = side(&ctx, &mine, &shared.to_string(), pipeline).await;
+        let outside = side(&ctx, &theirs, &shared.to_string(), pipeline).await;
+        more_of(&ctx, &mine, inside.worker, shared).await;
+        more_of(&ctx, &theirs, outside.worker, shared).await;
+
+        let get = |path: &str, token: &str| {
+            let answer = request.get(path).add_header("authorization", token.to_string());
+            let path = path.to_string();
+            async move {
+                let answer = answer.await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                answer.text()
+            }
+        };
+        let workers = (inside.worker.to_string(), outside.worker.to_string());
+        let candidates = (inside.candidate.to_string(), outside.candidate.to_string());
+        let organizations = (mine.clone(), theirs.clone());
+        // Each list, and what names a side in it.
+        let lists = [
+            ("/api/workers".to_string(), &workers),
+            ("/api/directory".to_string(), &workers),
+            ("/api/requisitions".to_string(), &organizations),
+            ("/api/candidates".to_string(), &candidates),
+            ("/api/training/expiring?within_days=30".to_string(), &workers),
+            ("/api/succession-plans".to_string(), &workers),
+            ("/api/succession-plans/gaps".to_string(), &workers),
+            ("/api/ergonomics/issues".to_string(), &workers),
+            (format!("/api/talent-pipelines/{pipeline}"), &workers),
+            (format!("/api/learning-paths/{shared}/progress"), &workers),
+            ("/api/learning/skills-matrix".to_string(), &workers),
+            ("/api/engagements/missing-end-date".to_string(), &workers),
+            ("/api/health-requirements/clearance".to_string(), &workers),
+            ("/api/workforce-intelligence/headcount-history".to_string(), &organizations),
+        ];
+        // Each count over people, and where it is in the answer.
+        let counts = [
+            ("/api/mobility/interest-summary", "/targets/0/interested"),
+            ("/api/workforce/working-time", "/workers_checked"),
+            ("/api/workforce-intelligence/skill-gaps", "/workers_considered"),
+            ("/api/workforce-intelligence/training-demand", "/workers_considered"),
+        ];
+        let count = |text: &str, pointer: &str| {
+            serde_json::from_str::<Value>(text).unwrap().pointer(pointer).and_then(Value::as_u64)
+        };
+        let chart = format!("/api/org-chart?organization={theirs}");
+        let size = format!("/api/org-chart/size?organization={theirs}");
+        let above = format!("/api/workers/{}/upline", outside.worker);
+
+        for (path, (own, other)) in &lists {
+            let text = get(path, &as_member).await;
+            assert!(text.contains(own.as_str()), "a member's own, {path}: {text}");
+            assert!(!text.contains(other.as_str()), "not another's, {path}: {text}");
+            for (who, token) in &personas {
+                let text = get(path, token).await;
+                assert!(text.contains(own.as_str()), "{who}, {path}: {text}");
+                assert!(text.contains(other.as_str()), "{who}, {path}: {text}");
+            }
+        }
+        for (path, pointer) in counts {
+            assert_eq!(count(&get(path, &as_member).await, pointer), Some(1), "a member, {path}");
+            for (who, token) in &personas {
+                assert_eq!(count(&get(path, token).await, pointer), Some(2), "{who}, {path}");
+            }
+        }
+        assert!(!get(&chart, &as_member).await.contains(&workers.1));
+        assert_eq!(count(&get(&size, &as_member).await, "/people"), Some(0));
+        let refused = request.get(&above).add_header("authorization", as_member.clone()).await;
+        assert!([403, 404].contains(&refused.status_code().as_u16()), "{}", refused.text());
+
+        let check_in = |token: &str, org: &str| {
+            request
+                .post("/api/workers/possible-duplicates")
+                .add_header("authorization", token.to_string())
+                .json(&json!({ "display_name": "Test", "organization_ref": org }))
+        };
+        let check = |token: &str| check_in(token, &theirs);
+        assert_eq!(check(&as_member).await.status_code(), 403);
+        let found = check_in(&as_member, &mine).await;
+        assert_eq!(found.status_code(), 200, "{}", found.text());
+        assert!(found.text().contains(&workers.0), "{}", found.text());
+        assert!(!found.text().contains(&workers.1), "a member's own organizations only: {}", found.text());
+        for (who, token) in &personas {
+            assert!(get(&chart, token).await.contains(&workers.1), "{who}");
+            assert_eq!(count(&get(&size, token).await, "/people"), Some(1), "{who}");
+            get(&above, token).await;
+            let found = check(token).await;
+            assert_eq!(found.status_code(), 200, "{who}: {}", found.text());
+            assert!(found.text().contains(&workers.1), "{who}: {}", found.text());
+            // A group is read by the members of its organization, one at a time and in the list.
+            assert!(!get("/api/groups", token).await.contains(theirs.as_str()), "{who}");
+        }
+        assert!(!get("/api/workers", &occupational_health).await.contains(&workers.1));
+
+        // Compliance withholds a group below the floor, so the other organization gets a department large enough to show.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on) SELECT gen_random_uuid(), 'person:' || gen_random_uuid(), '{theirs}', 'F' || n, 'Test', 'active', 'permanent', 'finance', 'Clerk', 100, '2020-01-01' FROM generate_series(1, 12) n"
+        )))
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        for (who, token) in &personas {
+            let text = get("/api/health-requirements/compliance", token).await;
+            assert!(text.contains("finance"), "{who}: {text}");
+        }
+    })
+    .await;
+}

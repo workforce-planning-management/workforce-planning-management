@@ -8776,9 +8776,12 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       *Done 2026-12-24:* the three lists filter in the query and are paged, and the development page offers more. Lists answer through `rows_json`, and a
       guard reads the handlers' source for one that does not (by the names it uses, so not proof). The audit log keeps its `id`, the export's
       position. The rule for a token that is outside organization scope is not done: it would show more to some callers, so it is WPM-T819.
-- [ ] WPM-T819 (2026-12-24) **Owner question: do lists show every organization to a token that is outside organization scope?** *(WPM-R302, WPM-D242)* An HR,
-      payroll, service or administrator persona by attribute may read and write one record in any organization, but a list shows it only the
-      organizations it is a member of, so with no membership the list is empty. Advice: yes, one rule for both, with an enforcement test for each list.
+- [x] WPM-T819 (2026-12-24) **Lists show every organization to a token that is outside organization scope.** *(WPM-R302, WPM-D242)* An HR,
+      payroll, service or administrator persona by attribute may read and write one record in any organization, but a list showed it only the
+      organizations it is a member of, so with no membership the list was empty. The owner decided on 2026-12-25: one rule for lists and single records.
+      *Done 2026-12-25:* 25 queries ask `controllers::list_scope`; one enforcement test reads them as four personas and as HR by membership. A list whose record is read by
+      membership alone is unchanged, and so is what the occupational-health persona sees. *Not done:* a transfer's target, a backup from another organization and one
+      applicant's assessment still ask for a membership from these personas, which is narrower than WPM-R302 says.
 
 ### The service
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Lists show every organization to a token that may open each record in any** (WPM-T819). With sign-in on, a token whose attributes carry `hr`, `payroll`, `svc` or
+  `access=admin` was shown only the organizations it is a member of, so with no membership a list was empty although each record could be opened. Workers, the directory, the
+  org chart, vacancies, applicants, succession, training, skills, ergonomics, working time, health clearance and the headcount history now follow the single record.
+  *Upgrade:* give these attributes only to people who may see every organization; use an `hr_admin` or `payroll_admin` membership for the rest, who see what they saw.
+
 ## [0.3.0] - 2026-12-25
 
 A minor version, because some requests must now carry more and some answers changed: read every line marked *Upgrade*.

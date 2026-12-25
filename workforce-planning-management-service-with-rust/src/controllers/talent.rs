@@ -820,9 +820,7 @@ async fn get_pipeline(
     let scoped_subjects: Option<(
         std::collections::HashSet<Uuid>,
         std::collections::HashSet<Uuid>,
-    )> = if let Some(orgs) =
-        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
-    {
+    )> = if let Some(orgs) = super::list_scope(&ctx, &caller).await? {
         let worker_pids: Vec<Uuid> = sqlx::query_scalar(
             "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
         )

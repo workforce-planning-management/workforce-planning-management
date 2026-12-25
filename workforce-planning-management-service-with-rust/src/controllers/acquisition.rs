@@ -17,7 +17,7 @@ use crate::metrics::Metrics;
 use crate::models::_entities::{
     applications, candidates, interviews, onboarding_items, requisitions,
 };
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::rules::{engagement, lifecycle, planning, tokens};
 use crate::streaming;
 use crate::validation::Problems;
@@ -301,7 +301,7 @@ async fn list_requisitions(
     page: super::Page,
 ) -> Result<Response> {
     let window = super::window(&page)?;
-    let refs = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = super::list_scope(&ctx, &caller).await?;
     let (limit, offset) = window.bounds();
     let rows = sqlx::query_as!(
         requisitions::Model,
@@ -541,7 +541,7 @@ async fn list_candidates(
 ) -> Result<Response> {
     let window = super::window(&page)?;
     let (limit, offset) = window.bounds();
-    let refs = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = super::list_scope(&ctx, &caller).await?;
     let expired_only = params
         .expired
         .as_deref()

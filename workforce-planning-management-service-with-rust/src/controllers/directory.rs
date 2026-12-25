@@ -25,7 +25,6 @@ use uuid::Uuid;
 use super::{Page, Window};
 use crate::auth::MaybeAuthUser;
 use crate::db::pool;
-use crate::models::memberships;
 use crate::rules::cover::{self as cover_rules, Candidate};
 use crate::rules::directory as rules;
 use crate::sql_time::SqlDate;
@@ -169,7 +168,7 @@ async fn directory(
 ) -> Result<Response> {
     let window = super::resolve(&page, DIRECTORY_DEFAULT_LIMIT)?;
 
-    let refs = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let refs = super::list_scope(&ctx, &caller).await?;
     let refs = refs.as_deref();
     let today = crate::dates::today();
     let on_call = super::rotas::on_call_today(&ctx, &caller).await?;

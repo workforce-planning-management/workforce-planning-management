@@ -297,7 +297,7 @@ async fn complete_assessment(
 /// per-department counts.
 #[debug_handler]
 async fn issues(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
-    let scoped = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scoped = super::list_scope(&ctx, &caller).await?;
     let allowed_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) = scoped {
         let pids: Vec<Uuid> = sqlx::query_scalar(
             "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",

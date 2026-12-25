@@ -13,7 +13,6 @@ use serde::Deserialize;
 use super::{ensure_valid, forbidden};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
-use crate::models::memberships;
 use crate::rules::duplicates::{self as rules, Known, Query};
 use crate::validation::Problems;
 
@@ -42,7 +41,7 @@ async fn possible_duplicates(
     );
     ensure_valid(&problems.into_vec())?;
 
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     if let Some(refs) = &scope
         && !refs.contains(&payload.organization_ref)
     {

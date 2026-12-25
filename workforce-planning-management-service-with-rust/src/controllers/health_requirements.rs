@@ -27,7 +27,7 @@ use super::{ensure_valid, forbidden, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::models::_entities::{health_requirements, worker_health_records, workers};
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::need_to_know::{facts_for, has_privileged_attrs};
 use crate::rules::access::Relation;
 use crate::rules::equality_monitoring::{DEFAULT_FLOOR, validate_floor};
@@ -568,7 +568,7 @@ async fn clearance(
                 .is_none_or(|p| r.pid.to_string() == p)
         })
         .collect();
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let mut out = Vec::new();
     let mut held_by = all_records(&ctx).await?;
     for worker in live_workers(&ctx).await? {
@@ -674,7 +674,7 @@ async fn compliance(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Res
     }
     let today = crate::dates::today();
     let requirements = live_requirements(&ctx).await?;
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let mut rows: Vec<(String, String, bool)> = Vec::new();
     let mut held_by = all_records(&ctx).await?;
     for worker in live_workers(&ctx).await? {

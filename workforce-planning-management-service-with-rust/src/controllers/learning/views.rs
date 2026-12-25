@@ -94,7 +94,7 @@ pub(super) async fn skills_matrix(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
 ) -> Result<Response> {
-    let scoped = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scoped = super::super::list_scope(&ctx, &caller).await?;
     let skill_rows = sqlx::query!("SELECT pid, name FROM skills WHERE deleted_at IS NULL")
         .fetch_all(pool(&ctx))
         .await?;

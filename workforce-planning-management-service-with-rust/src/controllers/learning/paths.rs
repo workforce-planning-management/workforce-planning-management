@@ -171,19 +171,18 @@ pub(super) async fn path_progress(
 ) -> Result<Response> {
     let path = find_path(&ctx, &pid).await?;
     let db = crate::db::pool(&ctx);
-    let scoped_workers: Option<std::collections::HashSet<Uuid>> = if let Some(orgs) =
-        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
-    {
-        let pids: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
-        )
-        .bind(&orgs)
-        .fetch_all(db)
-        .await?;
-        Some(pids.into_iter().collect())
-    } else {
-        None
-    };
+    let scoped_workers: Option<std::collections::HashSet<Uuid>> =
+        if let Some(orgs) = super::super::list_scope(&ctx, &caller).await? {
+            let pids: Vec<Uuid> = sqlx::query_scalar(
+                "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
+            )
+            .bind(&orgs)
+            .fetch_all(db)
+            .await?;
+            Some(pids.into_iter().collect())
+        } else {
+            None
+        };
     let steps = sqlx::query!(
         "SELECT course_ref, title, position FROM learning_path_steps WHERE path_pid = $1 ORDER BY position, id",
         path.pid,

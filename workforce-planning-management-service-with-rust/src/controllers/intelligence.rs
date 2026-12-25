@@ -35,7 +35,6 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 
 use crate::auth::MaybeAuthUser;
-use crate::models::memberships;
 use crate::rules::assessment as assessment_rules;
 use crate::rules::capability as capability_rules;
 use crate::rules::insights as insight_rules;
@@ -588,7 +587,7 @@ async fn headcount_history(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
 ) -> Result<Response> {
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let rows = sqlx::query!(
         "SELECT as_of, organization_ref, department, headcount, fte_percent_total, starters, leavers
            FROM headcount_snapshots
