@@ -151,14 +151,15 @@ pub enum Period {
 }
 
 impl Period {
-    /// The period from `start` to `end`, both included. An end before the start is no days, or fewer.
+    /// The period from `start` to `end`, both included. An end before the start is no days, or fewer. `None` when the days do not fit.
     #[must_use]
-    pub fn between(start: Date, end: Date) -> Self {
+    pub fn between(start: Date, end: Date) -> Option<Self> {
         if start == end.first_of_month() && end == end.last_of_month() {
-            return Self::CalendarMonth;
+            return Some(Self::CalendarMonth);
         }
-        // Two civil dates are at most about seven million days apart, so one more always fits.
-        Self::Days(crate::dates::days_between(start, end).saturating_add(1))
+        crate::dates::days_between(start, end)
+            .checked_add(1)
+            .map(Self::Days)
     }
 
     /// The period as a share of a year: numerator and denominator.
@@ -651,7 +652,7 @@ mod tests {
             (date(2026, 4, 1), date(2026, 4, 30)),
         ] {
             let month = |pay, payments_per_year| Inputs {
-                period: Period::between(start, end),
+                period: Period::between(start, end).unwrap(),
                 payments_per_year,
                 ..inputs(pay, 0)
             };
@@ -677,7 +678,7 @@ mod tests {
     #[test]
     fn only_a_whole_calendar_month_is_a_month() {
         let of = |from: (u32, u32), to: (u32, u32)| {
-            Period::between(date(2026, from.0, from.1), date(2026, to.0, to.1))
+            Period::between(date(2026, from.0, from.1), date(2026, to.0, to.1)).unwrap()
         };
         assert_eq!(of((3, 1), (3, 31)), Period::CalendarMonth);
         assert_eq!(of((3, 1), (3, 30)), Period::Days(30));
