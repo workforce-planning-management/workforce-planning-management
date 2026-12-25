@@ -104,5 +104,6 @@ which starts with no configuration as WPM's demo mode already does.
 ## Decision
 
 Proposed. The owner confirms or changes each of WPM-R248 to WPM-R252 and WPM-D197 to WPM-D200 before its task starts.
+On 2026-12-25 the owner confirmed WPM-R249, WPM-R250, WPM-D197 and WPM-D198 (WPM-T516 and WPM-T517), to be built later.
 Four tasks change no behaviour of the product, and can start once the owner says so: WPM-T508 (CI time limits),
 WPM-T512 (the trace as a report), WPM-T519 (the register) and WPM-T520 (the MSRV).
