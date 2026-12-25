@@ -4845,7 +4845,7 @@ dependencies = [
 
 [[package]]
 name = "workforce-planning-management"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "authentication-verifier",
@@ -4886,7 +4886,7 @@ dependencies = [
 
 [[package]]
 name = "workforce-planning-management-domain"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "criterion",
@@ -4903,9 +4903,9 @@ dependencies = [
 
 [[package]]
 name = "workforce-planning-management-matcher"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7eb63ae365ce57a9a9bee8e191ecdfbd67a7ce76ee5950e5466979ad02001575"
+checksum = "962f18787d57fb1c7526094ac87ec816c22b9e7abf04f4effcb37a8395f45917"
 dependencies = [
  "jiff 1.1.1",
  "serde",
