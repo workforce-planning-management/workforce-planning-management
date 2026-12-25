@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed retry of the same leave request or cancellation restarts its ten-minute retry window (WPM-T831).
+
 ### Added — tests against the service's own messages (WPM-T794, WPM-D275, 2026-12-24)
 
 - The core reads and builds the messages in the service's `tests/contracts/mobile/`, which the service's own test answers with. Tests of the transport over a local socket, and

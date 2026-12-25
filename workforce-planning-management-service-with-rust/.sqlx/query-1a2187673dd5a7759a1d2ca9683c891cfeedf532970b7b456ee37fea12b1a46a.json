@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT worker_pid, gross_minor FROM payslips\n              WHERE run_pid = ANY($1) AND worker_pid = ANY($2) AND deleted_at IS NULL",
+  "query": "SELECT worker_pid, currency, gross_minor FROM payslips\n              WHERE run_pid = ANY($1) AND worker_pid = ANY($2) AND deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "currency",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "payslips",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "gross_minor",
         "type_info": "Int8",
         "origin": {
@@ -34,8 +45,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "6affd97514295af4ed3d7893b79b6d6a31ff14d24ad049063fa9f257cf84400d"
+  "hash": "1a2187673dd5a7759a1d2ca9683c891cfeedf532970b7b456ee37fea12b1a46a"
 }

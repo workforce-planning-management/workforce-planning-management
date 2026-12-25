@@ -1,11 +1,12 @@
 <script lang="ts">
   import { formatDateRange, formatInteger } from "#lib/locale-format.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
   import {
     getRun,
     minimumWageCheck,
+    payrollExceptions,
     money,
     runAction,
     runPayslips,
@@ -22,6 +23,8 @@
     PayrollRun,
   } from "#lib/api/types.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import LoadMore from "#lib/components/LoadMore.svelte";
+  import { createPagedLoader } from "#lib/paged.svelte.js";
   import OvertimeCheck from "#lib/components/OvertimeCheck.svelte";
   import type {
     DataGridColumn,
@@ -45,10 +48,8 @@
   };
 
   let actionError = $state<string | null>(null);
-  // Who the calculation left without a payslip, and why (WPM-R321). It comes with that answer only.
-  let leftOff = $state<PayrollLeftOff[]>([]);
-  // The benefit costs it could not deduct, being in another currency (WPM-T772).
-  let notDeducted = $state<BenefitNotDeducted[]>([]);
+  let sending = $state(false);
+  let generation = 0;
   // The check is an audited read, so it runs only when asked, and is dropped when the run changes.
   let wage = $state<MinimumWageCheck | null>(null);
   let wageError = $state<string | null>(null);
@@ -58,12 +59,24 @@
 
   // Going from one run to another drops a slow answer for the first.
   const loader = createLoader(async () => {
-    const found = await getRun(pid);
-    const slips: Payslip[] = found.status === "draft" ? [] : await runPayslips(pid);
-    return { run: found as PayrollRun, payslips: slips };
+    const asked = pid;
+    const found: PayrollRun = await getRun(asked);
+    if (found.pid !== asked) throw new Error(t("errors.conflict"));
+    const { body: slips, header: revision } = found.status === "draft"
+      ? {body: [] as Payslip[], header: null}
+      : await runPayslips(asked);
+    const exceptions = createPagedLoader<PayrollLeftOff | BenefitNotDeducted>(() =>
+      (limit,cursor) => payrollExceptions(asked,revision ?? "",limit,cursor));
+    if (found.status === "calculated" && revision) await exceptions.load();
+    return { run: found, payslips: slips, revision, exceptions };
   });
-  const run = $derived(loader.data?.run ?? null);
-  const payslips = $derived(loader.data?.payslips ?? []);
+  const current = $derived(!loader.loading && loader.data?.run.pid === pid ? loader.data : null);
+  const run = $derived(current?.run ?? null);
+  const payslips = $derived(current?.payslips ?? []);
+  const exceptions = $derived(current?.exceptions);
+  const leftOff = $derived((exceptions?.items ?? []).filter(item => "reason" in item));
+  const notDeducted = $derived((exceptions?.items ?? []).filter(item => "plan" in item));
+  const ready = $derived(!!current?.revision && !!exceptions?.items && !exceptions.more && !exceptions.error);
   // The employer cost of the run, per currency: a total never mixes currencies. A line that could not be resolved adds nothing, and the
   // payslip says so beside it.
   // A payslip whose amounts are withheld from this reader adds nothing it could: the total is then withheld too, never a
@@ -92,31 +105,33 @@
     return [...totals];
   });
   const error = $derived(loader.error);
-  const load = () => loader.load();
+  function load() {
+    generation++;
+    wage = null;
+    wageError = null;
+    wageBusy = false;
+    actionError = null;
+    sending = false;
+    return loader.load();
+  }
 
   $effect(() => {
     if (pid) void load();
   });
 
-  $effect(() => {
-    void pid;
-    leftOff = [];
-    notDeducted = [];
-    wage = null;
-    wageError = null;
-  });
-
   async function checkWage() {
     const asked = pid;
+    const ticket = generation;
     wageBusy = true;
     wageError = null;
+    wage = null;
     try {
       const answer = await minimumWageCheck(asked);
-      if (asked === pid) wage = answer;
+      if (asked === pid && ticket === generation) wage = answer;
     } catch (cause) {
-      if (asked === pid) wageError = errorText(cause);
+      if (asked === pid && ticket === generation) wageError = errorText(cause);
     } finally {
-      wageBusy = false;
+      if (ticket === generation) wageBusy = false;
     }
   }
 
@@ -124,17 +139,25 @@
   const words = (value: string | null) => (value === null ? "—" : tv(value));
 
   async function act(action: Action) {
+    const reviewed = current;
+    if (!reviewed || sending || reviewed.run.pid !== pid) return;
+    const { run: shown, revision } = reviewed;
+    if (action === "approve" && (!ready || !revision)) return;
+    if ((action === "approve" || action === "pay") &&
+        !sure(t(ACTION_LABELS[action]), `${shown.organization_ref} · ${formatDateRange(shown.period_start, shown.period_end)}`)) return;
+    const ticket = generation;
     actionError = null;
-    const asked = pid;
+    sending = true;
     try {
-      const answer = await runAction(asked, action);
-      if (asked === pid) {
-        leftOff = answer?.left_off ?? [];
-        notDeducted = answer?.benefits_not_deducted ?? [];
-      }
-      await load();
+      if (action === "approve") {
+        if (revision) await runAction(shown.pid, action, revision);
+      } else await runAction(shown.pid, action);
+      // A committed replay can omit the calculation body. Always read the current revision.
+      if (ticket === generation && shown.pid === pid) await load();
     } catch (cause) {
-      actionError = errorText(cause);
+      if (ticket === generation && shown.pid === pid) actionError = errorText(cause);
+    } finally {
+      if (ticket === generation) sending = false;
     }
   }
 
@@ -243,17 +266,22 @@
   <p>{t("common.loading")}</p>
 {:else}
   <h1>
-    {formatDateRange(run.period_start, run.period_end)}
+    {run.organization_ref} · {formatDateRange(run.period_start, run.period_end)}
     <span class="chip" data-testid="run-status">{tv(run.status)}</span>
   </h1>
   <div class="panel">
     {#each ACTIONS[run.status] ?? [] as action (action)}
-      <button data-testid={`action-${action}`} onclick={() => void act(action)}>
+      <button disabled={sending || (action === "approve" && !ready)} data-testid={`action-${action}`} onclick={() => void act(action)}>
         {t(ACTION_LABELS[action])}
       </button>
     {/each}
     {#if actionError}
       <ErrorNote testid="action-error" message={actionError} />
+    {/if}
+    {#if run.status === "calculated" && !current?.revision}
+      <ErrorNote testid="exceptions-error" message={`${t("pay.leftOff")} · ${t("errors.conflict")} · ${t("pay.reopen")}`} />
+    {:else if exceptions?.error || exceptions?.moreError}
+      <ErrorNote testid="exceptions-error" message={`${t("pay.leftOff")} · ${exceptions.error ?? exceptions.moreError}`} />
     {/if}
     {#if leftOff.length > 0}
       <h2>{t("pay.leftOff")}</h2>
@@ -275,6 +303,9 @@
           </li>
         {/each}
       </ul>
+    {/if}
+    {#if exceptions?.more}
+      <LoadMore more loading={exceptions.loadingMore} onmore={() => exceptions?.showMore()} />
     {/if}
   </div>
 

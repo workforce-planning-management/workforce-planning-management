@@ -18,6 +18,11 @@ public class ActionKeys(private val random: (Int) -> ByteArray, private val nowM
         return request.copy(headers = request.headers + (HEADER to key))
     }
 
+    /** A retry has ten minutes from the most recent failure, including a slow response. */
+    public fun failed(request: HttpRequest) {
+        held[request]?.let { held[request] = it.copy(since = nowMillis()) }
+    }
+
     /**
      * An action succeeded. Every key is let go: after another change, the same words again may mean "do it again", and a replay would
      * say that it was done when it was not.

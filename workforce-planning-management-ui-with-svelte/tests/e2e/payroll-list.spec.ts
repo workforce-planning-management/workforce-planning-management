@@ -46,6 +46,23 @@ test.describe("Payroll runs", () => {
     );
   });
 
+  test("the same period in two organizations is distinguishable", async ({
+    page,
+  }) => {
+    const rows = RUNS.map((run, i) => ({
+      ...RUNS[0],
+      pid: run.pid,
+      organization_ref: `organization:org-${i}`,
+    }));
+    await page.route("**/api/proxy/payroll-runs?limit=500", (r) =>
+      r.fulfill({ json: rows }),
+    );
+    await page.goto("/payroll");
+    const table = page.getByTestId("runs");
+    for (const row of rows)
+      await expect(table).toContainText(row.organization_ref);
+  });
+
   test("a caller who may not read payroll sees the error, not an empty list", async ({
     page,
   }) => {

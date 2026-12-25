@@ -284,8 +284,9 @@ impl MatchingEngine {
     #[must_use]
     pub fn match_workers(&self, a: &WorkerRecord, b: &WorkerRecord) -> MatchResult {
         let numbers = Self::compare_worker_numbers(a, b);
+        let given = self.given_name(a, b);
         let breakdown = Breakdown {
-            given_name: self.given_name(a, b),
+            given_name: given.map(|(score, _)| score),
             family_name: family_name(a, b),
             date_of_birth: match (a.date_of_birth, b.date_of_birth) {
                 (Some(x), Some(y)) => Some(date_of_birth(x, y)),
@@ -342,7 +343,8 @@ impl MatchingEngine {
         } else {
             Decision::NoMatch
         };
-        let same_person_on_paper = self.name_and_birth_agree(&breakdown);
+        let same_person_on_paper =
+            given.is_some_and(|(_, agreed)| agreed) && self.name_and_birth_agree(&breakdown);
         if (decision == Decision::Match && stable_fact_disagrees)
             || (decision == Decision::NoMatch && same_person_on_paper)
         {
@@ -361,13 +363,13 @@ impl MatchingEngine {
     /// from the table (0.95) agrees; a name that only sounds or looks alike does not.
     fn name_and_birth_agree(&self, breakdown: &Breakdown) -> bool {
         let w = &self.config.weights;
-        [
-            (breakdown.given_name, w.given_name, 0.95),
-            (breakdown.family_name, w.family_name, 1.0),
-            (breakdown.date_of_birth, w.date_of_birth, 1.0),
-        ]
-        .iter()
-        .all(|(score, weight, least)| *weight > 0.0 && score.is_some_and(|s| s >= *least))
+        w.given_name > 0.0
+            && [
+                (breakdown.family_name, w.family_name, 1.0),
+                (breakdown.date_of_birth, w.date_of_birth, 1.0),
+            ]
+            .iter()
+            .all(|(score, weight, least)| *weight > 0.0 && score.is_some_and(|s| s >= *least))
     }
 
     /// Score one query against many candidates; the output is parallel to the input.
@@ -408,19 +410,19 @@ impl MatchingEngine {
         ranked
     }
 
-    fn given_name(&self, a: &WorkerRecord, b: &WorkerRecord) -> Option<f64> {
+    fn given_name(&self, a: &WorkerRecord, b: &WorkerRecord) -> Option<(f64, bool)> {
         let x = normalizer::fold(a.given_name.as_deref()?)?;
         let y = normalizer::fold(b.given_name.as_deref()?)?;
         if x == y {
-            return Some(1.0);
+            return Some((1.0, true));
         }
         if self.nicknames.related(&x, &y) {
-            return Some(0.95);
+            return Some((0.95, true));
         }
         let base = combined_similarity(&x, &y);
         let same_sound =
             normalizer::soundex(&x).is_some_and(|s| Some(s) == normalizer::soundex(&y));
-        Some(if same_sound { base.max(0.85) } else { base })
+        Some((if same_sound { base.max(0.85) } else { base }, false))
     }
 
     fn email(&self, a: &WorkerRecord, b: &WorkerRecord) -> Option<f64> {
@@ -943,6 +945,27 @@ mod tests {
     }
 
     #[test]
+    fn a_close_spelling_is_not_a_listed_nickname() {
+        let record = |name: &str, email: &str, phone: &str| {
+            dob(
+                WorkerRecord::new()
+                    .with_given_name(name)
+                    .with_family_name("Sample")
+                    .with_email(email)
+                    .with_phone(phone),
+                1998,
+                1,
+                1,
+            )
+        };
+        let a = record("Christopher", "a@example.org", "+12025550101");
+        let b = record("Christophe", "b@example.org", "+12025550102");
+        let result = MatchingEngine::default().match_workers(&a, &b);
+        assert!(result.breakdown.given_name.unwrap() > 0.95);
+        assert_eq!(result.decision, Decision::NoMatch);
+    }
+
+    #[test]
     fn a_name_or_birth_date_that_only_resembles_is_still_no_match() {
         for r in [
             hired_again(|w| w.with_given_name("Micheal")),
@@ -981,6 +1004,14 @@ mod tests {
         assert_eq!(without(|w| w.email = 9.0), Decision::Review);
         assert_eq!(
             without(|w| (w.email, w.given_name) = (9.0, 0.0)),
+            Decision::NoMatch
+        );
+        assert_eq!(
+            without(|w| (w.email, w.family_name) = (9.0, 0.0)),
+            Decision::NoMatch
+        );
+        assert_eq!(
+            without(|w| (w.email, w.date_of_birth) = (9.0, 0.0)),
             Decision::NoMatch
         );
     }

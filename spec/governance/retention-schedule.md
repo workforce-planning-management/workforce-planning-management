@@ -74,6 +74,9 @@ end; that is not built: an ended allocation is kept, not deleted, until the work
 - **Does not decide** when a record is *deleted*: that is a person's act, or the erasure of
   a subject. The schedule says how long a deleted record is held before it is removed.
 
+Pending payroll exceptions (WPM-D277) are cleared on approval or reopening and erased with the worker.
+They have no separate pay retention horizon.
+
 ## Changing a horizon
 
 1. Decide the basis and write it in the last column.

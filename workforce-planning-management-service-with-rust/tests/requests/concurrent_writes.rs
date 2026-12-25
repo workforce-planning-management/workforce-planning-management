@@ -462,10 +462,11 @@ async fn a_payroll_run_approved_as_it_is_approved_elsewhere_is_refused() {
             .json();
         let pid = run["pid"].as_str().expect("a pid").to_string();
         request.post(&format!("/api/payroll-runs/{pid}/calculate")).await.assert_status_ok();
+        let revision = request.get(&format!("/api/payroll-runs/{pid}/payslips")).await.header("payroll-revision").to_str().unwrap().to_owned();
         let response = while_locked(
             &ctx, &pid, "SELECT 1 FROM payroll_runs WHERE pid = $1 FOR UPDATE",
             "UPDATE payroll_runs SET status = 'approved' WHERE pid = $1",
-            request.post(&format!("/api/payroll-runs/{pid}/approve")),
+            request.post(&format!("/api/payroll-runs/{pid}/approve?revision={revision}")),
         )
         .await;
         assert_eq!(response.status_code(), 422, "{}", response.text());
@@ -545,9 +546,10 @@ async fn competing_approve_and_reopen_serialize_and_calculate_cannot_replace_app
         let pid2_uuid: uuid::Uuid = pid2.parse().unwrap();
         request.post(&format!("/api/payroll-runs/{pid2}/calculate")).await.assert_status_ok();
         let events_before_race = events_for(&pid2);
+        let revision = request.get(&format!("/api/payroll-runs/{pid2}/payslips")).await.header("payroll-revision").to_str().unwrap().to_owned();
         let (approve_r, reopen_r) = tokio::join!(
             request
-                .post(&format!("/api/payroll-runs/{pid2}/approve"))
+                .post(&format!("/api/payroll-runs/{pid2}/approve?revision={revision}"))
                 .add_header("Idempotency-Key", "concurrent-race-approve-0002"),
             request
                 .post(&format!("/api/payroll-runs/{pid2}/reopen"))

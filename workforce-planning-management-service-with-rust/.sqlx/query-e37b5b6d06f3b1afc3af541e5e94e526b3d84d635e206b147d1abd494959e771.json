@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payroll_exceptions (run_pid, worker_pid, reason, plan, currency)\n                 SELECT $1, worker_pid, reason, plan, currency FROM jsonb_to_recordset($2)\n                 AS item(worker_pid uuid, reason text, plan text, currency text)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e37b5b6d06f3b1afc3af541e5e94e526b3d84d635e206b147d1abd494959e771"
+}

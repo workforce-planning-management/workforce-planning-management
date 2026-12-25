@@ -18,6 +18,18 @@ check() { # what, expected, actual
   fi
 }
 
+# A valid module must never conceal an empty or missing one (WPM-T831).
+echo '<report name="core"><counter type="LINE" covered="1" missed="0"/></report>' > "$work/core.xml"
+echo '<report name="debug"/>' > "$work/app.xml"
+rc=0
+python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" "$work/app.xml" >/dev/null 2>&1 || rc=$?
+check "empty mobile coverage report fails" 1 "$rc"
+rc=0
+python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" >/dev/null 2>&1 || rc=$?
+check "missing mobile coverage report fails" 1 "$rc"
+echo '<report name="debug"><counter type="LINE" covered="0" missed="1"/></report>' > "$work/app.xml"
+python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" "$work/app.xml" >/dev/null
+
 check_contains() { # what, needle, haystack
   case " $3 " in
     *" $2 "*) echo "ok: $1" ;;

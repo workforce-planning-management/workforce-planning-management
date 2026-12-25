@@ -643,3 +643,8 @@ which would block every change until 872 lines are covered; counting unit tests 
 service (WPM-T802):** floors of 98% for the service and 99% for the domain crate and the matcher. **Built for the interface (WPM-T803):** the browser's own (V8) coverage is read after every page of the Playwright suite, over a production build that keeps its source
 maps, and is joined by line with Vitest's; a line counts when either ran it. The server's files (`hooks.server.ts`, `+server.ts`) run in Node, where the
 browser tests cannot see them, so only unit tests count for those. See [testing.md](testing.md).
+
+## WPM-D277 — Give each payroll calculation a new revision
+
+The payslip read identifies the calculation that approval must match under lock. A pending calculation keeps its
+exceptions for review across retries. See [payroll and compensation](payroll-compensation.md).

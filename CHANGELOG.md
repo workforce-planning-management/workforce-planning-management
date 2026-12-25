@@ -9,6 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.4.0, domain rules 0.4.0 and matcher 0.3.2 - 2026-12-25
+
+- Review the [service upgrade notes](workforce-planning-management-service-with-rust/CHANGELOG.md) for
+  organization-wide access, last days of employment, and overtime bands. The [domain API](workforce-planning-management-service-with-rust/crates/workforce-planning-management-domain/CHANGELOG.md)
+  changes the inputs to overtime and minimum wage calculations.
+- Payroll approval now requires the calculation revision. Upgrade the interface with the service and apply migration 155.
+  Reopen and recalculate any run still awaiting approval at upgrade. See [payroll review](spec/payroll-compensation.md) (WPM-T830).
+- Mobile retries, scheduled jobs, name matching and coverage checks follow the 25 December audit (WPM-T831).
+
 ## Service 0.3.0 and domain rules 0.3.0 - 2026-12-25
 
 The interface, site and mobile app entries below landed since service 0.2.4.

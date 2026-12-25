@@ -327,6 +327,7 @@ async fn payroll_runs_share_one_organization_boundary() {
             for path in [
                 format!("/api/payroll-runs/{out_pid}"),
                 format!("/api/payroll-runs/{out_pid}/payslips"),
+                format!("/api/payroll-runs/{out_pid}/exceptions"),
                 format!("/api/payroll-runs/{out_pid}/minimum-wage-check"),
                 format!("/api/payroll-runs/{out_pid}/overtime-check"),
             ] {
@@ -444,8 +445,9 @@ async fn payroll_runs_share_one_organization_boundary() {
         assert_eq!(events_after, events_before);
 
         // Authorized writer in scope can approve.
+        let revision = request.get(&format!("/api/payroll-runs/{in_pid}/payslips")).add_header("authorization", svc.clone()).await.header("payroll-revision").to_str().unwrap().to_owned();
         request
-            .post(&format!("/api/payroll-runs/{in_pid}/approve"))
+            .post(&format!("/api/payroll-runs/{in_pid}/approve?revision={revision}"))
             .add_header("authorization", as_writer.clone())
             .await
             .assert_status_ok();

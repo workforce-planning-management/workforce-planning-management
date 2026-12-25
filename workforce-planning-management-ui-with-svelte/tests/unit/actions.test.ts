@@ -82,11 +82,13 @@ describe("Actions", () => {
     const keys: string[] = [];
     const fail = (key: string) => (keys.push(key), lost());
     await expect(actions.once("a", fail)).rejects.toThrow();
-    clock.now += RETRY_WITHIN_MS - 1;
+    clock.now += 540_000;
+    await expect(actions.once("a", fail)).rejects.toThrow();
+    clock.now += 120_000;
     await expect(actions.once("a", fail)).rejects.toThrow();
     clock.now += RETRY_WITHIN_MS;
     await expect(actions.once("a", fail)).rejects.toThrow();
-    expect(keys).toEqual(["k1", "k1", "k2"]);
+    expect(keys).toEqual(["k1", "k1", "k1", "k2"]);
   });
 
   it("says how many are under way, also when one fails", async () => {

@@ -9032,16 +9032,34 @@ some are closed already.
       The audit write now checks for every change, in the change's own transaction; the request that lost its key is rolled back and answers `409`. A take-over
       cannot pass between that check and the commit, because the check locks the row. Test: `a_stalled_request_whose_key_was_taken_over_keeps_nothing`, which fails
       without the check (`200`, and the change kept). **Limit:** a request without a key is not covered, as before.
+- [x] WPM-T830 (2026-12-25) **Review one payroll calculation and hire from one offer.** *(WPM-R329, WPM-D277, WPM-R321, WPM-R326)*
+      Apply migration 155. The payslip read and approval share a calculation revision. Exceptions survive a reload and a replay
+      until approval, reopening or erasure. A cap with earlier pay in a different currency is unresolved. The page waits for
+      the matching run and every page of exceptions, clears old wage checks and confirms the organization and period. Offers keep
+      separate worker numbers through a refusal. The UI build, type check, lint and 612 unit tests passed.
+      Chromium against the production build passed 21 payroll and hiring tests. The full browser coverage run passed 669
+      and skipped 19. Combined UI coverage was 95.52% (13,603 of 14,241 lines), including all measured lines on both
+      payroll pages and the requisition detail page. The browser used intercepted requests. On PostgreSQL, 35 selected
+      request tests and four access tests passed, including stale approval, mixed currencies, concurrent writes, paging,
+      worker export and erasure. SQLx checked the queries against migration 155.
+- [x] WPM-T831 (2026-12-25) **Keep a retry, a scheduled turn and a name match within their rules.** *(WPM-R132, WPM-D272, WPM-R327, WPM-T790, WPM-T807)*
+      Each failure renews the mobile retry window. Scheduling searches from the start of the history read and groups overdue
+      turns by job. The matcher reserves the review floor for equal names and listed nicknames. Coverage rejects empty browser,
+      unit and mobile measurements. The matcher tests and clippy, Swift tests and Android core and app unit tests passed.
+      Coverage measured by the CI scripts was 91.6% for Android core and 85.0% for the app, 89.7% for WPMCore and
+      34.4% for WPMUI. Both CI script test suites passed. No device tests. WPM-T802 and WPM-T803 track the remaining
+      service and interface coverage work. Across WPM-T830 and WPM-T831, 1,684 Rust workspace tests and checks passed.
+      Clippy passed with warnings denied for the libraries and the three selected integration test targets.
 
 ### Agreed by the owner on 2026-12-25, not started
 
 With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay) were agreed the same day.
 
-- [ ] WPM-T830 (2026-12-25) **GitHub requires `every gate` on `main`.** *(WPM-R308)* Medium. The step WPM-T799 left to the owner. Make the check `every gate` required in the
+- [ ] WPM-T832 (2026-12-25) **GitHub requires `every gate` on `main`.** *(WPM-R308)* Medium. The step WPM-T799 left to the owner. Make the check `every gate` required in the
       branch protection of `main` (a repository setting, not a file). Then read the setting back, see on a pull request that a merge waits for the check, and bring
       row T21 of the [threat model](governance/threat-model.md) and [production-readiness.md](production-readiness.md) into line. The two jobs of `mobile.yml` stay
       outside it. (S)
-- [ ] WPM-T831 (2026-12-25) **The container base images are kept current.** Medium. Before the next release, move the Debian image pinned in the service's `Containerfile` to
+- [ ] WPM-T833 (2026-12-25) **The container base images are kept current.** Medium. Before the release after 0.4.0, move the Debian image pinned in the service's `Containerfile` to
       its current digest, then build, start and scan the image. Have Dependabot watch the `Containerfile`s and the `Dockerfile`, with the same seven calendar days'
       wait as the other entries. The comment in `.github/dependabot.yml` says that Dependabot does not read a `Containerfile`: check that first, and if it is still
       so, choose another way to notice a newer digest. (S)

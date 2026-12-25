@@ -34,9 +34,19 @@ def llvm(path):
 def main(paths):
     if not paths:
         sys.exit(__doc__)
-    rows = [row for path in paths for row in (jacoco if path.endswith(".xml") else llvm)(path)]
-    if not rows or any(total == 0 for _, _, total in rows):
-        sys.exit("mobile-coverage: a report holds no lines")
+    rows = []
+    for path in paths:
+        report = list((jacoco if path.endswith(".xml") else llvm)(path))
+        if not report or any(total <= 0 for _, _, total in report):
+            sys.exit(f"mobile-coverage: {path} holds no lines")
+        rows.extend(report)
+    expected = set()
+    if any(path.endswith(".xml") for path in paths):
+        expected.update(("core", "app"))
+    if any(not path.endswith(".xml") for path in paths):
+        expected.update(("WPMCore", "WPMUI"))
+    if len(rows) != len(expected) or {row[0] for row in rows} != expected:
+        sys.exit("mobile-coverage: missing or duplicate module")
     table = ["| Module | Lines run | Lines | Share |", "| --- | ---: | ---: | ---: |"]
     table += [f"| {name} | {covered} | {total} | {covered / total:.1%} |" for name, covered, total in rows]
     print("\n".join(table))

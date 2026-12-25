@@ -13955,7 +13955,9 @@ export interface paths {
         /** Approve (immutable thereafter) */
         post: {
             parameters: {
-                query?: never;
+                query: {
+                    revision: string;
+                };
                 header?: {
                     /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13973,7 +13975,13 @@ export interface paths {
                     };
                     content?: never;
                 };
-                409: components["responses"]["IdempotencyInProgress"];
+                /** @description Calculation has changed or request is in progress */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Illegal transition (names the current state) */
                 422: {
                     headers: {
@@ -14012,13 +14020,39 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The updated record */
+                /** @description Lists are null for large answers. Read exceptions by revision after calculation or a committed replay. */
                 200: {
                     headers: {
                         "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            benefits_not_deducted: {
+                                currency: string;
+                                plan: string;
+                                worker_number: string;
+                                /** Format: uuid */
+                                worker_pid: string;
+                            }[] | null;
+                            left_off: {
+                                reason: string;
+                                worker_number: string;
+                                /** Format: uuid */
+                                worker_pid: string;
+                            }[] | null;
+                            payslips: number;
+                            /** Format: uuid */
+                            pid: string;
+                            /** Format: uuid */
+                            revision: string;
+                            status: string;
+                        } | {
+                            /** @enum {boolean} */
+                            committed: true;
+                            detail: string;
+                        };
+                    };
                 };
                 409: components["responses"]["IdempotencyInProgress"];
                 /** @description Illegal transition (names the current state) */
@@ -14031,6 +14065,65 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payroll-runs/{pid}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page through exceptions awaiting approval for this calculation (audited) */
+        get: {
+            parameters: {
+                query: {
+                    revision: string;
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Omissions and undeducted benefits, next cursor in Link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": ({
+                            reason: string;
+                            worker_number: string;
+                            /** Format: uuid */
+                            worker_pid: string;
+                        } | {
+                            currency: string;
+                            plan: string;
+                            worker_number: string;
+                            /** Format: uuid */
+                            worker_pid: string;
+                        })[];
+                    };
+                };
+                /** @description Calculation changed or no longer awaiting approval */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14174,6 +14267,8 @@ export interface paths {
                 /** @description Payslips */
                 200: {
                     headers: {
+                        /** @description Calculation reviewed, absent before calculation and for legacy runs */
+                        "Payroll-Revision"?: string;
                         [name: string]: unknown;
                     };
                     content?: never;

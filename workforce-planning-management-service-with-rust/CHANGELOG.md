@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+### Breaking changes
+
+- **Approval requires the revision read with the payslips** (WPM-T830). Pass the `Payroll-Revision` header value as
+  `?revision=` on approval and on the new paged exceptions read. Reopen and recalculate legacy pending runs. A large
+  calculation returns null for both exception lists. Capped employer costs with mixed currencies are unresolved.
+
 ### Changed
 
 - **A place with a daily and a weekly overtime band states whether daily overtime counts towards the week** (WPM-D276, WPM-T826): the new jurisdiction setting `overtime.daily_counts_towards_weekly`.
@@ -22,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A scheduled turn due while the last successes load runs once (WPM-T831).
+- The domain rules require matcher 0.3.2 for the name comparison and phone extension fixes (WPM-T831, WPM-T717).
 - **A monthly minimum wage is compared by the month** (WPM-D267, WPM-T773). The floor followed the number of calendar days, so pay of exactly the monthly minimum was `below`
   in a month of 31, and pay 7.5% under it was `ok` in February. A check of an old run may now answer differently; hourly floors are unchanged.
 
