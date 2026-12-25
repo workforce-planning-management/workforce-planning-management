@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use super::{Page, ensure_valid, record_rejection, unprocessable};
+use super::{Page, ending, ensure_valid, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::metrics::Metrics;
@@ -92,6 +92,10 @@ struct StatusPayload {
     to: String,
     #[serde(default)]
     reason: Option<String>,
+    /// The last day of employment, for `terminated` and `retired` only (WPM-R323). Absent, it is the leaver record's; with no such
+    /// record, the worker is out of work from today.
+    #[serde(default)]
+    last_day: Option<Date>,
 }
 
 /// `POST /api/benefit-plans` body.
@@ -611,7 +615,8 @@ async fn update_worker(
 
 /// `POST /api/workers/{pid}/status` — one lifecycle transition.
 /// `onboarding → active` requires every mandatory onboarding item
-/// complete or waived (WPM-R3).
+/// complete or waived (WPM-R3). Ending employment has a last day, and settles
+/// the shifts, enrolments and posts still open (WPM-R323).
 #[debug_handler]
 #[expect(
     clippy::too_many_lines,
@@ -626,6 +631,10 @@ async fn change_status(
     let mut problems = Problems::new();
     problems.require_token("to", tokens::WORKER_STATUSES, &payload.to);
     problems.cap_opt("reason", payload.reason.as_deref());
+    let ending = lifecycle::is_ended(&payload.to);
+    if payload.last_day.is_some() && !ending {
+        problems.push("last_day goes with terminated or retired only".to_string());
+    }
     ensure_valid(&problems.into_vec())?;
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
@@ -674,7 +683,13 @@ async fn change_status(
     }
     let number = worker.worker_number.clone();
     let department = worker.department.clone();
-    let ends = (payload.to == "terminated" || payload.to == "retired").then(crate::dates::today);
+    let (mut ends, mut settled) = (None, None);
+    if ending {
+        let today = crate::dates::today();
+        let out = ending::first_day_out(&mut tx, &worker, payload.last_day, today).await?;
+        settled = Some(ending::settle(&mut tx, worker.pid, out, caller.actor()).await?);
+        ends = Some(out);
+    }
     let row = sqlx::query_as!(
         workers::Model,
         r#"UPDATE workers SET status = $2, terminated_on = COALESCE($3, terminated_on)
@@ -697,7 +712,7 @@ async fn change_status(
     };
     let snapshot = Some(serde_json::json!({
         "from": from, "to": payload.to, "reason": payload.reason,
-        "department": department,
+        "department": department, "terminated_on": ends, "settled": settled,
     }));
     // One literal action per kind, so the audit guard can read each.
     match kind {
@@ -1079,6 +1094,7 @@ async fn enroll(
     }
     let new_pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
+    ending::ensure_not_left(&mut tx, worker.pid, payload.ends_on).await?;
     sqlx::query!(
         "INSERT INTO benefit_enrollments (pid, plan_pid, worker_pid, starts_on, ends_on) VALUES ($1, $2, $3, $4, $5)",
         new_pid,

@@ -5,6 +5,8 @@
 //! Tables are `(from, to)` pairs — small, explicit, and exhaustively
 //! unit-tested below. Terminal states simply have no outgoing pairs.
 
+use jiff::civil::Date;
+
 /// The legal worker status transitions (WPM-R7).
 /// `onboarding → active` additionally requires the onboarding gate
 /// ([`crate::workforce`] has no say here — the controller checks
@@ -119,10 +121,79 @@ pub fn check(kind: &str, table: &[(&str, &str)], from: &str, to: &str) -> Result
     }
 }
 
+/// Whether a worker's state ends their employment.
+#[must_use]
+pub fn is_ended(status: &str) -> bool {
+    matches!(status, "terminated" | "retired")
+}
+
+/// The first day out of work of somebody whose employment ends (WPM-R323): the day after their last day. The last day is the one
+/// `stated`, else the one on the leaver record. With neither, they are out from `today`.
+///
+/// # Errors
+///
+/// A human-readable refusal when the last day is before the first (`hired_on`), or after `today`: until then the person is employed, and
+/// paid, so their record stays in `offboarding`.
+pub fn first_day_out(
+    stated: Option<Date>,
+    leaver_record: Option<Date>,
+    hired_on: Date,
+    today: Date,
+) -> Result<Date, String> {
+    let Some(last_day) = stated.or(leaver_record) else {
+        return Ok(today);
+    };
+    if last_day < hired_on {
+        return Err(format!(
+            "the last day {last_day} is before the first day {hired_on}"
+        ));
+    }
+    if last_day > today {
+        return Err(format!(
+            "the last day {last_day} is still to come: the person is employed until then, so leave the record in offboarding, or state another last_day"
+        ));
+    }
+    last_day
+        .tomorrow()
+        .map_err(|_| "the last day is the end of the calendar".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tokens;
+
+    #[test]
+    fn employment_ends_after_the_stated_last_day_else_the_leaver_records_else_today() {
+        let day = |d| crate::dates::ymd(2026, 7, d).unwrap();
+        let (hired, today) = (day(1), day(20));
+        let out = |stated, record| first_day_out(stated, record, hired, today);
+        assert_eq!(out(Some(day(10)), Some(day(15))), Ok(day(11)));
+        assert_eq!(out(None, Some(day(15))), Ok(day(16)));
+        assert_eq!(out(None, None), Ok(today));
+        // The first and the last day it may be: a job of one day, and a last day of today.
+        assert_eq!(out(Some(hired), None), Ok(day(2)));
+        assert_eq!(out(Some(today), None), Ok(day(21)));
+        let before = first_day_out(Some(day(1)), None, day(2), today).unwrap_err();
+        assert!(before.contains("before the first day"), "{before}");
+        for refused in [out(Some(day(21)), None), out(None, Some(day(21)))] {
+            assert!(refused.unwrap_err().contains("still to come"));
+        }
+        // Somebody who never started has no last day, and their hire date may be in the future.
+        assert_eq!(first_day_out(None, None, day(25), today), Ok(today));
+        assert!(first_day_out(Some(Date::MAX), None, hired, Date::MAX).is_err());
+    }
+
+    #[test]
+    fn only_terminated_and_retired_end_employment() {
+        for status in tokens::WORKER_STATUSES {
+            assert_eq!(
+                is_ended(status),
+                matches!(*status, "terminated" | "retired"),
+                "{status}"
+            );
+        }
+    }
 
     /// Every `(from, to)` pair in every table uses tokens from the
     /// matching vocabulary — a typo in a table is a test failure.

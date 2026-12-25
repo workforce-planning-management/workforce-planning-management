@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `lifecycle::first_day_out` and `lifecycle::is_ended`: the first day out of work of somebody whose employment ends (WPM-R323, WPM-T768).
+
 ### Changed
 
 - **Breaking:** `minimum_wage::Inputs` takes a `period` (`Period::CalendarMonth` or `Period::Days`) in place of `period_days`. A monthly floor for a whole calendar month is one

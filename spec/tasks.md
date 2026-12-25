@@ -8672,9 +8672,10 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       existing run. The migration must say what it does when duplicates already exist. **Acceptance:** two requests at once make one run.
       *Done 2026-12-22:* migration 000147. Several runs already stored for one month are kept: the one that got furthest holds the month, the others are marked
       `repeats_month` and cannot be calculated, approved or paid.
-- [ ] WPM-T768 (2026-12-22) **Ending employment has a date and does what the spec says.** *(WPM-R323)* Medium. An effective date, by default the
-      leaver record's last day; future shifts, open enrolments and posts held are dealt with in the same transaction, or [hr-core.md](hr-core.md)
-      is corrected. **Owner:** which.
+- [x] WPM-T768 (2026-12-22) **Ending employment has a date and does what the spec says.** *(WPM-R323)* Medium. An effective date, by default the
+      leaver record's last day; future shifts, open enrolments and posts held are dealt with in the same transaction. The owner decided on 2026-12-25 to build it rather
+      than correct [hr-core.md](hr-core.md).
+      *Done 2026-12-25:* `controllers::ending` and `lifecycle::first_day_out`; tests in `tests/requests/ending.rs`. No screen ends employment, so none changed.
 - [x] WPM-T769 (2026-12-22) **Hiring follows the requisition and the worker rules.** *(WPM-R324, WPM-R1)* Medium. One validation for create, hire and
       update; `CHECK` constraints on `workers`; the requisition is locked and judged at the hire; one live application for each candidate and
       requisition.

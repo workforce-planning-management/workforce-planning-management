@@ -1087,7 +1087,7 @@ async fn list_shifts(
     Ok(super::with_next(format::json(out)?, &window, more))
 }
 
-/// Refuse a shift the worker cannot take: a double booking, or approved leave on its days (WPM-R6). Assigning a shift and
+/// Refuse a shift the worker cannot take: a double booking, approved leave on its days (WPM-R6), or a day after they left (WPM-R323). Assigning a shift and
 /// handing one over both ask here (WPM-R325). Locks the worker's row, so two assignments at once take turns.
 pub(super) async fn ensure_can_take_shift(
     tx: &mut sqlx::PgConnection,
@@ -1103,6 +1103,8 @@ pub(super) async fn ensure_can_take_shift(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
+    // After the lock above, so that no two assignments each hold the row shared and wait for the other.
+    super::ending::ensure_not_left(tx, worker_pid, Some(crate::dates::date_of(starts_at))).await?;
     // Double-booking: any live assignment to an overlapping live shift.
     let theirs = sqlx::query!(
         r#"SELECT s.pid, s.starts_at,

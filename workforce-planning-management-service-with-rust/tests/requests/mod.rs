@@ -30,6 +30,7 @@ mod deployment;
 mod development;
 mod directory_paging;
 mod duplicates;
+mod ending;
 mod engagements;
 mod equipment;
 mod erasure_complete;

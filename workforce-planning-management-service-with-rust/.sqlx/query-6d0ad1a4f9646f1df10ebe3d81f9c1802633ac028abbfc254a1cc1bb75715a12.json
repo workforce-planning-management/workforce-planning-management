@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE positions SET holder_worker_pid = NULL, state = $2, recorded_by = $3 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d0ad1a4f9646f1df10ebe3d81f9c1802633ac028abbfc254a1cc1bb75715a12"
+}

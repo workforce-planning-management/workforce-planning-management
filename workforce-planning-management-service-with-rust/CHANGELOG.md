@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Ending employment has a last day and settles what is open** (WPM-R323, WPM-T768). `POST /api/workers/{pid}/status` with `terminated` or `retired` takes an optional `last_day`; without
+  it, the leaver record's is used, else the worker is out of work from today as before. In the same transaction the shifts that start after it are cancelled, open benefit
+  enrolments end on it and the posts held are released, each audited. *Upgrade:* a leaver whose recorded last day is still to come can no longer be ended without stating a `last_day`
+  (`422`), and a shift, an enrolment or a post is refused for somebody who has left.
 - **Lists show every organization to a token that may open each record in any** (WPM-T819). With sign-in on, a token whose attributes carry `hr`, `payroll`, `svc` or
   `access=admin` was shown only the organizations it is a member of, so with no membership a list was empty although each record could be opened. Workers, the directory, the
   org chart, vacancies, applicants, succession, training, skills, ergonomics, working time, health clearance and the headcount history now follow the single record.

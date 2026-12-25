@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE benefit_enrollments\n              SET ends_on = CASE WHEN starts_on >= $2 THEN ends_on ELSE $2::date - 1 END,\n                  deleted_at = CASE WHEN starts_on >= $2 THEN now() END\n            WHERE worker_pid = $1 AND deleted_at IS NULL AND (ends_on IS NULL OR ends_on >= $2)\n        RETURNING pid, (deleted_at IS NOT NULL) AS \"removed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "benefit_enrollments",
+            "name": "pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "removed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "fab06551d103c91b46bfc8cfb68ef6efff57176a883c052f3ffda69a2e24ddaf"
+}

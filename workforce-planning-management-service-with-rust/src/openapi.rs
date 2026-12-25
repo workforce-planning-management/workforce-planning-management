@@ -37,7 +37,7 @@ pub fn spec() -> Value {
                 "delete": { "tags": ["hr-core"], "summary": "Soft-delete a worker", "responses": ok("Deleted") }
             },
             "/api/workers/possible-duplicates": { "post": { "tags": ["hr-core"], "summary": "Which existing workers might this name (and worker number) be? Read-only; names and worker numbers only; a name alone is review, never match", "responses": ok("Possible duplicates, best first") } },
-            "/api/workers/{pid}/status": { "post": { "tags": ["hr-core"], "summary": "Worker lifecycle transition (activation gated on mandatory onboarding items)", "responses": transition } },
+            "/api/workers/{pid}/status": { "post": { "tags": ["hr-core"], "summary": "Worker lifecycle transition (activation gated on mandatory onboarding items). terminated and retired take an optional last_day, not before the hire date and not still to come: absent, the leaver record's, else the worker is out of work from today. In the same transaction the shifts that start after it are cancelled, open benefit enrolments end on it, and the posts held are released (WPM-R323)", "responses": transition } },
             "/api/org-chart": { "get": { "tags": ["hr-core"], "summary": "The manager forest for one organization (?organization=&limit=; at most limit people are drawn, roots first then each level; default 5000, at most 20000). Leavers are not drawn; a person whose manager is not drawn is a root", "responses": ok("OrgNodes") } },
             "/api/org-chart/size": { "get": { "tags": ["hr-core"], "summary": "How many people the whole chart has, leavers left out (?organization=), to say when the chart is only part of it", "responses": ok("People count") } },
             "/api/benefit-plans": {

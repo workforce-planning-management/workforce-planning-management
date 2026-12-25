@@ -234,6 +234,7 @@ async fn create(
             to: "planned",
             freeze: None,
             holder_left: false,
+            on: None,
         },
         caller.actor(),
     )
@@ -366,6 +367,8 @@ struct NewMove<'a> {
     freeze: Option<&'a Freeze<'a>>,
     /// The row records the holder being unlinked while the state stays vacant, so the vacancy starts there.
     holder_left: bool,
+    /// The date of the move, when it is not today.
+    on: Option<Date>,
 }
 
 /// Add one row to the state history of a position: the date is today's, and the row is never changed after (a trigger refuses it).
@@ -383,7 +386,7 @@ async fn record_move(
         row.organization,
         row.from,
         row.to,
-        SqlDate(crate::dates::today()),
+        SqlDate(row.on.unwrap_or_else(crate::dates::today)),
         freeze.and_then(|f| f.reason),
         freeze.and_then(|f| f.decided_by_role).map(str::trim),
         freeze.and_then(|f| f.review_on).map(SqlDate),
@@ -393,6 +396,76 @@ async fn record_move(
     .execute(&mut **tx)
     .await?;
     Ok(())
+}
+
+/// Release every post a leaver holds (WPM-R323), from the first day they are out of work. A post that was `filled` goes back to
+/// `approved`, since a filled post has a holder; an approved, open or frozen one keeps its state and its vacancy begins. Answers how many.
+///
+/// # Errors
+///
+/// A database error.
+pub(super) async fn release_all_held_by(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    worker: Uuid,
+    out_from: Date,
+    actor: Option<&str>,
+) -> Result<usize> {
+    // A history says what has happened: a last day of today is recorded today, not tomorrow.
+    let on = out_from.min(crate::dates::today());
+    let held = sqlx::query!(
+        "SELECT id, pid, organization_ref, state FROM positions WHERE holder_worker_pid = $1 ORDER BY id FOR UPDATE",
+        worker,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    for post in &held {
+        let to = if post.state == "filled" {
+            "approved"
+        } else {
+            post.state.as_str()
+        };
+        sqlx::query!(
+            "UPDATE positions SET holder_worker_pid = NULL, state = $2, recorded_by = $3 WHERE id = $1",
+            post.id,
+            to,
+            actor,
+        )
+        .execute(&mut **tx)
+        .await?;
+        sqlx::query!(
+            "UPDATE position_holders SET ended_on = GREATEST(started_on, $2) WHERE position_pid = $1 AND ended_on IS NULL",
+            post.pid,
+            SqlDate(on),
+        )
+        .execute(&mut **tx)
+        .await?;
+        if history::is_vacant_state(to) {
+            record_move(
+                tx,
+                NewMove {
+                    position: post.pid,
+                    organization: &post.organization_ref,
+                    from: Some(&post.state),
+                    to,
+                    freeze: None,
+                    holder_left: post.state == to,
+                    on: Some(on),
+                },
+                actor,
+            )
+            .await?;
+        }
+        db::audit(
+            tx,
+            "position",
+            post.pid,
+            "position_holder_set",
+            actor,
+            Some(json!({ "linked": false, "reason": "employment_ended" })),
+        )
+        .await?;
+    }
+    Ok(held.len())
 }
 
 #[derive(Debug, Deserialize)]
@@ -463,6 +536,7 @@ async fn status(
             to: &payload.to,
             freeze: freezing.then_some(&freeze),
             holder_left: false,
+            on: None,
         },
         caller.actor(),
     )
@@ -510,6 +584,9 @@ async fn holder(
         }
     }
     let mut tx = db::pool(&ctx).begin().await?;
+    if let Some(worker) = payload.worker_pid {
+        super::ending::ensure_not_left(&mut tx, worker, None).await?;
+    }
     let row = lock(&mut tx, row.id).await?;
     if row.state == "abolished" || row.state == "planned" {
         return Err(unprocessable(&format!(
@@ -563,6 +640,7 @@ async fn holder(
                 to: &row.state,
                 freeze: None,
                 holder_left: true,
+                on: None,
             },
             caller.actor(),
         )
