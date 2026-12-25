@@ -557,7 +557,7 @@ mod tests {
         let at = |s: &str| s.parse::<Timestamp>().unwrap();
         let last = BTreeMap::from([("daily".to_string(), at("2026-12-23T01:30:01Z"))]);
         let before = at("2026-12-24T01:29:59Z");
-        assert!(missed(&[daily], &last, before).unwrap().is_empty());
+        assert_eq!(missed(&[daily], &last, before).unwrap(), [] as [Job; 0]);
         let due = next_after(&daily, before).unwrap().unwrap();
         for end in ["2026-12-24T01:30:00Z", "2026-12-24T01:30:01Z"] {
             let boundary = at(end);

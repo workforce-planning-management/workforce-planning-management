@@ -205,7 +205,7 @@ mod tests {
         assert_eq!(unknown.unresolved, ["cap"]);
         assert_eq!(unknown.total_minor().unwrap(), 100);
         let known = cost_lines_with_history(&rates, None, 10000, Some(95000)).unwrap();
-        assert!(known.unresolved.is_empty());
+        assert_eq!(known.unresolved, [] as [String; 0]);
         assert_eq!(known.total_minor().unwrap(), 150);
     }
 
@@ -306,7 +306,7 @@ mod tests {
     fn zero_pay_is_valid_and_negative_pay_is_refused() {
         let rates = lines(&["cap:100:100000"]);
         let zero = cost_lines(&rates, None, 0, 0).unwrap();
-        assert!(zero.unresolved.is_empty());
+        assert_eq!(zero.unresolved, [] as [String; 0]);
         assert_eq!(zero.total_minor().unwrap(), 0);
         assert!(cost_lines(&[], None, -1, 0).is_err());
         assert!(cost_lines(&[], None, 0, -1).is_err());
