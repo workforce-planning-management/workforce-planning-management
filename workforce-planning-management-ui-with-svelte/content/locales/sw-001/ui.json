@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "Nafasi za kazi hazikubaliani",
     "reason_status_not_recorded": "Hali ya saa za ziada haijarekodiwa",
     "reason_bands_unreadable": "Kanuni za saa za ziada hazikuweza kusomwa",
-    "reason_monthly_band": "Mipaka ya kila mwezi haikokotolewi"
+    "reason_monthly_band": "Mipaka ya kila mwezi haikokotolewi",
+    "reason_daily_counts_not_stated": "Haijawekwa kama saa za ziada za siku zinahesabiwa katika wiki"
   },
   "mandatoryLearning": {
     "title": "Mafunzo ya kisheria na ya lazima",

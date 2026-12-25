@@ -3098,7 +3098,8 @@
     "reason_positions_disagree": "Mae'r swyddi'n anghytuno",
     "reason_status_not_recorded": "Statws goramser heb ei gofnodi",
     "reason_bands_unreadable": "Methwyd darllen y rheolau goramser",
-    "reason_monthly_band": "Ni chyfrifir terfynau misol"
+    "reason_monthly_band": "Ni chyfrifir terfynau misol",
+    "reason_daily_counts_not_stated": "Nid yw wedi'i osod a yw goramser dyddiol yn cyfrif tuag at yr wythnos"
   },
   "mandatoryLearning": {
     "title": "Hyfforddiant statudol a gorfodol",

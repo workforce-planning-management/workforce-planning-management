@@ -8986,9 +8986,9 @@ some are closed already.
       fails itself; training completion leaves out enrolments made after the date; the checked-arithmetic check leaves out test items only, and found nothing. **Not
       changed:** the work-in-progress limit (claims whose months have passed were left out already); observed attrition is still not split by basis, which needs the
       snapshots to record leavers by basis.
-- [ ] WPM-T826 (2026-12-24) **Daily and weekly overtime for the same hours.** Medium. **The owner's question:** may hours paid at a daily overtime band also count towards the
-      week's band? `spec/worldwide.md` says no pyramiding and a unit test expects it (`statutory_overtime.rs`). The law differs between jurisdictions and was not looked up.
-      *Advice:* a setting of the jurisdiction, stated with its source, and no default for one that has not been checked.
+- [x] WPM-T826 (2026-12-24) **Daily and weekly overtime for the same hours.** *(WPM-R219, WPM-D276)* Medium. May hours past a daily overtime band also count towards the
+      week's band? The law differs between jurisdictions. The owner decided on 2026-12-25: a setting of the jurisdiction, stated with its source, and no default.
+      *Done 2026-12-25:* `overtime.daily_counts_towards_weekly`, `statutory_overtime::Rules::daily_counts`, unit tests, and a request test of two places that differ and one that says nothing.
 - [x] WPM-T822 (2026-12-24) **The interface: the medium findings.** Medium. The table of that name. **Done:** a refused write says so in the six places that said nothing
       (`refusal` in `write.ts`); a joint assessment being recorded is closed when the organization changes; a person who changed job starts from the job they have; an
       ESCO skill found by search keeps its declared level; a check-in marks a milestone done or not; the announcements page goes on past the first twenty; removing a

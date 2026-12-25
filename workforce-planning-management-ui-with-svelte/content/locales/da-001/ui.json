@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "Stillingerne er uenige",
     "reason_status_not_recorded": "Status for overarbejde ikke registreret",
     "reason_bands_unreadable": "Reglerne for overarbejde kunne ikke læses",
-    "reason_monthly_band": "Månedlige grænser udledes ikke"
+    "reason_monthly_band": "Månedlige grænser udledes ikke",
+    "reason_daily_counts_not_stated": "Det er ikke angivet, om dagligt overarbejde tæller med i ugen"
   },
   "mandatoryLearning": {
     "title": "Lovpligtig og obligatorisk læring",

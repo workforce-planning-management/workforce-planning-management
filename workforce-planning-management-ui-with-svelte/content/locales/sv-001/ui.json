@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "Tjänsterna är oense",
     "reason_status_not_recorded": "Övertidsstatus inte registrerad",
     "reason_bands_unreadable": "Övertidsreglerna kunde inte läsas",
-    "reason_monthly_band": "Månadsgränser härleds inte"
+    "reason_monthly_band": "Månadsgränser härleds inte",
+    "reason_daily_counts_not_stated": "Det är inte angivet om daglig övertid räknas in i veckan"
   },
   "mandatoryLearning": {
     "title": "Lagstadgad och obligatorisk utbildning",

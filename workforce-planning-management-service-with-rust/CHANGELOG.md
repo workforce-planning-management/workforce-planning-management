@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A place with a daily and a weekly overtime band states whether daily overtime counts towards the week** (WPM-D276, WPM-T826): the new jurisdiction setting `overtime.daily_counts_towards_weekly`.
+  It was always counted, which can pay more than the law of the place asks. *Upgrade:* where both kinds of band are set, state this setting before the next payroll run: until then the calculation is refused (`422`), naming the place.
 - **Ending employment has a last day and settles what is open** (WPM-R323, WPM-T768). `POST /api/workers/{pid}/status` with `terminated` or `retired` takes an optional `last_day`; without
   it, the leaver record's is used, else the worker is out of work from today as before. In the same transaction the shifts that start after it are cancelled, open benefit
   enrolments end on it and the posts held are released, each audited. *Upgrade:* a leaver whose recorded last day is still to come can no longer be ended without stating a `last_day`

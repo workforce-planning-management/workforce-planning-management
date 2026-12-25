@@ -3068,7 +3068,8 @@
     "reason_positions_disagree": "Os cargos não coincidem",
     "reason_status_not_recorded": "Estado de horas extra não registado",
     "reason_bands_unreadable": "Não foi possível ler as regras de horas extra",
-    "reason_monthly_band": "Os limites mensais não são calculados"
+    "reason_monthly_band": "Os limites mensais não são calculados",
+    "reason_daily_counts_not_stated": "Não está definido se as horas extra diárias contam para a semana"
   },
   "mandatoryLearning": {
     "title": "Formação legal e obrigatória",

@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "De formatieplaatsen spreken elkaar tegen",
     "reason_status_not_recorded": "Status voor overwerk niet vastgelegd",
     "reason_bands_unreadable": "De regels voor overwerk konden niet worden gelezen",
-    "reason_monthly_band": "Maandelijkse grenzen worden niet afgeleid"
+    "reason_monthly_band": "Maandelijkse grenzen worden niet afgeleid",
+    "reason_daily_counts_not_stated": "Niet ingesteld of dagelijks overwerk meetelt voor de week"
   },
   "mandatoryLearning": {
     "title": "Wettelijke en verplichte opleiding",

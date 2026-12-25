@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "Các vị trí biên chế không khớp nhau",
     "reason_status_not_recorded": "Chưa ghi nhận tình trạng làm thêm giờ",
     "reason_bands_unreadable": "Không đọc được quy tắc làm thêm giờ",
-    "reason_monthly_band": "Giới hạn theo tháng không được suy ra"
+    "reason_monthly_band": "Giới hạn theo tháng không được suy ra",
+    "reason_daily_counts_not_stated": "Chưa thiết lập việc làm thêm giờ trong ngày có tính vào tuần hay không"
   },
   "mandatoryLearning": {
     "title": "Đào tạo theo luật và bắt buộc",

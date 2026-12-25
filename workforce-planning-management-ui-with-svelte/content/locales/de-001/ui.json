@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "Stellen widersprechen sich",
     "reason_status_not_recorded": "Überstundenstatus nicht erfasst",
     "reason_bands_unreadable": "Überstundenregeln nicht lesbar",
-    "reason_monthly_band": "Monatsgrenzen werden nicht berechnet"
+    "reason_monthly_band": "Monatsgrenzen werden nicht berechnet",
+    "reason_daily_counts_not_stated": "Es ist nicht festgelegt, ob tägliche Überstunden auf die Woche angerechnet werden"
   },
   "mandatoryLearning": {
     "title": "Gesetzlich und betrieblich vorgeschriebene Schulungen",

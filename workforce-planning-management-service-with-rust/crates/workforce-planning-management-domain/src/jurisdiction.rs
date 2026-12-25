@@ -424,6 +424,13 @@ pub const REGISTRY: &[Parameter] = &[
         meaning: "the statutory overtime bands, each period:threshold_minutes:multiplier_bp (period day, week or month; 15000 is one and a half times), or the one name none (WPM-D162)",
     },
     Parameter {
+        key: "overtime.daily_counts_towards_weekly",
+        shape: Shape::Flag,
+        unit: "",
+        combine: Combine::MostSpecific,
+        meaning: "on where minutes past a daily overtime band also count towards a weekly or monthly band, off where only the others do; it has no default, and where both kinds of band are set and this is not, no overtime is derived and payroll is not calculated (WPM-D276)",
+    },
+    Parameter {
         key: "overtime.exempt_salary_floor_minor_weekly",
         shape: Shape::Integer {
             min: 0,

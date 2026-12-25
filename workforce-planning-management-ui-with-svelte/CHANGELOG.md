@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The overtime check says when nobody has set whether daily overtime counts towards the week, in every language (WPM-T826). The translations other than English are the AI assistant's and were not
+  read by a speaker.
+
 ### Fixed — a write that cannot be taken back asks first (WPM-T828, 2026-12-24)
 
 - **Asked about first, by name:** retiring a rota, an announcement, a mandatory-learning requirement or coverage evidence, withdrawing a resignation, revoking a credential,

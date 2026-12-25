@@ -8,9 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `lifecycle::first_day_out` and `lifecycle::is_ended`: the first day out of work of somebody whose employment ends (WPM-R323, WPM-T768).
+- `overtime.daily_counts_towards_weekly`, a jurisdiction parameter, and `statutory_overtime::DAILY_COUNTS_NOT_STATED` (WPM-D276, WPM-T826).
 
 ### Changed
 
+- **Breaking:** `statutory_overtime::Rules` has `daily_counts`. With a daily and a longer band and no answer there, the outcome is `NotDerived` (WPM-D276, WPM-T826).
 - **Breaking:** `minimum_wage::Inputs` takes a `period` (`Period::CalendarMonth` or `Period::Days`) in place of `period_days`. A monthly floor for a whole calendar month is one
   twelfth of the yearly figure, whatever the month's length (WPM-D267, WPM-T773).
 

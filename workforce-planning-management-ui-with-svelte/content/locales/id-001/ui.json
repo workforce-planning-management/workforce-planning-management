@@ -3048,7 +3048,8 @@
     "reason_positions_disagree": "Posisi tidak sesuai",
     "reason_status_not_recorded": "Status lembur belum dicatat",
     "reason_bands_unreadable": "Aturan lembur tidak dapat dibaca",
-    "reason_monthly_band": "Batas bulanan tidak dihitung"
+    "reason_monthly_band": "Batas bulanan tidak dihitung",
+    "reason_daily_counts_not_stated": "Belum ditetapkan apakah lembur harian dihitung ke dalam minggu"
   },
   "mandatoryLearning": {
     "title": "Pelatihan wajib menurut hukum dan perusahaan",

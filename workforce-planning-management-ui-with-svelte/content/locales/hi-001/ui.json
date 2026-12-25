@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "पद आपस में मेल नहीं खाते",
     "reason_status_not_recorded": "ओवरटाइम की स्थिति दर्ज नहीं",
     "reason_bands_unreadable": "ओवरटाइम के नियम पढ़े नहीं जा सके",
-    "reason_monthly_band": "मासिक सीमाओं की गणना नहीं की जाती"
+    "reason_monthly_band": "मासिक सीमाओं की गणना नहीं की जाती",
+    "reason_daily_counts_not_stated": "यह तय नहीं है कि दैनिक ओवरटाइम सप्ताह में गिना जाएगा या नहीं"
   },
   "mandatoryLearning": {
     "title": "कानूनी और अनिवार्य प्रशिक्षण",

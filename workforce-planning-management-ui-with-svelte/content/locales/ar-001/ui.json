@@ -3098,7 +3098,8 @@
     "reason_positions_disagree": "المناصب غير متطابقة",
     "reason_status_not_recorded": "لم تُسجَّل حالة العمل الإضافي",
     "reason_bands_unreadable": "تعذّرت قراءة قواعد العمل الإضافي",
-    "reason_monthly_band": "لا تُحسب الحدود الشهرية"
+    "reason_monthly_band": "لا تُحسب الحدود الشهرية",
+    "reason_daily_counts_not_stated": "لم يُحدَّد ما إذا كان العمل الإضافي اليومي يُحتسب ضمن الأسبوع"
   },
   "mandatoryLearning": {
     "title": "التدريب القانوني والإلزامي",

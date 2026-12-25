@@ -3058,7 +3058,8 @@
     "reason_positions_disagree": "Positions disagree",
     "reason_status_not_recorded": "Overtime status not recorded",
     "reason_bands_unreadable": "Overtime rules could not be read",
-    "reason_monthly_band": "Monthly limits are not derived"
+    "reason_monthly_band": "Monthly limits are not derived",
+    "reason_daily_counts_not_stated": "Whether daily overtime counts towards the week is not set"
   },
   "mandatoryLearning": {
     "title": "Statutory and mandatory learning",
