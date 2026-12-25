@@ -16,8 +16,9 @@
 //!   and `ok` is not a statement that an employer complies.
 //!
 //! A floor has a **basis** (WPM-D160): hourly (the United Kingdom, Germany, France, Japan, South Korea, the United States) or
-//! monthly (Spain, China). A monthly floor is brought to the period by calendar days, the number of payments a year (Spain
-//! states 14) and the worker's FTE.
+//! monthly (Spain, China). A monthly floor is brought to the period by the number of payments a year (Spain states 14) and the
+//! worker's FTE: one twelfth of the year for a period of one whole calendar month, whatever its length (WPM-D267), and the share of
+//! the year by calendar days for any other.
 
 use jiff::civil::Date;
 
@@ -140,6 +141,36 @@ impl Floors {
     }
 }
 
+/// The period the pay is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Period {
+    /// One whole calendar month, first day to last: one twelfth of a year, so the same pay passes or fails in every month.
+    CalendarMonth,
+    /// Any other period, as its calendar days, both ends included.
+    Days(i64),
+}
+
+impl Period {
+    /// The period from `start` to `end`, both included. An end before the start is no days, or fewer. `None` when the days do not fit.
+    #[must_use]
+    pub fn between(start: Date, end: Date) -> Option<Self> {
+        if start == end.first_of_month() && end == end.last_of_month() {
+            return Some(Self::CalendarMonth);
+        }
+        crate::dates::days_between(start, end)
+            .checked_add(1)
+            .map(Self::Days)
+    }
+
+    /// The period as a share of a year: numerator and denominator.
+    const fn of_a_year(self) -> (i64, i64) {
+        match self {
+            Self::CalendarMonth => (1, 12),
+            Self::Days(days) => (days, 365),
+        }
+    }
+}
+
 /// What the check is given about one worker's period.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inputs {
@@ -147,8 +178,8 @@ pub struct Inputs {
     pub pay_minor: i64,
     /// The minutes worked in the period.
     pub worked_minutes: i64,
-    /// The calendar days in the period, both ends included.
-    pub period_days: i64,
+    /// The period the pay is for.
+    pub period: Period,
     /// The worker's FTE as a percentage, 1 to 100.
     pub fte_percent: i64,
     /// The payments a year a monthly floor is stated for.
@@ -358,7 +389,8 @@ fn evaluate(floor: &Floor, inputs: &Inputs) -> Outcome {
         results.push(compare(pay_scaled, required_scaled, inputs.near_margin_bp));
     }
     if let Some(monthly) = floor.monthly_minor {
-        if inputs.period_days <= 0 {
+        let (share, of) = inputs.period.of_a_year();
+        if share <= 0 {
             return Outcome::Unknown("no_period");
         }
         if !(1..=100).contains(&inputs.fte_percent) {
@@ -369,16 +401,16 @@ fn evaluate(floor: &Floor, inputs: &Inputs) -> Outcome {
         } else {
             DEFAULT_PAYMENTS_PER_YEAR
         };
-        // floor for the period = monthly × payments × days / 365 × fte / 100; pay × 36 500 against monthly × payments × days × fte.
+        // floor for the period = monthly × payments × share / of × fte / 100; pay × of × 100 against monthly × payments × share × fte.
         let required_scaled = i128::from(monthly)
             .checked_mul(i128::from(payments))
-            .and_then(|n| n.checked_mul(i128::from(inputs.period_days)))
+            .and_then(|n| n.checked_mul(i128::from(share)))
             .and_then(|n| n.checked_mul(i128::from(inputs.fte_percent)));
         #[expect(
             clippy::arithmetic_side_effects,
-            reason = "RCA-EXC-2: pay is an i64 and 36 500 is a constant, so the product (at most 2^79) fits an i128"
+            reason = "RCA-EXC-2: pay is an i64 and the denominator is 12 or 365, so the product (at most 2^79) fits an i128"
         )]
-        let pay_scaled = pay * 36_500;
+        let pay_scaled = pay * i128::from(of) * 100;
         // A floor that does not fit is unknown; the worse of the two results still wins, so an hourly `below` is not lost.
         results.push(
             required_scaled.map_or(Outcome::Unknown(ARITHMETIC_OVERFLOW), |required| {
@@ -433,7 +465,7 @@ mod tests {
         Inputs {
             pay_minor,
             worked_minutes,
-            period_days: 30,
+            period: Period::Days(30),
             fte_percent: 100,
             payments_per_year: 12,
             near_margin_bp: 0,
@@ -571,7 +603,7 @@ mod tests {
     fn a_monthly_floor_is_brought_to_the_period_by_days_payments_and_fte() {
         // Spain: €1,221 a month in 14 payments is €17,094 a year. A whole 365-day period at full time.
         let year = |pay| Inputs {
-            period_days: 365,
+            period: Period::Days(365),
             payments_per_year: 14,
             ..inputs(pay, 0)
         };
@@ -610,11 +642,58 @@ mod tests {
         );
     }
 
+    /// WPM-D267: by calendar days, the exact monthly minimum was `below` in a month of 31 and pay 7.5% under it was `ok` in February.
+    #[test]
+    fn a_whole_calendar_month_is_a_twelfth_of_the_year_whatever_its_length() {
+        for (start, end) in [
+            (date(2026, 1, 1), date(2026, 1, 31)),
+            (date(2026, 2, 1), date(2026, 2, 28)),
+            (date(2028, 2, 1), date(2028, 2, 29)),
+            (date(2026, 4, 1), date(2026, 4, 30)),
+        ] {
+            let month = |pay, payments_per_year| Inputs {
+                period: Period::between(start, end).unwrap(),
+                payments_per_year,
+                ..inputs(pay, 0)
+            };
+            let answer = |i: &Inputs| run(&monthly_only(), Band::Adult, i);
+            assert_eq!(answer(&month(122_100, 12)), Outcome::Ok, "{start}");
+            assert_eq!(answer(&month(122_099, 12)), Outcome::Below, "{start}");
+            // Spain's fourteen payments: €17,094 a year is €1,424.50 a month.
+            assert_eq!(answer(&month(142_450, 14)), Outcome::Ok, "{start}");
+            assert_eq!(answer(&month(142_449, 14)), Outcome::Below, "{start}");
+            let half = Inputs {
+                fte_percent: 50,
+                ..month(61_050, 12)
+            };
+            assert_eq!(answer(&half), Outcome::Ok, "{start}");
+            let under_half = Inputs {
+                pay_minor: 61_049,
+                ..half
+            };
+            assert_eq!(answer(&under_half), Outcome::Below, "{start}");
+        }
+    }
+
+    #[test]
+    fn only_a_whole_calendar_month_is_a_month() {
+        let of = |from: (u32, u32), to: (u32, u32)| {
+            Period::between(date(2026, from.0, from.1), date(2026, to.0, to.1)).unwrap()
+        };
+        assert_eq!(of((3, 1), (3, 31)), Period::CalendarMonth);
+        assert_eq!(of((3, 1), (3, 30)), Period::Days(30));
+        assert_eq!(of((3, 2), (3, 31)), Period::Days(30));
+        // A month's length that is not a month, and two months.
+        assert_eq!(of((3, 15), (4, 14)), Period::Days(31));
+        assert_eq!(of((3, 1), (4, 30)), Period::Days(61));
+        assert_eq!(of((3, 2), (3, 1)), Period::Days(0));
+    }
+
     #[test]
     fn a_figure_that_does_not_fit_is_unknown_not_a_guess() {
         let huge = Inputs {
             payments_per_year: i64::MAX,
-            period_days: i64::MAX,
+            period: Period::Days(i64::MAX),
             ..inputs(1_000, 0)
         };
         let floors = Floors {
@@ -652,7 +731,7 @@ mod tests {
     #[test]
     fn a_monthly_floor_needs_a_period_and_a_fte() {
         let bad_period = Inputs {
-            period_days: 0,
+            period: Period::Days(0),
             ..inputs(1_000_000, 0)
         };
         assert_eq!(
@@ -681,7 +760,7 @@ mod tests {
             ..Floors::default()
         };
         let i = Inputs {
-            period_days: 365,
+            period: Period::Days(365),
             payments_per_year: 12,
             // 100 hours at 10.00 is 1,000.00 for the hourly floor; 12 × 2,000.00 = 24,000.00 for the monthly floor.
             ..inputs(150_000, 6_000)
@@ -790,7 +869,7 @@ mod tests {
         let i = Inputs {
             pay_minor: i64::MAX,
             worked_minutes: i64::MAX,
-            period_days: i64::MAX,
+            period: Period::Days(i64::MAX),
             fte_percent: 100,
             payments_per_year: i64::MAX,
             near_margin_bp: i64::MAX,
@@ -847,7 +926,7 @@ mod tests {
     #[test]
     fn no_payments_a_year_uses_the_default() {
         let given = Inputs {
-            period_days: 365,
+            period: Period::Days(365),
             payments_per_year: DEFAULT_PAYMENTS_PER_YEAR,
             ..inputs(1_000_000, 0)
         };

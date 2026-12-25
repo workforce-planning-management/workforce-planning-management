@@ -1076,6 +1076,62 @@ async fn the_minimum_wage_check_is_advisory_and_follows_the_place_of_work() {
     .await;
 }
 
+// WPM-D267 (WPM-T773): a run is one calendar month paid a twelfth of the year, so a monthly minimum is compared by the month. Pay of exactly
+// the minimum meets it in January and in February, and pay a pound a month under it meets it in neither.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_monthly_minimum_wage_gives_one_answer_in_a_long_month_and_a_short_one() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        request
+            .post("/api/jurisdictions")
+            .json(&json!({ "organization_ref": org, "code": "XA", "layer": "national" }))
+            .await
+            .assert_status_ok();
+        for (key, value) in [
+            ("minimum_wage.currency", json!(["GBP"])),
+            ("minimum_wage.monthly_minor.adult", json!(200_000)),
+        ] {
+            request
+                .post("/api/jurisdiction-parameters")
+                .json(&json!({ "organization_ref": org, "code": "XA", "key": key, "value": value,
+                               "effective_from": "2000-01-01", "source": "synthetic test profile", "status": "example" }))
+                .await
+                .assert_status_ok();
+        }
+        // 24 000.00 and 23 988.00 a year are 2 000.00 and 1 999.00 a month.
+        let mut people = Vec::new();
+        for (number, salary) in [("MW-EXACT", 2_400_000), ("MW-UNDER", 2_398_800)] {
+            let pid = seed_worker!(&request, &org, number, Some(salary)).await;
+            activate!(&request, &pid).await;
+            request
+                .put(&format!("/api/workers/{pid}"))
+                .json(&json!({ "work_jurisdiction": "XA" }))
+                .await
+                .assert_status_ok();
+            people.push(pid);
+        }
+        for (start, end) in [("2026-01-01", "2026-01-31"), ("2026-02-01", "2026-02-28")] {
+            let run: Value = request
+                .post("/api/payroll-runs")
+                .json(&json!({ "organization_ref": org, "period_start": start, "period_end": end }))
+                .await
+                .json();
+            let run = run["pid"].as_str().unwrap().to_string();
+            request.post(&format!("/api/payroll-runs/{run}/calculate")).await.assert_status_ok();
+            let check: Value = request.get(&format!("/api/payroll-runs/{run}/minimum-wage-check")).await.json();
+            let outcome = |pid: &str| {
+                let rows = check["workers"].as_array().unwrap();
+                rows.iter().find(|w| w["worker_pid"] == pid).unwrap()["outcome"].clone()
+            };
+            assert_eq!(outcome(&people[0]), "ok", "{start}: {check}");
+            assert_eq!(outcome(&people[1]), "below", "{start}: {check}");
+        }
+    })
+    .await;
+}
+
 // WPM-R219, WPM-D157, WPM-D160, WPM-D162 (WPM-T418): the advisory overtime check. Weekly bands follow the worker's place of work and the
 // status a person recorded on the seat they hold; the premium is the extra over the base rate and no payslip changes. An exempt seat
 // is `exempt` (with the weekly-floor flag), a seat nobody recorded and a worker with no seat are `unknown`, a place that sets none by

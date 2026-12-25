@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `minimum_wage::Inputs` takes a `period` (`Period::CalendarMonth` or `Period::Days`) in place of `period_days`. A monthly floor for a whole calendar month is one
+  twelfth of the yearly figure, whatever the month's length (WPM-D267, WPM-T773).
+
 ## [0.3.0] - 2026-12-25
 
 A minor version, because five public items changed shape (marked **Breaking**).
