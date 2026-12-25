@@ -25,10 +25,13 @@ const add = (path, file) => {
   if (!/^src\/.*\.(ts|svelte)$/.test(name) || name.endsWith(".d.ts")) return;
   const seen = lines.get(name) ?? new Map();
   lines.set(name, seen);
+  let ran = false;
   for (const [id, range] of Object.entries(file.statementMap)) {
     const line = range.start.line;
     if (line) seen.set(line, (seen.get(line) ?? false) || file.s[id] > 0);
+    if (line && file.s[id] > 0) ran = true;
   }
+  return ran;
 };
 
 const unit = join(root, "coverage", "unit", "coverage-final.json");
@@ -49,6 +52,7 @@ const total = () => {
 };
 const show = (name, { all, ran, per }) =>
   console.log(`${name}: ${per.toFixed(2)}% (${ran} of ${all} lines)`);
+if (!total().all) throw new Error("coverage: no unit lines measured");
 show("unit tests", total());
 
 const browser = join(root, "coverage", "browser");
@@ -66,6 +70,7 @@ for (let i = 0; i < parts.length; i += 100)
     merged,
     ...parts.slice(i, i + 100).map((f) => read(join(browser, f))),
   ]);
+let mapped = false;
 for (const script of merged.result) {
   const file = join(client, script.url);
   if (!existsSync(`${file}.map`)) continue;
@@ -77,10 +82,17 @@ for (const script of merged.result) {
     coverage: { url: `file://${file}`, functions: script.functions },
     ast: await parseAstAsync(code),
   });
-  for (const [path, data] of Object.entries(found))
-    add(resolve(dirname(file), path), data);
+  for (const [path, data] of Object.entries(found)) {
+    const source = resolve(dirname(file), path);
+    if (add(source, data)) mapped = true;
+  }
 }
+if (!mapped)
+  throw new Error(
+    "coverage: no executed browser lines mapped to application sources",
+  );
 const both = total();
+if (!Number.isFinite(both.per)) throw new Error("coverage: invalid percentage");
 show(`unit and browser tests (${parts.length} pages)`, both);
 
 const table = [...lines].map(([name, seen]) => {

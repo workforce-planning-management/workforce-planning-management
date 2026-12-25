@@ -71,13 +71,14 @@ public final class TimeOffModel {
         defer { sending = false }
         actionProblem = nil
         notice = nil
+        let write = Endpoints.cancelLeave(client.connection, token: client.token, pid: request.pid)
         do {
-            let write = Endpoints.cancelLeave(client.connection, token: client.token, pid: request.pid)
             try await client.cancelLeave(pid: request.pid, key: keys.key(for: write, now: now()))
             keys.succeeded()
             notice = L("cancel.done")
             await load()
         } catch {
+            keys.failed(write, now: now())
             session.handle(error)
             actionProblem = Words.error(error)
         }
@@ -91,8 +92,8 @@ public final class TimeOffModel {
         defer { sending = false }
         actionProblem = nil
         notice = nil
+        let write = Endpoints.requestLeave(client.connection, token: client.token, draft: draft)
         do {
-            let write = Endpoints.requestLeave(client.connection, token: client.token, draft: draft)
             let created = try await client.requestLeave(draft, key: keys.key(for: write, now: now()))
             keys.succeeded()
             notice = created?.negativeBalance == true ? L("request.sentBelowBalance") : L("request.sent")
@@ -101,6 +102,7 @@ public final class TimeOffModel {
             await load()
             return nil
         } catch {
+            keys.failed(write, now: now())
             session.handle(error)
             return Words.error(error)
         }

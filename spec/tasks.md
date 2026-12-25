@@ -9040,3 +9040,11 @@ some are closed already.
       payroll pages and the requisition detail page. The browser used intercepted requests. On PostgreSQL, 35 selected
       request tests and four access tests passed, including stale approval, mixed currencies, concurrent writes, paging,
       worker export and erasure. SQLx checked the queries against migration 155.
+- [x] WPM-T831 (2026-12-25) **Keep a retry, a scheduled turn and a name match within their rules.** *(WPM-R132, WPM-D272, WPM-R327, WPM-T790, WPM-T807)*
+      Each failure renews the mobile retry window. Scheduling searches from the start of the history read and groups overdue
+      turns by job. The matcher reserves the review floor for equal names and listed nicknames. Coverage rejects empty browser,
+      unit and mobile measurements. The matcher tests and clippy, Swift tests and Android core and app unit tests passed.
+      Coverage measured by the CI scripts was 91.6% for Android core and 85.0% for the app, 89.7% for WPMCore and
+      34.4% for WPMUI. Both CI script test suites passed. No device tests. WPM-T802 and WPM-T803 track the remaining
+      service and interface coverage work. Across WPM-T830 and WPM-T831, 1,684 Rust workspace tests and checks passed.
+      Clippy passed with warnings denied for the libraries and the three selected integration test targets.

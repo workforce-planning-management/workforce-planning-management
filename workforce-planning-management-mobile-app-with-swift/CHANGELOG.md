@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-25 (WPM-T831). A failed retry of the same leave request or cancellation restarts its ten-minute retry window.
+
 - 2026-12-24: A redirect is not followed, so a request and its token go only to the address the person gave; Android already did this (WPM-T794). The core reads and builds
   the messages in the service's `tests/contracts/mobile/` (WPM-D275). Tests of the transport over a local socket, and of the Keychain item that would be written.
   `make coverage` reports the lines the tests run: core 89.7%, screens 34.3%. Not run on a device; no test opens the Keychain.

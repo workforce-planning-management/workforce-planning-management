@@ -205,12 +205,12 @@ fn start(job: &Job, exe: &std::path::Path) -> Option<tokio::process::Child> {
 /// process creation makes the scheduler's no-overlap promise directly testable.
 fn due_jobs(
     upcoming: &[(Timestamp, Job)],
-    soonest: Timestamp,
+    through: Timestamp,
     is_running: impl Fn(&str) -> bool,
 ) -> (Vec<Job>, Vec<Job>) {
     upcoming
         .iter()
-        .filter(|(at, _)| *at == soonest)
+        .filter(|(at, _)| *at <= through)
         .map(|(_, job)| *job)
         .partition(|job| !is_running(job.name))
 }
@@ -242,28 +242,30 @@ pub async fn run(arguments: &[String]) -> axa::Result<()> {
     let exe = std::env::current_exe()?;
     let mut stop = Stop::new()?;
     let mut running: HashMap<&'static str, tokio::task::JoinHandle<()>> = HashMap::new();
-    let begun = Timestamp::now();
-    for job in
-        missed(&jobs, &last_known().await, begun).map_err(|cause| axa::Error::string(&cause))?
-    {
+    // Catch up through startup, then search from the same instant. Even a job without
+    // history keeps its first turn if the database read crosses it.
+    let mut boundary = Timestamp::now();
+    let last = last_known().await;
+    for job in missed(&jobs, &last, boundary).map_err(|cause| axa::Error::string(&cause))? {
         tracing::info!(job = job.name, "a run was missed, so it runs now");
         launch(&job, &exe, &mut running);
     }
     loop {
-        let now = Timestamp::now();
         let mut upcoming = Vec::with_capacity(jobs.len());
         for job in &jobs {
-            if let Some(at) = next_after(job, now).map_err(|cause| axa::Error::string(&cause))? {
+            if let Some(at) =
+                next_after(job, boundary).map_err(|cause| axa::Error::string(&cause))?
+            {
                 upcoming.push((at, *job));
             }
         }
         let Some(soonest) = upcoming.iter().map(|(at, _)| *at).min() else {
             return Ok(());
         };
-        loop {
+        boundary = loop {
             let current = Timestamp::now();
             if current >= soonest {
-                break;
+                break current;
             }
             let wait =
                 std::time::Duration::try_from(soonest.duration_since(current)).unwrap_or_default();
@@ -279,9 +281,9 @@ pub async fn run(arguments: &[String]) -> axa::Result<()> {
                     return Ok(());
                 }
             }
-        }
+        };
         running.retain(|_, watch| !watch.is_finished());
-        let (starts, overlaps) = due_jobs(&upcoming, soonest, |name| running.contains_key(name));
+        let (starts, overlaps) = due_jobs(&upcoming, boundary, |name| running.contains_key(name));
         for job in overlaps {
             tracing::warn!(job = job.name, "still running, so this turn is skipped");
         }
@@ -466,6 +468,8 @@ mod tests {
     fn due_jobs_start_once_and_skip_an_overlap() {
         let due: Timestamp = "2026-11-19T12:00:00Z".parse().unwrap();
         let later: Timestamp = "2026-11-19T12:01:00Z".parse().unwrap();
+        let delayed = [(due, FIRST), (later, SECOND)];
+        assert_eq!(due_jobs(&delayed, later, |_| false).0, [FIRST, SECOND]);
         let upcoming = [(due, FIRST), (due, SECOND), (later, FIRST)];
         let (starts, overlaps) = due_jobs(&upcoming, due, |name| name == "second");
         assert_eq!(starts, [FIRST]);
@@ -541,6 +545,28 @@ mod tests {
             missed(&[daily], &BTreeMap::new(), now).unwrap().is_empty(),
             "nothing recorded"
         );
+    }
+
+    #[test]
+    fn a_due_time_crossed_during_startup_is_covered_once() {
+        let daily = Job {
+            name: "daily",
+            cron: "0 30 1 * * *",
+            ..FIRST
+        };
+        let at = |s: &str| s.parse::<Timestamp>().unwrap();
+        let last = BTreeMap::from([("daily".to_string(), at("2026-12-23T01:30:01Z"))]);
+        let before = at("2026-12-24T01:29:59Z");
+        assert!(missed(&[daily], &last, before).unwrap().is_empty());
+        let due = next_after(&daily, before).unwrap().unwrap();
+        for end in ["2026-12-24T01:30:00Z", "2026-12-24T01:30:01Z"] {
+            let boundary = at(end);
+            assert_eq!(due_jobs(&[(due, daily)], boundary, |_| false).0, [daily]);
+            assert_eq!(
+                next_after(&daily, boundary).unwrap(),
+                Some(at("2026-12-25T01:30:00Z"))
+            );
+        }
     }
 
     /// WPM-T790: on a stop, the running jobs are waited for.

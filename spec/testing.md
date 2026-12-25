@@ -133,6 +133,9 @@ locally); CI fails below **98%**, and below **99%** for the domain crate and the
 browser tests, line by line, and CI's `ui-coverage` job fails below **95%**; measured **95.35%** (13,539 of 14,200 lines, run locally). The mobile apps' figures are
 reported in their workflow's summary, with no floor (WPM-T794). The floors are to rise to 99% in steps (WPM-T802, WPM-T803). See the [audit](../docs/audits/2026-12-22.md).
 
+An empty report cannot establish coverage (WPM-T831). Require measurable unit lines and executed browser
+statements mapped to application code. Require each expected mobile module to report measurable lines.
+
 **Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
 crate and the matcher at 99% of lines or more, and the complete default-feature service at 98%. The service command includes every
 database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1`) against PostgreSQL 19 and Redis
