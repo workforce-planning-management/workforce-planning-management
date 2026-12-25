@@ -79,7 +79,7 @@ identities by `EntityRef` URN, never duplicating them.
 | [strategic-workforce-planning.md](strategic-workforce-planning.md) | Forecast talent and skill needs, gap analysis vs future goals, strategic alignment (WPM-R34–R38) |
 | [esco/index.md](esco/index.md) | ESCO: the EU occupations, skills, and qualifications classification — what it is, licence, how WPM relates |
 | [uk-gdad-pcf/index.md](uk-gdad-pcf/index.md) | UK Government Digital and Data Profession Capability Framework — shape, licence, mapping to WPM role profiles and CPD |
-| [payroll-compensation.md](payroll-compensation.md) | Pillar 5: payroll runs, payslips, benchmarking                                            |
+| [payroll-compensation.md](payroll-compensation.md) | Pillar 5: payroll runs, review (WPM-R329, WPM-D277), payslips, benchmarking                                            |
 | [people-directory-and-cover.md](people-directory-and-cover.md) | Employee directory, emergency contacts, backups (cover), the on-call rota with swaps and reminders (WPM-R39–R42) |
 | [expense-claims.md](expense-claims.md) | Expense claims: items, approval by someone other than the claimant, reimbursement (WPM-R55) |
 | [self-service-and-worker-requests.md](self-service-and-worker-requests.md) | Proposed: self-service updates, equality monitoring (bounded, off by default), flexible working, resignations, workplace health requirements (bounded, off by default), my time-off (WPM-R124–R130) |

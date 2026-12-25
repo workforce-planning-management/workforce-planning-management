@@ -43,7 +43,7 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; built the same day
 - **WPM-R320 — Overtime pays the same hourly rate at every FTE.** The rate comes from the full-time salary (WPM-D266), for contractual overtime and the
   statutory premium. (WPM-T765)
 - **WPM-R321 — A run pays a person working their notice, and names who it leaves out.** `offboarding` with no `terminated_on` counts as employed, which
-  amends WPM-D257. The calculation's answer lists each worker whose dates touch the month and who has no payslip, with a reason code:
+  amends WPM-D257. The calculation makes a list of each worker whose dates touch the month and who has no payslip, with a reason code:
   `off_payroll`, `onboarding`, `no_end_date`, `status_unknown` or `no_salary`; the run's page shows them after a calculation. Someone who left
   before the month or joins after it is not listed. (WPM-T766)
 - **WPM-R322 — An organization has one live run for a month.** A second is refused with `422` naming the first; the database enforces it. A
@@ -51,9 +51,27 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; built the same day
   one that got furthest keeps it and the others are marked `repeats_month`: readable, never deleted, and not calculated, approved or paid.
   (WPM-T767)
 
+### Reviewing a calculation (WPM-T830, 2026-12-25)
+
+- **WPM-R329 — Approve only the calculation reviewed.** A payroll reviewer sees the organization and period in the list,
+  on the run and when confirming approval or payment. Leaving a run or loading another calculation removes its controls
+  and wage check immediately. Late answers cannot restore them. A failed read offers no approval.
+  The page reads all exceptions, one page at a time, before enabling approval, even after a reload or a replay.
+- **WPM-D277 — Give each calculation a new revision.** A run can return to the same status with different payslips.
+  `GET /api/payroll-runs/{pid}/payslips` returns `Payroll-Revision` with the rows, even for an empty calculation.
+  `POST /api/payroll-runs/{pid}/approve?revision=…` compares it under the run lock. A missing revision gives 422
+  and a different calculation gives 409. Reopening clears the revision. Reopen and calculate again before approving
+  an older run without one. Approved and paid runs keep their existing treatment.
+- `GET /api/payroll-runs/{pid}/exceptions?revision=…` follows the usual `limit`, `cursor` and `Link` rules.
+  It returns each omitted worker and reason (WPM-R321) or undeducted benefit and currency for the pending calculation.
+  Both inline lists are null when the calculation answer would exceed the 256 KiB replay limit. The page reads the
+  saved exceptions in either case. Approval and reopening clear them. Erasure removes that worker's exceptions.
+- If earlier gross earnings used against an annual cap include a different currency, that contribution is unresolved.
+  Uncapped lines still use the current pay. No conversion is inferred.
+
 ### What a run leaves out, and what stays readable (WPM-T772, 2026-12-24)
 
-- A benefit's worker cost in another currency than the person's pay is not converted and is on no payslip. The calculation's answer lists each in
+- A benefit's worker cost in another currency than the person's pay is not converted and is on no payslip. Small calculation answers list each in
   `benefits_not_deducted` (worker, plan and currency), and the run's page shows them after a calculation.
 - A run's payslips stay readable when the record of someone in it is deleted.
 - A salary nobody recorded is unknown in the overtime check, never 0: whether an exempt post is under the floor, and the premium, are then `null`.

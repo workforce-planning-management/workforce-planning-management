@@ -235,6 +235,9 @@ Benchmark (job_title × currency)
 - **PayrollRun** — `organization_ref`, `period_start`/`period_end`,
   `status`: `draft → calculated → approved → paid` (each step
   audited; recalculation only from `draft`/`calculated`).
+  A calculation sets `calculation_revision` (UUID), cleared on reopening (WPM-D277).
+- **PayrollException** (`payroll_exceptions`) — `id`, `run_pid`, `worker_pid` and either `reason` or `plan` with
+  `currency`, only while awaiting approval. The read looks up the worker number.
 - **Payslip** — run × employee: `gross_minor`, deduction lines
   (`kind` (`tax` \| `social` \| `pension` \| `other`),
   `amount_minor`), `net_minor`, `currency`. Net = gross − Σ

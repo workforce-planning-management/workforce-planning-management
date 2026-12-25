@@ -136,6 +136,7 @@ const TRUNCATED: &[&str] = &[
     "assessments",
     "assessment_instruments",
     "benchmarks",
+    "payroll_exceptions",
     "payslips",
     "payroll_runs",
     "succession_candidates",

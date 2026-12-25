@@ -9030,3 +9030,13 @@ some are closed already.
       The audit write now checks for every change, in the change's own transaction; the request that lost its key is rolled back and answers `409`. A take-over
       cannot pass between that check and the commit, because the check locks the row. Test: `a_stalled_request_whose_key_was_taken_over_keeps_nothing`, which fails
       without the check (`200`, and the change kept). **Limit:** a request without a key is not covered, as before.
+- [x] WPM-T830 (2026-12-25) **Review one payroll calculation and hire from one offer.** *(WPM-R329, WPM-D277, WPM-R321, WPM-R326)*
+      Apply migration 155. The payslip read and approval share a calculation revision. Exceptions survive a reload and a replay
+      until approval, reopening or erasure. A cap with earlier pay in a different currency is unresolved. The page waits for
+      the matching run and every page of exceptions, clears old wage checks and confirms the organization and period. Offers keep
+      separate worker numbers through a refusal. The UI build, type check, lint and 612 unit tests passed.
+      Chromium against the production build passed 21 payroll and hiring tests. The full browser coverage run passed 669
+      and skipped 19. Combined UI coverage was 95.52% (13,603 of 14,241 lines), including all measured lines on both
+      payroll pages and the requisition detail page. The browser used intercepted requests. On PostgreSQL, 35 selected
+      request tests and four access tests passed, including stale approval, mixed currencies, concurrent writes, paging,
+      worker export and erasure. SQLx checked the queries against migration 155.

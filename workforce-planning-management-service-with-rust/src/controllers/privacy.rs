@@ -26,14 +26,14 @@ use crate::models::_entities::{
     group_members, handover_actions, injury_records, injury_reports, interviews,
     learning_completions, leave_entitlements, leave_requests, mentorship_sessions, mentorships,
     mobility_interests, movements, notifications, onboarding_items, organization_memberships,
-    padr_versions, path_enrollments, pay_information_requests, payslip_queries, payslips,
-    pipeline_members, policy_acknowledgements, position_holders, positions, post_fundings,
-    professional_registrations, program_placements, qualification_reminders, qualifications,
-    resignations, review_goal_outcomes, reviews, rota_members, rota_overrides, rota_swap_requests,
-    scim_pushes, separation_records, shift_assignments, time_entries, training_enrollments,
-    worker_aspirations, worker_backups, worker_contact_details, worker_contractor_details,
-    worker_framework_roles, worker_goals, worker_health_records, worker_job_levels,
-    worker_pay_positions, worker_skill_history, worker_skills,
+    padr_versions, path_enrollments, pay_information_requests, payroll_exceptions, payslip_queries,
+    payslips, pipeline_members, policy_acknowledgements, position_holders, positions,
+    post_fundings, professional_registrations, program_placements, qualification_reminders,
+    qualifications, resignations, review_goal_outcomes, reviews, rota_members, rota_overrides,
+    rota_swap_requests, scim_pushes, separation_records, shift_assignments, time_entries,
+    training_enrollments, worker_aspirations, worker_backups, worker_contact_details,
+    worker_contractor_details, worker_framework_roles, worker_goals, worker_health_records,
+    worker_job_levels, worker_pay_positions, worker_skill_history, worker_skills,
 };
 use crate::models::records;
 use crate::rules::privacy as rules;
@@ -86,6 +86,7 @@ async fn weekly_time(ctx: &AppContext, worker: Uuid) -> Result<serde_json::Value
 /// The export's sections that hold money, withheld from a masked caller (WPM-R303).
 const MASKED_EXPORT_SECTIONS: &[&str] = &[
     "payslips",
+    "payroll_exceptions",
     "payslip_queries",
     "pay_position",
     "contractor_details",
@@ -317,6 +318,7 @@ async fn subject_access(
         "mobility_interests": rows_for!(db, mobility_interests, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM mobility_interests t WHERE worker_pid = $1"#, epid),
         "professional_registrations": rows_for!(db, professional_registrations, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM professional_registrations t WHERE worker_pid = $1"#, epid),
         "program_placements": rows_for!(db, program_placements, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM program_placements t WHERE worker_pid = $1"#, epid),
+        "payroll_exceptions": rows_for!(db, payroll_exceptions, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM payroll_exceptions t WHERE worker_pid = $1"#, epid),
         "payslips": rows_for!(db, payslips, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM payslips t WHERE worker_pid = $1"#, epid),
         "payslip_queries": rows_for!(db, payslip_queries, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM payslip_queries t WHERE worker_pid = $1"#, epid),
         "onboarding_items": rows_for!(db, onboarding_items, r#"SELECT COALESCE(json_agg(t), '[]') AS "rows!" FROM onboarding_items t WHERE worker_pid = $1"#, epid),
@@ -960,6 +962,10 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
         (
             "leave_request_reasons_scrubbed",
             format!("UPDATE leave_requests SET reason = NULL WHERE worker_pid = '{epid}'"),
+        ),
+        (
+            "payroll_exceptions_deleted",
+            format!("DELETE FROM payroll_exceptions WHERE worker_pid = '{epid}'"),
         ),
     ]
 }

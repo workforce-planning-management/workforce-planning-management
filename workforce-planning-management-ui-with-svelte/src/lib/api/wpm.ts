@@ -2,7 +2,13 @@
 // formatter. Paths mirror the service routes one-to-one — the
 // Playwright suite stubs these exact paths, so drift fails loudly.
 
-import { api, apiBodyPage, apiPage, type Page } from "#lib/api/client.js";
+import {
+  api,
+  apiBodyPage,
+  apiPage,
+  apiWithHeader,
+  type Page,
+} from "#lib/api/client.js";
 import type { paths } from "./schema";
 
 /**
@@ -653,22 +659,43 @@ export function getRun(pid: string, init?: FetchLike): Promise<PayrollRun> {
   return api(`/payroll-runs/${pid}`, init);
 }
 
-/** One run action (calculate / approve / pay / reopen). */
+/** A calculation can be paged, or a lost reply can be acknowledged without a body to replay. */
+type Calculation = {
+  pid: string;
+  revision: string;
+  status: "calculated";
+  payslips: number;
+  left_off: PayrollLeftOff[] | null;
+  benefits_not_deducted: BenefitNotDeducted[] | null;
+};
 export function runAction(
   pid: string,
-  action: "calculate" | "approve" | "pay" | "reopen",
-): Promise<
-  PayrollRun & {
-    left_off?: PayrollLeftOff[];
-    benefits_not_deducted?: BenefitNotDeducted[];
-  }
-> {
-  return api(`/payroll-runs/${pid}/${action}`, { method: "POST" });
+  ...args: ["approve", string] | ["calculate" | "pay" | "reopen"]
+): Promise<PayrollRun | Calculation | { committed: true; detail: string }> {
+  const [action, revision] = args;
+  return api(`/payroll-runs/${pid}/${action}${pageQuery({ revision })}`, {
+    method: "POST",
+  });
 }
 
-/** A run's payslips. */
-export function runPayslips(pid: string, init?: FetchLike): Promise<Payslip[]> {
-  return api(`/payroll-runs/${pid}/payslips`, init);
+/** A calculation revision belongs to the payslips actually read, including an empty list. */
+export function runPayslips(pid: string, init?: FetchLike) {
+  return apiWithHeader<Payslip[]>(
+    `/payroll-runs/${pid}/payslips`,
+    "payroll-revision",
+    init,
+  );
+}
+
+export function payrollExceptions(
+  pid: string,
+  revision: string,
+  limit: number,
+  cursor: string | null,
+): Promise<Page<PayrollLeftOff | BenefitNotDeducted>> {
+  return apiPage(
+    `/payroll-runs/${pid}/exceptions${pageQuery({ revision }, limit, cursor)}`,
+  );
 }
 
 /** The advisory minimum-wage check of a run. HR and payroll only; audited with counts, so ask for it on purpose. */

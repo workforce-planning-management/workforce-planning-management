@@ -6,6 +6,57 @@
 
 use serde_json::{Value, json};
 
+// Payroll review uses a query parameter so the revision also participates in idempotency.
+fn payroll_review(document: &mut Value) {
+    let revision = json!({"name":"revision","in":"query","required":true,"schema":{"type":"string","format":"uuid"}});
+    let paths = &mut document["paths"];
+    if let Some(approve) = paths
+        .get_mut("/api/payroll-runs/{pid}/approve")
+        .and_then(|path| path.get_mut("post"))
+    {
+        approve["parameters"] = json!([revision]);
+        if let Some(responses) = approve.get_mut("responses") {
+            responses["409"] =
+                json!({"description":"Calculation has changed or request is in progress"});
+        }
+    }
+    if let Some(ok) = paths
+        .get_mut("/api/payroll-runs/{pid}/payslips")
+        .and_then(|path| path.pointer_mut("/get/responses/200"))
+    {
+        ok["headers"] = json!({"Payroll-Revision":{
+            "description":"Calculation reviewed, absent before calculation and for legacy runs",
+            "schema":{"type":"string","format":"uuid"}
+        }});
+    }
+    let omitted = json!({"type":"object","required":["worker_pid","worker_number","reason"],"properties":{
+        "worker_pid":{"type":"string","format":"uuid"},"worker_number":{"type":"string"},"reason":{"type":"string"}}});
+    let benefit = json!({"type":"object","required":["worker_pid","worker_number","plan","currency"],"properties":{
+        "worker_pid":{"type":"string","format":"uuid"},"worker_number":{"type":"string"},"plan":{"type":"string"},"currency":{"type":"string"}}});
+    if let Some(exceptions) = paths
+        .get_mut("/api/payroll-runs/{pid}/exceptions")
+        .and_then(|path| path.get_mut("get"))
+    {
+        exceptions["parameters"] = json!([revision,
+        {"name":"limit","in":"query","schema":{"type":"integer"}},
+        {"name":"cursor","in":"query","schema":{"type":"string"}}]);
+        exceptions["responses"] = json!({"200":{"description":"Omissions and undeducted benefits, next cursor in Link","content":{"application/json":{"schema":{
+            "type":"array","items":{"oneOf":[omitted,benefit]}}}}},"409":{"description":"Calculation changed or no longer awaiting approval"}});
+    }
+    if let Some(responses) = paths
+        .get_mut("/api/payroll-runs/{pid}/calculate")
+        .and_then(|path| path.pointer_mut("/post/responses"))
+    {
+        responses["200"] = json!({"description":"Lists are null for large answers. Read exceptions by revision after calculation or a committed replay.",
+        "content":{"application/json":{"schema":{"oneOf":[
+          {"type":"object","required":["pid","revision","status","payslips","left_off","benefits_not_deducted"],"properties":{
+             "pid":{"type":"string","format":"uuid"},"revision":{"type":"string","format":"uuid"},"status":{"type":"string"},"payslips":{"type":"integer"},
+             "left_off":{"type":"array","nullable":true,"items":omitted},"benefits_not_deducted":{"type":"array","nullable":true,"items":benefit}}},
+          {"type":"object","required":["committed","detail"],"properties":{"committed":{"type":"boolean","enum":[true]},"detail":{"type":"string"}}}
+        ]}}}});
+    }
+}
+
 /// The full `OpenAPI` document, served at `/api-docs/openapi.json`.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one literal document")]
@@ -133,6 +184,7 @@ pub fn spec() -> Value {
             },
             "/api/payroll-runs/{pid}": { "get": { "tags": ["payroll"], "summary": "Fetch a run", "responses": ok("Run") } },
             "/api/payroll-runs/{pid}/calculate": { "post": { "tags": ["payroll"], "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321), and in benefits_not_deducted each benefit cost in another currency than the worker's pay, which is on no payslip. 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers", "responses": transition } },
+            "/api/payroll-runs/{pid}/exceptions": { "get": { "tags": ["payroll"], "summary": "Page through exceptions awaiting approval for this calculation (audited)" } },
             "/api/payroll-runs/{pid}/approve": { "post": { "tags": ["payroll"], "summary": "Approve (immutable thereafter)", "responses": transition } },
             "/api/payroll-runs/{pid}/pay": { "post": { "tags": ["payroll"], "summary": "Mark paid", "responses": transition } },
             "/api/payroll-runs/{pid}/reopen": { "post": { "tags": ["payroll"], "summary": "Reopen calculated → draft", "responses": transition } },
@@ -487,6 +539,7 @@ pub fn spec() -> Value {
     add_governance_paths(&mut document);
     add_integration_paths(&mut document);
     typed_answers(&mut document);
+    payroll_review(&mut document);
     decorate(&mut document);
     document
 }

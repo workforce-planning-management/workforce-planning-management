@@ -68,6 +68,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `padr_versions` | `worker_pid` | yes | yes | performance |  |
 | `path_enrollments` | `worker_pid` | yes | yes | learning |  |
 | `pay_information_requests` | `worker_pid` | yes | yes | pay |  |
+| `payroll_exceptions` | `worker_pid` | yes | yes | none |  |
 | `payslip_queries` | `worker_pid` | yes | yes | pay |  |
 | `payslips` | `worker_pid` | yes | no | pay | Kept on erasure: A financial record under statutory retention (WPM-D22), against a pid that identifies no one once the person is erased. |
 | `pipeline_members` | `subject_pid` | yes | yes | performance |  |

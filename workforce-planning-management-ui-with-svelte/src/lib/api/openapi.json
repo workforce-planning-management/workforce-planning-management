@@ -12039,6 +12039,15 @@
       "post": {
         "parameters": [
           {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
@@ -12052,7 +12061,7 @@
             }
           },
           "409": {
-            "$ref": "#/components/responses/IdempotencyInProgress"
+            "description": "Calculation has changed or request is in progress"
           },
           "422": {
             "description": "Illegal transition (names the current state)"
@@ -12076,7 +12085,112 @@
         ],
         "responses": {
           "200": {
-            "description": "The updated record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "benefits_not_deducted": {
+                          "items": {
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "plan": {
+                                "type": "string"
+                              },
+                              "worker_number": {
+                                "type": "string"
+                              },
+                              "worker_pid": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "worker_pid",
+                              "worker_number",
+                              "plan",
+                              "currency"
+                            ],
+                            "type": "object"
+                          },
+                          "nullable": true,
+                          "type": "array"
+                        },
+                        "left_off": {
+                          "items": {
+                            "properties": {
+                              "reason": {
+                                "type": "string"
+                              },
+                              "worker_number": {
+                                "type": "string"
+                              },
+                              "worker_pid": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "worker_pid",
+                              "worker_number",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "nullable": true,
+                          "type": "array"
+                        },
+                        "payslips": {
+                          "type": "integer"
+                        },
+                        "pid": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "revision": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pid",
+                        "revision",
+                        "status",
+                        "payslips",
+                        "left_off",
+                        "benefits_not_deducted"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "committed": {
+                          "enum": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "detail": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "committed",
+                        "detail"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Lists are null for large answers. Read exceptions by revision after calculation or a committed replay.",
             "headers": {
               "Idempotent-Replayed": {
                 "$ref": "#/components/headers/IdempotentReplayed"
@@ -12094,6 +12208,105 @@
           }
         },
         "summary": "Derive payslips (salary × FTE + approved contractual overtime + statutory overtime premium where derived − deductions; stub tax; net invariant enforced). Overtime is paid at the full-time hourly rate at every FTE (WPM-R320). The answer lists in left_off each worker employed in the month who has no payslip, with a reason code: off_payroll, onboarding, no_end_date, status_unknown or no_salary (WPM-R321), and in benefits_not_deducted each benefit cost in another currency than the worker's pay, which is on no payslip. 422 for a stored run whose period is not one complete calendar month, or that repeats a month another run covers",
+        "tags": [
+          "payroll"
+        ]
+      }
+    },
+    "/api/payroll-runs/{pid}/exceptions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "worker_number": {
+                            "type": "string"
+                          },
+                          "worker_pid": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "worker_pid",
+                          "worker_number",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "currency": {
+                            "type": "string"
+                          },
+                          "plan": {
+                            "type": "string"
+                          },
+                          "worker_number": {
+                            "type": "string"
+                          },
+                          "worker_pid": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "worker_pid",
+                          "worker_number",
+                          "plan",
+                          "currency"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Omissions and undeducted benefits, next cursor in Link"
+          },
+          "409": {
+            "description": "Calculation changed or no longer awaiting approval"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Page through exceptions awaiting approval for this calculation (audited)",
         "tags": [
           "payroll"
         ]
@@ -12167,7 +12380,16 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Payslips"
+            "description": "Payslips",
+            "headers": {
+              "Payroll-Revision": {
+                "description": "Calculation reviewed, absent before calculation and for legacy runs",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"

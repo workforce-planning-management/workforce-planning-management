@@ -74,6 +74,41 @@ test.describe("Requisition detail", () => {
     expect(moves[1]?.body).toEqual({ to: "hired", worker_number: "E-0042" });
   });
 
+  for (const reverse of [false, true])
+    test(`two offers keep their worker numbers after refusal (reverse entry ${reverse})`, async ({
+      page,
+    }) => {
+      const offers = [application(1, "offer"), application(2, "offer")];
+      await page.route(
+        `**/api/proxy/requisitions/${REQUISITION.pid}/applications`,
+        (r) => r.fulfill({ json: offers }),
+      );
+      const posted: string[] = [];
+      await page.route(
+        `**/api/proxy/applications/${offers[0]?.pid}/stage`,
+        (r) => {
+          posted.push(r.request().postDataJSON().worker_number);
+          if (posted.length === 1) return r.fulfill({ status: 422, json: {} });
+          offers[0]!.stage = "hired";
+          return r.fulfill({ json: offers[0] });
+        },
+      );
+      await page.goto(`/requisitions/${REQUISITION.pid}`);
+      const table = page.getByTestId("applications");
+      const inputs = table.getByRole("textbox");
+      for (const i of reverse ? [1, 0] : [0, 1])
+        await inputs.nth(i).fill(`E-000${i}`);
+      const hire = table.getByRole("button").first();
+      await hire.click();
+      await expect(page.getByTestId("action-error")).toBeVisible();
+      await expect(inputs.first()).toHaveValue("E-0000");
+      await expect(inputs.last()).toHaveValue("E-0001");
+      await hire.click();
+      await expect(inputs).toHaveCount(1);
+      await expect(inputs).toHaveValue("E-0001");
+      expect(posted).toEqual(["E-0000", "E-0000"]);
+    });
+
   test("a refused move is shown beside the table", async ({ page }) => {
     const offer = application(2, "offer");
     await page.route(

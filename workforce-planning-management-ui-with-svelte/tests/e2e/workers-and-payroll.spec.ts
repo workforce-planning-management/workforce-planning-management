@@ -83,6 +83,7 @@ test.describe("Workers and payroll", () => {
     );
     await page.route(`**/api/proxy/payroll-runs/${run.pid}/payslips`, (route) =>
       route.fulfill({
+        headers: { "payroll-revision": run.pid },
         json: [
           {
             pid: "77777777-7777-4777-8777-777777777778",
@@ -107,27 +108,36 @@ test.describe("Workers and payroll", () => {
       (route) => {
         run.status = "calculated";
         return route.fulfill({
-          json: {
-            pid: run.pid,
-            status: "calculated",
-            payslips: 1,
-            left_off: [
-              {
-                worker_pid: "44444444-4444-4444-8444-444444444444",
-                worker_number: "E-0044",
-                reason: "no_salary",
-              },
-            ],
-            benefits_not_deducted: [
-              {
-                worker_pid: WORKER.pid,
-                worker_number: "E-0001",
-                plan: "Dental abroad",
-                currency: "EUR",
-              },
-            ],
-          },
+          json: { committed: true, detail: "already committed" },
         });
+      },
+    );
+    await page.route(
+      `**/api/proxy/payroll-runs/${run.pid}/exceptions?**`,
+      (route) => {
+        const url = new URL(route.request().url());
+        expect(url.searchParams.get("revision")).toBe(run.pid);
+        return url.searchParams.has("cursor")
+          ? route.fulfill({
+              json: [
+                {
+                  worker_pid: WORKER.pid,
+                  worker_number: "E-0001",
+                  plan: "Dental abroad",
+                  currency: "EUR",
+                },
+              ],
+            })
+          : route.fulfill({
+              headers: { link: '</exceptions?cursor=next>; rel="next"' },
+              json: [
+                {
+                  worker_pid: "44444444-4444-4444-8444-444444444444",
+                  worker_number: "E-0044",
+                  reason: "no_salary",
+                },
+              ],
+            });
       },
     );
     await page.goto(`/payroll/${run.pid}`);
@@ -136,6 +146,11 @@ test.describe("Workers and payroll", () => {
     await expect(page.getByTestId("left-off")).toContainText(
       "E-0044: No salary recorded",
     );
+    await page.reload();
+    await expect(page.getByTestId("left-off")).toContainText("E-0044");
+    await expect(page.getByTestId("action-approve")).toBeDisabled();
+    await page.getByTestId("load-more-button").click();
+    await expect(page.getByTestId("action-approve")).toBeEnabled();
     await expect(page.getByTestId("benefits-not-deducted")).toContainText(
       "E-0001: Dental abroad (EUR)",
     );

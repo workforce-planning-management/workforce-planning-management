@@ -229,3 +229,8 @@ come with their sources when the profile is written, not from this register.
 ### Oceania
 
 *Not yet read.*
+
+## Pending payroll review (WPM-D277)
+
+The worker's subject export includes their pending payroll exceptions under the pay mask. Erasure deletes them.
+Approval or reopening removes all exceptions for that run. The read audit names only the run and actor.

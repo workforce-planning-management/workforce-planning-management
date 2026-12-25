@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE payroll_runs\n              SET status = $2::text, approved_by = CASE WHEN $2::text = 'approved' THEN $3 ELSE approved_by END\n            WHERE id = $1\n        RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, organization_ref, period_start,\n                  period_end, status, approved_by, notes, deleted_at AS \"deleted_at: _\"",
+  "query": "UPDATE payroll_runs\n              SET status = $2::text, calculation_revision = CASE WHEN $2 = 'draft' THEN NULL ELSE calculation_revision END, approved_by = CASE WHEN $2::text = 'approved' THEN $3 ELSE approved_by END\n            WHERE id = $1\n        RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, organization_ref, period_start,\n                  period_end, status, approved_by, notes, deleted_at AS \"deleted_at: _\"",
   "describe": {
     "columns": [
       {
@@ -146,5 +146,5 @@
       true
     ]
   },
-  "hash": "19e5b65c8dcc8aee95339878f5c93229d8ae6cc242c9867c322bdc103519c563"
+  "hash": "cf45efd4eea81075d4fe1403c42cfdd93eca4863cb7591dd03b1ee9e5393818d"
 }

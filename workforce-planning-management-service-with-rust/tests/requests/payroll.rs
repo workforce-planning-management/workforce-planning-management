@@ -127,8 +127,17 @@ async fn payroll_run_derives_reconciled_payslips() {
             "benefit worker-cost is a deduction line"
         );
         // Approve → immutable (no recalculate, no reopen); then paid.
+        let revision = request
+            .get(&format!("/api/payroll-runs/{run_pid}/payslips"))
+            .await
+            .header("payroll-revision")
+            .to_str()
+            .unwrap()
+            .to_owned();
         request
-            .post(&format!("/api/payroll-runs/{run_pid}/approve"))
+            .post(&format!(
+                "/api/payroll-runs/{run_pid}/approve?revision={revision}"
+            ))
             .await
             .assert_status_ok();
         assert_eq!(
@@ -727,6 +736,9 @@ async fn a_run_names_benefits_it_cannot_deduct_and_outlives_a_worker() {
             calculated["benefits_not_deducted"],
             json!([{ "worker_pid": kept, "worker_number": "E-4811", "plan": "Dental abroad", "currency": "EUR" }])
         );
+        let revision = calculated["revision"].as_str().unwrap();
+        let pending = request.get(&format!("/api/payroll-runs/{run_pid}/exceptions?revision={revision}")).await;
+        assert_eq!(pending.json::<Value>(), calculated["benefits_not_deducted"]);
         request.delete(&format!("/api/workers/{removed}")).await.assert_status_ok();
         let answer = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await;
         assert_eq!(answer.status_code(), 200, "{}", answer.text());
@@ -932,8 +944,9 @@ async fn a_payroll_run_is_one_whole_calendar_month() {
         .unwrap();
         let slips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
         assert_eq!(slips.as_array().map(Vec::len), Some(1));
+        let revision = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.header("payroll-revision").to_str().unwrap().to_owned();
         request
-            .post(&format!("/api/payroll-runs/{run_pid}/approve"))
+            .post(&format!("/api/payroll-runs/{run_pid}/approve?revision={revision}"))
             .await
             .assert_status_ok();
     })
@@ -1053,7 +1066,8 @@ async fn the_minimum_wage_check_is_advisory_and_follows_the_place_of_work() {
         assert!(!text.contains("birth") && !text.contains("\"age\""), "no birth date or age in the answer: {text}");
 
         // Advisory: the run is unchanged and can still be approved.
-        request.post(&format!("/api/payroll-runs/{run_pid}/approve")).await.assert_status_ok();
+        let revision = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.header("payroll-revision").to_str().unwrap().to_owned();
+        request.post(&format!("/api/payroll-runs/{run_pid}/approve?revision={revision}")).await.assert_status_ok();
 
         // The audit entry holds the counts and no worker.
         let counted: i64 = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT count(*) AS n FROM audit_logs WHERE entity_pid = '{run_pid}' AND action = 'minimum_wage_checked' AND snapshot->'counts'->>'below' = '1'"))).fetch_optional(workforce_planning_management::db::pool(&ctx))
@@ -1592,7 +1606,7 @@ async fn the_overtime_check_flags_a_worker_over_the_monthly_and_the_annual_cap()
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 async fn employer_cost_lines_follow_the_place_the_class_and_the_wage_base_and_never_touch_net() {
-    crate::requests::request_open(|request, _ctx| async move {
+    crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
         let mut pids = std::collections::BTreeMap::new();
         for (number, code) in [("EC-XA", Some("XA")), ("EC-XB", Some("XB")), ("EC-NOPLACE", None)] {
@@ -1676,7 +1690,8 @@ async fn employer_cost_lines_follow_the_place_the_class_and_the_wage_base_and_ne
             let s = slip_of(&slips, number);
             assert_eq!((s["employer_cost_minor"].as_i64(), s["employer_costs"].clone()), (Some(0), json!([])), "{number}");
         }
-        request.post(&format!("/api/payroll-runs/{may}/approve")).await.assert_status_ok();
+        let revision = request.get(&format!("/api/payroll-runs/{may}/payslips")).await.header("payroll-revision").to_str().unwrap().to_owned();
+        request.post(&format!("/api/payroll-runs/{may}/approve?revision={revision}")).await.assert_status_ok();
 
         // June: the deployer sets a class; the injury rate follows it. The wage base of 4 500.00 had 3 000.00 used in May, so only
         // 1 500.00 of June's pay is costed for the capped line.
@@ -1687,6 +1702,15 @@ async fn employer_cost_lines_follow_the_place_the_class_and_the_wage_base_and_ne
         assert_eq!((injury["class"].clone(), injury["amount_minor"].as_i64()), (json!("low"), Some(base / 200)));
         let capped = line(&a, "unemployment").unwrap();
         assert_eq!((capped["base_minor"].as_i64(), capped["amount_minor"].as_i64()), (Some(150_000), Some(1_500)));
+
+        // A historical amount in a different currency cannot be used against the same cap.
+        sqlx::query("UPDATE payslips SET currency = 'EUR' WHERE run_pid = $1")
+            .bind(uuid::Uuid::parse_str(&may).unwrap())
+            .execute(workforce_planning_management::db::pool(&ctx)).await.unwrap();
+        let (_, slips) = calc("2026-07-01", "2026-07-31").await;
+        let a = slip_of(&slips, "EC-XA");
+        assert_eq!(line(&a, "unemployment").unwrap()["unresolved"], true);
+        assert_eq!(line(&a, "pension").unwrap()["amount_minor"], base * 3 / 100);
     })
     .await;
 }
@@ -2012,6 +2036,77 @@ async fn payslips_live_unique_index_permits_one_live_row_per_run_and_worker() {
         .execute(pool)
         .await
         .expect("soft-deleted historical payslip is permitted");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn approval_requires_the_calculation_reviewed_and_exceptions_survive_reloads() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        for number in ["REVIEW-001", "REVIEW-002"] {
+            let worker = seed_worker!(&request, &org, number, None::<i64>).await;
+            activate!(&request, &worker).await;
+        }
+        let (run, status, text) = calculate_july(&request, &org).await;
+        assert_eq!(status, 200, "{text}");
+        let base = format!("/api/payroll-runs/{run}");
+        let read = request.get(&format!("{base}/payslips")).await;
+        let old = read.header("payroll-revision").to_str().unwrap().to_owned();
+        let page = format!("{base}/exceptions?revision={old}&limit=1");
+        let first = request.get(&page).await;
+        let rows = first.json::<Value>();
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["reason"], "no_salary");
+        let link = first.header("link").to_str().unwrap().to_owned();
+        let next = link.split('<').nth(1).unwrap().split('>').next().unwrap();
+        let second = request.get(next).await.json::<Value>();
+        assert_ne!(rows[0]["worker_pid"], second[0]["worker_pid"]);
+        assert_eq!(rows, request.get(&page).await.json::<Value>());
+        assert_eq!(
+            request.post(&format!("{base}/approve")).await.status_code(),
+            422
+        );
+        request
+            .post(&format!("{base}/reopen"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("{base}/calculate"))
+            .await
+            .assert_status_ok();
+        assert_eq!(request.get(&page).await.status_code(), 409);
+        assert_eq!(
+            request
+                .post(&format!("{base}/approve?revision={old}"))
+                .await
+                .status_code(),
+            409
+        );
+        assert_eq!(
+            request.get(&base).await.json::<Value>()["status"],
+            "calculated"
+        );
+        let fresh = request.get(&format!("{base}/payslips")).await;
+        let current = fresh
+            .header("payroll-revision")
+            .to_str()
+            .unwrap()
+            .to_owned();
+        assert_ne!(current, old);
+        request
+            .post(&format!("{base}/approve?revision={current}"))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            request
+                .get(&format!("{base}/exceptions?revision={current}"))
+                .await
+                .status_code(),
+            409
+        );
     })
     .await;
 }

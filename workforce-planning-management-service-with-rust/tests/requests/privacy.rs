@@ -137,6 +137,11 @@ async fn subject_rights_round_trip() {
             .await
             .assert_status_ok();
 
+        sqlx::query("INSERT INTO payroll_exceptions (run_pid, worker_pid, plan, currency) VALUES (gen_random_uuid(), $1, 'SR benefit', 'EUR')")
+            .bind(uuid::Uuid::parse_str(&worker).unwrap())
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
         // ── Subject access: the footprint is present, exclusions named,
         // and the export is audited.
         let export: Value = request
@@ -144,6 +149,7 @@ async fn subject_rights_round_trip() {
             .await
             .json();
         assert_eq!(export["worker"]["worker_number"], "SR-1");
+        assert_eq!(export["payroll_exceptions"][0]["plan"], "SR benefit");
         assert_eq!(export["time_entries"][0]["notes"], "client visit in Leeds");
         assert_eq!(export["leave_entitlements"][0]["entitled_days"], 25);
         assert_eq!(export["wellbeing_acknowledgements"][0]["response"], "done");
@@ -246,6 +252,7 @@ async fn subject_rights_round_trip() {
             .clone();
         assert_eq!(erase_row["snapshot"]["acknowledgements_deleted"], 1);
         assert_eq!(erase_row["snapshot"]["notes_scrubbed"], 1);
+        assert_eq!(erase_row["snapshot"]["payroll_exceptions_deleted"], 1);
 
         // ── Retention: the report is readable; a fresh soft-delete is
         // inside the horizon, so nothing is listed or swept.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Payroll shows the organization, asks before approval and payment, and approves only the calculation reviewed, after all
+  pages of exceptions have loaded. Changing runs or recalculating clears the wage check. Each offer keeps its own worker
+  number (WPM-T830).
+
 ### Added
 
 - The overtime check says when nobody has set whether daily overtime counts towards the week, in every language (WPM-T826). The translations other than English are the AI assistant's and were not
