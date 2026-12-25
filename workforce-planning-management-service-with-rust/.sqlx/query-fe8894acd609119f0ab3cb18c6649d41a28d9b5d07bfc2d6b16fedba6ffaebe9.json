@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE position_holders SET ended_on = GREATEST(started_on, $2) WHERE position_pid = $1 AND ended_on IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe8894acd609119f0ab3cb18c6649d41a28d9b5d07bfc2d6b16fedba6ffaebe9"
+}

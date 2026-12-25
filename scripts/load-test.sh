@@ -37,11 +37,13 @@ port_api=5199
 command -v oha >/dev/null || { echo "oha is not installed (cargo install oha)"; exit 1; }
 [ -x "$bin" ] || { echo "no service binary at $bin (cargo build --release, or set LOAD_BIN)"; exit 1; }
 results=$(mktemp); : > "$results"
+log=${LOAD_LOG:-$(mktemp)}; : > "$log"
 
 cleanup() {
   [ -n "${api_pid:-}" ] && kill "$api_pid" 2>/dev/null || true
   podman rm -f "$pg" >/dev/null 2>&1 || true
   rm -f "$results"
+  [ -n "${LOAD_LOG:-}" ] || rm -f "$log"
 }
 trap cleanup EXIT
 
@@ -156,7 +158,7 @@ SQL
   seeded=$n
 
   # exec: the pid is the service itself, so the kill below stops it and not just a wrapper shell
-  (cd "$svc" && exec "$bin" start >"${LOAD_LOG:-/dev/null}" 2>&1) & api_pid=$!
+  (cd "$svc" && exec "$bin" start >>"$log" 2>&1) & api_pid=$!
   ready=0
   for _ in $(seq 60); do curl -fs "127.0.0.1:$port_api/_health/live" >/dev/null 2>&1 && { ready=1; break; }; sleep 1; done
   [ "$ready" = 1 ] || { echo "the service did not become ready"; exit 1; }
@@ -235,7 +237,8 @@ done
 # LOAD_OUT: the rows as JSON lines, for a later comparison. LOAD_CHECK: the bar, as an exit status.
 if [ -n "${LOAD_OUT:-}" ]; then cp "$results" "$LOAD_OUT"; fi
 if [ -n "${LOAD_CHECK:-}" ]; then
-  python3 -I - "$results" "${LOAD_BAR_MS:-2000}" <<'PY'
+  met=0
+  python3 -I - "$results" "${LOAD_BAR_MS:-2000}" <<'PY' || met=1
 import json, sys
 bar = float(sys.argv[2])
 rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
@@ -246,4 +249,10 @@ for r in missed:
 print(f"{len(rows) - len(missed)} of {len(rows)} streams met the bar ({'no failed request' if bar <= 0 else f'p95 at most {bar:.0f} ms and no failed request'})")
 sys.exit(1 if missed or not rows else 0)
 PY
+  # Without these lines a failed request has a status and no cause.
+  if [ "$met" != 0 ]; then
+    echo "the service's warnings and errors (at most 40 lines):"
+    grep -E '"level":"(WARN|ERROR)"' "$log" | tail -40 | cut -c1-600 || true
+    exit 1
+  fi
 fi

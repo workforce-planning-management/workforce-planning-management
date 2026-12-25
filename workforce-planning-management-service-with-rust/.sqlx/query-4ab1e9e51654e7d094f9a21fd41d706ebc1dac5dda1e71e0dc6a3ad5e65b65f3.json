@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT effective_on AS \"on: SqlDate\" FROM movements\n            WHERE worker_pid = $1 AND kind = 'leaver' AND status <> 'cancelled'\n            ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "movements",
+            "name": "effective_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4ab1e9e51654e7d094f9a21fd41d706ebc1dac5dda1e71e0dc6a3ad5e65b65f3"
+}

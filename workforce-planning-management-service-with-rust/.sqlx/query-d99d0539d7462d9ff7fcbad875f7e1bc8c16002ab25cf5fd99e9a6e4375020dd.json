@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shift_assignments a SET deleted_at = now()\n           FROM shifts s\n          WHERE s.pid = a.shift_pid AND a.worker_pid = $1 AND a.deleted_at IS NULL AND s.starts_at >= $2\n      RETURNING a.pid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "shift_assignments",
+            "name": "pid"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d99d0539d7462d9ff7fcbad875f7e1bc8c16002ab25cf5fd99e9a6e4375020dd"
+}

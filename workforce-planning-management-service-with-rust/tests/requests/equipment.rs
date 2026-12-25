@@ -83,8 +83,10 @@ async fn equipment_is_issued_to_one_holder_returned_or_written_off_and_holds_a_l
         // The subject export lists the issues; erasure removes the issues and keeps the asset.
         let export: Value = request.get(&format!("/api/workers/{a}/subject-access")).await.json();
         assert_eq!(export["asset_issues"].as_array().map(Vec::len), Some(1), "{export}");
-        for to in ["offboarding", "terminated"] {
-            request.post(&format!("/api/workers/{a}/status")).json(&json!({ "to": to })).await.assert_status_ok();
+        // The recorded last day is still to come, so whoever ends the employment sooner states the day (WPM-R323).
+        let sooner = workforce_planning_management::dates::today();
+        for body in [json!({ "to": "offboarding" }), json!({ "to": "terminated", "last_day": sooner })] {
+            request.post(&format!("/api/workers/{a}/status")).json(&body).await.assert_status_ok();
         }
         request.post(&format!("/api/workers/{a}/erase")).await.assert_status_ok();
         let row = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT (SELECT count(*) FROM asset_issues WHERE worker_pid = '{a}') AS issues, (SELECT count(*) FROM assets WHERE pid = '{laptop}'::uuid) AS assets"))).fetch_optional(workforce_planning_management::db::pool(&ctx))

@@ -23079,7 +23079,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Worker lifecycle transition (activation gated on mandatory onboarding items) */
+        /** Worker lifecycle transition (activation gated on mandatory onboarding items). terminated and retired take an optional last_day, not before the hire date and not still to come: absent, the leaver record's, else the worker is out of work from today. In the same transaction the shifts that start after it are cancelled, open benefit enrolments end on it, and the posts held are released (WPM-R323) */
         post: {
             parameters: {
                 query?: never;

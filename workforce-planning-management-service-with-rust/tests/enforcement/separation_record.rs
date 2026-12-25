@@ -276,11 +276,16 @@ async fn a_separation_record_is_built_from_the_leaver_record_for_hr_only() {
         assert!(export.to_string().contains("payroll:run-43"), "{export}");
 
         // Erasure takes the record and why they left; the dates stay, as for any leaver.
-        for to in ["offboarding", "terminated"] {
+        // The recorded last day is still to come, so whoever ends the employment sooner states the day (WPM-R323).
+        let sooner = workforce_planning_management::dates::today();
+        for body in [
+            json!({ "to": "offboarding" }),
+            json!({ "to": "terminated", "last_day": sooner }),
+        ] {
             request
                 .post(&format!("/api/workers/{mine}/status"))
                 .add_header("authorization", svc.clone())
-                .json(&json!({ "to": to }))
+                .json(&body)
                 .await
                 .assert_status_ok();
         }

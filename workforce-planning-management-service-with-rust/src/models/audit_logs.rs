@@ -95,7 +95,7 @@ mod tests {
     const WRITERS: &[(&str, usize)] = &[("db::audit(", 3), ("db::audit_many(", 2)];
 
     /// The connection arguments that are, or are handed, a transaction.
-    const IN_TRANSACTION: &[&str] = &["&txn", "txn", "db", "&mut tx", "connection"];
+    const IN_TRANSACTION: &[&str] = &["&txn", "txn", "db", "&mut tx", "tx", "connection"];
 
     /// The top-level arguments of the call that opens at `open` (the index after its `(`).
     fn arguments(source: &str, open: usize) -> Vec<String> {
