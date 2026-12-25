@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.3.0 and domain rules 0.3.0 - 2026-12-25
+
+The interface, site and mobile app entries below landed since service 0.2.4.
+
+### Security
+
+- Service: four reads of a colleague's or another organization's records are narrowed (WPM-T804). See the service's changelog, which also lists every *Upgrade* note.
+
 ### Added — the interface's coverage is measured and held (WPM-T803, 2026-12-24)
 
 - `pnpm run coverage` joins the interface's unit and browser tests: 95.35% of lines. A new CI job, `ui-coverage`, fails below 95%.

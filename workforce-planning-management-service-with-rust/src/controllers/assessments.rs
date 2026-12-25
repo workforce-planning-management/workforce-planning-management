@@ -113,6 +113,37 @@ async fn find_application(ctx: &AppContext, pid: Uuid) -> Result<Application> {
     .ok_or(Error::NotFound)
 }
 
+/// One sitting is read by the same people as the profile and the lists it is in: the worker it is about, and HR, payroll, the service
+/// and administrators. That somebody sat a test, when, and the notes on it, are not a colleague's or a manager's to read (WPM-T804).
+async fn ensure_may_read(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    assessment: &assessments::Model,
+) -> Result<()> {
+    if !auth::require_auth() {
+        return Ok(());
+    }
+    let organization = if assessment.subject_kind == "worker" {
+        let worker = records::worker_by_pid(ctx, assessment.subject_pid).await?;
+        if !auth::acting_for_other(caller, &worker.person_ref) {
+            return Ok(());
+        }
+        Some(worker.organization_ref)
+    } else {
+        None
+    };
+    let claims = caller.claims().ok_or(Error::NotFound)?;
+    if crate::need_to_know::has_privileged_attrs(claims)
+        || crate::need_to_know::privileged_by_membership(ctx, claims, organization.as_deref())
+            .await?
+    {
+        return Ok(());
+    }
+    Err(super::forbidden(
+        "an assessment is read by the person it is about and by HR",
+    ))
+}
+
 /// Enforce organization scoping for an assessment's subject (worker or candidate).
 async fn ensure_subject_in_scope(
     ctx: &AppContext,
@@ -695,6 +726,7 @@ async fn get_assessment(
         assessment.application_pid,
     )
     .await?;
+    ensure_may_read(&ctx, &caller, &assessment).await?;
     let instrument = find_instrument(&ctx, assessment.instrument_pid).await?;
     let obligations = auth::authorize_record(
         &caller,

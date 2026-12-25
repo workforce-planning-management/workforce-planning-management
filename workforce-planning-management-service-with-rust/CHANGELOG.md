@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+A minor version, because some requests must now carry more and some answers changed: read every line marked *Upgrade*.
+
+### Security
+
+- **Four reads were too wide for a colleague or an employee of another organization** (WPM-T804). With sign-in on and the pid known:
+  `GET /api/appraisals/{pid}/report` gave any colleague the scores others had given somebody (and the comments, under a policy without a mask), and
+  `GET /api/assessments/{pid}` that somebody sat a test, when, and the notes on it. Both are now read by the person and by HR, and the report by the line managers.
+  `GET /api/workers/{pid}/aspirations` and `/downline-aspirations` answered across organizations, with names, job titles and what was shared with "everyone"; they
+  answer `404` outside the caller's organizations.
+
 ### Changed
 
 - **Payroll, salary lists and the audit chain at size** (WPM-T789). A payroll run reads and writes a thousand people at a time: 20,000 people took 2.9 s where they

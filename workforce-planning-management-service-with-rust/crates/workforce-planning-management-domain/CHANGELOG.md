@@ -5,15 +5,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+A minor version, because five public items changed shape (marked **Breaking**).
+
 ### Added
 
 - `lifecycle::HIRING` and `lifecycle::check_hire`: whether a requisition can take one more hire (WPM-R324).
+- `revision`: the revision of a record's content, and the check that a writer read what is there now (WPM-D271).
+- `same_text`: whether two names are the same whatever their case and spaces (WPM-T823).
+- `is_https_address`: whether an address is one a page may link to (WPM-T824).
+
+### Changed
+
+- **Breaking:** `cost::against_budget` takes whether the cost is complete, and its parts can be unknown (WPM-T821).
+- **Breaking:** `lms::EnrollmentAction::Complete` names the enrolment a completion is recorded on, which is decided from all of the person's enrolments (WPM-T820).
+- **Breaking:** `joint_assessment::validate_record` and `policy::standing` take one more argument each (WPM-T823).
+- `offboarding` to `active` is a move that is allowed: notice taken back (WPM-T820).
+- A policy's days run from the person's first day when that is later than the policy's; a proposed last day must be one that can be accepted (WPM-T823).
+- **Breaking:** `skill_merge::Usage` also counts skill pools, courses and personal records (WPM-T821).
 
 ### Fixed
 
 - `capacity::start_check` answers `unknown_demand` for a pool whose demand is not known, where it said "fits" (WPM-D141, WPM-T774).
 - `capacity::what_if`: a start that puts a change outside the view is not a fit, and a pool or month the view does not hold is `Unknown`; the changes for one
   pool and month are added together before the limit on what can be given back, which is what is held in the month they land in.
+- A tolerance is `unknown` when a line that could be in breach is not known, and a swap taken by somebody who is away leaves the day uncovered (WPM-T821).
 
 ## [0.2.4] - 2026-12-23
 

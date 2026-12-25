@@ -230,8 +230,9 @@ results turning into an automated verdict.*
   recent completed, unexpired sitting), the scales **not** assessed,
   and the selection-suitability mean — real scores only, `null` when
   nothing was measured.
-- **Sensitive**: `mask` obligation honoured on **every** read path
-  (bands survive, scores do not); unmasked reads of scored results
+- **Sensitive**: a sitting is read by the person it is about and by HR,
+  payroll and administrators, like the profile it is part of; `mask`
+  obligation honoured on **every** read path (bands survive, scores do not); unmasked reads of scored results
   audited; aggregate analytics report distributions only.
 - WPM reports; it does not rank, recommend, or gate a stage on a
   score.
@@ -424,8 +425,8 @@ peers, direct reports, and themself — not one boss.*
   rater (`$sub` ownership when enforcement is on). Who has responded
   is visible (chasing non-responders is the point); **what** they said
   never is, per rater.
-- The **report** (readable once `shared`; reads audited like review
-  content) aggregates per group × competency (count + mean) and pools
+- The **report** (readable once `shared`, by the person, their line
+  managers and HR; reads audited like review content) aggregates per group × competency (count + mean) and pools
   comments per group, with a **group floor of 3** for `peer` and
   `report` — below it the group's cell and comments are withheld,
   count included. `manager` and `self` disclose at n = 1 **by

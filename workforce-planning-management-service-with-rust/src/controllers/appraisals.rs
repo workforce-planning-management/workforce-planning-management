@@ -514,6 +514,8 @@ async fn report(
     }
     let subject = records::worker_by_pid(&ctx, appraisal.worker_pid).await?;
     ensure_org_writable(&ctx, &caller, &subject.organization_ref).await?;
+    // As for the appraisal itself: the person, their line managers and HR. A colleague is not told what others think of somebody.
+    require_appraisal_reader(&ctx, &caller, &subject, true).await?;
     let obligations = auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
