@@ -72,13 +72,12 @@ async fn ending_employment_settles_what_is_open_from_the_day_after_the_last() {
         for _ in 0..2 {
             let seat = pid(post("/api/positions".into(), json!({ "organization_ref": org, "cost_centre": "CC-END", "title": "Engineer", "budget_fte_percent": 100, "funding_kind": "core" })).await);
             assert_eq!(post(format!("/api/positions/{seat}/status"), json!({ "to": "approved" })).await.0, 200);
-            request.put(&format!("/api/positions/{seat}/holder")).json(&json!({ "worker_pid": leaver })).await.assert_status_ok();
+            // Held since the first day: the API would date it today, after the last day.
+            set(&ctx, format!("UPDATE positions SET holder_worker_pid = '{leaver}' WHERE pid = '{seat}'")).await;
+            set(&ctx, format!("INSERT INTO position_holders (position_pid, organization_ref, worker_pid, started_on) VALUES ('{seat}', '{org}', '{leaver}', '2026-01-05')")).await;
             posts.push(seat);
         }
         set(&ctx, format!("UPDATE positions SET state = 'filled' WHERE pid = '{}'", posts[1])).await;
-        set(&ctx, "ALTER TABLE position_holders DISABLE TRIGGER position_holders_no_change".into()).await;
-        set(&ctx, format!("UPDATE position_holders SET started_on = '2026-01-05' WHERE worker_pid = '{leaver}'")).await;
-        set(&ctx, "ALTER TABLE position_holders ENABLE TRIGGER position_holders_no_change".into()).await;
 
         // The leaver record says the last day.
         assert_eq!(post(format!("/api/workers/{leaver}/movements"), json!({ "kind": "leaver", "effective_on": last_day, "reason": "resignation" })).await.0, 200);

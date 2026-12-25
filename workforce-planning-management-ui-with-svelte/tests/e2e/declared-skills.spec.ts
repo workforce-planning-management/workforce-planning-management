@@ -79,11 +79,13 @@ test.describe("Declared skills", () => {
     await panel.getByTestId("declared-scale").selectOption("sfia");
     await panel.getByTestId("declared-level").selectOption("5");
     await panel.getByTestId("declared-save").click();
-    expect(sent.at(-1)).toEqual({
-      skill_pid: SKILL,
-      framework: "sfia",
-      framework_level: 5,
-    });
+    await expect
+      .poll(() => sent.at(-1))
+      .toEqual({
+        skill_pid: SKILL,
+        framework: "sfia",
+        framework_level: 5,
+      });
     const line = panel.getByTestId(`declared-${SKILL}`);
     await expect(line).toContainText("Synthetic widget tuning");
     await expect(line).toContainText("4 / 5");
