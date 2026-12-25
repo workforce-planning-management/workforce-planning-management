@@ -452,7 +452,7 @@ async fn every_route_left_to_its_controller_answers_as_the_table_says() {
                 "organization-memberships" => format!("person_ref=person:{person}"),
                 "organization-confederations" => format!("child_organization_ref={org}"),
                 "health-requirements/records" => format!("worker={w}"),
-                "contact-details/search" => format!("organization={org}&phone=01632960001"),
+                "contact-details/search" => format!("organization={org}&phone=01632960001"), // private-identifiers: ok a number Ofcom keeps for fiction
                 _ => format!("organization={org}&currency=GBP&year=2026&from=2026-01-01&to=2026-12-31&version_pid={}", pid(&version)),
             };
             let url = format!("/api/{}?{query}", route.replace("{}", &id));

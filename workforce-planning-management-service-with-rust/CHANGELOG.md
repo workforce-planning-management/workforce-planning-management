@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+A minor version, because some requests must now carry more and some answers changed: read every line marked *Upgrade*.
+
 ### Security
 
 - **Four reads were too wide for a colleague or an employee of another organization** (WPM-T804). With sign-in on and the pid known:
