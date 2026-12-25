@@ -31,8 +31,20 @@ of the record is not disclosed.
   2026-12-10, WPM-T743).** The minimum-wage and overtime checks keep this rule (a `payroll` persona acts across organizations). A
   government entity audits through the separate `payroll_compliance_inspector` role (WPM-R316), which reads anonymous aggregates of
   finalised runs across every organization and is refused every other route ([payroll-compensation.md](payroll-compensation.md)).
+- **A list follows its record (the owner's decision, 2026-12-25, WPM-T819).** An `hr`, `payroll`, `svc` or `access=admin` persona may open one
+  worker, applicant or vacancy in any organization, so a list of them shows every organization's, with no membership
+  (`controllers::list_scope`). The lists are: workers, the directory, the org chart and its size, the chain above and below a worker, possible duplicates,
+  engagements with no end date, vacancies, applicants, expiring training, succession plans and their gaps, one talent pipeline, one learning path's progress, the skills
+  matrix, skill gaps, training demand, interest in moves, ergonomic issues, working time, health clearance and compliance, and the headcount history. A caller
+  by membership sees their own organizations in each, as before. **Where the single record is read by membership alone, so is its list**, whatever the token:
+  rotas, groups, announcements, movements, resignations, flexible working, conversion plans, funding, pay-information and payslip queries, plans, capacity and key-person
+  risk. The equality-monitoring summary also stays with membership. The occupational-health persona is not in the decision, so these lists show it its own organizations.
 - A deployment-wide stream, the audit trails, the retention report and sweep, and another person's organization memberships are
   for the unscoped personas, or for the person themselves; a membership-scoped caller is refused with `403`.
+
+*Acceptance (lists):* `tests/enforcement_org_scope.rs` reads every list named above as each of the four personas with no membership, who see both of two
+organizations, and as HR by membership, who sees one; compliance is read by the personas only, since its counts are for them. The same test holds that a group's list stays
+with its members and that occupational health sees no other organization's workers.
 
 *Acceptance:* a test, in its own process under a policy that allows every signed-in caller (so the scope rule alone answers), in
 which a caller with one membership creates a worker in that organization and is refused (`404`) in another, an operator is not
@@ -102,7 +114,8 @@ Creating or changing a webhook subscription refuses an endpoint that is not `htt
 The existing rule for scoped reads is `404` for an organization the caller cannot see, so a write uses it too: one answer for read
 and write, nothing disclosed by the difference. Personas by attribute are exempt because the ABAC policy, not memberships, is
 their control, and because the tests and the demo depend on an HR or service token acting across organizations; scoping them by
-membership would make every operator hold a membership in every organization. **Rejected:** scoping the operators as well (an
+membership would make every operator hold a membership in every organization. A list asks the same question as its record (WPM-T819): a
+persona who may open each record was told that there were none, which reads as "nobody", not as "not shown to you". **Rejected:** scoping the operators as well (an
 operator would need a membership per organization); a `403` outside scope (it would say the record exists).
 
 ### WPM-D243 — Subject access follows the record-level rules, not the masked fallback

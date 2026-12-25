@@ -28,7 +28,7 @@ use super::{record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::models::_entities::skill_courses;
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::rules::skill_gap::{self as gap_rules, Gap, Status};
 use crate::rules::training::{self as rules, Course, DEFAULT_HOURS_PER_LEVEL, Recommendation};
 use crate::rules::training_economics::valid_fee;
@@ -536,7 +536,7 @@ async fn training_demand(
     caller: MaybeAuthUser,
     axa::extract::Query(q): axa::extract::Query<DemandQuery>,
 ) -> Result<Response> {
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let today = crate::dates::today();
     let department = q.department.as_deref();
     // Only people below a need can add hours, so only they are read whole; everyone else is counted.

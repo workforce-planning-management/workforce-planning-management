@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use super::record_rejection;
 use crate::auth::{self, MaybeAuthUser};
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::rules::crosswalk;
 use crate::rules::skill_gap::{self as rules, Gap, Need, Source, Status};
 use crate::tasks::import_framework::PCF_SLUG;
@@ -319,7 +319,7 @@ async fn workforce_gaps(
     // The field's doc declares "default 25, at most 100"; none is refused.
     let limit = crate::rules::page_limit::resolve(q.limit, 25, 100)
         .ok_or_else(|| super::unprocessable("limit must be at least 1"))?;
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let today = crate::dates::today();
     let department = q.department.as_deref();
     // Counted by the database (see `gap_sql`): the same grading as `Evidence::gaps_for`, for everyone at once.

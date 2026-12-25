@@ -1329,7 +1329,7 @@ async fn working_time(
     use crate::rules::jurisdiction::Resolution;
     let as_of = query.as_of.unwrap_or_else(crate::dates::today);
     let department = query.department.as_deref();
-    let scoped = crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scoped = super::list_scope(&ctx, &caller).await?;
     // Every worker in scope, with where their work is done: the limits are per worker.
     let places: Vec<(Uuid, String, Option<String>)> = sqlx::query!(
         "SELECT pid, organization_ref, work_jurisdiction FROM workers

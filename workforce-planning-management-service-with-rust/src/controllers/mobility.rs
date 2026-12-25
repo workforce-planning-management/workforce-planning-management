@@ -486,7 +486,7 @@ async fn interest_summary(
     caller: MaybeAuthUser,
 ) -> Result<Response> {
     let rows: Vec<(Option<Uuid>, Option<Uuid>)> = if let Some(orgs) =
-        crate::models::memberships::scope_organization_refs(&ctx, caller.claims()).await?
+        super::list_scope(&ctx, &caller).await?
     {
         sqlx::query_as(
             "SELECT m.role_profile_pid, m.requisition_pid

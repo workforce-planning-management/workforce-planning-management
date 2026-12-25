@@ -38,7 +38,8 @@ defaults to be tuned on the deployer's own data; they are not claimed to be accu
   `worker_number`, and returns at most 10 existing workers that might be the same person, best first, each with `worker_pid`,
   `display_name`, `decision`, `basis`, `score` and the field `breakdown`. It writes nothing, merges nothing and records no audit row.
 - **Only what the caller can already read.** Candidates are the workers in the caller's organizations that pass the per-record `Read`
-  check; `organization_ref` outside the caller's organizations is `403`. The answer names no one the directory would not.
+  check; `organization_ref` outside the caller's organizations is `403`. An HR, payroll, service or administrator persona in the token itself is
+  answered from every organization, since it may create the worker in any (WPM-T819). The answer names no one the directory would not.
 - **Evidence is a name and a worker number, nothing else.** WPM holds one `display_name` and no date of birth; the name is compared whole, never split
   into a first and a last word (WPM-T381, below). Email and phone are not compared (WPM-D87), so the breakdown has no email, phone or birth score.
 - **A name alone is `review`.** Only the same worker number from the same organization is `match`. A different organization's number is

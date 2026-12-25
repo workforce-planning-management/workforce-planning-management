@@ -70,11 +70,13 @@ const REFERENCE_POLICY_FILE: &str = concat!(
     "/config/abac-policy.reference.json"
 );
 
-/// One boot: a member of one organization, a namesake in another.
+/// One boot: two namesakes in two organizations. Under the reference policy only a token that may write asks at all, and an HR persona in the
+/// token itself creates a worker in any organization, so it is told of a namesake in any, with no membership (WPM-T819). That a member is
+/// answered from their own organization only is held in `enforcement_org_scope.rs`, under a policy that lets them ask.
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
-async fn a_member_is_checked_only_against_their_organizations() {
+async fn an_hr_persona_is_told_of_a_namesake_in_any_organization() {
     let (keys, kid) = keys_and_kid();
     unsafe {
         std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
@@ -89,7 +91,8 @@ async fn a_member_is_checked_only_against_their_organizations() {
     }
     let member = uuid::Uuid::new_v4();
     let bearer = |token: &str| format!("Bearer {token}");
-    let as_member = bearer(&sign_as(&kid, &member.to_string(), &[("hr", &["true"])]));
+    let as_member = bearer(&sign_as(&kid, &member.to_string(), &[]));
+    let as_hr = bearer(&sign_as(&kid, "hr-user", &[("hr", &["true"])]));
     let machine = bearer(&sign_as(&kid, "svc-user", &[("svc", &["true"])]));
     let mine = format!("organization:{}", uuid::Uuid::new_v4());
     let theirs = format!("organization:{}", uuid::Uuid::new_v4());
@@ -116,14 +119,14 @@ async fn a_member_is_checked_only_against_their_organizations() {
             .add_header("authorization", machine.clone())
             .json(&json!({
                 "person_ref": format!("person:{member}"), "organization_ref": mine,
-                "role": "member", "starts_on": "2026-01-01",
+                "role": "hr_admin", "starts_on": "2026-01-01",
             }))
             .await;
         assert_eq!(granted.status_code(), 200, "{}", granted.text());
 
-        let check = |org: String| {
+        let check_as = |token: &str, org: String| {
             let request = &request;
-            let token = as_member.clone();
+            let token = token.to_string();
             async move {
                 request
                     .post("/api/workers/possible-duplicates")
@@ -132,22 +135,15 @@ async fn a_member_is_checked_only_against_their_organizations() {
                     .await
             }
         };
-        let found = check(mine.clone()).await;
-        assert_eq!(found.status_code(), 200, "{}", found.text());
-        let found: Value = found.json();
-        let seen: Vec<&str> = found
-            .as_array()
-            .expect("a list")
-            .iter()
-            .filter_map(|item| item["worker_pid"].as_str())
-            .collect();
-        assert_eq!(
-            seen,
-            [pids[0].as_str()],
-            "only the member's organization is searched: {found}"
-        );
-
-        assert_eq!(check(theirs.clone()).await.status_code(), 403);
+        for org in [&mine, &theirs] {
+            let refused = check_as(&as_member, org.clone()).await;
+            assert_eq!(refused.status_code(), 403, "{}", refused.text());
+            let found = check_as(&as_hr, org.clone()).await;
+            assert_eq!(found.status_code(), 200, "{}", found.text());
+            for pid in &pids {
+                assert!(found.text().contains(pid), "{}", found.text());
+            }
+        }
     })
     .await;
 }

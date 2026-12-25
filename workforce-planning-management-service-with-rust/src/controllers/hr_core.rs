@@ -18,7 +18,7 @@ use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::metrics::Metrics;
 use crate::models::_entities::{benefit_enrollments, benefit_plans, workers};
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::rules::{engagement, lifecycle, org, talent, tokens, worker_fields};
 use crate::sql_time::SqlDate;
 use crate::streaming;
@@ -285,7 +285,7 @@ async fn list_workers(
     let window = super::resolve(&page, WORKER_LIST_DEFAULT_LIMIT)?;
     let fields = worker_fields::parse_fields(params.fields.as_deref())
         .map_err(|message| unprocessable(&message))?;
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let (limit, offset) = window.bounds();
     let rows = sqlx::query_as!(
         workers::Model,
@@ -888,7 +888,7 @@ async fn org_chart(
     )
     .ok_or_else(|| unprocessable("limit must be at least 1"))?;
     // `organization` outside the caller's scope ANDs down to zero rows here — no separate 403 needed for this read.
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     // Breadth first: the roots, then the reports of each level, until `limit` people are held.
     let mut rows: Vec<Person> = sqlx::query_as!(
         Person,
@@ -953,7 +953,7 @@ async fn org_chart_size(
     caller: MaybeAuthUser,
     Query(params): Query<OrgChartParams>,
 ) -> Result<Response> {
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let people = sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "people!" FROM workers
             WHERE deleted_at IS NULL AND organization_ref = $1 AND ($2::text[] IS NULL OR organization_ref = ANY($2))

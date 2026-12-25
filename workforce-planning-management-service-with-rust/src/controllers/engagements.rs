@@ -21,7 +21,7 @@ use crate::db;
 use crate::models::_entities::{
     engagement_decisions, engagement_extensions, worker_contractor_details,
 };
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::rules::engagement as rules;
 use crate::sql_time::SqlDate;
 use crate::validation::Problems;
@@ -542,7 +542,7 @@ async fn missing_end_date(
     caller: MaybeAuthUser,
     axa::extract::Query(query): axa::extract::Query<MissingQuery>,
 ) -> Result<Response> {
-    let scope = memberships::scope_organization_refs(&ctx, caller.claims()).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
     let rows = sqlx::query!(
         "SELECT pid, worker_number, department, employment_type, hired_on FROM workers
           WHERE deleted_at IS NULL AND terminated_on IS NULL AND engagement_ends_on IS NULL
