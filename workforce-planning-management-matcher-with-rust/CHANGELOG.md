@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.2 (2026-12-25)
+
 - **Similar spelling alone no longer counts as a nickname** (WPM-T831). The review floor needs equal normalized given names or a pair from the nickname table. Similarity still contributes to the score.
 
 - **A rehire with new contact details is proposed** (WPM-T807). When the family name and date of birth are the same, and the given name is the same or a nickname in the
