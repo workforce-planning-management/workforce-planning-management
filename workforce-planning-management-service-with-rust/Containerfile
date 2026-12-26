@@ -1,21 +1,58 @@
-# Container image for the workforce-planning-management service.
+# Container image for the workforce-planning-management service (WPM-R330, WPM-R331).
 #
-# Build from this directory:
-#   podman build -f Containerfile -t workforce-planning-management .
+# Build from this directory with rootless Podman:
+#   podman build --format oci -f Containerfile -t localhost/workforce-planning-management:local .
 #
-# The release workflow passes the OCI label values, so the image says which
-# version and commit it is (VERSION is the crate version in Cargo.toml, and the
-# workflow checks that it, the tag and the label agree):
-#   podman build -f Containerfile --build-arg VERSION=0.1.0 --build-arg REVISION=$(git rev-parse HEAD) .
+# To build without Docker Hub, build the shared minimal base recipe in ../deploy/base/
+# and pass --build-arg BUILD_IMAGE=localhost/wpm-rust-builder:local.
 #
-# The image runs as a non-root user and carries the binary and `config/` (the reference policy).
-# Pick the configuration with APP_ENV: `production` (the default here)
-# refuses to start without sign-in enforcement and a token key source; `demo`
-# is the container demo used by ../compose.yaml.
+# The release workflow passes OCI label values:
+#   podman build --format oci -f Containerfile \
+#     --build-arg VERSION=0.4.0 --build-arg REVISION=$(git rev-parse HEAD) .
+#
+# Runtime is FROM scratch: a single fully static Linux MUSL executable (with cargo-auditable
+# metadata in .dep-v0 and jemalloc on MUSL per WPM-D258), CA certificates, IANA time-zone data
+# (WPM-R315), minimal /etc/passwd and /etc/group (UID/GID 10001:10001), config/, and
+# /app/os-data-packages.tsv recording the exact ca-certificates and tzdata versions.
+# No compiler, package manager, shell, or debugging tool is present in the runtime stage.
 
-# Base images are pinned by digest (WPM-T195), so a rebuild gets the same bytes; the tag says what the digest was.
-# To move them: look up the tag's current index digest, change it here, build, and run the tests.
-FROM docker.io/library/rust:1@sha256:09027f873d45b8ecd1dc86f1fa13b7a62b875c961f017a0e331267b350430137 AS build
+ARG BUILD_IMAGE=docker.io/library/rust:1.100.1-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a
+
+FROM ${BUILD_IMAGE} AS build
+ARG CARGO_AUDITABLE_VERSION=0.7.8
+
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends \
+      binutils \
+      ca-certificates \
+      clang \
+      cmake \
+      file \
+      linux-libc-dev \
+      make \
+      musl-dev \
+      musl-tools \
+      tzdata \
+ && rm -rf /var/lib/apt/lists/* \
+ && update-ca-certificates
+
+# Expose kernel headers to musl-gcc so aws-lc-sys compiles cleanly on both x86_64 and aarch64.
+RUN set -eu; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+      x86_64)  gnu_arch=x86_64-linux-gnu;  musl_arch=x86_64-linux-musl ;; \
+      aarch64) gnu_arch=aarch64-linux-gnu; musl_arch=aarch64-linux-musl ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p "/usr/include/${musl_arch}"; \
+    for hdr in linux asm-generic; do \
+      ln -sf "/usr/include/${hdr}" "/usr/include/${musl_arch}/${hdr}"; \
+    done; \
+    ln -sf "/usr/include/${gnu_arch}/asm" "/usr/include/${musl_arch}/asm"
+
+RUN cargo install --locked cargo-auditable --version "${CARGO_AUDITABLE_VERSION}"
+
 WORKDIR /src
 COPY Cargo.toml Cargo.lock sqlx.toml ./
 COPY .cargo ./.cargo
@@ -24,13 +61,44 @@ COPY crates ./crates
 COPY migrations ./migrations
 COPY benches ./benches
 COPY src ./src
-RUN cargo build --release --locked --bin workforce-planning-management
 
-FROM docker.io/library/debian:stable-slim@sha256:13e0a2e78aa0554ad5ff66e4e260c6dbcdff807eb1f39d43b9fb0288aae88b04 AS runtime
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin wpm
+# Build a static MUSL executable with embedded dependency metadata (.dep-v0) for vulnerability scanning.
+# On aarch64, compile jemalloc with 64 KiB page support (lg-page=16) so one binary runs on 4K/16K/64K kernels.
+RUN set -eu; \
+    arch="$(uname -m)"; \
+    target="${arch}-unknown-linux-musl"; \
+    if [ "$arch" = "aarch64" ]; then \
+      export JEMALLOC_SYS_WITH_LG_PAGE=16; \
+    fi; \
+    rustup target add "$target"; \
+    RUSTFLAGS="-C target-feature=+crt-static" \
+      cargo auditable build --release --locked --target "$target" --bin workforce-planning-management; \
+    bin="/src/target/${target}/release/workforce-planning-management"; \
+    file "$bin"; \
+    if readelf -l "$bin" | grep -q 'INTERP'; then \
+      echo "ERROR: binary is dynamically linked (PT_INTERP present)" >&2; exit 1; \
+    fi; \
+    if readelf -d "$bin" 2>/dev/null | grep -q 'NEEDED'; then \
+      echo "ERROR: binary has DT_NEEDED shared library dependencies" >&2; exit 1; \
+    fi; \
+    if ! readelf -S "$bin" | grep -q '\.dep-v0'; then \
+      echo "ERROR: cargo-auditable .dep-v0 section missing" >&2; exit 1; \
+    fi; \
+    mkdir -p /staging/app /staging/etc/ssl/certs /staging/usr/share; \
+    cp "$bin" /staging/app/workforce-planning-management; \
+    chmod 0555 /staging/app/workforce-planning-management; \
+    cp /etc/ssl/certs/ca-certificates.crt /staging/etc/ssl/certs/ca-certificates.crt; \
+    chmod 0444 /staging/etc/ssl/certs/ca-certificates.crt; \
+    cp -a /usr/share/zoneinfo /staging/usr/share/zoneinfo; \
+    printf 'wpm:x:10001:10001:wpm:/app:/sbin/nologin\n' > /staging/etc/passwd; \
+    printf 'wpm:x:10001:\n' > /staging/etc/group; \
+    chmod 0444 /staging/etc/passwd /staging/etc/group; \
+    dpkg-query -W -f='${Package}\t${Version}\n' ca-certificates tzdata > /staging/app/os-data-packages.tsv; \
+    chmod 0444 /staging/app/os-data-packages.tsv
+
+COPY config /staging/app/config
+
+FROM scratch AS runtime
 ARG VERSION=unknown
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="workforce-planning-management" \
@@ -39,14 +107,13 @@ LABEL org.opencontainers.image.title="workforce-planning-management" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
+COPY --from=build /staging/ /
 WORKDIR /app
-COPY --from=build /src/target/release/workforce-planning-management /app/
-COPY config /app/config
 ENV APP_ENV=production \
-    PORT=1241
-USER wpm
+    PORT=1241 \
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    TZDIR=/usr/share/zoneinfo
+USER 10001:10001
 EXPOSE 1241
-# No HEALTHCHECK: the slim runtime has no HTTP client. Probe GET /_health/live from
-# the orchestrator.
 ENTRYPOINT ["/app/workforce-planning-management"]
 CMD ["start"]

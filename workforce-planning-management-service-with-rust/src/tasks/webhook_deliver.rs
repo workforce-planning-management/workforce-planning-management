@@ -264,7 +264,10 @@ async fn send(
     delivery: &webhook_deliveries::Model,
     now: Timestamp,
 ) -> (Option<u16>, Option<String>) {
-    let Some(secret) = crate::compat::env_var(&subscription.secret_ref).filter(|s| !s.is_empty())
+    let Some(secret) = crate::compat::secret_var(&subscription.secret_ref)
+        .ok()
+        .flatten()
+        .filter(|s| !s.is_empty())
     else {
         return (None, Some("secret not set".to_string()));
     };

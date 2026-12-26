@@ -3,9 +3,13 @@ build/
 .svelte-kit/
 test-results/
 playwright-report/
+coverage/
 # Made by `pnpm install` (scripts/sync-themes.mjs); the image build makes its own.
 static/assets/themes/
-# Local settings may hold addresses or secrets, and the image reads its settings when it starts.
+# Local settings and secrets stay out of the build context.
 .env
 .env.*
 !.env.example
+*.key
+*.pem
+*.sig

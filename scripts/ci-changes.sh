@@ -53,7 +53,14 @@ while IFS= read -r path; do
       l_docs=true ;;
     .rumdl.toml | scripts/status.py | scripts/llms.py | scripts/check-links.py | scripts/check-days.py | \
     scripts/check-licenses.py | scripts/check-actions-pinned.py | scripts/check-job-timeouts.py | \
-    scripts/check-private-identifiers.py | scripts/lint-markdown.sh)
+    scripts/check-private-identifiers.py | scripts/check-container-policy.py | scripts/check-image-digests.py | \
+    scripts/evaluate-image-scan.py | scripts/lint-markdown.sh)
+      l_docs=true
+      l_script_docs=true ;;
+    scripts/container-*.sh | scripts/scan-image.sh | scripts/test-container-independence.sh | deploy/*)
+      rust=true
+      service=true
+      ui=true
       l_docs=true
       l_script_docs=true ;;
     # Local CI & hook scripts: test scripts + docs locally, all jobs in CI.

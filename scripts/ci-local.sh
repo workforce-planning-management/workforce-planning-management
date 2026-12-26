@@ -307,6 +307,7 @@ if [ "$mode" = "--smoke" ]; then
   gate docs-days "$root" "python3 scripts/check-days.py"
   gate docs-licenses "$root" "python3 scripts/check-licenses.py"
   gate docs-actions-pinned "$root" "python3 scripts/check-actions-pinned.py"
+  gate docs-container-policy "$root" "python3 scripts/check-container-policy.py --self-test && python3 scripts/check-container-policy.py && python3 scripts/evaluate-image-scan.py --self-test && python3 scripts/check-image-digests.py --self-test && bash scripts/container-verify.sh --self-test"
   gate docs-job-timeouts "$root" "python3 scripts/check-job-timeouts.py"
   gate docs-private-identifiers "$root" 'python3 scripts/check-private-identifiers.py --self-test && python3 scripts/check-private-identifiers.py --all && python3 scripts/check-private-identifiers.py HEAD'
   if [ "$list_only" = yes ] || command -v rumdl >/dev/null 2>&1; then
@@ -448,6 +449,7 @@ else
   gate docs-days "$root" "python3 scripts/check-days.py"
   gate docs-licenses "$root" "python3 scripts/check-licenses.py"
   gate docs-actions-pinned "$root" "python3 scripts/check-actions-pinned.py"
+  gate docs-container-policy "$root" "python3 scripts/check-container-policy.py --self-test && python3 scripts/check-container-policy.py && python3 scripts/evaluate-image-scan.py --self-test && python3 scripts/check-image-digests.py --self-test && bash scripts/container-verify.sh --self-test"
   gate docs-job-timeouts "$root" "python3 scripts/check-job-timeouts.py"
   gate docs-private-identifiers "$root" 'python3 scripts/check-private-identifiers.py --self-test && python3 scripts/check-private-identifiers.py --all && python3 scripts/check-private-identifiers.py HEAD'
   if [ "$list_only" = yes ] || command -v rumdl >/dev/null 2>&1; then

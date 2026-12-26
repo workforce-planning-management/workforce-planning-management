@@ -59,6 +59,13 @@ jobs:
         run: python3 scripts/check-licenses.py
       - name: every action is pinned to a commit SHA
         run: python3 scripts/check-actions-pinned.py
+      - name: container supply-chain, hardening, and offline verification checks
+        run: |
+          python3 scripts/check-container-policy.py --self-test
+          python3 scripts/check-container-policy.py
+          python3 scripts/evaluate-image-scan.py --self-test
+          python3 scripts/check-image-digests.py --self-test
+          bash scripts/container-verify.sh --self-test
       - name: every job has a time limit
         run: python3 scripts/check-job-timeouts.py
       - name: no private identifier of a real deployment is added (WPM-R309)
@@ -170,7 +177,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -182,7 +189,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -220,7 +227,7 @@ jobs:
         run: cargo llvm-cov --locked --summary-only --fail-under-lines 99
 
   # WPM-T690: every PL/pgSQL routine the migrations define, checked with `plpgsql_check`. The extension is in a database image built here
-  # from `postgres-check/Dockerfile` (the pinned `postgres:19` plus one pinned package), so the build fails when the pin goes stale and the
+  # from `postgres-check/Containerfile` (the pinned `postgres:19` plus one pinned package), so the build fails when the pin goes stale and the
   # test fails when the extension is missing. The main suite stays on the stock image.
   plpgsql-check:
     name: plpgsql_check · every database routine
@@ -239,10 +246,14 @@ jobs:
       - name: build and start the checked database image
         working-directory: workforce-planning-management-service-with-rust
         run: |
-          podman build -t wpm-test-db-check postgres-check
-          podman run -d --name wpm-check-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
+          podman build --format oci -f postgres-check/Containerfile -t localhost/wpm-test-db-check:ci postgres-check
+          podman run -d --name wpm-check-db --user 999:999 --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /var/lib/postgresql:rw,noexec,nosuid,mode=1777 \
+            --tmpfs /var/run/postgresql:rw,noexec,nosuid,mode=1777 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
             -e POSTGRES_DB=workforce_planning_management_test -p 127.0.0.1:5432:5432 \
-            -v "$PWD/postgres-init:/docker-entrypoint-initdb.d:ro,z" localhost/wpm-test-db-check
+            -v "$PWD/postgres-init:/docker-entrypoint-initdb.d:ro,z" localhost/wpm-test-db-check:ci
           for _ in $(seq 1 30); do podman exec wpm-check-db pg_isready -U postgres -d workforce_planning_management_test && break; sleep 2; done
       - name: every routine passes plpgsql_check
         working-directory: workforce-planning-management-service-with-rust
@@ -276,9 +287,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: scripts/mutants-diff.sh "$BASE"
 
-  # spec/rust-msrv-n-minus-2: the MSRV is the current stable minus two (1.100 - 2 = 1.98 on 2026-11-15).
-  # The matcher, entity-ref, the domain crate, and the service all declare 1.98 and are checked here;
-  # `bin/make-ci-minimum-supported-rust-version` checks N-2 and N-1 locally across every workspace.
+  # spec/rust-msrv-n-minus-2: the MSRV is the current stable minus two.
+  # The matcher, entity-ref, and the domain crate declare 1.98; the service declares 1.99 (axa 0.31.0).
+  # `bin/make-ci-minimum-supported-rust-version` checks each workspace's N-2 and N-1 locally.
   msrv:
     name: MSRV · matcher, entity-ref, domain, and service on their declared rust-version
     runs-on: ubuntu-latest
@@ -339,7 +350,7 @@ jobs:
         working-directory: workforce-planning-management-service-with-rust
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -351,7 +362,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -406,7 +417,7 @@ jobs:
         working-directory: workforce-planning-management-service-with-rust
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -418,7 +429,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -450,7 +461,7 @@ jobs:
     # smoke test of the restored data, not the request suite.
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -462,7 +473,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -540,7 +551,7 @@ jobs:
         working-directory: workforce-planning-management-service-with-rust
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -552,7 +563,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -580,7 +591,7 @@ jobs:
     # as the second, which must be refused every schema change and every change to the audit trail (WPM-T199).
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -592,7 +603,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -732,8 +743,8 @@ jobs:
             workforce-planning-management.github.io/test-results
           if-no-files-found: ignore
 
-  # The API's release image, built once and handed to the two jobs that start it (WPM-T801): each built it for itself before, about
-  # eight and a half minutes a time. The file is kept for one calendar day.
+  # The API's release image (FROM scratch static MUSL with cargo-auditable, WPM-R331), built once and handed to
+  # `demo-smoke` and `zap` as a portable OCI archive (WPM-T801).
   image:
     name: image · the API's release image
     runs-on: ubuntu-latest
@@ -742,48 +753,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: build the API image
-        working-directory: workforce-planning-management-service-with-rust
-        run: podman build -f Containerfile -t localhost/wpm-api:ci .
-      - name: save it
-        run: podman save --output "$RUNNER_TEMP/wpm-api.tar" localhost/wpm-api:ci
+      - name: build the API image (FROM scratch static MUSL + cargo-auditable)
+        env:
+          IMAGE_TAG: ci
+        run: bash scripts/container-build.sh api
+      - name: save it as a portable OCI archive
+        run: podman save --format oci-archive --output "$RUNNER_TEMP/wpm-api.oci.tar" localhost/wpm-api:ci
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-image
-          path: ${{ runner.temp }}/wpm-api.tar
+          path: ${{ runner.temp }}/wpm-api.oci.tar
           if-no-files-found: error
           retention-days: 1
 
-  # WPM-T752, WPM-T715 and part of WPM-T679: the two release images, started as the container demo starts them, and one
-  # sign-in, read and save through the interface. Every stubbed test passed while the real interface could not save to
-  # the real service; this is the test that would have said so. Added 2026-12-11 and not yet seen green in CI: the same
-  # steps passed on a developer machine under `podman compose`, not as written here.
+  # WPM-T752, WPM-T715, and WPM-R332–R334: load the portable API OCI archive, build the UI image,
+  # run hardened runtime smoke checks (secret mounts, timezone, persistence, UI save, SIGTERM),
+  # scan both images (HIGH/CRITICAL + CISA KEV + package coverage), and verify offline signing.
   demo-smoke:
-    name: demo · both images, and a save through the interface
+    name: demo · both images, hardened smoke, scan, and offline verify
     needs: [image]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: workforce_planning_management_demo
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -792,66 +782,33 @@ jobs:
         with:
           name: api-image
           path: ${{ runner.temp }}
-      - name: load the API image
+      - name: load the API OCI archive
         id: build-api
-        run: podman load --input "$RUNNER_TEMP/wpm-api.tar"
+        run: podman load --input "$RUNNER_TEMP/wpm-api.oci.tar"
       - name: build the interface image
         id: build-ui
-        working-directory: workforce-planning-management-ui-with-svelte
-        run: podman build -f Containerfile -t localhost/wpm-ui:ci .
-      - name: the interface image refuses to start as production without its public address
-        run: |
-          # It must exit by itself with an error. Still running after 30 seconds means it started.
-          set +e
-          timeout 30 podman run --rm --name wpm-ui-refused --network host -e PORT=3999 localhost/wpm-ui:ci
-          code=$?
-          set -e
-          podman rm -f wpm-ui-refused 2>/dev/null || true
-          if [ "$code" -eq 0 ] || [ "$code" -eq 124 ]; then
-            echo "the image started with APP_ENV=production and no WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL (exit $code)" >&2
-            exit 1
-          fi
-      - name: start the API as the demo does, and seed it
-        id: api
         env:
-          APP_ENV: demo
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/workforce_planning_management_demo
-          WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: '0'
-        run: |
-          podman run -d --name wpm-api --network host -e APP_ENV -e DATABASE_URL -e WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH localhost/wpm-api:ci
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 2 http://localhost:1241/_health/ready
-          podman exec -e APP_ENV=development wpm-api /app/workforce-planning-management task seed
-      - name: start the interface as the demo does
-        id: ui
+          IMAGE_TAG: ci
+        run: bash scripts/container-build.sh ui
+      - name: run hardened runtime smoke checks (API + UI + secret mounts + SIGTERM)
         env:
-          APP_ENV: demo
-          PORT: '3000'
-          ORIGIN: http://localhost:3000
-          WORKFORCE_PLANNING_MANAGEMENT_API_URL: http://localhost:1241
-          AUTH_API_URL: http://localhost:1241
-          WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: http://localhost:1241
-        run: |
-          podman run -d --name wpm-ui --network host --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
-            -e APP_ENV -e PORT -e ORIGIN -e WORKFORCE_PLANNING_MANAGEMENT_API_URL -e AUTH_API_URL \
-            -e WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL localhost/wpm-ui:ci
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 2 -o /dev/null http://localhost:3000/robots.txt
-      - name: sign in, read and save through the interface
-        run: python3 scripts/demo-smoke.py http://localhost:3000
-      # WPM-T580: both images, scanned for known vulnerabilities with Trivy (a container pinned by digest in the script). It lists
-      # and counts every HIGH and CRITICAL finding, and fails on a CRITICAL one that has a fix available. It runs here because
-      # this job has already built both images, and it runs even when a step above failed, so a red demo does not hide it.
-      # The vulnerability database is downloaded when this runs and is not pinned: this step can turn red on a commit that
-      # changed nothing, on the day a fix for a critical finding is published. The fix is then a newer base image digest
-      # in the Containerfile, or a newer package. Added 2026-12-11 and not yet run in CI: the script ran on a developer
-      # machine (Podman on macOS, arm64 images), not on a runner.
-      - name: scan both images for known vulnerabilities (Trivy)
+          API_IMAGE: localhost/wpm-api:ci
+          UI_IMAGE: localhost/wpm-ui:ci
+        run: bash scripts/container-smoke.sh
+      - name: scan both images (HIGH/CRITICAL + CISA KEV + package coverage)
         if: ${{ !cancelled() && steps.build-api.outcome == 'success' && steps.build-ui.outcome == 'success' }}
-        run: scripts/scan-image.sh localhost/wpm-api:ci localhost/wpm-ui:ci
-      - name: show the logs if a step failed
-        if: failure()
+        run: bash scripts/scan-image.sh localhost/wpm-api:ci localhost/wpm-ui:ci
+      - name: exercise offline release sign and verify round-trip
+        if: ${{ !cancelled() && steps.build-api.outcome == 'success' && steps.build-ui.outcome == 'success' }}
         run: |
-          podman logs wpm-api || true
-          podman logs wpm-ui || true
+          cargo install cargo-cyclonedx --version 0.5.10 --locked
+          work="$(mktemp -d "$RUNNER_TEMP/wpm-ci-sign.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          ssh-keygen -q -t ed25519 -N "" -C "ci-smoke@example.org" -f "$work/key"
+          printf 'ci-smoke@example.org namespaces="wpm-container-release" %s\n' "$(cat "$work/key.pub")" > "$work/allowed_signers"
+          WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="$work/key" \
+            bash scripts/container-release.sh --out "$work/bundle" --tag ci --skip-build --skip-scan --signer-identity "ci-smoke@example.org"
+          bash scripts/container-verify.sh --bundle "$work/bundle" --allowed-signers "$work/allowed_signers" --signer-identity "ci-smoke@example.org"
 
   zap:
     name: api · OWASP ZAP baseline on the defaults
@@ -864,7 +821,7 @@ jobs:
     # after that, so it is blocking and a required check.
     services:
       postgres:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -876,7 +833,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+        image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
@@ -891,15 +848,17 @@ jobs:
         with:
           name: api-image
           path: ${{ runner.temp }}
-      - name: load the API image
-        run: podman load --input "$RUNNER_TEMP/wpm-api.tar"
+      - name: load the API OCI archive
+        run: podman load --input "$RUNNER_TEMP/wpm-api.oci.tar"
       - name: start the image against the scratch database with sign-in enforced
         id: startup
         env:
           APP_ENV: demo
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/workforce_planning_management_demo
         run: |
-          podman run -d --name wpm-api --network host -e APP_ENV -e DATABASE_URL localhost/wpm-api:ci
+          podman run -d --name wpm-api --network host --user 10001:10001 --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 256 --memory 512m --tmpfs /tmp \
+            -e APP_ENV -e DATABASE_URL localhost/wpm-api:ci
           curl -fsS --retry 30 --retry-connrefused --retry-delay 2 http://localhost:1241/_health/ready
           curl -fs http://localhost:1241/_posture | grep -q '"auth_enforced":true'
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:1241/api/workers)" = 401

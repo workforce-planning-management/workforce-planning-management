@@ -1,60 +1,62 @@
 # Postgres and Redis for this service's DB-gated test suite. From this directory:
 #
 #   podman compose -f compose.test.yaml up -d --wait
-#   export WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL=redis://localhost:6379   # the Redis-backed tests skip without it
+#   export WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL=redis://localhost:6379
 #   cargo test -- --ignored --test-threads=1
 #   podman compose -f compose.test.yaml down
 #
-# Podman, not Docker (spec/rust-axum-stack.md).
-#
-# The connection details deliberately match what CI provides
-# (.github/workflows/ci.yml, job `api-db`): superuser `postgres`/`postgres` on 5432,
-# Redis 8 on 6379.
-# A database a test passes against locally but CI cannot reproduce is
-# worse than no local database.
+# Podman, not Docker (spec/rust-axum-stack.md, WPM-R330, WPM-R332).
+# Hardened with explicit numeric non-root UIDs/GIDs, read-only rootfs, dropped
+# capabilities, no-new-privileges, resource limits, and loopback-only ports.
 services:
   postgres:
-    # Fully qualified: podman refuses a short name (or prompts for a
-    # registry), which would hang an unattended run.
-    image: docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
+    image: docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: wpm-test-db
+    user: "70:70"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      # Matches config/test.yaml, so a bare `cargo test -- --ignored`
-      # finds its database.
       POSTGRES_DB: workforce_planning_management_test
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 2.0
     ports:
-      # Override to run two databases side by side:
-      #   TEST_DB_PORT=5433 podman compose -f compose.test.yaml up -d
       - "127.0.0.1:${TEST_DB_PORT:-5432}:5432"
     volumes:
-      # Enables the extensions in template1, so every database created
-      # later inherits them.
       - ./postgres-init:/docker-entrypoint-initdb.d:ro,z
     tmpfs:
-      # PGDATA lives under /var/lib/postgresql in the 18 and 19 images
-      # (/var/lib/postgresql/19/docker — *not* the /var/lib/postgresql/data
-      # of earlier majors, which is why an earlier tmpfs mount at that path
-      # silently did nothing). In RAM: a test database is disposable, and
-      # every `up` should start from a clean initdb.
-      - /var/lib/postgresql
+      - /var/lib/postgresql:rw,noexec,nosuid,mode=1777
+      - /var/run/postgresql:rw,noexec,nosuid,mode=1777
+      - /tmp:rw,noexec,nosuid,size=64m
     healthcheck:
-      # `up --wait` waits on this, so a test run cannot start against a
-      # database that is still initialising.
-      test: ["CMD-SHELL", "pg_isready -U postgres -d workforce_planning_management_test"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "workforce_planning_management_test"]
       interval: 2s
       timeout: 3s
       retries: 30
       start_period: 5s
 
   redis:
-    image: docker.io/library/redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+    image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: wpm-test-redis
-    # A cache: nothing to keep, so no snapshots and no append-only file.
+    user: "999:1000"
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    tmpfs:
+      - /data:rw,noexec,nosuid,mode=1777
+      - /tmp:rw,noexec,nosuid,size=32m
     ports:
-      # TEST_REDIS_PORT=6380 podman compose -f compose.test.yaml up -d
       - "127.0.0.1:${TEST_REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

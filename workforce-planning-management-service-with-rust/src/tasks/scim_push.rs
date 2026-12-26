@@ -60,7 +60,7 @@ pub struct Summary {
 pub fn config_from_env() -> std::result::Result<Config, String> {
     let base = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL")
         .ok_or("WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL is not set")?;
-    let token = crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN")
+    let token = crate::compat::secret_var("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN")?
         .ok_or("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN is not set")?;
     Ok(Config {
         base_url: scim::check_base_url(&base)?,

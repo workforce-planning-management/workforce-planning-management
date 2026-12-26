@@ -6,14 +6,15 @@ SHA cannot (WPM-R119, WPM-T194). Write `uses: owner/repo@<sha> # v4` so a person
 the version; Dependabot updates both. Local actions (`./...`) and `docker://` references with a
 digest are fine.
 
-Container images (service containers in workflows, `image:` in compose files, `FROM` and `COPY --from`
-in a Containerfile, a registry name in a script) must carry `@sha256:<digest>` (WPM-T231): a tag moves.
+Container images (service containers in workflows, `image:` in compose files, `FROM`, `COPY --from`,
+and `ARG *_IMAGE=` defaults in a Containerfile, a registry name in a script, and `KEYCLOAK_*` in
+`tests/keycloak.rs`) must carry `@sha256:<digest>` (WPM-T231, WPM-R330): a tag moves.
 
     python3 scripts/check-actions-pinned.py                  # actions and images
     python3 scripts/check-actions-pinned.py --actions-only   # actions only
 """
-import subprocess
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,11 +22,11 @@ ROOT = Path(__file__).resolve().parent.parent
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)")
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
-
 IMAGE_KEY = re.compile(r"^\s*(?:image:|-\s+&\w+)\s*[\"']?([^\s\"']+)")
 FROM = re.compile(r"^FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
+ARG_IMAGE = re.compile(r"^ARG\s+\w*IMAGE\s*=\s*[\"']?([^\s\"']+)", re.IGNORECASE)
 COPY_FROM = re.compile(r"--from=(\S+)")
-REGISTRY = re.compile(r"\b((?:docker\.io|quay\.io|ghcr\.io)/[\w./:@-]+)")
+REGISTRY = re.compile(r"\b((?:docker\.io|quay\.io|ghcr\.io|gcr\.io|[\w.-]+\.pkg\.dev)/[\w./:@-]+)")
 DIGEST = "@sha256:"
 
 
@@ -49,9 +50,13 @@ def unpinned_images() -> list[str]:
             if path.suffix in {".yml", ".yaml"} and (m := IMAGE_KEY.match(line)):
                 refs.append(m.group(1))
             if path.name.startswith("Containerfile") or path.name.startswith("Dockerfile"):
-                if m := FROM.match(line):
-                    if m.group(1) not in stages and m.group(1).lower() != "scratch":
+                if m := ARG_IMAGE.match(line):
+                    if not m.group(1).startswith("localhost/"):
                         refs.append(m.group(1))
+                if m := FROM.match(line):
+                    target = m.group(1)
+                    if target not in stages and target.lower() != "scratch" and not target.startswith("$"):
+                        refs.append(target)
                     if m.group(2):
                         stages.add(m.group(2))
                 if m := COPY_FROM.search(line):
@@ -64,7 +69,13 @@ def unpinned_images() -> list[str]:
                 # `name:local` is an image the same compose file builds itself.
                 if "$" in ref or ref.startswith("*") or ref.endswith(":local") or DIGEST in ref:
                     continue
+                if path.suffix == ".sh" and "<" in ref:
+                    continue
                 bad.append(f"{name}:{number}: image {ref} has no @sha256 digest")
+        if name == "workforce-planning-management-service-with-rust/tests/keycloak.rs":
+            text = "\n".join(lines)
+            if not re.search(r'const\s+KEYCLOAK_DIGEST\s*:\s*&str\s*=\s*"sha256:[0-9a-f]{64}"', text):
+                bad.append(f"{name}: missing KEYCLOAK_DIGEST sha256 pin")
     return bad
 
 

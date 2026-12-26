@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "workforce-planning-management-matcher"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "criterion",
  "jiff",

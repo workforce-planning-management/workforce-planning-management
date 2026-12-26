@@ -1,0 +1,23 @@
+{
+  "note": "Exception allow-list for scripts/evaluate-image-scan.py (WPM-R333, WPM-D281). Only fixable HIGH/CRITICAL findings matching a valid, non-expired entry are tolerated. CISA KEV entries are never suppressed. Every entry requires: id, package, image, reason, owner, mitigation, expires_on (YYYY-MM-DD).",
+  "exceptions": [
+    {
+      "id": "RUSTSEC-2026-0714",
+      "package": "rusty_paseto",
+      "image": "wpm-api",
+      "reason": "Matches workforce-planning-management-service-with-rust/deny.toml: parser skips an exact claim check when a validator has the same key, via authentication-verifier. Not affected: authentication-verifier and WPM use only core (Paseto::try_verify), never the parsers, and check every claim directly.",
+      "owner": "Joel Parker Henderson",
+      "mitigation": "Not affected code path; update rusty_paseto to 0.10.2 on or after 2026-12-27 (7-calendar-day publish cooldown, WPM-T812).",
+      "expires_on": "2027-01-10"
+    },
+    {
+      "id": "RUSTSEC-2026-0620",
+      "package": "curve25519-dalek",
+      "image": "wpm-api",
+      "reason": "Matches workforce-planning-management-service-with-rust/deny.toml: AVX-512 backend gives wrong scalar multiplication via ed25519-dalek 2.2.0 <- rusty_paseto 0.10.1 <- authentication-verifier. Not affected: AVX-512 backend in 4.x requires nightly and explicit feature/cfg flags; WPM builds on stable without them.",
+      "owner": "Joel Parker Henderson",
+      "mitigation": "Not affected build configuration; upstream patch requires curve25519-dalek >= 5.1.0 / ed25519-dalek 3. Track rusty_paseto and authentication-verifier migration.",
+      "expires_on": "2027-03-31"
+    }
+  ]
+}

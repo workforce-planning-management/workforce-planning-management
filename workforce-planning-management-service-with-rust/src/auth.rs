@@ -232,6 +232,7 @@ pub fn key_source_configured() -> bool {
     #[cfg(feature = "paseto")]
     const NAMES: &[&str] = &[
         "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+        "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_FILE",
         "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_URL",
     ];
     #[cfg(feature = "keycloak")]

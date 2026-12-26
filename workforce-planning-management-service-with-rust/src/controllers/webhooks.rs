@@ -40,7 +40,12 @@ fn shown(row: &webhook_subscriptions::Model) -> Result<serde_json::Value> {
     if let Some(object) = out.as_object_mut() {
         object.insert(
             "secret_set".into(),
-            json!(crate::compat::env_var(&row.secret_ref).is_some_and(|v| !v.is_empty())),
+            json!(
+                crate::compat::secret_var(&row.secret_ref)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|v| !v.is_empty())
+            ),
         );
     }
     Ok(out)

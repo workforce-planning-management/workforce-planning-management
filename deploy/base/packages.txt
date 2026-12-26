@@ -1,0 +1,4 @@
+# Minimal Debian package list for deploy/base/build-debian-base.sh (WPM-R331).
+# Keep explicit, minimal, and under version control.
+ca-certificates
+tzdata

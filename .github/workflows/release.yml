@@ -1,16 +1,15 @@
 name: Release
 
-# Push a tag like `v0.1.0` to build and publish a pinnable release:
-#   git tag v0.1.0 && git push origin v0.1.0
-# The tag must equal `version` in workforce-planning-management-service-with-rust/Cargo.toml
-# (the workflow checks, and that the image's OCI version and revision labels agree). It publishes the API container image to GHCR as
-# `ghcr.io/<owner>/<repo>-api:<version>` and `:<sha>`, attaches a CycloneDX
-# software bill of materials, and creates a GitHub release with generated notes.
-# From v0.1.2 the image is signed (cosign, keyless) and carries SLSA build provenance; both are verified before the release is created.
-# The image is scanned for known vulnerabilities before it is pushed (WPM-T580, `scripts/scan-image.sh`): a critical finding with a
-# fix available stops the release, and the counts of the rest go in the release notes. Added 2026-12-11; no release has run it yet.
-# First run: tag v0.1.0 (2026-10-19) succeeded and created the release with its SBOM.
-# v0.1.2 (2026-10-20) was the first run of the signing, provenance and verification steps; they passed.
+# Push a tag like `v0.4.0` to build, scan, package, sign, verify, and publish both
+# the API (`FROM scratch` static MUSL + cargo-auditable) and UI OCI container images
+# (WPM-R87, WPM-R308, WPM-R330–R333, WPM-D280).
+#
+# Signing uses an independently controlled Ed25519 private key via OpenSSH
+# (`ssh-keygen -Y sign`, namespace `wpm-container-release`) stored in the repository
+# secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY` and verified offline
+# against `deploy/signing/allowed_signers` (no Google, Sigstore, or GitHub OIDC required).
+# The registry target defaults to GHCR and can be replaced with any OCI registry
+# (such as self-hosted zot from deploy/zot/) via WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY.
 
 on:
   push:
@@ -23,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      actions: read        # to ask for the commit's CI run
+      actions: read
       contents: read
     outputs:
       version: ${{ steps.crate.outputs.version }}
@@ -34,17 +33,20 @@ jobs:
           fetch-depth: 0
       - name: tag matches the crate version and is on main
         id: crate
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' workforce-planning-management-service-with-rust/Cargo.toml | head -1)
-          test "v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != crate version v${version}"; exit 1; }
+          test "v${version}" = "${TAG_NAME}" || { echo "tag ${TAG_NAME} != crate version v${version}"; exit 1; }
           git fetch --no-tags origin main
-          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || { echo "tagged commit ${GITHUB_SHA} is not on main"; exit 1; }
+          git merge-base --is-ancestor "${COMMIT_SHA}" origin/main || { echo "tagged commit ${COMMIT_SHA} is not on main"; exit 1; }
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-      # The jobs below test a part of what CI does; the database, browser, restore and role suites ran there (WPM-T799).
       - name: CI is green on the tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/require-green-ci.sh "$GITHUB_SHA"
+          COMMIT_SHA: ${{ github.sha }}
+        run: scripts/require-green-ci.sh "$COMMIT_SHA"
       - run: rustup component add rustfmt clippy
       - name: fmt, clippy and unit tests
         working-directory: workforce-planning-management-service-with-rust
@@ -56,98 +58,98 @@ jobs:
   release:
     needs: [verify]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: write
       packages: write
-      id-token: write      # keyless signing and build provenance use the run's OIDC identity
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No build cache in a release job: a poisoned cache must not reach a published artifact.
-      - name: software bill of materials
-        working-directory: workforce-planning-management-service-with-rust
-        run: |
-          cargo install cargo-cyclonedx --version 0.5.10 --locked
-          cargo cyclonedx --format json --spec-version 1.5
-          mv workforce-planning-management.cdx.json "$GITHUB_WORKSPACE/sbom.cdx.json"
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - id: meta
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}-api"
-          echo "image=${image}" >> "$GITHUB_OUTPUT"
-      - name: build the API image (Podman)
+      - name: install cargo-cyclonedx
+        run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - name: build, scan, export OCI archives, generate SBOMs and provenance, sign, and verify offline
         env:
-          IMAGE: ${{ steps.meta.outputs.image }}
+          SIGNING_KEY: ${{ secrets.WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY }}
+          SIGNER_IDENTITY: ${{ vars.WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNER_IDENTITY || 'release@workforce-planning-management.example' }}
+          ALLOWED_SIGNERS_OVERRIDE: ${{ vars.WORKFORCE_PLANNING_MANAGEMENT_RELEASE_ALLOWED_SIGNERS }}
           VERSION: ${{ needs.verify.outputs.version }}
+          REVISION: ${{ github.sha }}
         run: |
-          podman build -f workforce-planning-management-service-with-rust/Containerfile \
-            --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${GITHUB_SHA}" \
-            -t "${IMAGE}:${GITHUB_REF_NAME}" -t "${IMAGE}:${GITHUB_SHA}" \
-            workforce-planning-management-service-with-rust
-          # the image must say the version and commit it was built from, before anything is pushed
-          label_version=$(podman inspect "${IMAGE}:${GITHUB_REF_NAME}" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')
-          label_revision=$(podman inspect "${IMAGE}:${GITHUB_REF_NAME}" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
-          test "${label_version}" = "${VERSION}" || { echo "image label version ${label_version} != crate version ${VERSION}"; exit 1; }
-          test "${label_revision}" = "${GITHUB_SHA}" || { echo "image label revision ${label_revision} != commit ${GITHUB_SHA}"; exit 1; }
-      # WPM-T580: nothing is pushed if the image has a critical finding with a fix available. Trivy runs as a container pinned
-      # by digest (in the script); the vulnerability database is downloaded now and is not pinned, so the answer is the one
-      # for the day of the release. The job log lists every HIGH and CRITICAL finding; the release notes carry the counts.
-      - name: scan the image for known vulnerabilities (Trivy)
+          set -euo pipefail
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "ERROR: set secret WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY (see deploy/signing/README.md)" >&2
+            exit 1
+          fi
+          key_file="$(mktemp "$RUNNER_TEMP/wpm-release-key.XXXXXX")"
+          signers_file="$PWD/deploy/signing/allowed_signers"
+          cleanup() {
+            rm -f "$key_file"
+            if [ -n "${temp_signers:-}" ]; then rm -f "$temp_signers"; fi
+          }
+          trap cleanup EXIT
+          chmod 0600 "$key_file"
+          printf '%s\n' "$SIGNING_KEY" > "$key_file"
+          if [ -n "$ALLOWED_SIGNERS_OVERRIDE" ]; then
+            temp_signers="$(mktemp "$RUNNER_TEMP/wpm-signers.XXXXXX")"
+            printf '%s\n' "$ALLOWED_SIGNERS_OVERRIDE" > "$temp_signers"
+            signers_file="$temp_signers"
+          fi
+          WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="$key_file" \
+          WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNER_IDENTITY="$SIGNER_IDENTITY" \
+          IMAGE_TAG="release" \
+          VERSION="$VERSION" \
+          REVISION="$REVISION" \
+            bash scripts/container-release.sh --out "$RUNNER_TEMP/release-bundle" --tag release
+          bash scripts/container-verify.sh \
+            --bundle "$RUNNER_TEMP/release-bundle" \
+            --allowed-signers "$signers_file" \
+            --signer-identity "$SIGNER_IDENTITY"
+          cp "$signers_file" "$RUNNER_TEMP/release-bundle/allowed_signers"
+      - name: publish verified images to the configured OCI registry
         env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          SCAN_COUNTS_FILE: ${{ runner.temp }}/image-scan.txt
-        run: scripts/scan-image.sh "${IMAGE}:${GITHUB_REF_NAME}"
-      - name: push the API image
-        id: image
-        env:
-          IMAGE: ${{ steps.meta.outputs.image }}
+          REGISTRY: ${{ vars.WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY }}
+          REPO: ${{ github.repository }}
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGNER_IDENTITY: ${{ vars.WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNER_IDENTITY || 'release@workforce-planning-management.example' }}
         run: |
-          echo "${REGISTRY_TOKEN}" | podman login ghcr.io --username "${REGISTRY_USER}" --password-stdin
-          podman push --digestfile "$RUNNER_TEMP/digest" "${IMAGE}:${GITHUB_REF_NAME}"
-          podman push "${IMAGE}:${GITHUB_SHA}"
-          echo "digest=$(cat "$RUNNER_TEMP/digest")" >> "$GITHUB_OUTPUT"
-      # Sign the image by its digest (keyless: the signature names this workflow run, no key to keep), then attach
-      # SLSA build provenance. Both are checked here, so a release whose image cannot be verified is not published.
-      - name: sign the image
-        env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          DIGEST: ${{ steps.image.outputs.digest }}
-          REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "${REGISTRY_TOKEN}" | cosign login ghcr.io --username "${REGISTRY_USER}" --password-stdin
-          cosign sign --yes "${IMAGE}@${DIGEST}"
-      - name: attach build provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ steps.meta.outputs.image }}
-          subject-digest: ${{ steps.image.outputs.digest }}
-          push-to-registry: true
-      - name: verify the signature and the provenance
-        env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          DIGEST: ${{ steps.image.outputs.digest }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cosign verify "${IMAGE}@${DIGEST}" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}"
-          gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "${GITHUB_REPOSITORY}"
-      - name: GitHub release
+          set -euo pipefail
+          target="${REGISTRY:-ghcr.io/${REPO,,}}"
+          reg_host="${target%%/*}"
+          if [ "$reg_host" = "ghcr.io" ]; then
+            printf '%s' "$REGISTRY_TOKEN" | podman login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          fi
+          IMAGE_TAG="release" \
+            bash scripts/container-publish.sh \
+              --bundle "$RUNNER_TEMP/release-bundle" \
+              --registry "$target" \
+              --allowed-signers "$RUNNER_TEMP/release-bundle/allowed_signers" \
+              --signer-identity "$SIGNER_IDENTITY"
+      - name: create GitHub release with portable OCI archives, SBOMs, provenance, and signatures
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE: ${{ steps.meta.outputs.image }}
-          SCAN_COUNTS_FILE: ${{ runner.temp }}/image-scan.txt
+          TAG_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          REGISTRY: ${{ vars.WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          # The scan's line of counts by severity (WPM-T580); the findings themselves are in this run's log.
-          scan="$(cat "${SCAN_COUNTS_FILE}")"
-          gh release create "${GITHUB_REF_NAME}" sbom.cdx.json \
-            --title "${GITHUB_REF_NAME}" --generate-notes \
-            --notes "Image: ${IMAGE}:${GITHUB_REF_NAME} (also :${GITHUB_SHA}). Sign-in enforcement is on by default; see spec/auth.md.
+          set -euo pipefail
+          target="${REGISTRY:-ghcr.io/${REPO,,}}"
+          scan="$(cat "$RUNNER_TEMP/release-bundle/scan-summary.txt")"
+          gh release create "$TAG_NAME" \
+            "$RUNNER_TEMP/release-bundle/wpm-api.oci.tar" \
+            "$RUNNER_TEMP/release-bundle/wpm-ui.oci.tar" \
+            "$RUNNER_TEMP/release-bundle/wpm-api.sbom.cdx.json" \
+            "$RUNNER_TEMP/release-bundle/wpm-ui.sbom.cdx.json" \
+            "$RUNNER_TEMP/release-bundle/wpm-api.provenance.intoto.json" \
+            "$RUNNER_TEMP/release-bundle/wpm-api.provenance.intoto.json.sig" \
+            "$RUNNER_TEMP/release-bundle/wpm-ui.provenance.intoto.json" \
+            "$RUNNER_TEMP/release-bundle/wpm-ui.provenance.intoto.json.sig" \
+            "$RUNNER_TEMP/release-bundle/release-manifest.json" \
+            "$RUNNER_TEMP/release-bundle/release-manifest.json.sig" \
+            "$RUNNER_TEMP/release-bundle/allowed_signers" \
+            --title "$TAG_NAME" --generate-notes \
+            --notes "Images: ${target}/wpm-api:${TAG_NAME} and ${target}/wpm-ui:${TAG_NAME} (also :${COMMIT_SHA}). Verify offline with scripts/container-verify.sh. Sign-in enforcement is on by default; see spec/auth.md.
 
           ${scan}"

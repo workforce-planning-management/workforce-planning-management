@@ -197,12 +197,12 @@ impl Cache {
         })
     }
 
-    /// The cache `REDIS_URL` asks for, else one in memory.
+    /// The cache `REDIS_URL` (or `REDIS_URL_FILE`) asks for, else one in memory.
     ///
     /// # Errors
-    /// `REDIS_URL` cannot be read.
+    /// `REDIS_URL` or `REDIS_URL_FILE` cannot be read or both are set.
     pub fn from_env() -> Result<Self, String> {
-        match crate::compat::env_var("REDIS_URL").filter(|uri| !uri.is_empty()) {
+        match crate::compat::secret_var("REDIS_URL")?.filter(|uri| !uri.is_empty()) {
             Some(uri) => Self::redis(&uri),
             None => Ok(Self::memory(MEMORY_CAPACITY)),
         }

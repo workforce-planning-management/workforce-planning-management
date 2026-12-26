@@ -687,6 +687,7 @@ acceptance criteria and traces to the tasks that delivered it:
 
 - **WPM-R328** (built 2026-12-24) a page downloads one language and what it shows, under a size budget the build enforces, and after an action reads again only the
   sections it changed — [production-readiness.md](production-readiness.md) (WPM-D273, WPM-T782).
+- **WPM-R330–R334** (built 2026-12-25) rootless Podman containerization, independent supply-chain inventory, `FROM scratch` static MUSL API image with `cargo-auditable` and minimal shared Debian base recipe, hardened non-root runtime privileges and fail-closed `<SETTING>_FILE` secret mounts, `HIGH`/`CRITICAL` + CISA KEV vulnerability gating with coverage checks, independent Ed25519 signing and offline verification of portable OCI archives, replaceable `zot` OCI registry, and independence testing — [containerization-in-wpm.md](containerization-in-wpm.md) (WPM-D278–D281, WPM-T834).
 - **WPM-R320–R327** (2026-12-22, from the [audit](../docs/audits/2026-12-22.md); R320–R322, R324 and R325 built and R326 in part, the rest proposed) in short: **R320** overtime pays the same hourly rate
   at every FTE; **R321** a payroll run pays a person working their notice and names everyone it leaves out; **R322** an organization has one live
   run for a month — [payroll-compensation.md](payroll-compensation.md). **R323** ending employment has an effective date and settles shifts,

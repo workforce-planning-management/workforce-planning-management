@@ -147,10 +147,13 @@ This needs Podman and nothing else: no Rust, Node.js or pnpm. It starts PostgreS
 **It turns sign-in enforcement off** (`WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: "0"` in `compose.yaml`, with a
 warning in the log) because the demo has no identity service; use synthetic data only.
 
-The UI runs from its own image (`workforce-planning-management-ui-with-svelte/Containerfile`, WPM-T715): the
-SvelteKit app built for Node, as a non-root user on a read-only filesystem. Open
-`http://localhost:5173/en-001/signin` and sign in as **example@example.com**. The image is 353 MB (arm64,
-2026-12-10). It is built here, by the compose file; the release workflow does not publish it yet. One limit,
+The UI runs from its own hardened image (`workforce-planning-management-ui-with-svelte/Containerfile`, WPM-T715): the
+SvelteKit app built for Node, as `USER 10001:10001` on a read-only filesystem. The API runs **`FROM scratch`** as a
+static MUSL binary with `cargo-auditable` metadata, CA certificates, and IANA time-zone data (WPM-R331). Open
+`http://localhost:5173/en-001/signin` and sign in as **example@example.com**. Both images are built by
+`scripts/container-build.sh`, scanned with `scripts/scan-image.sh` (blocking fixable `HIGH`/`CRITICAL` findings and
+CISA KEV), packaged as signed portable `.oci.tar` archives by `scripts/container-release.sh`, and verified offline
+with `scripts/container-verify.sh` (WPM-R330–R334). One limit,
 found by running it: to publish the UI on another host port, set `ORIGIN` to the new address as well, or
 the sign-in form is refused. `python3 scripts/demo-smoke.py http://localhost:5173` checks the demo end to end
 through the UI: sign-in, a read, a save, and a save from another site refused. To work on the UI itself, stop that container

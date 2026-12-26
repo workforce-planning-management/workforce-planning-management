@@ -1,8 +1,8 @@
 name: Weekly
 
-# What can turn bad without a commit (WPM-T801): a new advisory for a crate in the lock files, or for a package in the image of the
-# newest release. CI asks both questions of a change; nothing asked them of a quiet week, or of the image that people run.
-# A red run needs a newer dependency or base image, then a release; it says nothing about the last commit.
+# What can turn bad without a commit (WPM-T801, WPM-R333): a new advisory for a crate in the lock
+# files, a new vulnerability in the newest release's API or UI images, or a newer digest for a
+# pinned upstream container image.
 
 on:
   schedule:
@@ -38,9 +38,9 @@ jobs:
         run: cargo deny check advisories
 
   released-image:
-    name: image · the newest release
+    name: image · the newest release (API and UI)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: read
@@ -48,18 +48,51 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: pull the image of the newest release
+      - name: pull the images of the newest release
         id: pull
         env:
           GH_TOKEN: ${{ github.token }}
           REGISTRY_USER: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+          REGISTRY: ${{ vars.WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY }}
         run: |
-          version=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')
-          image="ghcr.io/${GITHUB_REPOSITORY,,}-api:${version}"
-          echo "$GH_TOKEN" | podman login ghcr.io --username "$REGISTRY_USER" --password-stdin
-          podman pull "$image"
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-      - name: scan it for known vulnerabilities (Trivy)
+          set -euo pipefail
+          tag=$(gh release view --repo "$REPO" --json tagName --jq '.tagName')
+          version="${tag#v}"
+          base="${REGISTRY:-ghcr.io/${REPO,,}}"
+          reg_host="${base%%/*}"
+          if [ "$reg_host" = "ghcr.io" ]; then
+            printf '%s' "$GH_TOKEN" | podman login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          fi
+          images=""
+          if podman pull "${base}/wpm-api:${tag}" 2>/dev/null; then
+            images="${base}/wpm-api:${tag}"
+          elif podman pull "${base}-api:${version}" 2>/dev/null; then
+            images="${base}-api:${version}"
+          fi
+          if podman pull "${base}/wpm-ui:${tag}" 2>/dev/null; then
+            images="${images} ${base}/wpm-ui:${tag}"
+          else
+            echo "note: release ${tag} predates published UI image; skipping UI pull"
+          fi
+          test -n "$images" || { echo "could not pull any release image for ${tag}" >&2; exit 1; }
+          echo "images=${images# }" >> "$GITHUB_OUTPUT"
+      - name: scan released images for known vulnerabilities (HIGH/CRITICAL + CISA KEV)
         env:
-          IMAGE: ${{ steps.pull.outputs.image }}
-        run: scripts/scan-image.sh "$IMAGE"
+          IMAGES: ${{ steps.pull.outputs.images }}
+        run: |
+          read -r -a list <<< "$IMAGES"
+          bash scripts/scan-image.sh "${list[@]}"
+
+  digest-report:
+    name: digests · report newer upstream image digests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check upstream OCI registries for newer image digests
+        run: python3 scripts/check-image-digests.py --report

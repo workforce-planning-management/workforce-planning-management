@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# Build, scan, export portable OCI archives, generate CycloneDX 1.5 SBOMs and SLSA v1.0 /
+# in-toto Statement v1 provenance, and sign with an independently controlled Ed25519 key
+# via OpenSSH (`ssh-keygen -Y sign`, namespace `wpm-container-release`) (WPM-R333, WPM-D280).
+#
+# Usage:
+#   WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE=/path/to/ed25519 \
+#     scripts/container-release.sh [--out DIR] [--tag TAG] [--skip-build] [--skip-scan] [--signer-identity ID]
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+engine="${CONTAINER_ENGINE:-podman}"
+out_dir="${root}/target/container-release"
+tag="local"
+skip_build=0
+skip_scan=0
+signer_identity="${WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNER_IDENTITY:-release@workforce-planning-management.example}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) out_dir="$2"; shift 2 ;;
+    --tag) tag="$2"; shift 2 ;;
+    --skip-build) skip_build=1; shift ;;
+    --skip-scan) skip_scan=1; shift ;;
+    --signer-identity) signer_identity="$2"; shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 64 ;;
+  esac
+done
+
+key_file="${WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE:-}"
+[ -n "$key_file" ] && [ -f "$key_file" ] || {
+  echo "set WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE to an Ed25519 private key file" >&2
+  exit 2
+}
+
+api_image="localhost/wpm-api:${tag}"
+ui_image="localhost/wpm-ui:${tag}"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "${root}/workforce-planning-management-service-with-rust/Cargo.toml" | head -n 1)"
+revision="$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
+built_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+mkdir -p "$out_dir"
+rm -f "$out_dir"/*.sig "$out_dir"/*.oci.tar "$out_dir"/*.sbom.cdx.json "$out_dir"/*.provenance.intoto.json "$out_dir/release-manifest.json"
+
+if [ "$skip_build" != "1" ]; then
+  IMAGE_TAG="$tag" VERSION="$version" REVISION="$revision" bash "${root}/scripts/container-build.sh" api
+  IMAGE_TAG="$tag" VERSION="$version" REVISION="$revision" bash "${root}/scripts/container-build.sh" ui
+fi
+
+if [ "$skip_scan" != "1" ]; then
+  SCAN_COUNTS_FILE="${out_dir}/scan-summary.txt" bash "${root}/scripts/scan-image.sh" "$api_image" "$ui_image"
+fi
+
+echo "== exporting portable OCI archives"
+"$engine" save --format oci-archive --output "${out_dir}/wpm-api.oci.tar" "$api_image"
+"$engine" save --format oci-archive --output "${out_dir}/wpm-ui.oci.tar" "$ui_image"
+
+echo "== generating CycloneDX 1.5 SBOMs"
+if command -v cargo-cyclonedx >/dev/null 2>&1; then
+  (cd "${root}/workforce-planning-management-service-with-rust" && cargo cyclonedx --format json --spec-version 1.5 >/dev/null)
+  mv "${root}/workforce-planning-management-service-with-rust/workforce-planning-management.cdx.json" "${out_dir}/wpm-api.sbom.cdx.json"
+  rm -f "${root}/workforce-planning-management-service-with-rust/crates/entity-ref/entity-ref.cdx.json" \
+    "${root}/workforce-planning-management-service-with-rust/crates/workforce-planning-management-domain/workforce-planning-management-domain.cdx.json"
+else
+  echo "cargo-cyclonedx is required to generate wpm-api.sbom.cdx.json" >&2
+  exit 2
+fi
+
+# Enrich API SBOM with exact ca-certificates/tzdata versions recorded inside the FROM scratch image.
+api_os_pkgs="$(python3 - "$out_dir/wpm-api.oci.tar" <<'PY'
+import io, json, sys, tarfile
+with tarfile.open(sys.argv[1], "r:*") as tf:
+    index = json.load(tf.extractfile("index.json"))
+    mdig = index["manifests"][0]["digest"].split(":", 1)[1]
+    manifest = json.load(tf.extractfile(f"blobs/sha256/{mdig}"))
+    for layer in manifest.get("layers", []):
+        ldig = layer["digest"].split(":", 1)[1]
+        data = tf.extractfile(f"blobs/sha256/{ldig}").read()
+        try:
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as lf:
+                for member in lf.getmembers():
+                    if member.name.lstrip("./") == "app/os-data-packages.tsv":
+                        print(lf.extractfile(member).read().decode("utf-8").strip())
+                        sys.exit(0)
+        except tarfile.TarError:
+            continue
+PY
+)"
+python3 - "${out_dir}/wpm-api.sbom.cdx.json" "$api_os_pkgs" <<'PY'
+import json, sys
+path = sys.argv[1]
+data = json.load(open(path, encoding="utf-8"))
+comps = data.setdefault("components", [])
+for line in sys.argv[2].splitlines():
+    if "\t" not in line:
+        continue
+    name, ver = line.split("\t", 1)
+    comps.append({"type": "operating-system", "name": name.strip(), "version": ver.strip(), "purl": f"pkg:deb/debian/{name.strip()}@{ver.strip()}"})
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+PY
+
+# Generate CycloneDX 1.5 SBOM for UI from Debian dpkg-query and locked production node_modules.
+ui_dpkg="$("$engine" run --rm --entrypoint dpkg-query "$ui_image" -W -f='${Package}\t${Version}\n')"
+python3 - "${root}/workforce-planning-management-ui-with-svelte/package.json" "$ui_dpkg" "${out_dir}/wpm-ui.sbom.cdx.json" "$version" <<'PY'
+import json, sys
+pkg = json.load(open(sys.argv[1], encoding="utf-8"))
+comps = []
+for name, ver in sorted((pkg.get("dependencies") or {}).items()):
+    comps.append({"type": "library", "name": name, "version": str(ver), "purl": f"pkg:npm/{name.replace('@', '%40')}@{ver}"})
+for line in sys.argv[2].splitlines():
+    if "\t" not in line:
+        continue
+    name, ver = line.split("\t", 1)
+    comps.append({"type": "operating-system", "name": name.strip(), "version": ver.strip(), "purl": f"pkg:deb/debian/{name.strip()}@{ver.strip()}"})
+sbom = {
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.5",
+    "version": 1,
+    "metadata": {
+        "component": {"type": "application", "name": "workforce-planning-management-ui", "version": sys.argv[4]}
+    },
+    "components": comps,
+}
+with open(sys.argv[3], "w", encoding="utf-8") as f:
+    json.dump(sbom, f, indent=2)
+    f.write("\n")
+PY
+
+echo "== computing OCI manifest digests, SLSA v1.0 provenance, and release manifest"
+python3 - "$out_dir" "$version" "$revision" "$built_at" "$signer_identity" <<'PY'
+import hashlib, json, sys, tarfile
+from pathlib import Path
+
+out = Path(sys.argv[1])
+version, revision, built_at, signer = sys.argv[2:6]
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def oci_digest(archive: Path) -> str:
+    with tarfile.open(archive, "r:*") as tf:
+        index = json.load(tf.extractfile("index.json"))
+        return index["manifests"][0]["digest"]
+
+images = {}
+for key in ("wpm-api", "wpm-ui"):
+    arc = out / f"{key}.oci.tar"
+    sbom = out / f"{key}.sbom.cdx.json"
+    prov = out / f"{key}.provenance.intoto.json"
+    mdig = oci_digest(arc)
+    arc_sha = sha256_file(arc)
+    sbom_sha = sha256_file(sbom)
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [
+            {"name": key, "digest": {"sha256": mdig.split(":", 1)[1]}},
+            {"name": arc.name, "digest": {"sha256": arc_sha}},
+        ],
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "predicate": {
+            "buildDefinition": {
+                "buildType": "https://workforce-planning-management.github.io/build/podman/v1",
+                "externalParameters": {"source": "workforce-planning-management", "version": version, "revision": revision},
+            },
+            "runDetails": {
+                "builder": {"id": "rootless-podman"},
+                "metadata": {"finishedOn": built_at},
+            },
+        },
+    }
+    prov.write_text(json.dumps(statement, indent=2) + "\n", encoding="utf-8")
+    images[key] = {
+        "archive": arc.name,
+        "archive_sha256": arc_sha,
+        "manifest_digest": mdig,
+        "sbom": sbom.name,
+        "sbom_sha256": sbom_sha,
+        "provenance": prov.name,
+        "provenance_sha256": sha256_file(prov),
+    }
+
+manifest = {
+    "schema": "wpm-container-release/v1",
+    "version": version,
+    "revision": revision,
+    "built_at": built_at,
+    "signer_identity": signer,
+    "signature_namespace": "wpm-container-release",
+    "images": images,
+}
+(out / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+PY
+
+echo "== signing manifest and provenance with OpenSSH Ed25519"
+ssh-keygen -Y sign -f "$key_file" -n wpm-container-release "${out_dir}/release-manifest.json"
+ssh-keygen -Y sign -f "$key_file" -n wpm-container-release "${out_dir}/wpm-api.provenance.intoto.json"
+ssh-keygen -Y sign -f "$key_file" -n wpm-container-release "${out_dir}/wpm-ui.provenance.intoto.json"
+
+echo "ok: signed release bundle created in ${out_dir}"

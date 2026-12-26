@@ -1,0 +1,31 @@
+# Docker-Hub-free Node.js runtime image built on localhost/wpm-debian-base:stable (WPM-R330, WPM-R331).
+# Downloads the official Node.js tarball from nodejs.org and verifies it against SHASUMS256.txt.
+ARG BASE_IMAGE=localhost/wpm-debian-base:stable
+FROM ${BASE_IMAGE}
+
+USER 0:0
+ARG NODE_VERSION=26.8.0
+ARG NODE_SHA256_X64=""
+ARG NODE_SHA256_ARM64=""
+
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl libstdc++6 tzdata xz-utils; \
+    rm -rf /var/lib/apt/lists/*; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+      x86_64)  node_arch=x64;   expected="${NODE_SHA256_X64}" ;; \
+      aarch64) node_arch=arm64; expected="${NODE_SHA256_ARM64}" ;; \
+      *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
+    esac; \
+    test -n "$expected" || { echo "supply NODE_SHA256_${node_arch^^} before building" >&2; exit 2; }; \
+    tarball="node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"; \
+    curl -fsSL -o "/tmp/${tarball}" "https://nodejs.org/dist/v${NODE_VERSION}/${tarball}"; \
+    echo "${expected}  /tmp/${tarball}" | sha256sum -c -; \
+    tar -xJf "/tmp/${tarball}" -C /usr/local --strip-components=1; \
+    rm -f "/tmp/${tarball}"; \
+    apt-get purge -y --auto-remove curl xz-utils; \
+    rm -rf /var/lib/apt/lists/*
+
+USER 10001:10001
+ENTRYPOINT ["node"]

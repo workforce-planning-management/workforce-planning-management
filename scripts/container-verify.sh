@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Offline verification for a signed WPM container release bundle (WPM-R333, WPM-D280).
+#
+# Verifies with zero Google, Sigstore, GitHub, or registry access:
+#   1. OpenSSH Ed25519 signature over release-manifest.json and both provenance files.
+#   2. Every SHA-256 blob inside each `.oci.tar` OCI archive and the canonical manifest digest.
+#   3. Archive, SBOM, and provenance SHA-256 checksums against the signed release manifest.
+#   4. Non-empty CycloneDX 1.5 SBOM components and matching SLSA v1.0 provenance subjects.
+#   5. Optional `--load` into rootless Podman without pulling from a registry.
+#
+# Usage:
+#   scripts/container-verify.sh --bundle DIR --allowed-signers FILE --signer-identity ID [--load]
+#   scripts/container-verify.sh --self-test
+set -euo pipefail
+
+run_self_test() {
+  local tmp
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/wpm-verify-selftest.XXXXXX")"
+  trap 'rm -rf "$tmp"' RETURN
+
+  ssh-keygen -q -t ed25519 -N "" -C "selftest@example.org" -f "$tmp/key"
+  ssh-keygen -q -t ed25519 -N "" -C "other@example.org" -f "$tmp/other_key"
+  printf 'selftest@example.org namespaces="wpm-container-release" %s\n' "$(cat "$tmp/key.pub")" > "$tmp/allowed_signers"
+  printf 'other@example.org namespaces="wpm-container-release" %s\n' "$(cat "$tmp/other_key.pub")" > "$tmp/wrong_signers"
+
+  mkdir -p "$tmp/bundle"
+  python3 - "$tmp/bundle" <<'PY'
+import hashlib, io, json, sys, tarfile
+from pathlib import Path
+
+bundle = Path(sys.argv[1])
+def sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+images = {}
+for key in ("wpm-api", "wpm-ui"):
+    arc = bundle / f"{key}.oci.tar"
+    layer_bytes = f"fake-layer-{key}".encode()
+    layer_sha = sha(layer_bytes)
+    cfg_bytes = json.dumps({"config": {"Labels": {"org.opencontainers.image.version": "0.1.0", "org.opencontainers.image.revision": "abc"}}}).encode()
+    cfg_sha = sha(cfg_bytes)
+    man_bytes = json.dumps({"schemaVersion": 2, "config": {"digest": f"sha256:{cfg_sha}", "size": len(cfg_bytes)}, "layers": [{"digest": f"sha256:{layer_sha}", "size": len(layer_bytes)}]}).encode()
+    man_sha = sha(man_bytes)
+    idx_bytes = json.dumps({"schemaVersion": 2, "manifests": [{"digest": f"sha256:{man_sha}", "size": len(man_bytes)}]}).encode()
+    with tarfile.open(arc, "w") as tf:
+        for name, data in [
+            ("oci-layout", b'{"imageLayoutVersion":"1.0.0"}'),
+            ("index.json", idx_bytes),
+            (f"blobs/sha256/{layer_sha}", layer_bytes),
+            (f"blobs/sha256/{cfg_sha}", cfg_bytes),
+            (f"blobs/sha256/{man_sha}", man_bytes),
+        ]:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    sbom = bundle / f"{key}.sbom.cdx.json"
+    sbom.write_text(json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.5", "components": [{"name": "c"}]}))
+    arc_sha = sha(arc.read_bytes())
+    prov = bundle / f"{key}.provenance.intoto.json"
+    prov.write_text(json.dumps({
+        "_type": "https://in-toto.io/Statement/v1",
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "subject": [{"name": key, "digest": {"sha256": man_sha}}, {"name": arc.name, "digest": {"sha256": arc_sha}}],
+        "predicate": {"buildDefinition": {"externalParameters": {"version": "0.1.0", "revision": "abc"}}},
+    }))
+    images[key] = {
+        "archive": arc.name, "archive_sha256": arc_sha, "manifest_digest": f"sha256:{man_sha}",
+        "sbom": sbom.name, "sbom_sha256": sha(sbom.read_bytes()),
+        "provenance": prov.name, "provenance_sha256": sha(prov.read_bytes()),
+    }
+(bundle / "release-manifest.json").write_text(json.dumps({
+    "schema": "wpm-container-release/v1", "version": "0.1.0", "revision": "abc",
+    "signer_identity": "selftest@example.org", "signature_namespace": "wpm-container-release",
+    "images": images,
+}))
+PY
+
+  ssh-keygen -Y sign -f "$tmp/key" -n wpm-container-release "$tmp/bundle/release-manifest.json" >/dev/null 2>&1
+  ssh-keygen -Y sign -f "$tmp/key" -n wpm-container-release "$tmp/bundle/wpm-api.provenance.intoto.json" >/dev/null 2>&1
+  ssh-keygen -Y sign -f "$tmp/key" -n wpm-container-release "$tmp/bundle/wpm-ui.provenance.intoto.json" >/dev/null 2>&1
+
+  # 1. Valid bundle must pass
+  bash "$0" --bundle "$tmp/bundle" --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null
+  # 2. Wrong public key must fail
+  if bash "$0" --bundle "$tmp/bundle" --allowed-signers "$tmp/wrong_signers" --signer-identity other@example.org >/dev/null 2>&1; then
+    echo "self-test FAIL: wrong signer key accepted" >&2; exit 1
+  fi
+  # 3. Tampered SBOM must fail
+  cp -a "$tmp/bundle" "$tmp/tampered-sbom"
+  echo " " >> "$tmp/tampered-sbom/wpm-api.sbom.cdx.json"
+  if bash "$0" --bundle "$tmp/tampered-sbom" --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null 2>&1; then
+    echo "self-test FAIL: tampered SBOM accepted" >&2; exit 1
+  fi
+  # 4. Tampered archive must fail
+  cp -a "$tmp/bundle" "$tmp/tampered-arc"
+  echo "tamper" >> "$tmp/tampered-arc/wpm-api.oci.tar"
+  if bash "$0" --bundle "$tmp/tampered-arc" --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null 2>&1; then
+    echo "self-test FAIL: tampered OCI archive accepted" >&2; exit 1
+  fi
+  echo "self-test ok: offline verification passed valid bundle and rejected wrong key, tampered SBOM, and tampered archive"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  run_self_test
+  exit 0
+fi
+
+bundle=""
+allowed_signers=""
+signer_identity=""
+do_load=0
+engine="${CONTAINER_ENGINE:-podman}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bundle) bundle="$2"; shift 2 ;;
+    --allowed-signers) allowed_signers="$2"; shift 2 ;;
+    --signer-identity) signer_identity="$2"; shift 2 ;;
+    --load) do_load=1; shift ;;
+    *) echo "unknown option: $1" >&2; exit 64 ;;
+  esac
+done
+
+[ -n "$bundle" ] && [ -d "$bundle" ] || { echo "missing --bundle DIR" >&2; exit 2; }
+[ -n "$allowed_signers" ] && [ -f "$allowed_signers" ] || { echo "missing --allowed-signers FILE" >&2; exit 2; }
+[ -n "$signer_identity" ] || { echo "missing --signer-identity ID" >&2; exit 2; }
+
+if ! grep -vE '^\s*(#|$)' "$allowed_signers" >/dev/null; then
+  echo "refusing: allowed_signers file $allowed_signers contains no active signing keys" >&2
+  exit 1
+fi
+
+verify_sig() {
+  local file="$1"
+  ssh-keygen -Y verify -f "$allowed_signers" -I "$signer_identity" -n wpm-container-release -s "${file}.sig" < "$file"
+}
+
+verify_sig "${bundle}/release-manifest.json"
+verify_sig "${bundle}/wpm-api.provenance.intoto.json"
+verify_sig "${bundle}/wpm-ui.provenance.intoto.json"
+
+python3 - "$bundle" "$signer_identity" <<'PY'
+import hashlib, json, sys, tarfile
+from pathlib import Path
+
+bundle = Path(sys.argv[1])
+expected_signer = sys.argv[2]
+manifest = json.loads((bundle / "release-manifest.json").read_text(encoding="utf-8"))
+if manifest.get("schema") != "wpm-container-release/v1":
+    sys.exit("invalid release-manifest schema")
+if manifest.get("signer_identity") != expected_signer:
+    sys.exit(f"signer_identity mismatch: manifest has {manifest.get('signer_identity')!r}, expected {expected_signer!r}")
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+for key in ("wpm-api", "wpm-ui"):
+    entry = (manifest.get("images") or {}).get(key)
+    if not isinstance(entry, dict):
+        sys.exit(f"missing image entry {key!r}")
+    arc = bundle / entry["archive"]
+    sbom = bundle / entry["sbom"]
+    prov = bundle / entry["provenance"]
+    if sha256_file(arc) != entry["archive_sha256"]:
+        sys.exit(f"{key}: archive SHA-256 mismatch")
+    if sha256_file(sbom) != entry["sbom_sha256"]:
+        sys.exit(f"{key}: SBOM SHA-256 mismatch")
+    if sha256_file(prov) != entry["provenance_sha256"]:
+        sys.exit(f"{key}: provenance SHA-256 mismatch")
+
+    sbom_data = json.loads(sbom.read_text(encoding="utf-8"))
+    if sbom_data.get("bomFormat") != "CycloneDX" or not (sbom_data.get("components") or []):
+        sys.exit(f"{key}: invalid or empty CycloneDX SBOM")
+
+    # Verify every blob inside the OCI archive matches its filename SHA-256 digest.
+    with tarfile.open(arc, "r:*") as tf:
+        index = json.load(tf.extractfile("index.json"))
+        mdig = index["manifests"][0]["digest"]
+        if mdig != entry["manifest_digest"]:
+            sys.exit(f"{key}: OCI manifest digest mismatch ({mdig} != {entry['manifest_digest']})")
+        for member in tf.getmembers():
+            norm = member.name.lstrip("./")
+            if member.isfile() and norm.startswith("blobs/sha256/"):
+                expected = norm.split("/", 2)[2]
+                got = hashlib.sha256(tf.extractfile(member).read()).hexdigest()
+                if got != expected:
+                    sys.exit(f"{key}: corrupted OCI blob {norm}")
+
+    prov_data = json.loads(prov.read_text(encoding="utf-8"))
+    if prov_data.get("_type") != "https://in-toto.io/Statement/v1" or prov_data.get("predicateType") != "https://slsa.dev/provenance/v1":
+        sys.exit(f"{key}: unexpected provenance statement format")
+    subjects = {s["name"]: s["digest"]["sha256"] for s in prov_data.get("subject") or []}
+    if subjects.get(key) != entry["manifest_digest"].split(":", 1)[1]:
+        sys.exit(f"{key}: provenance subject digest mismatch")
+    if subjects.get(arc.name) != entry["archive_sha256"]:
+        sys.exit(f"{key}: provenance archive digest mismatch")
+    print(f"ok: verified {key} ({entry['manifest_digest']})")
+PY
+
+if [ "$do_load" = "1" ]; then
+  "$engine" load --input "${bundle}/wpm-api.oci.tar"
+  "$engine" load --input "${bundle}/wpm-ui.oci.tar"
+  echo "ok: loaded verified archives into ${engine}"
+fi

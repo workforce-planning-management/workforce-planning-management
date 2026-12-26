@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Hardened UI container image and release packaging** (WPM-T715, WPM-R331, WPM-R333, WPM-T834): refreshes Debian
+  security updates in runtime stage, strips package managers, uses explicit numeric `USER 10001:10001`, supports
+  `NODE_IMAGE` override for Docker-Hub-free builds (`deploy/base/`), and is built, scanned, exported as a portable
+  `.oci.tar` archive, given a CycloneDX 1.5 SBOM and SLSA v1.0 provenance, and signed by `scripts/container-release.sh`.
+
 ### Fixed
 
 - Payroll shows the organization, asks before approval and payment, and approves only the calculation reviewed, after all

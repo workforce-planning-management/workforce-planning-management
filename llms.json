@@ -4,17 +4,17 @@
   "summary": "Open-source, spec-driven all-in-one HR platform demo (hiring to retirement) in Rust (Axum, axa) and SvelteKit, in 25 locales. Demo software; synthetic data only.",
   "status": {
     "tasks_delivered": "WPM-T1–T764 (done, open and part done counted in spec/implementation-status.md)",
-    "highest_requirement": "WPM-R319",
-    "highest_decision": "WPM-D265",
+    "highest_requirement": "WPM-R334",
+    "highest_decision": "WPM-D281",
     "deferred": [],
-    "as_of": "2026-12-20",
+    "as_of": "2026-12-25",
     "counts_from": "spec/implementation-status.md"
   },
   "stack": {
     "api": "Rust, Axum, axa, sqlx, PostgreSQL 19",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1634,
+      "service_unit_declared": 1636,
       "service_request_declared": 365,
       "ui_unit_declared": 481,
       "ui_e2e_declared": 457,
@@ -570,6 +570,21 @@
         "title": "spec/worker-matching.md",
         "path": "spec/worker-matching.md",
         "description": "WPM-R134 and WPM-D85: matching worker records, unknown is never zero, a score proposes and never merges"
+      },
+      {
+        "title": "spec/containerization-with-podman/index.md",
+        "path": "spec/containerization-with-podman/index.md",
+        "description": "General guidance: rootless Podman, Containerfile, OCI images, minimal runtimes, privilege limits, independent signing, and independence testing"
+      },
+      {
+        "title": "spec/containerization-in-wpm.md",
+        "path": "spec/containerization-in-wpm.md",
+        "description": "WPM-R330–R334 and WPM-D278–D281: how WPM applies rootless Podman containerization, FROM scratch static MUSL API image, secret mounts, HIGH/CRITICAL+KEV scan gate, independent Ed25519 signing, and zot registry"
+      },
+      {
+        "title": "spec/governance/container-supply-chain-inventory.md",
+        "path": "spec/governance/container-supply-chain-inventory.md",
+        "description": "Complete inventory of container images, tool downloads, mirrors, vulnerability databases, signing, CI helpers, registries, and identity providers with independent replacements (WPM-R330)"
       }
     ],
     "code": [

@@ -655,10 +655,13 @@ impl App {
         // policy fresh.
         let production = is_hardened_env(&ctx.environment);
         // The shared cache: Redis in production, non-personal lookups only (WPM-D78).
+        crate::compat::validate_secret_files().map_err(|message| Error::string(&message))?;
         let cache =
             crate::shared_cache::Cache::from_env().map_err(|cause| Error::string(&cause))?;
         crate::shared_cache::install(std::sync::Arc::new(cache));
-        let redis = crate::compat::env_var("REDIS_URL").filter(|uri| !uri.is_empty());
+        let redis = crate::compat::secret_var("REDIS_URL")
+            .map_err(|message| Error::string(&message))?
+            .filter(|uri| !uri.is_empty());
         if production && redis.is_none() {
             tracing::warn!(
                 "REDIS_URL is not set, so each instance keeps its own in-memory cache; set it to share one"
@@ -746,7 +749,9 @@ impl App {
         // The key that signs list cursors (WPM-D189). A value that is set but unusable stops the start; none is a key for
         // this process, which is enough for one instance and refuses another instance's cursors with a `422`.
         let cursor_key = controllers::cursor_key_from(
-            crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY").as_deref(),
+            crate::compat::secret_var("WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY")
+                .map_err(|message| Error::string(&message))?
+                .as_deref(),
         )
         .map_err(|message| Error::string(&message))?;
         if cursor_key.is_none() && ctx.environment.is_production_like() {

@@ -10,8 +10,9 @@
 - **Production does not migrate on start** (`auto_migrate: false`). Migrating is a step
   you take on purpose. A migration may take as long as it needs: neither `db migrate` nor a start that migrates (the demo, development)
   holds it to the limits on a request's statements (`DB_STATEMENT_TIMEOUT_MS`, `DB_LOCK_TIMEOUT_MS`).
-- Pin the version you deploy: a release tag and the image or commit it was built from
-  (`.github/workflows/release.yml`).
+- Pin the version you deploy: a release tag and the verified OCI manifest digest
+  from `scripts/container-release.sh` / `.github/workflows/release.yml`, checked
+  offline with `scripts/container-verify.sh` before deploying (WPM-R333).
 
 ## Steps
 

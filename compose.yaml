@@ -1,47 +1,65 @@
-# A demo of the service and its web interface from a fresh clone, with no sibling repositories and nothing
-# but Podman installed:
+# A demo of the service and its web interface from a fresh clone, with nothing
+# but rootless Podman installed (WPM-R330, WPM-R332):
 #
 #   podman compose up --build -d --wait
 #   curl http://localhost:1241/_health/live
 #   open http://localhost:5173/                (the interface; sign in as example@example.com)
 #   open http://localhost:1241/swagger-ui/
 #
-# DEMO ONLY. The demo has no identity service, so it turns sign-in enforcement
-# OFF with an explicit `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0`: anyone who can reach the port can
-# read and write everything, with synthetic data only. The service logs a
-# warning every ten minutes while this is so, and the `production` environment
-# refuses to start this way. For anything else, set WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_URL (or
-# WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_URL), remove the override and use APP_ENV=production
-# (see spec/auth.md).
+# DEMO ONLY. Sign-in enforcement is turned OFF explicitly via
+# WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0: anyone who can reach the loopback
+# port can read and write synthetic data. Production refuses to start this way
+# (see spec/auth.md and spec/operations/deployment.md).
 #
-# The interface (WPM-T715): the `ui` service is the SvelteKit app built for Node. Its server calls the API over
-# the compose network; the browser only ever talks to the interface. WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL makes
-# the address example@example.com open the guided tour with no email and no identity service: it must never name
-# a service that holds real data. To publish the interface on another host port, change ORIGIN to match, or
-# every form is refused (docs/tutorials/first-hour.md, "If a port is taken").
-#
-# Mail (WPM-D81): a Stalwart mail server, for what a later feature sends; the API sends no mail today. It is a catch-all sink for the demo domain
-# wpm.test and refuses to relay anywhere else, so nothing leaves the machine. Read what arrived with
-#   python3 scripts/demo-mailbox.py            (or open http://localhost:8025/account, inbox@wpm.test)
-# The credentials below and in deploy/stalwart/plan.ndjson are demo constants: never reuse them.
+# Hardening: every service runs as an explicit numeric non-root UID:GID with a
+# read-only root filesystem, all Linux capabilities dropped, no-new-privileges,
+# explicit CPU/memory/PID limits, minimal tmpfs scratch paths, and loopback-only
+# host port bindings. postgres and redis sit on an internal-only backend network.
 services:
   postgres:
-    image: docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
+    image: docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    user: "70:70"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: workforce_planning_management_demo
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 2.0
+    tmpfs:
+      - /var/lib/postgresql:rw,noexec,nosuid,mode=1777
+      - /var/run/postgresql:rw,noexec,nosuid,mode=1777
+      - /tmp:rw,noexec,nosuid,size=64m
+    networks:
+      - backend
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d workforce_planning_management_demo"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "workforce_planning_management_demo"]
       interval: 3s
       timeout: 3s
       retries: 30
-    tmpfs:
-      - /var/lib/postgresql
 
   redis:
-    image: docker.io/library/redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
-    command: ["redis-server", "--save", "", "--appendonly", "no"]   # a cache: nothing to keep
+    image: docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    user: "999:1000"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    tmpfs:
+      - /data:rw,noexec,nosuid,mode=1777
+      - /tmp:rw,noexec,nosuid,size=32m
+    networks:
+      - backend
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -52,22 +70,37 @@ services:
     build:
       context: ./deploy/stalwart
       dockerfile: Containerfile
+    user: "2000:2000"
     environment:
-      STALWART_RECOVERY_ADMIN: admin:wpm-demo-admin   # demo only: the administrator of this mail server
+      STALWART_RECOVERY_ADMIN: admin:wpm-demo-admin
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
+    tmpfs:
+      - /etc/stalwart:rw,noexec,nosuid,mode=1777
+      - /opt/stalwart:rw,noexec,nosuid,mode=1777
+      - /tmp:rw,noexec,nosuid,size=64m
+    networks:
+      - frontend
     healthcheck:
-      # Ready = running normally and the demo domain and accounts exist (see deploy/stalwart/entrypoint.sh).
       test: ["CMD", "test", "-f", "/tmp/wpm-mail-ready"]
       interval: 3s
       timeout: 3s
       retries: 60
     ports:
-      - "127.0.0.1:1025:25"     # SMTP, no login, only for wpm.test
-      - "127.0.0.1:8025:8080"   # management, JMAP and the account web page
+      - "127.0.0.1:1025:25"
+      - "127.0.0.1:8025:8080"
 
   api:
     build:
       context: ./workforce-planning-management-service-with-rust
       dockerfile: Containerfile
+    user: "10001:10001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,18 +112,23 @@ services:
       APP_ENV: demo
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/workforce_planning_management_demo
-      DB_ALLOW_INSECURE: "true"   # explicit, demo only: the database is on this compose network, and `demo` boots like production
-      WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: "0"   # explicit, demo only: see the header of this file
+      DB_ALLOW_INSECURE: "true"
+      WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH: "0"
       WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN: http://localhost:5173
     read_only: true
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 2.0
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,size=32m
+    networks:
+      - backend
+      - frontend
     healthcheck:
-      # The binary by its path: the image puts it in /app, which is not on PATH, so a bare name never passed (WPM-T750).
       test: ["CMD", "/app/workforce-planning-management", "health", "--ready"]
       interval: 5s
       timeout: 5s
@@ -102,27 +140,37 @@ services:
     build:
       context: ./workforce-planning-management-ui-with-svelte
       dockerfile: Containerfile
+    user: "10001:10001"
     depends_on:
       api:
         condition: service_healthy
     environment:
-      APP_ENV: demo   # explicit, demo only: lets the session cookie travel over plain http on this machine
-      ORIGIN: http://localhost:5173   # the address in the browser; must match the host port below
+      APP_ENV: demo
+      ORIGIN: http://localhost:5173
       WORKFORCE_PLANNING_MANAGEMENT_API_URL: http://api:1241
-      AUTH_API_URL: http://api:1241   # the demo has no identity service; only the example address signs in
-      WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: http://api:1241   # demo only: see the header of this file
+      AUTH_API_URL: http://api:1241
+      WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: http://api:1241
     read_only: true
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,size=32m
+    networks:
+      - frontend
     healthcheck:
-      # The image has no curl; Node's own fetch asks the server for a page it renders itself.
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 20
     ports:
       - "127.0.0.1:5173:3000"
+
+networks:
+  backend:
+    internal: true
+  frontend:

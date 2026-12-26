@@ -57,9 +57,49 @@ updates:
       interval: "weekly"
       day: "monday"
     labels: ["dependencies", "ci"]
-  # Image digests in the compose files (WPM-T231). Dependabot does not read a `Containerfile` or the
-  # service images in a workflow, so those digests (the service image, Stalwart, CI's Postgres and
-  # Redis) are updated by hand; `scripts/check-actions-pinned.py` fails if one loses its digest.
+  # Image digests in the compose files (WPM-T231) and Containerfiles (WPM-R333, WPM-T833).
+  # Workflow service images, tests/keycloak.rs, and scripts/scan-image.sh are checked by
+  # `python3 scripts/check-image-digests.py --report` (run weekly in `.github/workflows/weekly.yml`).
+  - package-ecosystem: "docker"
+    directory: "/workforce-planning-management-service-with-rust"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "containers"]
+  - package-ecosystem: "docker"
+    directory: "/workforce-planning-management-ui-with-svelte"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "containers"]
+  - package-ecosystem: "docker"
+    directory: "/deploy/stalwart"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "containers"]
+  - package-ecosystem: "docker"
+    directory: "/workforce-planning-management-service-with-rust/postgres-check"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "containers"]
+  - package-ecosystem: "docker-compose"
+    directory: "/deploy/zot"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "containers"]
   - package-ecosystem: "docker-compose"
     directory: "/"
     # A release is trusted after it has been out a week, not on the day it is published.

@@ -263,11 +263,14 @@ fn build_from_env() -> Verifier {
         "WORKFORCE_PLANNING_MANAGEMENT_TOKEN_AUDIENCE",
         DEFAULT_AUDIENCE,
     );
-    build(
-        crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS").as_deref(),
-        &issuer,
-        &audience,
-    )
+    let raw_keys = match crate::compat::secret_var("WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS") {
+        Ok(value) => value,
+        Err(why) => {
+            tracing::error!("{why}");
+            None
+        }
+    };
+    build(raw_keys.as_deref(), &issuer, &audience)
 }
 
 fn build(raw_keys: Option<&str>, issuer: &str, audience: &str) -> Verifier {

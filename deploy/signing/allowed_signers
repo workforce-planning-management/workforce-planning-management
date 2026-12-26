@@ -1,0 +1,9 @@
+# Authorized release signing public keys for WPM container releases (WPM-R333, WPM-D280).
+# Verified offline by `scripts/container-verify.sh` using OpenSSH `ssh-keygen -Y verify`
+# with namespace `wpm-container-release` (no Google, Sigstore, or GitHub OIDC required).
+#
+# Entry format (one per authorized release signer):
+#   release@workforce-planning-management.example namespaces="wpm-container-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
+#
+# Add the maintainer's public release key here before cutting a production release.
+# `scripts/container-verify.sh` refuses an empty signers file.

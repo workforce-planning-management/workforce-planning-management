@@ -1,0 +1,34 @@
+# Docker-Hub-free Rust builder image built on localhost/wpm-debian-base:stable (WPM-R330, WPM-R331).
+# Downloads rustup and installs the pinned toolchain from static.rust-lang.org with SHA-256 verification.
+# Pass RUSTUP_VERSION, RUSTUP_SHA256_X86_64, RUSTUP_SHA256_AARCH64, and RUST_TOOLCHAIN at build time.
+ARG BASE_IMAGE=localhost/wpm-debian-base:stable
+FROM ${BASE_IMAGE}
+
+USER 0:0
+ARG RUST_TOOLCHAIN=1.100.1
+ARG RUSTUP_VERSION=1.28.2
+ARG RUSTUP_SHA256_X86_64=""
+ARG RUSTUP_SHA256_AARCH64=""
+
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+      binutils ca-certificates clang cmake curl file gcc libc6-dev linux-libc-dev make musl-dev musl-tools tzdata; \
+    rm -rf /var/lib/apt/lists/*; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+      x86_64)  triple=x86_64-unknown-linux-gnu;  expected="${RUSTUP_SHA256_X86_64}" ;; \
+      aarch64) triple=aarch64-unknown-linux-gnu; expected="${RUSTUP_SHA256_AARCH64}" ;; \
+      *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
+    esac; \
+    test -n "$expected" || { echo "supply RUSTUP_SHA256_${arch^^} before building" >&2; exit 2; }; \
+    curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${triple}/rustup-init"; \
+    echo "${expected}  /tmp/rustup-init" | sha256sum -c -; \
+    chmod 0755 /tmp/rustup-init; \
+    /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_TOOLCHAIN}"; \
+    rm -f /tmp/rustup-init; \
+    chmod -R a+rX "$RUSTUP_HOME" "$CARGO_HOME"

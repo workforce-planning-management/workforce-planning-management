@@ -105,6 +105,7 @@ pub fn met_again<T>(refusal: Result<Option<T>, String>) -> Option<T> {
 ///
 /// The first setting that is supplied but invalid, naming it.
 pub fn validate() -> Result<(), String> {
+    crate::compat::validate_secret_files()?;
     crate::rules::mandatory_learning::due_soon_window(
         crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_LEARNING_DUE_SOON_DAYS").as_deref(),
     )?;
