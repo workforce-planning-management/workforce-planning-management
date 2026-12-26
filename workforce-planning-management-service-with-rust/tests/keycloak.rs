@@ -35,9 +35,9 @@ use axa_test::prelude::*;
 
 /// Fully qualified and digest-pinned (Podman refuses short names; WPM-R330).
 const KEYCLOAK_IMAGE: &str = "quay.io/keycloak/keycloak";
-const KEYCLOAK_TAG: &str = "26.8.3";
+const KEYCLOAK_TAG: &str = "26.8.4";
 const KEYCLOAK_DIGEST: &str =
-    "sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222";
+    "sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165";
 const REALM: &str = "wpm";
 const CLIENT_ID: &str = "wpm-api";
 

@@ -18,7 +18,7 @@ include(":core", ":app")
 
 // Lily Design System for Kotlin from a checkout of the Lily monorepo, until Lily publishes it (WPM-D226). The path is the
 // `lily.dir` Gradle property, else LILY_DESIGN_SYSTEM_DIR, else a sibling checkout: ../../lilydesignsystem/lily-design-system
-// from the root of this repository. Gradle substitutes io.github.lilydesignsystem:<module> with the included build's project.
+// from the root of this repository. Gradle substitutes com.lilydesignsystem:<module> with the included build's project.
 val lilyDir: File = run {
     val given = providers.gradleProperty("lily.dir").orNull ?: providers.environmentVariable("LILY_DESIGN_SYSTEM_DIR").orNull
     if (given != null) file(given) else rootDir.resolve("../../../lilydesignsystem/lily-design-system").canonicalFile

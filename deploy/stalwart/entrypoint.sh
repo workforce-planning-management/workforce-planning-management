@@ -45,7 +45,7 @@ wait_for "the management listener" http_up
 if [ ! -f /etc/stalwart/config.json ]; then
   echo "wpm: first start: setting the server up for $DOMAIN"
   stalwart-cli --no-color update Bootstrap --json "$(printf \
-    '{"serverHostname":"%s","defaultDomain":"%s","requestTlsCertificate":false,"generateDkimKeys":false,"tracer":{"@type":"Stdout","enable":true,"ansi":false,"buffered":false,"level":"info"}}' \
+    '{"defaultHostname":"%s","defaultDomain":"%s","requestTlsCertificate":false,"generateDkimKeys":false,"tracer":{"@type":"Stdout","enable":true,"ansi":false,"buffered":false,"level":"info"}}' \
     "$HOSTNAME_FQDN" "$DOMAIN")"
   for _ in $(seq 1 30); do [ -f /etc/stalwart/config.json ] && break; sleep 1; done
   [ -f /etc/stalwart/config.json ] || { echo "setup did not write config.json" >&2; exit 1; }

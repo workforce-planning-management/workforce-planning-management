@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Refreshed `Cargo.lock` (`rusty_paseto 0.10.2`, resolving `RUSTSEC-2026-0714`, removed from `deny.toml`), updated
+  `tests/keycloak.rs` to `quay.io/keycloak/keycloak:26.8.4`, and fixed two `rustdoc` intra-doc links in
+  `workforce-planning-management-domain` (`dates.rs` and `statutory_overtime.rs`) (WPM-T835).
+
 ## [0.4.1] - 2026-12-26
 
 ### Added

@@ -3,7 +3,7 @@
 > **Demo software, not yet ready for production use.** Synthetic data only.
 > Maintained alongside
 > [containerization-in-wpm.md](../containerization-in-wpm.md) and checked by
-> `scripts/check-container-policy.py`. Verified digests fetched on 2026-12-25.
+> `scripts/check-container-policy.py`. Verified digests fetched on 2026-12-26.
 
 Every external container image, build tool, package mirror, vulnerability
 database, signing mechanism, CI helper, registry, and identity provider used to
@@ -20,11 +20,11 @@ with a workable independent alternative.
 | `docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8` | 19-alpine | Demo & test PostgreSQL (`compose.yaml`, `compose.test.yaml`, smoke tests) | Yes | Debian `postgresql-19` package from `apt.postgresql.org` installed on `localhost/wpm-debian-base:stable` |
 | `docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8` | 19 | CI service containers, `scripts/load-test.sh`, `postgres-check/Containerfile` | Yes | Debian `postgresql-19` package from `apt.postgresql.org` installed on `localhost/wpm-debian-base:stable` |
 | `docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2` | 8-alpine | Demo, test, and CI Redis cache service | Yes | Debian `valkey-server` / `redis-server` package installed on `localhost/wpm-debian-base:stable` (Redis-wire-compatible) |
-| `ghcr.io/stalwartlabs/stalwart:v0.16.27@sha256:c429b311c93db5606598abc1c68225a85a6953183848ae01bee9c6a98885836c` | v0.16.27 | Demo mail sink server (`deploy/stalwart/Containerfile`) | No (first-party GHCR) | Build from source at `https://github.com/stalwartlabs/mail-server` or mirror in self-hosted `zot` |
-| `ghcr.io/stalwartlabs/cli:1.0.13@sha256:9a1e07307d6f890a193322c4b737fc0868405f0f8486a19922cbf362f43884fd` | 1.0.13 | Demo mail sink setup CLI (`deploy/stalwart/Containerfile`) | No (first-party GHCR) | Build from source at `https://github.com/stalwartlabs/cli` or mirror in self-hosted `zot` |
+| `ghcr.io/stalwartlabs/stalwart:v1.3.2@sha256:387e8b7a1ff8b51356c67b7f9df2e4832d6f9015ed17237324a5d0207619028a` | v1.3.2 | Demo mail sink server (`deploy/stalwart/Containerfile`) | No (first-party GHCR) | Build from source at `https://github.com/stalwartlabs/mail-server` or mirror in self-hosted `zot` |
+| `ghcr.io/stalwartlabs/cli:2.0.2@sha256:93ff3e9728aceea26862931ff073457a2252594633ae7a57d5583baab20e2a98` | 2.0.2 | Demo mail sink setup CLI (`deploy/stalwart/Containerfile`) | No (first-party GHCR) | Build from source at `https://github.com/stalwartlabs/cli` or mirror in self-hosted `zot` |
 | `ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36` | 0.77.0 | Vulnerability scanner (`scripts/scan-image.sh`) | No (first-party GHCR) | Local Trivy binary (`TRIVY_BIN`) or Grype / OSV-Scanner; mirror image in self-hosted `zot` |
 | `ghcr.io/project-zot/zot:v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030` | v2.1.24 | Self-hosted replaceable OCI registry (`deploy/zot/compose.yaml`) | No (first-party GHCR) | Build zot from source (`https://github.com/project-zot/zot`) or use OCI archives directly without a registry |
-| `quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` | 26.8.3 | Integration test IdP (`tests/keycloak.rs`) | No (Quay) | Mirror in self-hosted `zot`, or run `tests/oidc_entra.rs` (in-process OIDC provider) |
+| `quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165` | 26.8.4 | Integration test IdP (`tests/keycloak.rs`) | No (Quay) | Mirror in self-hosted `zot`, or run `tests/oidc_entra.rs` (in-process OIDC provider) |
 
 *Note on `scratch`:* The API runtime image uses `FROM scratch`, which is an empty
 filesystem built into OCI builders and requires no external registry.
@@ -39,7 +39,7 @@ filesystem built into OCI builders and requires no external registry.
 | `pnpm` 11.0.8 | `registry.npmjs.org` | UI `Containerfile` build stage, CI | Corepack-free local tarball or npm mirror (e.g. Verdaccio) |
 | `rumdl` v0.3.0 | GitHub Releases (SHA-256 checked) | CI `docs` job | `cargo install rumdl` from `crates.io` |
 | `gitleaks` 8.30.1 | GitHub Releases (SHA-256 checked) | CI `secrets` job | Build from source or host package |
-| `zizmor` 1.31.1, `cargo-nextest` 0.9.149, `cargo-llvm-cov`, `cargo-mutants` 27.1.0, `oha` 1.16.0 | GitHub Releases via `taiki-e/install-action` | CI jobs | Install from `crates.io` or host package manager |
+| `zizmor` 1.33.1, `cargo-nextest` 0.9.154, `cargo-llvm-cov`, `cargo-mutants` 27.1.0, `oha` 1.17.0, `cargo-deny` 0.22.3 | GitHub Releases via `taiki-e/install-action` | CI jobs | Install from `crates.io` or host package manager |
 | `podman`, `buildah`, `mmdebstrap`, `ssh-keygen` | Host OS distribution packages | Build, scan, sign, verify, smoke | Open-source distro packages; no Docker or Google software |
 
 ## 3. Package mirrors

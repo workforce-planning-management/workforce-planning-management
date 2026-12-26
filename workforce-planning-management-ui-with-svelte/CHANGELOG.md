@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated `@lilydesignsystem/*`, `@sveltejs/kit 3.7.0`, `@sveltejs/vite-plugin-svelte 7.4.0`,
+  `@sveltejs/adapter-node 6.0.8`, `svelte 5.63.0`, `svelte-check 4.8.2`, `vite 8.4.6`, `globals 17.15.1`, and
+  `typescript-eslint 8.77.0` (holding `typescript` at `^6.0.3` for `typescript-eslint` and `svelte-check`
+  compatibility) (WPM-T835).
 - **Hardened UI container image and release packaging** (WPM-T715, WPM-R331, WPM-R333, WPM-T834): refreshes Debian
   security updates in runtime stage, strips package managers, uses explicit numeric `USER 10001:10001`, supports
   `NODE_IMAGE` override for Docker-Hub-free builds (`deploy/base/`), and is built, scanned, exported as a portable
