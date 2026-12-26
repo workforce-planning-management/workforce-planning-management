@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.4.1, domain rules 0.4.1 and matcher 0.3.3 - 2026-12-26
+
 ### Added
 
 - **Rootless Podman containerization and independent supply chain** (WPM-R330–R334, WPM-D278–D281, WPM-T834, WPM-T833, WPM-T715):
