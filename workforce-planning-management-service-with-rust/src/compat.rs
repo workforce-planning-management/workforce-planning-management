@@ -44,6 +44,30 @@ pub const ENTITY: &str = "wpm";
 /// mounted policy.
 pub const LEGACY_ENTITY: &str = "hcm";
 
+/// Secret settings that accept a mounted `<SETTING>_FILE` path (WPM-R332, WPM-D279).
+///
+/// `DB_URL_FILE` is handled by `axa` directly (WPM-T490). Webhook secrets
+/// (`WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>_FILE`) are matched dynamically
+/// by [`is_secret_setting`].
+pub const SECRET_SETTINGS: &[&str] = &[
+    "REDIS_URL",
+    "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+    "WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY",
+    "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY",
+    "WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN",
+];
+
+/// Prefix for webhook signing-secret variables (`WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>`).
+pub const WEBHOOK_SECRET_PREFIX: &str = "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_";
+
+/// Whether `name` (in current or legacy spelling) is a secret setting that supports `<NAME>_FILE`.
+#[must_use]
+pub fn is_secret_setting(name: &str) -> bool {
+    let current = current_name(name);
+    let base = current.strip_suffix("_FILE").unwrap_or(current.as_str());
+    SECRET_SETTINGS.contains(&base) || base.starts_with(WEBHOOK_SECRET_PREFIX)
+}
+
 /// The current spelling of `name`: a name under a legacy prefix becomes the same name under [`PREFIX`]; any other name
 /// is unchanged. A name stored before a rename (a webhook subscription's `secret_ref`) still finds its variable after the
 /// operator renames it.
@@ -128,6 +152,100 @@ pub(crate) fn env_var_from(name: &str, get: impl Fn(&str) -> Option<String>) -> 
         warn_once(old, name);
         Some(value)
     })
+}
+
+/// Read a secret setting from `<NAME>` or `<NAME>_FILE` (WPM-R332, WPM-D279).
+///
+/// Trailing `\r` and `\n` characters are stripped from file contents so mounted
+/// secret files written with a trailing newline work cleanly. Setting both the
+/// direct variable and `<NAME>_FILE`, or pointing `<NAME>_FILE` at a missing,
+/// unreadable, or blank file, returns an error without logging or quoting any
+/// secret content.
+///
+/// # Errors
+///
+/// Returns an error when both `<NAME>` and `<NAME>_FILE` are set, when the
+/// secret file cannot be read, or when its trimmed content is empty.
+pub fn secret_var(name: &str) -> Result<Option<String>, String> {
+    secret_var_from(
+        name,
+        |key| std::env::var(key).ok(),
+        |path| std::fs::read_to_string(path).map_err(|err| err.to_string()),
+    )
+}
+
+/// Pure counterpart of [`secret_var`] with injected environment and file readers.
+///
+/// # Errors
+///
+/// Returns an error when both `<NAME>` and `<NAME>_FILE` are set, when the
+/// secret file cannot be read, or when its trimmed content is empty.
+pub(crate) fn secret_var_from(
+    name: &str,
+    get_env: impl Fn(&str) -> Option<String>,
+    read_file: impl Fn(&str) -> Result<String, String>,
+) -> Result<Option<String>, String> {
+    let current = current_name(name);
+    let base = current.strip_suffix("_FILE").unwrap_or(current.as_str());
+    let file_var = format!("{base}_FILE");
+    let direct = env_var_from(base, &get_env);
+    let file_path = env_var_from(&file_var, &get_env);
+    match (direct, file_path) {
+        (Some(_), Some(_)) => Err(format!(
+            "refusing to read both {base} and {file_var}: set only one (prefer {file_var} with a secret mount)"
+        )),
+        (None, Some(path)) => {
+            let trimmed_path = path.trim();
+            let raw = read_file(trimmed_path)
+                .map_err(|err| format!("{file_var} could not be read: {err}"))?;
+            let value = raw.trim_end_matches(['\r', '\n']);
+            if value.trim().is_empty() {
+                return Err(format!("{file_var} is empty"));
+            }
+            Ok(Some(value.to_string()))
+        }
+        (value, None) => Ok(value),
+    }
+}
+
+/// Validate every secret setting and any configured webhook secret (`_FILE` or direct) at start-up.
+///
+/// # Errors
+///
+/// Returns the first invalid or conflicting `<NAME>` / `<NAME>_FILE` secret configuration.
+pub fn validate_secret_files() -> Result<(), String> {
+    let keys: Vec<String> = std::env::vars().map(|(k, _)| k).collect();
+    validate_secret_files_from(
+        &keys,
+        |key| std::env::var(key).ok(),
+        |path| std::fs::read_to_string(path).map_err(|err| err.to_string()),
+    )
+}
+
+/// Pure counterpart of [`validate_secret_files`] with injected keys, environment, and file readers.
+///
+/// # Errors
+///
+/// Returns the first invalid or conflicting `<NAME>` / `<NAME>_FILE` secret configuration.
+pub(crate) fn validate_secret_files_from(
+    keys: &[String],
+    get_env: impl Fn(&str) -> Option<String>,
+    read_file: impl Fn(&str) -> Result<String, String>,
+) -> Result<(), String> {
+    let mut checked: HashSet<String> = HashSet::new();
+    for &name in SECRET_SETTINGS {
+        if checked.insert(name.to_string()) {
+            let _ = secret_var_from(name, &get_env, &read_file)?;
+        }
+    }
+    for key in keys {
+        let current = current_name(key);
+        let base = current.strip_suffix("_FILE").unwrap_or(current.as_str());
+        if base.starts_with(WEBHOOK_SECRET_PREFIX) && checked.insert(base.to_string()) {
+            let _ = secret_var_from(base, &get_env, &read_file)?;
+        }
+    }
+    Ok(())
 }
 
 /// Rewrite legacy `entity: "hcm"` conditions in a mounted ABAC policy
@@ -386,5 +504,148 @@ mod tests {
             let mut policy = json!({ "rules": [{ "when": { "entity": "hcm" } }] });
             assert!(migrate_policy_entity(&mut policy));
         });
+    }
+
+    #[test]
+    fn secret_var_reads_direct_file_and_legacy_file_values() {
+        let lookup = |pairs: &[(&str, &str)]| {
+            let owned: Vec<(String, String)> = pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect();
+            move |key: &str| owned.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
+        };
+        let files = |pairs: &[(&str, &str)]| {
+            let owned: Vec<(String, String)> = pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect();
+            move |path: &str| {
+                owned
+                    .iter()
+                    .find(|(k, _)| k == path)
+                    .map(|(_, v)| v.clone())
+                    .ok_or_else(|| "not found".to_string())
+            }
+        };
+
+        assert_eq!(
+            secret_var_from(
+                "WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY",
+                lookup(&[("WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY", "direct-val")]),
+                files(&[]),
+            ),
+            Ok(Some("direct-val".to_string()))
+        );
+        assert_eq!(
+            secret_var_from(
+                "WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY",
+                lookup(&[(
+                    "WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY_FILE",
+                    "/run/secrets/cursor"
+                )]),
+                files(&[("/run/secrets/cursor", "mounted-val\r\n")]),
+            ),
+            Ok(Some("mounted-val".to_string()))
+        );
+        assert_eq!(
+            secret_var_from(
+                "WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY",
+                lookup(&[("WPM_CURSOR_KEY_FILE", "/run/secrets/legacy")]),
+                files(&[("/run/secrets/legacy", "legacy-val\n")]),
+            ),
+            Ok(Some("legacy-val".to_string()))
+        );
+        assert_eq!(
+            secret_var_from(
+                "WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY",
+                lookup(&[]),
+                files(&[]),
+            ),
+            Ok(None)
+        );
+        assert!(is_secret_setting("REDIS_URL_FILE"));
+        assert!(is_secret_setting(
+            "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_CRM_FILE"
+        ));
+        assert!(is_secret_setting("WPM_SCIM_TOKEN_FILE"));
+        assert!(!is_secret_setting("PORT"));
+    }
+
+    #[test]
+    fn secret_var_fails_closed_on_conflict_missing_or_empty_file() {
+        let lookup = |pairs: &[(&str, &str)]| {
+            let owned: Vec<(String, String)> = pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect();
+            move |key: &str| owned.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
+        };
+        let files = |pairs: &[(&str, &str)]| {
+            let owned: Vec<(String, String)> = pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect();
+            move |path: &str| {
+                owned
+                    .iter()
+                    .find(|(k, _)| k == path)
+                    .map(|(_, v)| v.clone())
+                    .ok_or_else(|| "permission denied".to_string())
+            }
+        };
+
+        let conflict = secret_var_from(
+            "REDIS_URL",
+            lookup(&[
+                ("REDIS_URL", "rediss://direct-cred-99"),
+                ("REDIS_URL_FILE", "/run/secrets/redis"),
+            ]),
+            files(&[("/run/secrets/redis", "rediss://file-cred-88")]),
+        )
+        .unwrap_err();
+        assert!(conflict.contains("REDIS_URL") && conflict.contains("REDIS_URL_FILE"));
+        assert!(!conflict.contains("direct-cred-99") && !conflict.contains("file-cred-88"));
+
+        let missing = secret_var_from(
+            "WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN",
+            lookup(&[("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN_FILE", "/missing")]),
+            files(&[]),
+        )
+        .unwrap_err();
+        assert!(missing.contains("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN_FILE"));
+        assert!(missing.contains("could not be read"));
+
+        let empty = secret_var_from(
+            "WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN",
+            lookup(&[("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN_FILE", "/empty")]),
+            files(&[("/empty", "  \n")]),
+        )
+        .unwrap_err();
+        assert!(empty.contains("is empty"));
+
+        let keys = vec!["WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_CRM_FILE".to_string()];
+        assert!(
+            validate_secret_files_from(
+                &keys,
+                lookup(&[(
+                    "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_CRM_FILE",
+                    "/run/secrets/crm"
+                )]),
+                files(&[("/run/secrets/crm", "webhook-secret\n")]),
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_secret_files_from(
+                &keys,
+                lookup(&[(
+                    "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_CRM_FILE",
+                    "/run/secrets/missing"
+                )]),
+                files(&[]),
+            )
+            .is_err()
+        );
     }
 }

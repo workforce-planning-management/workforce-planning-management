@@ -1,6 +1,6 @@
 # Security policy
 
-Version 2.3.1, status is active.
+Version 2.4.0, status is active.
 
 Canonical location is `SECURITY.md` at the repository root. A machine-readable
 pointer to it is at <https://workforce-planning-management.github.io/.well-known/security.txt>
@@ -152,19 +152,20 @@ report under §4. The project watches for one in these ways (checked against
 | Dependabot alerts | GitHub's advisory database, against the manifests and lockfiles GitHub reads in this repository | When GitHub publishes or updates an advisory | Alerts the maintainer. Dependabot's security-update pull requests are off, so a person makes the change |
 | Dependabot version updates (`.github/dependabot.yml`) | Cargo, npm, the GitHub actions and the compose images | Weekly; a release shall be 7 calendar days old first | Opens a pull request. This keeps dependencies current; it is not an advisory watch |
 | `pnpm audit --audit-level high` (CI's `ui` job) | The npm advisory database, against the browser client's lockfile | Every push to `main` and every pull request | Printed in the job log. It does not fail the build |
-| The image scan (`scripts/scan-image.sh`: Trivy, pinned by digest) | The operating-system packages in the API image and in the interface image, and the Node packages in the interface image | Every push to `main` and every pull request; and the API image at a release, before it is pushed | A critical finding with a fix available fails the build, or stops the release. Every high and critical finding is listed in the job log, and the release notes carry the counts |
+| The image scan (`scripts/scan-image.sh`: Trivy, pinned by digest + CISA KEV catalog) | OS packages, Node packages in the UI image, and `cargo-auditable` crates compiled into the static API binary (with non-zero package coverage asserted by `scripts/evaluate-image-scan.py`) | Every push to `main` and every pull request; both API and UI images before release publish; weekly rescan in `.github/workflows/weekly.yml` | A fixable `HIGH` or `CRITICAL` finding, or any CISA KEV entry not covered by a non-expired exception in `deploy/scan-exceptions.json`, fails the build or stops the release |
 
 What these do not cover:
 
 - One workflow runs on a schedule, once a week (`weekly.yml`, from 2026-12-24): the
-  advisories for the locked crates, and a scan of the newest release's API image.
-  Between two runs a new advisory reaches the maintainer through Dependabot alerts
-  alone. Older releases are not scanned again.
-- The image scan cannot see the crates inside the service binary; `cargo deny`
-  reads `Cargo.lock` for those. Its vulnerability database is downloaded each
-  time it runs and is not pinned.
-- Dependabot does not read a `Containerfile`. The base image digests are moved by
-  hand.
+  advisories for the locked crates, a scan of the newest release's API and UI
+  images, and an upstream image digest report (`scripts/check-image-digests.py`).
+  Older releases are not scanned again.
+- Trivy's vulnerability database is downloaded at run time unless cached offline
+  (`SCAN_SKIP_DB_UPDATE=1`). The CISA KEV catalog is fetched at run time unless
+  supplied via `SCAN_KEV_FILE`.
+- Dependabot watches `Containerfile`s via `package-ecosystem: "docker"`,
+  compose files via `docker-compose`, and `scripts/check-image-digests.py`
+  covers workflow service images, `tests/keycloak.rs`, and the scanner pin.
 - CI runs `pnpm audit` for the browser client only, not for the documentation
   site, and it has no advisory check for the two mobile apps.
 
@@ -297,15 +298,22 @@ complete its own threat model from [spec/governance/threat-model.md](spec/govern
 - The service's security, enforcement and least-privilege database suites run on
   every push. Many of their checks were mutation-checked: the code was broken on
   purpose to confirm a test fails ([spec/testing.md](spec/testing.md)).
-- A release builds without a cache. It attaches a CycloneDX bill of materials,
-  signs the image with cosign (keyless), and adds SLSA build provenance. Both are
-  verified before the release is created.
+- A release builds both API (`FROM scratch` static MUSL with `cargo-auditable`)
+  and UI images with rootless Podman, exports portable `.oci.tar` archives,
+  generates CycloneDX 1.5 SBOMs and SLSA v1.0 / in-toto Statement v1 provenance,
+  signs them with an independently controlled Ed25519 key (`ssh-keygen -Y`), and
+  verifies everything offline with `scripts/container-verify.sh` before
+  publishing to a replaceable OCI registry (WPM-R330–R334, WPM-D280).
 
 ## 10. Credentials and publishing
 
-The release workflow uses only the run's own `GITHUB_TOKEN`, and its OIDC
-identity for signing. It holds no long-lived secret. No registry token for
-crates.io or npm is held in CI.
+The release workflow signs images with an independently controlled Ed25519 key
+(`WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY`, verified against
+`deploy/signing/allowed_signers`) and publishes to the registry named by
+`WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY` (defaulting to GHCR with the
+run's own `GITHUB_TOKEN`, or a self-hosted `zot` registry). No Google or
+Sigstore hosted signing service is used. No registry token for crates.io or npm
+is held in CI.
 
 The service crate and the matcher crate may be published to crates.io, and the
 front-end package to npm. Under [AI_STATEMENT.md](AI_STATEMENT.md) §5 and §6, AI
@@ -345,6 +353,7 @@ disclose.io safe-harbour wording; the ISO/IEC Directives Part 2 verbal forms.
 | 1.0.0 | 2026-09-28 | First issue: the reporting address, the scope, what deployers must know, the protections in place, publishing. |
 | 2.0.0 | 2026-11-17 | Made formal (WPM-T525): terms; scope that covers the matcher crate, the site and the release, with what is out of scope; supported versions; what a report contains; target times and severity; coordinated disclosure, advisories, CVE ids and credit; safe harbour; the build and release protections; review; references; `security.txt`. Corrected "no CI-driven publish step": the release workflow publishes the container image, using only `GITHUB_TOKEN`. |
 | 2.1.0 | 2026-11-17 | GitHub's private vulnerability reporting is on, beside email (WPM-T537): §4, Annex B and `security.txt`. |
+| 2.4.0 | 2026-12-25 | Rootless Podman containerization (WPM-R330–R334, WPM-T834): `FROM scratch` static MUSL API image with `cargo-auditable`, `HIGH`/`CRITICAL` + CISA KEV scan gate with coverage checks, independent Ed25519 signing/offline verification replacing keyless Sigstore/cosign and GitHub attestations, replaceable `zot` OCI registry, and Dependabot `docker` tracking for `Containerfile`s. |
 | 2.3.1 | 2026-12-20 | Updated §3 and Annex B supported service tag line from `v0.1.x` to `v0.2.x`. |
 | 2.3.0 | 2026-12-11 | Vulnerability handling for dependencies and images (WPM-T581, WPM-T580): how advisories are watched, what the watches do not cover, the best-effort response, and that a contractual window is the supplier's commitment (§5); the term "supplier" (§1); the image scan (§9). |
 | 2.2.0 | 2026-11-30 | Private-first reporting binds the maintainer and agents too: a newly found exploitable gap is not written in a commit, pull request, changelog, threat model or lessons file until fixed (§6, owner's decision). |
@@ -355,8 +364,8 @@ The prose above is authoritative where the two could ever disagree.
 
 ```yaml
 security-policy:
-  version: 2.3.1
-  last-updated: 2026-12-20
+  version: 2.4.0
+  last-updated: 2026-12-25
   own-findings: private-first
   contact: mailto:joel@joelparkerhenderson.com
   subject-prefix: "Security:"
@@ -379,7 +388,7 @@ security-policy:
     disclosure-deadline: 90
   dependency-advisories:
     watched-by: [cargo-deny, dependabot-alerts, pnpm-audit, image-scan]
-    scheduled-scan: false
+    scheduled-scan: true
     response: best-effort
     contractual-window: none, a supplier's commitment
   severity: cvss-4.0-base, with masked-field, named-person and audit-tamper issues at least high

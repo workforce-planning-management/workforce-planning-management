@@ -32,8 +32,7 @@ its digest and never rebuilt; and the deployment guide says how to verify its si
 (`scripts/require-green-ci.sh`) and stops unless one succeeded: a run that failed, was cancelled or is still going does not count, nor does a pull request's
 run, which tests a merge that is another commit. Each commit on `main` therefore keeps its own run: a newer push no longer cancels it.
 
-*Acceptance:* a tag on a commit whose CI did not succeed publishes nothing; the release job names the environment; a tag with no approval publishes nothing; the guide gives the verification command
-that the workflow already runs; who may approve, and how that account is kept from agent sessions, is written down by the owner.
+*Acceptance:* a tag on a commit whose CI did not succeed publishes nothing; the release job names the environment; a tag with no approval publishes nothing; [deployment.md](operations/deployment.md) gives the offline verification command (`scripts/container-verify.sh`) that the workflow already runs; who may approve, and how that account is kept from agent sessions, is written down by the owner.
 
 ### WPM-R309 — A public repository holds no private identifier of a real deployment
 

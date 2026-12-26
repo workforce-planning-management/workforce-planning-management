@@ -1,27 +1,22 @@
-# Container image for the workforce-planning-management web interface (SvelteKit, Node adapter; WPM-T715).
+# Container image for the workforce-planning-management web interface (SvelteKit, Node adapter; WPM-T715, WPM-R331).
 #
-# Build from this directory:
-#   podman build -f Containerfile -t workforce-planning-management-ui .
+# Build from this directory with rootless Podman:
+#   podman build --format oci -f Containerfile -t localhost/workforce-planning-management-ui:local .
+#
+# To build without Docker Hub, build the shared minimal base recipe in ../deploy/base/
+# and pass --build-arg NODE_IMAGE=localhost/wpm-node-runtime:local.
 #
 # The OCI label values are build arguments, as in the service's Containerfile:
-#   podman build -f Containerfile --build-arg VERSION=0.1.0 --build-arg REVISION=$(git rev-parse HEAD) .
+#   podman build --format oci -f Containerfile \
+#     --build-arg VERSION=0.1.0 --build-arg REVISION=$(git rev-parse HEAD) .
 #
-# The image runs `node build` as a non-root user on port 3000 and holds the built app and its run-time
-# dependencies only: no pnpm, npm, compiler or source. It writes nothing to its own filesystem, so it runs with a
-# read-only root. Settings are read when the server starts, not when the image is built (src/env.ts):
-#   WORKFORCE_PLANNING_MANAGEMENT_API_URL, AUTH_API_URL   the services the server calls
-#   WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL              required when APP_ENV=production (the default here)
-#   ORIGIN                                                the address people type, e.g. https://wpm.example
-#                                                         (the Node adapter assumes https://<Host header> without it)
-#   WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL            only for the demo in ../compose.yaml; never a real service
-#
-# The Lily design system packages come from the npm registry at the versions in pnpm-lock.yaml, so the build needs
-# no sibling checkout.
+# The image runs `node build` as explicit numeric non-root UID/GID 10001:10001 on port 3000 and holds
+# the built app and its locked run-time dependencies only: no pnpm, npm, corepack, yarn, compiler,
+# or source. It writes nothing to its own filesystem, so it runs with a read-only root.
 
-# The base image is pinned by digest (WPM-T195, WPM-T231), so a rebuild gets the same bytes; the tag says what the
-# digest was. To move it: look up the tag's current index digest, change it in BOTH FROM lines, build, and run the demo.
-# Dependabot does not read a Containerfile.
-FROM docker.io/library/node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS pnpm
+ARG NODE_IMAGE=docker.io/library/node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+
+FROM ${NODE_IMAGE} AS pnpm
 # The pnpm version is the one CI installs (.github/workflows/ci.yml); move them together.
 RUN npm install --global pnpm@11.0.8
 WORKDIR /src
@@ -38,11 +33,16 @@ RUN pnpm run build
 FROM pnpm AS deps
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts
 
-FROM docker.io/library/node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime
-# The base image carries npm, npx, corepack and yarn; the server needs none of them.
-RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+FROM ${NODE_IMAGE} AS runtime
+# Apply available Debian security updates and remove package managers the server does not need.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
            /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
- && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin wpm
+ && groupadd --system --gid 10001 wpm \
+ && useradd --system --uid 10001 --gid 10001 --home-dir /app --no-create-home --shell /usr/sbin/nologin wpm
 ARG VERSION=unknown
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="workforce-planning-management-ui" \
@@ -60,8 +60,6 @@ ENV NODE_ENV=production \
     APP_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000
-USER wpm
+USER 10001:10001
 EXPOSE 3000
-# No HEALTHCHECK: Podman's default image format does not keep one. Probe any page from the orchestrator; with no
-# curl in the image, `node -e` and `fetch` do it (see the `ui` service in ../compose.yaml).
 ENTRYPOINT ["node", "build"]

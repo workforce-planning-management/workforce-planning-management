@@ -8171,7 +8171,7 @@ The shift-board and payroll items need owner choices where they say so.
 
 ### Packaging
 
-- [~] WPM-T715 **A container image for the interface**, in the compose demo and the release, with the checks the API image has.
+- [x] WPM-T715 **A container image for the interface**, in the compose demo and the release, with the checks the API image has.
       **Part done (2026-12-10), the local half:** `workforce-planning-management-ui-with-svelte/Containerfile` (two stages on a
       digest-pinned `node:26-slim`, a frozen install, uid 10001, no package manager or build tool in the final image, 353 MB), its
       ignore files, and a `ui` service in `compose.yaml` (read-only root, all capabilities dropped, `127.0.0.1:5173`, waits for a healthy
@@ -8181,11 +8181,14 @@ The shift-board and payroll items need owner choices where they say so.
       through the interface was refused in this demo (WPM-T752). **CI (2026-12-11):** a `demo-smoke` job in `ci.yml` builds both images, checks that the interface's refuses to start as
       production without its public address, starts both as the demo does, seeds, and runs `scripts/demo-smoke.py`. The workflow parses,
       `zizmor`, the pin check and the time-limit check pass; **the job has not run in CI**, and its steps use `--network host`, which was
-      not what ran locally. **Remains:** the release half (
-      `release.yml` pushes, signs and attests a second image with an SBOM; which version its label carries, since the UI's
-      `package.json` says 0.1.0); a vulnerability scan (WPM-T580); the default ports, a fresh clone and Linux were not run; every
-      browser now reaches the API from the interface's one address, so all share one rate-limit bucket unless `ADDRESS_HEADER` and
-      `TRUSTED_PROXIES` are set ([deployment.md](operations/deployment.md)).
+      not what ran locally. **Completed (2026-12-25, WPM-T834):** `scripts/container-release.sh` and `.github/workflows/release.yml`
+      now package both the API and UI images as portable `.oci.tar` archives with CycloneDX 1.5 SBOMs, SLSA v1.0 provenance, and OpenSSH
+      Ed25519 signatures verified offline by `scripts/container-verify.sh` (version label read from the service crate, `0.4.0`), replacing
+      keyless Sigstore/cosign and GitHub attestations. `scripts/scan-image.sh` runs Trivy 0.77.0 with CISA KEV enrichment and mandatory
+      package coverage (`localhost/wpm-ui:local`, 388 MB: `os-pkgs=82`, `node-pkg=40`, `critical 0`, `high 52` with `0 fixable`, `kev 0`).
+      CI's `demo-smoke` job now runs `scripts/container-smoke.sh` on an isolated Podman network without `--network host`, and that suite
+      passed locally (`scripts/demo-smoke.py` included). **Not run:** `release.yml` on a real GitHub tag; a Linux host; proxy rate-limit
+      headers (`ADDRESS_HEADER`, `TRUSTED_PROXIES`) remain an operator configuration choice ([deployment.md](operations/deployment.md)).
 
 
 ### From the 2026-11-30 audit (assessed 2026-12-04)
@@ -9059,7 +9062,29 @@ With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay
       branch protection of `main` (a repository setting, not a file). Then read the setting back, see on a pull request that a merge waits for the check, and bring
       row T21 of the [threat model](governance/threat-model.md) and [production-readiness.md](production-readiness.md) into line. The two jobs of `mobile.yml` stay
       outside it. (S)
-- [ ] WPM-T833 (2026-12-25) **The container base images are kept current.** Medium. Before the release after 0.4.0, move the Debian image pinned in the service's `Containerfile` to
+- [x] WPM-T833 (2026-12-25) **The container base images are kept current.** Medium. Before the release after 0.4.0, move the Debian image pinned in the service's `Containerfile` to
       its current digest, then build, start and scan the image. Have Dependabot watch the `Containerfile`s and the `Dockerfile`, with the same seven calendar days'
       wait as the other entries. The comment in `.github/dependabot.yml` says that Dependabot does not read a `Containerfile`: check that first, and if it is still
       so, choose another way to notice a newer digest. (S)
+      **Done (2026-12-25, WPM-T834):** Updated every base-image digest across all `Containerfile`s and compose files to its verified
+      2026-12-25 multi-arch OCI index digest, moved the service runtime image to `FROM scratch` (static MUSL binary with `cargo-auditable`
+      `.dep-v0`, CA certificates, and IANA time-zone data), and renamed `postgres-check/Dockerfile` to `postgres-check/Containerfile`.
+      Added `docker` entries for all four `Containerfile` directories (plus `docker-compose` for `deploy/zot`) in `.github/dependabot.yml`
+      with `default-days: 7` (seven calendar days), and added a weekly `check-image-digests.py --report` job in `.github/workflows/weekly.yml`
+      to report digest drift across workflow service images, `tests/keycloak.rs`, and `scripts/scan-image.sh`. Verified by building, starting
+      (`scripts/container-smoke.sh`), and scanning (`scripts/scan-image.sh`) the images on Podman 6.2.1 (`arm64`).
+
+### Containerization with Podman (2026-12-25)
+
+- [x] WPM-T834 (2026-12-25) **Implement rootless Podman containerization and an independent OCI supply chain.** *(WPM-R330, WPM-R331, WPM-R332, WPM-R333, WPM-R334; WPM-D278, WPM-D279, WPM-D280, WPM-D281)*
+      Kept `spec/containerization-with-podman/index.md` unchanged (SHA-256 `6a007f32bad40754751cdc942e8bf60c2501aef6a0d8da96cf54ee7efba99413`) and added
+      [containerization-in-wpm.md](containerization-in-wpm.md) and [container-supply-chain-inventory.md](governance/container-supply-chain-inventory.md).
+      Implemented the `FROM scratch` static MUSL API `Containerfile` (`cargo-auditable 0.7.8`, `.dep-v0`, `tikv-jemallocator` with `JEMALLOC_SYS_WITH_LG_PAGE=16` on `aarch64`, zero `INTERP`/`NEEDED`, `USER 10001:10001`, CA certificates, IANA `zoneinfo`, `/app/config`, `/app/os-data-packages.tsv`), hardened non-root UI and Stalwart `Containerfile`s, `postgres-check/Containerfile` (`USER 999:999`), shared Debian `mmdebstrap` + `buildah` base recipes (`deploy/base/`), fail-closed `<SETTING>_FILE` secret mounts (`src/compat.rs` and call sites), self-hosted `zot` registry config (`deploy/zot/`), expiring scan exceptions (`deploy/scan-exceptions.json`), OpenSSH Ed25519 signing/offline verification (`scripts/container-release.sh`, `scripts/container-verify.sh`, `scripts/container-publish.sh`), policy/digest/scan-gate scripts, hardened `compose.yaml` and `compose.test.yaml` (using portable `mode=1777` `tmpfs` options verified on Podman 6.2.1), and updated workflows (`ci.yml`, `release.yml`, `weekly.yml`).
+      Also upgraded `axa` `0.27.0` to `0.31.0` and `axa-test` `0.18.0` to `0.22.0` (`axa-cursor-pagination 0.1.7`, `axa-environment 0.2.2`, `axa-postgres-sqlx 0.2.5`, `axa-request-rate-limit 0.3.9`), skipping the seven-calendar-day cooldown at owner request, and raised the service `rust-version` to `1.99` (`entity-ref`, the domain crate, and the matcher remain `1.98`).
+      **Verified (Podman 6.2.1, macOS `arm64`):**
+      (1) Built all four OCI images: `localhost/wpm-api:local` 68 MB (`FROM scratch`, static `aarch64-unknown-linux-musl` ELF with `.dep-v0` and `axa 0.31.0`), `localhost/wpm-ui:local` 388 MB (`USER 10001:10001`), `localhost/wpm-stalwart:local` 311 MB (`USER 2000:2000`), and `localhost/wpm-postgres-check:local` 515 MB (`USER 999:999`); validated all three compose files with `podman compose -f ... config`.
+      (2) `cargo deny check` (`advisories ok, bans ok, licenses ok, sources ok`), `rustup run 1.99 cargo check --locked --workspace --all-targets`, `cargo clippy --locked --workspace --all-targets -- -D warnings` (default and `--no-default-features --features keycloak`), and 1,686 Rust tests (`entity-ref`: 13, service lib: 270, domain lib: 1,379, `tests/main`: 24 passed and 371 database-backed ignored).
+      (3) Trivy 0.77.0 + CISA KEV + package-coverage gate (`scripts/scan-image.sh`, unpacking `.oci.tar` to an OCI layout directory for Trivy `--input`): `wpm-api` passed (`rust-binary=263, total=263`, `critical 0 (0 fixable), high 0 (0 fixable), kev 0`); `wpm-ui` passed (`os-pkgs=82, node-pkg=40, total=122`, `critical 0 (0 fixable), high 52 (0 fixable), kev 0`, all unfixed Debian 13.8 OS findings).
+      (4) `scripts/test-container-independence.sh` exited 0: Step 1 (policy checks and clean rootless Podman builds of API and UI), Step 3a (portable `.oci.tar` export, CycloneDX 1.5 SBOMs, SLSA v1.0 provenance, OpenSSH Ed25519 signatures, transfer, untag, offline `container-verify.sh --load`), and Step 3b (`scripts/container-smoke.sh`: fail-closed checks, `/run/secrets/*` mounts with `/_posture` `auth_enforced: true`, graceful `SIGTERM` exit `0`, `Asia/Kolkata` timezone lookup in `FROM scratch`, durable Postgres volume restart persistence, and `scripts/demo-smoke.py`) all passed.
+      **Skipped:** Step 2 of `scripts/test-container-independence.sh` (`--network=none` rebuild without pre-warmed offline Cargo/pnpm caches on this host).
+      **Not run:** `deploy/base/build-debian-base.sh` (`mmdebstrap` on macOS), `linux/amd64` cross-build on local `arm64`, live push to `deploy/zot/compose.yaml`, full `podman compose up` on default loopback ports alongside concurrent host sessions, and `.github/workflows/release.yml` on a real GitHub tag.

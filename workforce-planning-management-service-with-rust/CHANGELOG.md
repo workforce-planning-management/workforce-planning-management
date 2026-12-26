@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Fail-closed `<SETTING>_FILE` secret mounts** (WPM-R332, WPM-D279, WPM-T834): `REDIS_URL_FILE`,
+  `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY_FILE`,
+  `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN_FILE`, and
+  `WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>_FILE`, validated at boot alongside `DB_URL_FILE`.
+- **Static MUSL `FROM scratch` Containerfile with `cargo-auditable`** (WPM-R331, WPM-D278, WPM-T834): embeds
+  `.dep-v0` dependency metadata, verifies zero `INTERP`/`NEEDED`, ships CA certificates, IANA time-zone data,
+  `/app/config`, and `/app/os-data-packages.tsv` under numeric `USER 10001:10001`.
+- Renamed `postgres-check/Dockerfile` to `postgres-check/Containerfile` (non-root `USER 999:999`), hardened
+  `compose.test.yaml`, and digest-pinned `quay.io/keycloak/keycloak` in `tests/keycloak.rs`.
+
+### Changed
+
+- Upgraded `axa` `0.27.0` to `0.31.0` and `axa-test` `0.18.0` to `0.22.0` (with `axa-postgres-sqlx 0.2.5`,
+  `axa-cursor-pagination 0.1.7`, `axa-request-rate-limit 0.3.9`, and `axa-environment 0.2.2`), skipping the
+  seven-calendar-day cooldown at owner request, and raised `rust-version` from `1.98` to `1.99` (`entity-ref` and
+  `workforce-planning-management-domain` remain `1.98`). Also updated `croner 5.1.2`, `tokio 1.55.0`, `jiff 1.1.1`,
+  and `uuid 1.30.0`.
+
 ## [0.4.0] - 2026-12-25
 
 ### Breaking changes

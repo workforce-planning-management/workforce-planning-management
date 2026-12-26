@@ -33,9 +33,11 @@ use workforce_planning_management::app::App;
 
 use axa_test::prelude::*;
 
-/// Fully qualified (Podman refuses short names).
+/// Fully qualified and digest-pinned (Podman refuses short names; WPM-R330).
 const KEYCLOAK_IMAGE: &str = "quay.io/keycloak/keycloak";
 const KEYCLOAK_TAG: &str = "26.8.3";
+const KEYCLOAK_DIGEST: &str =
+    "sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222";
 const REALM: &str = "wpm";
 const CLIENT_ID: &str = "wpm-api";
 
@@ -49,7 +51,8 @@ const REFERENCE_POLICY_FILE: &str = concat!(
 /// (keep it alive for the test) and the realm's issuer URL.
 async fn start_keycloak() -> (ContainerAsync<GenericImage>, String) {
     let realm = std::fs::read(REALM_FILE).expect("realm file");
-    let container = GenericImage::new(KEYCLOAK_IMAGE, KEYCLOAK_TAG)
+    let tag_with_digest = format!("{KEYCLOAK_TAG}@{KEYCLOAK_DIGEST}");
+    let container = GenericImage::new(KEYCLOAK_IMAGE, tag_with_digest.as_str())
         .with_exposed_port(8080.tcp())
         .with_wait_for(WaitFor::message_on_stdout("Listening on:"))
         .with_env_var("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")

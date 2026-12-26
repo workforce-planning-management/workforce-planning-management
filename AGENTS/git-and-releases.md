@@ -49,9 +49,9 @@ the branch.
 
 ## Dependabot
 
-Dependabot opens pull requests on GitHub for Cargo, npm, the actions and the compose images
-(`.github/dependabot.yml`); it does not read a `Containerfile`, a workflow's service images or the image scanner's
-pin in `scripts/scan-image.sh` (WPM-T580), so those digests are updated by hand. Sessions apply its changes by hand on `main` with the rest of a
+Dependabot opens pull requests on GitHub for Cargo, npm, the actions, the compose images, and the `Containerfile`s
+(`.github/dependabot.yml`); it does not read a workflow's service images, `tests/keycloak.rs`, or the image scanner's
+pin in `scripts/scan-image.sh` (WPM-T580), so those digests are checked with `python3 scripts/check-image-digests.py --report` and updated by hand. Sessions apply its changes by hand on `main` with the rest of a
 dependency pass, then close each pull request **with a comment naming the commit, once CI on that
 commit is green** (closing #14 to #16 before their commit's CI finished was a mistake, WPM-T306).
 On a pull request the check `every gate` is green only when every job of `ci.yml` is; a new job goes into its `needs`. A tag on a commit whose CI did not

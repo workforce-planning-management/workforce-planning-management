@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.3 (2026-12-26)
+
+- `jiff` 1.1.1.
+
 ## 0.3.2 (2026-12-25)
 
 - **Similar spelling alone no longer counts as a nickname** (WPM-T831). The review floor needs equal normalized given names or a pair from the nickname table. Similarity still contributes to the score.

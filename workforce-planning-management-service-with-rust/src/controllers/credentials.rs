@@ -110,7 +110,16 @@ fn issuer_from_lookup(get: impl Fn(&str) -> Option<String>) -> std::result::Resu
 }
 
 fn issuer() -> Result<Issuer> {
-    issuer_from_lookup(crate::compat::env_var).map_err(|e| unprocessable(&e))
+    let secret = crate::compat::secret_var("WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY")
+        .map_err(|e| unprocessable(&e))?;
+    issuer_from_lookup(|name| {
+        if name == "WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY" {
+            secret.clone()
+        } else {
+            crate::compat::env_var(name)
+        }
+    })
+    .map_err(|e| unprocessable(&e))
 }
 
 fn stamp(at: Timestamp) -> String {

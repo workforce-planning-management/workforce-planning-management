@@ -1,0 +1,30 @@
+# Self-hosted replaceable OCI registry (zot) for WPM container releases (WPM-R333, WPM-D280).
+#
+#   podman compose -f deploy/zot/compose.yaml up -d
+#   export WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY=127.0.0.1:5000/wpm
+#   bash scripts/container-publish.sh --bundle ./release-bundle
+#
+# Local development only: bound to 127.0.0.1. Terminate TLS in front for network use.
+services:
+  zot:
+    image: ghcr.io/project-zot/zot:v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ./config.json:/etc/zot/config.json:ro,Z
+      - zot-data:/var/lib/registry:rw,Z
+    ports:
+      - "127.0.0.1:5000:5000"
+    command: ["serve", "/etc/zot/config.json"]
+
+volumes:
+  zot-data:

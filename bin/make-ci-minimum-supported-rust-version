@@ -21,24 +21,24 @@ if [ "${#workspaces[@]}" -eq 0 ]; then
   exit 1
 fi
 
-msrv="$(grep -h '^rust-version' "${workspaces[0]}/Cargo.toml" | head -1 | sed -E 's/.*"([0-9]+\.[0-9]+)(\.[0-9]+)?".*/\1/')"
-if [ -z "$msrv" ]; then
-  echo "No rust-version found in ${workspaces[0]}/Cargo.toml" >&2
-  exit 1
-fi
-major="${msrv%%.*}"
-minor="${msrv##*.}"
-next="$major.$((minor + 1))"
-
-for tc in "$msrv" "$next"; do
-  if ! rustup toolchain list | grep -q "^$tc"; then
-    echo "Rust toolchain $tc is not installed. Run: rustup toolchain install $tc --profile minimal" >&2
+for ws in "${workspaces[@]}"; do
+  msrv="$(grep -h '^rust-version' "$ws/Cargo.toml" | head -1 | sed -E 's/.*"([0-9]+\.[0-9]+)(\.[0-9]+)?".*/\1/')"
+  if [ -z "$msrv" ]; then
+    echo "No rust-version found in $ws/Cargo.toml" >&2
     exit 1
   fi
-done
+  major="${msrv%%.*}"
+  minor="${msrv##*.}"
+  next="$major.$((minor + 1))"
 
-for tc in "$msrv" "$next"; do
-  for ws in "${workspaces[@]}"; do
+  for tc in "$msrv" "$next"; do
+    if ! rustup toolchain list | grep -q "^$tc"; then
+      echo "Rust toolchain $tc is not installed. Run: rustup toolchain install $tc --profile minimal" >&2
+      exit 1
+    fi
+  done
+
+  for tc in "$msrv" "$next"; do
     echo "== Rust $tc: $ws"
     (cd "$ws" && RUSTUP_TOOLCHAIN="$tc" cargo check --all-targets $flags && RUSTUP_TOOLCHAIN="$tc" cargo test $flags)
   done

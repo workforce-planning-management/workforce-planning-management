@@ -1,8 +1,8 @@
 # AGENTS.md — working agreements
 
 A pocket guide for human and AI collaborators working in this
-subproject. Read this **before** opening a PR. (Updated 2026-11-09,
-through WPM-T479.)
+subproject. Read this **before** opening a PR. (Updated 2026-12-26,
+through WPM-T834.)
 
 ## Specification Driven Development
 
@@ -148,7 +148,7 @@ after a restore; and the imports `import_framework`, `import_esco`, `import_sfia
 [testing](../spec/testing.md) for running the suites (`entity-ref` is vendored in `crates/`;
 `authentication-verifier` comes from crates.io).
 
-**MSRV.** The policy is stable minus two (`1.98` while stable is `1.100.1`, pinned in
-`rust-toolchain.toml`). The service workspace (including `entity-ref` and the domain
-crate) and the matcher crate all declare `rust-version = "1.98"`, checked by CI's
-`msrv` job.
+**MSRV.** The policy is stable minus two (`rust-toolchain.toml` pins `1.100.1`).
+`entity-ref`, the domain crate, and the matcher crate declare `rust-version = "1.98"`;
+the service declares `rust-version = "1.99"` (for `axa 0.31.0`, matching `1.101 - 2`),
+all checked by CI's `msrv` job.

@@ -648,3 +648,7 @@ browser tests cannot see them, so only unit tests count for those. See [testing.
 
 The payslip read identifies the calculation that approval must match under lock. A pending calculation keeps its
 exceptions for review across retries. See [payroll and compensation](payroll-compensation.md).
+
+## WPM-D278–D281 — Rootless Podman containerization, secret mounts, independent signing, and scan gates (2026-12-25)
+
+Static MUSL `FROM scratch` API image with `cargo-auditable` and `mmdebstrap` + `buildah` shared Debian base recipe (WPM-D278); fail-closed `<SETTING>_FILE` secret mounts across all secret settings (WPM-D279); independent OpenSSH Ed25519 signing (`ssh-keygen -Y`), portable `.oci.tar` archives, and replaceable self-hosted `zot` OCI registry in place of keyless Sigstore/cosign and GitHub-bound attestations (WPM-D280); and blocking fixable `HIGH`/`CRITICAL` findings plus CISA KEV with mandatory package coverage checks and expiring exceptions (WPM-D281). See [containerization-in-wpm.md](containerization-in-wpm.md).

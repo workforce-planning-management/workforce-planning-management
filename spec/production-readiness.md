@@ -101,29 +101,37 @@ has its `LICENSES/<id>/index.md`, and that no license text sits outside `LICENSE
 ## WPM-R87 — A release people can pin
 
 `.github/workflows/release.yml`, on a `v*` tag that equals the crate version:
-build the API container image from `Containerfile`, push it to GHCR by version
-and by commit, generate a CycloneDX bill of materials with `cargo cyclonedx`, and
-create a GitHub release with generated notes and the bill of materials attached.
-**Signed and attested (WPM-T195):** the image is signed by its digest with cosign (keyless: the signature names the release workflow run, and
-there is no key to keep or lose), carries SLSA build provenance (a GitHub attestation pushed to the registry), and the workflow verifies
-both before it creates the release. The `Containerfile`'s two base images are pinned by digest.
-**Scanned (WPM-T580):** before the image is pushed, `scripts/scan-image.sh` scans it for known vulnerabilities with Trivy (a container pinned by
-digest; the vulnerability database is downloaded at run time and is not pinned). A critical finding with a fix available stops the release; every
-high and critical finding is listed in the job log, and the release notes carry the counts by severity. CI's `demo-smoke` job runs the same
-script on the API image and the interface image on every push. Added 2026-12-11; it has run in CI and in releases since. What the scan does not cover, and what the project does about a finding, is in
-[SECURITY.md](../SECURITY.md) §5.
-Before tagging, CI builds the same recipe and starts the image against an empty PostgreSQL database in demo mode.
-The baseline scan proceeds once the API is ready and an unsigned workers request receives HTTP 401 (WPM-T663).
-To check an image yourself:
+builds both the API (`FROM scratch` static MUSL with `cargo-auditable`) and UI
+container images with `scripts/container-build.sh`, scans both with
+`scripts/scan-image.sh` (Trivy pinned by digest + CISA KEV catalog, mandatory
+package coverage checks, blocking fixable `HIGH` and `CRITICAL` findings and
+KEV entries), exports portable `.oci.tar` archives, generates CycloneDX 1.5
+SBOMs and SLSA v1.0 / in-toto Statement v1 provenance, signs the manifest,
+provenance, and image digests with an independently controlled Ed25519 key
+(`ssh-keygen -Y sign`, namespace `wpm-container-release`), verifies every
+signature, blob, digest, SBOM, and provenance offline with
+`scripts/container-verify.sh` (WPM-R333, WPM-D280), pushes to a replaceable OCI
+registry via `scripts/container-publish.sh`
+(`WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY`, defaulting to GHCR), and
+attaches the portable archives, SBOMs, provenance, manifest, signatures, and
+`allowed_signers` to the GitHub release. See
+[containerization-in-wpm.md](containerization-in-wpm.md).
+Before tagging, CI builds the same recipe, starts the image against an empty
+PostgreSQL database in demo mode, checks readiness and unsigned `/api/workers`
+returning HTTP 401 (WPM-T663), scans both images, and exercises offline
+sign/verify round-trips.
+To check a release bundle yourself without Google, Sigstore, or GitHub access:
 
 ```sh
-IMAGE=ghcr.io/workforce-planning-management/workforce-planning-management-api:v0.1.2   # use the tag you run
-cosign verify "$IMAGE" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/workforce-planning-management/workforce-planning-management/\.github/workflows/release\.yml@refs/tags/v'
-gh attestation verify "oci://$IMAGE" --repo workforce-planning-management/workforce-planning-management
+scripts/container-verify.sh \
+  --bundle ./release-bundle \
+  --allowed-signers deploy/signing/allowed_signers \
+  --signer-identity release@workforce-planning-management.example \
+  --load
 ```
-`compose.yaml` runs the API and PostgreSQL from a fresh clone as a **demo with
-sign-in enforcement explicitly off** (see its header).
+`compose.yaml` runs the API, UI, PostgreSQL, Redis, and demo mail server from a
+fresh clone as a hardened **demo with sign-in enforcement explicitly off** (see
+its header).
 
 ## WPM-R88 — Documents match the code
 

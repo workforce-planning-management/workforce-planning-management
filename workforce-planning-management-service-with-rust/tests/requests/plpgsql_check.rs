@@ -14,7 +14,7 @@ async fn every_plpgsql_routine_passes_plpgsql_check() {
         let required = std::env::var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_PLPGSQL_CHECK").is_ok_and(|v| v == "1");
         if sqlx::query("CREATE EXTENSION IF NOT EXISTS plpgsql_check").execute(pool).await.is_err() {
             assert!(!required, "plpgsql_check is required here and the database image does not have it");
-            eprintln!("plpgsql_check is not in this database image (see postgres-check/Dockerfile): not checked");
+            eprintln!("plpgsql_check is not in this database image (see postgres-check/Containerfile): not checked");
             return;
         }
         // Each routine with the table of one trigger that uses it (a trigger function is checked against its table).

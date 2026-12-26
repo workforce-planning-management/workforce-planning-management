@@ -9,6 +9,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Rootless Podman containerization and independent supply chain** (WPM-R330–R334, WPM-D278–D281, WPM-T834, WPM-T833, WPM-T715):
+  `FROM scratch` static MUSL API image with `cargo-auditable` and jemalloc, hardened non-root UI and compose stacks,
+  fail-closed `<SETTING>_FILE` secret mounts, shared Debian `mmdebstrap` + `buildah` base recipe (`deploy/base/`),
+  `HIGH`/`CRITICAL` + CISA KEV vulnerability scan gate with mandatory package coverage checks, independent OpenSSH
+  Ed25519 signing/offline verification replacing keyless Sigstore/cosign and GitHub attestations, self-hosted `zot`
+  registry configuration (`deploy/zot/`), Dependabot `docker` tracking for `Containerfile`s, and a 4-step independence
+  test script (`scripts/test-container-independence.sh`). See [containerization-in-wpm.md](spec/containerization-in-wpm.md)
+  and [container-supply-chain-inventory.md](spec/governance/container-supply-chain-inventory.md).
+
+### Changed
+
+- Upgraded `axa` `0.27.0` to `0.31.0` and `axa-test` `0.18.0` to `0.22.0` (with `axa-postgres-sqlx 0.2.5`,
+  `axa-cursor-pagination 0.1.7`, `axa-request-rate-limit 0.3.9`, and `axa-environment 0.2.2`), skipping the
+  seven-calendar-day cooldown at owner request, and raised the service `rust-version` to `1.99`.
+
 ## Service 0.4.0, domain rules 0.4.0 and matcher 0.3.2 - 2026-12-25
 
 - Review the [service upgrade notes](workforce-planning-management-service-with-rust/CHANGELOG.md) for

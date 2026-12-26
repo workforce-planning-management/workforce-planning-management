@@ -1,35 +1,38 @@
 #!/usr/bin/env bash
-# Scan container images built here for known vulnerabilities (WPM-T580).
+# Scan container images built here for known vulnerabilities (WPM-T580, WPM-R333, WPM-D281).
 #
-#   scripts/scan-image.sh localhost/wpm-api:ci localhost/wpm-ui:ci
+#   scripts/scan-image.sh localhost/wpm-api:local localhost/wpm-ui:local
 #
 # For each image, in Podman's local storage:
-#   1. every HIGH and CRITICAL finding is listed, fixed or not, and counted. This never fails the run;
-#   2. a CRITICAL finding that has a fix available fails the run (exit 1), after every image has been scanned.
-#
-# The scanner is Trivy, run as a container pinned by digest like every other image here
-# (scripts/check-actions-pinned.py reads this file). To move it: look up the new tag's index digest, change
-# TRIVY_IMAGE, and run this script on both images. Dependabot does not read this file.
-#
-# What is not pinned: the vulnerability database. Trivy downloads the current one each time this runs, so the same
-# image can pass today and fail tomorrow. That is the point of the scan, and it means a red run may have nothing to
-# do with the change being tested.
-#
-# What it covers: the operating-system packages in the image, and the Node packages in the interface image. The
-# service binary is not built with cargo-auditable, so Trivy cannot see the crates inside it; cargo deny reads
-# Cargo.lock for those (the deny job in ci.yml).
+#   1. Exports an OCI archive (`podman save --format oci-archive`).
+#   2. Scans OS packages, Node packages, and `cargo-auditable` crates embedded in the static
+#      API binary using digest-pinned Trivy with `--list-all-pkgs`.
+#   3. Evaluates the report via `scripts/evaluate-image-scan.py` (verifying non-zero package
+#      coverage, blocking any fixable HIGH or CRITICAL finding or CISA KEV entry not covered by
+#      a valid non-expired exception in `deploy/scan-exceptions.json`, and listing remaining
+#      unfixed HIGH/CRITICAL findings for review).
 #
 # Settings:
-#   SCAN_DETAIL=0        print the counts only, not the table of findings
-#   SCAN_COUNTS_FILE     also append one line of counts for each image to this file (the release notes use it)
-#   SCAN_WORK_DIR        where the image archives and the database go (default: a new directory under RUNNER_TEMP or TMPDIR)
-#   CONTAINER_ENGINE     default podman
+#   SCAN_DETAIL=0           print summary lines only, not the Trivy table
+#   SCAN_COUNTS_FILE        append one summary line per image to this file
+#   SCAN_WORK_DIR           work directory for OCI archives, reports, and DB cache
+#   SCAN_SKIP_DB_UPDATE=1   reuse cached vulnerability DB without network access
+#   SCAN_KEV_FILE           path to cached CISA KEV JSON (avoids downloading it)
+#   SCAN_OFFLINE=1          skip both DB download and CISA KEV download
+#   CONTAINER_ENGINE        default: podman
+#   EXCEPTIONS_FILE         default: deploy/scan-exceptions.json
 set -euo pipefail
 
 TRIVY_VERSION=0.77.0 # keep the same as the tag in TRIVY_IMAGE
 TRIVY_IMAGE="ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+KEV_URL="https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 
+root="$(cd "$(dirname "$0")/.." && pwd)"
 engine="${CONTAINER_ENGINE:-podman}"
+exceptions="${EXCEPTIONS_FILE:-${root}/deploy/scan-exceptions.json}"
+offline="${SCAN_OFFLINE:-0}"
+skip_db="${SCAN_SKIP_DB_UPDATE:-$offline}"
+
 [ "$#" -ge 1 ] || { echo "usage: $0 <image> [<image> ...]" >&2; exit 2; }
 
 work="${SCAN_WORK_DIR:-$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/scan-image.XXXXXX")}"
@@ -39,59 +42,70 @@ trivy() {
   "$engine" run --rm --security-opt label=disable -v "$work:/work" "$TRIVY_IMAGE" --cache-dir /work/cache "$@"
 }
 
-echo "== Trivy ${TRIVY_VERSION}: downloading the current vulnerability database (not pinned)"
-trivy image --download-db-only --quiet
-trivy version
-database=$(trivy version --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["VulnerabilityDB"]["UpdatedAt"][:10])')
+if [ "$skip_db" != "1" ]; then
+  echo "== Trivy ${TRIVY_VERSION}: downloading the current vulnerability database (not pinned)"
+  trivy image --download-db-only --quiet
+else
+  echo "== Trivy ${TRIVY_VERSION}: offline mode (reusing cached vulnerability database)"
+fi
+database="$(trivy version --format json | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("VulnerabilityDB") or {}).get("UpdatedAt","unknown")[:10])')"
+
+kev_args=()
+if [ -n "${SCAN_KEV_FILE:-}" ]; then
+  kev_args=(--kev "$SCAN_KEV_FILE")
+elif [ "$offline" != "1" ]; then
+  kev_file="$work/cisa-kev.json"
+  if curl -fsSL --max-time 30 -o "$kev_file" "$KEV_URL"; then
+    kev_args=(--kev "$kev_file")
+  else
+    echo "warning: could not download CISA KEV feed; continuing without live KEV enrichment" >&2
+  fi
+fi
 
 failed=0
 number=0
 for image in "$@"; do
   number=$((number + 1))
-  archive="image-${number}.tar"
+  archive="image-${number}.oci.tar"
+  oci_dir="image-${number}.oci"
   report="report-${number}.json"
   echo
   echo "== $image"
-  rm -f "$work/$archive"
-  "$engine" save --output "$work/$archive" "$image"
+  rm -rf "$work/$archive" "$work/$oci_dir"
+  "$engine" save --format oci-archive --output "$work/$archive" "$image"
+  mkdir -p "$work/$oci_dir"
+  tar -xf "$work/$archive" -C "$work/$oci_dir"
 
-  # 1. The record: every HIGH and CRITICAL finding, fixed or not. Never fails.
-  trivy image --input "/work/$archive" --scanners vuln --skip-db-update --quiet \
-    --severity HIGH,CRITICAL --exit-code 0 --format json --output "/work/$report"
-  counts=$(python3 - "$work/$report" <<'PY'
-import json, sys
+  trivy image --input "/work/$oci_dir" --scanners vuln --skip-db-update --list-all-pkgs --quiet \
+    --exit-code 0 --format json --output "/work/$report"
 
-found = {"CRITICAL": [0, 0], "HIGH": [0, 0]}
-for result in json.load(open(sys.argv[1])).get("Results") or []:
-    for finding in result.get("Vulnerabilities") or []:
-        tally = found.get(finding.get("Severity"))
-        if tally is not None:
-            tally[0] += 1
-            tally[1] += finding.get("Status") == "fixed"
-print(
-    f"critical {found['CRITICAL'][0]} ({found['CRITICAL'][1]} with a fix available), "
-    f"high {found['HIGH'][0]} ({found['HIGH'][1]} with a fix available)"
-)
-PY
-  )
-  line="Image scan of \`$image\` (Trivy ${TRIVY_VERSION}, vulnerability database of ${database}): ${counts}."
-  echo "$line"
+  if [ "${SCAN_DETAIL:-1}" != "0" ]; then
+    trivy image --input "/work/$oci_dir" --scanners vuln --skip-db-update --quiet \
+      --severity HIGH,CRITICAL --exit-code 0 --format table || true
+  fi
+
+  set +e
+  eval_out="$(python3 "${root}/scripts/evaluate-image-scan.py" \
+    --report "$work/$report" \
+    --image "$image" \
+    --exceptions "$exceptions" \
+    "${kev_args[@]}" 2>&1)"
+  eval_rc=$?
+  set -e
+
+  echo "$eval_out"
+  summary_line="$(printf '%s\n' "$eval_out" | head -n 1)"
+  line="Image scan of \`$image\` (Trivy ${TRIVY_VERSION}, vulnerability database of ${database}): ${summary_line}"
   [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
   [ -z "${SCAN_COUNTS_FILE:-}" ] || echo "$line" >> "$SCAN_COUNTS_FILE"
-  if [ "${SCAN_DETAIL:-1}" != 0 ]; then
-    trivy image --input "/work/$archive" --scanners vuln --skip-db-update --quiet \
-      --severity HIGH,CRITICAL --exit-code 0 --format table
-  fi
 
-  # 2. The gate: a CRITICAL finding with a fix available.
-  if trivy image --input "/work/$archive" --scanners vuln --skip-db-update --quiet \
-    --severity CRITICAL --ignore-unfixed --exit-code 1 --format table; then
-    echo "gate: no critical finding with a fix available in $image"
-  else
-    echo "gate: FAILED, $image has a critical finding with a fix available (or the scan itself failed)" >&2
+  if [ "$eval_rc" -ne 0 ]; then
+    echo "gate: FAILED for $image" >&2
     failed=1
+  else
+    echo "gate: PASSED for $image"
   fi
-  rm -f "$work/$archive"
+  rm -rf "$work/$archive" "$work/$oci_dir"
 done
 
 exit "$failed"

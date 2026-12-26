@@ -88,6 +88,7 @@ can complete their own assessment from it:
   audit trail (WPM-T585).
 - [penetration-test-scope.md](governance/penetration-test-scope.md): the scope for an independent penetration test
   (WPM-T587).
+- [container-supply-chain-inventory.md](governance/container-supply-chain-inventory.md): every container image, tool download, package mirror, vulnerability database, signing mechanism, CI helper, registry, and identity provider, with independent replacements (WPM-R330, WPM-T834).
 - [record-of-processing.md](governance/record-of-processing.md): a record of
   processing activities, one row per purpose.
 - [retention-schedule.md](governance/retention-schedule.md): R91.

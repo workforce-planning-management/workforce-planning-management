@@ -170,3 +170,42 @@ test-demo:
 .PHONY: test-github-discussions
 test-github-discussions:
 	./bin/test-github-discussions
+
+##
+# make container-policy: Check container supply-chain, pinning, hardening, and offline verification self-tests.
+##
+.PHONY: container-policy
+container-policy:
+	python3 scripts/check-container-policy.py --self-test
+	python3 scripts/check-container-policy.py
+	python3 scripts/evaluate-image-scan.py --self-test
+	python3 scripts/check-image-digests.py --self-test
+	bash scripts/container-verify.sh --self-test
+
+##
+# make container-build: Build all WPM OCI images with rootless Podman.
+##
+.PHONY: container-build
+container-build:
+	bash scripts/container-build.sh all
+
+##
+# make container-scan: Scan built API and UI images (HIGH/CRITICAL + CISA KEV + package coverage).
+##
+.PHONY: container-scan
+container-scan:
+	bash scripts/scan-image.sh localhost/wpm-api:local localhost/wpm-ui:local
+
+##
+# make container-smoke: Run hardened smoke checks against built API (FROM scratch) and UI images.
+##
+.PHONY: container-smoke
+container-smoke:
+	bash scripts/container-smoke.sh
+
+##
+# make container-independence: Run the four-step Podman independence verification.
+##
+.PHONY: container-independence
+container-independence:
+	bash scripts/test-container-independence.sh
