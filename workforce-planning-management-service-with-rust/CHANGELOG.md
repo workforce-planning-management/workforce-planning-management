@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-26
+
 ### Added
 
 - **Fail-closed `<SETTING>_FILE` secret mounts** (WPM-R332, WPM-D279, WPM-T834): `REDIS_URL_FILE`,

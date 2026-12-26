@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-26
+
+### Changed
+
+- Require matcher 0.3.3 and update `jiff` 1.1.1 and `uuid` 1.30.0.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added
