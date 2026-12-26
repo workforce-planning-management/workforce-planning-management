@@ -9,6 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependency refresh, Stalwart 1.3.2, Keycloak 26.8.4, and Lily mobile pin update** (WPM-T835): updated Cargo
+  lockfiles (`rusty_paseto 0.10.2` resolving `RUSTSEC-2026-0714`), npm packages across UI and site (holding
+  `typescript` at `^6.0.3` until `typescript-eslint` and `svelte-check` support TypeScript 7), Stalwart (`v1.3.2` +
+  CLI `2.0.2` with `defaultHostname`), Keycloak (`26.8.4`), GitHub Actions (`taiki-e/install-action v2.91.10`,
+  `actions/upload-pages-artifact v5.0.1`), CI tools (`zizmor 1.33.1`, `cargo-nextest 0.9.154`, `oha 1.17.0`,
+  `cargo-deny 0.22.3`), and the mobile apps' Lily Design System pin (`5fa23cf2cf`, `com.lilydesignsystem`).
+  Supersedes Dependabot PRs #115, #116, and #117.
+
 ## Service 0.4.1, domain rules 0.4.1 and matcher 0.3.3 - 2026-12-26
 
 ### Added

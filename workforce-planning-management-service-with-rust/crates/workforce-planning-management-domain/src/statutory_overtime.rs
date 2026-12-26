@@ -470,7 +470,7 @@ pub fn derive(status: Status, rules: &Rules, days: &[u32], month_before_minutes:
     derive_kinds(status, rules, &days, month_before_minutes)
 }
 
-/// [`derive`] with the kind of each day, so a rest day or a holiday is paid at its own multiplier where the rules set one.
+/// [`derive()`] with the kind of each day, so a rest day or a holiday is paid at its own multiplier where the rules set one.
 #[must_use]
 pub fn derive_kinds(
     status: Status,

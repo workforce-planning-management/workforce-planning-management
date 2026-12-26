@@ -119,10 +119,10 @@ echo "== 2. starting hardened postgres and redis on isolated network"
   "$pg_image" >/dev/null
 
 for _ in $(seq 1 40); do
-  "$engine" exec "$pg" pg_isready -U postgres -d wpm_smoke >/dev/null 2>&1 && break
+  "$engine" exec "$pg" pg_isready -h 127.0.0.1 -U postgres -d wpm_smoke >/dev/null 2>&1 && break
   sleep 1
 done
-"$engine" exec "$pg" pg_isready -U postgres -d wpm_smoke >/dev/null
+"$engine" exec "$pg" pg_isready -h 127.0.0.1 -U postgres -d wpm_smoke >/dev/null
 
 "$engine" run -d --name "$redis" --network "$net" --network-alias redis \
   --user=999:1000 --read-only --cap-drop=ALL --security-opt=no-new-privileges \

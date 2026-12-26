@@ -32,6 +32,11 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     labels: ["dependencies", "javascript"]
+    # TypeScript 7 (`tsgo`) needs `@sveltejs/ts-content-mapper` in `svelte-check` and is outside `typescript-eslint` 8's
+    # peer range (`<6.1.0`), while `syncpack` keeps the UI and the site on one TypeScript version.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       routine:
         update-types: ["minor", "patch"]
@@ -45,6 +50,11 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     labels: ["dependencies", "javascript"]
+    # TypeScript 7 (`tsgo`) needs `@sveltejs/ts-content-mapper` in `svelte-check` and is outside `typescript-eslint` 8's
+    # peer range (`<6.1.0`), while `syncpack` keeps the UI and the site on one TypeScript version.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       routine:
         update-types: ["minor", "patch"]

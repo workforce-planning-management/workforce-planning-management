@@ -17,8 +17,8 @@ pub fn today() -> Date {
     date_of(Timestamp::now())
 }
 
-/// The UTC calendar date of an instant (a [`Timestamp`] or a row's
-/// [`SqlTimestamp`](crate::sql_time::SqlTimestamp)), as `chrono`'s `date_naive`.
+/// The UTC calendar date of an instant (a [`Timestamp`] or the service's
+/// `sql_time::SqlTimestamp`), as `chrono`'s `date_naive`.
 #[must_use]
 pub fn date_of(at: impl Into<Timestamp>) -> Date {
     at.into().to_zoned_datetime(TimeZone::UTC).date()

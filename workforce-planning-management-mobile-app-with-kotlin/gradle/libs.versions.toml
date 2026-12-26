@@ -32,8 +32,8 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
-lily-compose = { module = "io.github.lilydesignsystem:lily-compose", version.ref = "lily" }
-lily-compose-themes = { module = "io.github.lilydesignsystem:lily-compose-themes", version.ref = "lily" }
+lily-compose = { module = "com.lilydesignsystem:lily-compose", version.ref = "lily" }
+lily-compose-themes = { module = "com.lilydesignsystem:lily-compose-themes", version.ref = "lily" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
