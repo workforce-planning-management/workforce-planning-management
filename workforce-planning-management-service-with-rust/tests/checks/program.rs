@@ -1,7 +1,7 @@
 //! The program itself, run as an operator runs it (WPM-T802): `check`, `db`, `task`, `start` and `scheduler`. The other suites build
 //! the router inside the test, so nothing else runs the order of a start (name check, migration, bind, listen) or a clean stop.
 //!
-//! All but `check` are `#[ignore]`d: they need PostgreSQL (`DATABASE_URL`, a role that may create a database), and each makes and
+//! All but `check` and the scheduler configuration check are `#[ignore]`d: they need PostgreSQL (`DATABASE_URL`, a role that may create a database), and each makes and
 //! drops its own. They wait on what the program logs, never on a clock (WPM-D240).
 
 use std::process::Stdio;
@@ -62,6 +62,7 @@ impl Database {
             .args(args)
             .env("APP_ENV", "development")
             .env("DB_URL", &self.url)
+            .env_remove("DB_URL_FILE")
             .env(SETTING, "drill-one")
             .env("LOG_FORMAT", "json")
             .env_remove("DATABASE_URL")
@@ -255,9 +256,63 @@ async fn a_start_migrates_binds_serves_and_stops_when_asked() {
     database.drop().await;
 }
 
+#[tokio::test]
+async fn scheduler_listing_needs_no_settings_but_a_run_refuses_an_unreadable_address() {
+    let missing = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    let command = |args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_workforce-planning-management"));
+        command
+            .args(args)
+            .env_remove("DB_URL")
+            .env_remove("DATABASE_URL")
+            .env("APP_ENV", "development")
+            .env("DB_URL_FILE", &missing)
+            .kill_on_drop(true);
+        command
+    };
+    let (ok, list) = finished(command(&["scheduler", "--list"])).await;
+    assert!(ok && list.contains("webhook_deliver"), "{list}");
+    let (ok, error) = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        finished(command(&["scheduler", "--tag", "wpm"])),
+    )
+    .await
+    .expect("configuration error before the first turn");
+    assert!(
+        !ok && error.contains("DB_URL_FILE") && !error.contains("panicked"),
+        "{error}"
+    );
+}
+
+/// Remove the address even if an assertion fails or the scheduler times out.
+struct MountedAddress(std::path::PathBuf);
+
+impl MountedAddress {
+    fn new(database: &Database) -> Self {
+        let path = std::env::temp_dir().join(&database.name);
+        let mut options = std::fs::OpenOptions::new();
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options
+            .create_new(true)
+            .write(true)
+            .open(&path)
+            .expect("create mount");
+        let mount = Self(path);
+        std::io::Write::write_all(&mut file, database.url.as_bytes()).expect("write mount");
+        mount
+    }
+}
+
+impl Drop for MountedAddress {
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.0).expect("remove mount");
+    }
+}
+
 /// The scheduler starts with `job` last run long ago, is asked to stop as soon as it has started the missed run, and ends. Gives
 /// whether the run was recorded as a success, and the log.
-async fn a_missed_run_of(job: &str, tag: &str) -> (bool, String) {
+async fn a_missed_run_of(job: &str, tag: &str, mounted: bool) -> (bool, String) {
     let database = Database::new().await;
     let (ok, text) = database.run(&["db", "migrate"]).await;
     assert!(ok, "{text}");
@@ -271,8 +326,18 @@ async fn a_missed_run_of(job: &str, tag: &str) -> (bool, String) {
     command
         .env_remove("WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL")
         .env_remove("WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN");
+    let _mount = mounted.then(|| {
+        let mount = MountedAddress::new(&database);
+        command.env_remove("DB_URL").env("DB_URL_FILE", &mount.0);
+        mount
+    });
     let mut scheduler = Running::new(command);
-    let line = scheduler.until("a run was missed").await;
+    let line = tokio::time::timeout(
+        std::time::Duration::from_secs(20),
+        scheduler.until("a run was missed"),
+    )
+    .await
+    .expect("missed job should start immediately");
     assert!(line.contains(job), "{line}");
     let (ok, text) = scheduler.stop().await;
     assert!(ok, "a stop that was asked for is not a failure: {text}");
@@ -289,15 +354,17 @@ async fn a_missed_run_of(job: &str, tag: &str) -> (bool, String) {
 #[tokio::test]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test main -- --ignored`"]
 async fn the_scheduler_makes_up_a_missed_run_and_lets_it_finish_before_it_stops() {
-    let (recorded, text) = a_missed_run_of("idempotency_purge", "wpm").await;
-    assert!(recorded, "{text}");
+    for mounted in [false, true] {
+        let (recorded, text) = a_missed_run_of("idempotency_purge", "wpm", mounted).await;
+        assert!(recorded, "{text}");
+    }
 }
 
 #[tokio::test]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test main -- --ignored`"]
 async fn a_job_that_fails_is_logged_and_not_recorded_as_a_success() {
     // With no SCIM server set, every run of this job fails.
-    let (recorded, text) = a_missed_run_of("scim_push", "scim").await;
+    let (recorded, text) = a_missed_run_of("scim_push", "scim", false).await;
     assert!(!recorded, "{text}");
     assert!(text.contains("scheduled job exited with failure"), "{text}");
 }

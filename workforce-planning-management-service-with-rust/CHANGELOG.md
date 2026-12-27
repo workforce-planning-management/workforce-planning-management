@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Scheduler history now uses the same database settings as tasks, including mounted credentials.
+  Listing jobs works without database settings. An unreadable mount gives a startup error (WPM-T838).
+
 - Each webhook run claims at most 200 deliveries, with up to 50 per subscriber and 16 concurrent sends.
   A delayed subscription read or DNS lookup cannot start a late HTTP request (WPM-T837).
 

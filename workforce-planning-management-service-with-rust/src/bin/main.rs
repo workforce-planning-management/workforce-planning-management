@@ -37,7 +37,6 @@ async fn main() -> axa::Result<()> {
     if let Some((first, rest)) = arguments.split_first()
         && first == "scheduler"
     {
-        axa::logger::init(env!("CARGO_CRATE_NAME"), &App::logging());
         return scheduler::run(rest).await;
     }
     App::run(axa::cli::parse(

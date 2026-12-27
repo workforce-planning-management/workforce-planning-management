@@ -290,11 +290,6 @@ fn setting(name: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
     }
 }
 
-/// The database's address as the server finds it, for the scheduler, which has no application context.
-pub(crate) fn database_url() -> Option<String> {
-    setting("DB_URL", |name| std::env::var(name).ok())
-}
-
 /// How long one statement may run on the server's connections before the database cancels it, in milliseconds (WPM-R307).
 const DEFAULT_STATEMENT_TIMEOUT_MS: u64 = 10_000;
 /// How long a statement may wait for a lock before the database gives up, in milliseconds (WPM-R307).
@@ -499,14 +494,12 @@ impl App {
     )]
     pub fn logging() -> Logger {
         let environment = Environment::from_env();
-        Self::config(&environment).map_or_else(
+        Self::task_config(&environment).map_or_else(
             |_| {
                 let mut logger =
-                    Config::from_lookup(&Environment::Development, &defaults(), |name| {
-                        setting(name, |name| std::env::var(name).ok())
-                    })
-                    .map(|config| config.logger)
-                    .expect("the development defaults need no settings");
+                    Config::from_lookup(&Environment::Development, &defaults(), |_| None)
+                        .map(|config| config.logger)
+                        .expect("the development defaults need no settings");
                 logger.override_filter = Some(log_filter(logger.level));
                 logger
             },

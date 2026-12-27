@@ -9114,9 +9114,12 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       selected 50 rows for a single subscriber. The PostgreSQL build checked 1,423 queries on 155 migrations.
       Four focused webhook unit tests and five webhook request tests passed, including a controlled deadline
       and recovery after a failed delivery. No sustained production load was measured.
-- [ ] WPM-T838 (2026-12-27) **Use the service's database settings for scheduler history.** *(WPM-D279, WPM-T831)* P1.
-      The separate lookup in `9da7063c` overlooks `DB_URL_FILE`. Share the resolver, test catch-up and last success
-      with only a mounted address and handle an unreadable file without a panic, including for `scheduler --list`.
+- [x] WPM-T838 (2026-12-27) **Use the service's database settings for scheduler history.** *(WPM-D279, WPM-T831)* P1.
+      Replaced the separate lookup from `9da7063c` with the same configuration that tasks use. The scheduler
+      validates settings after listing and argument handling and reads mounted credentials again on a new connection.
+      Eight scheduler unit tests and five program and schedule checks passed. Verified catch-up and a later success
+      on PostgreSQL with both direct and file settings in separate runs. With a missing `DB_URL_FILE`, `--list`
+      printed 14 jobs and `--tag wpm` exited 1 with a configuration error. No live SCIM provider was contacted.
 - [x] WPM-T839 (2026-12-27) **Keep a load log through a refused start.** *(WPM-R120)* P1.
       `647a8634` emptied `LOAD_LOG` before checking the port. The script now resolves the path from the caller's
       directory and replaces the log on the first service start. Tests preserve its contents through an occupied

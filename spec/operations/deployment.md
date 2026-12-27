@@ -243,6 +243,11 @@ recurring task for the service's scheduler (`cargo run -- scheduler --tag wpm`; 
 `--list` shows the jobs). Run **one** scheduler per deployment; every task is idempotent, so a second one is untidy, not harmful. A
 test fails if a task is neither scheduled there nor named as run by hand. Or schedule each with cron, a timer or a Kubernetes CronJob.
 
+**Scheduler configuration** (WPM-D279, WPM-T838). The scheduler reads its history and records successful runs
+with the task configuration, including a mounted `DB_URL_FILE`. A conflicting or unreadable address file stops
+startup with a configuration error. Listing jobs needs no configuration or database. If the configured database
+or history table is temporarily unavailable, the scheduler logs the failure and keeps the schedule.
+
 **Stopping and missed runs** (WPM-T790). On SIGTERM or SIGINT the scheduler starts nothing new and waits for the jobs that are
 running, so give it a grace period longer than your slowest job; a second signal ends the wait. It records when each job last
 succeeded (`scheduled_jobs`), and at start runs at once, one time, any job that should have run since. That makes up a day's
