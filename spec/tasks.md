@@ -9134,10 +9134,14 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       This check establishes no impact on a deployed service.
 - [x] WPM-T842 (2026-12-27) **Remove generated Python bytecode from version control.**
       `5e8f616a` included compiled files. `47f80500` removed them. Verified that Git tracks no `*.pyc` files at `248c533a`.
-- [ ] WPM-T843 (2026-12-27) **Keep unrelated changes independently reviewable.**
+- [x] WPM-T843 (2026-12-27) **Keep unrelated changes independently reviewable.**
       `5e8f616a` bundled 313 files across deployment, login, payroll, load testing and documentation.
-      Apply the one-change-per-commit rule in [the Git guide](../AGENTS/git-and-releases.md) during review.
-      Check that each fix includes its specification and negative tests and can be reverted independently.
+      The [pull request template](../.github/pull_request_template.md) now asks reviewers to check the scope
+      of each commit, the staged files, regression evidence and whether fixes can be reverted independently.
+      Reviewed `2ae69a96` and `19a2ac97` against [the Git guide](../AGENTS/git-and-releases.md). Both include
+      a specification and negative tests. A reverse patch check passed separately for each with zero context,
+      excluding generated counts, which need regeneration after a revert. The template passed Markdown lint.
+      This is a review checklist. No history was rewritten and no hosted pull request was opened.
 - [x] WPM-T844 (2026-12-27) **Use the selected database throughout each operation.** *(WPM-R335, WPM-D282)* P0 A.
       The wrappers set both URL names and remove inherited file settings. Parallel tests also discard the caller's
       DDL connection. Two concurrent PostgreSQL tests created the same table in separate clones and left no clones
