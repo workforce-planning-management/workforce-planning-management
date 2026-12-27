@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-27 (WPM-T846). Pinned the iOS build to Lily `8173b0d0b0`.
+
 - 2026-12-25 (WPM-T831). A failed retry of the same leave request or cancellation restarts its ten-minute retry window.
 
 - 2026-12-24: A redirect is not followed, so a request and its token go only to the address the person gave; Android already did this (WPM-T794). The core reads and builds

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated the Lily date-time and time-zone pickers to 0.4.1 and refreshed the transitive dependencies (WPM-T846).
+
 - Updated `@lilydesignsystem/*`, `@sveltejs/kit 3.7.0`, `@sveltejs/vite-plugin-svelte 7.4.0`,
   `@sveltejs/adapter-node 6.0.8`, `svelte 5.63.0`, `svelte-check 4.8.2`, `vite 8.4.6`, `globals 17.15.1`, and
   `typescript-eslint 8.77.0` (holding `typescript` at `^6.0.3` for `typescript-eslint` and `svelte-check`

@@ -9159,3 +9159,12 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       The first eight wrapper tests failed before the fixes. All 12 now pass in `scripts/test-operational-isolation.py`,
       including collisions and failed creates. ShellCheck passed on the five changed scripts. The full Rust request
       suite and hosted CI were not run locally.
+
+### Dependency and release handoff (2026-12-27)
+
+- [x] WPM-T846 (2026-12-27) **Refresh the service, web and mobile dependencies.** *(WPM-T835, WPM-D226)*
+      Raised the axa and axa-test patch versions and refreshed the service, UI and site lockfiles with the age
+      delay waived for this update. Both mobile builds use Lily `8173b0d0b0`. The shared Kotlin versions still match.
+      Kept TypeScript 6 while typescript-eslint requires a version below 6.1. Cargo deny, syncpack, the three
+      pnpm audits and 612 UI tests passed. All ten image digests were current. GitHub listed no open Dependabot
+      pull requests or issues. The alerts API reported that alerts are disabled. Mobile builds run in CI.

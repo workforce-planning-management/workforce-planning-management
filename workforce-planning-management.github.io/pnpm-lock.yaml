@@ -158,8 +158,8 @@ packages:
       '@lilydesignsystem/svelte-headless': '>=0.4.0 <1.0.0'
       svelte: ^5.29.0
 
-  '@lilydesignsystem/svelte-time-zone-picker@0.4.0':
-    resolution: {integrity: sha512-93OZWKR4Rk59xmoxEJ0C1pMnoZj29TGKVUR4B68qFxqKccmziUg6dzcSVql+WshHQf07DyRNfjBejikA6X1idg==}
+  '@lilydesignsystem/svelte-time-zone-picker@0.4.1':
+    resolution: {integrity: sha512-nJ/TZdN1VrLssyQPpXxKMT4PNpFu21sXVoCJ3sKlMnzVhUDqGecgLGnL/D3prG3Tp7WUYCzluLlTMypU03I4Ng==}
     engines: {node: '>=26'}
     peerDependencies:
       '@lilydesignsystem/svelte-headless': '>=0.4.0 <1.0.0'
@@ -532,8 +532,8 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
-  magic-string@1.5.1:
-    resolution: {integrity: sha512-moag5MKy0yEu7j9XCuhob2sKCCnflNEAS3hIDi1Pra8zmU+V+A2rLXYzIvibdYWyAXW6ZPhYBMcgGsweR+uEWA==}
+  magic-string@1.5.3:
+    resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
@@ -623,12 +623,12 @@ packages:
     resolution: {integrity: sha512-tCXMsu5zRW6DY8VEoHUhC+FQrrq9zNWW0/TijEaP4RJVYildSl2M5MwWtYyE+NPBS45/sI571jeT6OGDH5Ts5Q==}
     engines: {node: '>=18'}
 
-  tinybench@6.2.5:
-    resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
+  tinybench@6.2.6:
+    resolution: {integrity: sha512-0VTuwLCnhglnPcrN1N4QAE2OIjYP25YJy6/o5YEYG6I9vrJ+z60WX4tLgozOyxo4M5P0XwLO/SnwPfH+mlR/Yg==}
     engines: {node: '>=20.0.0'}
 
-  tinyexec@1.5.1:
-    resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
+  tinyexec@1.6.0:
+    resolution: {integrity: sha512-0NVlXz0MHQ2c6UkCEgasj3w0M8hMj3KBF1Gy35yH0yJtOowfcoRj3pei9jZYJz5a4Z4MMLL/S7/5d2Tg0fX4Cw==}
     engines: {node: '>=18'}
 
   tinyglobby@0.2.17:
@@ -815,7 +815,7 @@ snapshots:
       '@lilydesignsystem/svelte-share-picker': 0.4.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
       '@lilydesignsystem/svelte-text-size-picker': 0.5.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
       '@lilydesignsystem/svelte-theme-picker': 0.7.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
-      '@lilydesignsystem/svelte-time-zone-picker': 0.4.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
+      '@lilydesignsystem/svelte-time-zone-picker': 0.4.1(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)
       svelte: 5.63.0
 
   '@lilydesignsystem/svelte-search-picker@0.3.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)':
@@ -838,7 +838,7 @@ snapshots:
       '@lilydesignsystem/svelte-headless': 0.24.0(svelte@5.63.0)
       svelte: 5.63.0
 
-  '@lilydesignsystem/svelte-time-zone-picker@0.4.0(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)':
+  '@lilydesignsystem/svelte-time-zone-picker@0.4.1(@lilydesignsystem/svelte-headless@0.24.0(svelte@5.63.0))(svelte@5.63.0)':
     dependencies:
       '@lilydesignsystem/svelte-headless': 0.24.0(svelte@5.63.0)
       svelte: 5.63.0
@@ -924,7 +924,7 @@ snapshots:
       cookie: 2.0.2
       devalue: 6.0.4
       esm-env: 1.2.2
-      magic-string: 1.5.1
+      magic-string: 1.5.3
       mrmime: 2.0.1
       sirv: 3.0.2
       svelte: 5.63.0
@@ -977,7 +977,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
-      magic-string: 1.5.1
+      magic-string: 1.5.3
     optionalDependencies:
       vite: 8.4.6(@types/node@26.6.12)
 
@@ -1093,7 +1093,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  magic-string@1.5.1:
+  magic-string@1.5.3:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
@@ -1202,9 +1202,9 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  tinybench@6.2.5: {}
+  tinybench@6.2.6: {}
 
-  tinyexec@1.5.1: {}
+  tinyexec@1.6.0: {}
 
   tinyglobby@0.2.17:
     dependencies:
@@ -1242,12 +1242,12 @@ snapshots:
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
-      magic-string: 1.5.1
+      magic-string: 1.5.3
       obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.5.1
+      tinybench: 6.2.6
+      tinyexec: 1.6.0
       tinyglobby: 0.2.17
       vite: 8.4.6(@types/node@26.6.12)
       why-is-node-running: 3.2.1
