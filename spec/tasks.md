@@ -9113,7 +9113,12 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       at most 16 at once and no overlap for one subscriber. The remaining 1,300 rows had zero attempts. The SQL
       selected 50 rows for a single subscriber. The PostgreSQL build checked 1,423 queries on 155 migrations.
       Four focused webhook unit tests and five webhook request tests passed, including a controlled deadline
-      and recovery after a failed delivery. No sustained production load was measured.
+      and recovery after a failed delivery. Clippy flagged a fixed delay in the receiver test. Replaced it with
+      a barrier (WPM-D240) and observed exactly 16 concurrent sends. Formatting and Clippy with warnings denied
+      passed for the service library, binary and main test target. Across WPM-T837 and WPM-T838, 22 focused tests
+      passed. The separate default run passed 271 library tests and 25 checks, with 372 ignored. The macOS test
+      linker warned `__eh_frame section too large (max 16MB)` about exception handling performance.
+      No sustained production load was measured.
 - [x] WPM-T838 (2026-12-27) **Use the service's database settings for scheduler history.** *(WPM-D279, WPM-T831)* P1.
       Replaced the separate lookup from `9da7063c` with the same configuration that tasks use. The scheduler
       validates settings after listing and argument handling and reads mounted credentials again on a new connection.

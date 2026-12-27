@@ -430,8 +430,8 @@ async fn the_log_is_kept_for_its_period_and_no_longer() {
     .await;
 }
 
-/// WPM-T837. The oldest subscriber cannot consume the whole batch. Hold requests open long enough
-/// to observe overlap, without relying on a minimum level of parallelism on a busy runner.
+/// WPM-T837. Hold the first wave until all 16 slots are occupied (WPM-D240).
+/// The oldest subscriber cannot consume the whole batch.
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`)"]
@@ -444,12 +444,17 @@ async fn a_large_backlog_is_shared_and_sends_are_bounded() {
         let peak = Arc::new(AtomicUsize::new(0));
         let seen = peak.clone();
         let active = Arc::new(AtomicUsize::new(0));
+        let arrivals = Arc::new(AtomicUsize::new(0));
+        let first_wave = Arc::new(tokio::sync::Barrier::new(16));
         let app = Router::new().route("/hook", post(move || {
             let (active, seen) = (active.clone(), seen.clone());
+            let (arrivals, first_wave) = (arrivals.clone(), first_wave.clone());
             async move {
                 let n = active.fetch_add(1, Ordering::SeqCst);
                 seen.fetch_max(n + 1, Ordering::SeqCst);
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                if arrivals.fetch_add(1, Ordering::SeqCst) < 16 {
+                    first_wave.wait().await;
+                }
                 active.fetch_sub(1, Ordering::SeqCst);
                 StatusCode::NO_CONTENT
             }
@@ -471,7 +476,7 @@ async fn a_large_backlog_is_shared_and_sends_are_bounded() {
         let result = run(&ctx, Timestamp::now()).await.unwrap();
         receiver.abort();
         assert_eq!(result, Summary { delivered: 200, ..Summary::default() });
-        assert!((1..=16).contains(&peak.load(Ordering::SeqCst)));
+        assert_eq!(peak.load(Ordering::SeqCst), 16);
         let counts: Vec<(i64, i64)> = sqlx::query_as(
             "SELECT count(*) FILTER (WHERE status = 'delivered'),
                     count(*) FILTER (WHERE status = 'pending' AND attempts = 0 AND next_attempt_at <= now())
