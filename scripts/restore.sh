@@ -31,6 +31,9 @@ dump="${1:?usage: restore.sh [--skip-replay] DUMP TARGET_DATABASE_URL [LEDGER_FI
 target="${2:?usage: restore.sh [--skip-replay] DUMP TARGET_DATABASE_URL [LEDGER_FILE]}"
 ledger="${3:-}"
 
+# WPM-R335. The archive and replay must agree even in a configured service shell.
+unset DB_URL_FILE DATABASE_URL_FILE
+
 # Check the replay inputs before importing the archive.
 if [ "$skip" != "1" ]; then
   : "${WORKFORCE_PLANNING_MANAGEMENT_BIN:?set WORKFORCE_PLANNING_MANAGEMENT_BIN to the service binary so erasures can be replayed (or pass --skip-replay)}"
@@ -190,12 +193,13 @@ SQL
 if [ "$skip" = "1" ]; then
   check_roles
   echo "WARNING: erasures were NOT replayed. Anyone erased after this backup is back." >&2
-  echo "Run: DATABASE_URL=… \$WORKFORCE_PLANNING_MANAGEMENT_BIN task replay_erasures [file:LEDGER_FILE] before starting the service." >&2
+  echo "Run: env -u DB_URL_FILE -u DATABASE_URL_FILE DB_URL=… DATABASE_URL=… \$WORKFORCE_PLANNING_MANAGEMENT_BIN task replay_erasures [file:LEDGER_FILE] before starting the service." >&2
   exit 0
 fi
 args=()
 [ -n "$ledger" ] && args+=("file:$ledger")
-DATABASE_URL="$target" APP_ENV="${APP_ENV:-production}" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"} || {
+DB_URL="$target" DATABASE_URL="$target" APP_ENV="${APP_ENV:-production}" \
+  "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"} || {
   status=$?
   echo "Archive restored. Keep the service offline. Correct the error and rerun task replay_erasures with the original replay arguments." >&2
   exit "$status"

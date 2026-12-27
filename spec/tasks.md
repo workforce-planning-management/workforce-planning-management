@@ -9098,5 +9098,87 @@ With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay
       Fixed two `rustdoc` link warnings in `workforce-planning-management-domain` (`dates.rs` and `statutory_overtime.rs`) and rebuilt `workforce-planning-management.github.io` to verify all 53 locale sitemaps (`sync-sitemaps.mjs --check`).
       **Verified:** `cargo deny check` passed on service and matcher (`advisories ok, bans ok, licenses ok, sources ok`); `scripts/check-image-digests.py --report` reported 10/10 images current; `localhost/wpm-stalwart:local` built and reached `wpm: mail is ready` in 5 s under Podman 6.2.1 with `defaultHostname`; `npx syncpack lint` reported no issues; `scripts/ci-local.sh --fast` passed 31/33 gates on the first pass (matcher: 65 unit, 7 contract, 1 doctest; service/domain/entity-ref: 1,662 nextest; UI: 73 files, 612 tests, size budget 137,614 frame bytes; site: 8 files, 110 tests; Swift: 61 tests in 9 suites; Kotlin: Gradle `:core:test :app:testDebugUnitTest` passed). `entity-ref`, `workforce-planning-management-domain`, and `workforce-planning-management-matcher` pass `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, and all 53 locale sitemaps pass `sync-sitemaps.mjs --check`.
       **Not run / pre-existing:** database-backed request suites, Keycloak container test, Playwright coverage, and Trivy image rescan locally (run on GitHub CI); `workforce-planning-management` itself still has pre-existing `rustdoc` private/broken intra-doc links in `src/` (not required by `.github/workflows/ci.yml`, left outside this dependency refresh).
-- [ ] WPM-T836 (2026-12-26) **Configure the offline release signing key and tag `v0.4.1`.** *(WPM-R332, WPM-D280)*
-      Repository secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY` is not yet configured on GitHub, and `deploy/signing/allowed_signers` still holds the documented placeholder example public key. Before tagging `v0.4.1`, the maintainer must generate an offline Ed25519 signing key (`deploy/signing/README.md`), store the private key in GitHub secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY`, commit the public key in `deploy/signing/allowed_signers` (or set repository variable `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_ALLOWED_SIGNERS`), and push tag `v0.4.1` so `.github/workflows/release.yml` builds, scans, signs, verifies offline, and publishes the `wpm-api` and `wpm-ui` OCI release artifacts. (Left to the owner alongside `WPM-T832` branch protection and the agreed feature tasks `WPM-T516` and `WPM-T517`.)
+- [ ] WPM-T836 (2026-12-26) **Configure the offline release signing key and tag `v0.4.2`.** *(WPM-R332, WPM-D280)*
+      Service 0.4.2 supersedes the untagged 0.4.1 container release. On 27 December GitHub still lacked the
+      signing secret and the repository had no trusted signer. Before tagging, the maintainer must generate the
+      offline key as described in [the signing guide](../deploy/signing/README.md), configure the GitHub secret
+      `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY` and distribute the trusted public key via
+      `deploy/signing/allowed_signers` or `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_ALLOWED_SIGNERS`.
+      After CI passes on the exact main commit, push `v0.4.2` and verify the signed API and UI images and
+      release artifacts from `release.yml`. Identify a deployment target before rolling out the service.
+
+### Code quality review and operational isolation (2026-12-27)
+
+The review covers 13–26 December. Commit references identify the changes reviewed.
+The two P0 findings come from the 26 December audit at `87217d0f` and predate that review window.
+
+- [x] WPM-T837 (2026-12-27) **Bound webhook work across subscribers.** *(WPM-R151, WPM-D106)* P1.
+      Restored the batch limit lost in `9da7063c`. Claim the oldest due row for each subscriber before taking
+      a second row, up to 200 total and 50 each. Check the two-minute deadline after the subscription read and before
+      dispatch. A loopback receiver saw 200 requests from a backlog of 1,500, eight per subscriber across 25 subscribers,
+      at most 16 at once and no overlap for one subscriber. The remaining 1,300 rows had zero attempts. The SQL
+      selected 50 rows for a single subscriber. The PostgreSQL build checked 1,423 queries on 155 migrations.
+      Four focused webhook unit tests and five webhook request tests passed, including a controlled deadline
+      and recovery after a failed delivery. Clippy flagged a fixed delay in the receiver test. Replaced it with
+      a barrier (WPM-D240) and observed exactly 16 concurrent sends. Formatting and Clippy with warnings denied
+      passed for the service library, binary and main test target. Across WPM-T837 and WPM-T838, 22 focused tests
+      passed. The separate default run passed 271 library tests and 25 checks, with 372 ignored. The macOS test
+      linker warned `__eh_frame section too large (max 16MB)` about exception handling performance.
+      No sustained production load was measured.
+- [x] WPM-T838 (2026-12-27) **Use the service's database settings for scheduler history.** *(WPM-D279, WPM-T831)* P1.
+      Replaced the separate lookup from `9da7063c` with the same configuration that tasks use. The scheduler
+      validates settings after listing and argument handling and reads mounted credentials again on a new connection.
+      Eight scheduler unit tests and five program and schedule checks passed. Verified catch-up and a later success
+      on PostgreSQL with both direct and file settings in separate runs. With a missing `DB_URL_FILE`, `--list`
+      printed 14 jobs and `--tag wpm` exited 1 with a configuration error. No live SCIM provider was contacted.
+- [x] WPM-T839 (2026-12-27) **Keep a load log through a refused start.** *(WPM-R120)* P1.
+      `647a8634` emptied `LOAD_LOG` before checking the port. The script now resolves the path from the caller's
+      directory and replaces the log on the first service start. Tests preserve its contents through an occupied
+      port, failed container creation and failed migration. The mixed load smoke passed all five streams at 1,000
+      synthetic workers on Podman PostgreSQL 19. It used the debug binary and checked failures only.
+- [x] WPM-T840 (2026-12-27) **Reject empty coverage measurements.** *(WPM-R327, WPM-T831)*
+      Reproduced a successful UI coverage check at zero measured lines (`NaN%`) on `06c09bed`.
+      The same empty inputs fail on `5fe3a94a` and the reviewed main revision `248c533a`.
+- [x] WPM-T841 (2026-12-27) **Keep spelling similarity separate from listed nicknames.** *(WPM-T831)*
+      In the standalone matcher, Christopher and Christophe with the same surname and birth date but different
+      phones and emails went to review on `e1675739`. Reproduced `NoMatch` on `5fe3a94a` and `248c533a`.
+      This check establishes no impact on a deployed service.
+- [x] WPM-T842 (2026-12-27) **Remove generated Python bytecode from version control.**
+      `5e8f616a` included compiled files. `47f80500` removed them. Verified that Git tracks no `*.pyc` files at `248c533a`.
+- [x] WPM-T843 (2026-12-27) **Keep unrelated changes independently reviewable.**
+      `5e8f616a` bundled 313 files across deployment, login, payroll, load testing and documentation.
+      The [pull request template](../.github/pull_request_template.md) now asks reviewers to check the scope
+      of each commit, the staged files, regression evidence and whether fixes can be reverted independently.
+      Reviewed `2ae69a96` and `19a2ac97` against [the Git guide](../AGENTS/git-and-releases.md). Both include
+      a specification and negative tests. A reverse patch check passed separately for each with zero context,
+      excluding generated counts, which need regeneration after a revert. The template passed Markdown lint.
+      This is a review checklist. No history was rewritten and no hosted pull request was opened.
+- [x] WPM-T844 (2026-12-27) **Use the selected database throughout each operation.** *(WPM-R335, WPM-D282)* P0 A.
+      The wrappers set both URL names and remove inherited file settings. Parallel tests also discard the caller's
+      DDL connection. Two concurrent PostgreSQL tests created the same table in separate clones and left no clones
+      behind. A failed drop now fails a successful test. The full restore drill compared 192 tables and 155 migrations,
+      replayed erasures on the restored copy and left the comparison copy unchanged despite conflicting settings.
+- [x] WPM-T845 (2026-12-27) **Remove only resources created by this run.** *(WPM-R335, WPM-D282)* P0 B.
+      Use the returned Podman ID and track successful database and role creation. Reserve both roles atomically.
+      Two concurrent role drills on PostgreSQL 18 each ran 155 migrations, checked nine refused operations and used
+      two SQL probes in place of the full Rust request suite. Both left the pre-existing databases and roles intact.
+      The first eight wrapper tests failed before the fixes. All 12 now pass in `scripts/test-operational-isolation.py`,
+      including collisions and failed creates. ShellCheck passed on the five changed scripts. The full Rust request
+      suite and hosted CI were not run locally.
+
+### Dependency and release handoff (2026-12-27)
+
+- [x] WPM-T846 (2026-12-27) **Refresh the service, web and mobile dependencies.** *(WPM-T835, WPM-D226)*
+      Raised the axa and axa-test patch versions and refreshed the service, UI and site lockfiles with the age
+      delay waived for this update. Both mobile builds use Lily `8173b0d0b0`. The shared Kotlin versions still match.
+      Kept TypeScript 6 while typescript-eslint requires a version below 6.1. Cargo deny, syncpack, the three
+      pnpm audits and 612 UI tests passed. All ten image digests were current. GitHub listed no open Dependabot
+      pull requests or issues. The alerts API reported that alerts are disabled. Mobile builds run in CI.
+- [x] WPM-T847 (2026-12-27) **Prepare service 0.4.2 for publication.** *(WPM-T837, WPM-T838, WPM-T846)*
+      Updated the service manifest, lockfile, changelogs and OpenAPI version. The domain and matcher remain at
+      their published versions, 0.4.1 and 0.3.3. All 110 site tests passed on a single worker with a 30-second
+      per-test timeout after the index test timed out at five seconds. No test configuration changed.
+      The signed container release is tracked separately in WPM-T836.
+- [ ] WPM-T848 (2026-12-27) **Check repository alerts when available.** *(WPM-T846)*
+      Ask the repository owner to enable Dependabot alerts and review the open alerts. Recheck TypeScript 7
+      compatibility with typescript-eslint and svelte-check before lifting the existing version hold.

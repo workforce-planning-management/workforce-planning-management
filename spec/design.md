@@ -652,3 +652,11 @@ exceptions for review across retries. See [payroll and compensation](payroll-com
 ## WPM-D278–D281 — Rootless Podman containerization, secret mounts, independent signing, and scan gates (2026-12-25)
 
 Static MUSL `FROM scratch` API image with `cargo-auditable` and `mmdebstrap` + `buildah` shared Debian base recipe (WPM-D278); fail-closed `<SETTING>_FILE` secret mounts across all secret settings (WPM-D279); independent OpenSSH Ed25519 signing (`ssh-keygen -Y`), portable `.oci.tar` archives, and replaceable self-hosted `zot` OCI registry in place of keyless Sigstore/cosign and GitHub-bound attestations (WPM-D280); and blocking fixable `HIGH`/`CRITICAL` findings plus CISA KEV with mandatory package coverage checks and expiring exceptions (WPM-D281). See [containerization-in-wpm.md](containerization-in-wpm.md).
+
+## WPM-D282 — Bind each operation to its own database and resources (2026-12-27)
+
+WPM-R335. A restored database and its source can share a deployment name. Pass the chosen URL in both
+`DB_URL` and `DATABASE_URL` and clear inherited file settings in the scripts that select a database.
+Keep the service's normal configuration precedence elsewhere. Use the container ID returned by Podman.
+Give scratch databases and role checks unique names and record ownership only after creation succeeds.
+The restore drill exercises the standard role names, so reserve both together or refuse the run.

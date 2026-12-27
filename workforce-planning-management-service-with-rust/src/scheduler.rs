@@ -23,6 +23,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::app::App;
+use axa::Environment;
 use clap::Parser;
 use croner::{
     Cron,
@@ -218,7 +220,7 @@ fn due_jobs(
 /// `scheduler ...`: list the schedule, or keep it until the process is stopped.
 ///
 /// # Errors
-/// The arguments are wrong, a cron expression is invalid or this program's own path cannot be read.
+/// The arguments or task settings are invalid, a cron expression is invalid or this program's own path cannot be read.
 pub async fn run(arguments: &[String]) -> axa::Result<()> {
     let args = Args::try_parse_from(
         std::iter::once("scheduler").chain(arguments.iter().map(String::as_str)),
@@ -239,13 +241,16 @@ pub async fn run(arguments: &[String]) -> axa::Result<()> {
     if jobs.is_empty() {
         return Err(axa::Error::string(&format!("no job has the tag {tag}")));
     }
+    // Listing jobs needs no settings. A running scheduler uses the same settings as its children.
+    let config = App::task_config(&Environment::from_env())?;
+    axa::logger::init(env!("CARGO_CRATE_NAME"), &config.logger);
     let exe = std::env::current_exe()?;
     let mut stop = Stop::new()?;
     let mut running: HashMap<&'static str, tokio::task::JoinHandle<()>> = HashMap::new();
     // Catch up through startup, then search from the same instant. Even a job without
     // history keeps its first turn if the database read crosses it.
     let mut boundary = Timestamp::now();
-    let last = last_known().await;
+    let last = last_known(&config.database.uri).await;
     for job in missed(&jobs, &last, boundary).map_err(|cause| axa::Error::string(&cause))? {
         tracing::info!(job = job.name, "a run was missed, so it runs now");
         launch(&job, &exe, &mut running);
@@ -384,25 +389,26 @@ fn missed(
 }
 
 /// A connection for one short read or write: the scheduler is idle nearly all the time and holds none open.
-async fn connect() -> Result<sqlx::PgConnection, String> {
-    let url = crate::app::database_url().ok_or("no database address is set")?;
-    <sqlx::PgConnection as sqlx::Connection>::connect(&url)
+async fn connect(url: &str) -> Result<sqlx::PgConnection, String> {
+    <sqlx::PgConnection as sqlx::Connection>::connect(url)
         .await
         .map_err(|cause| cause.to_string())
 }
 
 /// Record that a job has just succeeded.
 async fn succeeded(job: &str) -> Result<(), String> {
-    let mut on = connect().await?;
+    // Re-read a mounted credential on each new connection, as a fresh task does.
+    let config = App::task_config(&Environment::from_env()).map_err(|cause| cause.to_string())?;
+    let mut on = connect(&config.database.uri).await?;
     record_success(&mut on, job, Timestamp::now())
         .await
         .map_err(|cause| cause.to_string())
 }
 
 /// When each job last succeeded; empty when that cannot be read, which is logged.
-async fn last_known() -> BTreeMap<String, Timestamp> {
+async fn last_known(url: &str) -> BTreeMap<String, Timestamp> {
     let read = async {
-        let mut on = connect().await?;
+        let mut on = connect(url).await?;
         last_successes(&mut on)
             .await
             .map_err(|cause| cause.to_string())

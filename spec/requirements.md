@@ -696,3 +696,7 @@ acceptance criteria and traces to the tasks that delivered it:
   one — [workforce-management.md](workforce-management.md). **R326** the interface never saves what it has not read, sends nothing on Cancel, keeps
   typed text, and never shows a failed read as none — [self-service-and-worker-requests.md](self-service-and-worker-requests.md). **R327** line
   coverage is held at 99%, by floors that only rise — [testing.md](testing.md). (WPM-D266–D268; WPM-T765–T807, in [tasks.md](tasks.md))
+- **WPM-R335** (2026-12-27) Operators can restore, run drills, measure load and run parallel tests with inherited
+  database settings. Every child uses the database selected for its step, including erasure replay on the restored copy.
+  Each run removes only resources it successfully created. A refusal or failed creation preserves existing databases,
+  roles, containers and the previous load log. See WPM-D282 and WPM-T839, WPM-T844 and WPM-T845.

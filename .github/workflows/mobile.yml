@@ -34,8 +34,8 @@ permissions:
   contents: read
 
 env:
-  # LilyDesignSystem/lily-design-system on main, 2026-12-26. Only its Swift and Kotlin directories are checked out.
-  LILY_COMMIT: 5fa23cf2cf470ca8797826f9baaa05e1019a910a
+  # LilyDesignSystem/lily-design-system on main, 2026-12-27. Only its Swift and Kotlin directories are checked out.
+  LILY_COMMIT: 8173b0d0b051d17fd88cab556627b6f92e29e314
 
 jobs:
   ios:

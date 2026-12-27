@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Pinned the Android build to Lily `8173b0d0b0` (WPM-T846).
+
 ### Fixed
 
 - A failed retry of the same leave request or cancellation restarts its ten-minute retry window (WPM-T831).

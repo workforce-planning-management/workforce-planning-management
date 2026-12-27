@@ -2,7 +2,7 @@
 
 [package]
 name = "workforce-planning-management"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.99"
 publish = true
@@ -17,7 +17,7 @@ categories = ["development-tools", "rust-patterns"]
 include = ["src/**/*", "migrations/**/*", "config/**/*", ".sqlx/**/*", ".cargo/**/*", "sqlx.toml", "README.md", "CHANGELOG.md"]
 
 [workspace.dependencies]
-axa = { version = "0.31.0", features = ["cursor-pagination", "problem", "ratelimit", "postgres-sqlx"] }
+axa = { version = "0.31.1", features = ["cursor-pagination", "problem", "ratelimit", "postgres-sqlx"] }
 
 [features]
 # Exactly one token-verification backend, chosen at build time —
@@ -120,7 +120,7 @@ tikv-jemalloc-ctl = { version = "0.8.0" }
 
 [dev-dependencies]
 axa = { workspace = true }
-axa-test = { version = "0.22.0" }
+axa-test = { version = "0.22.1" }
 # Name `axum_test::TestResponse` in shared request-test helpers (the same
 # version `axa-test` uses).
 axum-test = { version = "21.1.0" }

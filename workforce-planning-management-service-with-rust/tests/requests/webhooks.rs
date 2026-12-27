@@ -429,3 +429,60 @@ async fn the_log_is_kept_for_its_period_and_no_longer() {
     })
     .await;
 }
+
+/// WPM-T837. Hold the first wave until all 16 slots are occupied (WPM-D240).
+/// The oldest subscriber cannot consume the whole batch.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`)"]
+async fn a_large_backlog_is_shared_and_sends_are_bounded() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    const SECRET: &str = "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_BACKLOG";
+    unsafe { std::env::set_var(SECRET, "synthetic-backlog") };
+    crate::requests::request_open(|_request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let peak = Arc::new(AtomicUsize::new(0));
+        let seen = peak.clone();
+        let active = Arc::new(AtomicUsize::new(0));
+        let arrivals = Arc::new(AtomicUsize::new(0));
+        let first_wave = Arc::new(tokio::sync::Barrier::new(16));
+        let app = Router::new().route("/hook", post(move || {
+            let (active, seen) = (active.clone(), seen.clone());
+            let (arrivals, first_wave) = (arrivals.clone(), first_wave.clone());
+            async move {
+                let n = active.fetch_add(1, Ordering::SeqCst);
+                seen.fetch_max(n + 1, Ordering::SeqCst);
+                if arrivals.fetch_add(1, Ordering::SeqCst) < 16 {
+                    first_wave.wait().await;
+                }
+                active.fetch_sub(1, Ordering::SeqCst);
+                StatusCode::NO_CONTENT
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/hook", listener.local_addr().unwrap());
+        let receiver = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        sqlx::query(
+            "WITH subscriptions AS (
+                INSERT INTO webhook_subscriptions (pid, name, url, kinds, secret_ref)
+                SELECT gen_random_uuid(), 'Backlog ' || i, $1, '{worker_activated}', $2
+                  FROM generate_series(1, 25) i RETURNING pid, id
+             )
+             INSERT INTO webhook_deliveries (pid, subscription_pid, event_id, kind, subject, occurred_at, next_attempt_at)
+             SELECT gen_random_uuid(), pid, gen_random_uuid(), 'worker_activated', 'worker:' || i,
+                    now(), now() - interval '1 day' + make_interval(secs => id)
+               FROM subscriptions CROSS JOIN generate_series(1, 60) i",
+        ).bind(&url).bind(SECRET).execute(pool).await.unwrap();
+        let result = run(&ctx, Timestamp::now()).await.unwrap();
+        receiver.abort();
+        assert_eq!(result, Summary { delivered: 200, ..Summary::default() });
+        assert_eq!(peak.load(Ordering::SeqCst), 16);
+        let counts: Vec<(i64, i64)> = sqlx::query_as(
+            "SELECT count(*) FILTER (WHERE status = 'delivered'),
+                    count(*) FILTER (WHERE status = 'pending' AND attempts = 0 AND next_attempt_at <= now())
+               FROM webhook_deliveries GROUP BY subscription_pid",
+        ).fetch_all(pool).await.unwrap();
+        assert_eq!(counts, vec![(8, 52); 25]);
+    }).await;
+    unsafe { std::env::remove_var(SECRET) };
+}

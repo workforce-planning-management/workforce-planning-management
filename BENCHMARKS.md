@@ -130,11 +130,12 @@ a soak longer than an hour, or at 50,000; and a spread, since each figure is one
 
 ## Load test (WPM-R120, WPM-T196)
 
-`scripts/load-test.sh [sizes...]` starts a throwaway Postgres 17 in Podman, applies the migrations, seeds
+`scripts/load-test.sh [sizes...]` starts a throwaway Postgres 19 in Podman, applies the migrations, seeds
 **one organization** at each size (workers, one skill each, approved leave for a third), starts the release
-binary on it and drives six routes (the plan views on a plan with a demand line in every department) with [`oha`](https://github.com/hatoo/oha) for 10 seconds each at 8 connections.
-It tears everything down and refuses to run if the port is already answering (a leftover server would be measured
-instead). `LOAD_SECONDS`, `LOAD_CONCURRENCY` and `LOAD_LOG` (the service's log) tune it.
+binary on it and drives the selected routes (the plan views on a plan with a demand line in every department) with [`oha`](https://github.com/hatoo/oha) for 10 seconds each at 8 connections.
+It refuses to run if a service already answers the health check on port 5199. It removes only the container
+it started (WPM-R335). `LOAD_SECONDS` and `LOAD_CONCURRENCY` tune the traffic. A supplied `LOAD_LOG` is relative
+to the caller's directory unless absolute. The script replaces that log at the first service start.
 
 Two passes, 2026-10-20, Apple M-series laptop (16 cores), Postgres in a container on the same machine,
 `cargo build --release`, sign-in enforcement **off** and rate limits **off** (so this measures the service and the

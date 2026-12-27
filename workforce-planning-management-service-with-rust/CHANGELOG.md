@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-27
+
+### Fixed
+
+- Scheduler history now uses the same database settings as tasks, including mounted credentials.
+  Listing jobs works without database settings. An unreadable mount gives a startup error (WPM-T838).
+
+- Each webhook run claims at most 200 deliveries, with up to 50 per subscriber and 16 concurrent sends.
+  A delayed subscription read or DNS lookup cannot start a late HTTP request (WPM-T837).
+
+- Parallel database tests isolate both service and schema changes in the test clone and report cleanup failures.
+  The role drill uses separate login roles for each run with the same grants as the deployment (WPM-T844, WPM-T845).
+
 ### Changed
+
+- Updated `axa` to 0.31.1, `axa-test` to 0.22.1, `async-trait` to 0.1.95, `curve25519-dalek` to 4.1.4 and `redis` to 1.8.6 (WPM-T846).
 
 - Refreshed `Cargo.lock` (`rusty_paseto 0.10.2`, resolving `RUSTSEC-2026-0714`, removed from `deny.toml`), updated
   `tests/keycloak.rs` to `quay.io/keycloak/keycloak:26.8.4`, and fixed two `rustdoc` intra-doc links in

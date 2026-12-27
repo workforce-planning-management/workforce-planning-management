@@ -231,3 +231,9 @@ response JSON and a query parameter. [Worldwide decision WPM-D206](worldwide.md)
 
 - **Seed task**: a synthetic org (~40 employees, requisitions in every stage, a
   payroll run) — synthetic data only. No real personal data anywhere.
+
+## Operational isolation (WPM-R335)
+
+Run `python3 scripts/test-operational-isolation.py` for refusal, cleanup and database selection cases with
+stand-ins for external commands. The restore drill also supplies a conflicting address during replay and
+checks the erased worker on the restored copy and the untouched worker on the comparison copy.

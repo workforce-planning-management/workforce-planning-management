@@ -139,10 +139,13 @@ only and the log does not list.)* Erasure deletes the
 deliveries that name the worker. Settings: the secret variables only. **A schedule** is in `src/scheduler.rs` (every minute, WPM-T300). **Run against an independent receiver** (`scripts/check-webhook-flow.py`, WPM-T301): a signed, fresh delivery whose body holds exactly the four fields, a 5xx retried after the back-off and a 4xx not repeated. **Not built:** the other events in the spec's list ("movement": WPM emits no movement event on the
 transport); the secret rotated without a gap; a screen; a replay of a failed delivery (WPM-T517).
 
-**One subscriber holds up no other (WPM-T788).** A run sends to every subscriber at once and to each in turn, at most 50 deliveries
-each, and starts no send after two minutes. After a delivery that must be retried, the rest of that subscriber's wait for the next run
-and are not counted as tried. A claimed delivery is leased for five minutes, longer than a run can take, so a second run cannot send
-it as well. The signature carries the time of the send, not of the start of the run. **When a delivery is sent**, the host name is
+**Bounded delivery across subscribers (WPM-R151, WPM-D106, WPM-T788, WPM-T837).** A run claims at most 200
+deliveries, up to 50 per subscriber. Consider each subscriber's oldest due delivery before taking a second from
+any subscriber, breaking ties by due time then delivery ID. Up to 16 subscribers send concurrently, each in order.
+A retry stops that subscriber for the run. Another subscriber can use the free slot. The two-minute window for
+starting sends includes waiting for a subscription and resolving its host. Release untried claims without counting
+attempts. A send has a 15-second budget including name resolution. Claims expire after five minutes if the worker
+stops. Sign each delivery at send time. **When a delivery is sent**, the host name is
 looked up, a name that leads to an internal address is refused, and the connection goes to the addresses that were checked, so a name
 cannot change between the check and the send. A delivered delivery is kept for 30 calendar days and a given-up one for 90 (WPM-D270), by
 the daily task `webhook_log_purge`; one still waiting is never deleted by it.

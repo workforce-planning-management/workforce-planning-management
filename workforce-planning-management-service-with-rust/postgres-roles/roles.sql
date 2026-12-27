@@ -17,32 +17,41 @@
 
 \set ON_ERROR_STOP on
 
+-- A verification run has reserved its own pair of login roles in one transaction.
+-- Never change the credentials of the deployment's roles during a drill.
+\if :{?drill_suffix}
+  \set migrator wpm_migrator_ :drill_suffix
+  \set runtime wpm_app_ :drill_suffix
+\else
+  \set migrator wpm_migrator
+  \set runtime wpm_app
 SELECT format('CREATE ROLE wpm_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'migrator_password')
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wpm_migrator') \gexec
 SELECT format('CREATE ROLE wpm_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'runtime_password')
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wpm_app') \gexec
-SELECT format('ALTER ROLE wpm_migrator PASSWORD %L', :'migrator_password') \gexec
-SELECT format('ALTER ROLE wpm_app PASSWORD %L', :'runtime_password') \gexec
+\endif
+ALTER ROLE :"migrator" PASSWORD :'migrator_password';
+ALTER ROLE :"runtime" PASSWORD :'runtime_password';
 
 -- Connect, and nothing for everyone else.
 SELECT current_database() AS dbname \gset
 REVOKE ALL ON DATABASE :"dbname" FROM PUBLIC;
-GRANT CONNECT ON DATABASE :"dbname" TO wpm_migrator, wpm_app;
+GRANT CONNECT ON DATABASE :"dbname" TO :"migrator", :"runtime";
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE, CREATE ON SCHEMA public TO wpm_migrator;
-GRANT USAGE ON SCHEMA public TO wpm_app;
+GRANT USAGE, CREATE ON SCHEMA public TO :"migrator";
+GRANT USAGE ON SCHEMA public TO :"runtime";
 
 -- Tables and sequences the migrator creates from now on are usable by the service.
-ALTER DEFAULT PRIVILEGES FOR ROLE wpm_migrator IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO wpm_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE wpm_migrator IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO wpm_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migrator" IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migrator" IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO :"runtime";
 
 -- Anything that already exists (this script run after a migration).
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO wpm_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO wpm_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime";
 
 -- The audit trail is append-only for the service: it can add entries, not change or remove them. (The hash chain would show
 -- a change; this makes the database refuse it.) Skipped before the first migration, when the table does not exist yet.
-SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM wpm_app'
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM %I', :'runtime')
  WHERE to_regclass('public.audit_logs') IS NOT NULL \gexec

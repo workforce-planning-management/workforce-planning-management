@@ -209,8 +209,9 @@ psql ... -f postgres-roles/roles.sql               # again after every migration
 The audit trail is already append-only by trigger for every role; removing the privilege as well means a stolen runtime credential is
 refused by the privilege check before the trigger, and cannot switch the trigger off (that needs ownership). Create the extensions
 (`citext`, `unaccent`, `pg_trgm`, `pgcrypto`) as an administrator before the first migration. `scripts/verify-db-roles.sh` proves the
-set: it migrates as `wpm_migrator`, shows `wpm_app` is refused each schema and audit change, and runs the service's request tests as
-`wpm_app` (CI runs it as the `api-roles` job). It does not cover your backup role, which needs its own grants. A restore runs as
+grants on a scratch server (CI's `api-roles` job). Each run creates a pair of roles with a unique suffix and applies
+the same grants through `roles.sql` (WPM-R335). It migrates as the schema owner, checks each refusal and runs the request
+tests as the runtime user. It leaves existing databases and role passwords alone. It does not cover your backup role, which needs its own grants. A restore runs as
 `wpm_migrator` between two runs of `roles.sql` ([backup-and-restore.md](backup-and-restore.md), WPM-T800).
 
 ## Probes
@@ -241,6 +242,11 @@ Nothing runs these by itself. [`src/scheduler.rs`](../../workforce-planning-mana
 recurring task for the service's scheduler (`cargo run -- scheduler --tag wpm`; `--tag scim` where SCIM is set up;
 `--list` shows the jobs). Run **one** scheduler per deployment; every task is idempotent, so a second one is untidy, not harmful. A
 test fails if a task is neither scheduled there nor named as run by hand. Or schedule each with cron, a timer or a Kubernetes CronJob.
+
+**Scheduler configuration** (WPM-D279, WPM-T838). The scheduler reads its history and records successful runs
+with the task configuration, including a mounted `DB_URL_FILE`. A conflicting or unreadable address file stops
+startup with a configuration error. Listing jobs needs no configuration or database. If the configured database
+or history table is temporarily unavailable, the scheduler logs the failure and keeps the schedule.
 
 **Stopping and missed runs** (WPM-T790). On SIGTERM or SIGINT the scheduler starts nothing new and waits for the jobs that are
 running, so give it a grace period longer than your slowest job; a second signal ends the wait. It records when each job last

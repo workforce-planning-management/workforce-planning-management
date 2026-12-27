@@ -20,6 +20,9 @@ use crate::models::_entities::{webhook_deliveries, webhook_subscriptions};
 use crate::rules::webhook::{self as rules, Next};
 use crate::sql_time::SqlTimestamp;
 
+/// Limit memory and the number of outstanding requests independently of subscriber count.
+const BATCH: i64 = 200;
+const CONCURRENCY: usize = 16;
 /// The most deliveries one run sends to one subscriber.
 const PER_SUBSCRIBER: i64 = 50;
 /// No send starts later than this after the run began.
@@ -60,7 +63,7 @@ impl Clock {
     }
 }
 
-/// Send what is due at `now`, to every subscriber at once and to each in turn, so one that is slow or down holds up no other.
+/// Send a bounded batch, in order for each subscriber. Refill each slot as soon as it is free.
 ///
 /// # Errors
 ///
@@ -73,12 +76,16 @@ pub async fn run(ctx: &AppContext, now: Timestamp) -> Result<Summary> {
     // reqwest has no rustls provider of its own: choose one before building a client, whatever ran first (idempotent).
     crate::shared_cache::install_tls_provider();
     let mut sending = JoinSet::new();
-    for due in claim(ctx, now).await?.into_values() {
+    let mut pending = claim(ctx, now).await?.into_values();
+    for due in pending.by_ref().take(CONCURRENCY) {
         sending.spawn(send_in_turn(ctx.clone(), clock, due));
     }
     let mut summary = Summary::default();
     let mut fault = None;
     while let Some(done) = sending.join_next().await {
+        if let Some(due) = pending.next() {
+            sending.spawn(send_in_turn(ctx.clone(), clock, due));
+        }
         match done {
             Ok(Ok(outcomes)) => {
                 for outcome in outcomes {
@@ -105,21 +112,30 @@ async fn claim(
 ) -> Result<BTreeMap<uuid::Uuid, Vec<webhook_deliveries::Model>>> {
     let lease_until = retry_time(now, CLAIM_LEASE.as_secs().cast_signed())?;
     let mut tx = crate::db::pool(ctx).begin().await?;
-    let due: Vec<webhook_deliveries::Model> = sqlx::query_as(
-        "SELECT d.created_at, d.updated_at, d.id, d.pid, d.subscription_pid, d.event_id,
-                d.kind, d.subject, d.data, d.occurred_at, d.status, d.attempts, d.last_status, d.last_error,
-                d.next_attempt_at, d.delivered_at
-           FROM webhook_subscriptions s
-          CROSS JOIN LATERAL (
-                SELECT * FROM webhook_deliveries w
-                 WHERE w.subscription_pid = s.pid AND w.status = 'pending' AND w.next_attempt_at <= $1
-                 ORDER BY w.next_attempt_at, w.id
-                 LIMIT $2
-                   FOR UPDATE SKIP LOCKED) d
-          ORDER BY d.next_attempt_at, d.id",
+    // Rank IDs first. Lock only the selected rows, so a worker never locks every
+    // subscriber's backlog just to discard most of it at the outer limit.
+    let due = sqlx::query_as!(
+        webhook_deliveries::Model,
+        r#"WITH ranked AS (
+               SELECT id, row_number() OVER (
+                   PARTITION BY subscription_pid ORDER BY next_attempt_at, id
+               ) AS turn
+                 FROM webhook_deliveries
+                WHERE status = 'pending' AND next_attempt_at <= $1
+           )
+           SELECT d.created_at AS "created_at: _", d.updated_at AS "updated_at: _",
+                  d.id, d.pid, d.subscription_pid, d.event_id, d.kind, d.subject, d.data,
+                  d.occurred_at AS "occurred_at: _", d.status, d.attempts, d.last_status, d.last_error,
+                  d.next_attempt_at AS "next_attempt_at: _", d.delivered_at AS "delivered_at: _"
+             FROM ranked JOIN webhook_deliveries d USING (id)
+            WHERE ranked.turn <= $2 AND d.status = 'pending' AND d.next_attempt_at <= $1
+            ORDER BY ranked.turn, d.next_attempt_at, d.id
+            LIMIT $3
+              FOR UPDATE OF d SKIP LOCKED"#,
+        SqlTimestamp(now),
+        PER_SUBSCRIBER,
+        BATCH,
     )
-    .bind(SqlTimestamp(now))
-    .bind(PER_SUBSCRIBER)
     .fetch_all(&mut *tx)
     .await?;
     let ids: Vec<i32> = due.iter().map(|d| d.id).collect();
@@ -164,8 +180,11 @@ async fn send_in_turn(
             continue;
         }
         let next = attempt(&ctx, clock, &delivery).await?;
-        stopped = matches!(next, Next::Retry(_));
-        outcomes.push(Some(next));
+        if next.is_none() {
+            waiting.push(delivery.id);
+        }
+        stopped = matches!(next, None | Some(Next::Retry(_)));
+        outcomes.push(next);
     }
     if !waiting.is_empty() {
         due_at(crate::db::pool(&ctx), &waiting, clock.at).await?;
@@ -173,31 +192,49 @@ async fn send_in_turn(
     Ok(outcomes)
 }
 
-/// Send one delivery and record how it went.
+/// A lookup can consume the remaining window even if its future returns ready when polled.
+/// In either case release the claim without charging the subscriber for an attempt.
+async fn lookup_before_deadline<T>(
+    elapsed: impl Fn() -> Duration,
+    lookup: impl Future<Output = T>,
+) -> Option<T> {
+    let remaining = SENDING.checked_sub(elapsed())?;
+    let result = tokio::time::timeout(remaining.min(ONE_SEND), lookup)
+        .await
+        .ok()?;
+    (elapsed() < SENDING).then_some(result)
+}
+
+/// Send one delivery and record how it went. None means the send never began.
 async fn attempt(
     ctx: &AppContext,
     clock: Clock,
     delivery: &webhook_deliveries::Model,
-) -> Result<Next> {
+) -> Result<Option<Next>> {
     let allow_local =
         !ctx.environment.is_production_like() || ctx.environment.to_string() == "demo";
-    let subscription = sqlx::query_as!(
+    let lookup = sqlx::query_as!(
         webhook_subscriptions::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, name, url, kinds, secret_ref,
                   active, created_by
              FROM webhook_subscriptions WHERE pid = $1"#,
         delivery.subscription_pid,
     )
-    .fetch_optional(crate::db::pool(ctx))
-    .await?;
+    .fetch_optional(crate::db::pool(ctx));
+    let Some(subscription) = lookup_before_deadline(|| clock.started.elapsed(), lookup).await
+    else {
+        return Ok(None);
+    };
     let attempts = next_attempt(delivery.attempts)?;
-    let (status, reason) = match subscription.filter(|s| s.active) {
+    let (status, reason) = match subscription?.filter(|s| s.active) {
         None => (None, Some("subscription off".to_string())),
         Some(s) => {
-            let sent = send(allow_local, &s, delivery, clock.now()?);
-            tokio::time::timeout(ONE_SEND, sent)
-                .await
-                .unwrap_or_else(|_| (None, Some("timed out".to_string())))
+            match tokio::time::timeout(ONE_SEND, send(allow_local, &s, delivery, clock)).await {
+                Ok(SendOutcome::Deferred) => return Ok(None),
+                Ok(SendOutcome::Response(code)) => (Some(code), None),
+                Ok(SendOutcome::Failed(why)) => (None, Some(why.to_string())),
+                Err(_) => (None, Some("timed out".to_string())),
+            }
         }
     };
     let next = if reason.as_deref() == Some("subscription off") {
@@ -231,7 +268,7 @@ async fn attempt(
     )
     .execute(crate::db::pool(ctx))
     .await?;
-    Ok(next)
+    Ok(Some(next))
 }
 
 /// The attempt number after `previous` attempts.
@@ -255,48 +292,49 @@ fn retry_time(now: Timestamp, wait: i64) -> Result<Timestamp> {
         .map_err(|e| Error::string(&format!("the retry time leaves the calendar: {e}")))
 }
 
-/// Post one delivery. Resolves DNS first, refuses internal addresses (preventing DNS rebinding),
-/// and pins the validated addresses on the request client. Returns the HTTP status, or `None` and a
-/// short reason when the request did not complete.
+enum SendOutcome {
+    Deferred,
+    Response(u16),
+    Failed(&'static str),
+}
+
+/// Resolve DNS first, refuse internal addresses and pin the validated addresses on the request client.
 async fn send(
     allow_local: bool,
     subscription: &webhook_subscriptions::Model,
     delivery: &webhook_deliveries::Model,
-    now: Timestamp,
-) -> (Option<u16>, Option<String>) {
+    clock: Clock,
+) -> SendOutcome {
     let Some(secret) = crate::compat::secret_var(&subscription.secret_ref)
         .ok()
         .flatten()
         .filter(|s| !s.is_empty())
     else {
-        return (None, Some("secret not set".to_string()));
+        return SendOutcome::Failed("secret not set");
     };
     let Ok(parsed) = reqwest::Url::parse(&subscription.url) else {
-        return (None, Some("invalid endpoint url".to_string()));
+        return SendOutcome::Failed("invalid endpoint url");
     };
     if parsed.scheme() != "https" && !allow_local {
-        return (None, Some("endpoint must be https".to_string()));
+        return SendOutcome::Failed("endpoint must be https");
     }
     let Some(host) = parsed.host_str() else {
-        return (None, Some("endpoint has no host".to_string()));
+        return SendOutcome::Failed("endpoint has no host");
     };
     let Some(port) = parsed.port_or_known_default() else {
-        return (None, Some("endpoint has no port".to_string()));
+        return SendOutcome::Failed("endpoint has no port");
     };
     let literal_local = matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]");
     let Ok(resolved) = tokio::net::lookup_host((host, port)).await else {
-        return (None, Some("dns lookup failed".to_string()));
+        return SendOutcome::Failed("dns lookup failed");
     };
     let addrs: Vec<std::net::SocketAddr> = resolved.collect();
     if addrs.is_empty() {
-        return (None, Some("dns lookup returned no addresses".to_string()));
+        return SendOutcome::Failed("dns lookup returned no addresses");
     }
     if !(allow_local && literal_local) && addrs.iter().any(|addr| rules::is_internal_ip(addr.ip()))
     {
-        return (
-            None,
-            Some("endpoint resolved to an internal address".to_string()),
-        );
+        return SendOutcome::Failed("endpoint resolved to an internal address");
     }
     let Ok(http) = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
@@ -304,7 +342,7 @@ async fn send(
         .resolve_to_addrs(host, &addrs)
         .build()
     else {
-        return (None, Some("client build failed".to_string()));
+        return SendOutcome::Failed("client build failed");
     };
     let body = rules::payload(
         &delivery.event_id.to_string(),
@@ -314,19 +352,24 @@ async fn send(
         delivery.data.as_ref(),
     )
     .to_string();
+    let Ok(now) = clock.now() else {
+        return SendOutcome::Failed("invalid signing time");
+    };
     let header = rules::signature(secret.as_bytes(), now.as_second(), body.as_bytes());
-    let sent = http
+    let request = http
         .post(&subscription.url)
         .header("content-type", "application/json")
         .header("x-wpm-event", &delivery.kind)
         .header("x-wpm-delivery", delivery.pid.to_string())
         .header("x-wpm-signature", header)
-        .body(body)
-        .send()
-        .await;
-    match sent {
-        Ok(r) => (Some(r.status().as_u16()), None),
-        Err(_) => (None, Some("request failed".to_string())),
+        .body(body);
+    // DNS, signing and client construction can also take us past the deadline.
+    if clock.started.elapsed() >= SENDING {
+        return SendOutcome::Deferred;
+    }
+    match request.send().await {
+        Ok(r) => SendOutcome::Response(r.status().as_u16()),
+        Err(_) => SendOutcome::Failed("request failed"),
     }
 }
 
@@ -352,6 +395,24 @@ impl Task for WebhookDeliver {
 #[cfg(test)]
 mod arithmetic_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_subscription_read_that_finishes_at_the_deadline_cannot_start_a_send() {
+        let elapsed = std::cell::Cell::new(Duration::from_secs(119));
+        let lookup = async {
+            elapsed.set(SENDING);
+            "active"
+        };
+        assert_eq!(lookup_before_deadline(|| elapsed.get(), lookup).await, None);
+        assert_eq!(
+            lookup_before_deadline(|| Duration::ZERO, async { "active" }).await,
+            Some("active")
+        );
+        assert_eq!(
+            lookup_before_deadline(|| SENDING, std::future::pending::<()>()).await,
+            None
+        );
+    }
 
     #[test]
     fn attempts_and_retry_times_refuse_overflow() {

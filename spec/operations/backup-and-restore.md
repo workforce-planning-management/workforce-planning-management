@@ -77,12 +77,15 @@ psql "$ADMIN_DATABASE_URL" -v migrator_password=… -v runtime_password=… -f p
   `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` is not set: the replay starts the service, which does not start unnamed in
   production (WPM-R277). Set it to the name the deployment already has.
 - Erasure replay follows a successful import and requires `WORKFORCE_PLANNING_MANAGEMENT_BIN`. A supplied ledger
-  must be a readable file before the import starts. An explicit `--skip-replay` prints a warning.
+  must be a readable file before the import starts. The replay uses the import target even if the shell already
+  sets a database address or points to a file containing one (WPM-R335). An explicit `--skip-replay` prints a warning.
   If replay fails after import, keep the service offline, correct the error, and rerun the replay on the restored
   database. Use the same ledger file, or omit the file argument if replaying only the database ledger:
 
   ```sh
-  DATABASE_URL=postgres://…/new_database "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures file:/path/off-host/erasure-ledger.csv
+  restored=postgres://…/new_database
+  env -u DB_URL_FILE -u DATABASE_URL_FILE DB_URL="$restored" DATABASE_URL="$restored" \
+    "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures file:/path/off-host/erasure-ledger.csv
   ```
 - **The database's roles** (WPM-R123, WPM-T800). A backup holds no owners and no grants, so where the service connects as its own user
   the restore needs `postgres-roles/roles.sql` twice: before it, so that `wpm_migrator` may create the tables and own them (a later
