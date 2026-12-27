@@ -9106,10 +9106,14 @@ With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay
 The review covers 13–26 December. Commit references identify the changes reviewed.
 The two P0 findings come from the 26 December audit at `87217d0f` and predate that review window.
 
-- [ ] WPM-T837 (2026-12-27) **Bound webhook work across subscribers.** *(WPM-R151, WPM-D106)* P1.
-      `9da7063c` replaced the limit of 200 deliveries per run with 50 per subscriber and one task per subscriber.
-      Bound the total rows claimed and simultaneous sends while keeping slow subscribers from blocking the others.
-      Test a large backlog, fairness and the two-minute deadline after waiting for a subscription lookup.
+- [x] WPM-T837 (2026-12-27) **Bound webhook work across subscribers.** *(WPM-R151, WPM-D106)* P1.
+      Restored the batch limit lost in `9da7063c`. Claim the oldest due row for each subscriber before taking
+      a second row, up to 200 total and 50 each. Check the two-minute deadline after the subscription read and before
+      dispatch. A loopback receiver saw 200 requests from a backlog of 1,500, eight per subscriber across 25 subscribers,
+      at most 16 at once and no overlap for one subscriber. The remaining 1,300 rows had zero attempts. The SQL
+      selected 50 rows for a single subscriber. The PostgreSQL build checked 1,423 queries on 155 migrations.
+      Four focused webhook unit tests and five webhook request tests passed, including a controlled deadline
+      and recovery after a failed delivery. No sustained production load was measured.
 - [ ] WPM-T838 (2026-12-27) **Use the service's database settings for scheduler history.** *(WPM-D279, WPM-T831)* P1.
       The separate lookup in `9da7063c` overlooks `DB_URL_FILE`. Share the resolver, test catch-up and last success
       with only a mounted address and handle an unreadable file without a panic, including for `scheduler --list`.

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Each webhook run claims at most 200 deliveries, with up to 50 per subscriber and 16 concurrent sends.
+  A delayed subscription read or DNS lookup cannot start a late HTTP request (WPM-T837).
+
 - Parallel database tests isolate both service and schema changes in the test clone and report cleanup failures.
   The role drill uses separate login roles for each run with the same grants as the deployment (WPM-T844, WPM-T845).
 
