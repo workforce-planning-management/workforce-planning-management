@@ -8644,7 +8644,10 @@ Nothing here is committed, released or published.
 - [ ] WPM-T749 (2026-12-10) **Load-tester scenarios that a real service accepts.** *(WPM-T706–T708)* Valid credentials or a sign-in-off target said
       plainly, real request bodies, and a worker id read from the service in place of the literal `{pid}`; a gradual `--rampup`; drop the unused
       dependencies and flags; run it in CI (WPM-T725). Until then its figures are not quoted, and the owner may prefer to retire it in favour of
-      `scripts/load-test.sh`.
+      `scripts/load-test.sh`. The [26 December audit](../docs/audits/2026-12-26.md) covers this in J (P1)
+      and the final P2 finding. Exercise each write against seeded handlers, verify the stored change and cover
+      the mixed scenario too. Remove the unused `--prometheus` flag and correct the claims about distributed
+      workers and stopping on high error rates. Check both the README and the help output.
 - [~] WPM-T751 (2026-12-10) **Found in the 2026-12-10 pass and left.** *Done since, with WPM-T721: the skills page's confirmations and the
       calendar's contrast. Read since: `/api/me/payslips` builds its own answer for the person whose payslips they are and masks nothing, so
       WPM-D260 does not touch it (by reading `my_payslips.rs`; no test added).* **The tutorials are pages of the site (2026-12-10):**
@@ -8943,8 +8946,8 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 
 - [x] WPM-T811 (2026-12-23) **A refusal for too many requests says so.** Low. The interface shows a `429` as "Something went wrong"; say that there were too many
       requests and to wait a minute, in every locale. *Done 2026-12-24*; the 20 translations are AI-written and not reviewed.
-- [ ] WPM-T812 (2026-12-23) **`rusty_paseto` 0.10.2.** Low. It fixes RUSTSEC-2026-0714, which does not affect the service: it uses only `core`, not the parsers.
-      Update on or after 2026-12-27, when the release is seven calendar days old, and remove the exception from the service's `deny.toml`.
+- [x] WPM-T812 (2026-12-23) **`rusty_paseto` 0.10.2.** Low. It fixes RUSTSEC-2026-0714, which does not affect the service: it uses only `core`, not the parsers.
+      WPM-T835 updated the lockfile and removed the exception from the service's `deny.toml`. Rechecked both and Cargo deny on 27 December.
 - [x] WPM-T813 (2026-12-23) **Reviews, pulse responses, erasure and locks keep to their requirements.** *(WPM-R10, WPM-R28, WPM-R30, WPM-R304, WPM-D20, WPM-D22)*
       Migrations 000148 and 000149. Tests: `tests/enforcement/confidential_records.rs`, `tests/requests/erasure_complete.rs`, `tests/checks/one_connection.rs`,
       and one-connection cases in `tests/requests/concurrent_writes.rs` and `tests/enforcement_org_scope.rs`. The changelog of service 0.2.3 has the details
@@ -9061,7 +9064,9 @@ With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay
 - [ ] WPM-T832 (2026-12-25) **GitHub requires `every gate` on `main`.** *(WPM-R308)* Medium. The step WPM-T799 left to the owner. Make the check `every gate` required in the
       branch protection of `main` (a repository setting, not a file). Then read the setting back, see on a pull request that a merge waits for the check, and bring
       row T21 of the [threat model](governance/threat-model.md) and [production-readiness.md](production-readiness.md) into line. The two jobs of `mobile.yml` stay
-      outside it. (S)
+      outside it. (S) On 27 December GitHub reported a protection bypass on push even though all 12 required
+      check names and app IDs passed in [the manual run](https://github.com/workforce-planning-management/workforce-planning-management/actions/runs/52095744343)
+      on `f9a284a9`. Confirm enforcement on a pull request and review administrator bypass permissions.
 - [x] WPM-T833 (2026-12-25) **The container base images are kept current.** Medium. Before the release after 0.4.0, move the Debian image pinned in the service's `Containerfile` to
       its current digest, then build, start and scan the image. Have Dependabot watch the `Containerfile`s and the `Dockerfile`, with the same seven calendar days'
       wait as the other entries. The comment in `.github/dependabot.yml` says that Dependabot does not read a `Containerfile`: check that first, and if it is still
@@ -9185,3 +9190,29 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
 - [ ] WPM-T848 (2026-12-27) **Check repository alerts when available.** *(WPM-T846)*
       Ask the repository owner to enable Dependabot alerts and review the open alerts. Recheck TypeScript 7
       compatibility with typescript-eslint and svelte-check before lifting the existing version hold.
+
+### Remaining findings from the 26 December audit
+
+The [audit](../docs/audits/2026-12-26.md) records evidence against `248c533a`. WPM-T844 and WPM-T845 cover
+A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks J and the load tool's flags.
+
+- [ ] WPM-T849 (2026-12-27) **Discard stale pages when a filter changes.** P1 D.
+      Delay the first approved expense page and request more while it loads. No submitted cursor should leave
+      the browser. Reset rows and cursor together and test the directory with the same sequence.
+- [ ] WPM-T850 (2026-12-27) **Keep the newest time-off view on both mobile apps.** P1 E.
+      Complete a year change on iOS or a same-year submission on Android before an older refresh finishes.
+      Verify that neither a late success nor a late error replaces the new snapshot. The audit traced the source
+      without running this sequence on devices.
+- [ ] WPM-T851 (2026-12-27) **Prevent duplicate reminders from concurrent schedulers.** P1 F.
+      Run two rota and policy reminder jobs together. Enforce uniqueness for the worker, reminder kind and
+      event in the database. Verify one notification and one reported send across both jobs.
+- [ ] WPM-T852 (2026-12-27) **Exercise Redis password and TLS tests against real fixtures.** P1 H.
+      Require the fixtures in a dedicated job. Verify both acceptance and refusal and fail when a required
+      setting is absent. Exclude the tests explicitly from jobs without fixtures.
+- [ ] WPM-T853 (2026-12-27) **Reject missing latency in the timed load check.** *(WPM-R120)* P1 I.
+      Give the check missing, null and non-finite p95 values. Require it to name the endpoint and fail.
+      Keep measured zero distinct from unavailable data and preserve the failure-only smoke test.
+- [ ] WPM-T854 (2026-12-27) **Build the site before checking local sitemaps.** P2.
+      Start with a missing or stale build and verify that local CI rebuilds before checking all locales.
+- [ ] WPM-T855 (2026-12-27) **Resolve UI checker warnings and fail on new warnings.** P2.
+      Recount the 72 warnings in the audited revision, fix the causes and verify the check rejects a new warning.
