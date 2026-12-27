@@ -653,6 +653,16 @@ exceptions for review across retries. See [payroll and compensation](payroll-com
 
 Static MUSL `FROM scratch` API image with `cargo-auditable` and `mmdebstrap` + `buildah` shared Debian base recipe (WPM-D278); fail-closed `<SETTING>_FILE` secret mounts across all secret settings (WPM-D279); independent OpenSSH Ed25519 signing (`ssh-keygen -Y`), portable `.oci.tar` archives, and replaceable self-hosted `zot` OCI registry in place of keyless Sigstore/cosign and GitHub-bound attestations (WPM-D280); and blocking fixable `HIGH`/`CRITICAL` findings plus CISA KEV with mandatory package coverage checks and expiring exceptions (WPM-D281). See [containerization-in-wpm.md](containerization-in-wpm.md).
 
+## WPM-D283 — One native build per architecture, signed and joined in one job (2026-12-27)
+
+WPM-R336. A matrix job builds each architecture on a runner of that architecture, starts both images with
+`scripts/container-smoke.sh`, scans them and writes an unsigned bundle whose files are named for the architecture
+(`scripts/container-release.sh --arch ARCH --unsigned`). One job downloads both, signs each
+(`scripts/container-sign.sh`), verifies each offline, pushes `vX.Y.Z-ARCH`, and then publishes `vX.Y.Z` and the commit
+tag as lists holding both (`scripts/container-publish.sh --arch amd64 --arch arm64`). The signatures cover each
+architecture's image digest; the list itself is not signed. Running the workflow by hand does everything up to the first
+push with a throwaway key.
+
 ## WPM-D282 — Bind each operation to its own database and resources (2026-12-27)
 
 WPM-R335. A restored database and its source can share a deployment name. Pass the chosen URL in both

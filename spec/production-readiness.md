@@ -125,6 +125,7 @@ To check a release bundle yourself without Google, Sigstore, or GitHub access:
 ```sh
 scripts/container-verify.sh \
   --bundle ./release-bundle \
+  --arch amd64 \
   --allowed-signers deploy/signing/allowed_signers \
   --signer-identity release@workforce-planning-management.example \
   --load

@@ -25,9 +25,14 @@ consumers verify against an independently trusted public key.
 
 ## Verify a release bundle offline
 
+A release holds a bundle for `amd64` and one for `arm64` in one folder; name the one you downloaded with
+`--arch`. A bundle from a release before arm64, or from a local build, has no architecture in its file names: leave
+`--arch` off.
+
 ```sh
 bash scripts/container-verify.sh \
   --bundle ./release-bundle \
+  --arch amd64 \
   --allowed-signers deploy/signing/allowed_signers \
   --signer-identity release@workforce-planning-management.example \
   --load

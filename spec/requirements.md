@@ -700,3 +700,8 @@ acceptance criteria and traces to the tasks that delivered it:
   database settings. Every child uses the database selected for its step, including erasure replay on the restored copy.
   Each run removes only resources it successfully created. A refusal or failed creation preserves existing databases,
   roles, containers and the previous load log. See WPM-D282 and WPM-T839, WPM-T844 and WPM-T845.
+- **WPM-R336** (2026-12-27) A release serves `linux/amd64` and `linux/arm64`. Each architecture is built, started under the
+  hardened runtime settings and scanned on a machine of its own, with no emulation. The jobs that build hold no signing
+  key and cannot publish. Both architectures are signed and verified before the first push, a bundle named for one
+  architecture whose image is built for another is refused, and the version tag is published only when it serves both.
+  See WPM-D283 and WPM-T856.
