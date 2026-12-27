@@ -9100,3 +9100,46 @@ With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay
       **Not run / pre-existing:** database-backed request suites, Keycloak container test, Playwright coverage, and Trivy image rescan locally (run on GitHub CI); `workforce-planning-management` itself still has pre-existing `rustdoc` private/broken intra-doc links in `src/` (not required by `.github/workflows/ci.yml`, left outside this dependency refresh).
 - [ ] WPM-T836 (2026-12-26) **Configure the offline release signing key and tag `v0.4.1`.** *(WPM-R332, WPM-D280)*
       Repository secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY` is not yet configured on GitHub, and `deploy/signing/allowed_signers` still holds the documented placeholder example public key. Before tagging `v0.4.1`, the maintainer must generate an offline Ed25519 signing key (`deploy/signing/README.md`), store the private key in GitHub secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY`, commit the public key in `deploy/signing/allowed_signers` (or set repository variable `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_ALLOWED_SIGNERS`), and push tag `v0.4.1` so `.github/workflows/release.yml` builds, scans, signs, verifies offline, and publishes the `wpm-api` and `wpm-ui` OCI release artifacts. (Left to the owner alongside `WPM-T832` branch protection and the agreed feature tasks `WPM-T516` and `WPM-T517`.)
+
+### Code quality review and operational isolation (2026-12-27)
+
+The review covers 13–26 December. Commit references identify the changes reviewed.
+The two P0 findings come from the 26 December audit at `87217d0f` and predate that review window.
+
+- [ ] WPM-T837 (2026-12-27) **Bound webhook work across subscribers.** *(WPM-R151, WPM-D106)* P1.
+      `9da7063c` replaced the limit of 200 deliveries per run with 50 per subscriber and one task per subscriber.
+      Bound the total rows claimed and simultaneous sends while keeping slow subscribers from blocking the others.
+      Test a large backlog, fairness and the two-minute deadline after waiting for a subscription lookup.
+- [ ] WPM-T838 (2026-12-27) **Use the service's database settings for scheduler history.** *(WPM-D279, WPM-T831)* P1.
+      The separate lookup in `9da7063c` overlooks `DB_URL_FILE`. Share the resolver, test catch-up and last success
+      with only a mounted address and handle an unreadable file without a panic, including for `scheduler --list`.
+- [x] WPM-T839 (2026-12-27) **Keep a load log through a refused start.** *(WPM-R120)* P1.
+      `647a8634` emptied `LOAD_LOG` before checking the port. The script now resolves the path from the caller's
+      directory and replaces the log on the first service start. Tests preserve its contents through an occupied
+      port, failed container creation and failed migration. The mixed load smoke passed all five streams at 1,000
+      synthetic workers on Podman PostgreSQL 19. It used the debug binary and checked failures only.
+- [x] WPM-T840 (2026-12-27) **Reject empty coverage measurements.** *(WPM-R327, WPM-T831)*
+      Reproduced a successful UI coverage check at zero measured lines (`NaN%`) on `06c09bed`.
+      The same empty inputs fail on `5fe3a94a` and the reviewed main revision `248c533a`.
+- [x] WPM-T841 (2026-12-27) **Keep spelling similarity separate from listed nicknames.** *(WPM-T831)*
+      In the standalone matcher, Christopher and Christophe with the same surname and birth date but different
+      phones and emails went to review on `e1675739`. Reproduced `NoMatch` on `5fe3a94a` and `248c533a`.
+      This check establishes no impact on a deployed service.
+- [x] WPM-T842 (2026-12-27) **Remove generated Python bytecode from version control.**
+      `5e8f616a` included compiled files. `47f80500` removed them. Verified that Git tracks no `*.pyc` files at `248c533a`.
+- [ ] WPM-T843 (2026-12-27) **Keep unrelated changes independently reviewable.**
+      `5e8f616a` bundled 313 files across deployment, login, payroll, load testing and documentation.
+      Apply the one-change-per-commit rule in [the Git guide](../AGENTS/git-and-releases.md) during review.
+      Check that each fix includes its specification and negative tests and can be reverted independently.
+- [x] WPM-T844 (2026-12-27) **Use the selected database throughout each operation.** *(WPM-R335, WPM-D282)* P0 A.
+      The wrappers set both URL names and remove inherited file settings. Parallel tests also discard the caller's
+      DDL connection. Two concurrent PostgreSQL tests created the same table in separate clones and left no clones
+      behind. A failed drop now fails a successful test. The full restore drill compared 192 tables and 155 migrations,
+      replayed erasures on the restored copy and left the comparison copy unchanged despite conflicting settings.
+- [x] WPM-T845 (2026-12-27) **Remove only resources created by this run.** *(WPM-R335, WPM-D282)* P0 B.
+      Use the returned Podman ID and track successful database and role creation. Reserve both roles atomically.
+      Two concurrent role drills on PostgreSQL 18 each ran 155 migrations, checked nine refused operations and used
+      two SQL probes in place of the full Rust request suite. Both left the pre-existing databases and roles intact.
+      The first eight wrapper tests failed before the fixes. All 12 now pass in `scripts/test-operational-isolation.py`,
+      including collisions and failed creates. ShellCheck passed on the five changed scripts. The full Rust request
+      suite and hosted CI were not run locally.

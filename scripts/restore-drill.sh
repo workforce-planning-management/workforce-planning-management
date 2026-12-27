@@ -43,7 +43,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 port="${DRILL_PORT:-5199}"
 work="$(mktemp -d)"
-suffix="$$"
+unset DB_URL_FILE DATABASE_URL_FILE
+suffix="$(openssl rand -hex 8)"
 src="wpm_drill_src_$suffix"
 dst="wpm_drill_dst_$suffix"
 rep="wpm_drill_rep_$suffix"
@@ -58,21 +59,30 @@ as_role() { printf '%s' "$1" | sed -E "s#://([^@/]*@)?#://$2:$3@#"; }
 MIGRATOR_PW="drill_migrator_$suffix"
 APP_PW="drill_app_$suffix"
 roles_file="$here/../workforce-planning-management-service-with-rust/postgres-roles/roles.sql"
-roles_sql() { psql "$1" -v ON_ERROR_STOP=1 -v migrator_password="$MIGRATOR_PW" -v runtime_password="$APP_PW" -qAt -f "$roles_file" >/dev/null; }
+roles_sql() { psql -X "$1" -v ON_ERROR_STOP=1 -v migrator_password="$MIGRATOR_PW" -v runtime_password="$APP_PW" -qAt -f "$roles_file" >/dev/null; }
+created_dbs=()
+create_db() {
+  psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -qc "CREATE DATABASE $1"
+  created_dbs+=("$1")
+}
 made_roles=0
 pid=""
 
 cleanup() {
-  [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+  local status=$?
+  if [ -n "$pid" ]; then stop_service; fi
   if [ "${KEEP:-0}" != "1" ]; then
-    psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $src" 2>/dev/null || true
-    psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $dst" 2>/dev/null || true
-    psql "$ADMIN_DATABASE_URL" -qc "DROP DATABASE IF EXISTS $rep" 2>/dev/null || true
-    [ "$made_roles" = 1 ] && psql "$ADMIN_DATABASE_URL" -qc "DROP ROLE IF EXISTS wpm_app" -c "DROP ROLE IF EXISTS wpm_migrator" 2>/dev/null || true
+    for db in ${created_dbs[@]+"${created_dbs[@]}"}; do
+      psql "$ADMIN_DATABASE_URL" -X -qc "DROP DATABASE $db" || status=1
+    done
+    if [ "$made_roles" = 1 ]; then
+      psql "$ADMIN_DATABASE_URL" -X -qc "DROP ROLE wpm_app, wpm_migrator" || status=1
+    fi
     rm -rf "$work"
   else
     echo "kept: $src $dst $rep $work" >&2
   fi
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -88,7 +98,10 @@ checksums() {
 }
 
 start_service() { # url [auto-migrate, as the profile has it unless "false"]
-  DATABASE_URL="$1" DB_AUTO_MIGRATE="${2:-true}" APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 PORT="$port" \
+  if curl -fs "http://localhost:$port/_health/live" >/dev/null 2>&1; then
+    fail "another service already answers on port $port"
+  fi
+  DB_URL="$1" DATABASE_URL="$1" DB_AUTO_MIGRATE="${2:-true}" APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0 PORT="$port" \
     WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0 \
     "$WORKFORCE_PLANNING_MANAGEMENT_BIN" start > "$work/service.log" 2>&1 &
   pid=$!
@@ -106,11 +119,11 @@ api() { curl -fsS -H 'content-type: application/json' "$@"; }
   || fail "this server already has the role wpm_app or wpm_migrator, and the drill would change its password; use a scratch server"
 
 step "1. migrate and seed the source database ($src)"
-psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $src"
+create_db "$src"
 export APP_ENV=demo
-DATABASE_URL="$SRC_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" db migrate >/dev/null
+DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" db migrate >/dev/null
 # The seed loads made-up records, so it runs only in development or test (WPM-R240).
-APP_ENV=development DATABASE_URL="$SRC_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task seed >/dev/null
+APP_ENV=development DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task seed >/dev/null
 src_workers="$(psql "$SRC_URL" -Atc 'select count(*) from workers where deleted_at is null')"
 [ "$src_workers" -gt 0 ] || fail "the seed produced no workers"
 # The seed writes no audit entries; add a few through the database's own chain trigger, so the
@@ -120,15 +133,15 @@ psql "$SRC_URL" -qc "insert into audit_logs (entity, entity_pid, action, actor) 
 step "2. back up, and fingerprint every table at that moment"
 # An unencrypted archive of the same moment, to cut short in step 4. It is made first, with no
 # key in the environment; backup.sh writes one only when told that plaintext is accepted.
-plain="$(DATABASE_URL="$SRC_URL" WORKFORCE_PLANNING_MANAGEMENT_BACKUP_ALLOW_PLAINTEXT=1 "$here/backup.sh" "$work/plain")"
+plain="$(DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" WORKFORCE_PLANNING_MANAGEMENT_BACKUP_ALLOW_PLAINTEXT=1 "$here/backup.sh" "$work/plain")"
 # The drill runs the real, encrypted path (WPM-R117) with a key made for the run.
 ( umask 077; openssl rand -base64 48 > "$work/backup.key" )
 export WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE="$work/backup.key"
-dump="$(DATABASE_URL="$SRC_URL" BACKUP_RETENTION_DAYS=35 "$here/backup.sh" "$work/backups")"
+dump="$(DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" BACKUP_RETENTION_DAYS=35 "$here/backup.sh" "$work/backups")"
 checksums "$SRC_URL" > "$work/before.sums"
 # The audit trail's hash chain (WPM-R115): record its head hash now, as an operator would
 # keep it elsewhere, and check the restored copy has the same chain.
-chain_before="$(DATABASE_URL="$SRC_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task verify_audit_chain 2>/dev/null | tail -1)"
+chain_before="$(DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task verify_audit_chain 2>/dev/null | tail -1)"
 tables="$(wc -l < "$work/before.sums" | tr -d ' ')"
 echo "backed up $dump ($tables tables)" >&2
 
@@ -143,11 +156,11 @@ for to in offboarding terminated; do
 done
 api -X POST "http://localhost:$port/api/workers/$victim/erase" >/dev/null
 stop_service
-DATABASE_URL="$SRC_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null
+DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null
 grep -q "$victim" "$work/ledger.csv" || fail "the erasure is not in the exported ledger"
 
 step "4. refuse a missing ledger and a non-empty target, roll back a failed import, and retry on the same target ($dst)"
-psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $dst"
+create_db "$dst"
 if "$here/restore.sh" "$dump" "$DST_URL" "$work/missing-ledger.csv"; then
   fail "restore accepted a missing erasure ledger"
 fi
@@ -196,7 +209,7 @@ applied_src="$(psql "$SRC_URL" -Atc 'select count(*) from _sqlx_migrations')"
 applied_dst="$(psql "$DST_URL" -Atc 'select count(*) from _sqlx_migrations')"
 [ "$applied_src" = "$applied_dst" ] || fail "migrations differ: $applied_src vs $applied_dst"
 echo "$applied_dst migrations recorded" >&2
-chain_after="$(DATABASE_URL="$DST_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task verify_audit_chain 2>/dev/null | tail -1)" \
+chain_after="$(DB_URL="$DST_URL" DATABASE_URL="$DST_URL" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task verify_audit_chain 2>/dev/null | tail -1)" \
   || fail "the restored audit chain is broken: $chain_after"
 [ "$chain_before" = "$chain_after" ] || fail "the audit chain differs after the restore: $chain_before vs $chain_after"
 echo "audit chain intact and identical after the restore: $chain_after" >&2
@@ -205,10 +218,12 @@ back="$(psql "$DST_URL" -Atc "select count(*) from workers where pid = '$victim'
 echo "the person erased after the backup is back (as expected before the replay)" >&2
 
 step "6. restore again as an operator would: restore.sh replays the exported ledger itself ($rep)"
-psql "$ADMIN_DATABASE_URL" -qc "CREATE DATABASE $rep"
+create_db "$rep"
 # Neither of these makes a target non-empty: what an extension owns, and a schema with nothing in it.
 psql "$REP_URL" -qc 'CREATE EXTENSION hstore' -c 'CREATE SCHEMA drill_empty' >/dev/null
 # As deployment.md says: the roles first, the restore as the migrator (so it owns the tables), then the roles' grants again.
+# Reserve both names atomically. Another drill may have started since preflight.
+psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -qc "CREATE ROLE wpm_migrator LOGIN; CREATE ROLE wpm_app LOGIN"
 made_roles=1
 roles_sql "$REP_URL"
 REP_MIGRATOR_URL="$(as_role "$REP_URL" wpm_migrator "$MIGRATOR_PW")"
@@ -218,12 +233,15 @@ REP_APP_URL="$(as_role "$REP_URL" wpm_app "$APP_PW")"
 status=0
 env -u APP_ENV -u WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID "$here/restore.sh" "$dump" "$REP_URL" "$work/ledger.csv" > "$work/unnamed-restore.log" 2>&1 || status=$?
 [ "$status" = "2" ] || { cat "$work/unnamed-restore.log" >&2; fail "an unnamed production restore was not refused with exit code 2 (got $status)"; }
-env -u APP_ENV WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID=drill "$here/restore.sh" "$dump" "$REP_MIGRATOR_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
+# WPM-R335. An inherited URL must not redirect the replay to the comparison copy.
+env -u APP_ENV DB_URL="$DST_URL" DB_URL_FILE="$work/missing-url" WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID=drill "$here/restore.sh" "$dump" "$REP_MIGRATOR_URL" "$work/ledger.csv" > "$work/replay-restore.log" 2>&1 \
   || { cat "$work/replay-restore.log" >&2; fail "the restore with its replay failed"; }
 grep -v '^{' "$work/replay-restore.log" | sed 's/^/   /' >&2
 grep -q '^erasures replayed$' "$work/replay-restore.log" || fail "restore.sh did not say it replayed the erasures"
 gone="$(psql "$REP_URL" -Atc "select count(*) from workers where pid = '$victim' and display_name = '[erased]' and salary_minor is null")"
 [ "$gone" = "1" ] || fail "restore.sh's replay did not erase the person again"
+[ "$(psql "$DST_URL" -Atc "select count(*) from workers where pid = '$victim' and display_name <> '[erased]'")" = "1" ] \
+  || fail "replay changed the comparison database"
 echo "erased again, by restore.sh's own replay" >&2
 grep -q '^NEXT: run postgres-roles/roles.sql' "$work/replay-restore.log" || fail "restore.sh did not say that the roles are still to be applied"
 roles_sql "$REP_URL"
@@ -255,10 +273,10 @@ stop_service
 # The export that runs every few minutes, pointed at a database whose ledger is older than the file: the file must survive.
 cp "$work/ledger.csv" "$work/ledger.before"
 status=0
-DATABASE_URL="$DST_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" > "$work/export.log" 2>&1 || status=$?
+DB_URL="$DST_URL" DATABASE_URL="$DST_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" > "$work/export.log" 2>&1 || status=$?
 [ "$status" = "3" ] || { cat "$work/export.log" >&2; fail "the export replaced a ledger that held more than the database (exit $status)"; }
 cmp -s "$work/ledger.csv" "$work/ledger.before" || fail "the refused export changed the ledger"
-DATABASE_URL="$REP_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null || fail "the export is still refused after the replay"
+DB_URL="$REP_URL" DATABASE_URL="$REP_URL" "$here/export-erasure-ledger.sh" "$work/ledger.csv" >/dev/null || fail "the export is still refused after the replay"
 echo "the ledger export keeps erasures the database has lost, and goes through after the replay" >&2
 
 printf '\nDRILL PASSED: restore took %s seconds; %s tables, %s migrations, erasure replayed.\n' \

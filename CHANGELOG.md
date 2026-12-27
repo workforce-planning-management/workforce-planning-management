@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore and test scripts pin each service command to its selected database. Load tests and database drills
+  clean up only their own resources. A refused load test preserves the previous log (WPM-T839, WPM-T844, WPM-T845).
+
 ### Changed
 
 - **Dependency refresh, Stalwart 1.3.2, Keycloak 26.8.4, and Lily mobile pin update** (WPM-T835): updated Cargo

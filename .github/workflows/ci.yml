@@ -83,6 +83,8 @@ jobs:
             range="HEAD~1..HEAD"
           fi
           python3 scripts/check-private-identifiers.py "$range"
+      - name: operational scripts isolate database targets and cleanup
+        run: python3 scripts/test-operational-isolation.py
       - name: implementation status is current
         run: python3 scripts/status.py --check
       - name: llms.txt and llms.json are current and every path exists

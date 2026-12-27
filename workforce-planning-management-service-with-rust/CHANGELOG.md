@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Parallel database tests isolate both service and schema changes in the test clone and report cleanup failures.
+  The role drill uses separate login roles for each run with the same grants as the deployment (WPM-T844, WPM-T845).
+
 ### Changed
 
 - Refreshed `Cargo.lock` (`rusty_paseto 0.10.2`, resolving `RUSTSEC-2026-0714`, removed from `deny.toml`), updated

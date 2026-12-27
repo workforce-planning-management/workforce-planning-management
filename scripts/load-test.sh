@@ -30,32 +30,45 @@ bin=${LOAD_BIN:-"$svc/target/release/workforce-planning-management"}
 secs=${LOAD_SECONDS:-10}
 conc=${LOAD_CONCURRENCY:-8}
 sizes=("$@"); [ ${#sizes[@]} -gt 0 ] || sizes=(1000 10000 50000)
-pg=wpm-load-pg
+pg=
+api_pid=
 port=55460
 port_api=5199
 
 command -v oha >/dev/null || { echo "oha is not installed (cargo install oha)"; exit 1; }
 [ -x "$bin" ] || { echo "no service binary at $bin (cargo build --release, or set LOAD_BIN)"; exit 1; }
-results=$(mktemp); : > "$results"
-log=${LOAD_LOG:-$(mktemp)}; : > "$log"
+! curl -fs "127.0.0.1:$port_api/_health/live" >/dev/null 2>&1 || { echo "something already answers on port $port_api; stop it first"; exit 1; }
 
+work=$(mktemp -d)
+results=$work/results
+log=${LOAD_LOG:-"$work/service.log"}
+case "$log" in /*) ;; *) log="$PWD/$log" ;; esac
 cleanup() {
-  [ -n "${api_pid:-}" ] && kill "$api_pid" 2>/dev/null || true
-  podman rm -f "$pg" >/dev/null 2>&1 || true
-  rm -f "$results"
-  [ -n "${LOAD_LOG:-}" ] || rm -f "$log"
+  local status=$?
+  if [ -n "$api_pid" ]; then
+    kill "$api_pid" 2>/dev/null || true
+    wait "$api_pid" 2>/dev/null || true
+  fi
+  if [ -n "$pg" ] && ! podman rm -f "$pg" >/dev/null; then
+    echo "failed to remove load container $pg" >&2
+    status=1
+  fi
+  rm -rf "$work"
+  exit "$status"
 }
 trap cleanup EXIT
 
-! curl -fs "127.0.0.1:$port_api/_health/live" >/dev/null 2>&1 || { echo "something already answers on port $port_api; stop it first"; exit 1; }
-podman rm -f "$pg" >/dev/null 2>&1 || true
-podman run -d --shm-size=512m --name "$pg" -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=load \
-  -p "127.0.0.1:$port:5432" docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8 >/dev/null
-for _ in $(seq 60); do podman exec "$pg" pg_isready -U postgres -d load >/dev/null 2>&1 && break; sleep 1; done
-sleep 2
+# Only a successful run gives us an ID we own. Podman chooses a fresh name.
+created=$(podman run -d --shm-size=512m -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=load \
+  -p "127.0.0.1:$port:5432" docker.io/library/postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8)
+pg=${created:?Podman did not return a container ID}
+for _ in $(seq 60); do podman exec "$pg" pg_isready -h 127.0.0.1 -U postgres -d load >/dev/null 2>&1 && break; sleep 1; done
+podman exec "$pg" pg_isready -h 127.0.0.1 -U postgres -d load >/dev/null
 
 psql() { podman exec -i "$pg" psql -v ON_ERROR_STOP=1 -q -U postgres -d load "$@"; }
-export DATABASE_URL="postgres://postgres:postgres@localhost:$port/load" WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0
+unset DB_URL_FILE DATABASE_URL_FILE
+export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$port/load"
+export DB_URL="$DATABASE_URL" WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0
 # Rate limits are per network address and would answer a single-address load with 429; they are measured
 # separately (tests/security.rs). Demo profile: it reads PORT, and the production profile demands a CORS origin and JWT secret.
 export PORT=$port_api APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0
@@ -77,6 +90,7 @@ measure() {
   else
     out=$(oha -z "${t}s" -c "$c" --no-tui --output-format json "http://127.0.0.1:$port_api$path" 2>/dev/null || echo '{}')
   fi
+  # shellcheck disable=SC2016 # Backticks in the Markdown row are literal Python text.
   echo "$out" | python3 -I -c '
 import json, sys
 n, c, path, label, results = sys.argv[1:6]
@@ -111,6 +125,7 @@ sample() {
   done
 }
 
+first_start=1
 seeded=0
 for n in "${sizes[@]}"; do
   psql <<SQL
@@ -157,6 +172,10 @@ SQL
   fi
   seeded=$n
 
+  if [ "$first_start" = 1 ]; then
+    : > "$log"
+    first_start=0
+  fi
   # exec: the pid is the service itself, so the kill below stops it and not just a wrapper shell
   (cd "$svc" && exec "$bin" start >>"$log" 2>&1) & api_pid=$!
   ready=0
@@ -185,9 +204,9 @@ SQL
     while read -r path; do
       path=${path//\{PLAN\}/$plan}; path=${path//\{WORKER\}/$worker}  # {PLAN} and {WORKER}: a plan and a worker of the seed
       join='?'; case "$path" in *\?*) join='&';; esac
-      curl -s -o /tmp/wpm-survey-body -m 60 -w "%{time_total} %{http_code} %{size_download} $path" "$api$path${join}organization=$org"
-      code=$(head -c 160 /tmp/wpm-survey-body | tr -d '\n'); [ ${#code} -lt 160 ] && [ "$(wc -c < /tmp/wpm-survey-body)" -lt 160 ] && printf ' %s' "$code"; echo
-    done < "$LOAD_SURVEY" | sort -rn | head -${LOAD_SURVEY_TOP:-40}
+      curl -s -o "$work/survey-body" -m 60 -w "%{time_total} %{http_code} %{size_download} $path" "$api$path${join}organization=$org"
+      code=$(head -c 160 "$work/survey-body" | tr -d '\n'); [ ${#code} -lt 160 ] && [ "$(wc -c < "$work/survey-body")" -lt 160 ] && printf ' %s' "$code"; echo
+    done < "$LOAD_SURVEY" | sort -rn | head -n "${LOAD_SURVEY_TOP:-40}"
     kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true; api_pid=
     continue
   fi

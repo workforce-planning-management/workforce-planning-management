@@ -209,8 +209,9 @@ psql ... -f postgres-roles/roles.sql               # again after every migration
 The audit trail is already append-only by trigger for every role; removing the privilege as well means a stolen runtime credential is
 refused by the privilege check before the trigger, and cannot switch the trigger off (that needs ownership). Create the extensions
 (`citext`, `unaccent`, `pg_trgm`, `pgcrypto`) as an administrator before the first migration. `scripts/verify-db-roles.sh` proves the
-set: it migrates as `wpm_migrator`, shows `wpm_app` is refused each schema and audit change, and runs the service's request tests as
-`wpm_app` (CI runs it as the `api-roles` job). It does not cover your backup role, which needs its own grants. A restore runs as
+grants on a scratch server (CI's `api-roles` job). Each run creates a pair of roles with a unique suffix and applies
+the same grants through `roles.sql` (WPM-R335). It migrates as the schema owner, checks each refusal and runs the request
+tests as the runtime user. It leaves existing databases and role passwords alone. It does not cover your backup role, which needs its own grants. A restore runs as
 `wpm_migrator` between two runs of `roles.sql` ([backup-and-restore.md](backup-and-restore.md), WPM-T800).
 
 ## Probes
