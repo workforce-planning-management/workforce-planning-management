@@ -9098,8 +9098,14 @@ With these, WPM-T516 and WPM-T517 (given-up webhook deliveries, and their replay
       Fixed two `rustdoc` link warnings in `workforce-planning-management-domain` (`dates.rs` and `statutory_overtime.rs`) and rebuilt `workforce-planning-management.github.io` to verify all 53 locale sitemaps (`sync-sitemaps.mjs --check`).
       **Verified:** `cargo deny check` passed on service and matcher (`advisories ok, bans ok, licenses ok, sources ok`); `scripts/check-image-digests.py --report` reported 10/10 images current; `localhost/wpm-stalwart:local` built and reached `wpm: mail is ready` in 5 s under Podman 6.2.1 with `defaultHostname`; `npx syncpack lint` reported no issues; `scripts/ci-local.sh --fast` passed 31/33 gates on the first pass (matcher: 65 unit, 7 contract, 1 doctest; service/domain/entity-ref: 1,662 nextest; UI: 73 files, 612 tests, size budget 137,614 frame bytes; site: 8 files, 110 tests; Swift: 61 tests in 9 suites; Kotlin: Gradle `:core:test :app:testDebugUnitTest` passed). `entity-ref`, `workforce-planning-management-domain`, and `workforce-planning-management-matcher` pass `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, and all 53 locale sitemaps pass `sync-sitemaps.mjs --check`.
       **Not run / pre-existing:** database-backed request suites, Keycloak container test, Playwright coverage, and Trivy image rescan locally (run on GitHub CI); `workforce-planning-management` itself still has pre-existing `rustdoc` private/broken intra-doc links in `src/` (not required by `.github/workflows/ci.yml`, left outside this dependency refresh).
-- [ ] WPM-T836 (2026-12-26) **Configure the offline release signing key and tag `v0.4.1`.** *(WPM-R332, WPM-D280)*
-      Repository secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY` is not yet configured on GitHub, and `deploy/signing/allowed_signers` still holds the documented placeholder example public key. Before tagging `v0.4.1`, the maintainer must generate an offline Ed25519 signing key (`deploy/signing/README.md`), store the private key in GitHub secret `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY`, commit the public key in `deploy/signing/allowed_signers` (or set repository variable `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_ALLOWED_SIGNERS`), and push tag `v0.4.1` so `.github/workflows/release.yml` builds, scans, signs, verifies offline, and publishes the `wpm-api` and `wpm-ui` OCI release artifacts. (Left to the owner alongside `WPM-T832` branch protection and the agreed feature tasks `WPM-T516` and `WPM-T517`.)
+- [ ] WPM-T836 (2026-12-26) **Configure the offline release signing key and tag `v0.4.2`.** *(WPM-R332, WPM-D280)*
+      Service 0.4.2 supersedes the untagged 0.4.1 container release. On 27 December GitHub still lacked the
+      signing secret and the repository had no trusted signer. Before tagging, the maintainer must generate the
+      offline key as described in [the signing guide](../deploy/signing/README.md), configure the GitHub secret
+      `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY` and distribute the trusted public key via
+      `deploy/signing/allowed_signers` or `WORKFORCE_PLANNING_MANAGEMENT_RELEASE_ALLOWED_SIGNERS`.
+      After CI passes on the exact main commit, push `v0.4.2` and verify the signed API and UI images and
+      release artifacts from `release.yml`. Identify a deployment target before rolling out the service.
 
 ### Code quality review and operational isolation (2026-12-27)
 
@@ -9168,3 +9174,11 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       Kept TypeScript 6 while typescript-eslint requires a version below 6.1. Cargo deny, syncpack, the three
       pnpm audits and 612 UI tests passed. All ten image digests were current. GitHub listed no open Dependabot
       pull requests or issues. The alerts API reported that alerts are disabled. Mobile builds run in CI.
+- [x] WPM-T847 (2026-12-27) **Prepare service 0.4.2 for publication.** *(WPM-T837, WPM-T838, WPM-T846)*
+      Updated the service manifest, lockfile, changelogs and OpenAPI version. The domain and matcher remain at
+      their published versions, 0.4.1 and 0.3.3. All 110 site tests passed on a single worker with a 30-second
+      per-test timeout after the index test timed out at five seconds. No test configuration changed.
+      The signed container release is tracked separately in WPM-T836.
+- [ ] WPM-T848 (2026-12-27) **Check repository alerts when available.** *(WPM-T846)*
+      Ask the repository owner to enable Dependabot alerts and review the open alerts. Recheck TypeScript 7
+      compatibility with typescript-eslint and svelte-check before lifting the existing version hold.

@@ -9,7 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.4.2 - 2026-12-27
+
 ### Fixed
+
+- Webhook delivery now limits work per run and per subscriber, and the scheduler reads mounted database
+  credentials for history as well as tasks (WPM-T837, WPM-T838).
 
 - Restore and test scripts pin each service command to its selected database. Load tests and database drills
   clean up only their own resources. A refused load test preserves the previous log (WPM-T839, WPM-T844, WPM-T845).

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refreshed the OpenAPI document for service 0.4.2. The schema is unchanged (WPM-T847).
+
 - Updated the Lily date-time and time-zone pickers to 0.4.1 and refreshed the transitive dependencies (WPM-T846).
 
 - Updated `@lilydesignsystem/*`, `@sveltejs/kit 3.7.0`, `@sveltejs/vite-plugin-svelte 7.4.0`,
