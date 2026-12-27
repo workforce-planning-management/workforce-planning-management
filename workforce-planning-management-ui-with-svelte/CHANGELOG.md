@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Aligned CI, the UI container and Pages on pnpm 12.31.0 (WPM-T846).
+
 - Refreshed the OpenAPI document for service 0.4.2. The schema is unchanged (WPM-T847).
 
 - Updated the Lily date-time and time-zone pickers to 0.4.1 and refreshed the transitive dependencies (WPM-T846).

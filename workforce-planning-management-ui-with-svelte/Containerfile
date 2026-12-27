@@ -18,7 +18,7 @@ ARG NODE_IMAGE=docker.io/library/node:26-slim@sha256:a74d637856659a6f5bb7e8e815a
 
 FROM ${NODE_IMAGE} AS pnpm
 # The pnpm version is the one CI installs (.github/workflows/ci.yml); move them together.
-RUN npm install --global pnpm@11.0.8
+RUN npm install --global pnpm@12.31.0
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 

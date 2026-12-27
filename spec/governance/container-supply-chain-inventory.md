@@ -36,7 +36,7 @@ filesystem built into OCI builders and requires no external registry.
 | `cargo-auditable` 0.7.8 | `crates.io` | API `Containerfile` build stage (embeds `.dep-v0` crate metadata) | Vendor or mirror crates via Cargo `[source]` replacement |
 | `cargo-cyclonedx` 0.5.10 | `crates.io` | `scripts/container-release.sh` (CycloneDX 1.5 SBOM) | `syft` or vendored Cargo source mirror |
 | `sqlx-cli` 0.9.0 | `crates.io` | CI `api-db` job (`cargo sqlx prepare --check`) | Pre-installed binary or vendored Cargo mirror |
-| `pnpm` 11.0.8 | `registry.npmjs.org` | UI `Containerfile` build stage, CI | Corepack-free local tarball or npm mirror (e.g. Verdaccio) |
+| `pnpm` 12.31.0 | `registry.npmjs.org` | UI `Containerfile` build stage, CI | Corepack-free local tarball or npm mirror (e.g. Verdaccio) |
 | `rumdl` v0.3.0 | GitHub Releases (SHA-256 checked) | CI `docs` job | `cargo install rumdl` from `crates.io` |
 | `gitleaks` 8.30.1 | GitHub Releases (SHA-256 checked) | CI `secrets` job | Build from source or host package |
 | `zizmor` 1.33.1, `cargo-nextest` 0.9.154, `cargo-llvm-cov`, `cargo-mutants` 27.1.0, `oha` 1.17.0, `cargo-deny` 0.22.3 | GitHub Releases via `taiki-e/install-action` | CI jobs | Install from `crates.io` or host package manager |

@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Aligned CI, the UI container and Pages on pnpm 12.31.0 (WPM-T846).
+
 - Updated the API, UI and site dependencies and pinned both mobile builds to Lily `8173b0d0b0` (WPM-T846).
 
 - **Dependency refresh, Stalwart 1.3.2, Keycloak 26.8.4, and Lily mobile pin update** (WPM-T835): updated Cargo

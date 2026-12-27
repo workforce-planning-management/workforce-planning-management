@@ -9174,6 +9174,9 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       Kept TypeScript 6 while typescript-eslint requires a version below 6.1. Cargo deny, syncpack, the three
       pnpm audits and 612 UI tests passed. All ten image digests were current. GitHub listed no open Dependabot
       pull requests or issues. The alerts API reported that alerts are disabled. Mobile builds run in CI.
+      Upgraded pnpm from 11.0.8 to 12.31.0 in CI, the UI image and Pages. The frozen UI install initially
+      rejected two recent versions. Limited the requested age waiver to `minimatch@11.0.28` and
+      `uri-js-replace@1.0.4`. Both frozen installs and the container policy check then passed.
 - [x] WPM-T847 (2026-12-27) **Prepare service 0.4.2 for publication.** *(WPM-T837, WPM-T838, WPM-T846)*
       Updated the service manifest, lockfile, changelogs and OpenAPI version. The domain and matcher remain at
       their published versions, 0.4.1 and 0.3.3. All 110 site tests passed on a single worker with a 30-second

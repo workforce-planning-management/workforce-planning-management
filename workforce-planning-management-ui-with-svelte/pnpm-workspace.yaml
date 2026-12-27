@@ -4,3 +4,6 @@ minimumReleaseAgeExclude:
   # Every Lily Design System package: the owner approved the exception for the whole scope on 2026-12-18.
   - '@lilydesignsystem/*'
   - '@sveltejs/kit@3.0.0'
+  # Owner-approved age exceptions for the 2026-12-27 lockfile only (WPM-T846).
+  - 'minimatch@11.0.28'
+  - 'uri-js-replace@1.0.4'
