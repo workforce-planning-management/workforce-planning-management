@@ -22,6 +22,7 @@ Deploy images by digest from a replaceable OCI registry (`WORKFORCE_PLANNING_MAN
 ```sh
 scripts/container-verify.sh \
   --bundle ./release-bundle \
+  --arch amd64 \
   --allowed-signers deploy/signing/allowed_signers \
   --signer-identity release@workforce-planning-management.example \
   --load

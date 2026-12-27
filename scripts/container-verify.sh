@@ -9,7 +9,9 @@
 #   5. Optional `--load` into rootless Podman without pulling from a registry.
 #
 # Usage:
-#   scripts/container-verify.sh --bundle DIR --allowed-signers FILE --signer-identity ID [--load]
+#   scripts/container-verify.sh --bundle DIR --allowed-signers FILE --signer-identity ID [--arch amd64|arm64] [--load]
+#
+# `--arch` reads the files named for that architecture and refuses an archive whose image was built for another.
 #   scripts/container-verify.sh --self-test
 set -euo pipefail
 
@@ -97,7 +99,51 @@ PY
   if bash "$0" --bundle "$tmp/tampered-arc" --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null 2>&1; then
     echo "self-test FAIL: tampered OCI archive accepted" >&2; exit 1
   fi
-  echo "self-test ok: offline verification passed valid bundle and rejected wrong key, tampered SBOM, and tampered archive"
+  # 5. A bundle named for an architecture passes only when its images are built for it (WPM-R336). Both bundles
+  # below hold arm64 images; one is named, and signed, as amd64.
+  local label
+  for label in arm64 amd64; do
+  python3 - "$tmp/bundle" "$tmp/$label" "$label" <<'PY'
+import hashlib, io, json, sys, tarfile
+from pathlib import Path
+
+source, out, label = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+out.mkdir()
+def sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+manifest = json.loads((source / "release-manifest.json").read_text())
+for key, entry in manifest["images"].items():
+    cfg = json.dumps({"os": "linux", "architecture": "arm64"}).encode()
+    man = json.dumps({"schemaVersion": 2, "config": {"digest": f"sha256:{sha(cfg)}"}, "layers": []}).encode()
+    idx = json.dumps({"schemaVersion": 2, "manifests": [{"digest": f"sha256:{sha(man)}"}]}).encode()
+    arc = out / f"{key}-{label}.oci.tar"
+    with tarfile.open(arc, "w") as tf:
+        for name, data in [("index.json", idx), (f"blobs/sha256/{sha(cfg)}", cfg), (f"blobs/sha256/{sha(man)}", man)]:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    sbom = out / f"{key}-{label}.sbom.cdx.json"
+    sbom.write_bytes((source / entry["sbom"]).read_bytes())
+    prov = out / f"{key}-{label}.provenance.intoto.json"
+    statement = json.loads((source / entry["provenance"]).read_text())
+    statement["subject"] = [{"name": key, "digest": {"sha256": sha(man)}},
+                            {"name": arc.name, "digest": {"sha256": sha(arc.read_bytes())}}]
+    prov.write_text(json.dumps(statement))
+    entry.update(archive=arc.name, archive_sha256=sha(arc.read_bytes()), manifest_digest=f"sha256:{sha(man)}",
+                 sbom=sbom.name, provenance=prov.name, provenance_sha256=sha(prov.read_bytes()))
+manifest["architecture"] = label
+(out / f"release-manifest-{label}.json").write_text(json.dumps(manifest))
+PY
+  WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="$tmp/key" \
+    bash "$(dirname "$0")/container-sign.sh" --bundle "$tmp/$label" --arch "$label" >/dev/null 2>&1
+  done
+  bash "$0" --bundle "$tmp/arm64" --arch arm64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null
+  if bash "$0" --bundle "$tmp/amd64" --arch amd64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >"$tmp/out" 2>&1; then
+    echo "self-test FAIL: an arm64 image accepted as amd64" >&2; exit 1
+  fi
+  grep -q 'holds a linux/arm64 image, not linux/amd64' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+  echo "self-test ok: offline verification passed valid bundles and rejected wrong key, tampered SBOM, tampered archive, and wrong architecture"
 }
 
 if [ "${1:-}" = "--self-test" ]; then
@@ -108,6 +154,7 @@ fi
 bundle=""
 allowed_signers=""
 signer_identity=""
+arch=""
 do_load=0
 engine="${CONTAINER_ENGINE:-podman}"
 
@@ -116,6 +163,7 @@ while [ $# -gt 0 ]; do
     --bundle) bundle="$2"; shift 2 ;;
     --allowed-signers) allowed_signers="$2"; shift 2 ;;
     --signer-identity) signer_identity="$2"; shift 2 ;;
+    --arch) arch="$2"; shift 2 ;;
     --load) do_load=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 64 ;;
   esac
@@ -135,21 +183,27 @@ verify_sig() {
   ssh-keygen -Y verify -f "$allowed_signers" -I "$signer_identity" -n wpm-container-release -s "${file}.sig" < "$file"
 }
 
-verify_sig "${bundle}/release-manifest.json"
-verify_sig "${bundle}/wpm-api.provenance.intoto.json"
-verify_sig "${bundle}/wpm-ui.provenance.intoto.json"
+suffix="${arch:+-${arch}}"
+verify_sig "${bundle}/release-manifest${suffix}.json"
+verify_sig "${bundle}/wpm-api${suffix}.provenance.intoto.json"
+verify_sig "${bundle}/wpm-ui${suffix}.provenance.intoto.json"
 
-python3 - "$bundle" "$signer_identity" <<'PY'
+python3 - "$bundle" "$signer_identity" "$arch" <<'PY'
 import hashlib, json, sys, tarfile
 from pathlib import Path
 
 bundle = Path(sys.argv[1])
 expected_signer = sys.argv[2]
-manifest = json.loads((bundle / "release-manifest.json").read_text(encoding="utf-8"))
+arch = sys.argv[3]
+suffix = f"-{arch}" if arch else ""
+manifest = json.loads((bundle / f"release-manifest{suffix}.json").read_text(encoding="utf-8"))
 if manifest.get("schema") != "wpm-container-release/v1":
     sys.exit("invalid release-manifest schema")
 if manifest.get("signer_identity") != expected_signer:
     sys.exit(f"signer_identity mismatch: manifest has {manifest.get('signer_identity')!r}, expected {expected_signer!r}")
+
+if arch and manifest.get("architecture") != arch:
+    sys.exit(f"architecture mismatch: manifest has {manifest.get('architecture')!r}, expected {arch!r}")
 
 def sha256_file(p: Path) -> str:
     h = hashlib.sha256()
@@ -158,10 +212,14 @@ def sha256_file(p: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
+# The signed manifest must name the very files whose signatures were checked above.
 for key in ("wpm-api", "wpm-ui"):
     entry = (manifest.get("images") or {}).get(key)
     if not isinstance(entry, dict):
         sys.exit(f"missing image entry {key!r}")
+    if (entry["archive"], entry["sbom"], entry["provenance"]) != (
+            f"{key}{suffix}.oci.tar", f"{key}{suffix}.sbom.cdx.json", f"{key}{suffix}.provenance.intoto.json"):
+        sys.exit(f"{key}: the release manifest names unexpected files")
     arc = bundle / entry["archive"]
     sbom = bundle / entry["sbom"]
     prov = bundle / entry["provenance"]
@@ -190,6 +248,14 @@ for key in ("wpm-api", "wpm-ui"):
                 if got != expected:
                     sys.exit(f"{key}: corrupted OCI blob {norm}")
 
+    if arch:
+        with tarfile.open(arc, "r:*") as tf:
+            def blob(digest):
+                return json.load(tf.extractfile("blobs/" + digest.replace(":", "/")))
+            config = blob(blob(entry["manifest_digest"])["config"]["digest"])
+        if (config.get("os"), config.get("architecture")) != ("linux", arch):
+            sys.exit(f"{key}: holds a {config.get('os')}/{config.get('architecture')} image, not linux/{arch}")
+
     prov_data = json.loads(prov.read_text(encoding="utf-8"))
     if prov_data.get("_type") != "https://in-toto.io/Statement/v1" or prov_data.get("predicateType") != "https://slsa.dev/provenance/v1":
         sys.exit(f"{key}: unexpected provenance statement format")
@@ -202,7 +268,7 @@ for key in ("wpm-api", "wpm-ui"):
 PY
 
 if [ "$do_load" = "1" ]; then
-  "$engine" load --input "${bundle}/wpm-api.oci.tar"
-  "$engine" load --input "${bundle}/wpm-ui.oci.tar"
+  "$engine" load --input "${bundle}/wpm-api${suffix}.oci.tar"
+  "$engine" load --input "${bundle}/wpm-ui${suffix}.oci.tar"
   echo "ok: loaded verified archives into ${engine}"
 fi

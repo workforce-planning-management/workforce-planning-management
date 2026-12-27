@@ -9191,6 +9191,13 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
       Ask the repository owner to enable Dependabot alerts and review the open alerts. Recheck TypeScript 7
       compatibility with typescript-eslint and svelte-check before lifting the existing version hold.
 
+### arm64 release images (2026-12-27)
+
+- [ ] WPM-T856 (2026-12-27) **Release for amd64 and arm64.** *(WPM-R336, WPM-D283)* The workflow and scripts are written;
+      the offline verifier's self-test covers both architectures and a mislabelled one, and publishing was tried against a
+      local registry with stand-in images. Still open: a tagged release whose `wpm-api` and `wpm-ui` tags each serve both
+      architectures and whose two bundles verify offline.
+
 ### Remaining findings from the 26 December audit
 
 The [audit](../docs/audits/2026-12-26.md) records evidence against `248c533a`. WPM-T844 and WPM-T845 cover

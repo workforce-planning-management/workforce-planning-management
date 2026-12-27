@@ -9,6 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Releases build both images for `linux/arm64` as well as `linux/amd64`, each on a runner of its own architecture, and
+  publish `vX.Y.Z` serving both (WPM-R336, WPM-T856). The release workflow can be run by hand to rehearse without
+  publishing. **Not yet used for a tagged release.**
+
+### Changed
+
+- Release assets are now named for their architecture (`wpm-api-amd64.oci.tar`, `release-manifest-arm64.json`), so
+  verifying a release needs `scripts/container-verify.sh --arch amd64` (or `arm64`). Bundles from earlier releases
+  still verify without `--arch`.
+
 ## Service 0.4.2 - 2026-12-27
 
 ### Fixed
