@@ -8912,6 +8912,8 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       "£450.00 / per day". A test of the read-only job-level panel passed because of one of these faults, and now has the data it needs. **Preventive:** the worker's page
       clears itself for another person, though nothing in the interface leads from one to another today. **Limit:** a load that the page starts itself (signing in,
       erasing a record) loses that page's counts. **Left:** 95% to 99% (661 lines; the command lists the files).
+      **Part done (2026-12-28):** WPM-T849 adds two unit cases and two browser cases for the shared loader. The
+      combined coverage floor stays at 95% pending a fresh measurement of both full suites.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four
@@ -9206,9 +9208,12 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
 The [audit](../docs/audits/2026-12-26.md) records evidence against `248c533a`. WPM-T844 and WPM-T845 cover
 A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks J and the load tool's flags.
 
-- [ ] WPM-T849 (2026-12-27) **Discard stale pages when a filter changes.** P1 D.
-      Delay the first approved expense page and request more while it loads. No submitted cursor should leave
-      the browser. Reset rows and cursor together and test the directory with the same sequence.
+- [x] WPM-T849 (2026-12-27, done 2026-12-28) **Discard stale pages when a filter changes.** *(WPM-R306, WPM-D245)* P1 D.
+      Both new unit tests failed first. Reset now retires the rows, cursor, pending reads and errors together, before
+      the directory's search pause. The three loader tests and 13 Chromium tests passed, including holding the first
+      approved expense page and the first page of a new directory search. No old cursor was sent. Inspected the
+      light and dark picker and dashboard screenshots. UI lint passed. The checker reported 0 errors and 72 warnings
+      (WPM-T855). The browser used a local preview with a stubbed API.
 - [ ] WPM-T850 (2026-12-27) **Keep the newest time-off view on both mobile apps.** P1 E.
       Complete a year change on iOS or a same-year submission on Android before an older refresh finishes.
       Verify that neither a late success nor a late error replaces the new snapshot. The audit traced the source

@@ -50,11 +50,10 @@
   $effect(() => {
     const q = query.trim();
     const dept = department;
-    // Debounce typing: one request per pause.
+    // Retire the old cursor immediately. Only the request waits for a pause in typing.
+    list.reset();
     const timer = setTimeout(() => {
       asked = { q, dept };
-      // A different search is a different list: it starts again from its first page.
-      list.reset();
       void list.load();
     }, 200);
     return () => clearTimeout(timer);

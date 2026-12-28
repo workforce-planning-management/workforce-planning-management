@@ -192,3 +192,66 @@ test("the chief executive's open-vacancies figure says when it counts only a fir
   );
   await page.screenshot({ path: "test-results/ceo-first-only.png" });
 });
+
+// WPM-T849. Try the old button while the replacement first page is held.
+for (const screen of ["expenses", "directory"]) {
+  test(`${screen} discards the previous cursor when the filter changes`, async ({
+    page,
+  }) => {
+    const expenses = screen === "expenses";
+    const endpoint = expenses ? "expense-claims" : "directory";
+    const filter = expenses ? "status" : "q";
+    const value = expenses ? "approved" : "new";
+    const rows = (name: string) => [
+      expenses
+        ? { pid: WORKER.pid, title: name, total_minor: 100, currency: "GBP" }
+        : { ...WORKER, display_name: name, on_call: [] },
+    ];
+    const cursors: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname === `/api/proxy/${endpoint}`,
+      async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const cursor = params.get("cursor");
+        if (cursor) cursors.push(cursor);
+        if (params.get(filter) === value) {
+          if (!cursor) await held;
+          return route.fulfill({ json: rows("New result") });
+        }
+        return route.fulfill({
+          json: rows("Previous result"),
+          headers: {
+            link: `</api/${endpoint}?limit=500&cursor=OLD>; rel="next"`,
+          },
+        });
+      },
+    );
+    await page.goto(`/${screen}`);
+    const more = page.getByTestId("load-more-button");
+    await expect(more).toBeVisible();
+    const requested = page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === `/api/proxy/${endpoint}` &&
+        url.searchParams.get(filter) === value
+      );
+    });
+    if (expenses)
+      await page.getByTestId("expense-queue-status").selectOption(value);
+    else await page.getByTestId("directory-search").fill(value);
+    await requested;
+    try {
+      if (await more.isVisible()) await more.click();
+      expect(await more.count()).toBe(0);
+      expect(
+        await page.getByText("Previous result", { exact: false }).count(),
+      ).toBe(0);
+    } finally {
+      release();
+    }
+    await expect(page.getByText("New result", { exact: false })).toBeVisible();
+    expect(cursors).toEqual([]);
+  });
+}

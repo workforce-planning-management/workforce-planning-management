@@ -28,4 +28,37 @@ describe("createPagedLoader", () => {
     await loader.showMore();
     expect(loader.items).toEqual(["a", "b"]);
   });
+
+  it("invalidates an outstanding read before a debounced replacement starts", async () => {
+    let release!: (page: Page<string>) => void;
+    const loader = createPagedLoader<string>(
+      () => async () =>
+        new Promise<Page<string>>((resolve) => (release = resolve)),
+    );
+    const pending = loader.load();
+    loader.reset();
+    release({ items: ["old"], next: "old-cursor" });
+    await pending;
+    expect(loader.items).toBeNull();
+    expect(loader.more).toBe(false);
+  });
+
+  it("cannot send an old cursor or cancel a replacement first page", async () => {
+    const sent: (string | null)[] = [];
+    let release!: (page: Page<string>) => void;
+    const loader = createPagedLoader<string>(() => async (_limit, cursor) => {
+      sent.push(cursor);
+      if (sent.length === 2)
+        return new Promise<Page<string>>((resolve) => (release = resolve));
+      return { items: ["old"], next: "old-cursor" };
+    });
+    await loader.load();
+    loader.reset();
+    const pending = loader.load();
+    await loader.showMore();
+    release({ items: ["new"], next: null });
+    await pending;
+    expect(sent).toEqual([null, null]);
+    expect(loader.items).toEqual(["new"]);
+  });
 });

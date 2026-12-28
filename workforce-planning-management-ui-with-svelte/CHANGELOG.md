@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Changing an expense filter or directory search immediately clears the old list and its next-page cursor (WPM-T849).
+
 - Payroll shows the organization, asks before approval and payment, and approves only the calculation reviewed, after all
   pages of exceptions have loaded. Changing runs or recalculating clears the wage check. Each offer keeps its own worker
   number (WPM-T830).
