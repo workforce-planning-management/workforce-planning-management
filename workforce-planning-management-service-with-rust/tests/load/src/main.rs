@@ -1,12 +1,4 @@
-//! Workforce Planning Management - Distributed Load Testing
-//!
-//! This binary provides comprehensive load testing capabilities for the WPM service.
-//! It supports:
-//! - Distributed load testing across multiple workers
-//! - Long-running endurance tests
-//! - Stress testing
-//! - Spike testing
-//! - Soak testing
+//! Workforce Planning Management load tests with local workers and a disposable synthetic service.
 //!
 //! A rate is a rate of request starts shared by all workers (WPM-T708); a request succeeds only with a status its
 //! scenario expects (WPM-T706); percentiles are nearest-rank over the recorded latencies (WPM-T707).
@@ -14,16 +6,6 @@
 //! Usage:
 //!   cargo run --release -- --help
 //!
-//! Examples:
-//!   # Run a quick load test
-//!   cargo run --release -- run -d 60 -r 100
-//!
-//!   # Run distributed test with 4 workers
-//!   cargo run --release -- distributed -w 4 -d 300 -r 500
-//!
-//!   # Run endurance test for 8 hours
-//!   cargo run --release -- endurance -d 28800 -r 50
-
 #![deny(clippy::arithmetic_side_effects)]
 
 use std::num::{NonZeroU32, NonZeroUsize};
@@ -50,10 +32,10 @@ type AnyError = Box<dyn std::error::Error>;
 
 /// Workforce Planning Management Load Tester
 #[derive(Parser, Debug)]
-#[command(name = "wpm-load-test")]
+#[command(name = "wpm-load-tests")]
 #[command(author = "WPM Team")]
 #[command(version = "0.1.0")]
-#[command(about = "Distributed load testing for WPM service", long_about = None)]
+#[command(about = "WPM load tests with local workers. Use a disposable synthetic service seeded by scripts/load-test.sh with sign-in off. Mixed and write-heavy runs change records.", long_about = None)]
 struct Args {
     /// Enable verbose logging
     #[arg(short, long)]
@@ -62,10 +44,6 @@ struct Args {
     /// Print the summary as JSON on standard output, in place of the text summary (logs go to standard error)
     #[arg(short, long)]
     json: bool,
-
-    /// Prometheus metrics endpoint (not used by this version)
-    #[arg(long, default_value = "0.0.0.0:9090")]
-    prometheus: String,
 
     #[command(subcommand)]
     command: Commands,
@@ -95,7 +73,7 @@ enum Commands {
         #[arg(short, long, default_value = "10000")]
         max_requests: u64,
 
-        /// Scenario to run
+        /// Scenario (mixed, read-heavy, write-heavy, api-heavy, stress, custom as an alias for mixed). Use auth-heavy only when sign-in is required. It expects 401
         #[arg(short, long, default_value = "mixed")]
         scenario: String,
 
@@ -103,7 +81,7 @@ enum Commands {
         #[arg(long, default_value = "10")]
         warmup: u64,
 
-        /// Period in seconds at the full rate before the main phase, reported apart from it
+        /// Seconds to increase linearly from half to full rate before the main phase
         #[arg(long, default_value = "20")]
         rampup: u64,
 
@@ -150,7 +128,7 @@ enum Commands {
         workers: NonZeroUsize,
     },
 
-    /// Run stress test (increasing load; warns at each step where more than 10% of requests fail)
+    /// Increase the mixed load in steps. Warn and continue when more than 10% of completed requests fail
     Stress {
         /// Base URL of the WPM service
         #[arg(short, long, default_value = "http://localhost:1241")]
@@ -225,10 +203,6 @@ enum Commands {
         /// Number of workers
         #[arg(short, long, default_value = "4")]
         workers: NonZeroUsize,
-
-        /// Check for memory leaks (not implemented in this version)
-        #[arg(long)]
-        check_memory: bool,
     },
 }
 
@@ -334,12 +308,8 @@ async fn main() -> Result<(), AnyError> {
             duration,
             rate,
             workers,
-            check_memory,
         } => {
             info!("Soak test");
-            if check_memory {
-                warn!("Memory leak checking is enabled but not implemented in this version");
-            }
             run_steady(&base_url, duration, rate, workers, json).await?;
         }
     }
@@ -355,10 +325,16 @@ async fn run_load_test(
 ) -> Result<LoadTestSummary, AnyError> {
     let plan = phase_plan(config)?;
     let metrics = Arc::new(LoadTestMetrics::new());
-    let client = Client::builder().timeout(Duration::from_secs(30)).build()?;
+    let client = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30))
+        .build()?;
+    let scenario = Arc::new(
+        scenarios::Scenario::prepare(config.scenario.clone(), &client, &config.base_url).await?,
+    );
 
     info!(
-        "Starting load test: {} requests, {} workers, {} seconds in the main phase",
+        "Main phase: target {}, workers {}, duration {}s",
         config.rate,
         config.num_workers,
         config.duration.as_secs()
@@ -370,7 +346,15 @@ async fn run_load_test(
         config.num_workers,
         config.max_requests_per_worker,
         &metrics,
-        |phase| http_job(client.clone(), config, Arc::clone(&metrics), phase),
+        |phase| {
+            http_job(
+                client.clone(),
+                &config.base_url,
+                Arc::clone(&scenario),
+                Arc::clone(&metrics),
+                phase,
+            )
+        },
     )
     .await?;
 
@@ -538,10 +522,10 @@ mod tests {
 
     #[test]
     fn a_zero_rate_or_no_workers_is_refused() {
-        assert!(Args::try_parse_from(["wpm-load-test", "run", "-r", "0"]).is_err());
-        assert!(Args::try_parse_from(["wpm-load-test", "run", "-w", "0"]).is_err());
-        assert!(Args::try_parse_from(["wpm-load-test", "stress", "-i", "0"]).is_err());
-        assert!(Args::try_parse_from(["wpm-load-test", "run", "-r", "1", "-w", "1"]).is_ok());
+        assert!(Args::try_parse_from(["wpm-load-tests", "run", "-r", "0"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-tests", "run", "-w", "0"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-tests", "stress", "-i", "0"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-tests", "run", "-r", "1", "-w", "1"]).is_ok());
     }
 
     #[test]
@@ -553,11 +537,11 @@ mod tests {
             "endurance -d 28800 -r 50",
             "stress -s 100 -m 5000 -i 100",
             "spike -b 100 -s 2000 -k 5",
-            "soak -d 86400 -r 100 --check-memory",
+            "soak -d 86400 -r 100",
             "--json run -d 60 -r 100 -w 4",
             "--verbose run",
         ] {
-            let words = std::iter::once("wpm-load-test").chain(line.split(' '));
+            let words = std::iter::once("wpm-load-tests").chain(line.split(' '));
             assert!(Args::try_parse_from(words).is_ok(), "{line}");
         }
     }
@@ -579,5 +563,28 @@ mod tests {
         assert_eq!(rates(600, 500, 100), Vec::<u32>::new());
         // The last step does not wrap past the largest rate.
         assert_eq!(rates(u32::MAX - 1, u32::MAX, 2), [u32::MAX - 1]);
+    }
+
+    #[test]
+    fn help_describes_local_workers_the_seed_and_the_ramp() {
+        let mut cli = Args::command();
+        let help = cli.render_long_help().to_string();
+        assert!(help.contains("local workers"), "{help}");
+        assert!(help.contains("synthetic"), "{help}");
+        let run = cli
+            .find_subcommand_mut("run")
+            .unwrap()
+            .render_long_help()
+            .to_string();
+        assert!(run.contains("half to full"), "{run}");
+        assert!(run.contains("expects 401"), "{run}");
+        let stress = cli
+            .find_subcommand_mut("stress")
+            .unwrap()
+            .render_long_help()
+            .to_string();
+        assert!(stress.contains("Warn and continue"), "{stress}");
+        assert!(Args::try_parse_from(["wpm-load-tests", "--prometheus", "addr", "run"]).is_err());
+        assert!(Args::try_parse_from(["wpm-load-tests", "soak", "--check-memory"]).is_err());
     }
 }

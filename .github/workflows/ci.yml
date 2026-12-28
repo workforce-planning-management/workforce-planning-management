@@ -553,9 +553,17 @@ jobs:
       - name: build the service
         working-directory: workforce-planning-management-service-with-rust
         run: cargo build --locked --bin workforce-planning-management
+      - name: Check and build the Rust scenario generator
+        working-directory: workforce-planning-management-service-with-rust/tests/load
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
       - name: mixed load at 1,000 workers; fails on any failed request
         env:
           LOAD_BIN: ${{ github.workspace }}/workforce-planning-management-service-with-rust/target/debug/workforce-planning-management
+          LOAD_SCENARIOS_BIN: ${{ github.workspace }}/workforce-planning-management-service-with-rust/tests/load/target/debug/wpm-load-tests
           LOAD_MIX: "1"
           LOAD_CHECK: "1"
           LOAD_BAR_MS: "0"

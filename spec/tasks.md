@@ -8288,9 +8288,11 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       start edge in right-to-left); screenshots of the focused link in light and dark. **Not checked:** a screen reader; any browser but
       Chromium; the Gantt labels in a browser (the fixtures have no parent or dependent task); the administration page in a browser.
       **Found and left (WPM-T751):** two confirmations in English on the skills page.
-- [ ] WPM-T725 **Fill the build and release gates.** *(WPM-R119)* Pin `cargo-llvm-cov`; an SBOM of the image's system packages; `cargo deny`,
+- [~] WPM-T725 **Fill the build and release gates.** *(WPM-R119)* Pin `cargo-llvm-cov`; an SBOM of the image's system packages; `cargo deny`,
       the offline query check and the database suites before a release; a signed-in ZAP scan; a blocking `pnpm audit`; CI for `tests/load/`; the
       service in the minimum-version check. Related: WPM-T687.
+      **2026-12-28.** The load generator now has a CI build, formatting, Clippy, unit tests, and a seeded
+      request check (WPM-T749). The other release gates remain separate work.
 - [x] WPM-T726 **Operator guides match the code.** Which CORS origin setting wins (`deployment.md` is out of date); the interface's `ORIGIN` or
       proxy-header settings behind a TLS proxy; when stored replay copies are deleted (`retention-schedule.md`).
       **Done 2026-12-10.** [deployment.md](operations/deployment.md): when both CORS settings are set the service's own wins and the
@@ -8654,13 +8656,19 @@ Nothing here is committed, released or published.
       6. **Next built pieces of supplier assurance:** WPM-T576/T577 (support access), WPM-T584 (residency), WPM-T588 (anchored
          audit chain), WPM-T582 (column encryption), the configuration check (WPM-R248) that would report the pin and the name.
       7. `spec/plan.md` section AB and the root `CHANGELOG.md` do not yet describe WPM-T578, T579, T586, T603 and T753.
-- [ ] WPM-T749 (2026-12-10) **Load-tester scenarios that a real service accepts.** *(WPM-T706–T708)* Valid credentials or a sign-in-off target said
-      plainly, real request bodies, and a worker id read from the service in place of the literal `{pid}`; a gradual `--rampup`; drop the unused
-      dependencies and flags; run it in CI (WPM-T725). Until then its figures are not quoted, and the owner may prefer to retire it in favour of
-      `scripts/load-test.sh`. The [26 December audit](../docs/audits/2026-12-26.md) covers this in J (P1)
-      and the final P2 finding. Exercise each write against seeded handlers, verify the stored change and cover
-      the mixed scenario too. Remove the unused `--prometheus` flag and correct the claims about distributed
-      workers and stopping on high error rates. Check both the README and the help output.
+- [x] WPM-T749 (2026-12-10, done 2026-12-28) **Load-tester scenarios that a real service accepts.**
+      *(WPM-R120, WPM-D195, WPM-T706–T708, WPM-T725)* [26 December audit](../docs/audits/2026-12-26.md)
+      J and the last P2 finding. The generator reads the synthetic worker ID and existing leave before
+      timing, sends five valid writes, and shares an accelerating schedule across local workers.
+      CI checks each write in PostgreSQL after both a write-only cycle and a mixed cycle. Removed the
+      direct random dependency and unused Prometheus and memory flags. Corrected the README, help,
+      and 53 technology briefs. The stress command warns and continues. Keep quoting only the shell measurements.
+      **Verified locally** with formatting, Clippy with warnings denied, 39 Rust tests, the locked build,
+      help output, ShellCheck, 14 operational tests, site content sync, and 110 site unit tests. At 1,000
+      synthetic workers on PostgreSQL 19 all five streams passed, as did the five and 25 request cycles
+      with stored changes checked. On a smaller fixture the three read scenarios passed, a two-worker
+      run completed all 32 requests across four phases, and one anonymous read with sign-in required got 401.
+      **Not checked** on hosted CI, with signed-in traffic, or over a sustained load. No new capacity claim.
 - [~] WPM-T751 (2026-12-10) **Found in the 2026-12-10 pass and left.** *Done since, with WPM-T721: the skills page's confirmations and the
       calendar's contrast. Read since: `/api/me/payslips` builds its own answer for the person whose payslips they are and masks nothing, so
       WPM-D260 does not touch it (by reading `my_payslips.rs`; no test added).* **The tutorials are pages of the site (2026-12-10):**

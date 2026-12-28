@@ -64,6 +64,29 @@ exit "${SERVICE_STATUS:-0}"
         )
         return result.returncode, self.trace.read_text()
 
+    def test_load_scenarios_require_the_writes_and_the_stored_rows(self):
+        # WPM-T749. Even five successful HTTP responses cannot stand in for a missing write.
+        self.stub("generator", 'echo "$REPORT"')
+        self.stub("psql", 'echo "1|1|1|0|1"')
+        writes = {label: {"success": 1} for label in (
+            "POST time-entries", "POST leave-requests", "PUT worker", "POST shifts", "POST announcements",
+        )}
+        report = {
+            "total_success": 5, "total_errors": 0, "total_unfinished": 0,
+            "phases": {"main": {}},
+        }
+        for error, endpoints in (("missing or repeated write", {}), ("unexpected stored", writes)):
+            with self.subTest(error=error):
+                report["phases"]["main"]["endpoints"] = endpoints
+                result = subprocess.run(
+                    ["bash", "-c", 'source "$1"; check_load_scenarios generator unused',
+                     "test", ROOT / "scripts/check-load-scenarios.sh"],
+                    env={**self.env, "REPORT": json.dumps(report)}, cwd=self.work,
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(error, result.stderr)
+
     def test_load_percentiles(self):
         # WPM-T853. Exercise both the oha conversion and the final gate.
         self.stub("curl", """

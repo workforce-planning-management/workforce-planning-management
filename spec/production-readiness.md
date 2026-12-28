@@ -385,10 +385,18 @@ The owner asked for comprehensive load and benchmark tests on 2026-11-15 (WPM-T4
 - **CI runs each benchmark once (`cargo test --bench`) and a load smoke (`LOAD_MIX` at 1,000 workers, `LOAD_BAR_MS=0`)**, which fails on
   any failed request and on nothing slow. A benchmark that panics or no longer builds, and a write that fails under concurrent reads, are
   caught; a timing is not, because shared runners are too noisy to compare. Measured timings are recorded by hand in `BENCHMARKS.md`.
+- **The Rust generator checks request contracts after timing** (WPM-T749, 2026-12-28).
+  Before timing its own requests it looks up the active synthetic W1 and the latest leave on the
+  disposable, sign-in-off service. Local workers share one sequence for time, leave, location, shift,
+  and announcement writes. Mixed runs insert four reads before each write. This makes every cycle
+  reproducible and keeps new leave clear of earlier requests. A single schedule integrates a linear
+  rise from half to full rate across the ramp, so adding workers cannot multiply the target rate.
+  CI runs one cycle of each mix, verifies the counts, and queries PostgreSQL for each stored change.
 
-**Rejected:** a separate Rust load-test crate (`tests/load/`, untracked, never run against this service: its routes were guessed and its
-"distributed" mode ran locally), because `oha` already drives the measured runs and every recorded result came from the script; a latency
-gate in CI, for the noise; and a benchmark of a handler with its database, which the load test measures with the real one.
+**Rejected alternatives.** Changing the source of recorded timings would break continuity with earlier `oha` runs. Shared runners
+are too noisy for a latency gate. The service load test already exercises handlers with a database,
+so a separate handler benchmark would repeat that work.
+
 **Not claimed:** sign-in enforcement under load (a token check adds work to every request; the load test runs with it off), more than one
 service instance, and a database on another host.
 

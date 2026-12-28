@@ -14,7 +14,7 @@
 | サプライチェーン | ライセンスと禁止事項のための `cargo deny`、バージョンを固定した共有クレート、リリース時のソフトウェア部品表 | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API 契約 | OpenAPI と、登録されたルートが文書化されていなければ失敗するテスト | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | アクセス制御 | ポリシーは操作だけで判断し、ハンドラーと分類済みのルート表が知る必要性を判断する。未分類の読み取りルートがあればソーススキャンが失敗する | [auth.md](../../../../spec/auth.md) |
-| 性能 | [BENCHMARKS.md](../../../../BENCHMARKS.md) に測定したことを記録。分散負荷テストの枠組みを作成済み | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| 性能 | [BENCHMARKS.md](../../../../BENCHMARKS.md) に測定したことを記録 | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## 貢献の仕方
 

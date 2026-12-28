@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- CI checks the Rust load scenarios against the disposable service and verifies the stored changes
+  after the timed streams. Technology guides now point to the recorded measurements (WPM-T749).
+
 - CI lists built requirements with no test citation. The report now includes Swift, Android,
   and repository script tests (WPM-T727).
 

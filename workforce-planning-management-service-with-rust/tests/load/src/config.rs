@@ -28,7 +28,7 @@ pub struct LoadTestConfig {
     /// Warmup period before the main phase, at half the rate (zero = none)
     pub warmup: Duration,
 
-    /// Period at the full rate before the main phase, reported apart from it (zero = none)
+    /// Linear increase from half to full rate before the main phase (zero = none)
     pub rampup: Duration,
 
     /// Rampdown period after the main phase, at half the rate (zero = none)
@@ -85,7 +85,7 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-/// The phases of a test, in order: warm-up and ramp-down at half the rate, ramp-up and main at the full rate. A
+/// The phases of a test, in order: warm-up and ramp-down at half the rate, ramp-up from half to full, main at the full rate. A
 /// phase of zero length is left out, except the main phase, which is always present.
 pub fn phase_plan(config: &LoadTestConfig) -> Result<Vec<Phase>, ConfigError> {
     let half = config
@@ -104,7 +104,7 @@ pub fn phase_plan(config: &LoadTestConfig) -> Result<Vec<Phase>, ConfigError> {
         plan.push(Phase {
             name: "rampup",
             duration: config.rampup,
-            rate: config.rate,
+            rate: config.rate.ramping(config.rampup),
         });
     }
     plan.push(Phase {
@@ -165,6 +165,22 @@ mod tests {
             .map(|phase| phase.rate.starts_within(phase.duration))
             .collect();
         // Half of one per second for ten seconds is five requests, not none.
-        assert_eq!(planned, [Some(5), Some(20), Some(60), Some(5)]);
+        assert_eq!(planned, [Some(5), Some(15), Some(60), Some(5)]);
+    }
+
+    #[test]
+    fn ramp_starts_at_half_rate_and_accelerates_to_the_target() {
+        let mut input = config(16);
+        input.rampup = Duration::from_secs(4);
+        let plan = phase_plan(&input).unwrap();
+        let ramp = plan[0].rate;
+        // Start rates 8, 10, 12, 14, 16. Each second has its two endpoints' mean.
+        for (second, count) in [(1, 9), (2, 20), (3, 33), (4, 48)] {
+            let window = Duration::from_secs(second);
+            assert_eq!(ramp.starts_within(window), Some(count));
+            assert_eq!(ramp.start_offset(count), Some(window));
+            assert!(ramp.start_offset(count.checked_sub(1).unwrap()).unwrap() < window);
+        }
+        assert_eq!(plan[1].rate.starts_within(input.rampup), Some(64));
     }
 }

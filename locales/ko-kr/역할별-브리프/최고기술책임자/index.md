@@ -14,7 +14,7 @@
 | 공급망 | `cargo deny`로 라이선스와 금지 사항 점검, 버전을 고정한 공유 크레이트, 릴리스 시 소프트웨어 자재 명세서 | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API 계약 | OpenAPI와, 등록된 경로에 문서가 없으면 실패하는 테스트 | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | 접근 제어 | 정책은 동작만으로 판단하고, 핸들러와 분류된 경로 표가 알 필요성을 판단하며, 분류되지 않은 읽기 경로가 있으면 소스 스캔이 실패 | [auth.md](../../../../spec/auth.md) |
-| 성능 | [BENCHMARKS.md](../../../../BENCHMARKS.md)에 측정한 내용이 기록됨. 분산 부하 테스트 프레임워크를 만들었음 | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| 성능 | [BENCHMARKS.md](../../../../BENCHMARKS.md)에 측정한 내용이 기록됨 | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## 기여하는 방법
 

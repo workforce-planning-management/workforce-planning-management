@@ -17,6 +17,7 @@
 #                            LOAD_BAR_MS (default 2000, the bar of WPM-R142); LOAD_BAR_MS=0 checks failures only
 #   LOAD_LISTS=1             also seed the paged lists (WPM-T254): a requisition and an open leaver movement for one worker
 #                            in ten, so /api/requisitions and /api/movements answer their first 500 out of n/10
+#   LOAD_SCENARIOS_BIN=<path>  after timing, verify the Rust generator on the final synthetic seed (WPM-T749)
 #   LOAD_BIN=<path>          the service binary (default: the release build); LOAD_OUT=<file> also writes the rows as JSON lines
 #
 # Needs: curl, podman (a Postgres container), oha, and a release build of the service
@@ -71,7 +72,7 @@ export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$port/load"
 export DB_URL="$DATABASE_URL" WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0
 # Rate limits are per network address and would answer a single-address load with 429; they are measured
 # separately (tests/security.rs). Demo profile: it reads PORT, and the production profile demands a CORS origin and JWT secret.
-export PORT=$port_api APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0
+export PORT=$port_api BINDING=127.0.0.1 APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0
 # The demo profile holds ONE database connection with a 500 ms wait; a production deployment holds 20 (config/production.yaml).
 # Measured with one, every query over half a second made the others fail with a pool timeout.
 export DB_MAX_CONNECTIONS=${LOAD_DB_CONNECTIONS:-20} DB_CONNECT_TIMEOUT=${LOAD_DB_TIMEOUT_MS:-5000}
@@ -136,7 +137,8 @@ sample() {
 
 first_start=1
 seeded=0
-for n in "${sizes[@]}"; do
+for index in "${!sizes[@]}"; do
+  n=${sizes[index]}
   psql <<SQL
 INSERT INTO skills (pid, name, category) VALUES ('00000000-0000-4000-8000-000000000001', 'load-skill', 'load')
   ON CONFLICT DO NOTHING;
@@ -258,6 +260,11 @@ PY
     for c in ${LOAD_RAMP:-$conc}; do
       for path in "${paths[@]}"; do measure "$n" "$c" "$secs" "$path"; done
     done
+  fi
+  if [ -n "${LOAD_SCENARIOS_BIN:-}" ] && (( index + 1 == ${#sizes[@]} )); then
+    # shellcheck source=check-load-scenarios.sh
+    source "$root/scripts/check-load-scenarios.sh"
+    check_load_scenarios "$LOAD_SCENARIOS_BIN" "$api"
   fi
   kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true; api_pid=
 done

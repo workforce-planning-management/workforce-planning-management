@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The load generator uses the seeded worker and real request bodies for five writes, including
+  in mixed runs. Ramp-up increases the shared rate gradually. The CLI documents local workers
+  and stress warnings and drops the unused `--prometheus` and `--check-memory` options (WPM-T749).
+
 - Redis password and TLS tests require real fixtures. CI runs them separately and starts a fresh
   process for each trust store so cached roots cannot mask a refusal (WPM-T852).
 

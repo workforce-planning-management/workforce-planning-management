@@ -14,7 +14,7 @@
 | Leveranskedja | `cargo deny` för licenser och förbud, versionsfastlåsta delade bibliotek, en programvarustycklista vid utgivning | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API-kontrakt | OpenAPI och ett test som misslyckas om en registrerad rutt saknar dokumentation | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Åtkomstkontroll | Policyn avgör enbart efter åtgärd; hanterare och en klassificerad ruttabell avgör behov av kännedom, och en källkodsskanning misslyckas vid en oklassificerad läsrutt | [auth.md](../../../../spec/auth.md) |
-| Prestanda | [BENCHMARKS.md](../../../../BENCHMARKS.md) dokumenterar vad som mätts; ett ramverk för distribuerade belastningstester har skapats | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Prestanda | [BENCHMARKS.md](../../../../BENCHMARKS.md) dokumenterar vad som mätts | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Så bidrar du
 

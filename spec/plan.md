@@ -433,7 +433,9 @@ applicants' details and the audit trail) and a list of gaps with evidence.
 - **WPM-R119 Supply-chain integrity.** Actions pinned to commit SHAs, secret scanning, signed images with build
   provenance, base images pinned by digest.
 - **WPM-R120 Evidence under load.** A repeatable load test, bounded work per request for views that load an
-  organization's records, and a recorded result.
+  organization's records, and a recorded result. The Rust scenarios must exercise the seeded service's
+  actual routes, increase the shared start rate gradually during ramp-up, and demonstrate every expected
+  stored change in both write-heavy and mixed runs (WPM-D195, WPM-T749).
 - **WPM-R142 Two hundred thousand workers.** One organization of 200,000 workers is a supported size, not a ceiling
   to be refused at (supersedes the 10,000 refusal of WPM-D90 once every view meets it; WPM-D95).
 - **WPM-R143 API versioning by header.** The API is at `/api`, and a client selects a version with the `Accepts-version`
@@ -1291,7 +1293,7 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
 | WPM-T713 (WPM-R317) | A registration that has not started is `not_started`, and the screen says the status is an expiry status | A clinician's registration is not shown as valid before it begins, and nothing implies the register was checked |
 | WPM-T723 (WPM-D260) | A withheld payslip amount is `null` and flagged in the API, and "Withheld" on screen; a blank tolerance is not saved as 0 | Hidden pay cannot be read, totalled or exported as pay of nothing |
 | WPM-T724 | A skip-to-content link; the remaining unlocalized labels | Keyboard and screen-reader users reach the content; WCAG 2.2 AA bypass blocks |
-| WPM-T706–T708 | The load tester counts failures, reports real percentiles and paces by rate | A capacity figure can be trusted once its scenarios are repaired (WPM-T749) |
+| WPM-T706–T708, WPM-T749 | The load tester counts failures, reports measured percentiles, and ramps up against seeded routes | CI checks five stored changes per scenario. Capacity measurements still come from the shell script |
 | WPM-T750 | Two tutorials for a newcomer and an evaluator | A buyer can try the demo and find each assurance document |
 
 **Built since** (2026-12-11 and 2026-12-18; again, each entry says what was verified):
@@ -1326,8 +1328,8 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
    unreviewed translation.
 
 **Open questions (section AB).** Should a masked payslip's `null` amounts be a breaking change note for integrators in the next
-release, or wait for a major version (WPM-D260 took the first)? Should the load tester be kept, given CI's `scripts/load-test.sh` is
-the tool whose figures are quoted (WPM-T749)?
+release, or wait for a major version (WPM-D260 took the first)? Should the Rust generator be kept long term?
+It now checks scenarios in CI. Only `scripts/load-test.sh` supplies quoted timings (WPM-T749).
 
 ## AC. After the audit of 2026-12-22 (proposed 2026-12-22)
 

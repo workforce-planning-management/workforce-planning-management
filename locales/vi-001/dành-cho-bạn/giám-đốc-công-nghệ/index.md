@@ -14,7 +14,7 @@
 | Chuỗi cung ứng | `cargo deny` cho giấy phép và danh sách cấm, các crate dùng chung được ghim phiên bản, bảng kê vật liệu phần mềm khi phát hành | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Hợp đồng API | OpenAPI, và một bài kiểm thử thất bại nếu một tuyến đã đăng ký không được ghi tài liệu | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Kiểm soát truy cập | Chính sách chỉ quyết định theo hành động; các bộ xử lý và một bảng tuyến đã phân loại quyết định nguyên tắc chỉ cần biết, và một lần quét mã nguồn thất bại nếu có tuyến đọc chưa phân loại | [auth.md](../../../../spec/auth.md) |
-| Hiệu năng | [BENCHMARKS.md](../../../../BENCHMARKS.md) ghi lại những gì đã đo; khung kiểm thử tải phân tán đã được tạo | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Hiệu năng | [BENCHMARKS.md](../../../../BENCHMARKS.md) ghi lại những gì đã đo | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Cách đóng góp
 
