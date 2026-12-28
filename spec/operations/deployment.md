@@ -241,7 +241,8 @@ limited as a sensitive route; poll every minute or so, not every second.
 
 Nothing runs these by itself. [`src/scheduler.rs`](../../workforce-planning-management-service-with-rust/src/scheduler.rs) lists every
 recurring task for the service's scheduler (`cargo run -- scheduler --tag wpm`; `--tag scim` where SCIM is set up;
-`--list` shows the jobs). Run **one** scheduler per deployment; every task is idempotent, so a second one is untidy, not harmful. A
+`--list` shows the jobs). Run **one** scheduler per deployment. Overlapping rota and policy
+reminder jobs count only newly inserted messages (WPM-T851). Avoid relying on other jobs to tolerate overlap. A
 test fails if a task is neither scheduled there nor named as run by hand. Or schedule each with cron, a timer or a Kubernetes CronJob.
 
 **Scheduler configuration** (WPM-D279, WPM-T838). The scheduler reads its history and records successful runs

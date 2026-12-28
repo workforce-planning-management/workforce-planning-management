@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO notifications (pid, worker_pid, kind, body, data)\n             VALUES ($1, $2, 'on_call_reminder', $3, $4)\n             ON CONFLICT (worker_pid, (data->>'rota_pid'), (data->>'starts_on'))\n             WHERE kind = 'on_call_reminder' AND NOT repeats_reminder DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "868c6566987ae6cbe9fed860d9d65bae130ef5aea39f559346b788876d1f711d"
+}

@@ -82,7 +82,8 @@ turns, swap them, and be reminded.*
   `on_call_swap`, `swap_requested`, `swap_decided`, and `on_call_reminder`.
   The reminder is the task `rota_reminders [days_ahead:0–14]
   [as_of:YYYY-MM-DD]` — idempotent, tells whoever's turn **starts** that day
-  (on call then, not the day before); **schedule it daily**.
+  (on call then, not the day before). Overlapping runs create and count one
+  notification per worker, rota and turn start (WPM-T851). **Schedule it daily**.
 - Members must be employed workers of the rota's organization; rotas outside
   the caller's organizations do not exist to them. Membership, swaps and swap
   requests are in the subject-access export and removed on erasure.

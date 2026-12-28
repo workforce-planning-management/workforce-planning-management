@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Overlapping rota and policy reminder jobs now send and count each reminder once. Migration 156
+  keeps existing copies and their read states. Pause the scheduler during the upgrade (WPM-T851).
+
 ## [0.4.2] - 2026-12-27
 
 ### Fixed

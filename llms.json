@@ -20,7 +20,7 @@
       "ui_e2e_declared": 459,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
-    "migrations": 155,
+    "migrations": 156,
     "controllers": 99,
     "pages": 72
   },

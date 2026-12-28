@@ -214,9 +214,13 @@ Benchmark (job_title × currency)
 ## Notifications, ergonomics, adjustments
 
 - **Notification** (WPM-R31/D23) — employee × kind
-  (`appraisal_request` \| `appraisal_shared` \| `adjustment_update`),
+  (including `appraisal_request`, `appraisal_shared` and `adjustment_update`),
   neutral body + reference data (never scores/comments/words),
-  `read_at`. In-app only; WPM holds no contact details.
+  `read_at`. The two reminder kinds have partial unique indexes on the worker
+  and event references in `data`. An `on_call_reminder` uses `rota_pid` and
+  `starts_on`. A `policy_due` reminder uses `version_pid`. The internal
+  `repeats_reminder` flag excludes historical duplicates only (WPM-T851).
+  In-app only. The same erasure and subject-access rules cover every copy.
 - **ErgonomicAssessment** / **ErgonomicItem** (WPM-R32/D24) — a DSE
   workstation checklist (default 8 items, each stored with a stable `item_key` the UI translates and its English `name`;
   a custom item has no key, WPM-T386; **no symptom field**);

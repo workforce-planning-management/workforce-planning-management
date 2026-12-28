@@ -118,9 +118,9 @@ policy text**), `rules::policy` (pure), `controllers/policies.rs`.
   audited (`policy_renamed`) in the same transaction, and refused if the audit cannot be written.
 - **The reminder (WPM-T291).** The task `policy_reminders [days_ahead:0-30] [as_of:YYYY-MM-DD]` (default 3 calendar days) tells a
   worker, by an in-app notification of kind `policy_due`, that the newest version in force aimed at them is waiting, once its day due
-  is within the window or has passed (`rules::policy::remind_now`). Once per worker and version: a re-run sends nothing twice. Nobody
+  is within the window or has passed (`rules::policy::remind_now`). Even overlapping runs send and count only one reminder per worker and version (WPM-T851). Nobody
   who has acknowledged, was not employed that day or has been erased is told. The message names the policy and the day due and holds
-  no policy text; it forces nothing. The task is **not scheduled**: the operator runs it daily (`spec/operations/deployment.md`).
+  no policy text; it forces nothing. The service scheduler runs it daily when enabled ([deployment](operations/deployment.md)).
 - **Not built:** role-profile audiences; an acknowledgement requirement on joiners' checklists; the document reached through WPM (only
   the reference is held); a second reminder for a version that stays unacknowledged; a manager's reminder about their team.
 

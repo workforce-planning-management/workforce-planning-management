@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pid, department, job_title, hired_on, terminated_on\n               FROM workers WHERE organization_ref = $1 AND deleted_at IS NULL",
+  "query": "SELECT pid, department, job_title, hired_on, terminated_on\n               FROM workers w WHERE organization_ref = $1 AND deleted_at IS NULL\n                AND NOT EXISTS (\n                    SELECT 1 FROM notifications n\n                     WHERE n.worker_pid = w.pid AND n.kind = 'policy_due' AND NOT n.repeats_reminder\n                       AND n.data->>'version_pid' = $2\n                )",
   "describe": {
     "columns": [
       {
@@ -61,6 +61,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -72,5 +73,5 @@
       true
     ]
   },
-  "hash": "eb3783def7d51cb72db32b6c40f90fd3fddbfdf93c884e8abe2259b0ab1e24de"
+  "hash": "5633f6cb2d4ebd14098f973c2464ba7def98ae40aab791d0a5f21d6a64966cce"
 }

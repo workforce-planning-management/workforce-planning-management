@@ -9223,9 +9223,13 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       Gradle reused the results of 52 core tests. Android lint found no issues. The debug APK, release Kotlin
       compilation and API 24 check (508 calls) passed. Gradle and the compiler reported deprecations, including
       `Bundle.get` in `ManagedSettings.kt`. No device, assistive technology or live sign-in tests.
-- [ ] WPM-T851 (2026-12-27) **Prevent duplicate reminders from concurrent schedulers.** P1 F.
-      Run two rota and policy reminder jobs together. Enforce uniqueness for the worker, reminder kind and
-      event in the database. Verify one notification and one reported send across both jobs.
+- [x] WPM-T851 (2026-12-27, done 2026-12-28) **Prevent duplicate reminders from concurrent schedulers.** *(WPM-R42, WPM-R156, WPM-D23)* P1 F.
+      Both races first reported two sends. Migration 156 indexes each worker's rota turn and policy version
+      and retains historical duplicates. Each pair of jobs now reports one send and stores one message.
+      PostgreSQL 18.7 passed 17 tests covering rotas, policies, upgrades, privacy and erasure. The upgrade
+      kept all six messages and their read states. All 25 service checks, formatting, Clippy and SQLx preparation
+      passed. Moved the lock helper into the request suite after the enforcement build flagged it as unused.
+      The macOS linker warned about unwind table size. No full database suite or PostgreSQL 19 run.
 - [ ] WPM-T852 (2026-12-27) **Exercise Redis password and TLS tests against real fixtures.** P1 H.
       Require the fixtures in a dedicated job. Verify both acceptance and refusal and fail when a required
       setting is absent. Exclude the tests explicitly from jobs without fixtures.

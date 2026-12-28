@@ -119,6 +119,7 @@ migrate`, and replay before the service starts.
 | --- | --- | --- |
 | `…_000050_generic_pay_scale_id` | Moves stored pay-scale ids to `national-2026-27` | Restore |
 | `…_000051_erasure_ledger` | Adds the erasure ledger | Drop the table (nothing depends on it before replay) |
+| `20261228000156_reminder_uniqueness` | Locks notifications while marking historical repeats and indexing rota turns and policy versions. Pause the scheduler and allow for the table lock. All messages and read states survive. | Restore |
 
 New data-changing migrations add a row here in the change that introduces them.
 

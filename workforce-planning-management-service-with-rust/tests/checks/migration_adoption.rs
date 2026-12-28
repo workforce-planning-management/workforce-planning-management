@@ -176,7 +176,25 @@ async fn a_v0_1_4_database_is_upgraded() {
     .await
     .expect("v0.1.4's rows");
 
+    // WPM-T851. Earlier schedulers could both send the same reminder.
+    sqlx::query(
+        "INSERT INTO notifications (pid, worker_pid, kind, body, data, read_at)
+         SELECT gen_random_uuid(), w.pid, event.kind, 'reminder', event.data,
+                CASE WHEN copy = 2 THEN now() END
+         FROM workers w CROSS JOIN (VALUES
+             ('on_call_reminder', jsonb_build_object('rota_pid', 'r', 'starts_on', '2026-12-28')),
+             ('policy_due', jsonb_build_object('version_pid', 'v', 'due_on', '2026-12-28')),
+             ('rota_added', '{}'::jsonb)
+         ) event(kind, data) CROSS JOIN generate_series(1, 2) copy
+         WHERE w.worker_number = '1' ORDER BY copy, event.kind",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
     up(&pool).await.expect("upgrade");
+
+    check_reminder_history(&pool).await;
 
     let applied: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
         .fetch_one(&pool)
@@ -346,4 +364,50 @@ async fn a_start_migrates_without_the_limits_of_a_request() {
     .execute(&mut admin)
     .await
     .expect("drop");
+}
+
+/// Historical repeats retain their read state. Only the event references identify a new reminder.
+async fn check_reminder_history(pool: &sqlx::PgPool) {
+    let history: Vec<(bool, bool)> = sqlx::query_as(
+        "SELECT repeats_reminder, read_at IS NOT NULL FROM notifications ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        history,
+        [
+            (false, false),
+            (false, false),
+            (false, false),
+            (true, true),
+            (true, true),
+            (false, true)
+        ]
+    );
+    // Only an ordinary notification can be repeated. Changing a due date alone is the same policy version.
+    let inserted: Vec<String> = sqlx::query_scalar(
+        "INSERT INTO notifications (pid, worker_pid, kind, body, data)
+         SELECT gen_random_uuid(), worker_pid, kind, 'again',
+                CASE WHEN kind = 'policy_due' THEN data || jsonb_build_object('due_on', '2026-12-31') ELSE data END
+         FROM notifications WHERE read_at IS NULL ON CONFLICT DO NOTHING RETURNING kind",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert_eq!(inserted, ["rota_added"]);
+    let other_events = sqlx::query(
+        "INSERT INTO notifications (pid, worker_pid, kind, body, data)
+         SELECT gen_random_uuid(), worker_pid, kind, 'another event', data || changes
+         FROM notifications JOIN (VALUES
+             ('on_call_reminder', jsonb_build_object('rota_pid', 's')),
+             ('on_call_reminder', jsonb_build_object('starts_on', '2027-01-04')),
+             ('policy_due', jsonb_build_object('version_pid', 'w'))
+         ) event(kind, changes) USING (kind)
+         WHERE read_at IS NULL",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    assert_eq!(other_events.rows_affected(), 3);
 }

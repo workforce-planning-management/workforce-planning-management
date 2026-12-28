@@ -269,6 +269,13 @@ subject-access export includes them. Outbound channels (email, push,
 chat) are a deployment integration over the upstream person service's
 contact details, deliberately out of WPM.
 
+**Concurrent reminders (WPM-T851).** PostgreSQL enforces one notification per
+worker and event for on-call turns (WPM-R42) and policy versions (WPM-R156).
+Each job counts only rows it inserts. Reading notification history before
+writing cannot settle which of two schedulers sends the reminder. The first
+existing row by id holds the key. Migration 156 marks any later copies as
+historical repeats so their ids, contents and read states survive the upgrade.
+
 ## WPM-D24 — Ergonomic assessments assess the workstation, not the body
 
 A DSE assessment sits one step from health data: "wrist pain" is a

@@ -271,3 +271,44 @@ pub(crate) async fn ddl(ctx: &axa::AppContext, sql: &str) {
         }
     }
 }
+
+/// WPM-T851. Let both jobs finish reading, then release both inserts together.
+/// A SHARE lock permits the old history lookup but blocks the writes.
+async fn race_reminders<F>(ctx: &axa::AppContext, run: impl Fn() -> F)
+where
+    F: std::future::Future<Output = axa::Result<usize>>,
+{
+    let mut tx = workforce_planning_management::db::pool(ctx)
+        .begin()
+        .await
+        .unwrap();
+    sqlx::query("LOCK TABLE notifications IN SHARE MODE")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let (first, second, ()) = tokio::join!(run(), run(), async {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                let waiting: i64 = sqlx::query_scalar(
+                    "SELECT count(DISTINCT pid) FROM pg_locks
+                     WHERE relation = 'notifications'::regclass
+                       AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                       AND mode = 'RowExclusiveLock' AND NOT granted",
+                )
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap();
+                if waiting == 2 {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("both schedulers reached the notification insert");
+        tx.commit().await.unwrap();
+    });
+    let mut sent = [first.unwrap(), second.unwrap()];
+    sent.sort_unstable();
+    assert_eq!(sent, [0, 1], "only the inserting job counts the reminder");
+}
