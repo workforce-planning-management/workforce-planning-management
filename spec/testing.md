@@ -51,6 +51,9 @@ their original checkpoints (`2026-10-07` / `2026-10-30`).
   reminders sent once and naming no pay) and expense claims (draft to reimbursed, duplicates
   flagged, no amount in the audit or notification, erasure keeping amounts and dropping
   words). Unknown-pid 404s pinned throughout.
+- **Concurrent leave and assignment** (WPM-T711). Hold the worker row or block the assignment
+  insert until the leave decision commits. Both tests of the rota read check the count, whether
+  the assignment survived, what is withheld and what cancellation restores.
 - **Concurrent reminders** (WPM-T851). The rota and policy request tests hold a share lock on
   `notifications` until PostgreSQL reports both jobs waiting to insert. They check one stored
   message and send counts of zero and one. The upgrade test starts with duplicate read and

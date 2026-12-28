@@ -811,6 +811,101 @@ async fn leave_approved_after_assignment_shows_as_a_gap() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-R6, WPM-T711. Commit sickness approval during the assignment, on either side of its leave check.
+async fn concurrent_sickness_approval_never_leaves_a_seat_covered() {
+    crate::requests::request_open(|request, ctx| async move {
+        let worker = seed_worker!(&request, &an_org(), "E-1013", None).await;
+        activate!(&request, &worker).await;
+        for (day, checked) in [("2026-08-10", false), ("2026-08-11", true)] {
+            let department = format!("gap-{}", uuid::Uuid::new_v4().simple());
+            let shift: Value = request
+                .post("/api/shifts")
+                .json(&json!({
+                    "department": department, "required_headcount": 1,
+                    "starts_at": format!("{day}T08:00:00Z"), "ends_at": format!("{day}T16:00:00Z"),
+                }))
+                .await
+                .json();
+            let shift = shift["pid"].as_str().unwrap();
+            let leave: Value = request
+                .post(&format!("/api/workers/{worker}/leave-requests"))
+                .json(&json!({"kind": "sick", "start_on": day, "end_on": day}))
+                .await
+                .json();
+            let leave = leave["pid"]
+                .as_str()
+                .unwrap_or_else(|| panic!("expected a leave request, got {leave}"));
+
+            let mut tx = workforce_planning_management::db::pool(&ctx)
+                .begin()
+                .await
+                .unwrap();
+            if checked {
+                // Allow the availability check, but hold the INSERT that follows it.
+                sqlx::query("LOCK TABLE shift_assignments IN SHARE MODE")
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            } else {
+                // The assignment locks the worker before it checks for leave.
+                sqlx::query("SELECT id FROM workers WHERE pid = $1 FOR UPDATE")
+                    .bind(worker.parse::<uuid::Uuid>().unwrap())
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            }
+            let assign = request
+                .post(&format!("/api/shifts/{shift}/assignments"))
+                .json(&json!({"worker_pid": worker}));
+            let (assigned, ()) = tokio::join!(assign, async {
+                super::wait_for_blocked_clients(&mut tx, 1).await;
+                request
+                    .post(&format!("/api/leave-requests/{leave}/approve"))
+                    .await
+                    .assert_status_ok();
+                tx.commit().await.unwrap();
+            });
+            assert_eq!(
+                assigned.status_code(),
+                if checked { 200 } else { 422 },
+                "{}",
+                assigned.text()
+            );
+            let url = format!("/api/shifts?department={department}&date={day}");
+            let board: Value = request.get(&url).await.json();
+            for text in [assigned.text(), board.to_string()] {
+                assert!(!text.contains("sick") && !text.contains(leave), "{text}");
+            }
+            let seats = usize::from(checked);
+            assert_eq!(
+                board[0]["cover"],
+                json!({"assigned": seats, "available": 0, "gap": 1})
+            );
+            assert_eq!(board[0]["assignments"].as_array().unwrap().len(), seats);
+            if checked {
+                assert_eq!(
+                    board[0]["assignments"][0]["pid"],
+                    assigned.json::<Value>()["pid"]
+                );
+                assert_eq!(board[0]["assignments"][0]["available"], false);
+            }
+            request
+                .post(&format!("/api/leave-requests/{leave}/cancel"))
+                .await
+                .assert_status_ok();
+            let restored: Value = request.get(&url).await.json();
+            assert_eq!(
+                restored[0]["cover"],
+                json!({"assigned": seats, "available": seats, "gap": usize::from(!checked)})
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 // WPM-T710: the rota is asked for by a window of days and read a page at a time. A night shift that began the evening
 // before the window is in it; one that ended exactly as the window opens, and one that starts the day after it closes,
 // are not; two shifts that start together keep their order across pages; nothing is cut off without a next link.

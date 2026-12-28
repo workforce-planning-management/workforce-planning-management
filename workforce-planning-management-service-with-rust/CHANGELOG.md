@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- PostgreSQL request tests check rota gaps and cancellation when sickness approval overlaps a
+  shift assignment, on either side of the availability check (WPM-T711).
+
 ### Fixed
 
 - Redis password and TLS tests require real fixtures. CI runs them separately and starts a fresh

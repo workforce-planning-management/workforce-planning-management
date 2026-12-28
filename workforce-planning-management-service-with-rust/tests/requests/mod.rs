@@ -287,28 +287,32 @@ where
         .await
         .unwrap();
     let (first, second, ()) = tokio::join!(run(), run(), async {
-        tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            loop {
-                let waiting: i64 = sqlx::query_scalar(
-                    "SELECT count(DISTINCT pid) FROM pg_locks
-                     WHERE relation = 'notifications'::regclass
-                       AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
-                       AND mode = 'RowExclusiveLock' AND NOT granted",
-                )
-                .fetch_one(&mut *tx)
-                .await
-                .unwrap();
-                if waiting == 2 {
-                    break;
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("both schedulers reached the notification insert");
+        wait_for_blocked_clients(&mut tx, 2).await;
         tx.commit().await.unwrap();
     });
     let mut sent = [first.unwrap(), second.unwrap()];
     sent.sort_unstable();
     assert_eq!(sent, [0, 1], "only the inserting job counts the reminder");
+}
+
+/// Count only clients waiting for this connection's lock. Other requests and
+/// parallel suites on the same PostgreSQL server cannot release the test early.
+async fn wait_for_blocked_clients(connection: &mut sqlx::PgConnection, expected: i64) {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(DISTINCT pid) FROM pg_locks
+                 WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))",
+            )
+            .fetch_one(&mut *connection)
+            .await
+            .unwrap();
+            if waiting == expected {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the expected clients reached the held lock");
 }

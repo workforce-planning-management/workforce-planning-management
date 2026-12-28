@@ -94,6 +94,10 @@ without conflicts.*
   `gap` of seats no available person holds). Being unavailable is said; why is not (WPM-D29). Approving sickness for
   someone on the rota is never refused. A duty that ends at midnight and leave from the next day are back to back
   (WPM-T711, 2026-12-10). The rota is asked for by a window of days and paged (WPM-T710).
+- When assignment and leave approval run together, sickness approval still succeeds. If the assignment
+  check sees approved leave it refuses the assignment. Otherwise the assignment may stand. Once both
+  requests finish, the rota counts the seat as a gap in either case. Cancelling the leave restores
+  availability only for an assignment that was made (WPM-T711, WPM-D29).
 
 ## WPM-R7 — Employee records (core HR database)
 

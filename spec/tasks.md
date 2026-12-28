@@ -8147,9 +8147,14 @@ The shift-board and payroll items need owner choices where they say so.
       reason; an answer with no `cover` falls back to the assigned count and says nothing. Verified with stubs: 6 unit tests, a Playwright test
       (light, dark, German, axe), the whole UI suite (573 passed, 19 skipped). Live, in the container demo (2026-12-11): a shift of two with one person's sickness approved afterwards read
       `{assigned: 2, available: 1, gap: 1}`, through the API and through the interface's proxy, with no reason in the answer; the board
-      itself was not looked at against the live service. **Remains:** a
-      notification to a rota owner (a shift has no owner to tell: the owner's decision, with WPM-T714); a test of simultaneous writes (the
-      figure is derived at read time, so there is no write to race, but no test says so); the days are UTC days (WPM-T712).
+      itself was not looked at against the live service.
+      **Part done (2026-12-28), simultaneous writes:** `concurrent_sickness_approval_never_leaves_a_seat_covered` holds a PostgreSQL
+      lock so approval commits before the assignment checks leave, then in a separate case after the check but before insertion.
+      Approval succeeds both times. The rota reports a gap without the leave kind or identifier. Cancelling restores cover only
+      when the worker was assigned. The reminder tests now use the same check for clients waiting on the test connection.
+      **Verified:** PostgreSQL 18.7, 20 workforce, overlapping shift and reminder tests, 1,663 library tests, 25 integration checks,
+      Clippy and formatting. The other database suites were not run.
+      **Remains:** who receives a notification (a shift has no owner, WPM-T714) and the duty site's time zone (WPM-T712).
 - [ ] WPM-T712 **A time zone for the duty site.** *(WPM-R214)* Date filtering and the leave overlap use UTC dates, so a shift ending at midnight conflicts
       with the next day's leave. Owner decision on where the zone lives. **Acceptance:** exact-midnight end, a shift over midnight, both Europe/London
       clock changes, a planner elsewhere.
