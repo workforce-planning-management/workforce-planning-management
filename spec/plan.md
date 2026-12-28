@@ -431,7 +431,8 @@ applicants' details and the audit trail) and a list of gaps with evidence.
 - **WPM-R118 Health detail is not stored.** A sick-leave request records that it is sick leave and its dates,
   never a reason (WPM-D73).
 - **WPM-R119 Supply-chain integrity.** Actions pinned to commit SHAs, secret scanning, signed images with build
-  provenance, base images pinned by digest.
+  provenance, base images pinned by digest. CI must install an exact version of the Rust coverage tool
+  and verify it before applying the line coverage floors (WPM-T725).
 - **WPM-R120 Evidence under load.** A repeatable load test, bounded work per request for views that load an
   organization's records, and a recorded result. The Rust scenarios must exercise the seeded service's
   actual routes, increase the shared start rate gradually during ramp-up, and demonstrate every expected

@@ -8292,7 +8292,13 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       the offline query check and the database suites before a release; a signed-in ZAP scan; a blocking `pnpm audit`; CI for `tests/load/`; the
       service in the minimum-version check. Related: WPM-T687.
       **2026-12-28.** The load generator now has a CI build, formatting, Clippy, unit tests, and a seeded
-      request check (WPM-T749). The other release gates remain separate work.
+      request check (WPM-T749). Pinned the coverage CLI to 0.9.2 and checked the installed version
+      before applying the floors (WPM-D268). The workflow step passed with 0.9.2 and rejected 0.0.0
+      locally. The matcher passed 72 tests and covered 1,431 of 1,431 lines using the rustup LLVM
+      tools for Rust 1.100.1. Did not run the hosted installer or repeat the service coverage suites.
+      **Already wired, by inspection.** The MSRV job checks the service. Tagged releases require
+      successful CI for the commit (WPM-T799), including `cargo deny`, the offline query check,
+      and database tests. The signed-in scan and a blocking UI audit remain open.
 - [x] WPM-T726 **Operator guides match the code.** Which CORS origin setting wins (`deployment.md` is out of date); the interface's `ORIGIN` or
       proxy-header settings behind a TLS proxy; when stored replay copies are deleted (`retention-schedule.md`).
       **Done 2026-12-10.** [deployment.md](operations/deployment.md): when both CORS settings are set the service's own wins and the

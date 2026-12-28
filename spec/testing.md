@@ -154,7 +154,9 @@ reported in their workflow's summary, with no floor (WPM-T794). The floors are t
 An empty report cannot establish coverage (WPM-T831). Require measurable unit lines and executed browser
 statements mapped to application code. Require each expected mobile module to report measurable lines.
 
-**Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
+**Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job checks
+`cargo llvm-cov --version` against its `LLVM_COV_CLI_VERSION` pin before measuring coverage (WPM-T725).
+It holds the domain
 crate and the matcher at 99% of lines or more, and the complete default-feature service at 98%. The service command includes every
 database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1 --skip redis_transport_`) against PostgreSQL 19 and Redis
 8; the five-minute per-test limit accommodates the deliberate service disruption in the chaos suite. **Measured on 2026-11-19:**

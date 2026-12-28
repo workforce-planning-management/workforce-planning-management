@@ -203,6 +203,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
+      LLVM_COV_CLI_VERSION: "0.9.2"
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/workforce_planning_management_test
       WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL: redis://localhost:6379
     steps:
@@ -216,7 +217,12 @@ jobs:
             workforce-planning-management-matcher-with-rust
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov@${{ env.LLVM_COV_CLI_VERSION }}
+      - name: Verify the coverage tool before measuring lines
+        run: |
+          actual=$(cargo llvm-cov --version)
+          echo "$actual"
+          test "$actual" = "cargo-llvm-cov $LLVM_COV_CLI_VERSION"
       - name: the domain crate, held at 99%
         working-directory: workforce-planning-management-service-with-rust
         # `-p` limits the report to the domain's own files.

@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- CI pins the Rust coverage tool and checks its installed version before measuring lines (WPM-T725).
+
 - CI checks the Rust load scenarios against the disposable service and verifies the stored changes
   after the timed streams. Technology guides now point to the recorded measurements (WPM-T749).
 

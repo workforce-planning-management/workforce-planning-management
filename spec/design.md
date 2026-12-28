@@ -654,6 +654,10 @@ service (WPM-T802):** floors of 98% for the service and 99% for the domain crate
 maps, and is joined by line with Vitest's; a line counts when either ran it. The server's files (`hooks.server.ts`, `+server.ts`) run in Node, where the
 browser tests cannot see them, so only unit tests count for those. See [testing.md](testing.md).
 
+**Rust tool version (WPM-T725, WPM-R119).** Pinning the installer alone leaves the coverage tool free
+to change between runs. Use the same exact version for the install request and the check of the
+installed command in the coverage job. An upgrade then has one value to review.
+
 ## WPM-D277 — Give each payroll calculation a new revision
 
 The payslip read identifies the calculation that approval must match under lock. A pending calculation keeps its
