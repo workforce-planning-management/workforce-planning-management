@@ -1,10 +1,12 @@
 """WPM-R335, WPM-R120. Exercise the real wrappers without touching a server or container."""
 
+import io
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -63,6 +65,69 @@ exit "${SERVICE_STATUS:-0}"
             capture_output=True, text=True, timeout=10,
         )
         return result.returncode, self.trace.read_text()
+
+    def test_release_needs_system_package_versions_for_both_images(self):
+        # WPM-R333, WPM-T725. Use a private copy because cargo writes into the source tree.
+        script = self.work / "scripts/container-release.sh"
+        script.parent.mkdir()
+        script.write_bytes((ROOT / "scripts/container-release.sh").read_bytes())
+        api = self.work / SERVICE.name
+        api.mkdir()
+        (api / "Cargo.toml").write_text('version = "1.2.3"\n')
+        ui = self.work / "workforce-planning-management-ui-with-svelte"
+        ui.mkdir()
+        (ui / "package.json").write_text('{"dependencies":{"example":"1.0.0"}}')
+        self.stub("cargo-cyclonedx", "exit 1")
+        self.stub("cargo", """echo '{"components":[{"name":"example"}]}' > workforce-planning-management.cdx.json""")
+        self.stub("podman", """
+case "$1" in
+    save) cp "$TMPDIR/image.tar" "$5";;
+    run) echo "$PACKAGES";;
+    *) exit 1;;
+esac
+""")
+
+        def add(archive, name, data):
+            entry = tarfile.TarInfo(name)
+            entry.size = len(data)
+            archive.addfile(entry, io.BytesIO(data))
+
+        output = self.work / "out"
+        valid = b"ca-certificates\t1.0\ntzdata\t2026a\n"
+        packages = "libc6\t2.41-1"
+        for inventory, rows, error in (
+            (valid, packages, None),
+            (None, packages, "API image lacks"),
+            (b"ca-certificates\t1.0\n", packages, "missing system packages: tzdata"),
+            (valid + b"broken\n", packages, "API: invalid system package"),
+            (valid, "", "UI: empty system package"),
+            (valid, "libc6\t", "UI: invalid system package"),
+        ):
+            with self.subTest(inventory=inventory, rows=rows):
+                layer = io.BytesIO()
+                with tarfile.open(fileobj=layer, mode="w:gz") as tar:
+                    if inventory is not None:
+                        add(tar, "./app/os-data-packages.tsv", inventory)
+                with tarfile.open(self.work / "image.tar", "w") as tar:
+                    add(tar, "index.json", b'{"manifests":[{"digest":"sha256:m"}]}')
+                    add(tar, "blobs/sha256/m", b'{"layers":[{"digest":"sha256:l"}]}')
+                    add(tar, "blobs/sha256/l", layer.getvalue())
+                result = subprocess.run(
+                    ["bash", script, "--out", output, "--unsigned", "--skip-build", "--skip-scan"],
+                    env={**self.env, "PACKAGES": rows}, cwd=self.work,
+                    capture_output=True, text=True, timeout=25,
+                )
+                self.assertEqual((output / "release-manifest.json").exists(), error is None)
+                if error:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(error, result.stderr)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    for image, versions in (("api", {"ca-certificates": "1.0", "tzdata": "2026a"}),
+                                            ("ui", {"libc6": "2.41-1"})):
+                        data = json.loads((output / f"wpm-{image}.sbom.cdx.json").read_text())
+                        self.assertEqual({c["name"]: c["version"] for c in data["components"]
+                                          if c.get("type") == "operating-system"}, versions)
 
     def test_load_scenarios_require_the_writes_and_the_stored_rows(self):
         # WPM-T749. Even five successful HTTP responses cannot stand in for a missing write.

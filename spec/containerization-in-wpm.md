@@ -130,6 +130,9 @@
   API and UI images, then signs the release manifest, provenance, and image
   digests with an independently controlled Ed25519 key via OpenSSH
   (`ssh-keygen -Y sign`, namespace `wpm-container-release`).
+  Both bills of materials must include versioned system packages (WPM-T725).
+  Stop before writing a release manifest if either inventory is missing,
+  empty, or malformed, or the API inventory lacks `ca-certificates` or `tzdata`.
   `scripts/container-verify.sh` checks every signature against a separately
   trusted `allowed_signers` file, verifies every OCI archive blob SHA-256 and
   manifest digest, checks OCI version and revision labels, and verifies SBOM and
@@ -191,6 +194,10 @@
   `WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY`. *Rejected:* keeping
   keyless Sigstore as the sole signature mechanism (requires hosted OIDC,
   Fulcio, and Rekor infrastructure).
+  For system packages (WPM-T725), read the API archive's package list and
+  the UI image's `dpkg-query` output. Check both sources before merging them
+  into the respective bills of materials. A count of all components can
+  include application dependencies even when every system package is missing.
 - **WPM-D281 — Block fixable `HIGH` and `CRITICAL` findings and CISA KEV, with scanner coverage checks.**
   Raising the gate from fixable `CRITICAL` only (WPM-T580) to fixable `HIGH` or
   `CRITICAL` plus KEV (all severities), asserting `cargo-auditable` crate

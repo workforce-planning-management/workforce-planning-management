@@ -107,54 +107,60 @@ with tarfile.open(sys.argv[1], "r:*") as tf:
         try:
             with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as lf:
                 for member in lf.getmembers():
-                    if member.name.lstrip("./") == "app/os-data-packages.tsv":
-                        print(lf.extractfile(member).read().decode("utf-8").strip())
+                    if member.isfile() and member.name.removeprefix("./") == "app/os-data-packages.tsv":
+                        print(lf.extractfile(member).read().decode("utf-8"))
                         sys.exit(0)
         except tarfile.TarError:
             continue
+sys.exit("API image lacks a readable app/os-data-packages.tsv")
 PY
 )"
-python3 - "${out_dir}/wpm-api${suffix}.sbom.cdx.json" "$api_os_pkgs" <<'PY'
-import json, sys
-path = sys.argv[1]
-data = json.load(open(path, encoding="utf-8"))
-comps = data.setdefault("components", [])
-for line in sys.argv[2].splitlines():
-    if "\t" not in line:
-        continue
-    name, ver = line.split("\t", 1)
-    comps.append({"type": "operating-system", "name": name.strip(), "version": ver.strip(), "purl": f"pkg:deb/debian/{name.strip()}@{ver.strip()}"})
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
-PY
-
-# Generate CycloneDX 1.5 SBOM for UI from Debian dpkg-query and locked production node_modules.
+# WPM-T725. Check both inventories before writing the release manifest.
 # shellcheck disable=SC2016 # dpkg-query expands these fields inside the image.
 ui_dpkg="$("$engine" run --rm --entrypoint dpkg-query "$ui_image" -W -f='${Package}\t${Version}\n')"
-python3 - "${root}/workforce-planning-management-ui-with-svelte/package.json" "$ui_dpkg" "${out_dir}/wpm-ui${suffix}.sbom.cdx.json" "$version" <<'PY'
-import json, sys
-pkg = json.load(open(sys.argv[1], encoding="utf-8"))
+python3 - "${root}/workforce-planning-management-ui-with-svelte/package.json" "$ui_dpkg" \
+  "${out_dir}/wpm-ui${suffix}.sbom.cdx.json" "$version" \
+  "${out_dir}/wpm-api${suffix}.sbom.cdx.json" "$api_os_pkgs" <<'PY'
+import json, re, sys
+from pathlib import Path
+
+package_json, ui_dpkg, ui_path, version, api_path, api_os_pkgs = sys.argv[1:]
+
+def system_packages(image, inventory, required=()):
+    components = []
+    for number, line in enumerate(inventory.splitlines(), 1):
+        row = re.fullmatch(r"(\S+)\t(\S+)", line)
+        if not row:
+            sys.exit(f"{image}: invalid system package name or version on line {number}")
+        name, ver = row.groups()
+        components.append({"type": "operating-system", "name": name, "version": ver,
+                           "purl": f"pkg:deb/debian/{name}@{ver}"})
+    if not components:
+        sys.exit(f"{image}: empty system package inventory")
+    missing = set(required) - {c["name"] for c in components}
+    if missing:
+        sys.exit(f"{image}: missing system packages: {', '.join(sorted(missing))}")
+    return components
+
+api = json.loads(Path(api_path).read_text(encoding="utf-8"))
+api.setdefault("components", []).extend(system_packages("API", api_os_pkgs, ("ca-certificates", "tzdata")))
+
+pkg = json.loads(Path(package_json).read_text(encoding="utf-8"))
 comps = []
 for name, ver in sorted((pkg.get("dependencies") or {}).items()):
     comps.append({"type": "library", "name": name, "version": str(ver), "purl": f"pkg:npm/{name.replace('@', '%40')}@{ver}"})
-for line in sys.argv[2].splitlines():
-    if "\t" not in line:
-        continue
-    name, ver = line.split("\t", 1)
-    comps.append({"type": "operating-system", "name": name.strip(), "version": ver.strip(), "purl": f"pkg:deb/debian/{name.strip()}@{ver.strip()}"})
-sbom = {
+comps.extend(system_packages("UI", ui_dpkg))
+ui = {
     "bomFormat": "CycloneDX",
     "specVersion": "1.5",
     "version": 1,
     "metadata": {
-        "component": {"type": "application", "name": "workforce-planning-management-ui", "version": sys.argv[4]}
+        "component": {"type": "application", "name": "workforce-planning-management-ui", "version": version}
     },
     "components": comps,
 }
-with open(sys.argv[3], "w", encoding="utf-8") as f:
-    json.dump(sbom, f, indent=2)
-    f.write("\n")
+for path, sbom in ((api_path, api), (ui_path, ui)):
+    Path(path).write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
 PY
 
 echo "== computing OCI manifest digests, SLSA v1.0 provenance, and release manifest"

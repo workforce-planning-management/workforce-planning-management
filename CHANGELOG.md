@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Release packaging now stops if an image has missing or malformed system package data,
+  including either required API package (WPM-T725).
+
 - CI pins the Rust coverage tool and checks its installed version before measuring lines (WPM-T725).
 
 - CI checks the Rust load scenarios against the disposable service and verifies the stored changes

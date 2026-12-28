@@ -8298,7 +8298,13 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       tools for Rust 1.100.1. Did not run the hosted installer or repeat the service coverage suites.
       **Already wired, by inspection.** The MSRV job checks the service. Tagged releases require
       successful CI for the commit (WPM-T799), including `cargo deny`, the offline query check,
-      and database tests. The signed-in scan and a blocking UI audit remain open.
+      and database tests.
+      **System package inventories (WPM-R333, WPM-D280).** Packaging accepted five synthetic
+      inventories with missing or malformed entries before the fix. All five now stop before a
+      release manifest is written. The valid case preserves exact versions. ShellCheck, all 15
+      operational tests, and the container policy checks passed. An unsigned local rehearsal with
+      cached images recorded two API and 82 UI system packages. No rebuild, scan, signing, or
+      publication in that rehearsal. The signed-in scan and a blocking UI audit remain open.
 - [x] WPM-T726 **Operator guides match the code.** Which CORS origin setting wins (`deployment.md` is out of date); the interface's `ORIGIN` or
       proxy-header settings behind a TLS proxy; when stored replay copies are deleted (`retention-schedule.md`).
       **Done 2026-12-10.** [deployment.md](operations/deployment.md): when both CORS settings are set the service's own wins and the
