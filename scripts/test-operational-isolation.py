@@ -1,5 +1,6 @@
-"""WPM-R335. Exercise the real wrappers without touching a server or container."""
+"""WPM-R335, WPM-R120. Exercise the real wrappers without touching a server or container."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -62,6 +63,54 @@ exit "${SERVICE_STATUS:-0}"
             capture_output=True, text=True, timeout=10,
         )
         return result.returncode, self.trace.read_text()
+
+    def test_load_percentiles(self):
+        # WPM-T853. Exercise both the oha conversion and the final gate.
+        self.stub("curl", """
+case "$*" in
+  *health/live*) if [ ! -e "$TMPDIR/started" ]; then touch "$TMPDIR/started"; exit 1; fi;;
+  *) echo '{"pid":"plan"}';;
+esac
+""")
+        self.stub("oha", """
+case "$*" in
+  */failed*) echo '{"summary":{"successRate":1},"statusCodeDistribution":{"500":1}}'; exit 0;;
+  */null*) data='{"p95":null}';;
+  */nan*) data='{"p95":NaN}';;
+  */inf*) data='{"p95":Infinity}';;
+  */zero*) data='{"p95":0}';;
+  */slow*) data='{"p95":2.001}';;
+  *) data='{}';;
+esac
+printf '{"summary":{"successRate":1},"latencyPercentiles":%s,"statusCodeDistribution":{"200":1}}' "$data"
+""")
+        paths = self.work / "paths"
+        output = self.work / "rows"
+        unknown = ["/missing", "/null", "/nan", "/inf"]
+        paths.write_text("".join(path + "\n" for path in [*unknown, "/zero", "/slow"]))
+        for bar, expected in [("2000", 1), ("0", 0), ("0", 1)]:
+            failure_only = bar == "0" and expected == 1
+            if failure_only:
+                paths.write_text("/failed\n")
+            (self.work / "started").unlink(missing_ok=True)
+            result = subprocess.run(
+                [ROOT / "scripts/load-test.sh", "1"], cwd=self.work,
+                env={**self.env, "LOAD_CHECK": "1", "LOAD_BAR_MS": bar,
+                     "LOAD_PATHS": str(paths), "LOAD_OUT": str(output)},
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+            rows = [json.loads(line) for line in output.read_text().splitlines()]
+            if failure_only:
+                self.assertEqual(rows[0]["failed"], 1)
+                self.assertIn("/failed", result.stdout)
+                continue
+            self.assertEqual([r["p95_ms"] for r in rows], [None] * 4 + [0, 2001])
+            misses = [line for line in result.stdout.splitlines() if line.startswith("missed the bar")]
+            self.assertEqual(len(misses), 5 if expected else 0)
+            if expected:
+                for endpoint in unknown:
+                    self.assertTrue(any(endpoint in line and "unavailable" in line for line in misses))
 
     def test_replay_targets_the_import(self):
         status, calls = self.invoke("scripts/restore.sh", "backup", TARGET)

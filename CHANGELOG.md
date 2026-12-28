@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Timed load checks fail when a stream has no usable p95. Reports keep unknown latency distinct from zero
+  (WPM-T853).
+
 - Packaging an image preserves the other architecture's files. Publishing checks both release versions and
   revisions before loading or pushing either architecture (WPM-T856).
 

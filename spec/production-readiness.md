@@ -376,7 +376,9 @@ The owner asked for comprehensive load and benchmark tests on 2026-11-15 (WPM-T4
   (`LOAD_RAMP`); reads and writes at once (`LOAD_MIX`: four reads while two connections create workforce plans, a write with an audit
   row in the hash chain and an outbox event); a soak (`LOAD_SOAK`) that samples the service's resident memory and the database's
   connections, so a leak or a connection never returned shows as a climb; and `LOAD_CHECK`, which turns the bar of WPM-D95 (p95 at most
-  2 seconds and no failed request) into an exit status.
+  2 seconds and no failed request) into an exit status. A timed check requires a finite non-negative p95 for
+  each endpoint. Missing or invalid percentiles are unknown in the table and JSON output. Only a measured zero
+  reads as zero (WPM-T853).
 - **CI runs each benchmark once (`cargo test --bench`) and a load smoke (`LOAD_MIX` at 1,000 workers, `LOAD_BAR_MS=0`)**, which fails on
   any failed request and on nothing slow. A benchmark that panics or no longer builds, and a write that fails under concurrent reads, are
   caught; a timing is not, because shared runners are too noisy to compare. Measured timings are recorded by hand in `BENCHMARKS.md`.

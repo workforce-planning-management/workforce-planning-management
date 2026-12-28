@@ -9224,9 +9224,11 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
 - [ ] WPM-T852 (2026-12-27) **Exercise Redis password and TLS tests against real fixtures.** P1 H.
       Require the fixtures in a dedicated job. Verify both acceptance and refusal and fail when a required
       setting is absent. Exclude the tests explicitly from jobs without fixtures.
-- [ ] WPM-T853 (2026-12-27) **Reject missing latency in the timed load check.** *(WPM-R120)* P1 I.
-      Give the check missing, null and non-finite p95 values. Require it to name the endpoint and fail.
-      Keep measured zero distinct from unavailable data and preserve the failure-only smoke test.
+- [x] WPM-T853 (2026-12-27, done 2026-12-28) **Reject missing latency in the timed load check.** *(WPM-R120, WPM-D195)* P1 I.
+      The original conversion yielded zero for missing and null p95 and wrote non-finite values to JSON. The table
+      now shows a dash, JSON has `null` and the timed check names each affected endpoint. All 13 operational script
+      tests passed with stubs, including measured zero, a slow stream, missing, null, NaN and infinite p95, and
+      the failure-only smoke accepting missing latency and rejecting a 500. ShellCheck passed. No live load measured.
 - [ ] WPM-T854 (2026-12-27) **Build the site before checking local sitemaps.** P2.
       Start with a missing or stale build and verify that local CI rebuilds before checking all locales.
 - [ ] WPM-T855 (2026-12-27) **Resolve UI checker warnings and fail on new warnings.** P2.
