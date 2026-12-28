@@ -14,7 +14,7 @@ this edition.
 
 ## Stack
 
-SvelteKit 2 · Svelte 5 **runes only** · TypeScript strict · SPA
+SvelteKit 3 · Svelte 5 **runes only** · TypeScript strict · SPA
 mode + same-origin BFF proxy · vitest + Playwright. Copy-adapt from
 the sibling family front-ends (drift-accepted; the
 project-portfolio-management front-end's operational views, i18n,
@@ -22,6 +22,11 @@ and `money()` are the closest source). BFF auth per
 [../../spec/auth.md](../../spec/auth.md).
 
 ## Edition-specific decisions (so far)
+
+- **Compiler diagnostics** (WPM-T855). Local and CI runs of `pnpm check` must
+  fail on warnings as well as errors. Use derived declarations for reactive
+  template values, class attributes for conditional styling and the SvelteKit
+  form attachment for progressive enhancement.
 
 - **Personas shape navigation, policy shapes data**: the same routes
   serve employee/manager/HR/payroll; what renders depends on what

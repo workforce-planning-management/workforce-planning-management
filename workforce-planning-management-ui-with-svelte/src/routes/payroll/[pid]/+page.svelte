@@ -223,17 +223,17 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet workerCell({ row, formatted }: { row: DataGridRow; formatted: string })}
-  {@const slip = row as unknown as Payslip}
+  {const slip = $derived(row as unknown as Payslip)}
   <a href={l(`/workers/${slip.worker_pid}`)}>{formatted}</a>
 {/snippet}
 
 {#snippet wageWorkerCell({ row, formatted }: { row: DataGridRow; formatted: string })}
-  {@const entry = row as unknown as MinimumWageRow}
+  {const entry = $derived(row as unknown as MinimumWageRow)}
   <a href={l(`/workers/${entry.worker_pid}`)}>{formatted}</a>
 {/snippet}
 
 {#snippet employerCostCell({ row }: { row: DataGridRow })}
-  {@const slip = row as unknown as Payslip}
+  {const slip = $derived(row as unknown as Payslip)}
   {#if payslipWithheld(slip)}
     <span class="muted">{t("pay.withheld")}</span>
   {:else}
@@ -250,7 +250,7 @@
 {/snippet}
 
 {#snippet deductionsCell({ row }: { row: DataGridRow })}
-  {@const slip = row as unknown as Payslip}
+  {const slip = $derived(row as unknown as Payslip)}
   {#if payslipWithheld(slip)}
     <span class="muted">{t("pay.withheld")}</span>
   {:else}

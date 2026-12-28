@@ -75,7 +75,7 @@
 </script>
 
 {#snippet nameCell({ row }: { row: DataGridRow })}
-  {@const e = row as unknown as DirectoryEntry}
+  {const e = $derived(row as unknown as DirectoryEntry)}
   <a href={l(`/workers/${e.pid}`)}>{e.display_name}</a>
   {#each e.on_call as rota (rota)}
     <span class="chip" data-testid="on-call" title={rota}>{t("rota.who")}: {rota}</span>

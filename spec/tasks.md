@@ -9240,5 +9240,11 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       tests hit their five-second timeout during the first run. The tests now share the expected search documents
       and allow 30 seconds for full-site renders. The packed index is built independently. All four local site gates
       passed with 110 unit tests and 53 locale sitemaps. The checker reported two deprecations. No site browser run.
-- [ ] WPM-T855 (2026-12-27) **Resolve UI checker warnings and fail on new warnings.** P2.
-      Recount the 72 warnings in the audited revision, fix the causes and verify the check rejects a new warning.
+- [x] WPM-T855 (2026-12-27, done 2026-12-28) **Resolve UI checker warnings and fail on new warnings.** P2.
+      The stricter check rejected 72 warnings in 40 files (58 const tags, 13 class warnings and one action).
+      Derived declarations, class attributes and the sign-in attachment cleared them all. A temporary class
+      directive then failed the check with exactly one warning. After removal, zero errors and zero warnings.
+      Lint, 614 unit tests, the build and size checks passed. The new sign-in test initially matched two
+      buttons. With the named button, all 52 selected Chromium tests passed against stubs, including sign-in,
+      CPD registration status and the calendar. Inspected light and dark screenshots, the rota and the CEO
+      dashboard. No mail sent, live sign-in or full browser suite run.

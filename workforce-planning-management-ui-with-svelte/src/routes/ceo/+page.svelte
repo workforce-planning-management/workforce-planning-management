@@ -227,7 +227,7 @@
       <ul>
         {#each insights.slice(0, 4) as i (i.code)}
           <li>
-            <span class="cx-status" class:cx-serious={i.severity === "attention"}>
+            <span class={["cx-status", { "cx-serious": i.severity === "attention" }]}>
               {i.severity === "attention" ? `▲ ${t("ceo.attention")}` : `● ${t("ceo.info")}`}
             </span>
             {tp(`insights.${i.code}.observation`, i.params) ?? i.observation}

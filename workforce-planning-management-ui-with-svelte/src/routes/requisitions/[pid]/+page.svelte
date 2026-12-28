@@ -74,7 +74,7 @@
           <td><span class="chip">{tv(application.stage)}</span></td>
           <td>
             {#if NEXT[application.stage]}
-              {@const next = NEXT[application.stage] ?? ""}
+              {const next = $derived(NEXT[application.stage] ?? "")}
               <button onclick={() => void move(application, next)}>
                 {arrow()} {tv(next)}
               </button>

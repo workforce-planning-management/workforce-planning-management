@@ -16,7 +16,7 @@
     "dev": "APP_ENV=${APP_ENV:-local} vite dev",
     "build": "vite build && node scripts/size-budget.mjs",
     "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

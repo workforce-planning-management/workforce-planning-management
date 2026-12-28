@@ -196,7 +196,7 @@
       <button type="submit" data-testid="contact-add">{t("contacts.add")}</button>
     </form>
     {#if editing}
-      {@const { pid, draft } = editing}
+      {const { pid, draft } = $derived(editing)}
       <RecordEditorDialog
         open
         heading={t("contacts.editTitle")}

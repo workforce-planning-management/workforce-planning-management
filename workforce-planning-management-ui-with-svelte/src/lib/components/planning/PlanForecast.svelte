@@ -84,15 +84,15 @@
           <td>{row.department}</td><td>{formatDate(row.target_on)}</td>
           <td>{formatNumber(row.opening_headcount)}</td><td>{formatNumber(row.planned_demand)}</td>
           <td>{row.projected_supply ?? "—"}</td>
-          <td class:warn={(row.headcount_gap ?? 0) > 0}>{row.headcount_gap ?? "—"}</td>
+          <td class={{ warn: (row.headcount_gap ?? 0) > 0 }}>{row.headcount_gap ?? "—"}</td>
           <td>{row.levers?.map((lever) => tv(lever)).join(", ") ?? "—"}</td>
         </tr>
         <tr class="muted" data-testid="forecast-basis">
           <td colspan="2">{t("plan.byBasis")}</td>
           <td colspan="5">
             {#each PLAN_BASES as b (b)}
-              {@const supply = row.supply_by_basis[b]}
-              {@const demand = row.demand_by_basis.find((d) => d.basis === b)}
+              {const supply = $derived(row.supply_by_basis[b])}
+              {const demand = $derived(row.demand_by_basis.find((d) => d.basis === b))}
               {#if supply?.headcount || demand}
                 <span class="chip">
                   {tv(b)}: {demand?.headcount ?? "—"} {arrow()} {supply?.headcount ?? "—"}
@@ -171,7 +171,7 @@
       {#if cost.affordability}
         {tf("pages.planning.budget", { currency: money(cost.affordability.budget_minor, cost.currency) })}
         {#if cost.affordability.remaining_minor !== null}
-          <span class:warn={!cost.affordability.within_budget}>
+          <span class={{ warn: !cost.affordability.within_budget }}>
             {tf("pages.planning.remaining", { within_budget: cost.affordability.within_budget ? t("pages.planning.within_budget") : t("pages.planning.over_budget"), currency: money(cost.affordability.remaining_minor, cost.currency) })}
           </span>
         {:else if cost.affordability.within_budget === false}

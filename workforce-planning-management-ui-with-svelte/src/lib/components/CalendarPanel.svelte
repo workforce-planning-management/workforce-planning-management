@@ -117,7 +117,7 @@
       {#each visibleEvents as event (event.id)}
         <!-- The agenda has room for an event's typed values (a shift's cover, say); the grids keep to the title. -->
         <span class="cx-calendar-event"
-          >{event.title}{#if view === "agenda"}{#each fields ?? [] as field (field.id)}{@const text = fieldText(event, field.id)}{#if text}{BETWEEN}{text}{/if}{/each}{/if}</span
+          >{event.title}{#if view === "agenda"}{#each fields ?? [] as field (field.id)}{const text = $derived(fieldText(event, field.id))}{#if text}{BETWEEN}{text}{/if}{/each}{/if}</span
         >
       {/each}
       {#if hiddenCount > 0}

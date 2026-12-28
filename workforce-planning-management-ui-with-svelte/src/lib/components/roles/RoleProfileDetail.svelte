@@ -135,7 +135,7 @@
 </script>
 
 {#snippet skillCell({ row }: { row: DataGridRow })}
-  {@const req = row as unknown as Requirement}
+  {const req = $derived(row as unknown as Requirement)}
   {req.skill ?? req.skill_pid}
   {#if req.note}
     <details><summary class="muted">{t("pages.roles.what_the_framework_says")}</summary><p>{req.note}</p></details>
@@ -170,7 +170,7 @@
     rows={profile.requirements as unknown as DataGridRow[]}
     rowId={(row) => String(row.skill_pid)}
   />
-  {@const worded = profile.requirements.filter((r) => r.native_description)}
+  {const worded = $derived(profile.requirements.filter((r) => r.native_description))}
   {#if worded.length > 0}
     <h3>{t("pages.roles.framework_wording")}</h3>
     <ul data-testid="role-requirement-wording">

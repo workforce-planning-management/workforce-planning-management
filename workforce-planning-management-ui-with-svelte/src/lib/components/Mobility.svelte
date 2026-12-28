@@ -114,7 +114,7 @@
 </script>
 
 {#snippet roleAction({ row }: { row: DataGridRow })}
-  {@const role = row as unknown as RoleMatch}
+  {const role = $derived(row as unknown as RoleMatch)}
   {#if interested(role.role_profile_pid)}
     <span class="muted">{t("comp.mobility.interested")}</span>
   {:else}
@@ -125,7 +125,7 @@
 {/snippet}
 
 {#snippet openAction({ row }: { row: DataGridRow })}
-  {@const opp = row as unknown as Opportunity}
+  {const opp = $derived(row as unknown as Opportunity)}
   {#if interested(opp.requisition_pid)}
     <span class="muted">{t("comp.mobility.interested")}</span>
   {:else}

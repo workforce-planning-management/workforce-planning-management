@@ -80,8 +80,8 @@
 {:else}
   <ul>
     {#each courses as row (row.pid)}
-      {@const status = standing(row.course_ref)}
-      {@const asked = own ? request(row.course_ref) : null}
+      {const status = $derived(standing(row.course_ref))}
+      {const asked = $derived(own ? request(row.course_ref) : null)}
       <li data-testid="goal-course">
         <bdi>{row.title}</bdi>
         <span class="muted">

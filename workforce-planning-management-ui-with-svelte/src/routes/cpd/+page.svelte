@@ -266,7 +266,7 @@
 <svelte:head><title>{tf("pages.cpd.page_title", { cpd: t("nav.cpd") })}</title></svelte:head>
 
 {#snippet requirementCell({ row }: { row: DataGridRow })}
-  {@const r = row as unknown as Overview["requirements"][number]}
+  {const r = $derived(row as unknown as Overview["requirements"][number])}
   {r.name} <span class="muted">({tv(r.unit)})</span>
 {/snippet}
 
@@ -283,12 +283,12 @@
 {/snippet}
 
 {#snippet paceCell({ row }: { row: DataGridRow })}
-  {@const pace = paceOf(row)}
-  {#if pace}<span class="chip" class:warn={pace.status === "behind" || pace.status === "missed"}>{tv(pace.status)}</span>{/if}
+  {const pace = $derived(paceOf(row))}
+  {#if pace}<span class={["chip", { warn: pace.status === "behind" || pace.status === "missed" }]}>{tv(pace.status)}</span>{/if}
 {/snippet}
 
 {#snippet remainingCell({ row }: { row: DataGridRow })}
-  <span class:warn={!row.met}>{row.remaining}</span>
+  <span class={{ warn: !row.met }}>{row.remaining}</span>
 {/snippet}
 
 {#snippet activityCell({ row }: { row: DataGridRow })}
@@ -428,9 +428,7 @@
     <ul data-testid="cpd-registration-list">
       {#each progress.registrations as r, index (index)}
         <li>{r.body} — {r.expires_on ? formatDate(r.expires_on) : t("pages.cpd.no_expiry")} <span
-            class="chip"
-            class:warn={r.status === "expired" || r.status === "expiring"}
-            class:cpd-pending={r.status === "not_started"}
+            class={["chip", { warn: r.status === "expired" || r.status === "expiring", "cpd-pending": r.status === "not_started" }]}
             data-status={r.status}>{tv(r.status)}</span
           ></li>
       {/each}

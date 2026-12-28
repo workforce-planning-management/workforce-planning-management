@@ -103,7 +103,7 @@
 </script>
 
 {#snippet workerCell({ row, formatted }: { row: DataGridRow; formatted: string })}
-  {@const entry = row as unknown as OvertimeRow}
+  {const entry = $derived(row as unknown as OvertimeRow)}
   <a href={l(`/workers/${entry.worker_pid}`)}>{formatted}</a>
 {/snippet}
 

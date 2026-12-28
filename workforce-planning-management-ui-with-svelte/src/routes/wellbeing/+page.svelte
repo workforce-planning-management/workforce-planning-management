@@ -164,7 +164,7 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet ruleCell({ row }: { row: DataGridRow })}
-  {@const rule = row as unknown as WellbeingEntitlement}
+  {const rule = $derived(row as unknown as WellbeingEntitlement)}
   <strong>{rule.name}</strong> <span class="chip">{kindLabel(rule.kind)}</span><br /><span class="muted">{rule.description}</span>
 {/snippet}
 

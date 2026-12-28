@@ -174,8 +174,8 @@
         />
       </label>
       {#if (f === "phone_mobile" || f === "phone_home") && stored?.[f]}
-        {@const digits = stored[`${f}_digits`]}
-        {@const e164 = stored[`${f}_e164`]}
+        {const digits = $derived(stored[`${f}_digits`])}
+        {const e164 = $derived(stored[`${f}_e164`])}
         <p class="muted cd-forms" data-testid="contact-{f}-forms">
           {#if digits}<span>{tp("details.contact.digits", { digits })}</span>{/if}
           <span>{e164 ? tp("details.contact.e164", { e164 }) : t("details.contact.noE164")}</span>

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `pnpm check` now fails on warnings. Replaced deprecated template declarations, class directives
+  and the sign-in form action with their Svelte 5 and SvelteKit 3 equivalents (WPM-T855).
+
 - Aligned CI, the UI container and Pages on pnpm 12.31.0 (WPM-T846).
 
 - Refreshed the OpenAPI document for service 0.4.2. The schema is unchanged (WPM-T847).

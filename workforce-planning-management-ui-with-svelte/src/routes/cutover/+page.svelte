@@ -212,7 +212,7 @@
       {#if r}
         <ul class="checks">
           {#each CHECKS as [key, label] (key)}
-            {@const check = r.checks[key]}
+            {const check = $derived(r.checks[key])}
             <li data-testid="check-{key}" data-status={check.status}>
               <span class="state {check.status}">
                 <span aria-hidden="true">{MARK[check.status]}</span>
