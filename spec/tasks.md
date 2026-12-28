@@ -8914,7 +8914,7 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [~] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Was 14.28% from unit tests; the browser tests' share was unknown.
       Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
       review and contact details (cancel, failure keeps input, double submit, reload keeps edits). **Part done (2026-12-24):** `pnpm run coverage` measures both;
-      90.92% at first, **95.35%** (13,539 of 14,200 lines) with the new tests; CI's `ui-coverage` job holds 95%. The new tests cover panels and writes that none
+      90.92% at first, **95.35%** (13,539 of 14,200 lines) with the new tests; CI's `ui-coverage` job then held 95%. The new tests cover panels and writes that none
       reached: career panels, the organization chart's other views, health entitlements, a leaver's checklist, erasure, a 360 answered for a rater, ESCO links,
       training hours and recognised bodies. **Faults they found, fixed here:** a reason typed for skipping one checklist item stayed for the next; a leaver's reason
       and the handover trail were codes; closing an entitlement and cancelling a joiner's or leaver's record were one click; a list typed with an Arabic, Chinese or
@@ -8926,7 +8926,15 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       clears itself for another person, though nothing in the interface leads from one to another today. **Limit:** a load that the page starts itself (signing in,
       erasing a record) loses that page's counts. **Left:** 95% to 99% (661 lines; the command lists the files).
       **Part done (2026-12-28):** WPM-T849 adds two unit cases and two browser cases for the shared loader. The
-      combined coverage floor stays at 95% pending a fresh measurement of both full suites.
+      initial measurement after WPM-T849 and WPM-T855 was 95.49% (13,605 of 14,248 lines).
+      **Part done (2026-12-28), WPM-R326 and WPM-R327:** personal details, emergency contacts, and backups accept one write
+      at a time. A late reply preserves later edits. A failed read after removal drops the old list, and retry only reads.
+      Backups, today's cover, and the colleague picker load independently. Six unit cases cover the server's locale handling,
+      including the fallback without scripts. **Verified locally:** 620 unit tests, 677 browser tests with a stubbed API
+      (19 skipped), **95.76%** combined (13,682 of 14,288 lines). CI now requires **95.5%**. Production build and size check,
+      26 focused browser cases, light and dark phone screenshots inspected, axe, lint, and Svelte checks passed.
+      One rota case timed out on the first run and passed three repeats and the full rerun.
+      **Left:** 606 lines unexecuted, with a target of 99%. The live API and hosted CI were not tested.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four

@@ -713,3 +713,60 @@ for (const [scheme, size] of [
     });
   });
 }
+
+test("a late save or clear keeps newer contact details and a refusal leaves them editable", async ({
+  page,
+}) => {
+  await signIn(page);
+  await stub(page);
+  const save = Promise.withResolvers<void>();
+  const clear = Promise.withResolvers<void>();
+  const writes: string[] = [];
+  await page.route(
+    "**/api/proxy/me/contact-details?worker=w1",
+    async (route) => {
+      const method = route.request().method();
+      if (method === "GET")
+        return route.fulfill({ json: { contact_details: { city: "Leeds" } } });
+      writes.push(method);
+      if (writes.length === 1 || writes.length === 3)
+        return route.fulfill({ status: 500, json: {} });
+      await (method === "PUT" ? save : clear).promise;
+      return route.fulfill({
+        json: {
+          contact_details:
+            method === "PUT" ? route.request().postDataJSON() : null,
+        },
+      });
+    },
+  );
+  await page.goto("/en-001/me/details");
+  const city = page.getByTestId("contact-city");
+  const put = page.getByTestId("contact-save");
+  const remove = page.getByTestId("contact-clear");
+  const error = page.getByTestId("contact-error");
+  await city.fill("Bath");
+  await put.click();
+  await expect(error).toBeVisible();
+  await expect(city).toHaveValue("Bath");
+  await put.click();
+  await expect.poll(() => writes.length).toBe(2);
+  await city.fill("Cardiff");
+  await city.press("Enter");
+  await expect(remove).toBeDisabled();
+  save.resolve();
+  await expect(put).toBeEnabled();
+  await expect(city).toHaveValue("Cardiff");
+  await expect(page.getByTestId("contact-saved")).toHaveCount(0);
+  await remove.click();
+  await expect(error).toBeVisible();
+  await expect(city).toHaveValue("Cardiff");
+  await remove.click();
+  await expect.poll(() => writes.length).toBe(4);
+  await city.fill("York");
+  clear.resolve();
+  await expect(remove).toHaveCount(0);
+  await expect(city).toHaveValue("York");
+  await expect(error).toHaveCount(0);
+  expect(writes).toEqual(["PUT", "PUT", "DELETE", "DELETE"]);
+});

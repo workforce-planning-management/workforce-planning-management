@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Raised the combined line coverage minimum from 95% to 95.5%. New tests exercise delayed and
+  failed contact writes, partial backup reads, and the server's locale handling (WPM-T803).
+
 - `pnpm check` now fails on warnings. Replaced deprecated template declarations, class directives
   and the sign-in form action with their Svelte 5 and SvelteKit 3 equivalents (WPM-T855).
 
@@ -28,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.oci.tar` archive, given a CycloneDX 1.5 SBOM and SLSA v1.0 provenance, and signed by `scripts/container-release.sh`.
 
 ### Fixed
+
+- Saving contact details, an emergency contact, or a backup keeps any text entered while the reply
+  was pending. The forms prevent overlapping writes. A failed refresh drops obsolete records and
+  offers a read-only retry. The backup list, today's cover, and the colleague picker can each load
+  independently (WPM-T803).
 
 - Changing an expense filter or directory search immediately clears the old list and its next-page cursor (WPM-T849).
 

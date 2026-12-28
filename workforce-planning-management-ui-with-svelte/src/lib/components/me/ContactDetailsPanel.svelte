@@ -42,7 +42,8 @@
   // The organization's added codes (WPM-D152); a failed read leaves the ISO 3166-1 list alone.
   let added = $state<Array<{ code: string; name: string | null }>>([]);
   const countries = $derived(countryOptions(i18n.locale, added, form.country));
-  let held = $state(false);
+  let pending = $state(false);
+  let revision = 0;
   // What the service stored beside each number (WPM-D152): shown for the saved value, not while typing.
   let stored = $state<MyContactDetails | null>(null);
   let saved = $state(false);
@@ -55,9 +56,9 @@
   }
   const message = (cause: unknown) => (errorText(cause));
 
-  function fill(details: MyContactDetails | null) {
-    held = details !== null;
+  function fill(details: MyContactDetails | null, submitted = revision) {
     stored = details;
+    if (submitted !== revision) return;
     form = blank();
     if (details) for (const f of FIELDS) form[f] = details[f] ?? "";
   }
@@ -90,25 +91,25 @@
     };
   });
 
-  async function save() {
+  async function write(action: "save" | "clear") {
+    if (pending) return;
+    pending = true;
+    const submitted = revision;
     error = null;
     saved = false;
     try {
-      fill((await setMyContactDetails(workerPid, { ...form })).contact_details);
-      saved = true;
+      if (action === "clear") {
+        await clearMyContactDetails(workerPid);
+        fill(null, submitted);
+      } else {
+        const answer = await setMyContactDetails(workerPid, { ...form });
+        fill(answer.contact_details, submitted);
+        saved = submitted === revision;
+      }
     } catch (cause) {
       error = message(cause);
-    }
-  }
-
-  async function clear() {
-    error = null;
-    saved = false;
-    try {
-      await clearMyContactDetails(workerPid);
-      fill(null);
-    } catch (cause) {
-      error = message(cause);
+    } finally {
+      pending = false;
     }
   }
 </script>
@@ -125,9 +126,13 @@
     {/if}
   {:else}
   <form
+    oninput={() => {
+      revision++;
+      saved = false;
+    }}
     onsubmit={(event) => {
       event.preventDefault();
-      void save();
+      void write("save");
     }}
   >
     <label>
@@ -173,7 +178,7 @@
           bind:value={form[f]}
         />
       </label>
-      {#if (f === "phone_mobile" || f === "phone_home") && stored?.[f]}
+      {#if (f === "phone_mobile" || f === "phone_home") && stored?.[f] && stored[f] === form[f]}
         {const digits = $derived(stored[`${f}_digits`])}
         {const e164 = $derived(stored[`${f}_e164`])}
         <p class="muted cd-forms" data-testid="contact-{f}-forms">
@@ -182,9 +187,9 @@
         </p>
       {/if}
     {/each}
-    <button type="submit" data-testid="contact-save">{t("common.save")}</button>
-    {#if held}
-      <button type="button" data-testid="contact-clear" onclick={() => void clear()}>{t("details.contact.clear")}</button>
+    <button type="submit" disabled={pending} data-testid="contact-save">{t("common.save")}</button>
+    {#if stored}
+      <button type="button" disabled={pending} data-testid="contact-clear" onclick={() => void write("clear")}>{t("details.contact.clear")}</button>
     {/if}
     {#if saved}<span class="muted" role="status" data-testid="contact-saved">{t("details.saved")}</span>{/if}
   </form>

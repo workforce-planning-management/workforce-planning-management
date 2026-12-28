@@ -56,6 +56,8 @@ or on leave.*
   approved leave**; ties go to the lower pid; `covered_by` is null when nobody
   can (WPM-D31). Pure `rules::cover`.
 - `GET|POST /api/workers/{pid}/backups`, `PUT|DELETE /api/backups/{pid}`.
+- The list of backups, today's cover and the choice of colleagues are read independently. If one
+  fails the others still show. Only a successful cover read can say nobody is available (WPM-R326, WPM-T803).
 
 ## WPM-R42 — On-call rota
 
