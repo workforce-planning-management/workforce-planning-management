@@ -9229,7 +9229,11 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       now shows a dash, JSON has `null` and the timed check names each affected endpoint. All 13 operational script
       tests passed with stubs, including measured zero, a slow stream, missing, null, NaN and infinite p95, and
       the failure-only smoke accepting missing latency and rejecting a 500. ShellCheck passed. No live load measured.
-- [ ] WPM-T854 (2026-12-27) **Build the site before checking local sitemaps.** P2.
-      Start with a missing or stale build and verify that local CI rebuilds before checking all locales.
+- [x] WPM-T854 (2026-12-27, done 2026-12-28) **Build the site before checking local sitemaps.** *(WPM-R310, WPM-D171)* P2.
+      The missing and stale build cases failed first. The local runner now chains the build and comparison even
+      with `--keep-going`. The runner tests passed, including a build failure with old output present. Five site
+      tests hit their five-second timeout during the first run. The tests now share the expected search documents
+      and allow 30 seconds for full-site renders. The packed index is built independently. All four local site gates
+      passed with 110 unit tests and 53 locale sitemaps. The checker reported two deprecations. No site browser run.
 - [ ] WPM-T855 (2026-12-27) **Resolve UI checker warnings and fail on new warnings.** P2.
       Recount the 72 warnings in the audited revision, fix the causes and verify the check rejects a new warning.

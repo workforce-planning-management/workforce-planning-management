@@ -234,6 +234,34 @@ PATH="$work/bin:$PATH" WORK_MARKER="$work/clippy_ran" WPM_CI_ONLY=matcher sh scr
 check "--smoke --keep-going exits 1" "1" "$rc"
 check "--smoke --keep-going runs subsequent gate" "yes" "$([ -e "$work/clippy_ran" ] && echo yes || echo no)"
 
+# WPM-T854. The fast gate needs a new build even when the old output looks usable.
+site=workforce-planning-management.github.io
+mkdir -p "$site/node_modules/.bin" "$site/scripts" "$site/build" locales/en-001
+cp "$root/$site/scripts/sync-sitemaps.mjs" "$site/scripts/"
+touch "$site/scripts/sync-content.mjs"
+echo current >locales/en-001/sitemap.xml
+cat >"$work/bin/pnpm" <<'EOF'
+#!/bin/sh
+if [ "$*" = "run build" ]; then
+  [ -z "${FAIL_BUILD:-}" ] || exit 1
+  mkdir -p build/en-001
+  echo current >build/en-001/sitemap.xml
+fi
+EOF
+chmod +x "$work/bin/pnpm"
+for state in missing stale failed; do
+  if [ "$state" = stale ]; then
+    mkdir -p "$site/build/en-001"
+    echo stale >"$site/build/en-001/sitemap.xml"
+  fi
+  expected=0
+  fail_build=""
+  if [ "$state" = failed ]; then expected=1; fail_build=yes; fi
+  rc=0
+  PATH="$work/bin:$PATH" FAIL_BUILD="$fail_build" WPM_CI_ONLY=site sh scripts/ci-local.sh --fast >/dev/null 2>&1 || rc=$?
+  check "--fast sitemap gate with $state build" "$expected" "$rc"
+done
+
 # 8. A path that is not ASCII reaches every check (WPM-T798). git quotes such a path unless asked not to, and half the Markdown was skipped.
 names="$work/names-repo"
 odd="locales/ar-001/دليل/index.md"

@@ -43,6 +43,12 @@ const same = (r: string) => r;
 /** Every locale page the site shows, by its file. */
 const localePages = [docs.lists, docs.briefs, docs.homes, docs.productions, docs.privacies].flat().map((entry) => entry.path);
 
+// Rendering every document in every locale can exceed the default five seconds (WPM-T854).
+// Share the expected documents across assertions. searchPacks still builds its own index.
+const fullSite = { timeout: 30_000 };
+let expected: ReturnType<typeof searchDocs> | undefined;
+const expectedDocs = () => (expected ??= searchDocs());
+
 describe("a page's description (WPM-T795)", () => {
   const of = (path: string, text: string) => {
     FILES[path] = text;
@@ -65,7 +71,7 @@ describe("a page's description (WPM-T795)", () => {
   it("is empty where a page has no sentence", () => {
     expect(of("t/d4.md", "# T\n\n- one\n- two")).toBe("");
   });
-  it("is there for every page of the site", () => {
+  it("is there for every page of the site", fullSite, () => {
     const missing = [...DOC_PAGES.map((d) => d.path), ...localePages].filter((path) => !render(path, same, "en-001").description);
     expect(missing).toEqual([]);
   });
@@ -333,8 +339,8 @@ describe("the document pages, the tutorials among them (WPM-T751)", () => {
       for (const m of html.matchAll(/href="#([^"]+)"/g)) expect(ids.has(m[1]), `${d.path} #${m[1]}`).toBe(true);
     }
   });
-  it("indexes each tutorial for the search and lists it in the site's own sitemap", () => {
-    const indexed = searchDocs().map((d) => d.route);
+  it("indexes each tutorial for the search and lists it in the site's own sitemap", fullSite, () => {
+    const indexed = expectedDocs().map((d) => d.route);
     for (const d of tutorials) {
       expect(indexed).toContain(`/${d.slug}/`);
       expect(siteRoutes()).toContain(`/${d.slug}/`);
@@ -343,21 +349,21 @@ describe("the document pages, the tutorials among them (WPM-T751)", () => {
 });
 
 describe("the site's index and sitemaps", () => {
-  it("indexes every page with plain text", () => {
-    const all = searchDocs();
+  it("indexes every page with plain text", fullSite, () => {
+    const all = expectedDocs();
     expect(all.length).toBeGreaterThan(docs.briefs.length);
     expect(all[0]?.route).toBe("/docs/");
     for (const d of all) expect(d.text).not.toMatch(/<\/?(p|h[1-6]|div|pre|table|ul|li|a|code)[ >]/);
   });
   // WPM-T728: the index is served as one file per language with each text once, and has a size budget.
-  it("serves the index as one file per language that together hold every page, in order", () => {
+  it("serves the index as one file per language that together hold every page, in order", fullSite, () => {
     const packs = searchPacks();
     expect(searchPacks()).toBe(packs);
     // The page asks for exactly these files, so none may be missing and none may go unasked.
     expect(Object.keys(packs).sort()).toEqual([...SEARCH_LANGUAGES].sort());
-    expect(unpackSearch(Object.values(packs))).toEqual(searchDocs());
+    expect(unpackSearch(Object.values(packs))).toEqual(expectedDocs());
   });
-  it("keeps the search index within its size budget, as GitHub Pages sends it", () => {
+  it("keeps the search index within its size budget, as GitHub Pages sends it", fullSite, () => {
     const sizes = Object.entries(searchPacks()).map(([l, pack]) => [l, gzipSync(JSON.stringify(pack)).length] as const);
     for (const [l, bytes] of sizes) expect(bytes, `/search-index/${l}.json`).toBeLessThan(SEARCH_BUDGET.file);
     expect(sizes.reduce((n, [, bytes]) => n + bytes, 0)).toBeLessThan(SEARCH_BUDGET.total);
@@ -365,7 +371,7 @@ describe("the site's index and sitemaps", () => {
     expect(SEARCH_BUDGET.total).toBeLessThan(700_000);
     // A text that several locales share is stored once: the files are well under the size of every page's text.
     const packed = Object.values(searchPacks()).reduce((n, pack) => n + Buffer.byteLength(JSON.stringify(pack)), 0);
-    expect(packed).toBeLessThan(Buffer.byteLength(JSON.stringify(searchDocs())) * 0.6);
+    expect(packed).toBeLessThan(Buffer.byteLength(JSON.stringify(expectedDocs())) * 0.6);
   });
   it("lists the whole site, and one locale's pages", () => {
     const everything = sitemapRoutes();

@@ -413,13 +413,15 @@ else
 
   if [ -d "$site" ]; then
     gate site-sync "$site" "node scripts/sync-content.mjs --check"
-    gate site-sitemaps "$site" "node scripts/sync-sitemaps.mjs --check"
     if [ "$list_only" = yes ] || [ -d "$site/node_modules/.bin" ]; then
       gate site-check "$site" "pnpm run check"
       gate site-unit "$site" "pnpm run test:unit"
+      # Even --keep-going must never check output left over from an earlier build.
+      gate site-sitemaps "$site" "pnpm run build && node scripts/sync-sitemaps.mjs --check"
     else
       skip site-check "run pnpm install in workforce-planning-management.github.io first"
       skip site-unit "run pnpm install in workforce-planning-management.github.io first"
+      skip site-sitemaps "run pnpm install in workforce-planning-management.github.io first"
     fi
   fi
 

@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Local fast CI rebuilds the documentation site before checking its sitemaps. Tests that render the full
+  site share the expected search documents and have a 30-second limit (WPM-T854).
+
 - Timed load checks fail when a stream has no usable p95. Reports keep unknown latency distinct from zero
   (WPM-T853).
 

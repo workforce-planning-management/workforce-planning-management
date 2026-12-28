@@ -243,6 +243,8 @@ at `/<locale>/sitemap.xml`. Each locale's file lists that locale's pages and, fo
 (itself included) with `x-default`, taken from the same data a page's `<head>` uses, so a sitemap and a page cannot disagree. Every file is far under
 the protocol's limits (50,000 URLs and 50 MB; the largest is about 170 KB). The sitemap files are built by the site and never written by hand:
 `locales/<locale>/sitemap.xml` is a copy of the built file, kept by `scripts/sync-sitemaps.mjs` and checked in CI (WPM-T691).
+Local `--fast` CI builds the site before comparing every locale. A failed build must stop the comparison even
+when an earlier build exists (WPM-T854).
 
 *Acceptance:* unit tests (`tests/unit/content.test.ts`: the index lists the site file and every locale once; every page is in exactly one file;
 alternates are complete for a locale's home, tutorial, path to production, privacy notice and search; the limits hold); an end-to-end test
