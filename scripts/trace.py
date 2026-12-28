@@ -6,6 +6,7 @@ A requirement is one defined in `spec/` (a `## WPM-R<n>` heading, or a `- **WPM-
 it, anywhere in that entry. A requirement counts as **cited by a test** when its id appears in:
 
 - a test file: the service's `tests/`, the matcher's `tests/` and `benches/`, the UI's and the site's `tests/`;
+- the Swift package's Tests, Android core and app test source sets, and scripts/test-*.py and scripts/test-*.sh;
 - the test code inside the service's and the matcher's `src/`: from the first `#[cfg(test)]` in a file to its end.
 
 A citation is a name, not a check: a test that names WPM-R123 and asserts nothing still counts. So this measures where
@@ -24,13 +25,15 @@ API = ROOT / "workforce-planning-management-service-with-rust"
 MATCHER = ROOT / "workforce-planning-management-matcher-with-rust"
 UI = ROOT / "workforce-planning-management-ui-with-svelte"
 SITE = ROOT / "workforce-planning-management.github.io"
+SWIFT = ROOT / "workforce-planning-management-mobile-app-with-swift"
+ANDROID = ROOT / "workforce-planning-management-mobile-app-with-kotlin"
 
 DEFINED = re.compile(r"^(?:##+ |- \*\*)WPM-R(\d+)\b", re.M)
 REQ = re.compile(r"\bWPM-R(\d+)\b")
 # A range such as "WPM-R101–R104" or "WPM-R1-R3" cites every id in it.
 RANGE = re.compile(r"\bWPM-R(\d+)\s*[–-]\s*(?:WPM-)?R(\d+)\b")
 ENTRY = re.compile(r"^- \[( |x)\] ")
-TEST_SUFFIXES = {".rs", ".ts", ".js", ".mjs", ".svelte", ".py"}
+TEST_SUFFIXES = {".rs", ".ts", ".js", ".mjs", ".svelte", ".py", ".swift", ".kt"}
 SKIP_DIRS = {"node_modules", "target", ".svelte-kit", "build", "fixtures"}
 
 
@@ -74,7 +77,13 @@ def files(base: Path):
 
 def cited() -> set[int]:
     found: set[int] = set()
-    for base in (API / "tests", MATCHER / "tests", MATCHER / "benches", UI / "tests", SITE / "tests"):
+    for path in (ROOT / "scripts").glob("test-*"):
+        if path.is_file() and path.suffix in {".py", ".sh"}:
+            found.update(ids_in(path.read_text()))
+    for base in (
+        API / "tests", MATCHER / "tests", MATCHER / "benches", UI / "tests", SITE / "tests",
+        SWIFT / "Tests", ANDROID / "core/src/test", ANDROID / "app/src/test", ANDROID / "app/src/androidTest",
+    ):
         for path in files(base):
             found.update(ids_in(path.read_text(errors="replace")))
     for base in (API / "src", API / "crates", MATCHER / "src"):

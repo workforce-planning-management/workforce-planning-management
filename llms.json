@@ -34,17 +34,17 @@
       {
         "title": "spec/tasks.md",
         "path": "spec/tasks.md",
-        "description": "the live delivery checklist (WPM-T1–T764); each entry records what was verified and what was not; Phase 25 is the newest"
+        "description": "the live delivery checklist with task status, verification, and remaining work"
       },
       {
         "title": "spec/requirements.md",
         "path": "spec/requirements.md",
-        "description": "requirements (WPM-R1–R38 here; R39–R319 in the topic files, each pointed at from the end of this file)"
+        "description": "numbered requirements, user stories, and acceptance criteria, with further requirements in the topic files listed in spec/index.md"
       },
       {
         "title": "spec/design.md",
         "path": "spec/design.md",
-        "description": "design decisions (WPM-D1–D28 here; D29–D265 in the topic files, each range pointed at from this file)"
+        "description": "numbered design decisions and links to topic files that hold further decisions"
       },
       {
         "title": "spec/domain-model.md",

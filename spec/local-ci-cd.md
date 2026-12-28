@@ -76,6 +76,9 @@ Read on 2026-11-04 (Codefloe on 2026-12-23). These are search results and vendor
 - Dagger: [the engine](https://dagger.io/dagger-engine) (the same pipeline code locally and in CI; a shared layer cache).
 - Woodpecker: [local execution](https://woodpecker-ci.org/docs/usage/local-execution) (`woodpecker-cli exec`; pick the Docker backend explicitly; secrets by flag).
 
-## Decision
+## WPM-D171 — Run CI locally first (proposed 2026-11-04, built in part)
 
-WPM-D171 (proposed, 2026-11-04). Run CI locally first and record the result as an attestation and a commit status; narrow hosted CI to a weekly clean room, tags and manual dispatch. Not decided: whether a second maintainer will accept a local attestation for merges, and whether to add an always-on machine.
+The local runner and pre-push hook are in place (WPM-T763). Recording an attestation and a commit status,
+and narrowing hosted CI to a weekly clean room, tags, and manual dispatch remain proposals. The owner
+has yet to decide whether a second maintainer will accept a local attestation for merges and whether
+to add an always-on machine.

@@ -16,9 +16,9 @@ Status as of 2026-12-25: tasks WPM-T1–T764 (done, open and part done counted i
 ## Specification
 
 - [spec/index.md](spec/index.md): overview, topic map, status
-- [spec/tasks.md](spec/tasks.md): the live delivery checklist (WPM-T1–T764); each entry records what was verified and what was not; Phase 25 is the newest
-- [spec/requirements.md](spec/requirements.md): requirements (WPM-R1–R38 here; R39–R319 in the topic files, each pointed at from the end of this file)
-- [spec/design.md](spec/design.md): design decisions (WPM-D1–D28 here; D29–D265 in the topic files, each range pointed at from this file)
+- [spec/tasks.md](spec/tasks.md): the live delivery checklist with task status, verification, and remaining work
+- [spec/requirements.md](spec/requirements.md): numbered requirements, user stories, and acceptance criteria, with further requirements in the topic files listed in spec/index.md
+- [spec/design.md](spec/design.md): numbered design decisions and links to topic files that hold further decisions
 - [spec/domain-model.md](spec/domain-model.md): entities
 - [spec/auth.md](spec/auth.md): personas, ABAC, masking, the sensitivity map, the activation runbook
 - [spec/audit.md](spec/audit.md): what is audited, and the rule that a write without its audit row does not happen (WPM-D107)

@@ -8318,6 +8318,14 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       the 121 (fifteen with their likeliest existing test were listed for the owner: WPM-R72, R116, R117, R40, R54, R92, R99, R106,
       R157, R159, R160, R208, R216, R290, R317); the site README's lines on five catalogues and on locales without one; the
       unconfirmed departures and the phase order (owner).
+      **Part done (2026-12-28), WPM-R251:** the report includes the Swift and Android test directories and the repository's
+      Python and shell test scripts. CI lists gaps in the docs job. Missing citations remain advisory (WPM-T513).
+      The report found eight additional built requirements with citations. Local smoke and fast checks test the report.
+      The repository map no longer claims continuous id ranges. WPM-R18 and WPM-R19 were unused (WPM-T512).
+      WPM-D107 and WPM-D171 now have numbered headings and links from `design.md`. The site guide describes how a
+      locale finds its catalogue. **Verified:** two report tests, both local CI script suites, the site content check,
+      and five catalogue tests. Hosted CI and the mobile apps were not run. **Left:** the remaining citations and
+      topic pointers, the deliberate departures, and phase order.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

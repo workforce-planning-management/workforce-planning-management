@@ -301,6 +301,7 @@ if [ "$mode" = "--smoke" ]; then
   else
     skip ui-lint "run pnpm install in workforce-planning-management-ui-with-svelte first"
   fi
+  gate docs-trace "$root" "python3 scripts/test-trace.py"
   gate docs-status "$root" "python3 scripts/status.py --check"
   gate docs-llms "$root" "python3 scripts/llms.py --check"
   gate docs-links "$root" "python3 scripts/check-links.py"
@@ -445,6 +446,7 @@ else
     fi
   fi
 
+  gate docs-trace "$root" "python3 scripts/test-trace.py"
   gate docs-status "$root" "python3 scripts/status.py --check"
   gate docs-llms "$root" "python3 scripts/llms.py --check"
   gate docs-links "$root" "python3 scripts/check-links.py"

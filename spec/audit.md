@@ -21,7 +21,7 @@ happened, never who made it, because an actor-stamped row would
 silently defeat the structural anonymity. It names the survey, not
 the response.
 
-## No audit, no write (WPM-D107)
+## WPM-D107 — No audit, no write
 
 **When a write's audit row cannot be written, the write is refused.** A change that cannot say who made it and when is not made.
 

@@ -2,6 +2,9 @@
 
 Numbered, stable; tasks ([tasks.md](tasks.md)) trace to them.
 
+The [topic index](index.md) also lists decisions held beside their requirements, including
+[WPM-D107 on refusing an unaudited write](audit.md) and [WPM-D171 on local CI](local-ci-cd.md).
+
 ## WPM-D1 — Consumer application, identities by URN
 
 WPM is the operational employment layer over the family registries:

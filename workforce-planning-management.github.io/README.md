@@ -49,10 +49,11 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
   text size (all 7) and share. Choosing a language opens the same page in that
   locale, matched by its `.locale-peer-id`; a page with no translation of itself opens
   the locale's landing page, or its list of briefs.
-- The site's own words are in `src/content/locales/` (`en-001`, `cy-001`, `zh-001`, `ar-001`, `hi-001`) and
-  read through `ui(locale)` in `src/lib/i18n.ts`; a test checks that every catalogue has
-  every key. Other locales read English. The translations were written by an AI
-  assistant and have not been reviewed by a native speaker.
+- The site's own words are in `src/content/locales/`. The `ui(locale)` function in
+  `src/lib/i18n.ts` looks for an exact match (`pt-br` or `zh-tw`), then the language
+  (`cy-gb` uses `cy-001`). English is the fallback for an unknown language.
+  A test checks that every catalogue has every key. AI assistants wrote the translations,
+  which await native-speaker review.
 - A landing page is plain Markdown: a section's list becomes cards, a numbered list
   steps, and a paragraph of only links a row of buttons.
 - `<html lang dir>` are the page's locale from the first paint; the CSS uses logical

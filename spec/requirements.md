@@ -8,6 +8,9 @@ management, WPM-R7–R9 HR service delivery, WPM-R10–R12 talent
 management & development, WPM-R13–R14 payroll & compensation,
 WPM-R15–R17 cross-cutting.
 
+WPM-R18 and WPM-R19 were never assigned (WPM-T512). The [topic index](index.md)
+lists the files that hold further requirements and decisions.
+
 ## WPM-R1 — Requisitions (ATS pipeline root)
 
 *As a hiring manager I can open a funded requisition so a vacancy is

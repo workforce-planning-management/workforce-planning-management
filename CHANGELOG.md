@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- CI lists built requirements with no test citation. The report now includes Swift, Android,
+  and repository script tests (WPM-T727).
+
 - Local fast CI rebuilds the documentation site before checking its sitemaps. Tests that render the full
   site share the expected search documents and have a 30-second limit (WPM-T854).
 
