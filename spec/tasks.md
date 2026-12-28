@@ -9214,10 +9214,15 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       approved expense page and the first page of a new directory search. No old cursor was sent. Inspected the
       light and dark picker and dashboard screenshots. UI lint passed. The checker reported 0 errors and 72 warnings
       (WPM-T855). The browser used a local preview with a stubbed API.
-- [ ] WPM-T850 (2026-12-27) **Keep the newest time-off view on both mobile apps.** P1 E.
-      Complete a year change on iOS or a same-year submission on Android before an older refresh finishes.
-      Verify that neither a late success nor a late error replaces the new snapshot. The audit traced the source
-      without running this sequence on devices.
+- [x] WPM-T850 (2026-12-27, done 2026-12-28) **Keep the newest time-off view on both mobile apps.** *(WPM-R282, WPM-R283, WPM-D225)* P1 E.
+      Each view model identifies the latest read, including after a write in the same year. A 401 for the active
+      session still signs out. Both delayed replies (200 and 503) broke the Swift year-change test before the fix.
+      The Android test finishes a submission and its reload before the earlier read. Both cases passed on both
+      platforms with CI's Lily revision. Swift passed 61 core and 36 UI tests, with the privacy shield test now on
+      the main actor. The iOS Simulator build passed. All 60 Android app tests passed, including 21 view-model tests.
+      Gradle reused the results of 52 core tests. Android lint found no issues. The debug APK, release Kotlin
+      compilation and API 24 check (508 calls) passed. Gradle and the compiler reported deprecations, including
+      `Bundle.get` in `ManagedSettings.kt`. No device, assistive technology or live sign-in tests.
 - [ ] WPM-T851 (2026-12-27) **Prevent duplicate reminders from concurrent schedulers.** P1 F.
       Run two rota and policy reminder jobs together. Enforce uniqueness for the worker, reminder kind and
       event in the database. Verify one notification and one reported send across both jobs.

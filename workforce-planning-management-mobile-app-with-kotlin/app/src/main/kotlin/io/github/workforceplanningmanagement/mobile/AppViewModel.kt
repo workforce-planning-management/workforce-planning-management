@@ -84,6 +84,8 @@ class AppViewModel(
     private var token: String? = null
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+    // The same year may be read again after a successful write (WPM-T850).
+    private var latestRead: Any? = null
     private var pending: PendingSignIn? = null
     private var keys = ActionKeys(random, nowMillis)
 
@@ -193,6 +195,7 @@ class AppViewModel(
     fun signOut(notice: Notice? = null) {
         tokens.clear()
         token = null
+        latestRead = null
         pending = null
         keys = ActionKeys(random, nowMillis)
         _state.update {
@@ -218,13 +221,17 @@ class AppViewModel(
     fun load() {
         val api = api() ?: return
         val year = _state.value.year
+        val sessionToken = token
+        val read = Any()
+        latestRead = read
         _state.update { it.copy(loading = true, loadFailure = null) }
         viewModelScope.launch {
             val r = withContext(io) { api.timeOff(year) }
+            if (token != sessionToken) return@launch
             if (r is ApiResult.SignedOut) return@launch signOut(Notice.SignedOutExpired)
+            if (read !== latestRead) return@launch
             _state.update {
-                if (it.year != year) it
-                else when (r) {
+                when (r) {
                     is ApiResult.Ok -> it.copy(loading = false, timeOff = r.value)
                     else -> it.copy(loading = false, loadFailure = failure(r))
                 }

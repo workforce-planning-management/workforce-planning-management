@@ -8,6 +8,7 @@ import io.github.workforceplanningmanagement.mobile.core.HttpResponse
 import io.github.workforceplanningmanagement.mobile.core.LeaveDraft
 import io.github.workforceplanningmanagement.mobile.core.SignIn
 import io.github.workforceplanningmanagement.mobile.core.Transport
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelTest {
@@ -171,6 +173,34 @@ class AppViewModelTest {
         v.signOut()
         assertNull(tokens.token)
         assertNull(v.state.value.timeOff)
+    }
+
+    @Test fun aLateRefreshCannotReplaceASameYearSubmission() {
+        for (status in listOf(200, 503)) {
+            // Hold the first read on the IO dispatcher and finish the POST and reload first.
+            val pending = mutableListOf<Runnable>()
+            val io = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) { pending.add(block) }
+            }
+            val v = AppViewModel(MemoryTokens("t"), MemoryAddresses("https://wpm.example.org"),
+                transport, io, { TODAY }, { n -> ByteArray(n) { 7 } })
+            respond = { HttpResponse(200, TIME_OFF_JSON) }
+            pending.removeAt(0).run()
+            v.load()
+            v.openRequestLeave()
+            v.updateDraft(LeaveDraft("annual", LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23)))
+            v.sendLeave()
+            respond = { HttpResponse(201, """{"pid":"new","days":3}""") }
+            pending.removeAt(1).run()
+            respond = { HttpResponse(200, TIME_OFF_JSON.replace("past-approved", "new")) }
+            pending.removeAt(1).run()
+            val newest = v.state.value
+            assertEquals(Notice.LeaveSent, newest.notice)
+            assertEquals("new", newest.timeOff!!.requests.first().pid)
+            respond = { HttpResponse(status, TIME_OFF_JSON) }
+            pending.removeAt(0).run()
+            assertEquals(newest, v.state.value)
+        }
     }
 
     @Test fun aLeaveRequestIsSentOnceAndTheYearReloaded() {

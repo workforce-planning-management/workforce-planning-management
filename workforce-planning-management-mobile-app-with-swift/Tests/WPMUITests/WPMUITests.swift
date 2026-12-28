@@ -200,6 +200,44 @@ private func catalog() throws -> [String: Any] {
         #expect(s.notice == L("signIn.notSaved"))
     }
 
+    @Test(arguments: [200, 503])
+    func aLateRefreshCannotReplaceAnotherYear(status: Int) async throws {
+        actor HeldRefresh: Transport {
+            let started = AsyncStream<Void>.makeStream()
+            var reply: CheckedContinuation<APIResponse, Never>?
+
+            func send(_ request: APIRequest) async -> APIResponse {
+                if request.url.query == "year=2027" {
+                    let next = timeOffJSON.replacingOccurrences(of: "2026", with: "2027")
+                    return APIResponse(status: 200, body: Data(next.utf8))
+                }
+                return await withCheckedContinuation { continuation in
+                    reply = continuation
+                    started.continuation.yield()
+                }
+            }
+
+            func finish(_ status: Int) {
+                reply?.resume(returning: APIResponse(status: status, body: Data(timeOffJSON.utf8)))
+            }
+        }
+        let transport = HeldRefresh()
+        let (s, _, _) = session(transport: transport)
+        s.connect("https://a.example.org")
+        s.signIn(token: "t")
+        let model = TimeOffModel(session: s)
+        let refresh = Task { await model.load() }
+        for await _ in transport.started.stream { break }
+        await model.show(year: 2027)
+        let newest = model.state
+        await transport.finish(status)
+        await refresh.value
+        guard case .loaded(let data) = newest else { Issue.record("new year did not load"); return }
+        #expect(data.year == 2027)
+        #expect(model.year == 2027)
+        #expect(model.state == newest)
+    }
+
     @Test func aSentRequestIsConfirmedAndItsYearShown() async {
         final class Asked: @unchecked Sendable {
             private let lock = NSLock()

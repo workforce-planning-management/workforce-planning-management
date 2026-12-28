@@ -5,6 +5,7 @@ import Testing
 /// WPM-R286: record text is never copied onto the device. The rule is held two ways: the one decision about hiding the
 /// window is a function, and the sources contain no call that copies, shares, drags, prints or hands off text.
 @Suite struct RecordTextTests {
+    @MainActor
     @Test func theWindowIsHiddenUnlessTheSceneIsActiveAndNotCaptured() {
         #expect(PrivacyShield.hides(sceneActive: true, captured: false) == false)
         #expect(PrivacyShield.hides(sceneActive: false, captured: false))

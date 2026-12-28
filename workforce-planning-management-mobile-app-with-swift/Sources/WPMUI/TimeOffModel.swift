@@ -29,6 +29,9 @@ public final class TimeOffModel {
     /// The keys of writes whose outcome is not known (WPM-T778).
     @ObservationIgnored private var keys = ActionKeys()
 
+    // A successful write can replace a refresh even within the same year (WPM-T850).
+    @ObservationIgnored private var latestRead = 0
+
     public init(session: Session, now: @escaping @Sendable () -> Date = Date.init) {
         self.session = session
         self.now = now
@@ -42,13 +45,18 @@ public final class TimeOffModel {
 
     public func load() async {
         guard let client = session.client else { return }
+        latestRead &+= 1
+        let read = latestRead
         if case .loaded = state {} else { state = .loading }
         do {
             let timeOff = try await client.timeOff(year: year)
+            guard read == latestRead, session.token == client.token, session.connection == client.connection else { return }
             year = timeOff.year
             state = .loaded(timeOff)
         } catch {
+            guard session.token == client.token, session.connection == client.connection else { return }
             session.handle(error)
+            guard read == latestRead else { return }
             state = .failed(Words.error(error))
         }
     }

@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A delayed refresh can no longer replace the latest time-off view or show an old error after a year change,
+  submission, or cancellation (WPM-T850).
+
 - A failed retry of the same leave request or cancellation restarts its ten-minute retry window (WPM-T831).
 
 ### Added — tests against the service's own messages (WPM-T794, WPM-D275, 2026-12-24)

@@ -173,6 +173,13 @@ nothing behind, that every worker present has its one audit row, and that the se
 
 - **Cargo profiles (WPM-T762).** `[profile.dev]` keeps line-table debug info and unpacked split-debuginfo; `[profile.dev.package."*"]` builds dependencies at `opt-level = 2` with `debug = false`; `[profile.test]` runs at `opt-level = 1` with `overflow-checks = true`; and `[profile.release]` enables `overflow-checks = true`. `Cargo.lock` is unchanged.
 
+## Mobile time-off screens (WPM-T850)
+
+The Swift transport holds a refresh while the model changes year. The Kotlin
+test dispatcher finishes a leave submission and the same year's reload first.
+Both tests deliver the earlier result last, once with a success and once with
+a service error, and compare the whole time-off view with the newer result.
+
 ## Front-end edition (`workforce-planning-management-ui-with-svelte`)
 
 WPM-T849 holds the first page after a filter change in `tests/e2e/first-page.spec.ts`.

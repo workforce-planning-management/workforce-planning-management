@@ -92,6 +92,9 @@ and what I have taken.*
   shown on the screen, as the web app does.
 - A sick-leave request shows no reason (the service sends none, WPM-D73).
 - The person can move to the previous or the next year. Pull to refresh.
+- Only the latest read may update the displayed year, time off, loading state or
+  read error, even for the same year after a submission or cancellation. A
+  `401` for the active session still signs the person out (WPM-R281, WPM-T850).
 
 ## WPM-R283 — Request leave and cancel a request
 
@@ -240,6 +243,8 @@ building, the connection rules (WPM-R281) and the rules the screens show
 has no network, clock, storage or UI dependency: the clock and the transport
 are passed in. It is tested exhaustively on the build machine with no simulator
 or emulator. The screens only arrange what the core returns.
+The view model identifies each read when it starts and checks that identity
+on completion. The year alone cannot distinguish two reads of the same year (WPM-T850).
 
 **Why.** The same rule as the service (AGENTS.md rule 2): a rule tested where it
 is cheap to test, then wired in.
