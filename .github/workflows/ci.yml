@@ -220,7 +220,7 @@ jobs:
       - name: the whole service, held at 98%
         working-directory: workforce-planning-management-service-with-rust
         # cargo-llvm-cov has no per-binary test timeout; the job's `timeout-minutes` bounds the run.
-        run: cargo llvm-cov --locked --workspace --lib --tests --summary-only --fail-under-lines 98 -- --include-ignored --test-threads=1
+        run: cargo llvm-cov --locked --workspace --lib --tests --summary-only --fail-under-lines 98 -- --include-ignored --test-threads=1 --skip redis_transport_
       - name: the alternate keycloak build, reported
         working-directory: workforce-planning-management-service-with-rust
         run: cargo llvm-cov --locked --workspace --lib --no-default-features --features keycloak --summary-only
@@ -343,6 +343,24 @@ jobs:
           MSRV: ${{ steps.msrv.outputs.service }}
         run: cargo "+$MSRV" check --locked --workspace --all-targets
 
+  # WPM-T852. No database. Use an isolated TLS-only server with a fresh CA and password.
+  redis-transport:
+    name: api · Redis password and TLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: workforce-planning-management-service-with-rust
+          key: redis-transport
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-server redis-tools openssl
+      - run: scripts/test-redis-transport.sh
+
   api-db:
     name: api · database, enforcement and security suites
     runs-on: ubuntu-latest
@@ -403,7 +421,7 @@ jobs:
       # tests and the checks in `main` that are not ignored (WPM-T396, WPM-T534). To go back to one test at a time, use
       # `--profile ci`, which holds every integration binary to one test at a time on one database. Four at a time keeps the open
       # connections well under the service container's default limit of 100.
-      - run: cargo nextest run --locked --profile parallel --test-threads 4 --run-ignored all -E 'kind(test) & !binary(chaos) & !binary(keycloak) & !binary(oidc_entra)'
+      - run: cargo nextest run --locked --profile parallel --test-threads 4 --run-ignored all -E 'kind(test) & !binary(chaos) & !binary(keycloak) & !binary(oidc_entra) & !binary(redis_transport)'
         env:
           WPM_TEMPLATE_DB: workforce_planning_management_test
       # Chaos: a proxy resets, swallows and slows the database connection; the seed is in the log (WORKFORCE_PLANNING_MANAGEMENT_CHAOS_SEED replays it).
@@ -879,7 +897,7 @@ jobs:
   every-gate:
     name: every gate
     needs: [docs, secrets, workflow-lint, api-lint, matcher, coverage, plpgsql-check, mutants, msrv,
-            api-db, api-oidc, restore-drill, load-smoke, api-keycloak, api-roles, deny, ui, ui-coverage, site, image, demo-smoke, zap]
+            api-db, redis-transport, api-oidc, restore-drill, load-smoke, api-keycloak, api-roles, deny, ui, ui-coverage, site, image, demo-smoke, zap]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10

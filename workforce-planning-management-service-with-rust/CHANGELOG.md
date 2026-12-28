@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Redis password and TLS tests require real fixtures. CI runs them separately and starts a fresh
+  process for each trust store so cached roots cannot mask a refusal (WPM-T852).
+
 - Overlapping rota and policy reminder jobs now send and count each reminder once. Migration 156
   keeps existing copies and their read states. Pause the scheduler during the upgrade (WPM-T851).
 

@@ -9230,9 +9230,14 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       kept all six messages and their read states. All 25 service checks, formatting, Clippy and SQLx preparation
       passed. Moved the lock helper into the request suite after the enforcement build flagged it as unused.
       The macOS linker warned about unwind table size. No full database suite or PostgreSQL 19 run.
-- [ ] WPM-T852 (2026-12-27) **Exercise Redis password and TLS tests against real fixtures.** P1 H.
-      Require the fixtures in a dedicated job. Verify both acceptance and refusal and fail when a required
-      setting is absent. Exclude the tests explicitly from jobs without fixtures.
+- [x] WPM-T852 (2026-12-27, done 2026-12-28) **Exercise Redis password and TLS tests against real fixtures.** *(WPM-D78)* P1 H.
+      Both old tests passed without fixtures. With Redis 8.12.2 the old TLS test still read the value
+      after changing the trust store. The new job starts a temporary TLS-only Redis and runs a separate
+      process per trust store. The correct password worked, the wrong and missing passwords gave misses,
+      and Redis logged unknown CA alerts with the empty trust store. Removing each of the five settings
+      failed the trusted test. The nextest database and coverage filters each excluded both cases.
+      ShellCheck, offline zizmor, workflow checks, Clippy, 1,663 workspace library tests and 25 service
+      checks passed. No hosted Actions run, full coverage run or external Redis tested.
 - [x] WPM-T853 (2026-12-27, done 2026-12-28) **Reject missing latency in the timed load check.** *(WPM-R120, WPM-D195)* P1 I.
       The original conversion yielded zero for missing and null p95 and wrote non-finite values to JSON. The table
       now shows a dash, JSON has `null` and the timed check names each affected endpoint. All 13 operational script

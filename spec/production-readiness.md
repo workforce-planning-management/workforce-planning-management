@@ -230,6 +230,9 @@ its header).
   (`wpm:v1:{namespace}:{generation}:{key}`); the ESCO import bumps its namespace's generation. `REDIS_URL` is optional: unset, the cache is in
   memory per instance and boot logs a warning. In production, a plaintext `redis://` link to another host refuses to
   start unless `WORKFORCE_PLANNING_MANAGEMENT_ALLOW_PLAINTEXT_REDIS=1`; `rediss://` works (rustls, `aws-lc-rs` since WPM-T696).
+  WPM-T852 checks acceptance and refusal against a temporary Redis with a password and TLS. Each trust
+  store gets a separate process because the client caches the native roots. CI requires the fixture job
+  and excludes its tests from plain Redis jobs.
 
 - **WPM-D52 Secure by default.** A fresh install enforces sign-in. Turning it
   off is explicit, logged, visible at `/_posture`, and refused in production; a

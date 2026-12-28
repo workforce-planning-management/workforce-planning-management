@@ -69,10 +69,15 @@ their original checkpoints (`2026-10-07` / `2026-10-30`).
   withheld unless every cell passes; the export gives the answers to the worker and a note to anyone else; the audit
   holds no value; erasure removes them. A unit test scans the source so no other code names the table.
 - **Shared cache** (`tests/requests/shared_cache.rs`, `tests/shared_cache_upstream.rs`): ESCO searches cached until invalidated;
-  namespaces separate; against a real Redis (`WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL`) shared between two handles and failing open when down; with a
-  password (`WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_AUTH_URL`, `..._WRONG_PASSWORD_URL`, `..._NO_PASSWORD_URL`); over TLS (`WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_TLS_URL` plus
-  `SSL_CERT_FILE` naming the server's CA, then the same server refused with an empty trust store); and name lookups through a stub
-  sibling service (organization names shared, a person's never).
+  separate namespaces, two handles sharing Redis (`WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_URL`) and a miss when down.
+  A stub sibling shares organization names only. The dedicated `redis-transport` job runs
+  [the fixture script](../scripts/test-redis-transport.sh) with Redis, redis-cli (both with TLS), OpenSSL and Python 3.
+  It starts a temporary TLS-only Redis on loopback with a fresh CA and password (WPM-T852).
+  `tests/redis_transport.rs` requires the supplied `WORKFORCE_PLANNING_MANAGEMENT_TEST_REDIS_AUTH_URL`,
+  `..._WRONG_PASSWORD_URL`, `..._NO_PASSWORD_URL`, `..._TLS_URL` and `SSL_CERT_FILE`.
+  With the CA trusted the correct password works before and after the two refusals. With an empty trust
+  store in a fresh process the same server gives a cache miss. Run the script to supply both environments.
+  CI excludes these tests from the database and coverage jobs.
 - **Conversion plans binary** (`tests/enforcement_conversion.rs`, own process; the reference policy plus a `decider` rule): the
   worker, a stranger and a manager outside the chain are refused; only HR reads; the proposer cannot approve; approval
   records the engagement decision; done makes the worker permanent in one step; the audit holds no reason.
@@ -142,7 +147,7 @@ statements mapped to application code. Require each expected mobile module to re
 
 **Coverage** (`cargo-llvm-cov` (migrated from tarpaulin), WPM-T539, WPM-T543, WPM-T544). CI's `coverage` job holds the domain
 crate and the matcher at 99% of lines or more, and the complete default-feature service at 98%. The service command includes every
-database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1`) against PostgreSQL 19 and Redis
+database-backed suite (`--workspace --lib --tests -- --include-ignored --test-threads=1 --skip redis_transport_`) against PostgreSQL 19 and Redis
 8; the five-minute per-test limit accommodates the deliberate service disruption in the chaos suite. **Measured on 2026-11-19:**
 the complete service is **95.71%** (35,770 of 37,374 lines), and **98.23%** (37,408 of 38,081) on 2026-11-21, with Redis (WPM-T602, run locally with `--timeout 1200`). Tests for the former low points moved `scheduler.rs` from 25.5% to
 67.21% (41/61), `tasks/seed.rs` from 34.0% to 68.00% (34/50), `auth/paseto.rs` from 64.9% to 72.62% (61/84), `compat.rs` from
