@@ -658,7 +658,7 @@ Static MUSL `FROM scratch` API image with `cargo-auditable` and `mmdebstrap` + `
 WPM-R336. A matrix job builds each architecture on a runner of that architecture, starts both images with
 `scripts/container-smoke.sh`, scans them and writes an unsigned bundle whose files are named for the architecture
 (`scripts/container-release.sh --arch ARCH --unsigned`). One job downloads both, signs each
-(`scripts/container-sign.sh`), verifies each offline, pushes `vX.Y.Z-ARCH`, and then publishes `vX.Y.Z` and the commit
+(`scripts/container-sign.sh`), verifies both offline and compares their release identifiers before it pushes `vX.Y.Z-ARCH`, and then publishes `vX.Y.Z` and the commit
 tag as lists holding both (`scripts/container-publish.sh --arch amd64 --arch arm64`). The signatures cover each
 architecture's image digest; the list itself is not signed. Running the workflow by hand does everything up to the first
 push with a throwaway key.

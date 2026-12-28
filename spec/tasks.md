@@ -9193,10 +9193,13 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
 
 ### arm64 release images (2026-12-27)
 
-- [ ] WPM-T856 (2026-12-27) **Release for amd64 and arm64.** *(WPM-R336, WPM-D283)* The workflow and scripts are written;
+- [~] WPM-T856 (2026-12-27) **Release for amd64 and arm64.** *(WPM-R336, WPM-D283)* The workflow and scripts are written;
       the offline verifier's self-test covers both architectures and a mislabelled one, and publishing was tried against a
       local registry with stand-in images. Still open: a tagged release whose `wpm-api` and `wpm-ui` tags each serve both
       architectures and whose two bundles verify offline.
+      **Part done (2026-12-28):** the offline self-test reproduced a load before the revision comparison. Both
+      manifests now have to agree before either image is loaded. The self-test passed, including a refused amd64
+      rebuild alongside a signed arm64 bundle and an unrelated signature. No registry or tagged release tested.
 
 ### Remaining findings from the 26 December audit
 

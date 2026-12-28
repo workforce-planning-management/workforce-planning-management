@@ -99,22 +99,26 @@ PY
   if bash "$0" --bundle "$tmp/tampered-arc" --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null 2>&1; then
     echo "self-test FAIL: tampered OCI archive accepted" >&2; exit 1
   fi
-  # 5. A bundle named for an architecture passes only when its images are built for it (WPM-R336). Both bundles
-  # below hold arm64 images; one is named, and signed, as amd64.
-  local label
-  for label in arm64 amd64; do
-  python3 - "$tmp/bundle" "$tmp/$label" "$label" <<'PY'
+  # 5. Two valid architectures from different commits, plus an arm64 image labelled amd64.
+  local label dest
+  for label in arm64 amd64 wrong; do
+    dest="$tmp/pair"
+    if [ "$label" = wrong ]; then
+      dest="$tmp/wrong"
+      label=amd64
+    fi
+    python3 - "$tmp/bundle" "$dest" "$label" <<'PY'
 import hashlib, io, json, sys, tarfile
 from pathlib import Path
 
 source, out, label = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-out.mkdir()
+out.mkdir(exist_ok=True)
 def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 manifest = json.loads((source / "release-manifest.json").read_text())
 for key, entry in manifest["images"].items():
-    cfg = json.dumps({"os": "linux", "architecture": "arm64"}).encode()
+    cfg = json.dumps({"os": "linux", "architecture": "arm64" if out.name == "wrong" else label}).encode()
     man = json.dumps({"schemaVersion": 2, "config": {"digest": f"sha256:{sha(cfg)}"}, "layers": []}).encode()
     idx = json.dumps({"schemaVersion": 2, "manifests": [{"digest": f"sha256:{sha(man)}"}]}).encode()
     arc = out / f"{key}-{label}.oci.tar"
@@ -133,16 +137,35 @@ for key, entry in manifest["images"].items():
     entry.update(archive=arc.name, archive_sha256=sha(arc.read_bytes()), manifest_digest=f"sha256:{sha(man)}",
                  sbom=sbom.name, provenance=prov.name, provenance_sha256=sha(prov.read_bytes()))
 manifest["architecture"] = label
+if label == "arm64":
+    manifest["revision"] = "def"
 (out / f"release-manifest-{label}.json").write_text(json.dumps(manifest))
 PY
   WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="$tmp/key" \
-    bash "$(dirname "$0")/container-sign.sh" --bundle "$tmp/$label" --arch "$label" >/dev/null 2>&1
+    bash "$(dirname "$0")/container-sign.sh" --bundle "$dest" --arch "$label" >/dev/null 2>&1
   done
-  bash "$0" --bundle "$tmp/arm64" --arch arm64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null
-  if bash "$0" --bundle "$tmp/amd64" --arch amd64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >"$tmp/out" 2>&1; then
+  bash "$0" --bundle "$tmp/pair" --arch arm64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null
+  if bash "$0" --bundle "$tmp/wrong" --arch amd64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >"$tmp/out" 2>&1; then
     echo "self-test FAIL: an arm64 image accepted as amd64" >&2; exit 1
   fi
   grep -q 'holds a linux/arm64 image, not linux/amd64' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+  # A mixed release must fail before loading or pushing anything.
+  if CONTAINER_ENGINE=false bash "$(dirname "$0")/container-publish.sh" --bundle "$tmp/pair" \
+    --registry localhost:5000/test --arch amd64 --arch arm64 --allowed-signers "$tmp/allowed_signers" \
+    --signer-identity selftest@example.org >"$tmp/out" 2>&1; then
+    echo "self-test FAIL: mixed revisions accepted" >&2; exit 1
+  fi
+  grep -q 'is for 0.1.0 def, not 0.1.0 abc' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+
+  # Repackaging one architecture only clears that architecture's outputs.
+  touch "$tmp/pair/scan-summary-amd64.txt" "$tmp/pair/keep.sig"
+  if CONTAINER_ENGINE=false bash "$(dirname "$0")/container-release.sh" --out "$tmp/pair" \
+    --arch amd64 --unsigned --skip-build --skip-scan >/dev/null 2>&1; then
+    echo "self-test FAIL: packaged without an engine" >&2; exit 1
+  fi
+  test -f "$tmp/pair/keep.sig"
+  test ! -f "$tmp/pair/scan-summary-amd64.txt"
+  bash "$0" --bundle "$tmp/pair" --arch arm64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null
   echo "self-test ok: offline verification passed valid bundles and rejected wrong key, tampered SBOM, tampered archive, and wrong architecture"
 }
 

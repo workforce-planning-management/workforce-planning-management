@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Packaging an image preserves the other architecture's files. Publishing checks both release versions and
+  revisions before loading or pushing either architecture (WPM-T856).
+
 ### Added
 
 - Releases build both images for `linux/arm64` as well as `linux/amd64`, each on a runner of its own architecture, and

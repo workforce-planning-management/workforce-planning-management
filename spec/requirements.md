@@ -704,4 +704,5 @@ acceptance criteria and traces to the tasks that delivered it:
   hardened runtime settings and scanned on a machine of its own, with no emulation. The jobs that build hold no signing
   key and cannot publish. Both architectures are signed and verified before the first push, a bundle named for one
   architecture whose image is built for another is refused, and the version tag is published only when it serves both.
-  See WPM-D283 and WPM-T856.
+  Packaging one architecture preserves the other bundle. The two signed manifests must agree on version and
+  revision before the first push. See WPM-D283 and WPM-T856.

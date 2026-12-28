@@ -61,6 +61,13 @@ first_manifest="${bundle}/release-manifest${arches[0]:+-${arches[0]}}.json"
 version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$first_manifest")"
 revision="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$first_manifest")"
 
+for arch in "${arches[@]}"; do
+  suffix="${arch:+-${arch}}"
+  manifest="${bundle}/release-manifest${suffix}.json"
+  got="$(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["version"], m["revision"])' "$manifest")"
+  [ "$got" = "$version $revision" ] || { echo "${manifest} is for ${got}, not ${version} ${revision}" >&2; exit 1; }
+done
+
 push_ref() {
   local ref="$1" digfile
   digfile="$(mktemp)"
@@ -72,8 +79,6 @@ push_ref() {
 for arch in "${arches[@]}"; do
   suffix="${arch:+-${arch}}"
   manifest="${bundle}/release-manifest${suffix}.json"
-  got="$(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["version"], m["revision"])' "$manifest")"
-  [ "$got" = "$version $revision" ] || { echo "${manifest} is for ${got}, not ${version} ${revision}" >&2; exit 1; }
   bash "${root}/scripts/container-verify.sh" \
     --bundle "$bundle" \
     --allowed-signers "$allowed_signers" \

@@ -55,7 +55,13 @@ revision="$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
 built_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 mkdir -p "$out_dir"
-rm -f "$out_dir"/*.sig "$out_dir"/*.oci.tar "$out_dir"/*.sbom.cdx.json "$out_dir"/*.provenance.intoto.json "$out_dir"/release-manifest*.json
+# Only retire outputs of this build. The other architecture can share this directory.
+rm -f "$out_dir/release-manifest${suffix}.json" "$out_dir/release-manifest${suffix}.json.sig" \
+  "$out_dir/scan-summary${suffix}.txt"
+for key in wpm-api wpm-ui; do
+  base="$out_dir/${key}${suffix}"
+  rm -f "$base.oci.tar" "$base.sbom.cdx.json" "$base.provenance.intoto.json" "$base.provenance.intoto.json.sig"
+done
 
 if [ "$skip_build" != "1" ]; then
   IMAGE_TAG="$tag" VERSION="$version" REVISION="$revision" bash "${root}/scripts/container-build.sh" api
@@ -124,6 +130,7 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 
 # Generate CycloneDX 1.5 SBOM for UI from Debian dpkg-query and locked production node_modules.
+# shellcheck disable=SC2016 # dpkg-query expands these fields inside the image.
 ui_dpkg="$("$engine" run --rm --entrypoint dpkg-query "$ui_image" -W -f='${Package}\t${Version}\n')"
 python3 - "${root}/workforce-planning-management-ui-with-svelte/package.json" "$ui_dpkg" "${out_dir}/wpm-ui${suffix}.sbom.cdx.json" "$version" <<'PY'
 import json, sys
