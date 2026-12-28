@@ -9247,4 +9247,5 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       Lint, 614 unit tests, the build and size checks passed. The new sign-in test initially matched two
       buttons. With the named button, all 52 selected Chromium tests passed against stubs, including sign-in,
       CPD registration status and the calendar. Inspected light and dark screenshots, the rota and the CEO
-      dashboard. No mail sent, live sign-in or full browser suite run.
+      dashboard. The full Chromium run passed 672 tests. All 19 opt-in screenshot tests passed separately
+      with their output directories set. No mail sent or live sign-in tested.
