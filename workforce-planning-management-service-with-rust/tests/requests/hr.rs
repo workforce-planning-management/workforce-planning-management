@@ -720,3 +720,143 @@ async fn the_worker_record_refuses_what_cannot_be() {
     })
     .await;
 }
+
+/// WPM-R292, WPM-D234, WPM-D235, WPM-T650: append-only requisition status history, optional stages
+/// (`proposed`, `funded`, `evaluating`), `funded` post-funding requirement, stage durations, and
+/// pipeline measures with the cancelled opposite beside funded time.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn requisition_status_history_tracks_moves_and_pipeline_measures() {
+    unsafe {
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES",
+            "true",
+        );
+    }
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let make_req = |title: &str| {
+            let request = &request;
+            let org = org.clone();
+            let title = title.to_string();
+            async move {
+                let res: Value = request
+                    .post("/api/requisitions")
+                    .json(&json!({
+                        "organization_ref": org,
+                        "department": "engineering",
+                        "job_title": title,
+                        "headcount": 2,
+                        "salary_min_minor": 4_000_000,
+                        "salary_max_minor": 5_000_000,
+                        "salary_currency": "GBP",
+                    }))
+                    .await
+                    .json();
+                res["pid"].as_str().unwrap().to_string()
+            }
+        };
+
+        let r1 = make_req("Lead Engineer").await;
+        // With optional stages on, jumping draft -> open is refused naming the current stage.
+        let jump = request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "open" }))
+            .await;
+        assert_eq!(jump.status_code(), 422);
+        assert!(jump.text().contains("draft"));
+
+        // draft -> proposed -> draft (return needs a reason) -> proposed -> funded (needs confirmer with no post) -> open.
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "proposed", "role": "hiring_manager", "decide_by": "2027-01-15" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            request
+                .post(&format!("/api/requisitions/{r1}/status"))
+                .json(&json!({ "to": "draft" }))
+                .await
+                .status_code(),
+            422,
+            "return requires a closed-list reason when optional stages are on"
+        );
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "draft", "role": "finance_panel", "reason": "scope_change" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "proposed", "role": "hiring_manager" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            request
+                .post(&format!("/api/requisitions/{r1}/status"))
+                .json(&json!({ "to": "funded" }))
+                .await
+                .status_code(),
+            422,
+            "unlinked requisition needs funding_confirmed_by"
+        );
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "funded", "role": "finance", "funding_confirmed_by": "Finance Director" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "open", "role": "recruiter" }))
+            .await
+            .assert_status_ok();
+
+        // Append-only trigger refuses updates and deletes on requisition_status_moves.
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let update_refused = sqlx::query("UPDATE requisition_status_moves SET to_state = 'open' WHERE requisition_pid = $1")
+            .bind(uuid::Uuid::parse_str(&r1).unwrap())
+            .execute(pool)
+            .await;
+        assert!(update_refused.is_err(), "history table must be append-only");
+
+        let history: Value = request.get(&format!("/api/requisitions/{r1}/history")).await.json();
+        assert_eq!(history["moves"].as_array().unwrap().len(), 6);
+        assert_eq!(history["timing"]["unit"], "calendar_days");
+        assert!(history["timing"]["total_calendar_days"].is_number());
+
+        // Second requisition: proposed -> funded -> cancelled (opposite beside funded time, WPM-D235).
+        let r2 = make_req("Staff Analyst").await;
+        request
+            .post(&format!("/api/requisitions/{r2}/status"))
+            .json(&json!({ "to": "proposed" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r2}/status"))
+            .json(&json!({ "to": "funded", "funding_confirmed_by": "CFO" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r2}/status"))
+            .json(&json!({ "to": "cancelled", "reason": "budget_change" }))
+            .await
+            .assert_status_ok();
+
+        let metrics: Value = request
+            .get(&format!("/api/requisitions/pipeline-metrics?organization={org}"))
+            .await
+            .json();
+        assert_eq!(metrics["unit"], "calendar_days");
+        assert_eq!(metrics["funded_unfilled_by_stage"]["open"]["requisitions"], 1);
+        assert_eq!(metrics["funded_unfilled_by_stage"]["open"]["headcount"], 2);
+        assert_eq!(metrics["returns_by_stage"]["proposed"]["scope_change"], 1);
+        assert_eq!(metrics["cancelled"], 1);
+        assert_eq!(metrics["cancelled_from_funded"], 1);
+    })
+    .await;
+    unsafe {
+        std::env::remove_var("WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES");
+    }
+}

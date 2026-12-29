@@ -37,6 +37,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Requisition status history and pipeline measures (`proposed`, `funded`, `evaluating`, `accepted`
+  beside existing stages; optional stages controlled by `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
+  off by default): append-only `requisition_status_moves` table (migration 158),
+  `GET /api/requisitions/{pid}/history`, and `GET /api/requisitions/pipeline-metrics?organization=`
+  with calendar-day stage durations, unknown-start handling, and cancelled counts beside funded time
+  (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650; UI screens deferred).
+
 - Webhook and SCIM deliveries now classify each attempt as accepted, rejected (never retried),
   or deferred (retried up to the limit, then marked `given_up`). Administrators can list given-up
   webhook deliveries by subscription (`?status=given_up`, without payloads) and replay a chosen

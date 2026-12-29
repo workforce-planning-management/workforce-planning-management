@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `requisition_history` module (`check_move`, `stage_durations`, `summarize_pipeline`, `MOVE_REASONS`),
+  `lifecycle::REQUISITION_EXTENDED`, `lifecycle::requisition_transitions`, `lifecycle::is_requisition_return`,
+  and expanded `tokens::REQUISITION_STATUSES` / `lifecycle::HIRING` (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650).
+
 - `webhook::{DeliveryOutcome, Disposition, classify_http_status, classify_attempt, ReplayDecision, replay_decision, check_replay_batch, MAX_REPLAY_BATCH, REPLAY_HEADER}`
   and `scim::{classify_http_status, classify_attempt}` for three-outcome delivery classification
   and administrator-chosen batch replay (WPM-R249, WPM-R250, WPM-D197, WPM-D198, WPM-T516, WPM-T517).

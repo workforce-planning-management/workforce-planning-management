@@ -161,6 +161,7 @@ pub mod privacy;
 pub mod programmes;
 pub mod pulse;
 pub mod qualification;
+pub mod requisition_history;
 pub mod resignation;
 pub mod revision;
 pub mod roles;

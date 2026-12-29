@@ -3,6 +3,7 @@
 //! application creates the Worker in one transaction (WPM-D9).
 
 use super::{row_json, rows_json};
+use crate::absent::AbsentIsEmpty as _;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 use axa::extract::{Json, Path, Query};
 use axa::prelude::*;
@@ -18,7 +19,7 @@ use crate::models::_entities::{
     applications, candidates, interviews, onboarding_items, requisitions,
 };
 use crate::models::records;
-use crate::rules::{engagement, lifecycle, planning, tokens};
+use crate::rules::{engagement, lifecycle, planning, requisition_history, tokens};
 use crate::streaming;
 use crate::validation::Problems;
 
@@ -249,6 +250,7 @@ async fn create_requisition(
     }
     ensure_valid(&problems.into_vec())?;
     super::ensure_org_writable(&ctx, &caller, &payload.organization_ref).await?;
+    let today = crate::dates::today();
     let pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
@@ -266,6 +268,17 @@ async fn create_requisition(
         payload.programme_ref,
         payload.basis,
         payload.expected_duration_months,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO requisition_status_moves
+             (requisition_pid, organization_ref, from_state, to_state, moved_on, start_known, recorded_by)
+         VALUES ($1, $2, NULL, 'draft', $3, TRUE, $4)",
+        pid,
+        payload.organization_ref,
+        SqlDate(today),
+        caller.actor(),
     )
     .execute(&mut *tx)
     .await?;
@@ -336,11 +349,26 @@ async fn get_requisition(
     format::json(row_json(&requisition)?)
 }
 
+/// Whether optional requisition stages (`proposed`, `funded`, `evaluating`) are turned on (WPM-R292).
+/// Off by default for existing deployments per owner decision 2026-11-24.
+fn optional_requisition_stages() -> bool {
+    crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES")
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+}
+
 /// `POST /api/requisitions/{pid}/status` — one pipeline transition.
-/// `filled` requires hired applications ≥ headcount (WPM-R1).
+/// `filled` requires hired applications ≥ headcount (WPM-R1, WPM-R292).
 #[derive(Debug, Deserialize)]
 struct RequisitionStatusPayload {
     to: String,
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    #[serde(default)]
+    decide_by: Option<Date>,
+    #[serde(default)]
+    funding_confirmed_by: Option<String>,
 }
 
 #[expect(
@@ -388,8 +416,36 @@ async fn requisition_status(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
-    lifecycle::check("requisition", lifecycle::REQUISITION, &from, &payload.to)
-        .map_err(|e| unprocessable(&e))?;
+    let optional_stages = optional_requisition_stages();
+    let (has_linked_post, post_has_funding) = if payload.to == "funded" {
+        let post_funding: Option<String> = sqlx::query_scalar!(
+            "SELECT funding_kind FROM positions WHERE requisition_pid = $1 LIMIT 1",
+            requisition.pid,
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        match post_funding {
+            Some(kind) => (true, !kind.trim().is_empty()),
+            None => (false, false),
+        }
+    } else {
+        (false, false)
+    };
+    requisition_history::check_move(
+        &requisition_history::MoveCheck {
+            from: &from,
+            to: &payload.to,
+            role: payload.role.as_deref(),
+            reason: payload.reason.as_deref(),
+            decide_by: payload.decide_by,
+            funding_confirmed_by: payload.funding_confirmed_by.as_deref(),
+            has_linked_post,
+            post_has_funding,
+        },
+        today,
+        optional_stages,
+    )
+    .map_err(|errs| unprocessable(&errs.join("; ")))?;
     if pay_range_required {
         crate::rules::pay_information::require_range(salary_min_minor, salary_max_minor)
             .map_err(|e| unprocessable(&e))?;
@@ -419,6 +475,24 @@ async fn requisition_status(
         payload.to == "filled",
     )
     .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO requisition_status_moves
+             (requisition_pid, organization_ref, from_state, to_state, moved_on, start_known,
+              decided_by_role, reason, decide_by, funding_confirmed_by, recorded_by)
+         VALUES ($1, $2, $3, $4, $5, TRUE, $6, $7, $8, $9, $10)",
+        row.pid,
+        row.organization_ref,
+        from,
+        payload.to,
+        SqlDate(today),
+        payload.role.as_deref().map(str::trim),
+        payload.reason.as_deref(),
+        payload.decide_by.map(SqlDate),
+        payload.funding_confirmed_by.as_deref().map(str::trim),
+        caller.actor(),
+    )
+    .execute(&mut *tx)
     .await?;
     let snapshot = Some(serde_json::json!({ "from": from, "to": payload.to }));
     // One literal action per kind of move.
@@ -1129,13 +1203,135 @@ async fn waive_item(
     finish_item(&ctx, &caller, &pid, "waived", Some(payload.reason)).await
 }
 
+/// `GET /api/requisitions/{pid}/history` — append-only status history and stage durations (WPM-R292, WPM-D234).
+#[debug_handler]
+async fn get_requisition_history(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let requisition = find_requisition(&ctx, records::parse_pid(&pid)?).await?;
+    super::ensure_org_writable(&ctx, &caller, &requisition.organization_ref).await?;
+    let rows = sqlx::query!(
+        r#"SELECT id, from_state, to_state, moved_on AS "moved_on: SqlDate", start_known,
+                  decided_by_role, reason, decide_by AS "decide_by: SqlDate", funding_confirmed_by
+             FROM requisition_status_moves
+            WHERE requisition_pid = $1
+            ORDER BY id"#,
+        requisition.pid,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let domain_moves: Vec<requisition_history::Move> = rows
+        .iter()
+        .map(|r| requisition_history::Move {
+            from_state: r.from_state.clone(),
+            to_state: r.to_state.clone(),
+            moved_on: r.moved_on.get(),
+            start_known: r.start_known,
+            reason: r.reason.clone(),
+            decide_by: r.decide_by.map(SqlDate::get),
+        })
+        .collect();
+    let timing = requisition_history::stage_durations(&domain_moves, crate::dates::today());
+    let moves: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "from": r.from_state,
+                "to": r.to_state,
+                "moved_on": r.moved_on.get().to_string(),
+                "start_known": r.start_known,
+                "role": r.decided_by_role,
+                "reason": r.reason,
+                "decide_by": r.decide_by.map(|d| d.get().to_string()),
+                "funding_confirmed_by": r.funding_confirmed_by,
+            })
+        })
+        .collect();
+    format::json(serde_json::json!({
+        "requisition_pid": requisition.pid,
+        "status": requisition.status,
+        "moves": moves,
+        "timing": timing,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct PipelineMetricsQuery {
+    organization: String,
+}
+
+/// `GET /api/requisitions/pipeline-metrics?organization=` — WPM-R292 measures: funded-unfilled by stage,
+/// proposed waiting, returns by stage with reasons, and cancelled counts beside them (WPM-D235). No person names.
+#[debug_handler]
+async fn requisition_pipeline_metrics(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Query(query): Query<PipelineMetricsQuery>,
+) -> Result<Response> {
+    let org = query.organization.trim();
+    if org.is_empty() {
+        return Err(unprocessable("organization is required"));
+    }
+    super::ensure_org_writable(&ctx, &caller, org).await?;
+    let req_rows = sqlx::query!(
+        "SELECT pid, status, headcount FROM requisitions
+          WHERE organization_ref = $1 AND deleted_at IS NULL
+          ORDER BY id",
+        org,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let move_rows = sqlx::query!(
+        r#"SELECT requisition_pid, from_state, to_state, moved_on AS "moved_on: SqlDate",
+                  start_known, reason, decide_by AS "decide_by: SqlDate"
+             FROM requisition_status_moves
+            WHERE organization_ref = $1
+            ORDER BY id"#,
+        org,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let mut moves_by_req: std::collections::HashMap<Uuid, Vec<requisition_history::Move>> =
+        std::collections::HashMap::new();
+    for m in move_rows {
+        moves_by_req
+            .entry(m.requisition_pid)
+            .or_default()
+            .push(requisition_history::Move {
+                from_state: m.from_state,
+                to_state: m.to_state,
+                moved_on: m.moved_on.get(),
+                start_known: m.start_known,
+                reason: m.reason,
+                decide_by: m.decide_by.map(SqlDate::get),
+            });
+    }
+    let inputs: Vec<requisition_history::PipelineRequisition> = req_rows
+        .into_iter()
+        .map(|r| requisition_history::PipelineRequisition {
+            status: r.status,
+            headcount: r.headcount,
+            moves: moves_by_req.remove(&r.pid).or_empty(),
+        })
+        .collect();
+    let measures = requisition_history::summarize_pipeline(&inputs, crate::dates::today());
+    format::json(measures)
+}
+
 /// The acquisition routes.
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
         .add("/requisitions", post(create_requisition))
         .add("/requisitions", get(list_requisitions))
+        .add(
+            "/requisitions/pipeline-metrics",
+            get(requisition_pipeline_metrics),
+        )
         .add("/requisitions/{pid}", get(get_requisition))
+        .add("/requisitions/{pid}/history", get(get_requisition_history))
         .add("/requisitions/{pid}/status", post(requisition_status))
         .add("/requisitions/{pid}/applications", post(create_application))
         .add("/requisitions/{pid}/applications", get(list_applications))

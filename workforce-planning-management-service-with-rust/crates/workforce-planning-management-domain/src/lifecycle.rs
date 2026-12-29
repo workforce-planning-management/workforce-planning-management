@@ -24,21 +24,95 @@ pub const WORKER: &[(&str, &str)] = &[
     ("onboarding", "terminated"), // failed pre-start (e.g. right-to-work)
 ];
 
-/// The legal requisition transitions (WPM-R1).
+/// The legal requisition transitions when optional stages (`proposed`, `funded`, `evaluating`) are off (WPM-R1, WPM-R292).
 pub const REQUISITION: &[(&str, &str)] = &[
     ("draft", "open"),
     ("open", "interviewing"),
+    ("open", "draft"),
+    ("interviewing", "open"),
     ("interviewing", "offer"),
+    ("offer", "accepted"),
     ("offer", "filled"),
     ("offer", "interviewing"), // offer declined, back to the panel
+    ("accepted", "filled"),
+    ("accepted", "offer"),
     ("draft", "cancelled"),
     ("open", "cancelled"),
     ("interviewing", "cancelled"),
     ("offer", "cancelled"),
+    ("accepted", "cancelled"),
 ];
 
-/// The requisition states in which people apply and are hired (WPM-R324): it has been opened, and is neither filled nor cancelled.
-pub const HIRING: &[&str] = &["open", "interviewing", "offer"];
+/// The legal requisition transitions when optional stages (`proposed`, `funded`, `evaluating`) are on (WPM-R292).
+/// A requisition cannot reach `open` without passing `proposed` and `funded`, and passes `evaluating` between
+/// `interviewing` and `offer`.
+pub const REQUISITION_EXTENDED: &[(&str, &str)] = &[
+    ("draft", "proposed"),
+    ("proposed", "funded"),
+    ("proposed", "draft"),
+    ("funded", "open"),
+    ("funded", "proposed"),
+    ("open", "interviewing"),
+    ("open", "funded"),
+    ("interviewing", "evaluating"),
+    ("interviewing", "open"),
+    ("evaluating", "offer"),
+    ("evaluating", "interviewing"),
+    ("offer", "accepted"),
+    ("offer", "filled"),
+    ("offer", "evaluating"),
+    ("offer", "interviewing"),
+    ("accepted", "filled"),
+    ("accepted", "offer"),
+    ("draft", "cancelled"),
+    ("proposed", "cancelled"),
+    ("funded", "cancelled"),
+    ("open", "cancelled"),
+    ("interviewing", "cancelled"),
+    ("evaluating", "cancelled"),
+    ("offer", "cancelled"),
+    ("accepted", "cancelled"),
+];
+
+/// Select the legal requisition transition table for whether optional stages are enabled (WPM-R292).
+#[must_use]
+pub const fn requisition_transitions(
+    optional_stages: bool,
+) -> &'static [(&'static str, &'static str)] {
+    if optional_stages {
+        REQUISITION_EXTENDED
+    } else {
+        REQUISITION
+    }
+}
+
+/// Stage rank for detecting backward returns in the requisition pipeline (WPM-R292).
+fn requisition_stage_rank(status: &str) -> Option<u8> {
+    match status {
+        "draft" => Some(0),
+        "proposed" => Some(1),
+        "funded" => Some(2),
+        "open" => Some(3),
+        "interviewing" => Some(4),
+        "evaluating" => Some(5),
+        "offer" => Some(6),
+        "accepted" => Some(7),
+        "filled" => Some(8),
+        _ => None,
+    }
+}
+
+/// Whether moving a requisition from `from` to `to` is a backward return to an earlier stage (WPM-R292).
+#[must_use]
+pub fn is_requisition_return(from: &str, to: &str) -> bool {
+    matches!(
+        (requisition_stage_rank(from), requisition_stage_rank(to)),
+        (Some(a), Some(b)) if b < a
+    )
+}
+
+/// The requisition states in which people apply and are hired (WPM-R324, WPM-R292): it has been opened, and is neither filled nor cancelled.
+pub const HIRING: &[&str] = &["open", "interviewing", "evaluating", "offer", "accepted"];
 
 /// Whether one more person can be hired against a requisition, given its state, its headcount and how many are hired
 /// already (WPM-R324).
@@ -222,7 +296,10 @@ mod tests {
     #[test]
     fn a_hire_needs_a_hiring_requisition_with_headcount_left() {
         for status in tokens::REQUISITION_STATUSES {
-            let hiring = matches!(*status, "open" | "interviewing" | "offer");
+            let hiring = matches!(
+                *status,
+                "open" | "interviewing" | "evaluating" | "offer" | "accepted"
+            );
             assert_eq!(check_hire(status, 1, 0).is_ok(), hiring, "{status}");
         }
         assert!(check_hire("open", 2, 1).is_ok());

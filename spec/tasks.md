@@ -7630,14 +7630,21 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       the UI's API copy regenerated; `scripts/mutants-diff.sh 390443f3`: 50 mutants, 46 caught, 4 unviable, none missed; every
       database suite in one serial `cargo nextest run --run-ignored all` (339 passed); `scripts/verify-db-roles.sh` (275 passed as
       `wpm_app`, 2 tamper tests refused). **Not checked:** the keycloak build, CI.
-- [ ] WPM-T650 (2026-11-24) **Requisition status history, drafted to accepted.** *(WPM-R292, WPM-R1, WPM-D234, WPM-D235)* The owner asked on
+- [~] WPM-T650 (2026-11-24) **Requisition status history, drafted to accepted.** *(WPM-R292, WPM-R1, WPM-D234, WPM-D235)* The owner asked on
       2026-11-24 that WPM track a requisition's status changes. New tokens `proposed`, `funded`, `evaluating` and `accepted` beside
       today's `draft`, `open`, `interviewing`, `offer`, `filled`, `cancelled` (the old tokens keep their meaning; "advertising" and
       "extending offers" are labels); the legal transitions in the domain crate's `lifecycle.rs` and the token list in `tokens.rs`;
       an append-only history (from, to, date, role, reason on a return or cancellation); time in each stage and from draft to
       filled; funded, unfilled and waiting by stage; `funded` needs the post's funding recorded. The three new stages are a setting,
       off for an existing deployment (the owner decided so on 2026-11-24). Updates WPM-R1's lifecycle,
-      `talent-acquisition.md` and the glossary. Not started.
+      `talent-acquisition.md` and the glossary.
+      **Part done (2026-12-29):** pure core (`tokens::REQUISITION_STATUSES`, `lifecycle::REQUISITION`, `lifecycle::REQUISITION_EXTENDED`,
+      `lifecycle::requisition_transitions`, `lifecycle::is_requisition_return`, `lifecycle::HIRING`, and `requisition_history` with
+      `check_move`, `stage_durations`, `summarize_pipeline`), migration `20261229000158_requisition_status_history.sql` (append-only
+      `requisition_status_moves` table with trigger and `start_known = FALSE` backfill), optional stages env setting
+      `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES` (off by default), `GET /api/requisitions/{pid}/history`,
+      `GET /api/requisitions/pipeline-metrics?organization=`, OpenAPI, and live PostgreSQL request tests.
+      **Left:** `talent-acquisition.md` / glossary copy updates and Svelte UI labels/screens (deferred while UI TypeScript 7.1.2 changes are held).
 - [ ] WPM-T651 (2026-11-24) **Temporary cover with a whole length.** *(WPM-R291, WPM-D131)* Builds on the acting-up tasks WPM-T338–T344: the
       three distinct categories `acting_up`, `secondment` and `interim` (never merged: each defined in the glossary and shown
       separately beside the total); total time covered per post across renewals and people; the plan that ends each arrangement;

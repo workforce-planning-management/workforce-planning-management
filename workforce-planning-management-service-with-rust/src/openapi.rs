@@ -104,8 +104,12 @@ pub fn spec() -> Value {
                 "post": { "tags": ["acquisition"], "summary": "Open a requisition (draft; headcount; salary band; optional programme thing: URN; basis permanent, fixed_term, contractor or intern with expected_duration_months in calendar months, required for the first two ending bases). A hire carries the basis, and the end date it implies, onto the worker unless told otherwise", "responses": created },
                 "get": { "tags": ["acquisition"], "summary": "List requisitions (?status=)", "responses": ok("Requisitions") }
             },
+            "/api/requisitions/pipeline-metrics": {
+                "get": { "tags": ["acquisition"], "summary": "Requisition pipeline measures for an organization (?organization=, WPM-R292): funded and unfilled waiting by stage, proposed waiting with overdue decide_by counts, backward returns by stage and reason, and cancelled counts beside funded time (WPM-D235). All durations in calendar days; unknown starts are never zero (WPM-D234); no person names (WPM-D231)", "responses": ok("Pipeline measures") }
+            },
             "/api/requisitions/{pid}": { "get": { "tags": ["acquisition"], "summary": "Fetch a requisition", "responses": ok("Requisition") } },
-            "/api/requisitions/{pid}/status": { "post": { "tags": ["acquisition"], "summary": "Requisition transition (filled requires hired ≥ headcount)", "responses": transition } },
+            "/api/requisitions/{pid}/history": { "get": { "tags": ["acquisition"], "summary": "Append-only requisition status history and calendar days per stage and total (WPM-R292, WPM-D234)", "responses": ok("Requisition status history") } },
+            "/api/requisitions/{pid}/status": { "post": { "tags": ["acquisition"], "summary": "Requisition transition (WPM-R1, WPM-R292; filled requires hired ≥ headcount; optional stages proposed/funded/evaluating controlled by deployment setting; funded requires linked post funding or funding_confirmed_by; appends to requisition_status_moves)", "responses": transition } },
             "/api/requisitions/{pid}/applications": {
                 "post": { "tags": ["acquisition"], "summary": "Apply a candidate (consent-checked)", "responses": created },
                 "get": { "tags": ["acquisition"], "summary": "List applications", "responses": ok("Applications") }

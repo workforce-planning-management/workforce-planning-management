@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Append-only requisition status history (`requisition_status_moves`, migration 158), optional
+  `proposed`/`funded`/`evaluating` stages (`WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
+  off by default), `accepted` stage, `GET /api/requisitions/{pid}/history`, and
+  `GET /api/requisitions/pipeline-metrics?organization=` (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650).
+
 - Three-outcome delivery classification (`accepted`, `rejected`, `deferred` → `given_up`) for
   webhooks and SCIM, `?status=` filtering on `GET /api/webhook-subscriptions/{pid}/deliveries`,
   and audited idempotent batch replay via `POST /api/webhook-subscriptions/{pid}/deliveries/replay`
