@@ -8366,6 +8366,15 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       with 19 skipped. The report now finds 178 of 283 built requirements
       cited and 105 without a citation. A citation only identifies the test. It does not establish
       that every clause has been exercised.
+      **Part done (2026-12-29), WPM-R251:** matched seven bridge requirements to request tests
+      (WPM-R206–R210, WPM-R215, and WPM-R216). Checked the exact hire fields, the 500-reference
+      boundary and audit counts for overlap, clearing a supplier contact, and the salary audit for
+      currency alone. With the two position requirements in WPM-T649, the report finds 187 of 283
+      built requirements cited and 96 without a citation. The UI edition guide now points to the
+      current worker routes, theme installation script, and generated counts.
+      **Verified locally:** five trace tests, the bridge cases among 27 PostgreSQL tests, 25 UI unit
+      tests for locales, themes, and the proxy, and the CMS configuration check. The sibling services
+      and hosted CI were not run.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

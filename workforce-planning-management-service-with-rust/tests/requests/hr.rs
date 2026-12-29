@@ -321,7 +321,7 @@ async fn worker_list_returns_the_fields_asked_for_and_audits_salary_it_carries()
             }
         };
 
-        // The lean list: three fields per row and nothing else; no salary, so no salary read is recorded. Paging is unchanged: one page, so no `Link`.
+        // WPM-R216 returns exactly the three requested fields and keeps paging unchanged.
         let lean = request.get(&format!("/api/workers?department={department}&fields=pid,department,person_ref")).await;
         assert_eq!(lean.status_code(), 200);
         assert!(lean.headers().get("link").is_none());
@@ -358,6 +358,13 @@ async fn worker_list_returns_the_fields_asked_for_and_audits_salary_it_carries()
             assert_eq!(response.status_code(), 422, "{bad:?}");
         }
         assert_eq!(salary_reads(pids[0].clone()).await.len(), 2);
+
+        // Currency alone is also a salary read. The amount and worker identifiers stay out of this projection.
+        let currency: Value = request.get(&format!("/api/workers?department={department}&fields=salary_currency")).await.json();
+        assert_eq!(currency, json!([{"salary_currency": "GBP"}, {"salary_currency": "GBP"}]));
+        for pid in &pids {
+            assert_eq!(salary_reads(pid.clone()).await.len(), 3);
+        }
     })
     .await;
 }

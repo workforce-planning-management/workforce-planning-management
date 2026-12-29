@@ -1701,7 +1701,7 @@ async fn the_what_if_says_what_a_change_does_stores_nothing_and_names_no_one() {
         assert_eq!((back["cells"][0]["before_balance_centi"].as_i64(), back["cells"][0]["after_balance_centi"].as_i64()), (Some(50), Some(100)), "{back}");
         assert_eq!(back["answer"], "fits");
 
-        // It stores nothing: the same claims, the same rows, every time.
+        // The WPM-R209 what-if leaves the same claims and rows every time.
         let rows_after = scalar(&ctx, format!("SELECT count(*) AS n FROM programme_demands WHERE programme_ref IN ('{other}', '{mine}')")).await;
         assert_eq!(rows_after, rows_before);
         let still = scalar(&ctx, format!("SELECT sum(fte_centi)::bigint AS n FROM programme_demands WHERE programme_ref = '{mine}'")).await;
@@ -2042,7 +2042,7 @@ async fn the_peer_withdraws_a_figure_with_zero_and_an_older_event_does_not_overw
         assert_eq!(decisions.as_array().unwrap().len(), 1, "{decisions}");
         assert_eq!(decisions[0]["decision"], "proceed");
 
-        // The same withdrawal again is a repeat; an older figure replayed after it is stale and does not reopen the claim.
+        // WPM-R215 treats a repeated withdrawal as a duplicate and leaves a stale figure closed.
         let again = send(ev("w2"), 0, Some("2026-10-30T11:00:00Z")).await;
         assert_eq!((again["duplicate"].as_bool(), again["outcome"].as_str()), (Some(true), Some("duplicate")), "{again}");
         let old = send(ev("w-old"), 70, Some("2026-10-30T10:00:00Z")).await;
@@ -2115,7 +2115,8 @@ async fn a_reused_peer_event_id_is_a_repeat_only_for_its_own_pool_programme_and_
             }
         };
 
-        // The first use of the id: recorded, and then withdrawn by a later event so its status is something a leak would show.
+        // WPM-R210 scopes a repeat to one pool, programme, and month. Withdraw the first figure
+        // so a status accidentally reused on another claim is visible.
         let first: Value = send(mine.clone(), programme.clone(), "2027-01-01", event.clone(), 40).await.json();
         assert_eq!(first["outcome"], "recorded", "{first}");
         let withdrawn: Value = send(mine.clone(), programme.clone(), "2027-01-01", format!("{event}-zero"), 0).await.json();

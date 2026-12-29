@@ -1107,7 +1107,7 @@ async fn a_contractors_supplier_has_a_contact_that_is_a_person_ref_and_nothing_m
         assert_eq!(shown["contractor_details"]["supplier_contact_ref"], contact.as_str(), "{shown}");
         assert_eq!(shown["contractor_details"]["supplier_ref"], supplier.as_str());
 
-        // Names are best-effort (WPM-T358): none known reads null, never an error; a known one is shown; the write's answer carries none.
+        // WPM-R206 resolves the references on read. A lookup can fail, and the write carries no names.
         assert_eq!((&shown["contractor_details"]["supplier_name"], &shown["contractor_details"]["supplier_contact_name"]), (&Value::Null, &Value::Null), "{shown}");
         workforce_planning_management::clients::prime(&supplier, "Acme Staffing");
         workforce_planning_management::clients::prime(&contact, "Sam Example");
@@ -1121,6 +1121,8 @@ async fn a_contractors_supplier_has_a_contact_that_is_a_person_ref_and_nothing_m
         assert_eq!(cleared.status_code(), 200);
         let again: Value = request.get(&url).await.json();
         assert_eq!(again["contractor_details"]["supplier_contact_ref"], Value::Null);
+        assert!(again["contractor_details"]["supplier_contact_name"].is_null());
+        assert_eq!(again["contractor_details"]["supplier_name"], "Acme Staffing");
     })
     .await;
 }
