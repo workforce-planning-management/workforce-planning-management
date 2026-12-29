@@ -8400,6 +8400,9 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       test citation. **Left:** 90 without a citation, deliberate departures, and phase order.
       **Part done (2026-12-29):** WPM-T803 tests the evidence for conversion (WPM-R63).
       The trace now finds citations for 194 of 283 built requirements, leaving 89.
+      **Part done (2026-12-29):** the tests of the contingent workforce page now check
+      the audited lists and independent reports against WPM-R86. The trace finds
+      citations for 195 of 283 built requirements, leaving 88.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of
@@ -9064,6 +9067,19 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       passed and 19 were skipped. Combined coverage reached **96.32%** (13,899 of 14,430
       lines). The floor rose to **96.15%**. **Left** are 531 unexecuted lines and a target
       of 99%. The live API and hosted CI were not tested.
+      **Part done (2026-12-29), WPM-R83, WPM-R86, WPM-R98, WPM-R247, WPM-R326 and WPM-R328.**
+      The original page let an older reply replace a reopened list of worker numbers and
+      offered another conversion after the person became permanent. The new tests reproduced
+      both faults. Closing an audited list now drops its outstanding reads. A programme
+      failure leaves the funding figures available and vice versa. An empty list of visible
+      programmes no longer means there are none if the service withheld any.
+      The worker page confirms decisions without the reason, waits for a proposal to finish,
+      refreshes the engagement on approval and completion, and reads the worker again on
+      completion. A failed read can be retried without submitting the decision again.
+      All 621 unit tests and 31 contingent workforce tests on the production build passed.
+      The latter include axe checks on the refused proposal. Inspected the light and dark
+      phone screenshots and the approved plan on desktop. The size checks, Svelte checks
+      and lint passed. The browser used a stubbed API.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four

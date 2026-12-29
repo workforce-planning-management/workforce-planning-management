@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The worker page refreshes the engagement after a conversion decision and the
+  department and employment type after completion. Proposals wait for the
+  current write. Confirmation names the worker number, intent and target date
+  and leaves out the reason. A failed refresh can be retried without repeating
+  a change (WPM-R98, WPM-T803).
+- A failed programme report leaves the contingent workforce figures available,
+  and vice versa. A list that was closed cannot replace a newer list of worker
+  numbers. The page distinguishes withheld programmes from an empty report
+  and formats funding months for the reader (WPM-R83, WPM-R86).
+
 - On the planning page, a refused change leaves the saved objective links on screen.
   A slow save preserves newer edits to an objective or tolerance. A forecast, cost,
   alignment, tolerance or history that fails to load can be retried independently.

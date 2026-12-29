@@ -300,7 +300,9 @@ Improvements:
   (WPM-R62) gains an optional programme URN. A programme roll-up shows, per
   programme and month: funded FTE, the share that is fixed-term or contractor,
   engagements ending, and funding ending. Programmes are linked through posts
-  and plans, not through time recording (WPM-D59).
+  and plans, not through time recording (WPM-D59). If every programme falls
+  below the reporting threshold, show how many were withheld. Only a report
+  with no visible or withheld programmes can say there are none (WPM-T803).
 - **WPM-R84 Snapshots by basis.** Headcount snapshots record headcount and FTE
   per engagement basis as well as in total. Snapshots taken before this change
   report the split as `unknown`, not as zero.
@@ -316,7 +318,11 @@ Improvements:
   decision; engagements extended more times than a configured threshold; and
   contractors engaged continuously for longer than a configured number of
   calendar months (conversion or status-review candidates). Aggregates name no
-  one. The named lists are HR-only and audited.
+  one. The named lists are HR-only and audited. Opening a list requests its
+  worker numbers. Closing it or switching lists discards outstanding replies,
+  even if the same list is opened again. A failed programme read leaves the
+  engagement and funding figures available and vice versa. Retry only the
+  failed read (WPM-R326, WPM-T803).
 
 **Added 2026-10-10 — track contractors and fixed-term staff properly.** The four things a
 planner needs on every contingent engagement are now each a named requirement: the **contract end
@@ -339,9 +345,17 @@ own end (WPM-R62, tied to the engagement by WPM-R98) and a **conversion plan** (
   conversions are already agreed and which are only a hope. Employment-status rules for
   contractors, any agency conversion fee and notice duties are the deployer's to check; the
   software records the decision and does not decide them.
+  The worker page waits for each proposal or decision and its refresh before
+  accepting another. A refusal keeps the proposal. Approval, abandonment and
+  completion ask first by worker number, intent and target date, omitting the
+  reason. An undecided plan cannot be approved. A failed read offers a retry
+  without repeating the decision (WPM-R326, WPM-T803).
 - **WPM-D66 A conversion is a decision someone makes and records, never an automatic outcome of
   length of service.** The software lists candidates (R86) and keeps the plan; it never converts,
-  extends or ends an engagement by itself.
+  extends or ends an engagement by itself. Approval can record an engagement
+  decision, so the worker page reads the engagement again. Completion can also
+  change the department and employment type, so the page refreshes the worker
+  before offering any further proposal (WPM-R98, WPM-T803).
 
 ### H. Issues register and change requests (proposed 2026-10-10)
 

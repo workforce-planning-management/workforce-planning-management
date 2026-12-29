@@ -131,9 +131,9 @@
 
   // The whole record: when the page opens, and after a change of status, which can change any of it. Every other action reads
   // again only the sections it can change (WPM-R328).
-  async function load() {
+  async function load(refreshPanels = true) {
     const current = guard.begin();
-    panels.drop();
+    if (refreshPanels) panels.drop();
     try {
       const found = await getWorker(pid);
       if (!current()) return;
@@ -143,7 +143,16 @@
       if (current()) error = messageOf(cause);
       return;
     }
-    await panels.refresh();
+    if (refreshPanels) await panels.refresh();
+  }
+
+  // Approval can record the decision on the engagement. Completion changes the
+  // worker too, including the department when the permanent post specifies it.
+  let engagementVersion = $state(0);
+  async function conversionChanged(workerPid: string, move: "approve" | "abandon" | "done") {
+    if (workerPid !== pid || move === "abandon") return;
+    engagementVersion += 1;
+    if (move === "done") await load(false);
   }
 
   // Another person: nothing of the one before is left on the page, not their name over buttons that act on this one, and not
@@ -275,6 +284,7 @@
 
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
+  <button type="button" data-testid="worker-retry" onclick={() => void load()}>{t("common.retry")}</button>
 {:else if worker === null}
   <p>{t("common.loading")}</p>
 {:else}
@@ -486,8 +496,12 @@
   <CareerHistory workerPid={worker.pid} {mine} />
   <Aspirations workerPid={worker.pid} {mine} />
   <SkillGaps workerPid={worker.pid} />
-  <EngagementPanel workerPid={worker.pid} />
+  {#key engagementVersion}
+    <EngagementPanel workerPid={worker.pid} />
+  {/key}
   <ConversionPanel
+    workerNumber={worker.worker_number}
+    ondecision={conversionChanged}
     workerPid={worker.pid}
     employmentType={worker.employment_type}
     terminated={worker.terminated_on !== null}
