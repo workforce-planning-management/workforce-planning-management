@@ -165,6 +165,10 @@ const TRUNCATED: &[&str] = &[
 pub struct App;
 /// Every route group the service serves. Needs no database, so a test can read the list (`tests/checks/route_coverage.rs`).
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "central route registration table, one line per controller"
+)]
 pub fn route_groups() -> Vec<Routes> {
     vec![
         axa::health::routes(),
@@ -226,6 +230,7 @@ pub fn route_groups() -> Vec<Routes> {
         controllers::ai_register::routes(),
         controllers::webhooks::routes(),
         controllers::positions::routes(),
+        controllers::concern_routes::routes(),
         controllers::health_requirements::routes(),
         controllers::esco::routes(),
         controllers::sfia::routes(),

@@ -7671,9 +7671,15 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
 - [ ] WPM-T657 (2026-11-24) **Succession that is ready to use: two additions.** *(WPM-R197–R200)* To WPM-T338–T344: coverage of posts now under
       temporary cover (a vacant critical post with no ready successor first), and a floored count of the reasons internal people
       give for not wanting a role, from a closed list they may skip. Readiness stays a person's judgement (WPM-D128). Not started.
-- [ ] WPM-T658 (2026-11-24) **Where to raise a concern: a directory and counts.** *(WPM-R298, WPM-D232)* A directory of routes in every locale, a pulse
+- [~] WPM-T658 (2026-11-24) **Where to raise a concern: a directory and counts.** *(WPM-R298, WPM-D232)* A directory of routes in every locale, a pulse
       question, and counts entered by each route's owner with `unknown` where none was entered. WPM holds no concerns and links none
-      to a worker. The owner answered question 4 on 2026-11-24: the directory is enough for now. Not started.
+      to a worker. The owner answered question 4 on 2026-11-24: the directory is enough for now.
+      **Part done (2026-12-29):** pure core (`concern_routes` module with `CONFIDENTIALITY_KINDS`, `check_route`, `check_quarter`,
+      `check_counts`, `publish_counts` using `suppression::visible`), migration `20261229000160_concern_routes.sql` (`concern_routes`
+      and `concern_route_quarterly_counts`, holding no concerns and no worker links), `GET /api/concern-routes?organization=&quarter=`
+      (public when `WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC=true`), `POST /api/concern-routes`,
+      `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`, OpenAPI, glossary entry, and live PostgreSQL request test.
+      **Left:** localized UI directory screen and pulse question wiring (deferred while UI TypeScript 7.1.2 changes are held).
 - [ ] WPM-T659 (2026-11-24) **Who may read the span measure.** *(WPM-R290; [spec](leadership-continuity-and-reorganization.md#also-checked-and-recorded))*
       `GET /api/workforce-intelligence/overview` lists each manager's name with their direct reports, takes no caller and applies no
       `mask`, and the reference policy's last rule lets any signed-in caller read it. The owner decides: say in the specification that

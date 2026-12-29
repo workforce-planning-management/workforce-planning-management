@@ -800,6 +800,13 @@ fn add_integration_paths(document: &mut Value) {
         "/api/positions/temporary-cover-summary": {
             "get": { "tags": ["positions"], "summary": "Temporary cover summary across an organization (?organization=, WPM-R291, WPM-D131): acting_up, secondment and interim shown separately beside the total calendar days and active end plans. Temporary cover does not fill a vacancy; no person is named or ranked", "responses": ok("Temporary cover summary") }
         },
+        "/api/concern-routes": {
+            "get": { "tags": ["governance"], "summary": "Directory of routes for raising a concern (?organization=&quarter=, WPM-R298, WPM-D232): purpose, confidentiality, receiver, expected reply in business days, and optional owner-entered quarterly counts (withheld below floor, unknown when unentered). WPM holds no concerns", "responses": ok("Concern routes") },
+            "post": { "tags": ["governance"], "summary": "Add a concern route directory entry (WPM-R298, WPM-D232). Audited in the same transaction", "responses": ok("The route pid") }
+        },
+        "/api/concern-routes/{pid}/quarterly-counts/{quarter}": {
+            "put": { "tags": ["governance"], "summary": "Record owner-entered quarterly counts (received, answered_in_time, led_to_change) for a concern route (WPM-R298, WPM-D232). Audited in the same transaction", "responses": ok("Published quarterly counts") }
+        },
         "/api/positions/{pid}/temporary-covers": {
             "get": { "tags": ["positions"], "summary": "Temporary cover spans for one position with whole-length totals across renewals and each category separate (WPM-R291, WPM-D131)", "responses": ok("Position temporary covers") },
             "post": { "tags": ["positions"], "summary": "Record a temporary cover arrangement (acting_up, secondment or interim) with its end plan (return, recruit, abolish or not_decided); does not fill the vacancy (WPM-R291, WPM-D131). Audited in the same transaction", "responses": ok("The cover pid") }

@@ -4086,6 +4086,84 @@
         ]
       }
     },
+    "/api/concern-routes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Concern routes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Directory of routes for raising a concern (?organization=&quarter=, WPM-R298, WPM-D232): purpose, confidentiality, receiver, expected reply in business days, and optional owner-entered quarterly counts (withheld below floor, unknown when unentered). WPM holds no concerns",
+        "tags": [
+          "governance"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The route pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Add a concern route directory entry (WPM-R298, WPM-D232). Audited in the same transaction",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/concern-routes/{pid}/quarterly-counts/{quarter}": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published quarterly counts",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record owner-entered quarterly counts (received, answered_in_time, led_to_change) for a concern route (WPM-R298, WPM-D232). Audited in the same transaction",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
     "/api/consultations": {
       "get": {
         "responses": {

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Concern-route directory and owner-entered quarterly counts (`concern_routes`,
+  `concern_route_quarterly_counts`, migration 160; `GET`/`POST /api/concern-routes`,
+  `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`) with small-group floor suppression
+  and `unknown` for unentered quarters; holds no concerns (WPM-R298, WPM-D232, WPM-T658).
+
 - Temporary cover tracking on positions (`position_temporary_covers`, migration 159) with three
   distinct categories (`acting_up`, `secondment`, `interim`), whole-length renewal totals, end plans,
   `POST`/`GET /api/positions/{pid}/temporary-covers`, and `GET /api/positions/temporary-cover-summary`

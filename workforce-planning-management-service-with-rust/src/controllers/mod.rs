@@ -21,6 +21,7 @@ pub mod capacity;
 pub mod career;
 pub mod category_vocabulary;
 pub mod change;
+pub mod concern_routes;
 pub mod consultations;
 pub mod contacts;
 pub mod conversion_plans;

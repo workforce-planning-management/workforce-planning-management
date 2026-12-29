@@ -37,6 +37,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Concern-route directory and owner-entered quarterly counts (`concern_routes` and
+  `concern_route_quarterly_counts`, migration 160; `GET`/`POST /api/concern-routes`,
+  `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`): floored counts, `unknown` when
+  unentered, optional unauthenticated directory via `WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC`,
+  and zero concern records held in WPM (WPM-R298, WPM-D232, WPM-T658).
+
 - Post-level temporary cover tracking (`acting_up`, `secondment`, `interim` kept separate beside
   total calendar days across renewals, with closed end plans `return`, `recruit`, `abolish`,
   `not_decided`; never fills a vacancy in the establishment): `position_temporary_covers`

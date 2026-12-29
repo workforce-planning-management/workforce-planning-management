@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `concern_routes` module (`CONFIDENTIALITY_KINDS`, `check_route`, `check_quarter`, `check_counts`,
+  `publish_counts`) for concern-route directory validation and floored quarterly counts (WPM-R298,
+  WPM-D232, WPM-T658).
+
 - `temporary_cover` module (`CATEGORIES`, `END_PLANS`, `check_cover`, `summarize_post`,
   `summarize_organization`) keeping `acting_up`, `secondment`, and `interim` separate beside total
   calendar days and enforcing `fills_vacancy = false` (WPM-R291, WPM-D131, WPM-T651).
