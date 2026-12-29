@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Domain tests follow a part-time worker through conversion and compare overdue
+  decisions on the worker record with the contingent workforce list (WPM-T727).
+
 - PostgreSQL request tests check rota gaps and cancellation when sickness approval overlaps a
   shift assignment, on either side of the availability check (WPM-T711).
 

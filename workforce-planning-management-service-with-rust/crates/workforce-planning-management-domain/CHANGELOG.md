@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Tests compare overdue engagements with HR's list and check how becoming permanent
+  affects snapshots and forecasts (WPM-R81, WPM-R84, WPM-R85, WPM-T727).
+
 ## [0.4.1] - 2026-12-26
 
 ### Changed

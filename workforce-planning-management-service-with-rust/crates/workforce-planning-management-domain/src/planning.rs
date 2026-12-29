@@ -680,6 +680,39 @@ mod tests {
         );
     }
 
+    /// WPM-R85, WPM-R98. Only a completed conversion carries supply past the old end
+    /// without an extension. Its new basis needs a permanent attrition estimate.
+    #[test]
+    fn conversion_changes_the_forecast_after_the_contract_end() {
+        use crate::engagement::Basis::{Contractor, FixedTerm, Permanent};
+        let end = day(2026, 6, 30);
+        let tomorrow = day(2026, 7, 1);
+        for basis in [Contractor, FixedTerm] {
+            let contract = [person(basis, 65, Some(end))];
+            let last = project_by_basis(&contract, end, end, None, "none");
+            assert_eq!(
+                (last.total_headcount, last.total_fte_centi),
+                (Some(1), Some(65))
+            );
+            let expired = project_by_basis(&contract, end, tomorrow, None, "none");
+            assert_eq!(
+                (expired.total_headcount, expired.total_fte_centi),
+                (Some(0), Some(0))
+            );
+        }
+        let converted = [person(Permanent, 65, None)];
+        let unknown = project_by_basis(&converted, end, tomorrow, None, "none");
+        assert_eq!(
+            (unknown.total_headcount, unknown.total_fte_centi),
+            (None, None)
+        );
+        let retained = project_by_basis(&converted, end, tomorrow, Some(0), "stated");
+        assert_eq!(
+            (retained.total_headcount, retained.total_fte_centi),
+            (Some(1), Some(65))
+        );
+    }
+
     #[test]
     fn attrition_applies_to_permanent_staff_only() {
         use crate::engagement::Basis::{Contractor, Permanent};

@@ -8403,6 +8403,13 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       **Part done (2026-12-29):** the tests of the contingent workforce page now check
       the audited lists and independent reports against WPM-R86. The trace finds
       citations for 195 of 283 built requirements, leaving 88.
+      **Part done (2026-12-29), WPM-R81, WPM-R84, WPM-R85, WPM-R98 and WPM-D66.**
+      The domain tests compare each worker's overdue flag with the list and its count.
+      A 0.65 FTE contractor or fixed-term worker becoming permanent changes the split
+      without a hire or departure. The forecast counts the last contract day. After
+      conversion, future permanent supply is unknown without an attrition rate and
+      stays at 0.65 FTE with a stated rate of zero. All 1,382 domain tests passed.
+      The trace finds citations for 198 of 283 built requirements, leaving 85.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

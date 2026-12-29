@@ -542,6 +542,48 @@ mod tests {
         );
     }
 
+    /// WPM-R84, WPM-R98. Conversion changes the split without a hire or a departure.
+    #[test]
+    fn conversion_preserves_headcount_and_fte_between_snapshots() {
+        let before = day(2026, 6, 30);
+        let after = day(2026, 7, 1);
+        for basis in ["contractor", "fixed_term"] {
+            let mut worker = facts("o1", "eng", 65, day(2025, 1, 1), None);
+            worker.employment_type = basis.into();
+            let opening = snapshot_rows_ok(before, None, std::slice::from_ref(&worker));
+            worker.employment_type = "permanent".into();
+            let closing = snapshot_rows_ok(after, Some(before), &[worker]);
+            let split = |r: &SnapshotRow| {
+                (
+                    r.contractor_headcount,
+                    r.contractor_fte_percent_total,
+                    r.fixed_term_headcount,
+                    r.fixed_term_fte_percent_total,
+                )
+            };
+            assert_eq!(
+                split(&opening[0]),
+                if basis == "contractor" {
+                    (1, 65, 0, 0)
+                } else {
+                    (0, 0, 1, 65)
+                }
+            );
+            assert_eq!(split(&closing[0]), (0, 0, 0, 0));
+            for snapshot in [&opening, &closing] {
+                assert_eq!(snapshot.len(), 1);
+                assert_eq!(
+                    (snapshot[0].headcount, snapshot[0].fte_percent_total),
+                    (1, 65)
+                );
+            }
+            assert_eq!(
+                (closing[0].starters, closing[0].leavers),
+                (Some(0), Some(0))
+            );
+        }
+    }
+
     /// Every metric the endpoint reports has a definition.
     #[test]
     fn definitions_cover_the_reported_metrics() {
