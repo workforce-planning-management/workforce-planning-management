@@ -559,4 +559,68 @@ mod tests {
         assert_eq!(m.cancelled, 1);
         assert_eq!(m.cancelled_from_funded, 1);
     }
+
+    #[test]
+    fn covers_role_decide_by_empty_and_unknown_start_branches() {
+        // Invalid role, decide_by on wrong stage, decide_by in the past.
+        let mut bad_role = base_check("draft", "proposed");
+        bad_role.role = Some("   ");
+        bad_role.decide_by = Some(d(2026, 11, 30));
+        let errs = check_move(&bad_role, d(2026, 12, 1), true).unwrap_err();
+        assert_eq!(errs.len(), 2);
+
+        let mut wrong_stage = base_check("draft", "open");
+        wrong_stage.decide_by = Some(d(2026, 12, 10));
+        assert!(check_move(&wrong_stage, d(2026, 12, 1), false).is_err());
+
+        // Empty moves -> None total.
+        let empty = stage_durations(&[], d(2026, 12, 1));
+        assert_eq!(empty.total_calendar_days, None);
+        assert!(empty.by_stage.is_empty());
+
+        // Unknown starts in proposed and funded, plus cancellation not from funded.
+        let reqs = vec![
+            PipelineRequisition {
+                status: "proposed".into(),
+                headcount: 1,
+                moves: vec![Move {
+                    from_state: None,
+                    to_state: "proposed".into(),
+                    moved_on: d(2026, 11, 1),
+                    start_known: false,
+                    reason: None,
+                    decide_by: None,
+                }],
+            },
+            PipelineRequisition {
+                status: "open".into(),
+                headcount: 1,
+                moves: vec![Move {
+                    from_state: None,
+                    to_state: "open".into(),
+                    moved_on: d(2026, 11, 1),
+                    start_known: false,
+                    reason: None,
+                    decide_by: None,
+                }],
+            },
+            PipelineRequisition {
+                status: "cancelled".into(),
+                headcount: 1,
+                moves: vec![Move {
+                    from_state: Some("draft".into()),
+                    to_state: "cancelled".into(),
+                    moved_on: d(2026, 11, 5),
+                    start_known: true,
+                    reason: Some("role_not_needed".into()),
+                    decide_by: None,
+                }],
+            },
+        ];
+        let m = summarize_pipeline(&reqs, d(2026, 12, 1));
+        assert_eq!(m.proposed_waiting.start_unknown, 1);
+        assert_eq!(m.funded_unfilled_by_stage["open"].start_unknown, 1);
+        assert_eq!(m.cancelled, 1);
+        assert_eq!(m.cancelled_from_funded, 0);
+    }
 }

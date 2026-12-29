@@ -394,4 +394,43 @@ mod tests {
         assert_eq!(report.active_by_end_plan["return"], 1);
         assert_eq!(report.active_by_end_plan["recruit"], 1);
     }
+
+    #[test]
+    fn covers_future_ended_open_ended_and_empty_post_branches() {
+        let future = CoverSpan {
+            category: "acting_up".into(),
+            starts_on: d(2027, 1, 1),
+            ends_on: Some(d(2027, 4, 1)),
+            actual_ended_on: None,
+            end_plan: "not_decided".into(),
+        };
+        assert!(!future.is_active_on(d(2026, 12, 1)));
+        assert_eq!(future.calendar_days_as_of(d(2026, 12, 1)), 0);
+
+        let expired = CoverSpan {
+            category: "interim".into(),
+            starts_on: d(2026, 1, 1),
+            ends_on: Some(d(2026, 6, 1)),
+            actual_ended_on: None,
+            end_plan: "abolish".into(),
+        };
+        assert!(!expired.is_active_on(d(2026, 12, 1)));
+        assert_eq!(expired.calendar_days_as_of(d(2026, 12, 1)), 151);
+
+        let open_ended = CoverSpan {
+            category: "secondment".into(),
+            starts_on: d(2026, 11, 21),
+            ends_on: None,
+            actual_ended_on: None,
+            end_plan: "return".into(),
+        };
+        assert!(open_ended.is_active_on(d(2026, 12, 1)));
+        assert_eq!(open_ended.calendar_days_as_of(d(2026, 12, 1)), 10);
+
+        let report =
+            summarize_organization(&[vec![], vec![future, expired, open_ended]], d(2026, 12, 1));
+        assert_eq!(report.posts_with_cover, 1);
+        assert_eq!(report.total_active, 1);
+        assert_eq!(report.total_calendar_days, 161);
+    }
 }

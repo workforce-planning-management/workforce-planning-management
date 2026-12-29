@@ -277,4 +277,40 @@ mod tests {
             }
         );
     }
+
+    #[test]
+    fn covers_blank_route_fields_negative_counts_and_floor_zero() {
+        let blank = RouteInput {
+            name: " ",
+            purpose: "",
+            confidentiality: "named",
+            received_by: " ",
+            expected_reply_business_days: 5,
+            contact_channel: "",
+        };
+        assert_eq!(check_route(&blank).unwrap_err().len(), 4);
+
+        let neg = QuarterlyCounts {
+            received: -1,
+            answered_in_time: -1,
+            led_to_change: -1,
+        };
+        assert_eq!(check_counts("bad", neg).unwrap_err().len(), 4);
+        assert_eq!(publish_counts(Some(neg), 10), PublishedCounts::Unknown);
+        assert_eq!(
+            publish_counts(
+                Some(QuarterlyCounts {
+                    received: 1,
+                    answered_in_time: 1,
+                    led_to_change: 1,
+                }),
+                0
+            ),
+            PublishedCounts::Shown {
+                received: 1,
+                answered_in_time: Some(1),
+                led_to_change: Some(1),
+            }
+        );
+    }
 }

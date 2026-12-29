@@ -7956,7 +7956,9 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   `service.unavailable`: `axa` 0.24 answers `500` for a cancelled statement and a lock timeout, and its own test says a statement timeout is not
   "unavailable" (`axa::error`, `postgres_unavailable`); the pool wait and a lost connection are already `503` there. The fix is in `axa`, not here,
   and is the owner's (their crate). (2) TCP keepalives and a user timeout for a dropped path (`sqlx` has no setting for them; the OS and the
-  proxy bound it). (3) No test drives a real request into a lock timeout. (4) The sweep and the imports run as tasks, so they keep no cap; the
+  proxy bound it). (3) **Done (2026-12-29):** `a_real_http_request_ends_at_the_lock_timeout_when_a_row_is_locked` in `tests/requests/database_deadlines.rs`
+  drives `POST /api/requisitions/{pid}/status` into a held `FOR UPDATE` row lock under `DB_LOCK_TIMEOUT_MS=250`, verifying prompt 5xx termination and
+  no state change. (4) The sweep and the imports run as tasks, so they keep no cap; the
   scheduler's own children are tasks too. Owner: the default values, and the `axa` classification.
 - [ ] WPM-T687 (2026-12-02) **A release waits for an approver.** *(WPM-R308, WPM-D247)* Add `environment: release` to the `release` job in
   `release.yml` (the `verify` job stays ungated), document in `spec/operations/deployment.md` how to deploy by digest and verify the signature and
