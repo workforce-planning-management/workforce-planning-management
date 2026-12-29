@@ -3408,12 +3408,12 @@ export function planForecast(
     contract_fte_now?: Record<
       "contractor" | "fixed_term",
       { headcount: number; fte: number }
-    >;
+    > | null;
     /** Open plans to convert, agreed (approved) and hoped (proposed) apart; neither changes the supply (WPM-T164). */
     conversions?: Record<
       "agreed" | "hoped",
       { headcount: number; fte: number | null }
-    >;
+    > | null;
     competency_gaps: Array<{
       job_title: string | null;
       skill: string | null;

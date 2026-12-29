@@ -1,15 +1,16 @@
 <!--
-  What a plan projects (WPM-R137): headcount now against planned by department and date, the cost of closing the
+  What a plan projects (WPM-R37): headcount now against planned by department and date, the cost of closing the
   gaps by hiring, and how much of the plan serves a strategic objective. All aggregate; a figure the caller may not
   see is withheld, and an unknown is shown as unknown.
 -->
 <script lang="ts">
+  import TableScroll from "#lib/components/planning/TableScroll.svelte";
   import ServiceNote from "#lib/components/ServiceNote.svelte";
-  import { arrow, formatDate, formatDecimal, formatNumber } from "#lib/locale-format.js";
+  import { arrow, formatList, formatDate, formatDecimal, formatNumber } from "#lib/locale-format.js";
   import { money, PLAN_BASES } from "#lib/api/wpm.js";
   import type { planAlignment, planCost, planForecast } from "#lib/api/wpm.js";
   import { percentWithWorkings } from "#lib/format.js";
-  import { t, tf, tn, tv } from "#lib/i18n.svelte.js";
+  import { l, t, tf, tn, tv } from "#lib/i18n.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn, DataGridRow } from "@lilydesignsystem/svelte-data-grid";
 
@@ -74,6 +75,7 @@
     {tf("pages.planning.hires_assumed", { hires_assumed: forecast.assumptions.hires_assumed })}
   </p>
   <!-- Plain table: each row is followed by colspan note rows (basis split, assumptions, competency gaps), which the grid cannot hold. -->
+  <TableScroll label={t("pages.planning.projected_supply")}>
   <table data-testid="plan-forecast">
     <thead>
       <tr><th>{t("pages.planning.department")}</th><th>{t("pages.planning.date")}</th><th>{t("pages.planning.today")}</th><th>{t("pages.planning.planned")}</th><th>{t("pages.planning.projected_supply")}</th><th>{t("pages.planning.gap")}</th><th>{t("pages.planning.suggested_levers")}</th></tr>
@@ -83,9 +85,9 @@
         <tr>
           <td>{row.department}</td><td>{formatDate(row.target_on)}</td>
           <td>{formatNumber(row.opening_headcount)}</td><td>{formatNumber(row.planned_demand)}</td>
-          <td>{row.projected_supply ?? "—"}</td>
-          <td class={{ warn: (row.headcount_gap ?? 0) > 0 }}>{row.headcount_gap ?? "—"}</td>
-          <td>{row.levers?.map((lever) => tv(lever)).join(", ") ?? "—"}</td>
+          <td>{formatNumber(row.projected_supply)}</td>
+          <td class={{ warn: (row.headcount_gap ?? 0) > 0 }}>{formatNumber(row.headcount_gap)}</td>
+          <td>{row.levers ? formatList(row.levers.map(tv)) : "—"}</td>
         </tr>
         <tr class="muted" data-testid="forecast-basis">
           <td colspan="2">{t("plan.byBasis")}</td>
@@ -95,18 +97,28 @@
               {const demand = $derived(row.demand_by_basis.find((d) => d.basis === b))}
               {#if supply?.headcount || demand}
                 <span class="chip">
-                  {tv(b)}: {demand?.headcount ?? "—"} {arrow()} {supply?.headcount ?? "—"}
+                  {tv(b)}: {formatNumber(demand?.headcount)} {arrow()} {formatNumber(supply?.headcount)}
                   {#if demand?.fte != null || supply?.fte != null}
-                    ({demand?.fte ?? "—"} {arrow()} {supply?.fte ?? "—"} {t("contingent.fte")})
+                    ({formatNumber(demand?.fte)} {arrow()} {formatNumber(supply?.fte)} {t("contingent.fte")})
                   {/if}
                 </span>
               {/if}
             {/each}
             {#if row.fte_gap !== null}
-              <span data-testid="forecast-fte-gap">· {t("plan.fteGap")}: {row.fte_gap}</span>
+              <span data-testid="forecast-fte-gap">· {t("plan.fteGap")}: {formatNumber(row.fte_gap)}</span>
             {/if}
           </td>
         </tr>
+        {#if row.levers?.includes("convert_contingent") && row.contract_fte_now}
+          <tr class="muted" data-testid="forecast-contract">
+            <td colspan="2">{tv("convert_contingent")} · {formatDate(forecast.as_of)}</td>
+            <td colspan="5">
+              <span class="chip">{t("contingent.contractors")}: {formatNumber(row.contract_fte_now.contractor.fte)} {t("contingent.fte")}</span>
+              <span class="chip">{t("contingent.fixedTerm")}: {formatNumber(row.contract_fte_now.fixed_term.fte)} {t("contingent.fte")}</span>
+              <a href={l("/contingent")} data-sveltekit-preload-data="off">{t("contingent.fundingByMonth")}</a>
+            </td>
+          </tr>
+        {/if}
         {#if row.conversions}
           <tr class="muted" data-testid="forecast-conversions">
             <td colspan="2">{t("plan.conversions")}</td>
@@ -126,11 +138,11 @@
         {#each row.supply_assumptions.slice(1) as note (note)}
           <tr class="muted"><td colspan="7">{note}</td></tr>
         {/each}
-        {#each row.competency_gaps as gap (gap.job_title + (gap.skill ?? ""))}
+        {#each row.competency_gaps as gap (gap)}
           <tr class="muted">
-            <td colspan="2">{tf("pages.planning.needs", { job_title: gap.job_title, skill: gap.skill, importance: tv(gap.importance), min_proficiency: gap.min_proficiency })}</td>
+            <td colspan="2">{tf("pages.planning.needs", { job_title: gap.job_title, skill: gap.skill, importance: tv(gap.importance), min_proficiency: formatNumber(gap.min_proficiency) })}</td>
             <td colspan="5">
-              {tf("pages.planning.need_proficient_now_shortfall", { needed: gap.needed, proficient_now: gap.proficient_now, shortfall: gap.shortfall, reskill_pool: gap.reskill_pool })}
+              {tf("pages.planning.need_proficient_now_shortfall", { needed: formatNumber(gap.needed), proficient_now: formatNumber(gap.proficient_now), shortfall: formatNumber(gap.shortfall), reskill_pool: formatNumber(gap.reskill_pool) })}
             </td>
           </tr>
         {/each}
@@ -139,6 +151,7 @@
       {/each}
     </tbody>
   </table>
+  </TableScroll>
   {#if forecast.programmes.some((p) => p.programme_ref)}
     <h3>{t("plan.demandByProgramme")}</h3>
     <DataTable
@@ -197,7 +210,7 @@
 
 <style>
   td.warn {
-    color: #b45309;
+    color: var(--ink);
     font-weight: 600;
   }
 </style>

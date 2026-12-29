@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Raised the combined line coverage minimum from 95% to 95.85%. New tests exercise delayed and
-  failed writes for contacts, leave, adjustments, expenses, and yearly reviews, partial backup
+- Raised the combined line coverage minimum from 95% to 96.15%. New tests exercise delayed and
+  failed writes for contacts, leave, adjustments, expenses, planning, and yearly reviews, partial backup
   reads, and the server's locale handling (WPM-T803).
 
 - `pnpm check` now fails on warnings. Replaced deprecated template declarations, class directives
@@ -32,6 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.oci.tar` archive, given a CycloneDX 1.5 SBOM and SLSA v1.0 provenance, and signed by `scripts/container-release.sh`.
 
 ### Fixed
+
+- On the planning page, a refused change leaves the saved objective links on screen.
+  A slow save preserves newer edits to an objective or tolerance. A forecast, cost,
+  alignment, tolerance or history that fails to load can be retried independently.
+  Switching plans clears the previous plan's draft fields. Archiving, deleting demand
+  and raising or deciding an escalation now ask first. Wide tables scroll by keyboard
+  on phones, and the page formats FTE figures for the reader (WPM-T803).
+- When a forecast suggests converting a contract to a permanent post, it now shows
+  current contractor and fixed-term FTE separately and links to the HR funding
+  view in the same language (WPM-R63).
 
 - Leave and adjustment requests keep later edits when a save finishes. A refused agreement keeps
   the practical note. Cancelling leave, declining an adjustment, and marking one in place ask first.

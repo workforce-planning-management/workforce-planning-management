@@ -517,7 +517,7 @@ test.describe("planning by basis and programme", () => {
     objective_pids: [],
   };
 
-  test("a demand line carries basis, FTE and programme to the API, and the forecast shows them", async ({
+  test("a demand line carries basis, FTE and programme and the forecast explains conversion (WPM-R63)", async ({
     page,
   }) => {
     await signIn(page);
@@ -675,6 +675,10 @@ test.describe("planning by basis and programme", () => {
                 "fixed_term_hire",
                 "engage_contractor",
               ],
+              contract_fte_now: {
+                contractor: { headcount: 1, fte: 1 },
+                fixed_term: { headcount: 1, fte: 0.75 },
+              },
               conversions: {
                 agreed: { headcount: 1, fte: 1 },
                 hoped: { headcount: 2, fte: null },
@@ -693,6 +697,11 @@ test.describe("planning by basis and programme", () => {
         return route.fulfill({ json: { pid: LINE.pid } });
       },
     );
+    const fundingReads: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/api/proxy/workforce-intelligence/contingent"))
+        fundingReads.push(req.url());
+    });
     await page.goto("/planning");
     // The forecast: by basis (planned → projected), the shortfall levers in words, and demand by programme.
     await expect(page.getByTestId("forecast-basis")).toContainText(
@@ -707,6 +716,15 @@ test.describe("planning by basis and programme", () => {
     await expect(page.getByTestId("plan-forecast")).toContainText(
       "convert contingent to permanent",
     );
+    // The contract FTE held now differs from supply at the target date.
+    const evidence = page.getByTestId("forecast-contract");
+    await expect(evidence).toContainText("Contractors: 1 FTE");
+    await expect(evidence).toContainText("Fixed-term: 0.75 FTE");
+    await expect(
+      evidence.getByRole("link", { name: "Funding ending, by month" }),
+    ).toHaveAttribute("href", "/en-001/contingent");
+    await evidence.screenshot({ path: "test-results/contract-evidence.png" });
+    expect(fundingReads).toEqual([]);
     // Conversion plans (WPM-T164): agreed and hoped apart, and a hoped FTE that is unknown is not shown as 0.
     await expect(page.getByTestId("conversions-agreed")).toContainText(
       "agreed: 1 (1 FTE)",
@@ -760,6 +778,13 @@ test.describe("planning by basis and programme", () => {
     expect(sent[1]).not.toHaveProperty("expected_ends_on");
     expect(sent[1]).not.toHaveProperty("target_fte_percent");
     expect(sent[1]).not.toHaveProperty("programme_ref");
+    await page.goto("/de-001/planning");
+    await expect(evidence).toContainText("0,75");
+    await expect(evidence.getByRole("link")).toHaveAttribute(
+      "href",
+      "/de-001/contingent",
+    );
+    expect(fundingReads).toEqual([]);
   });
 });
 

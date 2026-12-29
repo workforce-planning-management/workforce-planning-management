@@ -2507,6 +2507,9 @@ data or tests (WPM-D48).
       the requirement lists as evidence is not shown in the plan, because it is HR-only and audited (WPM-T109), so the plan
       points to the contingent view instead; the lever does not yet read open conversion plans (WPM-T164); `contract_fte_now`
       is not drawn in the UI; the 12 non-English labels are machine-written and unreviewed.
+      **Update (2026-12-29, WPM-T803):** the forecast now shows `contract_fte_now` beside
+      the suggestion, with a link to the HR funding view. WPM-T164 added the separate
+      agreed and proposed conversion figures.
 - [x] WPM-T111 (2026-10-11) **Governance load register.** *(WPM-R64, WPM-D45)* Migration `000067`
       (`governance_commitments`: organization, name, role, senior, kind, frequency, minutes, holders). Pure
       `rules::governance`: occurrences a year per frequency, person-minutes = occurrences × minutes × people, hours a month in
@@ -8395,6 +8398,8 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       not repeated after these test changes. Hosted CI and publication were not run.
       Including the new coverage test in WPM-T803, 193 of 283 built requirements now have a
       test citation. **Left:** 90 without a citation, deliberate departures, and phase order.
+      **Part done (2026-12-29):** WPM-T803 tests the evidence for conversion (WPM-R63).
+      The trace now finds citations for 194 of 283 built requirements, leaving 89.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of
@@ -9039,6 +9044,26 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       passed and 19 were skipped. Combined coverage reached **96.02%** (13,807 of 14,380 lines).
       The floor rose to **95.85%**. **Left:** 573 lines unexecuted, with a target of 99%.
       The live API and hosted CI were not run.
+      **Part done (2026-12-29), WPM-R36, WPM-R37, WPM-R38, WPM-R140, WPM-R141, WPM-R247 and WPM-R326:**
+      a refused objective link stayed ticked. A slow save could erase a later objective or tolerance,
+      and one failed projection could hide the plan or leave stale figures. The planning page now
+      waits for a write and its refresh, keeps later edits, and retries each failed read separately.
+      Tolerance and escalation changes refresh only those two sections. Switching plans clears
+      the previous draft. Archiving and removing demand ask for confirmation, as do a level
+      increase and a decision. The question omits the note. The forecast shows skill shortages
+      even when projected supply is unknown. FTE figures use the reader's number format.
+      Where conversion is suggested, the planner sees current contractor and fixed-term
+      FTE and a link to monthly funding (WPM-R63). The planning page makes no HR funding read.
+      **Verified locally.** The original page failed all three tests of a refused link and
+      overlapping edits. The first phone screenshots showed the Remove button wrapping
+      one letter per line. Checked the corrected light and dark screenshots, keyboard scrolling,
+      focus and axe. Inspected the conversion row and checked its English and German figures
+      and links. The production build, size check and 87 focused Chromium cases passed.
+      Two more tests of the role list retry and German FTE gap passed on the coverage build.
+      Svelte checks, lint and 621 unit tests passed. With a stubbed API, 712 browser tests
+      passed and 19 were skipped. Combined coverage reached **96.32%** (13,899 of 14,430
+      lines). The floor rose to **96.15%**. **Left** are 531 unexecuted lines and a target
+      of 99%. The live API and hosted CI were not tested.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four

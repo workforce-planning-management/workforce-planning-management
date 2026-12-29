@@ -91,7 +91,10 @@ never zero, and every estimate says what it rests on.
 - **WPM-R63 Conversion lever.** Workforce plans (WPM-R36) gain the lever
   "convert contingent to permanent" beside hire, reskill, promote and
   redeploy. The lever is listed with its evidence: the contract FTE in that
-  pool and the funding horizon.
+  pool and the funding horizon. The forecast shows contractor and fixed-term
+  FTE separately at the forecast's starting date. The monthly funding view
+  stays behind its HR check and audit. Link to it in the reader's language
+  without reading it on the planning page (WPM-T110, WPM-T803).
 - **WPM-R64 Governance load.** A register of recurring governance
   commitments (meeting, review, return, self-assessment) with frequency and
   estimated hours **per role**, not per person. It totals senior hours per

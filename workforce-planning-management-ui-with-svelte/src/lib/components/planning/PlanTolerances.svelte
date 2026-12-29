@@ -1,10 +1,12 @@
 <!--
   Tolerances on a plan (WPM-R140): the largest deviation the plan may have, per dimension, shown as a colour, a
   shape and a word so it never rests on colour alone, with an unknown shown as unknown. A breach is escalated and
-  the decision recorded. Every change goes through `run`, which saves, then reads the plan again.
+  the decision recorded. Every change goes through `run`, which refreshes tolerances and escalation history.
 -->
 <script lang="ts">
+  import TableScroll from "#lib/components/planning/TableScroll.svelte";
   import ServiceNote from "#lib/components/ServiceNote.svelte";
+  import { sure } from "#lib/write.js";
   import { untrack } from "svelte";
   import { formatDateRange, formatNumber } from "#lib/locale-format.js";
   import {
@@ -24,13 +26,17 @@
 
   let {
     planPid,
+    planName,
+    busy,
     tolerances,
     escalations,
     editable,
     run,
   }: {
     planPid: string;
-    tolerances: Tolerances;
+    planName: string;
+    busy: boolean;
+    tolerances: Tolerances | null;
     escalations: Escalations;
     /** An archived plan cannot be changed. */
     editable: boolean;
@@ -48,29 +54,21 @@
   // A number field hands back a number, or null when it is empty.
   let draft = $state<Record<string, { limit: string | number | null; amber: string | number | null }>>({});
 
-  /** The saved limits each row was last filled with, the plan they are for, and the row whose own change is being saved. */
-  let filled: Record<string, string> = {};
-  let shown = "";
-  let saving: string | null = null;
+  // The page keys this component by plan. A failed tolerance read hides the table but retains
+  // drafts for retry. A successful refresh replaces only untouched or still-as-submitted rows.
+  const filled: Record<string, string> = {};
+  let saving: { dimension: string; submitted: string } | null = null;
 
-  // A fresh reading puts the saved limits in the rows nobody has typed in, and in the one just saved; what is typed in another row,
-  // or in a note, stays (WPM-T777). Another plan starts afresh. A dimension with no tolerance shows both fields blank: nothing is
-  // saved, so no number is shown (WPM-T723).
   $effect(() => {
-    const plan = planPid;
+    if (!tolerances) return;
     const { dimensions } = tolerances;
     untrack(() => {
-      const another = plan !== shown;
-      shown = plan;
-      if (another) {
-        escalating = deciding = null;
-        escNote = decisionNote = "";
-      }
       const next: typeof draft = {};
       for (const d of dimensions) {
         const saved = { limit: wholeToInput(d.limit), amber: wholeToInput(d.amber_percent) };
         const typed = draft[d.dimension];
-        const keep = !another && d.dimension !== saving && typed && JSON.stringify(typed) !== filled[d.dimension];
+        const baseline = saving?.dimension === d.dimension ? saving.submitted : filled[d.dimension];
+        const keep = typed && JSON.stringify(typed) !== baseline;
         next[d.dimension] = keep ? { ...typed } : saved;
         filled[d.dimension] = JSON.stringify(saved);
       }
@@ -85,7 +83,7 @@
     // A blank "amber from" is left out, so the service applies its default: it is never sent as 0 (WPM-T723).
     const body = row ? toleranceBody(row.limit, row.amber) : null;
     if (!body) return;
-    saving = dimension;
+    saving = { dimension, submitted: JSON.stringify(draft[dimension]) };
     await run(() => setPlanTolerance(planPid, dimension, body));
     saving = null;
   }
@@ -99,7 +97,14 @@
     escNote = "";
   }
 
-  async function decide(pid: string) {
+  function raiseLevel(dimension: string, pid: string) {
+    if (sure(t("pages.planning.raise_level"), `${planName} · ${tv(dimension)}`)) {
+      void run(() => raiseEscalationLevel(pid));
+    }
+  }
+
+  async function decide(dimension: string, pid: string) {
+    if (!sure(t("pages.planning.decide"), `${planName} · ${tv(dimension)} · ${tv(decisionPick)}`)) return;
     const done = await run(() => decideEscalation(pid, { decision: decisionPick, note: decisionNote }));
     if (!done) return;
     deciding = null;
@@ -107,7 +112,7 @@
   }
 
   async function dropTolerance(dimension: string) {
-    saving = dimension;
+    saving = { dimension, submitted: JSON.stringify(draft[dimension]) };
     await run(() => removePlanTolerance(planPid, dimension));
     saving = null;
   }
@@ -125,6 +130,7 @@
       {tf("pages.planning.breaches_without_escalation", { count: tolerances.breaches_without_escalation })}
     </p>
   {/if}
+  <TableScroll label={t("pages.planning.tolerances")}>
   <table class="tolerances" data-testid="plan-tolerances">
     <thead>
       <tr>
@@ -144,12 +150,12 @@
           <td>{#if d.deviation === null}<span class="muted" title={d.reason ?? ""}>{tv("unknown")}</span>{:else}{formatNumber(d.deviation)} {tv(d.unit)}{/if}</td>
           <td>
             {#if draft[d.dimension]}
-              <input type="number" min="0" step="1" aria-label="{tv(d.dimension)}: {t('pages.planning.tolerance_limit')}" bind:value={draft[d.dimension]!.limit} /> {tv(d.unit)}
+              <input type="number" readonly={!editable} min="0" step="1" aria-label="{tv(d.dimension)}: {t('pages.planning.tolerance_limit')}" bind:value={draft[d.dimension]!.limit} /> {tv(d.unit)}
             {/if}
           </td>
           <td>
             {#if draft[d.dimension]}
-              <input type="number" min="1" max="99" step="1" aria-label="{tv(d.dimension)}: {t('pages.planning.amber_from')}" bind:value={draft[d.dimension]!.amber} />
+              <input type="number" readonly={!editable} min="1" max="99" step="1" aria-label="{tv(d.dimension)}: {t('pages.planning.amber_from')}" bind:value={draft[d.dimension]!.amber} />
             {/if}
           </td>
           <td>{@render ragChip(d.rag)}</td>
@@ -162,40 +168,41 @@
                   : tf("pages.planning.days_open_calendar", { days: d.escalation.days_open })}</span
               >
               {#if d.escalation.level_number < 3}
-                <button type="button" onclick={() => void run(() => raiseEscalationLevel(d.escalation!.pid))}>{t("pages.planning.raise_level")}</button>
+                <button type="button" disabled={busy} onclick={() => raiseLevel(d.dimension, d.escalation!.pid)}>{t("pages.planning.raise_level")}</button>
               {/if}
-              <button type="button" onclick={() => { deciding = d.dimension; decisionNote = ""; }}>{t("pages.planning.decide")}</button>
-              {#if deciding === d.dimension}
+              <button type="button" disabled={busy} onclick={() => { if (deciding !== d.escalation!.pid) { deciding = d.escalation!.pid; decisionNote = ""; decisionPick = "accept_deviation"; } }}>{t("pages.planning.decide")}</button>
+              {#if deciding === d.escalation.pid}
                 <div>
                   <label>{t("pages.planning.decision")}
-                    <select bind:value={decisionPick}>
+                    <select disabled={busy} bind:value={decisionPick}>
                       {#each ["accept_deviation", "change_plan", "stop"] as option (option)}<option value={option}>{tv(option)}</option>{/each}
                     </select>
                   </label>
-                  <label>{t("pages.planning.decision_note")} <input maxlength="500" bind:value={decisionNote} /></label>
-                  <button type="button" disabled={decisionNote.trim() === ""} onclick={() => void decide(d.escalation!.pid)}>{t("pages.planning.decide")}</button>
+                  <label>{t("pages.planning.decision_note")} <input maxlength="500" disabled={busy} bind:value={decisionNote} /></label>
+                  <button type="button" disabled={busy || decisionNote.trim() === ""} onclick={() => void decide(d.dimension, d.escalation!.pid)}>{t("pages.planning.decide")}</button>
                 </div>
               {/if}
             {:else if d.set && (d.rag === "amber" || d.rag === "red") && editable}
-              <button type="button" onclick={() => { escalating = d.dimension; escNote = ""; }}>{t("pages.planning.escalate")}</button>
+              <button type="button" disabled={busy} onclick={() => { if (escalating !== d.dimension) { escalating = d.dimension; escNote = ""; } }}>{t("pages.planning.escalate")}</button>
               {#if escalating === d.dimension}
                 <div>
-                  <label>{t("pages.planning.escalation_note")} <input maxlength="500" bind:value={escNote} /></label>
-                  <button type="button" onclick={() => void escalate(d.dimension)}>{t("pages.planning.escalate")}</button>
+                  <label>{t("pages.planning.escalation_note")} <input maxlength="500" disabled={busy} bind:value={escNote} /></label>
+                  <button type="button" disabled={busy} onclick={() => void escalate(d.dimension)}>{t("pages.planning.escalate")}</button>
                 </div>
               {/if}
             {/if}
           </td>
           <td>
             {#if editable}
-              <button type="button" onclick={() => void saveTolerance(d.dimension)}>{t("pages.planning.set_tolerance")}</button>
-              {#if d.set}<button type="button" onclick={() => void dropTolerance(d.dimension)}>{t("pages.planning.remove")}</button>{/if}
+              <button type="button" disabled={busy} onclick={() => void saveTolerance(d.dimension)}>{t("pages.planning.set_tolerance")}</button>
+              {#if d.set}<button type="button" disabled={busy} onclick={() => void dropTolerance(d.dimension)}>{t("pages.planning.remove")}</button>{/if}
             {/if}
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
+  </TableScroll>
 {/if}
 
 {#if escalations.some((e) => e.status === "decided")}
@@ -203,7 +210,7 @@
   <ul data-testid="escalation-history">
     {#each escalations.filter((e) => e.status === "decided") as e (e.pid)}
       <li>
-        {tv(e.dimension)} · {formatDateRange(e.raised_on, e.decided_on)} · {tv(e.decision)}{#if e.decision_note} — {e.decision_note}{/if}
+        {tv(e.dimension)} · {formatDateRange(e.raised_on, e.decided_on)} · {tv(e.decision)}{#if e.decision_note}{` — ${e.decision_note}`}{/if}
       </li>
     {/each}
   </ul>

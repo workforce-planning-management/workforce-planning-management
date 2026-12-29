@@ -30,6 +30,8 @@ raised by a person, never by the measurement.
 - **Overall:** `red` if any dimension is red; else `amber` if any is amber; else `unknown` if any set dimension is unknown;
   else `green` if at least one is set; else `not_set`. **An unknown is never green** (WPM-D93).
 - **Colour is not the only signal.** The page shows the word beside the colour and the numbers behind it.
+- A save updates the submitted row only if the planner has left it unchanged.
+  Later edits survive the refresh, including edits in that row (WPM-R326, WPM-T803).
 - **Cost is salary-derived**, so a caller who cannot read salaries sees `unknown` for it, with the reason, not a hidden number.
 
 ## Design decisions
@@ -54,6 +56,8 @@ question and the answer: what was breached, how far, who raised it, how far up i
   ask, and a green, unknown or unset dimension has nothing a measure can show. One escalation can be open per plan and dimension.
   It starts at level 1, `plan_owner`; the deviation, limit and status at that moment are stored with it.
 - **Raise the level:** `POST /api/escalations/{pid}/raise-level` moves it up one: `plan_owner`, `board`, `executive`. It stops at the top.
+- Confirm a level increase or a final decision by plan and dimension. Include the chosen
+  decision in the question and leave out the note. Dismissing it sends nothing (WPM-R326, WPM-T803).
 - **Decide:** `POST /api/escalations/{pid}/decide` with `decision` (`accept_deviation`, `change_plan` or `stop`) and a `note` (required,
   at most 500 characters). Only an administrator of the plan's organization may decide, as for a frozen oversight pack. The decision, who made it,
   when, and the plan's status and deviation at that moment are stored; the escalation is closed. A decision does not change the tolerance or the
