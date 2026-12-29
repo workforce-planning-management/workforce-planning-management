@@ -7830,8 +7830,9 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       between (rows checked directly), fresh receipts survive, and cleanup lag is exposed without identities or response data.
       **Done 2026-12-02:** a scheduled `idempotency_purge` task (hourly) deletes expired rows with no keyed request between; an expired row is never
       read (the read filters on the keep period); the task prints deleted, remaining and the cleanup lag in seconds, naming no caller, key or response.
-      Tested with synthetic rows checked directly. **Not done:** minimizing stored response content; the lag is task output, not yet a metric; the
-      downtime-and-restore deadline is not yet written in `spec/backup-and-restore.md`'s terms.
+      Tested with synthetic rows checked directly. **Done 2026-12-29:** `GET /metrics.prom` now exposes `idempotency_cleanup_lag_seconds` (omitted when
+      the database cannot be read, carrying no identities or response data), and [backup-and-restore.md](operations/backup-and-restore.md) documents
+      the post-restore / downtime purge deadline and 2-hour alert target. **Not done:** minimizing stored response content.
 - [x] WPM-T670 (2026-11-29) **The pay period matches the calculation.** *(WPM-R13)* Creation accepts any ordered dates; overtime follows the interval but base
       pay is a monthly amount, so a seven-day run gets a full month. Owner decision needed on the supported calendar; the smallest change accepts complete
       calendar months only and says so in the API and UI. Other frequencies need explicit proration and deduction rules. **Acceptance:** tests for February in

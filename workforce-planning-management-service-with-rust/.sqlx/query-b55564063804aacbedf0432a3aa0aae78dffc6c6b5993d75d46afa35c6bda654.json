@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT (SELECT count(*) FROM workers WHERE deleted_at IS NULL AND status = 'active') AS \"workers_active!\",\n                  (SELECT count(*) FROM requisitions\n                    WHERE deleted_at IS NULL AND status IN ('open', 'interviewing', 'offer')) AS \"requisitions_open!\",\n                  (SELECT count(*) FROM leave_requests WHERE deleted_at IS NULL AND status = 'requested') AS \"leave_pending!\"",
+  "query": "SELECT (SELECT count(*) FROM workers WHERE deleted_at IS NULL AND status = 'active') AS \"workers_active!\",\n                  (SELECT count(*) FROM requisitions\n                    WHERE deleted_at IS NULL AND status IN ('open', 'interviewing', 'evaluating', 'offer', 'accepted')) AS \"requisitions_open!\",\n                  (SELECT count(*) FROM leave_requests WHERE deleted_at IS NULL AND status = 'requested') AS \"leave_pending!\"",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "f75c8a4b220508ab333f5bb45947765b939457dc7648aca2480735e9d16a5c26"
+  "hash": "b55564063804aacbedf0432a3aa0aae78dffc6c6b5993d75d46afa35c6bda654"
 }

@@ -116,6 +116,20 @@ So:
 Backups are deleted after 35 calendar days by default; keep the exported ledger for at
 least as long as the longest-kept backup.
 
+## Idempotency replay cleanup after downtime or restore (WPM-R132, WPM-T669)
+
+Idempotency replay copies (`idempotency_keys`) can hold response bodies containing personal data and have a
+keep period of **1 calendar day**. An hourly scheduled `idempotency_purge` task deletes expired rows when
+nobody is calling, and `GET /metrics.prom` exposes `idempotency_cleanup_lag_seconds` (seconds the oldest
+expired row has waited past its deadline, carrying no caller, key or response data).
+
+- **Downtime and restore deadline:** after a database restore or an outage longer than **1 calendar day**,
+  run `cargo run -- task idempotency_purge` after `task replay_erasures` and **before reopening traffic**,
+  so stale replay copies restored from the backup are removed immediately rather than waiting for the next
+  hourly tick.
+- **Monitoring target:** alert if `idempotency_cleanup_lag_seconds` exceeds **7,200 seconds (2 hours)** on a
+  running deployment (two missed hourly purges).
+
 ## The restore drill
 
 `scripts/restore-drill.sh` and the `restore-drill` CI job (every push). It:

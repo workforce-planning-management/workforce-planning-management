@@ -37,6 +37,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `GET /metrics.prom` now exposes `idempotency_cleanup_lag_seconds` (seconds the oldest expired
+  idempotency replay copy has waited past its keep period, with no identities or payloads), and
+  `spec/operations/backup-and-restore.md` records the post-restore and downtime purge deadline
+  (WPM-R132, WPM-T669).
+
 - Concern-route directory and owner-entered quarterly counts (`concern_routes` and
   `concern_route_quarterly_counts`, migration 160; `GET`/`POST /api/concern-routes`,
   `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`): floored counts, `unknown` when
