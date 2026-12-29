@@ -16,7 +16,8 @@ use super::{ensure_valid, forbidden, row_json};
 use crate::auth::MaybeAuthUser;
 use crate::db::{self, pool};
 use crate::models::_entities::{webhook_deliveries, webhook_subscriptions};
-use crate::rules::webhook as rules;
+use crate::rules::webhook::{self as rules, ReplayDecision};
+use crate::sql_time::SqlTimestamp;
 
 /// Only an administrator may see or change webhooks; with sign-in off (a demo) there is no one to ask.
 fn administrators_only(caller: &MaybeAuthUser) -> Result<()> {
@@ -78,7 +79,15 @@ async fn list(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Re
         };
         let mut item = shown(row)?;
         if let Some(object) = item.as_object_mut() {
-            object.insert("deliveries".into(), json!({ "pending": count("pending"), "delivered": count("delivered"), "failed": count("failed") }));
+            object.insert(
+                "deliveries".into(),
+                json!({
+                    "pending": count("pending"),
+                    "delivered": count("delivered"),
+                    "rejected": count("rejected"),
+                    "given_up": count("given_up"),
+                }),
+            );
         }
         out.push(item);
     }
@@ -243,10 +252,13 @@ async fn remove(
 #[derive(Debug, Deserialize)]
 struct LogQuery {
     limit: Option<u64>,
+    status: Option<String>,
 }
 
-/// `GET /api/webhook-subscriptions/{pid}/deliveries?limit=` — the delivery log, newest first: kind, URN, status and attempts.
-/// There is no body to show because none is kept. The log is 100 rows by default and at most 500; a limit of none is refused.
+/// `GET /api/webhook-subscriptions/{pid}/deliveries?limit=&status=` — the delivery log, newest first: kind, URN, status,
+/// attempts, last HTTP status, reason and replay id (WPM-R151, WPM-R249). Filter by `status=given_up` (or `pending`,
+/// `delivered`, `rejected`). There is no body to show because none is kept. The log is 100 rows by default and at most 500;
+/// a limit of none is refused.
 #[debug_handler]
 async fn deliveries(
     State(ctx): State<AppContext>,
@@ -261,13 +273,25 @@ async fn deliveries(
         .ok_or(Error::NotFound)?;
     let log_limit = crate::rules::page_limit::resolve(query.limit, 100, 500)
         .ok_or_else(|| super::unprocessable("limit must be at least 1"))?;
+    let status_filter = match query.status.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(s @ ("pending" | "delivered" | "rejected" | "given_up")) => Some(s),
+        Some(_) => {
+            return Err(super::unprocessable(
+                "status must be pending, delivered, rejected or given_up",
+            ));
+        }
+    };
     let rows = sqlx::query_as!(
         webhook_deliveries::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, subscription_pid, event_id, kind,
                   subject, data, occurred_at AS "occurred_at: _", status, attempts, last_status, last_error,
-                  next_attempt_at AS "next_attempt_at: _", delivered_at AS "delivered_at: _"
-           FROM webhook_deliveries WHERE subscription_pid = $1 ORDER BY id DESC LIMIT $2"#,
+                  next_attempt_at AS "next_attempt_at: _", delivered_at AS "delivered_at: _", replay_id
+           FROM webhook_deliveries
+          WHERE subscription_pid = $1 AND ($2::text IS NULL OR status = $2)
+          ORDER BY id DESC LIMIT $3"#,
         pid,
+        status_filter,
         i64::try_from(log_limit).map_err(|_| super::internal("the log limit does not fit"))?,
     )
     .fetch_all(pool(&ctx))
@@ -286,6 +310,117 @@ async fn deliveries(
     format::json(log)
 }
 
+#[derive(Debug, Deserialize)]
+struct ReplayPayload {
+    delivery_pids: Vec<String>,
+}
+
+/// `POST /api/webhook-subscriptions/{pid}/deliveries/replay` — replay an administrator-chosen batch of given-up deliveries
+/// (WPM-R250, WPM-D198). Each keeps its original event id and gains a new replay id. Re-running the same batch is safe:
+/// already-delivered and already-pending deliveries are skipped idempotently, and permanently rejected deliveries are never
+/// re-queued. Audited in the same transaction; no payload is logged.
+#[debug_handler]
+async fn replay(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+    Json(payload): Json<ReplayPayload>,
+) -> Result<Response> {
+    administrators_only(&caller)?;
+    if let Err(problem) = rules::check_replay_batch(&payload.delivery_pids) {
+        return Err(super::unprocessable(&problem));
+    }
+    let parsed_pids: Vec<Uuid> = payload
+        .delivery_pids
+        .iter()
+        .map(|raw| Uuid::parse_str(raw.trim()))
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(|_| super::unprocessable("each delivery_pid must be a valid UUID"))?;
+
+    let mut tx = pool(&ctx).begin().await?;
+    sqlx::query_scalar!("SELECT id FROM webhook_subscriptions WHERE pid = $1", pid)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(Error::NotFound)?;
+
+    let selected = sqlx::query!(
+        "SELECT id, pid, status FROM webhook_deliveries
+          WHERE subscription_pid = $1 AND pid = ANY($2)
+            FOR UPDATE",
+        pid,
+        &parsed_pids,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if selected.len() != parsed_pids.len() {
+        return Err(Error::NotFound);
+    }
+
+    let mut to_queue_ids = Vec::new();
+    let mut queued = Vec::new();
+    let mut already_delivered = Vec::new();
+    let mut already_pending = Vec::new();
+    let mut not_eligible = Vec::new();
+
+    for row in &selected {
+        match rules::replay_decision(&row.status) {
+            ReplayDecision::Queue => {
+                to_queue_ids.push(row.id);
+                queued.push(row.pid);
+            }
+            ReplayDecision::AlreadyDelivered => already_delivered.push(row.pid),
+            ReplayDecision::AlreadyPending => already_pending.push(row.pid),
+            ReplayDecision::NotEligible => not_eligible.push(row.pid),
+        }
+    }
+
+    let replay_id = Uuid::new_v4();
+    if !to_queue_ids.is_empty() {
+        let now = SqlTimestamp(jiff::Timestamp::now());
+        sqlx::query!(
+            "UPDATE webhook_deliveries
+                SET status = 'pending',
+                    attempts = 0,
+                    last_status = NULL,
+                    last_error = NULL,
+                    next_attempt_at = $2,
+                    replay_id = $3,
+                    updated_at = $2
+              WHERE id = ANY($1) AND status = 'given_up'",
+            &to_queue_ids,
+            now,
+            replay_id,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    db::audit(
+        &mut tx,
+        "webhook_subscription",
+        pid,
+        "webhook_deliveries_replayed",
+        caller.actor(),
+        Some(json!({
+            "replay_id": replay_id,
+            "queued": queued.len(),
+            "already_delivered": already_delivered.len(),
+            "already_pending": already_pending.len(),
+            "not_eligible": not_eligible.len(),
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    format::json(json!({
+        "replay_id": replay_id,
+        "queued": queued,
+        "already_delivered": already_delivered,
+        "already_pending": already_pending,
+        "not_eligible": not_eligible,
+    }))
+}
+
 /// The routes.
 pub fn routes() -> Routes {
     Routes::new()
@@ -295,6 +430,10 @@ pub fn routes() -> Routes {
         .add("/webhook-subscriptions/{pid}", put(replace))
         .add("/webhook-subscriptions/{pid}", delete(remove))
         .add("/webhook-subscriptions/{pid}/deliveries", get(deliveries))
+        .add(
+            "/webhook-subscriptions/{pid}/deliveries/replay",
+            post(replay),
+        )
 }
 
 #[cfg(test)]

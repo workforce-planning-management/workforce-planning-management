@@ -148,7 +148,7 @@ async fn a_subscriber_is_told_with_a_signed_reference_and_the_log_holds_no_body(
         // The log has these columns and no body.
         let mut columns: Vec<&str> = after[0].as_object().unwrap().keys().map(String::as_str).collect();
         columns.sort_unstable();
-        assert_eq!(columns, ["attempts", "created_at", "delivered_at", "event_id", "kind", "last_error", "last_status", "next_attempt_at", "occurred_at", "pid", "status", "subject", "subscription_pid", "updated_at"]);
+        assert_eq!(columns, ["attempts", "created_at", "delivered_at", "event_id", "kind", "last_error", "last_status", "next_attempt_at", "occurred_at", "pid", "replay_id", "status", "subject", "subscription_pid", "updated_at"]);
         assert_eq!(run(&ctx, now).await.unwrap(), Summary::default(), "delivered once, not again");
 
         // A subscriber that is down is retried after a back-off, then succeeds.
@@ -167,16 +167,16 @@ async fn a_subscriber_is_told_with_a_signed_reference_and_the_log_holds_no_body(
         *stub.answer.lock().unwrap() = 200;
         assert_eq!(run(&ctx, t0 + jiff::SignedDuration::from_secs(90)).await.unwrap(), Summary { delivered: 1, ..Summary::default() });
 
-        // A subscriber that refuses is not asked again.
+        // A subscriber that refuses is rejected and not asked again (WPM-D197).
         let w3 = worker(&request, "WH-3").await;
         status(&request, &w3, "active").await;
         status(&request, &w3, "offboarding").await;
         *stub.answer.lock().unwrap() = 400;
         status(&request, &w3, "terminated").await;
-        assert_eq!(run(&ctx, Timestamp::now() + jiff::SignedDuration::from_secs(60)).await.unwrap(), Summary { failed: 1, ..Summary::default() });
+        assert_eq!(run(&ctx, Timestamp::now() + jiff::SignedDuration::from_secs(60)).await.unwrap(), Summary { rejected: 1, ..Summary::default() });
         let counts: Value = request.get("/api/webhook-subscriptions").await.json();
         let payroll = counts["subscriptions"].as_array().unwrap().iter().find(|s| s["name"] == "Payroll").unwrap();
-        assert_eq!(payroll["deliveries"], json!({ "pending": 0, "delivered": 2, "failed": 1 }));
+        assert_eq!(payroll["deliveries"], json!({ "pending": 0, "delivered": 2, "rejected": 1, "given_up": 0 }));
 
         // No audit, no subscription (WPM-D107).
         crate::requests::ddl(&ctx, "CREATE FUNCTION refuse_audit() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'audit refused'; END $$ LANGUAGE plpgsql;
@@ -320,7 +320,7 @@ async fn a_delivery_that_cannot_go_records_why() {
         };
         assert_eq!(last(no_secret).await.1.as_deref(), Some("secret not set"));
         assert_eq!(last(nobody).await.1.as_deref(), Some("request failed"));
-        assert_eq!(last(switched).await, ("failed".to_string(), Some("subscription off".to_string())), "given up at once");
+        assert_eq!(last(switched).await, ("rejected".to_string(), Some("subscription off".to_string())), "rejected at once");
         unsafe { std::env::remove_var("WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_TEST") };
     })
     .await;
@@ -404,7 +404,7 @@ async fn the_log_is_kept_for_its_period_and_no_longer() {
         .execute(pool)
         .await
         .unwrap();
-        for (status, days) in [("delivered", 29), ("delivered", 31), ("failed", 31), ("failed", 91), ("pending", 400)] {
+        for (status, days) in [("delivered", 29), ("delivered", 31), ("given_up", 31), ("given_up", 91), ("rejected", 91), ("pending", 400)] {
             sqlx::query(
                 "INSERT INTO webhook_deliveries (pid, subscription_pid, event_id, kind, subject, occurred_at, status, delivered_at, updated_at, next_attempt_at)
                  SELECT gen_random_uuid(), $1, gen_random_uuid(), 'worker_hired', $2 || ' ' || $3, t, $2,
@@ -418,13 +418,13 @@ async fn the_log_is_kept_for_its_period_and_no_longer() {
             .await
             .unwrap();
         }
-        assert_eq!(purge(&ctx, Timestamp::now()).await.unwrap(), 2);
+        assert_eq!(purge(&ctx, Timestamp::now()).await.unwrap(), 3);
         let kept: Vec<String> = sqlx::query_scalar("SELECT subject FROM webhook_deliveries WHERE subscription_pid = $1 ORDER BY subject")
             .bind(subscription)
             .fetch_all(pool)
             .await
             .unwrap();
-        assert_eq!(kept, ["delivered 29", "failed 31", "pending 400"]);
+        assert_eq!(kept, ["delivered 29", "given_up 31", "pending 400"]);
         sqlx::query("DELETE FROM webhook_subscriptions WHERE pid = $1").bind(subscription).execute(pool).await.unwrap();
     })
     .await;
@@ -484,5 +484,159 @@ async fn a_large_backlog_is_shared_and_sends_are_bounded() {
         ).fetch_all(pool).await.unwrap();
         assert_eq!(counts, vec![(8, 52); 25]);
     }).await;
+    unsafe { std::env::remove_var(SECRET) };
+}
+
+/// WPM-R249, WPM-R250, WPM-D197, WPM-D198: a deferred delivery that exhausts retries is marked given_up
+/// (never delivered), can be listed per subscription without payload, and can be replayed in an
+/// administrator-chosen batch with the original event id and a new replay id. Re-running is safe,
+/// permanently rejected deliveries are not replayed, and the replay is audited with no payload.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn given_up_deliveries_can_be_listed_and_replayed_in_a_chosen_batch() {
+    const SECRET: &str = "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_REPLAY_TEST";
+    unsafe { std::env::set_var(SECRET, "whsec-replay-1") };
+    crate::requests::request_open(|request, ctx| async move {
+        let stub: Arc<Stub> = Arc::default();
+        *stub.answer.lock().unwrap() = 503;
+        let url = serve(stub.clone()).await;
+
+        let made: Value = request
+            .post("/api/webhook-subscriptions")
+            .json(&json!({
+                "name": "Replay Target",
+                "url": url,
+                "kinds": ["worker_activated"],
+                "secret_ref": SECRET,
+            }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().unwrap().to_string();
+
+        // Create two deliveries: one deferred until given_up (503 x 10), one rejected (400 x 1).
+        let w_give_up = worker(&request, "WH-GIVEUP").await;
+        status(&request, &w_give_up, "active").await;
+
+        let mut clock = Timestamp::now() + jiff::SignedDuration::from_secs(60);
+        for attempt in 1..=workforce_planning_management::rules::webhook::MAX_ATTEMPTS {
+            let summary = run(&ctx, clock).await.unwrap();
+            if attempt < workforce_planning_management::rules::webhook::MAX_ATTEMPTS {
+                assert_eq!(summary, Summary { retrying: 1, ..Summary::default() }, "attempt {attempt}");
+                clock = clock + jiff::SignedDuration::from_hours(25);
+            } else {
+                assert_eq!(summary, Summary { given_up: 1, ..Summary::default() }, "final attempt {attempt}");
+            }
+        }
+
+        // A 400 response is permanently rejected and never retried.
+        *stub.answer.lock().unwrap() = 400;
+        let w_reject = worker(&request, "WH-REJECT").await;
+        status(&request, &w_reject, "active").await;
+        assert_eq!(
+            run(&ctx, Timestamp::now() + jiff::SignedDuration::from_secs(60)).await.unwrap(),
+            Summary { rejected: 1, ..Summary::default() }
+        );
+
+        // List given-up deliveries for this subscription (WPM-R249): shows reason, last_status, attempts, no payload.
+        let given_up: Vec<Value> = request
+            .get(&format!("/api/webhook-subscriptions/{pid}/deliveries?status=given_up"))
+            .await
+            .json();
+        assert_eq!(given_up.len(), 1);
+        assert_eq!(given_up[0]["status"], "given_up");
+        assert_eq!(given_up[0]["last_status"], 503);
+        assert_eq!(given_up[0]["last_error"], "HTTP 503");
+        assert_eq!(given_up[0]["attempts"], workforce_planning_management::rules::webhook::MAX_ATTEMPTS);
+        assert!(given_up[0].get("data").is_none());
+        let give_up_pid = given_up[0]["pid"].as_str().unwrap().to_string();
+        let original_event_id = given_up[0]["event_id"].as_str().unwrap().to_string();
+
+        // Invalid status filter is refused.
+        assert_eq!(
+            request.get(&format!("/api/webhook-subscriptions/{pid}/deliveries?status=bogus")).await.status_code(),
+            422
+        );
+
+        let rejected: Vec<Value> = request
+            .get(&format!("/api/webhook-subscriptions/{pid}/deliveries?status=rejected"))
+            .await
+            .json();
+        assert_eq!(rejected.len(), 1);
+        let rejected_pid = rejected[0]["pid"].as_str().unwrap().to_string();
+
+        // Empty or duplicate replay batch is refused (WPM-D198).
+        assert_eq!(
+            request
+                .post(&format!("/api/webhook-subscriptions/{pid}/deliveries/replay"))
+                .json(&json!({ "delivery_pids": [] }))
+                .await
+                .status_code(),
+            422
+        );
+        assert_eq!(
+            request
+                .post(&format!("/api/webhook-subscriptions/{pid}/deliveries/replay"))
+                .json(&json!({ "delivery_pids": [&give_up_pid, &give_up_pid] }))
+                .await
+                .status_code(),
+            422
+        );
+
+        // Replay the chosen batch including both the given-up and rejected delivery (WPM-R250).
+        let replay_res = request
+            .post(&format!("/api/webhook-subscriptions/{pid}/deliveries/replay"))
+            .json(&json!({ "delivery_pids": [&give_up_pid, &rejected_pid] }))
+            .await;
+        assert_eq!(replay_res.status_code(), 200, "{}", replay_res.text());
+        let replay_body: Value = replay_res.json();
+        let replay_id = replay_body["replay_id"].as_str().unwrap().to_string();
+        assert_eq!(replay_body["queued"], json!([give_up_pid]));
+        assert_eq!(replay_body["not_eligible"], json!([rejected_pid]));
+
+        // Re-running the same replay batch while pending is safe (idempotent).
+        let rerun_pending: Value = request
+            .post(&format!("/api/webhook-subscriptions/{pid}/deliveries/replay"))
+            .json(&json!({ "delivery_pids": [&give_up_pid] }))
+            .await
+            .json();
+        assert_eq!(rerun_pending["queued"], json!([]));
+        assert_eq!(rerun_pending["already_pending"], json!([give_up_pid]));
+
+        // Deliver the replayed item: subscriber is back (200), sees original event_id and X-WPM-Replay header.
+        *stub.answer.lock().unwrap() = 200;
+        let seen_before = stub.received.lock().unwrap().len();
+        assert_eq!(
+            run(&ctx, Timestamp::now() + jiff::SignedDuration::from_secs(60)).await.unwrap(),
+            Summary { delivered: 1, ..Summary::default() }
+        );
+        {
+            let received = stub.received.lock().unwrap();
+            let (headers, body) = &received[seen_before];
+            let sent: Value = serde_json::from_str(body).unwrap();
+            assert_eq!(sent["id"], original_event_id, "original event id is preserved");
+            assert_eq!(headers["x-wpm-replay"].to_str().unwrap(), replay_id);
+        }
+
+        // Re-running the same replay batch after delivery is also safe (idempotent).
+        let rerun_done: Value = request
+            .post(&format!("/api/webhook-subscriptions/{pid}/deliveries/replay"))
+            .json(&json!({ "delivery_pids": [&give_up_pid] }))
+            .await
+            .json();
+        assert_eq!(rerun_done["queued"], json!([]));
+        assert_eq!(rerun_done["already_delivered"], json!([give_up_pid]));
+
+        // Audit log recorded the replay with no payload.
+        let audit_count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_logs WHERE entity = 'webhook_subscription' AND action = 'webhook_deliveries_replayed'",
+        )
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert!(audit_count >= 1);
+    })
+    .await;
     unsafe { std::env::remove_var(SECRET) };
 }

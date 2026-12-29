@@ -374,7 +374,13 @@ async fn a_push_with_no_id_an_unresolved_conflict_or_no_provider_fails() {
                 organization: Some(org),
             };
             let summary = run(&ctx, &cfg, today(), now).await.unwrap();
-            assert_eq!(summary.failed, 1, "{why}: {summary:?}");
+            if why == "unresolved conflict" {
+                assert_eq!(summary.rejected, 1, "{why}: {summary:?}");
+                assert_eq!(summary.failed, 0, "{why}: {summary:?}");
+            } else {
+                assert_eq!(summary.failed, 1, "{why}: {summary:?}");
+                assert_eq!(summary.rejected, 0, "{why}: {summary:?}");
+            }
             assert_eq!(summary.created, 0, "{why}: {summary:?}");
         }
     })
@@ -415,8 +421,13 @@ async fn a_redirect_is_a_failure_and_nothing_is_sent_to_where_it_points() {
                 organization: Some(org),
             };
             let summary = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
-            assert_eq!(summary.failed, 1, "{code}: {summary:?}");
+            assert_eq!(summary.rejected, 1, "{code}: {summary:?}");
+            assert_eq!(summary.failed, 0, "{code}: {summary:?}");
             assert_eq!(summary.created, 0, "{code}: {summary:?}");
+            // WPM-D197: a rejected SCIM push is not retried automatically.
+            let again = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
+            assert_eq!(again.skipped, 1, "{code}: {again:?}");
+            assert_eq!(again.rejected, 0, "{code}: {again:?}");
             assert!(
                 elsewhere.calls.lock().unwrap().is_empty(),
                 "{code}: the record was sent on"

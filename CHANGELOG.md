@@ -37,6 +37,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Webhook and SCIM deliveries now classify each attempt as accepted, rejected (never retried),
+  or deferred (retried up to the limit, then marked `given_up`). Administrators can list given-up
+  webhook deliveries by subscription (`?status=given_up`, without payloads) and replay a chosen
+  batch via `POST /api/webhook-subscriptions/{pid}/deliveries/replay` with the original event id
+  and a new `X-WPM-Replay` id, audited and idempotent on re-run (WPM-R249, WPM-R250, WPM-D197,
+  WPM-D198, WPM-T516, WPM-T517; UI screen deferred).
+
 - Releases build both images for `linux/arm64` as well as `linux/amd64`, each on a runner of its own architecture, and
   publish `vX.Y.Z` serving both (WPM-R336, WPM-T856). The release workflow can be run by hand to rehearse without
   publishing. **Not yet used for a tagged release.**

@@ -30,4 +30,5 @@ pub struct Model {
     pub last_error: Option<String>,
     pub next_attempt_at: Option<SqlTimestamp>,
     pub delivered_at: Option<SqlTimestamp>,
+    pub replay_id: Option<Uuid>,
 }

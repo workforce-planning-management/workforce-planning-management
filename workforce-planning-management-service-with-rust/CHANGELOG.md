@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Three-outcome delivery classification (`accepted`, `rejected`, `deferred` → `given_up`) for
+  webhooks and SCIM, `?status=` filtering on `GET /api/webhook-subscriptions/{pid}/deliveries`,
+  and audited idempotent batch replay via `POST /api/webhook-subscriptions/{pid}/deliveries/replay`
+  carrying `X-WPM-Replay` while keeping the original `event_id` (migration 157; WPM-R249, WPM-R250,
+  WPM-D197, WPM-D198, WPM-T516, WPM-T517).
+
 - Domain tests follow a part-time worker through conversion and compare overdue
   decisions on the worker record with the contingent workforce list (WPM-T727).
 

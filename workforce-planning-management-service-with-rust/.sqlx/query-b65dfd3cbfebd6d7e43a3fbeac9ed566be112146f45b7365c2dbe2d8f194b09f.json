@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, worker_pid, scim_id, body_hash,\n                  pushed_at AS \"pushed_at: _\", attempts, next_attempt_at AS \"next_attempt_at: _\", last_error\n             FROM scim_pushes",
+  "query": "INSERT INTO scim_pushes (pid, worker_pid, scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error, status)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n           ON CONFLICT (worker_pid) DO UPDATE\n              SET scim_id = EXCLUDED.scim_id, body_hash = EXCLUDED.body_hash, pushed_at = EXCLUDED.pushed_at,\n                  attempts = EXCLUDED.attempts, next_attempt_at = EXCLUDED.next_attempt_at,\n                  last_error = EXCLUDED.last_error, status = EXCLUDED.status\n           RETURNING created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, worker_pid, scim_id, body_hash,\n                     pushed_at AS \"pushed_at: _\", attempts, next_attempt_at AS \"next_attempt_at: _\", last_error, status",
   "describe": {
     "columns": [
       {
@@ -123,10 +123,31 @@
             "name": "last_error"
           }
         }
+      },
+      {
+        "ordinal": 11,
+        "name": "status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "scim_pushes",
+            "name": "status"
+          }
+        }
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Timestamptz",
+        "Int4",
+        "Timestamptz",
+        "Varchar",
+        "Varchar"
+      ]
     },
     "nullable": [
       false,
@@ -139,8 +160,9 @@
       true,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "3845df9c4646ae8945db9d9826e5a58fefc7b65123283647bd577d61d933f265"
+  "hash": "b65dfd3cbfebd6d7e43a3fbeac9ed566be112146f45b7365c2dbe2d8f194b09f"
 }

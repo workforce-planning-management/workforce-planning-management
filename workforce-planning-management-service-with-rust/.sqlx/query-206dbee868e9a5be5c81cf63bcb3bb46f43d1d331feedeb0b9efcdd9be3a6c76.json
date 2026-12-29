@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, subscription_pid, event_id, kind,\n                  subject, data, occurred_at AS \"occurred_at: _\", status, attempts, last_status, last_error,\n                  next_attempt_at AS \"next_attempt_at: _\", delivered_at AS \"delivered_at: _\"\n           FROM webhook_deliveries WHERE subscription_pid = $1 ORDER BY id DESC LIMIT $2",
+  "query": "WITH ranked AS (\n               SELECT id, row_number() OVER (\n                   PARTITION BY subscription_pid ORDER BY next_attempt_at, id\n               ) AS turn\n                 FROM webhook_deliveries\n                WHERE status = 'pending' AND next_attempt_at <= $1\n           )\n           SELECT d.created_at AS \"created_at: _\", d.updated_at AS \"updated_at: _\",\n                  d.id, d.pid, d.subscription_pid, d.event_id, d.kind, d.subject, d.data,\n                  d.occurred_at AS \"occurred_at: _\", d.status, d.attempts, d.last_status, d.last_error,\n                  d.next_attempt_at AS \"next_attempt_at: _\", d.delivered_at AS \"delivered_at: _\",\n                  d.replay_id\n             FROM ranked JOIN webhook_deliveries d USING (id)\n            WHERE ranked.turn <= $2 AND d.status = 'pending' AND d.next_attempt_at <= $1\n            ORDER BY ranked.turn, d.next_attempt_at, d.id\n            LIMIT $3\n              FOR UPDATE OF d SKIP LOCKED",
   "describe": {
     "columns": [
       {
@@ -178,11 +178,23 @@
             "name": "delivered_at"
           }
         }
+      },
+      {
+        "ordinal": 16,
+        "name": "replay_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "webhook_deliveries",
+            "name": "replay_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
+        "Timestamptz",
+        "Int8",
         "Int8"
       ]
     },
@@ -202,8 +214,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "11f5b07220c46df57a02bed0ca4f37979ce93d1b4c4b5ff2ac5d57bcc78e9ae0"
+  "hash": "206dbee868e9a5be5c81cf63bcb3bb46f43d1d331feedeb0b9efcdd9be3a6c76"
 }

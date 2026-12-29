@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `webhook::{DeliveryOutcome, Disposition, classify_http_status, classify_attempt, ReplayDecision, replay_decision, check_replay_batch, MAX_REPLAY_BATCH, REPLAY_HEADER}`
+  and `scim::{classify_http_status, classify_attempt}` for three-outcome delivery classification
+  and administrator-chosen batch replay (WPM-R249, WPM-R250, WPM-D197, WPM-D198, WPM-T516, WPM-T517).
+
 - Tests compare overdue engagements with HR's list and check how becoming permanent
   affects snapshots and forecasts (WPM-R81, WPM-R84, WPM-R85, WPM-T727).
 

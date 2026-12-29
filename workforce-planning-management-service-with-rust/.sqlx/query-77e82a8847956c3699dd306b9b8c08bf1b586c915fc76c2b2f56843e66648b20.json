@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH ranked AS (\n               SELECT id, row_number() OVER (\n                   PARTITION BY subscription_pid ORDER BY next_attempt_at, id\n               ) AS turn\n                 FROM webhook_deliveries\n                WHERE status = 'pending' AND next_attempt_at <= $1\n           )\n           SELECT d.created_at AS \"created_at: _\", d.updated_at AS \"updated_at: _\",\n                  d.id, d.pid, d.subscription_pid, d.event_id, d.kind, d.subject, d.data,\n                  d.occurred_at AS \"occurred_at: _\", d.status, d.attempts, d.last_status, d.last_error,\n                  d.next_attempt_at AS \"next_attempt_at: _\", d.delivered_at AS \"delivered_at: _\"\n             FROM ranked JOIN webhook_deliveries d USING (id)\n            WHERE ranked.turn <= $2 AND d.status = 'pending' AND d.next_attempt_at <= $1\n            ORDER BY ranked.turn, d.next_attempt_at, d.id\n            LIMIT $3\n              FOR UPDATE OF d SKIP LOCKED",
+  "query": "SELECT created_at AS \"created_at: _\", updated_at AS \"updated_at: _\", id, pid, subscription_pid, event_id, kind,\n                  subject, data, occurred_at AS \"occurred_at: _\", status, attempts, last_status, last_error,\n                  next_attempt_at AS \"next_attempt_at: _\", delivered_at AS \"delivered_at: _\", replay_id\n           FROM webhook_deliveries\n          WHERE subscription_pid = $1 AND ($2::text IS NULL OR status = $2)\n          ORDER BY id DESC LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -178,12 +178,23 @@
             "name": "delivered_at"
           }
         }
+      },
+      {
+        "ordinal": 16,
+        "name": "replay_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "webhook_deliveries",
+            "name": "replay_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Timestamptz",
-        "Int8",
+        "Uuid",
+        "Text",
         "Int8"
       ]
     },
@@ -203,8 +214,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "7ce9de3335e16582105c39e80c05a8ca241613a6fe61ad40c089276af1de1c9f"
+  "hash": "77e82a8847956c3699dd306b9b8c08bf1b586c915fc76c2b2f56843e66648b20"
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE webhook_deliveries\n                SET status = 'pending',\n                    attempts = 0,\n                    last_status = NULL,\n                    last_error = NULL,\n                    next_attempt_at = $2,\n                    replay_id = $3,\n                    updated_at = $2\n              WHERE id = ANY($1) AND status = 'given_up'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4Array",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "460543633aee99a54881193eee8049bd42c6e802daeed93b23a769d7c77d6cde"
+}

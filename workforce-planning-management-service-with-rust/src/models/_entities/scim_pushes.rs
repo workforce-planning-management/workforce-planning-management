@@ -23,4 +23,5 @@ pub struct Model {
     pub attempts: i32,
     pub next_attempt_at: Option<SqlTimestamp>,
     pub last_error: Option<String>,
+    pub status: String,
 }

@@ -7,6 +7,7 @@
 //! WPM-D145, consistent with WPM-D106 and WPM-D134). The body is signed with HMAC-SHA256 under a per-subscription secret that is held **by reference** (the name of an
 //! environment variable), so the secret is never stored or returned.
 use jiff::Timestamp;
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -192,6 +193,73 @@ pub fn verify(secret: &[u8], header: &str, body: &[u8], now: i64, tolerance_seco
 /// How many tries a delivery gets before it is given up on.
 pub const MAX_ATTEMPTS: i32 = 10;
 
+/// Maximum number of given-up deliveries an administrator may select in one replay batch (WPM-R250, WPM-D198).
+pub const MAX_REPLAY_BATCH: usize = 100;
+
+/// Header carrying the replay correlation id when a given-up delivery is replayed (WPM-R250).
+/// The original event id stays in the payload's `id` field.
+pub const REPLAY_HEADER: &str = "x-wpm-replay";
+
+/// The three outcomes of a single outbound send attempt (WPM-D197).
+///
+/// Anything WPM sends to another system (webhooks, SCIM) is classified into one of these three
+/// outcomes before deciding whether to retry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeliveryOutcome {
+    /// The receiver accepted it (2xx). Complete.
+    Accepted,
+    /// The receiver rejected it permanently (e.g. 3xx, 400, 401, 403, 404, 410, 422). Never retried.
+    Rejected,
+    /// Transient failure (no response, timeout, 408, 429, or 5xx). Retried with a limit.
+    Deferred,
+}
+
+/// Classify a single HTTP send attempt (`None` when the request did not complete) into
+/// [`DeliveryOutcome`] (WPM-D197).
+#[must_use]
+pub const fn classify_http_status(status: Option<u16>) -> DeliveryOutcome {
+    match status {
+        Some(200..=299) => DeliveryOutcome::Accepted,
+        None | Some(408 | 429 | 500..=599) => DeliveryOutcome::Deferred,
+        Some(_) => DeliveryOutcome::Rejected,
+    }
+}
+
+/// What happens to a delivery after an attempt (WPM-R249, WPM-D197).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Disposition {
+    /// Complete: the receiver accepted the delivery.
+    Accepted,
+    /// Deferred with retries remaining: try again after this many seconds.
+    Retry(i64),
+    /// Rejected permanently by the receiver (or subscription off): not retried.
+    Rejected,
+    /// Deferred delivery that ran out of retries (`attempts >= MAX_ATTEMPTS`): given up,
+    /// never shown as delivered, and eligible for administrator-chosen batch replay.
+    GivenUp,
+}
+
+/// Decide the [`Disposition`] from the HTTP status (`None` when the request did not complete)
+/// and the number of attempts made so far, this one included (WPM-R249, WPM-D197).
+#[must_use]
+pub fn classify_attempt(status: Option<u16>, attempts: i32) -> Disposition {
+    match classify_http_status(status) {
+        DeliveryOutcome::Accepted => Disposition::Accepted,
+        DeliveryOutcome::Rejected => Disposition::Rejected,
+        DeliveryOutcome::Deferred if attempts < MAX_ATTEMPTS => {
+            Disposition::Retry(crate::scim::backoff_seconds(
+                attempts
+                    .checked_sub(1)
+                    .and_then(|n| u32::try_from(n).ok())
+                    .unwrap_or(0),
+            ))
+        }
+        DeliveryOutcome::Deferred => Disposition::GivenUp,
+    }
+}
+
 /// What happens after an attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Next {
@@ -208,18 +276,64 @@ pub enum Next {
 /// subscriber saying no and is not repeated.
 #[must_use]
 pub fn after_attempt(status: Option<u16>, attempts: i32) -> Next {
-    match status {
-        Some(200..=299) => Next::Delivered,
-        None | Some(408 | 429 | 500..=599) if attempts < MAX_ATTEMPTS => {
-            Next::Retry(crate::scim::backoff_seconds(
-                attempts
-                    .checked_sub(1)
-                    .and_then(|n| u32::try_from(n).ok())
-                    .unwrap_or(0),
-            ))
-        }
-        _ => Next::GiveUp,
+    match classify_attempt(status, attempts) {
+        Disposition::Accepted => Next::Delivered,
+        Disposition::Retry(wait) => Next::Retry(wait),
+        Disposition::Rejected | Disposition::GivenUp => Next::GiveUp,
     }
+}
+
+/// How an administrator-chosen replay batch treats one selected delivery (WPM-R250, WPM-D198).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplayDecision {
+    /// Currently given up: re-queue for delivery with the original event id and a new replay id.
+    Queue,
+    /// Already delivered: skip idempotently so re-running a replay batch is safe.
+    AlreadyDelivered,
+    /// Already queued for delivery: skip idempotently so re-running a replay batch is safe.
+    AlreadyPending,
+    /// Not eligible for replay (for example, permanently rejected).
+    NotEligible,
+}
+
+/// Decide how a replay request treats a delivery in `status` (WPM-R250, WPM-D198).
+#[must_use]
+pub fn replay_decision(status: &str) -> ReplayDecision {
+    match status {
+        "given_up" => ReplayDecision::Queue,
+        "delivered" => ReplayDecision::AlreadyDelivered,
+        "pending" => ReplayDecision::AlreadyPending,
+        _ => ReplayDecision::NotEligible,
+    }
+}
+
+/// Check a batch of delivery ids chosen by an administrator for replay (WPM-R250, WPM-D198).
+/// The administrator must name at least one delivery (never an automatic "replay all") and at
+/// most [`MAX_REPLAY_BATCH`], with no blank or duplicate ids.
+///
+/// # Errors
+///
+/// A message naming what is wrong with the selection.
+pub fn check_replay_batch(delivery_ids: &[String]) -> Result<(), String> {
+    if delivery_ids.is_empty() {
+        return Err("choose at least one given-up delivery to replay".to_string());
+    }
+    if delivery_ids.len() > MAX_REPLAY_BATCH {
+        return Err(format!(
+            "at most {MAX_REPLAY_BATCH} deliveries may be replayed in one batch"
+        ));
+    }
+    if delivery_ids.iter().any(|id| id.trim().is_empty()) {
+        return Err("delivery ids may not be blank".to_string());
+    }
+    let mut seen: Vec<&str> = delivery_ids.iter().map(String::as_str).collect();
+    seen.sort_unstable();
+    seen.dedup();
+    if seen.len() != delivery_ids.len() {
+        return Err("delivery ids may not repeat in a replay batch".to_string());
+    }
+    Ok(())
 }
 
 /// Whether an IPv4 address points inside a private, loopback, link-local, CGNAT, unspecified, or broadcast range.
@@ -643,5 +757,58 @@ mod tests {
             after_attempt(None, i32::MIN),
             Next::Retry(crate::scim::backoff_seconds(0))
         );
+    }
+
+    #[test]
+    fn three_outcomes_distinguish_accepted_rejected_and_deferred_to_given_up() {
+        // WPM-R249, WPM-D197: accepted, rejected (never retried), deferred (retried up to MAX_ATTEMPTS, then given up).
+        assert_eq!(classify_http_status(Some(200)), DeliveryOutcome::Accepted);
+        assert_eq!(classify_http_status(Some(204)), DeliveryOutcome::Accepted);
+        assert_eq!(classify_http_status(Some(400)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(401)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(403)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(404)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(422)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(302)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(408)), DeliveryOutcome::Deferred);
+        assert_eq!(classify_http_status(Some(429)), DeliveryOutcome::Deferred);
+        assert_eq!(classify_http_status(Some(500)), DeliveryOutcome::Deferred);
+        assert_eq!(classify_http_status(Some(503)), DeliveryOutcome::Deferred);
+        assert_eq!(classify_http_status(None), DeliveryOutcome::Deferred);
+
+        assert_eq!(classify_attempt(Some(200), 1), Disposition::Accepted);
+        assert_eq!(classify_attempt(Some(400), 1), Disposition::Rejected);
+        assert_eq!(classify_attempt(Some(422), 1), Disposition::Rejected);
+        assert_eq!(classify_attempt(Some(503), 1), Disposition::Retry(60));
+        assert_eq!(
+            classify_attempt(Some(503), MAX_ATTEMPTS - 1),
+            Disposition::Retry(crate::scim::backoff_seconds(8))
+        );
+        assert_eq!(
+            classify_attempt(Some(503), MAX_ATTEMPTS),
+            Disposition::GivenUp
+        );
+        assert_eq!(classify_attempt(None, MAX_ATTEMPTS), Disposition::GivenUp);
+    }
+
+    #[test]
+    fn replay_batch_requires_explicit_selection_and_is_idempotent_by_status() {
+        // WPM-R250, WPM-D198: administrator chooses the batch; re-running is safe; rejected is not replayed.
+        assert!(check_replay_batch(&[]).is_err());
+        assert!(check_replay_batch(&[" ".to_string()]).is_err());
+        assert!(check_replay_batch(&["a".to_string(), "a".to_string()]).is_err());
+        let too_many: Vec<String> = (0..=MAX_REPLAY_BATCH).map(|i| format!("id-{i}")).collect();
+        assert!(check_replay_batch(&too_many).is_err());
+        let valid: Vec<String> = (0..MAX_REPLAY_BATCH).map(|i| format!("id-{i}")).collect();
+        assert!(check_replay_batch(&valid).is_ok());
+
+        assert_eq!(replay_decision("given_up"), ReplayDecision::Queue);
+        assert_eq!(
+            replay_decision("delivered"),
+            ReplayDecision::AlreadyDelivered
+        );
+        assert_eq!(replay_decision("pending"), ReplayDecision::AlreadyPending);
+        assert_eq!(replay_decision("rejected"), ReplayDecision::NotEligible);
+        assert_eq!(replay_decision("unknown"), ReplayDecision::NotEligible);
     }
 }

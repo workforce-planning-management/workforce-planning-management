@@ -149,6 +149,20 @@ pub fn backoff_seconds(attempts: u32) -> i64 {
         .min(MAX_SECONDS) // the cap: at most a day
 }
 
+/// Classify a SCIM HTTP response (`None` when the request did not complete) into the shared
+/// three-outcome vocabulary: accepted, rejected or deferred (WPM-D197).
+#[must_use]
+pub const fn classify_http_status(status: Option<u16>) -> crate::webhook::DeliveryOutcome {
+    crate::webhook::classify_http_status(status)
+}
+
+/// Decide what happens after a SCIM push attempt: accepted, retried with back-off, rejected
+/// without retry, or given up when retries run out (WPM-D197).
+#[must_use]
+pub fn classify_attempt(status: Option<u16>, attempts: i32) -> crate::webhook::Disposition {
+    crate::webhook::classify_attempt(status, attempts)
+}
+
 /// A base URL is `https`, or plain `http` to the machine itself (a stub or a local bridge). Anything else is refused so a
 /// bearer token is never sent in clear across a network.
 ///
@@ -386,5 +400,22 @@ mod tests {
         ] {
             assert!(check_base_url(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn scim_attempts_share_the_three_outcome_classification() {
+        // WPM-D197: accepted, rejected (never retried), deferred (retried up to MAX_ATTEMPTS, then given up).
+        use crate::webhook::{DeliveryOutcome, Disposition, MAX_ATTEMPTS};
+        assert_eq!(classify_http_status(Some(201)), DeliveryOutcome::Accepted);
+        assert_eq!(classify_http_status(Some(400)), DeliveryOutcome::Rejected);
+        assert_eq!(classify_http_status(Some(503)), DeliveryOutcome::Deferred);
+        assert_eq!(classify_http_status(None), DeliveryOutcome::Deferred);
+        assert_eq!(classify_attempt(Some(200), 1), Disposition::Accepted);
+        assert_eq!(classify_attempt(Some(422), 1), Disposition::Rejected);
+        assert_eq!(classify_attempt(Some(503), 1), Disposition::Retry(60));
+        assert_eq!(
+            classify_attempt(Some(503), MAX_ATTEMPTS),
+            Disposition::GivenUp
+        );
     }
 }

@@ -15935,7 +15935,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days or gave up in the last 90, and the kinds on offer",
+        "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days, were rejected or gave up in the last 90, and the kinds on offer",
         "tags": [
           "webhooks"
         ]
@@ -16043,7 +16043,39 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Administrators only. The delivery log, newest first (?limit=): event id, kind, the URN of the record, status, attempts, last HTTP status and a short reason. No payload body is kept, so none is shown",
+        "summary": "Administrators only. The delivery log, newest first (?limit=&status=pending|delivered|rejected|given_up): event id, replay id, kind, the URN of the record, status, attempts, last HTTP status and a short reason. No payload body is kept, so none is shown",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/webhook-subscriptions/{pid}/deliveries/replay": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The replay id and per-delivery disposition",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Administrators only. Replay a chosen batch of given-up deliveries (WPM-R250, WPM-D198): each keeps its original event id and gains a new replay id (sent in X-WPM-Replay); re-running is safe; rejected deliveries are not replayed; audited in the same transaction; no payload is logged",
         "tags": [
           "webhooks"
         ]

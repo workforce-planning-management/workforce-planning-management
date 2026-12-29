@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use crate::models::_entities::{scim_pushes, workers};
 use crate::rules::scim::{self, Employment, Step};
+use crate::rules::webhook::Disposition;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 
 /// Where and how to push.
@@ -48,8 +49,12 @@ pub struct Summary {
     pub skipped: usize,
     /// Workers waiting out a back-off.
     pub waiting: usize,
-    /// Pushes that failed this run.
+    /// Deferred pushes that failed this run and will be retried.
     pub failed: usize,
+    /// Pushes permanently rejected by the provider; not retried (WPM-D197).
+    pub rejected: usize,
+    /// Deferred pushes that ran out of retries and were marked given up (WPM-D197).
+    pub given_up: usize,
 }
 
 /// The settings from the environment, or why there are none.
@@ -105,11 +110,25 @@ enum Outcome {
     Sent(String),
     /// The provider no longer has the user it gave this id for.
     Missing,
-    Failed(String),
+    Failed {
+        status: Option<u16>,
+        reason: String,
+    },
 }
 
 fn failure(status: reqwest::StatusCode) -> Outcome {
-    Outcome::Failed(format!("HTTP {}", status.as_u16()))
+    let code = status.as_u16();
+    Outcome::Failed {
+        status: Some(code),
+        reason: format!("HTTP {code}"),
+    }
+}
+
+fn transport_failure(reason: &'static str) -> Outcome {
+    Outcome::Failed {
+        status: None,
+        reason: reason.to_string(),
+    }
 }
 
 fn scim_id_of(body: &Value) -> Option<String> {
@@ -130,7 +149,7 @@ async fn create(http: &reqwest::Client, cfg: &Config, body: &Value, external_id:
         Ok(r) if r.status().is_success() => {
             match r.json::<Value>().await.ok().as_ref().and_then(scim_id_of) {
                 Some(id) => Outcome::Sent(id),
-                None => Outcome::Failed("no id in the answer".to_string()),
+                None => transport_failure("no id in the answer"),
             }
         }
         Ok(r) if r.status() == reqwest::StatusCode::CONFLICT => {
@@ -140,7 +159,7 @@ async fn create(http: &reqwest::Client, cfg: &Config, body: &Value, external_id:
             }
         }
         Ok(r) => failure(r.status()),
-        Err(_) => Outcome::Failed("request failed".to_string()),
+        Err(_) => transport_failure("request failed"),
     }
 }
 
@@ -193,7 +212,7 @@ async fn leave_gone(
     match find(http, cfg, external_id).await {
         Found::User(id) => replace_only(http, cfg, &id, body).await,
         Found::Nobody => Outcome::Missing,
-        Found::Unknown => failure(reqwest::StatusCode::NOT_FOUND),
+        Found::Unknown => transport_failure("HTTP 404"),
     }
 }
 
@@ -217,11 +236,11 @@ async fn replace(http: &reqwest::Client, cfg: &Config, id: &str, body: &Value) -
         Ok(r) if r.status().is_success() => Outcome::Sent(id.to_string()),
         Ok(r) if r.status() == reqwest::StatusCode::NOT_FOUND => Outcome::Missing,
         Ok(r) => failure(r.status()),
-        Err(_) => Outcome::Failed("request failed".to_string()),
+        Err(_) => transport_failure("request failed"),
     }
 }
 
-/// What to keep after a push: the provider's id, the fingerprint, when it was sent, the failures and the next try.
+/// What to keep after a push: the provider's id, the fingerprint, when it was sent, the failures, the next try, the reason, and the status.
 type Saved = (
     Option<String>,
     Option<String>,
@@ -229,21 +248,22 @@ type Saved = (
     i32,
     Option<Timestamp>,
     Option<String>,
+    &'static str,
 );
 
 async fn save(ctx: &AppContext, worker: Uuid, saved: Saved) -> Result<scim_pushes::Model> {
-    let (scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error) = saved;
+    let (scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error, status) = saved;
     // One row per worker (`worker_pid` is unique): the first push inserts it, every later one updates it in place.
     Ok(sqlx::query_as!(
         scim_pushes::Model,
-        r#"INSERT INTO scim_pushes (pid, worker_pid, scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        r#"INSERT INTO scim_pushes (pid, worker_pid, scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            ON CONFLICT (worker_pid) DO UPDATE
               SET scim_id = EXCLUDED.scim_id, body_hash = EXCLUDED.body_hash, pushed_at = EXCLUDED.pushed_at,
                   attempts = EXCLUDED.attempts, next_attempt_at = EXCLUDED.next_attempt_at,
-                  last_error = EXCLUDED.last_error
+                  last_error = EXCLUDED.last_error, status = EXCLUDED.status
            RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, scim_id, body_hash,
-                     pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error"#,
+                     pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error, status"#,
         Uuid::new_v4(),
         worker,
         scim_id,
@@ -252,6 +272,7 @@ async fn save(ctx: &AppContext, worker: Uuid, saved: Saved) -> Result<scim_pushe
         attempts,
         next_attempt_at.map(SqlTimestamp),
         last_error,
+        status,
     )
     .fetch_one(crate::db::pool(ctx))
     .await?)
@@ -291,7 +312,7 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
     let mut state: BTreeMap<Uuid, scim_pushes::Model> = sqlx::query_as!(
         scim_pushes::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, scim_id, body_hash,
-                  pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error
+                  pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error, status
              FROM scim_pushes"#
     )
     .fetch_all(crate::db::pool(ctx))
@@ -320,6 +341,13 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
             deleted: w.deleted_at.is_some(),
         };
         let held = state.get(&w.pid).cloned();
+        if held
+            .as_ref()
+            .is_some_and(|h| matches!(h.status.as_str(), "rejected" | "given_up"))
+        {
+            crate::controllers::tally::bump(&mut summary.skipped);
+            continue;
+        }
         if held
             .as_ref()
             .and_then(|h| h.next_attempt_at)
@@ -374,25 +402,56 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
                 } else {
                     crate::controllers::tally::bump(&mut summary.replaced);
                 }
-                (Some(id), Some(wanted), Some(stamp), 0_i32, None, None)
+                (
+                    Some(id),
+                    Some(wanted),
+                    Some(stamp),
+                    0_i32,
+                    None,
+                    None,
+                    "delivered",
+                )
             }
             // Kept as sent in this form, so it is not asked about again; someone who comes back is a change, and is created.
             Outcome::Missing => {
                 crate::controllers::tally::bump(&mut summary.gone);
-                (known, Some(wanted), Some(stamp), 0_i32, None, None)
+                (
+                    known,
+                    Some(wanted),
+                    Some(stamp),
+                    0_i32,
+                    None,
+                    None,
+                    "delivered",
+                )
             }
-            Outcome::Failed(why) => {
-                crate::controllers::tally::bump(&mut summary.failed);
+            Outcome::Failed { status, reason } => {
                 let (attempts, retry_at) =
                     after_failure(held.as_ref().map_or(0_i32, |h| h.attempts), now)?;
+                let (next_status, next_retry) = match scim::classify_attempt(status, attempts) {
+                    Disposition::Retry(_) => {
+                        crate::controllers::tally::bump(&mut summary.failed);
+                        ("pending", Some(retry_at))
+                    }
+                    Disposition::Rejected => {
+                        crate::controllers::tally::bump(&mut summary.rejected);
+                        ("rejected", None)
+                    }
+                    Disposition::GivenUp => {
+                        crate::controllers::tally::bump(&mut summary.given_up);
+                        ("given_up", None)
+                    }
+                    Disposition::Accepted => ("delivered", None),
+                };
                 (
                     known,
                     held.as_ref().and_then(|h| h.body_hash.clone()),
                     held.as_ref()
                         .and_then(|h| h.pushed_at.map(SqlTimestamp::get)),
                     attempts,
-                    Some(retry_at),
-                    Some(why),
+                    next_retry,
+                    Some(reason),
+                    next_status,
                 )
             }
         };
@@ -418,10 +477,10 @@ impl Task for ScimPush {
         let cfg = config_from_env().map_err(|e| Error::string(&e))?;
         let summary = run(ctx, &cfg, crate::dates::today(), Timestamp::now()).await?;
         println!("{}", json!(summary));
-        if summary.failed > 0 {
+        if summary.failed > 0 || summary.rejected > 0 || summary.given_up > 0 {
             return Err(Error::string(&format!(
-                "{} push(es) failed and will be retried",
-                summary.failed
+                "{} push(es) deferred, {} rejected, {} given up",
+                summary.failed, summary.rejected, summary.given_up
             )));
         }
         Ok(())

@@ -767,7 +767,7 @@ fn add_integration_paths(document: &mut Value) {
     let ok = |what: &str| json!({ "200": { "description": what } });
     let paths = json!({
         "/api/webhook-subscriptions": {
-            "get": { "tags": ["webhooks"], "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days or gave up in the last 90, and the kinds on offer", "responses": ok("The subscriptions") },
+            "get": { "tags": ["webhooks"], "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days, were rejected or gave up in the last 90, and the kinds on offer", "responses": ok("The subscriptions") },
             "post": { "tags": ["webhooks"], "summary": "Administrators only. Subscribe an https endpoint (or http to this machine; no credentials, query or internal address) to event kinds, signing with the secret named by secret_ref (WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>); the secret itself is never stored or returned. Audited in the same transaction", "responses": ok("The pid of the subscription") }
         },
         "/api/webhook-subscriptions/{pid}": {
@@ -775,7 +775,10 @@ fn add_integration_paths(document: &mut Value) {
             "delete": { "tags": ["webhooks"], "summary": "Administrators only. Remove a subscription and its delivery log", "responses": ok("The pid") }
         },
         "/api/webhook-subscriptions/{pid}/deliveries": {
-            "get": { "tags": ["webhooks"], "summary": "Administrators only. The delivery log, newest first (?limit=): event id, kind, the URN of the record, status, attempts, last HTTP status and a short reason. No payload body is kept, so none is shown", "responses": ok("The deliveries") }
+            "get": { "tags": ["webhooks"], "summary": "Administrators only. The delivery log, newest first (?limit=&status=pending|delivered|rejected|given_up): event id, replay id, kind, the URN of the record, status, attempts, last HTTP status and a short reason. No payload body is kept, so none is shown", "responses": ok("The deliveries") }
+        },
+        "/api/webhook-subscriptions/{pid}/deliveries/replay": {
+            "post": { "tags": ["webhooks"], "summary": "Administrators only. Replay a chosen batch of given-up deliveries (WPM-R250, WPM-D198): each keeps its original event id and gains a new replay id (sent in X-WPM-Replay); re-running is safe; rejected deliveries are not replayed; audited in the same transaction; no payload is logged", "responses": ok("The replay id and per-delivery disposition") }
         },
         "/api/positions": {
             "get": { "tags": ["positions"], "summary": "Positions of an organization (?organization=&state=&cost_centre=): cost centre, title, budget in FTE percent, funding kind and end, state, critical, the grade (scale, band, pay point, or null), and links to the requisition and the plan demand line. The holder is shown only to HR, payroll, service and administrators; others see whether the seat is held. No pay", "responses": ok("The positions") },

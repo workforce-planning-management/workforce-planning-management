@@ -6223,15 +6223,26 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
 - [ ] WPM-T515 **Golden files for what WPM sends.** Committed examples of the payroll exports, SCIM payloads, webhook
   bodies and the worked statutory examples, compared in canonical form. The spec says a golden file changes only with a
   decision or a spec change. (M)
-- [ ] WPM-T516 **Three outcomes, and a given-up state** (WPM-R249, WPM-D197). Webhook and SCIM deliveries classify each
+- [~] WPM-T516 **Three outcomes, and a given-up state** (WPM-R249, WPM-D197). Webhook and SCIM deliveries classify each
   answer as accepted, rejected or deferred. A rejected delivery is not retried, and a deferred one that runs out of retries
   is marked given up. The webhook admin screen lists given-up deliveries with the reason, the last answer and the attempt
   count, never the payload. (M)
   *Agreed by the owner on 2026-12-25, to be built later.*
-- [ ] WPM-T517 **Replay a chosen batch** (WPM-R250, WPM-D198). An administrator selects given-up deliveries and replays
+  **Part done (2026-12-29):** pure core in `workforce-planning-management-domain` (`DeliveryOutcome`, `Disposition`,
+  `classify_http_status`, `classify_attempt` in `webhook.rs` and `scim.rs`), migration `20261229000157_webhook_outcomes_and_replay.sql`
+  (distinct `rejected` and `given_up` states on `webhook_deliveries` and `scim_pushes`), `webhook_deliver`, `webhook_log_purge`,
+  `scim_push`, `GET /api/webhook-subscriptions` counts (`pending`, `delivered`, `rejected`, `given_up`),
+  `GET /api/webhook-subscriptions/{pid}/deliveries?status=given_up`, OpenAPI, and live PostgreSQL request tests.
+  **Left:** the Svelte webhook admin screen (deferred while uncommitted UI TypeScript 7.1.2 changes are held untouched).
+- [~] WPM-T517 **Replay a chosen batch** (WPM-R250, WPM-D198). An administrator selects given-up deliveries and replays
   them. Each keeps its event id and gains a replay id; the replay is audited and safe to run again; no payload is logged.
   Needs WPM-T516. (M)
   *Agreed by the owner on 2026-12-25, to be built later.*
+  **Part done (2026-12-29):** pure core (`ReplayDecision`, `replay_decision`, `check_replay_batch`, `REPLAY_HEADER`,
+  `MAX_REPLAY_BATCH`), `webhook_deliveries.replay_id` column, `X-WPM-Replay` header on delivery while preserving original
+  `event_id`, `POST /api/webhook-subscriptions/{pid}/deliveries/replay` (administrators only, audited in the same transaction
+  with no payload, idempotent on re-run, skips rejected deliveries), OpenAPI, and live PostgreSQL request test.
+  **Left:** the Svelte replay selection UI (deferred with WPM-T516).
 - [ ] WPM-T518 **A catalogue of metric and log-event names** (WPM-R252). List every metric and event, with its labels, in
   [rust-tracing-stack.md](rust-tracing-stack.md). A test asserts the emitted names match the list exactly, and that no
   label value comes from a person's data. Flag any listed metric that nothing emits. (M)
