@@ -145,6 +145,7 @@ test.describe("Joiners and leavers", () => {
     await page.goto("/movements");
     const list = page.getByTestId("leavers-table");
     await expect(list).toContainText(WORKER.display_name);
+    // WPM-R45 distinguishes overdue, completed, and skipped checklist entries.
     await expect(list).toContainText("1/3");
     await expect(page.getByTestId("overdue-chip")).toContainText("1 overdue");
 
@@ -163,6 +164,7 @@ test.describe("Joiners and leavers", () => {
 
     // The handover: what they hold; access is revoked, never handed over.
     const heldTable = page.getByTestId("held-items");
+    // WPM-R46 shows the last-day handover and its reassignment and revocation history.
     await expect(heldTable).toContainText("Ada Reports");
     await expect(heldTable).toContainText("Revoke");
     // Completion is refused while anything is open, and the service says what.

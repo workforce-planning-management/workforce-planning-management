@@ -1,4 +1,4 @@
-// Professional registrations on the CPD page (WPM-T713): the status is an expiry status from the two recorded dates,
+// Professional registrations on the CPD page (WPM-R317, WPM-T713) show an expiry status from the two recorded dates,
 // said under the heading, and a registration that has not started yet reads "Not started": not a warning, and not in
 // force. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 

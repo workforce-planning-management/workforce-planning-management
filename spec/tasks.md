@@ -8346,6 +8346,15 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       trace tests, including stale entries and malformed markers. The JSON report was identical before
       and after generation. **Left:** 120 of 283 built requirements have no test citation in this
       checkout. Deliberate departures and phase order remain with the owner. Hosted CI was not run.
+      **Part done (2026-12-29), WPM-R251:** matched 15 requirements to browser assertions covering
+      the directory, rota, skill gaps, training, joiners and leavers, announcements, CEO dashboard,
+      insights, grades and pay, credentials, and registration expiry. Strengthened checks for a missing
+      cover, unknown skills, worker links in aggregates, announcement receipts and links, and the
+      fallback for an unfamiliar insight code. **Verified locally:** the five trace tests passed.
+      Against the production build with a stubbed API, 79 focused cases and 606 further cases passed,
+      with 19 skipped. The report now finds 178 of 283 built requirements
+      cited and 105 without a citation. A citation only identifies the test. It does not establish
+      that every clause has been exercised.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

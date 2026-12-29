@@ -67,7 +67,7 @@ test.describe("Announcements", () => {
     await expect(list).toContainText("<b>no markup</b>");
     await expect(list.locator("b")).toHaveCount(0);
 
-    // Department audience, https links only, and read receipts.
+    // WPM-R47 covers the department audience, HTTPS links, and read receipts.
     await expect(list).toContainText("Finance");
     const links = page.getByTestId("announcement-links").locator("a");
     await expect(links).toHaveCount(1);
@@ -76,10 +76,12 @@ test.describe("Announcements", () => {
       "https://intranet.example.org/hb",
     );
     await expect(links.first()).toHaveAttribute("rel", /noopener/);
+    await expect(links.first()).toHaveAttribute("rel", /noreferrer/);
     await expect(page.getByTestId("read-count")).toHaveText("4 read");
     await expect(page.getByTestId("unread")).toBeVisible();
     await page.getByTestId("mark-read").click();
     await expect(page.getByTestId("unread")).toHaveCount(0);
+    expect(reads).toEqual(["n1"]);
 
     await page.getByText("Post an announcement").first().click();
     await page.getByTestId("announcement-title").fill("Town hall Friday");
