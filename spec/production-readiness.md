@@ -218,7 +218,10 @@ its header).
   first answer. A changed form is another action. **Any success lets go of the keys of earlier failures:** after "add, remove, add" the
   second "add" is meant, and a replay would say that it was done when it was not. So a lost answer, then another change, then the first
   one again can do it twice, which is seen, where a false "done" is not. The keys are held in memory, and never on the server, which
-  serves many people. *Rejected:* a key held by each form (about a hundred places to get right); a key for each draft that outlives a
+  serves many people. On the web a leave or adjustment form also waits for the write and the following
+  read before accepting another submission. The client treats edited answers as a different action,
+  so sharing the key alone cannot protect a new draft from a late reply (WPM-T803).
+  *Rejected:* a key held by each form (about a hundred places to get right); a key for each draft that outlives a
   change to it (the service refuses one key for two requests).
 - **WPM-D78 The shared cache holds non-personal lookups only, and fails open.** The service's cache is Redis in
   production and the demo (so several instances share one) and in memory in development and tests. What may be cached is

@@ -20,6 +20,15 @@ const contract: unknown = JSON.parse(
 );
 
 it("shows what the service answers, and an allowance that is not recorded as unknown", async () => {
+  // jsdom has no layout. The phone tests exercise real resizing and keyboard scrolling.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
   api({ "GET /me/time-off?worker=w1": contract });
   render(TimeOffPanel, { workerPid: "w1" });
   const [, ...rows] = within(

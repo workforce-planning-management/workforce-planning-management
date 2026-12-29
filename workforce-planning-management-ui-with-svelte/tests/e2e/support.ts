@@ -193,3 +193,23 @@ export async function stubSignedIn(page: Page) {
     }),
   );
 }
+
+/** Check a panel at the phone size and theme selected by the test and save it for visual review. */
+export async function checkPhonePanel(
+  page: Page,
+  id: string,
+  theme: "light" | "dark",
+) {
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  const panel = page.getByTestId(id);
+  await settled(page);
+  await panel.screenshot({ path: `test-results/${id}-${theme}.png` });
+  expect(
+    await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  const result = await new AxeBuilder({ page })
+    .include(`[data-testid="${id}"]`)
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(result.violations).toEqual([]);
+}

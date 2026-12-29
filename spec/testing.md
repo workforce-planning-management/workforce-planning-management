@@ -161,8 +161,8 @@ cycle or a missing write fails the job even with `LOAD_BAR_MS=0`.
 99.62%, the whole service **98.01%** (86,631 of 88,386 lines, CI run 50628029573), and the interface **14.28%** from unit tests alone (1,936 of
 13,549 lines, run locally; its browser tests were not counted). **The service, 2026-12-24 (WPM-T802):** **98.64%** (85,889 of 87,075 lines, run
 locally); CI fails below **98%**, and below **99%** for the domain crate and the matcher. **The interface, built 2026-12-24 (WPM-T803):** `pnpm run coverage` joins its unit and
-browser tests, line by line. On 2026-12-29 the combined suites reached **95.95%** (13,767 of 14,348 lines, run locally).
-CI's `ui-coverage` job now fails below **95.75%**. The mobile apps' figures are
+browser tests, line by line. On 2026-12-29 the combined suites reached **96.02%** (13,807 of 14,380 lines, run locally).
+CI's `ui-coverage` job now fails below **95.85%**. The mobile apps' figures are
 reported in their workflow's summary, with no floor (WPM-T794). The floors are to rise to 99% in steps (WPM-T802, WPM-T803). See the [audit](../docs/audits/2026-12-22.md).
 
 An empty report cannot establish coverage (WPM-T831). Require measurable unit lines and executed browser

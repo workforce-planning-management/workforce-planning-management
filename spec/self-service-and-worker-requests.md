@@ -185,12 +185,16 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775 to T782 are b
 - A reply to a save or removal can clear or replace only the draft it was sent for. Text entered since
   then stays editable and is never marked saved. If a read after a write fails, retry only reads.
   Hide stale entries and decisions, and keep review drafts available without allowing a signature
-  until the latest version is known (WPM-T803, contact details, emergency contacts, backups, expenses and yearly reviews).
+  until the latest version is known (WPM-T803, contact details, emergency contacts, backups, expenses,
+  yearly reviews, time off, and reasonable adjustments). A refused agreement keeps its practical note
+  with that request. Confirm a cancellation by leave kind and dates, and a final adjustment decision
+  by category, without repeating private words (WPM-R33, WPM-R129).
 - One action has one idempotency key until it succeeds. While it is under way a second press sends nothing, and the page says that it is saving when
   that takes more than a moment. This holds for the mobile apps too, which show their own progress. (WPM-T778, WPM-D272)
 - A failed read says it failed, in the place of what it would have shown, and hides nothing else. It is never shown as empty, none or zero, and the
   records of the last organization chosen are never left under the name of the next. A secondary read that the service refuses is left out without
-  an error: nothing broke. (WPM-T779)
+  an error: nothing broke. On the worker record a table and its calendar appear only after the
+  corresponding read succeeds. A failed leave read must not make the calendar look free (WPM-T779, WPM-T803).
 - A number that cannot be read is refused, never dropped or replaced. (WPM-T780)
 - A write that cannot be taken back asks first, and names what it is about. One that is easily redone does not. (WPM-T828)
 

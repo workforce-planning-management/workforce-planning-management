@@ -9001,6 +9001,24 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       The production build, size check, and 79 focused cases passed. Inspected light and dark phone
       screenshots. Axe, lint, and Svelte checks passed.
       **Left:** 581 lines unexecuted, with a target of 99%. The live API and hosted CI were not tested.
+      **Part done (2026-12-29), WPM-R33, WPM-R129, WPM-R138, WPM-R247, WPM-R326, and WPM-R327:**
+      leave and adjustment forms wait for the current write and refresh. Late replies keep newer
+      drafts. Refused agreements keep the practical note with its request. Cancelling leave names
+      the kind and dates. Declining an adjustment or marking it in place names only the category.
+      A failed read no longer leaves a balance, a decision, or a seemingly free calendar. A retry
+      reads only. Sick leave omits the reason even when a stub supplies one. The worker's training
+      table formats certificate dates for the reader and links only to HTTPS courses.
+      At phone width axe reported “Scrollable region must have keyboard access”. The leave table
+      now takes focus when it overflows. Adjustment questions have visible labels.
+      **Verified locally:** 621 UI unit tests, including the coverage floor on overlapping and
+      complementary lines. The production build and size check passed. Of 93 focused Chromium cases,
+      89 passed and four were skipped. Inspected light and dark phone screenshots. Axe and arrow-key
+      scrolling passed, as did Svelte checks and lint. The first build exceeded Playwright's 120-second
+      limit, so the production build ran separately. The time-off contract test needed a ResizeObserver
+      stub for jsdom. The full coverage run used a longer build timeout. With a stubbed API, 697 cases
+      passed and 19 were skipped. Combined coverage reached **96.02%** (13,807 of 14,380 lines).
+      The floor rose to **95.85%**. **Left:** 573 lines unexecuted, with a target of 99%.
+      The live API and hosted CI were not run.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four

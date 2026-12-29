@@ -2,6 +2,7 @@
 // resignation, equality monitoring and workplace health requirements on one screen. The API is stubbed per test;
 // the spec checks what the page sends and what it refuses to show. `MY_DETAILS_SHOTS=<dir>` also writes screenshots.
 
+import { useTheme, checkPhonePanel } from "./support";
 import { expect, test, type Page } from "@playwright/test";
 
 async function signIn(page: Page) {
@@ -543,6 +544,7 @@ test("time off: the balance, a cancellable request, and a request without a reas
   await page.goto("/en-001/me/details");
   await expect(page.getByTestId("time-balances")).toContainText("17");
   await expect(page.getByTestId("time-requests")).toContainText("annual");
+  page.once("dialog", (d) => d.accept());
   await page.getByTestId("leave-cancel").click();
   await expect(page.getByTestId("leave-cancel")).toHaveCount(0);
   expect(sent.some((s) => s.url === "/me/leave-requests/l1/cancel")).toBe(true);
@@ -560,6 +562,188 @@ test("time off: the balance, a cancellable request, and a request without a reas
     end_on: "2026-11-03",
   });
 });
+
+// WPM-R129, WPM-R326. Editing while the first request is saving must not send the new draft.
+test("a refused leave request keeps its key and a late success keeps later edits", async ({
+  page,
+}) => {
+  await signIn(page);
+  await stub(page);
+  const release = Promise.withResolvers<void>();
+  const keys: string[] = [];
+  const bodies: unknown[] = [];
+  await page.route(
+    "**/api/proxy/me/leave-requests?worker=w1",
+    async (route) => {
+      keys.push(route.request().headers()["idempotency-key"]!);
+      bodies.push(route.request().postDataJSON());
+      if (keys.length === 1) return route.fulfill({ status: 422, json: {} });
+      await release.promise;
+      return route.fulfill({ json: { pid: "l3" } });
+    },
+  );
+  await page.goto("/en-001/me/details");
+  const send = page.getByTestId("leave-submit");
+  const from = page.getByTestId("leave-from");
+  const reason = page.getByTestId("leave-reason");
+  await from.fill("2027-02-01");
+  await page.getByTestId("leave-to").fill("2027-02-08");
+  await reason.fill(" Family visit ");
+  await send.click();
+  await expect(page.getByTestId("time-error")).toContainText(
+    "That was not accepted",
+  );
+  await expect(reason).toHaveValue(" Family visit ");
+  await send.click();
+  await expect.poll(() => keys.length).toBe(2);
+  await from.fill("2027-02-05");
+  await reason.fill("Another trip");
+  await reason.press("Enter");
+  await expect(send).toBeDisabled();
+  await expect(page.getByTestId("leave-cancel")).toBeDisabled();
+  release.resolve();
+  await expect(send).toBeEnabled();
+  await expect(from).toHaveValue("2027-02-05");
+  await expect(reason).toHaveValue("Another trip");
+  expect(keys[0]).toBeTruthy();
+  expect(keys).toEqual([keys[0], keys[0]]);
+  const body = {
+    kind: "annual",
+    start_on: "2027-02-01",
+    end_on: "2027-02-08",
+    reason: "Family visit",
+  };
+  expect(bodies).toEqual([body, body]);
+});
+
+test("cancelling leave asks by date and retry only reads fresh balances", async ({
+  page,
+}) => {
+  await signIn(page);
+  const sent = await stub(page);
+  await page.goto("/en-001/me/details");
+  const cancel = page.getByTestId("leave-cancel");
+  const reason = page.getByTestId("leave-reason");
+  await reason.fill("Next trip");
+  const messages: string[] = [];
+  page.on("dialog", async (dialog) => {
+    messages.push(dialog.message());
+    await (messages.length === 1 ? dialog.dismiss() : dialog.accept());
+  });
+  await cancel.click();
+  expect(messages[0]).toContain("2999");
+  const writes = () => sent.filter((s) => s.method !== "GET").map((s) => s.url);
+  expect(writes()).toHaveLength(0);
+  await page.route(
+    "**/api/proxy/me/time-off?worker=w1",
+    (route) => route.fulfill({ status: 500 }),
+    { times: 1 },
+  );
+  await cancel.click();
+  const retry = page.getByTestId("time-retry");
+  await expect(retry).toBeEnabled();
+  await expect(page.getByTestId("time-balances")).toHaveCount(0);
+  await expect(page.getByTestId("time-requests")).toHaveCount(0);
+  await expect(page.getByTestId("time-history")).toHaveCount(0);
+  await expect(reason).toHaveValue("Next trip");
+  await retry.click();
+  await expect(page.getByTestId("time-balances")).toContainText("17");
+  await expect(cancel).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expect(reason).toHaveValue("Next trip");
+  expect(writes()).toEqual(["/me/leave-requests/l1/cancel"]);
+});
+
+test("time off shows an unknown balance and never displays a sick leave reason (WPM-R129)", async ({
+  page,
+}) => {
+  await signIn(page);
+  await stub(page);
+  await page.route("**/api/proxy/me/time-off?worker=w1", (route) =>
+    route.fulfill({
+      json: {
+        as_of: "2026-02-01",
+        year: 2026,
+        history: [],
+        balances: [
+          {
+            kind: "sick",
+            entitled: null,
+            taken: 0,
+            booked: 1,
+            requested: 0,
+            remaining: null,
+          },
+        ],
+        requests: [
+          {
+            pid: "l2",
+            kind: "sick",
+            start_on: "2026-02-02",
+            end_on: "2026-02-02",
+            days: 1,
+            status: "approved",
+            reason: "Never display this",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/en-001/me/details");
+  await expect(page.getByTestId("leave-cancel")).toBeVisible();
+  await expect(page.getByTestId("time-requests")).not.toContainText(
+    "Never display this",
+  );
+  await expect(
+    page.getByTestId("time-balances").locator("td").last(),
+  ).toHaveText("unknown");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`time off distinguishes an empty year from a failed read on a phone, ${theme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await stub(page);
+    await page.goto("/en-001/me/details");
+    await useTheme(page, theme);
+    await expect(page.getByTestId("time-balances")).toBeVisible();
+    await checkPhonePanel(page, "my-time-off", theme);
+    const region = page.getByRole("region", { name: "Leave balances" });
+    await region.press("ArrowRight");
+    await expect
+      .poll(() => region.evaluate((node) => node.scrollLeft))
+      .toBeGreaterThan(0);
+    await page.route("**/api/proxy/me/time-off?worker=w1", (route) =>
+      route.fulfill({
+        json: {
+          as_of: "2026-01-01",
+          year: 2026,
+          history: [],
+          balances: [],
+          requests: [],
+        },
+      }),
+    );
+    await page.route(
+      "**/api/proxy/me/time-off?worker=w1",
+      (route) => route.fulfill({ status: 500 }),
+      { times: 1 },
+    );
+    await page.reload();
+    await expect(page.getByTestId("time-read-error")).toBeVisible();
+    await expect(page.getByTestId("time-requests")).toHaveCount(0);
+    await page.getByTestId("time-retry").click();
+    await expect(page.getByTestId("time-balances")).toContainText(
+      "No allowance",
+    );
+    await expect(page.getByTestId("time-requests")).toContainText(
+      "No requests",
+    );
+    await expect(page.getByTestId("time-read-error")).toHaveCount(0);
+  });
+}
 
 test("flexible working: accept a counter-proposal, appeal a refusal, send a new request", async ({
   page,
