@@ -35,6 +35,9 @@
   let view = $state<PadrView | null>(null);
   let steps = $state<Array<{ pid: string; label: string }>>([]);
   let error = $state<string | null>(null);
+  let readError = $state<string | null>(null);
+  let pending = $state(false);
+  const blocked = $derived(pending || readError !== null);
   let periodStart = $state("");
   let periodEnd = $state("");
   let summary = $state("");
@@ -46,6 +49,9 @@
   let filled = $state("");
   let filledFrom = $state("");
   let filledComment = $state("");
+  let draftPeriod = $state<string | null>(null);
+  const objectiveChanged = $derived(draftPeriod !== null);
+  let objectiveReset = $state(0);
   let shown = "";
 
   const draft = $derived({
@@ -58,14 +64,20 @@
       .map((row) => ({ need: row.need.trim(), plan_item_pid: row.plan_item_pid || null })),
   });
   const typed = $derived(JSON.stringify(draft));
+  const commentChanged = $derived(view?.role === "reviewee" && comment !== filledComment);
   const unsaved = $derived(view !== null && typed !== filled);
+  const hasDraft = $derived(unsaved || commentChanged || objectiveChanged);
   // The other person changed the review after this text was begun.
   const moved = $derived(unsaved && view !== null && view.revision !== filledFrom);
 
   const latest = $derived(view?.versions.at(-1) ?? null);
-  // An objective starts with this version's period, as a value for the form's date fields.
+  // Follow the version's period only while the proposal is untouched.
   const objectiveFrom = $derived(latest?.version.period_start ?? "");
   const objectiveTo = $derived(latest?.version.period_end ?? "");
+  const objectivePeriod = $derived(draftPeriod ?? `${objectiveFrom}/${objectiveTo}`);
+  function markObjective(changed: boolean) {
+    draftPeriod = changed ? objectivePeriod : null;
+  }
   const earlier = $derived((view?.versions.slice(0, -1) ?? []).toReversed());
   const writes = $derived(view?.role === "reviewer" || view?.role === "reviewee");
   const editable = $derived(writes && latest !== null && !latest.frozen);
@@ -97,10 +109,12 @@
       return { found, catalogue, plans };
     },
     ({ found, catalogue, plans }) => {
+      readError = null;
       const another = shown !== found.pid;
       if (another || !unsaved) fill(found);
       const written = found.versions.at(-1)?.version.reviewee_comment ?? "";
-      if (another || comment === filledComment) comment = filledComment = written;
+      if (another || comment === filledComment) comment = written;
+      filledComment = written;
       shown = found.pid;
       view = found;
       const named = new Map(catalogue.map((skill) => [skill.pid, skill.name]));
@@ -109,66 +123,81 @@
       );
     },
     (cause) => {
-      error = errorText(cause);
+      readError = errorText(cause);
     },
   );
 
   $effect(() => {
     void pid;
+    view = null;
+    draftPeriod = null;
+    shown = "";
+    error = readError = null;
     void load();
   });
 
-  async function run(action: () => Promise<unknown>) {
+  // A successful write does not give us the new signing revision. Keep the
+  // controls locked through the read, and let a failed read be retried alone.
+  async function run<T>(
+    action: () => Promise<T>,
+    saved?: (result: T) => void,
+    refused?: (cause: unknown) => Promise<void>,
+  ) {
+    if (blocked || !view) return;
+    const target = pid;
+    pending = true;
     error = null;
     try {
-      await action();
+      const result = await action();
+      if (target !== pid) return;
+      saved?.(result);
       await load();
     } catch (cause) {
-      error = errorText(cause);
+      if (target !== pid) return;
+      if (refused) await refused(cause);
+      else error = errorText(cause);
+    } finally {
+      pending = false;
     }
   }
 
-  async function save(event: SubmitEvent) {
+  function save(event: SubmitEvent) {
     event.preventDefault();
     if (!view) return;
-    error = null;
     const sent = typed;
-    try {
-      // While `moved`, what the review says now is on show beside the text, so saving is a choice to replace it.
-      const saved = await editPadr(pid, { ...draft, revision: moved ? view.revision : filledFrom });
-      filled = sent;
-      filledFrom = saved.revision;
-      await load();
-    } catch (cause) {
-      const said = errorText(cause);
-      // Changed or signed by the other person: read it again, and say which beside the text.
-      await load();
-      if (editable && !moved) error = said;
-    }
+    // While moved, the other person's version is on show beside the draft.
+    const revision = moved ? view.revision : filledFrom;
+    void run(
+      () => editPadr(pid, { ...draft, revision }),
+      (saved) => {
+        filled = sent;
+        filledFrom = saved.revision;
+      },
+      async (cause) => {
+        await load();
+        if (editable && !moved) error = errorText(cause);
+      },
+    );
   }
 
   /** Sign what is on show, and nothing else: when it changed, show it again and ask again. */
-  async function sign() {
-    if (!view || unsaved) return;
-    error = null;
+  function sign() {
+    if (!view || hasDraft) return;
     const read = view.sign_revision;
-    try {
-      await signPadr(pid, read);
-      await load();
-    } catch (cause) {
-      const said = errorText(cause);
-      if (conflicted(cause)) await load();
-      error = view.sign_revision === read ? said : t("padr.changedSign");
-    }
+    void run(
+      () => signPadr(pid, read),
+      undefined,
+      async (cause) => {
+        if (conflicted(cause)) await load();
+        error = view?.sign_revision === read ? errorText(cause) : t("padr.changedSign");
+      },
+    );
   }
 
   function saveComment(event: SubmitEvent) {
     event.preventDefault();
     const sent = comment;
-    void run(async () => {
-      await commentOnPadr(pid, sent);
-      filledComment = sent;
-    });
+    void run(() => commentOnPadr(pid, sent), () => { filledComment = sent; });
   }
 
   async function addObjective(body: GoalBody) {
@@ -183,10 +212,15 @@
 <p><a href={l(recordHref("/me/padr", myRecords(page.data), view?.worker_pid ?? ""))}>{t("padr.back")}</a></p>
 <h1>{t("padr.title")}{#if view}: {view.display_name}{/if}</h1>
 
-{#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
+{#if readError}
+  <ErrorNote testid="padr-read-error" prefixed message={readError} />
+  <button type="button" data-testid="padr-retry" disabled={pending} onclick={load}>{t("common.retry")}</button>
+{:else if error}
+  <ErrorNote testid="error" prefixed message={error} />
+{/if}
 
 {#if !view || !latest}
-  {#if !error}<p>{t("common.loading")}</p>{/if}
+  {#if !readError && !error}<p>{t("common.loading")}</p>{/if}
 {:else}
   <p class="muted" data-testid="padr-version">{tf("padr.version", { version: latest.version.version })}</p>
   {#if view.completed_on}
@@ -194,10 +228,10 @@
   {/if}
 
   {#snippet dropMine()}
-    <button type="button" data-testid="padr-drop" onclick={() => view && fill(view)}>{t("padr.dropMine")}</button>
+    {#if !blocked}<button type="button" data-testid="padr-drop" onclick={() => view && fill(view)}>{t("padr.dropMine")}</button>{/if}
   {/snippet}
 
-  {#if editable && moved}
+  {#if editable && moved && !blocked}
     <div class="moved" data-testid="padr-moved">
       <p role="alert">{t("padr.changedEdit")}</p>
       <h2>{t("padr.nowSays")}</h2>
@@ -247,7 +281,7 @@
       <button type="button" data-testid="padr-add-need" onclick={() => needs.push({ need: "", plan_item_pid: null })}>
         {t("padr.addNeed")}
       </button>
-      <button type="submit" data-testid="padr-save">{t("common.save")}</button>
+      <button type="submit" data-testid="padr-save" disabled={blocked}>{t("common.save")}</button>
     </form>
 
     <h2>{t("padr.objectives")}</h2>
@@ -261,20 +295,30 @@
     {:else}
       <p class="muted" data-testid="padr-no-objectives">{t("padr.noObjectives")}</p>
     {/each}
+  {:else}
+    <PadrVersionView version={latest} {stepLabels} liveObjectives={view.objectives} onchange={load} />
+  {/if}
+
+  {#if editable || objectiveChanged}
     <details class="panel" data-testid="padr-add-objective">
       <summary>{t("padr.addObjective")}</summary>
-      {#key `${objectiveFrom}/${objectiveTo}`}
+      {#if !editable}<p role="alert">{t("padr.signedMeanwhile")}</p>{/if}
+      {#key `${objectivePeriod}/${objectiveReset}`}
         <GoalForm
           workerPid={view.worker_pid}
           startsOn={objectiveFrom}
           endsOn={objectiveTo}
           submitLabel={t("goals.proposeButton")}
+          bind:pending
+          bind:dirty={() => objectiveChanged, markObjective}
+          disabled={!editable || readError !== null}
           submit={addObjective}
         />
       {/key}
+      {#if objectiveChanged && !blocked}
+        <button type="button" data-testid="padr-objective-drop" onclick={() => { draftPeriod = null; objectiveReset++; }}>{t("padr.dropMine")}</button>
+      {/if}
     </details>
-  {:else}
-    <PadrVersionView version={latest} {stepLabels} liveObjectives={view.objectives} onchange={load} />
   {/if}
 
   <section class="panel" data-testid="padr-signatures">
@@ -292,13 +336,13 @@
       <button
         type="button"
         data-testid="padr-sign"
-        disabled={unsaved}
-        aria-describedby={unsaved ? "padr-save-first" : undefined}
+        disabled={blocked || hasDraft}
+        aria-describedby={hasDraft ? "padr-save-first" : undefined}
         onclick={() => void sign()}>{t("padr.sign")}</button
       >
-      {#if unsaved}
+      {#if hasDraft}
         <p id="padr-save-first" data-testid="padr-save-first">{t("padr.saveFirst")}</p>
-        {#if editable && !moved}{@render dropMine()}{/if}
+        {#if editable && !moved && unsaved}{@render dropMine()}{/if}
       {/if}
     {/if}
   </section>
@@ -309,14 +353,17 @@
         {t("padr.comment")}
         <textarea bind:value={comment} maxlength="2000" rows="3" data-testid="padr-comment"></textarea>
       </label>
-      <button type="submit" data-testid="padr-comment-save">{t("common.save")}</button>
+      <button type="submit" data-testid="padr-comment-save" disabled={blocked}>{t("common.save")}</button>
+      {#if commentChanged && !blocked}
+        <button type="button" data-testid="padr-comment-drop" onclick={() => (comment = filledComment)}>{t("padr.dropMine")}</button>
+      {/if}
     </form>
   {:else if latest.version.reviewee_comment}
     <p data-testid="padr-comment-read">{t("padr.comment")}: {latest.version.reviewee_comment}</p>
   {/if}
 
   {#if writes && latest.frozen}
-    <button type="button" data-testid="padr-correct" onclick={() => void run(() => correctPadr(pid))}>{t("padr.correct")}</button>
+    <button type="button" data-testid="padr-correct" disabled={blocked || hasDraft} onclick={() => void run(() => correctPadr(pid))}>{t("padr.correct")}</button>
     <p class="muted">{t("padr.correctHint")}</p>
   {/if}
 

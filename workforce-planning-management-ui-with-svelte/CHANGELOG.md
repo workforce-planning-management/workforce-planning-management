@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Raised the combined line coverage minimum from 95% to 95.5%. New tests exercise delayed and
-  failed contact writes, partial backup reads, and the server's locale handling (WPM-T803).
+- Raised the combined line coverage minimum from 95% to 95.75%. New tests exercise delayed and
+  failed writes for contacts, expenses, and yearly reviews, partial backup reads, and the server's
+  locale handling (WPM-T803).
 
 - `pnpm check` now fails on warnings. Replaced deprecated template declarations, class directives
   and the sign-in form action with their Svelte 5 and SvelteKit 3 equivalents (WPM-T855).
@@ -31,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.oci.tar` archive, given a CycloneDX 1.5 SBOM and SLSA v1.0 provenance, and signed by `scripts/container-release.sh`.
 
 ### Fixed
+
+- Expense forms keep draft titles and items when an earlier save finishes. Irreversible decisions
+  ask for confirmation by claim title. Failed reads can be retried without repeating a write (WPM-T803).
+- Yearly reviews wait for a fresh read before signing. Later comments and objective titles survive
+  earlier saves. A person can drop a comment edit or an objective draft separately. An objective
+  drafted while the other person signs stays available to copy (WPM-T803).
 
 - Saving contact details, an emergency contact, or a backup keeps any text entered while the reply
   was pending. The forms prevent overlapping writes. A failed refresh drops obsolete records and

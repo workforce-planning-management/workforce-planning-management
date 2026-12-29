@@ -8961,6 +8961,17 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       26 focused browser cases, light and dark phone screenshots inspected, axe, lint, and Svelte checks passed.
       One rota case timed out on the first run and passed three repeats and the full rerun.
       **Left:** 606 lines unexecuted, with a target of 99%. The live API and hosted CI were not tested.
+      **Part done (2026-12-29), WPM-R55, WPM-R172, WPM-R326, and WPM-R327:** a second press could create
+      a second claim, an item refusal could overwrite newer input, and a failed refresh could leave an old
+      decision on screen. The expense panels now keep later edits, wait for writes to finish, and retry
+      failed reads independently. Cancellation, approval, rejection, and reimbursement ask first by title.
+      The yearly review waits for a fresh signing revision and for the person to save or drop each draft.
+      If the other person signs, a proposed objective stays available to copy.
+      **Verified locally:** 620 unit tests and 685 Chromium tests with a stubbed API (19 skipped).
+      Combined coverage reached **95.95%** (13,767 of 14,348 lines). The floor rose to **95.75%**.
+      The production build, size check, and 79 focused cases passed. Inspected light and dark phone
+      screenshots. Axe, lint, and Svelte checks passed.
+      **Left:** 581 lines unexecuted, with a target of 99%. The live API and hosted CI were not tested.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four

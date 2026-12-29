@@ -16,6 +16,9 @@
     workerPid,
     submit,
     submitLabel,
+    pending = $bindable(false),
+    dirty = $bindable(false),
+    disabled = false,
     initial = null,
     reread,
     startsOn = "",
@@ -25,6 +28,9 @@
     /** `revision` is the reading of `initial` that the text answers; it is empty for a new goal. */
     submit: (body: GoalBody, revision: string) => Promise<unknown>;
     submitLabel: string;
+    pending?: boolean;
+    dirty?: boolean;
+    disabled?: boolean;
     initial?: GoalView | null;
     /** Read `initial` again, after the other person changed it: what is typed here stays (WPM-T777). */
     reread?: () => void | Promise<void>;
@@ -41,6 +47,7 @@
   const others = seed.measures.slice(1);
 
   let error = $state<string | null>(null);
+  let edits = 0;
   let revision = untrack(() => initial?.revision ?? "");
   let skills = $state<Option[]>([]);
   let steps = $state<Option[]>([]);
@@ -87,6 +94,8 @@
 
   async function send(event: SubmitEvent) {
     event.preventDefault();
+    if (pending || disabled) return;
+    const sent = edits;
     error = null;
     const number = measureKind === "number";
     const body: GoalBody = {
@@ -119,11 +128,13 @@
         })),
       ],
     };
+    pending = true;
     try {
       await submit(body, revision);
-      if (!seed.goal) {
+      if (!seed.goal && sent === edits) {
         title = description = measureName = unit = skillPid = planItemPid = alignsTo = "";
         startValue = targetValue = skillTarget = null;
+        dirty = false;
       }
     } catch (cause) {
       const said = errorText(cause);
@@ -132,11 +143,13 @@
       // What it says now is on the card above the form, so saving again is a choice to replace it.
       error = now === revision ? said : t("goals.changedEdit");
       revision = now;
+    } finally {
+      pending = false;
     }
   }
 </script>
 
-<form onsubmit={send} data-testid="goal-form">
+<form onsubmit={send} oninput={() => { edits++; dirty = true; }} data-testid="goal-form">
   {#if error}<ErrorNote testid="goal-form-error" message={error} />{/if}
   <label>{t("goals.goalTitle")} <input bind:value={title} required maxlength="200" data-testid="goal-title" /></label>
   <label>{t("goals.description")} <input bind:value={description} maxlength="2000" /></label>
@@ -186,7 +199,7 @@
     </label>
     <p class="muted">{t("goals.alignsHint")}</p>
   </details>
-  <button type="submit" data-testid="goal-propose">{submitLabel}</button>
+  <button type="submit" data-testid="goal-propose" disabled={pending || disabled}>{submitLabel}</button>
 </form>
 
 <style>

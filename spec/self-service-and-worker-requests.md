@@ -183,8 +183,9 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; T775 to T782 are b
 - Typed text stays after a reload or a refusal, and a write over a version the writer has not read is refused (WPM-D271). The person is shown
   what the record says now beside their own text, and chooses. Nothing is signed while there is unsaved text. (WPM-T777)
 - A reply to a save or removal can clear or replace only the draft it was sent for. Text entered since
-  then stays editable and is never marked saved. If a list cannot be read back, retry reads the list
-  without repeating the write or showing the old entries (WPM-T803, contact details, emergency contacts and backups).
+  then stays editable and is never marked saved. If a read after a write fails, retry only reads.
+  Hide stale entries and decisions, and keep review drafts available without allowing a signature
+  until the latest version is known (WPM-T803, contact details, emergency contacts, backups, expenses and yearly reviews).
 - One action has one idempotency key until it succeeds. While it is under way a second press sends nothing, and the page says that it is saving when
   that takes more than a moment. This holds for the mobile apps too, which show their own progress. (WPM-T778, WPM-D272)
 - A failed read says it failed, in the place of what it would have shown, and hides nothing else. It is never shown as empty, none or zero, and the
