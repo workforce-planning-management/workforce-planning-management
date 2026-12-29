@@ -24,7 +24,7 @@ from individual runs.
 Run `pnpm install && pnpm dev` with the API on port 1241. Run `pnpm test` for
 unit tests and `pnpm exec playwright test` for the browser suite with a
 stubbed API. `pnpm run coverage` measures both together and fails below
-96.15% of lines (WPM-T803).
+96.35% of lines (WPM-T803).
 
 ## Environment variables
 

@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Raised the combined line coverage minimum from 95% to 96.15%. New tests exercise delayed and
-  failed writes for contacts, leave, adjustments, expenses, planning, and yearly reviews, partial backup
+- Raised the combined line coverage minimum from 95% to 96.35%. New tests exercise delayed and
+  failed writes for contacts, leave, adjustments, expenses, planning, conversions and yearly reviews, partial backup
   reads, and the server's locale handling (WPM-T803).
 
 - `pnpm check` now fails on warnings. Replaced deprecated template declarations, class directives

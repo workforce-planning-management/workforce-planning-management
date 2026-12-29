@@ -9087,6 +9087,8 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       The latter include axe checks on the refused proposal. Inspected the light and dark
       phone screenshots and the approved plan on desktop. The size checks, Svelte checks
       and lint passed. The browser used a stubbed API.
+      The full coverage run passed 725 Chromium tests and skipped 19. The combined
+      suites covered **96.50%** (13,935 of 14,441 lines). The floor rose to **96.35%**.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four
@@ -9431,3 +9433,30 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       CPD registration status and the calendar. Inspected light and dark screenshots, the rota and the CEO
       dashboard. The full Chromium run passed 672 tests. All 19 opt-in screenshot tests passed separately
       with their output directories set. No mail sent or live sign-in tested.
+
+### Contingent workforce and coverage handoff (2026-12-29)
+
+Continue on `review/2026-12-28`. Commit `fe807d40` fixes conversion refreshes,
+stale worker lists and partial report failures. Commit `523e1731` adds domain
+tests for reminders, snapshots and forecasts. The fixes and tests are local.
+
+- **WPM-T803** remains open. The target is 99%, with 506 lines still unexecuted.
+  Start with `src/routes/capacity/+page.svelte` (16 missed lines). Exercise skill
+  selection and minimum proficiency, invalid reservations and FTE, and a pool
+  without a work limit. Then cover `src/routes/metrics/+page.svelte` (15 missed
+  lines) with populated spans of control, hiring times and translated insights.
+  In the UI directory run `pnpm run coverage` to regenerate `coverage/lines.json`.
+  The contingent page reached 172 of 172 lines. The report marks the confirmation
+  expression in `ConversionPanel.svelte` as missed despite the dialog tests.
+  Check the source mapping before adding another test for that expression.
+- **WPM-T727** remains open. Run `python3 scripts/trace.py --json` from the
+  repository root. Of 283 built requirements, 85 still lack a test citation.
+  Check the assertions against the requirement before citing it. The review of
+  deliberate departures and phase order is also outstanding.
+- **Verification limits.** The full Chromium suite used a coverage build and
+  stubbed responses. The production build ran the 31 contingent cases. The
+  local build had extra startup time under load. Rust checks covered domain
+  tests, formatting and Clippy. The live API, PostgreSQL suite and hosted CI
+  were not run. For an integration check, approve and complete a synthetic
+  worker's conversion to a different department, then check the engagement,
+  department and absence of another proposal after reloading the worker.
