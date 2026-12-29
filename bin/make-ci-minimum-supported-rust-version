@@ -3,7 +3,7 @@
 # after it (N-1). The MSRV is read from the first `rust-version` in a workspace Cargo.toml.
 set -euo pipefail
 
-# The service and the domain crate declare 1.98 like the matcher (0.2.0 and later), so no declaration is ignored.
+# The service, domain crate, entity-ref, load tests, and matcher all declare 1.99, so no declaration is ignored.
 flags=""
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

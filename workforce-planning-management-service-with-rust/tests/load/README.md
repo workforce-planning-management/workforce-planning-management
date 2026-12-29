@@ -5,7 +5,7 @@ locally in one process. The generator sends no credentials.
 
 ## Run the CI smoke test
 
-From the repository root, with Rust 1.98 or later, Podman, curl, Python 3, and
+From the repository root, with Rust 1.99 or later, Podman, curl, Python 3, and
 `oha` installed, run the following commands.
 
 ```sh

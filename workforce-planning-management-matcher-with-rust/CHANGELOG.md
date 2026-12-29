@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Raise `rust-version` to `1.99` (N-2 MSRV for stable Rust 1.101.0; WPM-T857).
+
 ## 0.3.3 (2026-12-26)
 
 - `jiff` 1.1.1.

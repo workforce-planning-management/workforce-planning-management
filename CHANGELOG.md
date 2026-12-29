@@ -43,6 +43,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Rust MSRV raised to `1.99` (`N-2` for stable Rust `1.101.0`) across the matcher,
+  `entity-ref`, domain, load-test, and service manifests (WPM-T857).
+
 - Release assets are now named for their architecture (`wpm-api-amd64.oci.tar`, `release-manifest-arm64.json`), so
   verifying a release needs `scripts/container-verify.sh --arch amd64` (or `arm64`). Bundles from earlier releases
   still verify without `--arch`.

@@ -9446,6 +9446,15 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       CPD registration status and the calendar. Inspected light and dark screenshots, the rota and the CEO
       dashboard. The full Chromium run passed 672 tests. All 19 opt-in screenshot tests passed separately
       with their output directories set. No mail sent or live sign-in tested.
+- [x] WPM-T857 (2026-12-29) **Raise Rust MSRV to `1.99` (`N-2` for stable `1.101.0`).** *([rust-msrv-n-minus-2](rust-msrv-n-minus-2/index.md))*
+      Updated `rust-version` from `"1.98"` to `"1.99"` in the matcher, `entity-ref`, domain, and load-test
+      manifests (the service manifest already declared `"1.99"`), bringing every Rust crate into alignment on
+      `1.99`. Updated `spec/rust-msrv-n-minus-2/index.md`, `AGENTS/testing-and-verification.md`,
+      `tests/load/README.md`, `.github/workflows/ci.yml` comments, `bin/make-ci-minimum-supported-rust-version`
+      comments, and changelogs; `rust-toolchain.toml` stays at `1.100.1`. **Verified:** `rustup run 1.99 cargo check --locked`
+      passed on the matcher (`--all-targets`), `entity-ref`, domain (`--all-targets`), load tests (`--all-targets`),
+      and service (`--lib --bins`), plus `status.py`, `llms.py`, `check-links.py`, `check-days.py`,
+      `check-actions-pinned.py`, `check-job-timeouts.py`, and `rumdl`. Hosted CI was not run.
 
 ### Contingent workforce and coverage handoff (2026-12-29)
 

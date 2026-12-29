@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Raise `rust-version` to `1.99` (N-2 MSRV for stable Rust 1.101.0; WPM-T857).
+
 ### Added
 
 - Tests compare overdue engagements with HR's list and check how becoming permanent
