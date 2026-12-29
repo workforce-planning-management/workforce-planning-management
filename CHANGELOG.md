@@ -37,6 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Scheduled daily `link_token_purge` task (`04:45` UTC, tag `wpm`) deleting expired single-use
+  link token hashes (`link_tokens`), closing threat model T32's recurring purge gap (WPM-T858).
+
 - `GET /metrics.prom` now exposes `idempotency_cleanup_lag_seconds` (seconds the oldest expired
   idempotency replay copy has waited past its keep period, with no identities or payloads), and
   `spec/operations/backup-and-restore.md` records the post-restore and downtime purge deadline

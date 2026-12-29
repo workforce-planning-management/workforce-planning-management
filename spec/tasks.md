@@ -9489,6 +9489,11 @@ A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks
       passed on the matcher (`--all-targets`), `entity-ref`, domain (`--all-targets`), load tests (`--all-targets`),
       and service (`--lib --bins`), plus `status.py`, `llms.py`, `check-links.py`, `check-days.py`,
       `check-actions-pinned.py`, `check-job-timeouts.py`, and `rumdl`. Hosted CI was not run.
+- [x] WPM-T858 (2026-12-29) **Schedule daily expiry purge for single-use link tokens (threat model T32).**
+      Added `tasks::link_token_purge::LinkTokenPurge` wrapping `models::link_tokens::purge_expired`, registered it in
+      `src/app.rs` and `src/scheduler.rs` (daily at `04:45` UTC on tag `wpm`), documented it in `spec/operations/deployment.md`,
+      and updated threat model row T32 to `Mitigated (tested)`. Verified with `scheduler::tests::the_deployment_guide_names_every_scheduled_task`,
+      `checks::scheduler_config`, `clippy`, `rustup run 1.99 cargo check`, `check-links.py`, `check-days.py`, `status.py`, `llms.py`, and `rumdl`.
 
 ### Contingent workforce and coverage handoff (2026-12-29)
 

@@ -882,6 +882,7 @@ impl App {
         tasks.register(tasks::import_sfiaplus::ImportSfiaplus);
         tasks.register(tasks::verify_audit_chain::VerifyAuditChain);
         tasks.register(tasks::idempotency_purge::IdempotencyPurge);
+        tasks.register(tasks::link_token_purge::LinkTokenPurge);
         tasks.register(tasks::webhook_log_purge::WebhookLogPurge);
         tasks.register(tasks::deployment_rename::DeploymentRename);
         // tasks-inject (do not remove)

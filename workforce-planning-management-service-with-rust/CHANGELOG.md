@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Daily `link_token_purge` scheduled task removing expired `link_tokens` hashes (threat model T32,
+  WPM-T858).
+
 - Concern-route directory and owner-entered quarterly counts (`concern_routes`,
   `concern_route_quarterly_counts`, migration 160; `GET`/`POST /api/concern-routes`,
   `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`) with small-group floor suppression

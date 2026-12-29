@@ -273,6 +273,7 @@ which has one series for each job that has ever succeeded. A job run by cron or 
 | `task coverage_expiry_reminders` | daily | Tells an organization's HR that workers' compensation or liability cover ends within 60 calendar days (`days_ahead:N`) or has ended |
 | `task idempotency_purge` | hourly | Deletes the stored replay copies of keyed requests once they are a calendar day old, even when nobody is calling ([retention-schedule](../governance/retention-schedule.md)); prints the count deleted, the count left and how long the oldest waited |
 | `task webhook_log_purge` | daily | Deletes webhook deliveries past their keep period: 30 calendar days once delivered, 90 once given up ([retention-schedule](../governance/retention-schedule.md)); prints the count |
+| `task link_token_purge` | daily | Deletes expired single-use link token hashes (`link_tokens`); prints the count (WPM-T858) |
 | `task policy_reminders` | daily | Reminds workers who have not acknowledged a policy aimed at them, once the day due is within 3 calendar days (or past); once per version |
 | `POST /api/retention/sweep` | daily or weekly | Hard-deletes rows past their kind's retention horizon (an admin action) |
 | `scripts/backup.sh` | nightly or more often | [backup-and-restore.md](backup-and-restore.md) |
