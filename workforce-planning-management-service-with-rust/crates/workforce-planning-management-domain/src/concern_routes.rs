@@ -163,19 +163,16 @@ pub fn publish_counts(entered: Option<QuarterlyCounts>, floor: usize) -> Publish
     let Some(counts) = entered else {
         return PublishedCounts::Unknown;
     };
-    let effective_floor = floor.max(1);
     let Ok(received_u) = usize::try_from(counts.received) else {
         return PublishedCounts::Unknown;
     };
-    if !suppression::visible(received_u, effective_floor) {
-        return PublishedCounts::Withheld {
-            floor: effective_floor,
-        };
+    if !suppression::visible(received_u, floor) {
+        return PublishedCounts::Withheld { floor };
     }
     PublishedCounts::Shown {
         received: counts.received,
-        answered_in_time: filter_cell(counts.answered_in_time, effective_floor),
-        led_to_change: filter_cell(counts.led_to_change, effective_floor),
+        answered_in_time: filter_cell(counts.answered_in_time, floor),
+        led_to_change: filter_cell(counts.led_to_change, floor),
     }
 }
 

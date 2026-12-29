@@ -62,6 +62,10 @@ const CHILD_LEFT_OUT: &[(&str, &str)] = &[
         "The history of a post, whoever held it: no column says who. The person's own tenures are exported and cut on erasure.",
     ),
     (
+        "position_temporary_covers",
+        "Post-level temporary cover history (WPM-R291, WPM-D131): no column names a person or worker.",
+    ),
+    (
         "injury_reports",
         "Exported. Kept on erasure with the statutory record, which loses the person (WPM-D179): when and how a report went, and its reference.",
     ),

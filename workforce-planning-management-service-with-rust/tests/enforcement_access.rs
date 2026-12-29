@@ -241,7 +241,10 @@ const TABLE: &[Row] = &[
     row("positions", Hr, true, 200, 404, ""),
     row("positions/critical-continuity", Hr, false, 200, 404, ""),
     row("positions/establishment", Hr, false, 200, 404, ""),
+    row("positions/temporary-cover-summary", Hr, false, 200, 404, ""),
     row("positions/vacancy-age", Hr, false, 200, 404, ""),
+    row("positions/{}/temporary-covers", Hr, false, 200, 404, ""),
+    row("concern-routes", Hr, false, 200, 404, ""),
     row("pulse-surveys/results", Hr, false, 200, 200, ""),
     row("pulse-surveys/{}/results", Hr, false, 200, 200, ""),
     row("me/credentials", Own, false, 200, 200, ""),
@@ -445,6 +448,7 @@ async fn every_route_left_to_its_controller_answers_as_the_table_says() {
                 "announcements" => pid(&announcement), "appraisals" => pid(&appraisal), "assessments" => pid(&assessment),
                 "development-plans" => pid(&plan), "expense-claims" => pid(&claim), "groups" => pid(&group), "movements" => pid(&movement),
                 "pulse-surveys" => pid(&survey), "reviews" => pid(&review), "me" => pid(&padr), "webhook-subscriptions" => pid(&hook),
+                "positions" => pid(&post_),
                 _ if *route == "workers/{}/downline-aspirations" => w_boss.clone(),
                 _ => w.clone(),
             };
