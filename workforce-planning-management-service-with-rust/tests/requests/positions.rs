@@ -757,3 +757,121 @@ async fn a_frozen_post_keeps_its_review_date_when_its_holder_leaves() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-R291, WPM-D131, WPM-T651: three renewals of three months read as nine months for the post;
+/// acting_up, secondment and interim stay separate beside the total; temporary cover does not fill
+/// the vacancy in the establishment; no person is named or ranked.
+async fn temporary_covers_sum_renewals_keep_categories_separate_and_leave_vacancy_open() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let post = seat(&request, &org, "CC-TC", 100).await;
+        assert_eq!(go(&request, &post, "approved").await.0, 200);
+
+        // Invalid category or end_plan is refused with 422.
+        assert_eq!(
+            request
+                .post(&format!("/api/positions/{post}/temporary-covers"))
+                .json(&json!({
+                    "category": "merged",
+                    "starts_on": "2025-01-01",
+                    "ends_on": "2025-04-01",
+                    "end_plan": "recruit",
+                }))
+                .await
+                .status_code(),
+            422
+        );
+
+        // Three consecutive 3-month acting_up renewals on the same post.
+        for (start, end) in [
+            ("2025-01-01", "2025-04-01"),
+            ("2025-04-01", "2025-07-01"),
+            ("2025-07-01", "2025-10-01"),
+        ] {
+            let res = request
+                .post(&format!("/api/positions/{post}/temporary-covers"))
+                .json(&json!({
+                    "category": "acting_up",
+                    "starts_on": start,
+                    "ends_on": end,
+                    "actual_ended_on": end,
+                    "end_plan": "recruit",
+                }))
+                .await;
+            assert_eq!(res.status_code(), 200, "{}", res.text());
+        }
+
+        // A second post with an interim cover.
+        let post2 = seat(&request, &org, "CC-TC", 100).await;
+        assert_eq!(go(&request, &post2, "approved").await.0, 200);
+        let today = workforce_planning_management::dates::today();
+        let start2 = (today - workforce_planning_management::dates::days(30)).to_string();
+        let end2 = (today + workforce_planning_management::dates::days(60)).to_string();
+        request
+            .post(&format!("/api/positions/{post2}/temporary-covers"))
+            .json(&json!({
+                "category": "interim",
+                "starts_on": start2,
+                "ends_on": end2,
+                "end_plan": "recruit",
+            }))
+            .await
+            .assert_status_ok();
+
+        // Post 1 summary: 3 renewals = 273 calendar days, acting_up separate from secondment/interim, fills_vacancy false.
+        let list: Value = request
+            .get(&format!("/api/positions/{post}/temporary-covers"))
+            .await
+            .json();
+        assert_eq!(list["covers"].as_array().unwrap().len(), 3);
+        assert_eq!(list["summary"]["fills_vacancy"], false);
+        assert_eq!(list["summary"]["total_calendar_days"], 273);
+        assert_eq!(
+            list["summary"]["by_category"]["acting_up"]["calendar_days"],
+            273
+        );
+        assert_eq!(
+            list["summary"]["by_category"]["secondment"]["arrangements"],
+            0
+        );
+        assert_eq!(list["summary"]["by_category"]["interim"]["arrangements"], 0);
+
+        // Organization summary keeps acting_up, secondment, and interim separate beside the total.
+        let org_summary: Value = request
+            .get(&format!(
+                "/api/positions/temporary-cover-summary?organization={org}"
+            ))
+            .await
+            .json();
+        assert_eq!(org_summary["report"]["fills_vacancy"], false);
+        assert_eq!(org_summary["report"]["posts_with_cover"], 2);
+        assert_eq!(
+            org_summary["report"]["by_category"]["acting_up"]["calendar_days"],
+            273
+        );
+        assert_eq!(
+            org_summary["report"]["by_category"]["interim"]["calendar_days"],
+            30
+        );
+        assert_eq!(org_summary["report"]["total_calendar_days"], 303);
+        assert_eq!(org_summary["report"]["active_by_end_plan"]["recruit"], 1);
+
+        // WPM-D131: establishment still shows both posts as vacant (200 FTE percent vacant, 0 held).
+        let est: Value = request
+            .get(&format!("/api/positions/establishment?organization={org}"))
+            .await
+            .json();
+        let cc = est["cost_centres"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["cost_centre"] == "CC-TC")
+            .unwrap();
+        assert_eq!(cc["held"], json!({ "status": "known", "percent": 0 }));
+        assert_eq!(cc["vacant"], json!({ "status": "known", "percent": 200 }));
+    })
+    .await;
+}

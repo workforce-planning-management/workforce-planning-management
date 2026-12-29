@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `temporary_cover` module (`CATEGORIES`, `END_PLANS`, `check_cover`, `summarize_post`,
+  `summarize_organization`) keeping `acting_up`, `secondment`, and `interim` separate beside total
+  calendar days and enforcing `fills_vacancy = false` (WPM-R291, WPM-D131, WPM-T651).
+
 - `requisition_history` module (`check_move`, `stage_durations`, `summarize_pipeline`, `MOVE_REASONS`),
   `lifecycle::REQUISITION_EXTENDED`, `lifecycle::requisition_transitions`, `lifecycle::is_requisition_return`,
   and expanded `tokens::REQUISITION_STATUSES` / `lifecycle::HIRING` (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650).

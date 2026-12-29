@@ -181,6 +181,7 @@ pub mod skill_merge;
 pub mod statutory_overtime;
 pub mod suppression;
 pub mod talent;
+pub mod temporary_cover;
 pub mod tenant_pin;
 pub mod time_off;
 pub mod tokens;

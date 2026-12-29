@@ -18,6 +18,7 @@ use crate::models::_entities::{position_holders, positions};
 use crate::rules::equality_monitoring::DEFAULT_FLOOR;
 use crate::rules::position::{self as rules, Facts, Holding, Seat};
 use crate::rules::position_history::{self as history, Freeze};
+use crate::rules::temporary_cover;
 
 /// Whether the caller may see who holds a position: HR, payroll, service and administrators, or anyone when sign-in is off.
 async fn sees_holders(
@@ -1151,6 +1152,208 @@ async fn critical_continuity(
     }))
 }
 
+#[derive(Debug, Deserialize)]
+struct TemporaryCoverPayload {
+    category: String,
+    starts_on: Date,
+    #[serde(default)]
+    ends_on: Option<Date>,
+    #[serde(default)]
+    actual_ended_on: Option<Date>,
+    end_plan: String,
+    #[serde(default)]
+    substantive_position_pid: Option<Uuid>,
+}
+
+/// `POST /api/positions/{pid}/temporary-covers` — record an `acting_up`, `secondment`, or `interim` cover
+/// arrangement on a position (WPM-R291, WPM-D131). Never sets `holder_worker_pid`: temporary cover does not
+/// fill a vacancy in the establishment. Audited in the same transaction.
+#[debug_handler]
+async fn create_temporary_cover(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+    Json(payload): Json<TemporaryCoverPayload>,
+) -> Result<Response> {
+    let position = sqlx::query!(
+        "SELECT pid, organization_ref, state FROM positions WHERE pid = $1",
+        pid,
+    )
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    ensure_org_in_scope(&ctx, &caller, &position.organization_ref).await?;
+    if position.state == "abolished" {
+        return Err(unprocessable(
+            "cannot record temporary cover on an abolished position",
+        ));
+    }
+    temporary_cover::check_cover(&temporary_cover::CoverInput {
+        category: &payload.category,
+        starts_on: payload.starts_on,
+        ends_on: payload.ends_on,
+        actual_ended_on: payload.actual_ended_on,
+        end_plan: &payload.end_plan,
+    })
+    .map_err(|errs| unprocessable(&errs.join("; ")))?;
+
+    let mut tx = db::pool(&ctx).begin().await?;
+    if let Some(sub_pid) = payload.substantive_position_pid {
+        let sub_exists = sqlx::query_scalar!(
+            "SELECT id FROM positions WHERE pid = $1 AND organization_ref = $2",
+            sub_pid,
+            position.organization_ref,
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        if sub_exists.is_none() {
+            return Err(unprocessable(
+                "substantive_position_pid names no position of this organization",
+            ));
+        }
+    }
+    let cover_pid = Uuid::new_v4();
+    sqlx::query!(
+        "INSERT INTO position_temporary_covers
+             (pid, position_pid, organization_ref, category, substantive_position_pid,
+              starts_on, ends_on, actual_ended_on, end_plan, recorded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        cover_pid,
+        position.pid,
+        position.organization_ref,
+        payload.category,
+        payload.substantive_position_pid,
+        SqlDate(payload.starts_on),
+        payload.ends_on.map(SqlDate),
+        payload.actual_ended_on.map(SqlDate),
+        payload.end_plan,
+        caller.actor(),
+    )
+    .execute(&mut *tx)
+    .await?;
+    db::audit(
+        &mut tx,
+        "position",
+        position.pid,
+        "position_temporary_cover_recorded",
+        caller.actor(),
+        Some(json!({
+            "cover_pid": cover_pid,
+            "category": payload.category,
+            "end_plan": payload.end_plan,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+    format::json(json!({ "pid": cover_pid, "position_pid": position.pid }))
+}
+
+/// `GET /api/positions/{pid}/temporary-covers` — list temporary cover spans on one post with whole-length
+/// totals across renewals and each category kept separate (WPM-R291, WPM-D131). Names no person.
+#[debug_handler]
+async fn list_temporary_covers(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+) -> Result<Response> {
+    let position = sqlx::query!(
+        "SELECT pid, organization_ref FROM positions WHERE pid = $1",
+        pid,
+    )
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    ensure_org_in_scope(&ctx, &caller, &position.organization_ref).await?;
+    let rows = sqlx::query!(
+        r#"SELECT pid, category, substantive_position_pid,
+                  starts_on AS "starts_on: SqlDate",
+                  ends_on AS "ends_on: SqlDate",
+                  actual_ended_on AS "actual_ended_on: SqlDate",
+                  end_plan
+             FROM position_temporary_covers
+            WHERE position_pid = $1
+            ORDER BY starts_on, id"#,
+        position.pid,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let spans: Vec<temporary_cover::CoverSpan> = rows
+        .iter()
+        .map(|r| temporary_cover::CoverSpan {
+            category: r.category.clone(),
+            starts_on: r.starts_on.get(),
+            ends_on: r.ends_on.map(SqlDate::get),
+            actual_ended_on: r.actual_ended_on.map(SqlDate::get),
+            end_plan: r.end_plan.clone(),
+        })
+        .collect();
+    let summary = temporary_cover::summarize_post(&spans, crate::dates::today());
+    let covers: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "pid": r.pid,
+                "category": r.category,
+                "substantive_position_pid": r.substantive_position_pid,
+                "starts_on": r.starts_on.get().to_string(),
+                "ends_on": r.ends_on.map(|d| d.get().to_string()),
+                "actual_ended_on": r.actual_ended_on.map(|d| d.get().to_string()),
+                "end_plan": r.end_plan,
+            })
+        })
+        .collect();
+    format::json(json!({
+        "position_pid": position.pid,
+        "covers": covers,
+        "summary": summary,
+    }))
+}
+
+/// `GET /api/positions/temporary-cover-summary?organization=` — organization-wide temporary cover report:
+/// `acting_up`, `secondment`, and `interim` shown separately beside the total and end plans (WPM-R291, WPM-D131).
+#[debug_handler]
+async fn temporary_cover_summary(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Query(query): axa::extract::Query<EstablishmentQuery>,
+) -> Result<Response> {
+    ensure_valid(&organization_problems(&query.organization))?;
+    ensure_org_in_scope(&ctx, &caller, &query.organization).await?;
+    let rows = sqlx::query!(
+        r#"SELECT position_pid, category,
+                  starts_on AS "starts_on: SqlDate",
+                  ends_on AS "ends_on: SqlDate",
+                  actual_ended_on AS "actual_ended_on: SqlDate",
+                  end_plan
+             FROM position_temporary_covers
+            WHERE organization_ref = $1
+            ORDER BY position_pid, starts_on, id"#,
+        query.organization,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let mut by_post: std::collections::BTreeMap<Uuid, Vec<temporary_cover::CoverSpan>> =
+        std::collections::BTreeMap::new();
+    for r in rows {
+        by_post
+            .entry(r.position_pid)
+            .or_default()
+            .push(temporary_cover::CoverSpan {
+                category: r.category,
+                starts_on: r.starts_on.get(),
+                ends_on: r.ends_on.map(SqlDate::get),
+                actual_ended_on: r.actual_ended_on.map(SqlDate::get),
+                end_plan: r.end_plan,
+            });
+    }
+    let posts: Vec<Vec<temporary_cover::CoverSpan>> = by_post.into_values().collect();
+    let report = temporary_cover::summarize_organization(&posts, crate::dates::today());
+    format::json(json!({
+        "organization": query.organization,
+        "report": report,
+    }))
+}
+
 /// The routes.
 pub fn routes() -> Routes {
     Routes::new()
@@ -1160,10 +1363,22 @@ pub fn routes() -> Routes {
         .add("/positions/establishment", get(establishment))
         .add("/positions/vacancy-age", get(vacancy_age))
         .add("/positions/critical-continuity", get(critical_continuity))
+        .add(
+            "/positions/temporary-cover-summary",
+            get(temporary_cover_summary),
+        )
         .add("/positions/{pid}", put(update))
         .add("/positions/{pid}/status", post(status))
         .add("/positions/{pid}/holder", put(holder))
         .add("/positions/{pid}/holders", get(holders))
+        .add(
+            "/positions/{pid}/temporary-covers",
+            get(list_temporary_covers),
+        )
+        .add(
+            "/positions/{pid}/temporary-covers",
+            post(create_temporary_cover),
+        )
         .add("/positions/{pid}/grade", put(set_grade))
         .add("/positions/{pid}/grade", delete(clear_grade))
         .add("/positions/{pid}/requisition", put(requisition))

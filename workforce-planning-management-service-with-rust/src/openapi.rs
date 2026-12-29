@@ -797,6 +797,13 @@ fn add_integration_paths(document: &mut Value) {
         "/api/positions/vacancy-age": {
             "get": { "tags": ["positions"], "summary": "Open vacancies by cost centre and age (?organization=), from the append-only history of position moves (WPM-R288): approved, open or frozen positions nobody holds, in the bands 0-30, 31-90, 91-180 and 181+ days, with start_unknown for a post whose state predates the history (never zero), the frozen, those with no review date and those past it, and the abolished beside them; the same figures by band (an ungraded post is unknown) and for the posts marked critical together (null when none is). No holder is named; a caller who may not see holders gets a cost centre under the floor withheld", "responses": ok("The vacancies") }
         },
+        "/api/positions/temporary-cover-summary": {
+            "get": { "tags": ["positions"], "summary": "Temporary cover summary across an organization (?organization=, WPM-R291, WPM-D131): acting_up, secondment and interim shown separately beside the total calendar days and active end plans. Temporary cover does not fill a vacancy; no person is named or ranked", "responses": ok("Temporary cover summary") }
+        },
+        "/api/positions/{pid}/temporary-covers": {
+            "get": { "tags": ["positions"], "summary": "Temporary cover spans for one position with whole-length totals across renewals and each category separate (WPM-R291, WPM-D131)", "responses": ok("Position temporary covers") },
+            "post": { "tags": ["positions"], "summary": "Record a temporary cover arrangement (acting_up, secondment or interim) with its end plan (return, recruit, abolish or not_decided); does not fill the vacancy (WPM-R291, WPM-D131). Audited in the same transaction", "responses": ok("The cover pid") }
+        },
         "/api/positions/{pid}": {
             "put": { "tags": ["positions"], "summary": "Change what a position is made of; not its organization, state or links. An abolished position is not changed", "responses": ok("The pid") }
         },

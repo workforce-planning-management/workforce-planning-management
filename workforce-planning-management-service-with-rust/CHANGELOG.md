@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Temporary cover tracking on positions (`position_temporary_covers`, migration 159) with three
+  distinct categories (`acting_up`, `secondment`, `interim`), whole-length renewal totals, end plans,
+  `POST`/`GET /api/positions/{pid}/temporary-covers`, and `GET /api/positions/temporary-cover-summary`
+  (WPM-R291, WPM-D131, WPM-T651).
+
 - Append-only requisition status history (`requisition_status_moves`, migration 158), optional
   `proposed`/`funded`/`evaluating` stages (`WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
   off by default), `accepted` stage, `GET /api/requisitions/{pid}/history`, and

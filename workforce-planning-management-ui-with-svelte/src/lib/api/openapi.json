@@ -12698,6 +12698,22 @@
         ]
       }
     },
+    "/api/positions/temporary-cover-summary": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Temporary cover summary"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Temporary cover summary across an organization (?organization=, WPM-R291, WPM-D131): acting_up, secondment and interim shown separately beside the total calendar days and active end plans. Temporary cover does not fill a vacancy; no person is named or ranked",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
     "/api/positions/vacancy-age": {
       "get": {
         "responses": {
@@ -12915,6 +12931,52 @@
           }
         },
         "summary": "Move a position (planned, approved, open, filled, frozen, abolished). Open needs a linked requisition, filled a linked holder; a held position is not made vacant or abolished until its holder is unlinked. 422 names the state it is in. Every move is added to the position's state history with its date. A move to frozen needs reason (reorganization, funding, demand_review, other), decided_by_role and a review_on in the future (WPM-R289); the other moves take none of them",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
+    "/api/positions/{pid}/temporary-covers": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Position temporary covers"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Temporary cover spans for one position with whole-length totals across renewals and each category separate (WPM-R291, WPM-D131)",
+        "tags": [
+          "positions"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record a temporary cover arrangement (acting_up, secondment or interim) with its end plan (return, recruit, abolish or not_decided); does not fill the vacancy (WPM-R291, WPM-D131). Audited in the same transaction",
         "tags": [
           "positions"
         ]

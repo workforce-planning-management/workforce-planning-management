@@ -7645,11 +7645,16 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES` (off by default), `GET /api/requisitions/{pid}/history`,
       `GET /api/requisitions/pipeline-metrics?organization=`, OpenAPI, and live PostgreSQL request tests.
       **Left:** `talent-acquisition.md` / glossary copy updates and Svelte UI labels/screens (deferred while UI TypeScript 7.1.2 changes are held).
-- [ ] WPM-T651 (2026-11-24) **Temporary cover with a whole length.** *(WPM-R291, WPM-D131)* Builds on the acting-up tasks WPM-T338–T344: the
+- [~] WPM-T651 (2026-11-24) **Temporary cover with a whole length.** *(WPM-R291, WPM-D131)* Builds on the acting-up tasks WPM-T338–T344: the
       three distinct categories `acting_up`, `secondment` and `interim` (never merged: each defined in the glossary and shown
       separately beside the total); total time covered per post across renewals and people; the plan that ends each arrangement;
       WPM-D131 for all three. The owner answered question 2 on 2026-11-24: yes, built together with WPM-T338–T344, as three
-      distinct categories (the owner's refinement). Not started.
+      distinct categories (the owner's refinement).
+      **Part done (2026-12-29):** pure core (`temporary_cover` module with `CATEGORIES`, `END_PLANS`, `check_cover`, `summarize_post`,
+      `summarize_organization`), migration `20261229000159_temporary_covers.sql` (`position_temporary_covers` table, post-level with
+      no person column so no person can be ranked and `holder_worker_pid` is untouched per WPM-D131), `POST /api/positions/{pid}/temporary-covers`,
+      `GET /api/positions/{pid}/temporary-covers`, `GET /api/positions/temporary-cover-summary?organization=`, OpenAPI, and live PostgreSQL
+      request test. **Left:** glossary definitions, pay/acting-up payroll rules (WPM-T343/T344), and Svelte UI screens.
 - [ ] WPM-T652 (2026-11-24) **The reorganization clock.** *(WPM-R293)* Builds on WPM-T648. Announced date, promised decision date with a
       history of moves, posts affected, linked freezes; ending an initiative asks for an answer to each hold and a plain message that it
       has ended; at least two options before the decision, one of them keeping the current structure. Not started.

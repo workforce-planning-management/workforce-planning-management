@@ -37,6 +37,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Post-level temporary cover tracking (`acting_up`, `secondment`, `interim` kept separate beside
+  total calendar days across renewals, with closed end plans `return`, `recruit`, `abolish`,
+  `not_decided`; never fills a vacancy in the establishment): `position_temporary_covers`
+  (migration 159), `POST`/`GET /api/positions/{pid}/temporary-covers`, and
+  `GET /api/positions/temporary-cover-summary?organization=` (WPM-R291, WPM-D131, WPM-T651).
+
 - Requisition status history and pipeline measures (`proposed`, `funded`, `evaluating`, `accepted`
   beside existing stages; optional stages controlled by `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
   off by default): append-only `requisition_status_moves` table (migration 158),
