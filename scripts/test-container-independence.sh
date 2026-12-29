@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Four-step independence verification for spec/containerization-with-podman/index.md (WPM-R334).
+# Four-step independence verification for spec/containerization-with-podman/index.md (WPM-R331, WPM-R332, WPM-R334).
 #
 #   1. Policy check (no Docker/Google dependencies) and rootless Podman build.
 #   2. Cached offline rebuild with `--network=none` (using cached layers/deps).

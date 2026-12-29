@@ -627,6 +627,7 @@ mod tests {
         assert_eq!(add(one, one), Fte::Known { percent: 2 });
     }
 
+    // WPM-R255: a post carries its grade as a scale, band, and optional 1-based pay point.
     #[test]
     fn a_grade_names_a_published_band_and_a_pay_point_of_it() {
         let scale = crate::pay_scale::find("national-2026-27").expect("the reference scale");

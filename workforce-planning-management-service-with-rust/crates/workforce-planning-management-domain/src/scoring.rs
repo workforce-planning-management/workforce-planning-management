@@ -282,6 +282,7 @@ mod tests {
         );
     }
 
+    // WPM-R99: scoring register gate requires an assessment, approval, and an in-date review.
     #[test]
     fn the_gate_needs_an_approval_and_a_review_date_not_yet_passed() {
         let mut e = *find("S5").unwrap();

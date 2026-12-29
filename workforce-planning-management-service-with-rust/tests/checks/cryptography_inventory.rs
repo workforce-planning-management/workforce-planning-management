@@ -122,3 +122,37 @@ fn every_known_cryptographic_package_is_in_the_inventory() {
         "name these in spec/governance/cryptography-inventory.md, with their use: {missing:?}"
     );
 }
+
+// WPM-R314: do not adopt unaudited or experimental post-quantum packages in lockfiles.
+#[test]
+fn no_unaudited_post_quantum_package_is_in_a_lockfile() {
+    const FORBIDDEN_RUST: &[&str] = &[
+        "libcrux-ml-dsa",
+        "libcrux-ml-kem",
+        "ml-dsa",
+        "ml-kem",
+        "oqs",
+    ];
+    for lock in [
+        "workforce-planning-management-service-with-rust/Cargo.lock",
+        "workforce-planning-management-matcher-with-rust/Cargo.lock",
+    ] {
+        let text = read(lock);
+        let packages = rust_packages(&text);
+        let found: Vec<&str> = FORBIDDEN_RUST
+            .iter()
+            .copied()
+            .filter(|name| packages.contains(*name))
+            .collect();
+        assert!(
+            found.is_empty(),
+            "{lock} carries experimental PQ packages: {found:?}"
+        );
+    }
+    let js_text = read("workforce-planning-management-ui-with-svelte/pnpm-lock.yaml");
+    let js = javascript_packages(&js_text);
+    assert!(
+        !js.contains("@noble/post-quantum"),
+        "UI lockfile carries experimental PQ package @noble/post-quantum"
+    );
+}

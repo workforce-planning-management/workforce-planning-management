@@ -113,7 +113,7 @@ pub async fn require_version_mw(req: Request, next: Next) -> Response {
 mod tests {
     use super::*;
 
-    /// WPM-D98: a version is never a path segment; every documented route is `/api/<noun>`.
+    /// WPM-R143, WPM-D98: a version is never a path segment; every documented route is `/api/<noun>`.
     #[test]
     fn no_route_carries_a_version_segment() {
         let doc = crate::openapi::spec();

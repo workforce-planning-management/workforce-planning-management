@@ -1,5 +1,5 @@
-//! Security headers and rate limiting over the live routes (WPM-R73,
-//! WPM-R74).
+//! Security headers, default sign-in enforcement, and rate limiting over the live routes (WPM-R72,
+//! WPM-R73, WPM-R74).
 //!
 //! Its own test binary because the limits are read once into a process-wide
 //! `OnceLock`, and the other suites turn them off. Enforcement is left at its

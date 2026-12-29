@@ -23,6 +23,11 @@ echo '<report name="core"><counter type="LINE" covered="1" missed="0"/></report>
 echo '<report name="debug"/>' > "$work/app.xml"
 rc=0
 python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" "$work/app.xml" >/dev/null 2>&1 || rc=$?
+
+# Public repository holds no private identifiers of a real deployment (WPM-R309).
+rc_priv=0
+python3 "$root/scripts/check-private-identifiers.py" --self-test >/dev/null 2>&1 || rc_priv=$?
+check "check-private-identifiers self-test passes (WPM-R309)" "0" "$rc_priv"
 check "empty mobile coverage report fails" 1 "$rc"
 rc=0
 python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" >/dev/null 2>&1 || rc=$?

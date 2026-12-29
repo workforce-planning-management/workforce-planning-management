@@ -1,4 +1,4 @@
-//! Delivery capacity (WPM-R56–R60, WPM-D45, WPM-D46, WPM-D50): skill pools, programme
+//! Delivery capacity (WPM-R56–R60, WPM-R213, WPM-D45, WPM-D46, WPM-D50): skill pools, programme
 //! demand, partner commitments, the capacity view, the start check and the recorded
 //! start decision.
 

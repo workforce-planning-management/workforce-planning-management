@@ -1,4 +1,4 @@
-//! The personal-data inventory (WPM-T353): every table that is keyed to a person is in the subject-access export, and is either
+//! The personal-data inventory (WPM-R92, WPM-T353): every table that is keyed to a person is in the subject-access export, and is either
 //! erased or on the retention schedule, or is named here with the reason it is not. A new table that holds personal data cannot be
 //! added without one of the two, which is the rule in `AGENTS/privacy-and-data-rules.md` made checkable.
 //!

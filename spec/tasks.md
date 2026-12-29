@@ -8410,6 +8410,19 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       conversion, future permanent supply is unknown without an attrition rate and
       stays at 0.65 FTE with a stated rate of zero. All 1,382 domain tests passed.
       The trace finds citations for 198 of 283 built requirements, leaving 85.
+      **Part done (2026-12-29), WPM-R251:** audited and cited 40 more built requirements across
+      domain, matcher, service, UI, and repository script tests (`WPM-R8`, `WPM-R9`, `WPM-R11`,
+      `WPM-R12`, `WPM-R20`, `WPM-R50`, `WPM-R72`, `WPM-R92`, `WPM-R99`, `WPM-R103`, `WPM-R104`,
+      `WPM-R106`, `WPM-R108`, `WPM-R110`–`R112`, `WPM-R116`, `WPM-R117`, `WPM-R119`, `WPM-R134`,
+      `WPM-R135`, `WPM-R143`, `WPM-R159`, `WPM-R160`, `WPM-R162`, `WPM-R173`, `WPM-R186`,
+      `WPM-R199`, `WPM-R213`, `WPM-R223`, `WPM-R228`, `WPM-R229`, `WPM-R235`, `WPM-R241`,
+      `WPM-R255`, `WPM-R309`, `WPM-R314`, `WPM-R329`, `WPM-R331`, `WPM-R332`), and added a
+      lockfile guard in `tests/checks/cryptography_inventory.rs` pinning that no experimental
+      post-quantum package is present (`WPM-R314`). The trace now finds **238 of 283** built
+      requirements cited; the 45 remaining uncited IDs are 35 unbuilt `WPM-T309` spec-round
+      requirements, 2 unbuilt proposed requirements (`WPM-R248`, `WPM-R272`), and 8 repository
+      or process requirements (`WPM-R17`, `WPM-R77`, `WPM-R78`, `WPM-R87`, `WPM-R88`, `WPM-R90`,
+      `WPM-R212`, `WPM-R308`). **Left:** owner confirmation on deliberate departures and phase order.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

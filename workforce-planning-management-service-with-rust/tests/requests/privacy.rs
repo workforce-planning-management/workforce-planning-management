@@ -281,7 +281,7 @@ async fn subject_rights_round_trip() {
     .await;
 }
 
-/// What hangs off a person's records is exported with them (WPM-T784): a plan with its steps, a review with its goals and feedback,
+/// What hangs off a person's records is exported with them (WPM-R199, WPM-T784): a plan with its steps, a review with its goals and feedback,
 /// an assessment with its results. What is left out is named.
 #[tokio::test]
 #[serial]

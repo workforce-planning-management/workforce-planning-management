@@ -1,4 +1,4 @@
-//! The learning & development round-trip: skills catalog + declared
+//! The learning & development round-trip (WPM-R11): skills catalog + declared
 //! proficiency + the matrix/gaps, learning paths + honest progress,
 //! training analytics, and the mentorship lifecycle + overview.
 

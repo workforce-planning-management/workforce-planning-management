@@ -382,6 +382,7 @@ mod tests {
         }
     }
 
+    // WPM-R104: consultation obligations calendar uses named profiles with source attribution.
     #[test]
     fn profile_lookup_returns_each_named_profile_only() {
         assert_eq!(profile("great_britain").unwrap().id, "great_britain");

@@ -22,6 +22,7 @@ async fn payroll_run_derives_reconciled_payslips() {
         activate!(&request, &plain).await;
         activate!(&request, &enrolled).await;
         // A pension plan + enrolment for the second worker.
+        // WPM-R9: benefits administration (benefit plans and worker enrollments).
         let plan: Value = request
             .post("/api/benefit-plans")
             .json(&json!({

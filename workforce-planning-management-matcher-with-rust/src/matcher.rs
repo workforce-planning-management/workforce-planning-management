@@ -616,6 +616,7 @@ mod tests {
         )
     }
 
+    // WPM-R134: match worker records and report the decision, basis, score, and per-field breakdown.
     #[test]
     fn identical_records_match_on_fields() {
         let r = MatchingEngine::default().match_workers(&alice(), &alice());

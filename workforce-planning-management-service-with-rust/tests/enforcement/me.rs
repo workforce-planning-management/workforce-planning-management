@@ -1,4 +1,4 @@
-//! `/api/me` under enforcement (WPM-R124, WPM-R129, WPM-R130, WPM-D76).
+//! `/api/me` under enforcement (WPM-R8, WPM-R124, WPM-R129, WPM-R130, WPM-D76).
 //!
 //! Its own test binary (the auth flag and policy are cached in process-wide `OnceLock`s), against
 //! the shipped reference policy, which lets only HR, service and administrator callers write. A

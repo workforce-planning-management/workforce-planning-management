@@ -612,6 +612,7 @@ describe("WaitingForYou", () => {
       },
     });
     render(WaitingForYou);
+    // WPM-R186: manager's action list (waiting-for-you panel).
     await screen.findByTestId("waiting-for-you");
     const items = () => screen.getAllByTestId("waiting-item");
     expect(

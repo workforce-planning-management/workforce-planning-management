@@ -449,7 +449,7 @@ async fn a_swap_accepted_as_it_is_cancelled_and_cancelled_as_it_is_accepted_is_d
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
-// A run approved while another move makes it approved is refused, not approved twice (`run_transition`'s lock).
+// WPM-R329: a run approved with a reviewed payroll-revision while another move makes it approved is refused, not approved twice (`run_transition`'s lock).
 async fn a_payroll_run_approved_as_it_is_approved_elsewhere_is_refused() {
     crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
