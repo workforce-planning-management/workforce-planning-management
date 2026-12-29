@@ -27,8 +27,8 @@ Acceptance criteria:
    [`evaluating-for-health-and-government.md`](../docs/tutorials/evaluating-for-health-and-government.md) at
    `/evaluating-for-health-and-government/` and [`family-bridges.md`](../docs/tutorials/family-bridges.md) at `/family-bridges/`),
    [`spec/index.md`](index.md), [`spec/worldwide.md`](worldwide.md), each locale's privacy notice
-   (`locales/<locale>/privacy/index.md` at `/<locale>/privacy/`, WPM-R253), and every
-   locale's list and role briefs under `locales/<locale>/for/` (53 locales).
+   (at `/<locale>/privacy/`, WPM-R253), and every locale's list and role briefs
+   (at `/<locale>/for/`, 53 locales). Source directories are translated (WPM-R311).
 3. A locale switcher on every list and brief that opens **the same page** in the
    chosen locale, matched by its `.locale-peer-id`, because a brief's directory
    name is translated.
@@ -89,10 +89,9 @@ Acceptance criteria:
 3. `/compare/` and `/compare/<slug>/` compare WPM with each named product; each page says
    when to choose the other product, that WPM is a demo, what it rests on, and that WPM
    is not affiliated with the product's owner.
-4. Those pages exist for `en-001`, `en-us`, `en-gb`, `en-gb-oxendict`, `cy-gb` (copied to
-   `cy-001`), `zh-cn` (copied to `zh-001`), `ar-001` and `hi-in` (copied to `hi-001`), as `locales/<code>/index.md` and
-   `start/index.md`, each with a `README.md` symlink and a `.locale-peer-id`; `/compare/`
-   is English.
+4. Each locale on the site has its own landing page in `locales/<code>/index.md` and tutorial in
+   the translated start section (WPM-R311), each with a `README.md` symlink and a `.locale-peer-id`.
+   The comparison pages are in English.
 5. On `cy-*`, `zh-*`, `ar-*` and `hi-*` pages the site's own words and wordmark are in that language, and
    `/<locale>/search/` keeps the reader in it. On an Arabic page the header, footer, source line and not-found message read right to left; code reads left to right in every locale.
 6. `/sitemap.xml` is a sitemap index (WPM-R310): the site's own pages in `/sitemap-site.xml`, then one sitemap per locale at `/<locale>/sitemap.xml`.
@@ -127,8 +126,8 @@ that** "demo software" is a list I can check rather than a label.
 
 Acceptance criteria:
 
-1. `/<locale>/path-to-production/` for every locale (all 21), from
-   `locales/<locale>/path-to-production/index.md`, with a `README.md` symlink and a `.locale-peer-id`; the
+1. `/<locale>/path-to-production/` for every locale, from the translated section's
+   `index.md` (WPM-R311), with a `README.md` symlink and a `.locale-peer-id`. The
    language picker opens the same page in another locale, and the build fails if a locale has none.
 2. The page says what production use means (real people's records, pay that is paid, daily sign-in to
    sensitive reads, accountability to a regulator), the case it is measured against (the
@@ -180,7 +179,7 @@ Acceptance criteria:
    value that names no size is ignored.
 3. **Nothing is kept until the reader chooses.** A first visit writes no theme, no text size and no cookie. The
    language and locale are in the address and are not kept.
-4. `/<locale>/privacy/` in every locale (all 21), from `locales/<locale>/privacy/index.md` with a `README.md`
+4. `/<locale>/privacy/` in every locale, from the translated section's `index.md` (WPM-R311) with a `README.md`
    symlink and one `.locale-peer-id` ([the English notice](../locales/en-001/privacy/index.md)), says what is
    kept, for the website and for the application, in two tables: each choice and each storage name, the
    application's language keys and sign-in cookie, the content editor's settings, and SvelteKit's per-tab
@@ -243,6 +242,8 @@ at `/<locale>/sitemap.xml`. Each locale's file lists that locale's pages and, fo
 (itself included) with `x-default`, taken from the same data a page's `<head>` uses, so a sitemap and a page cannot disagree. Every file is far under
 the protocol's limits (50,000 URLs and 50 MB; the largest is about 170 KB). The sitemap files are built by the site and never written by hand:
 `locales/<locale>/sitemap.xml` is a copy of the built file, kept by `scripts/sync-sitemaps.mjs` and checked in CI (WPM-T691).
+The combined list of canonical addresses must match the union of the site and locale files exactly,
+including every locale's search page (WPM-T727).
 Local `--fast` CI builds the site before comparing every locale. A failed build must stop the comparison even
 when an earlier build exists (WPM-T854).
 
@@ -276,7 +277,8 @@ at a word at 160 characters. Slogans, rows of links and the demo notice are pass
 ## WPM-D249 — The index points at the existing per-locale files, and the repository copy is generated
 
 A second set of locale files under another name (as the shared `tools/gen_sitemap.py` writes) would be two sources for one list. The locale's
-sitemap already lives at `/<locale>/sitemap.xml`, so the index names those. The repository's `locales/<locale>/sitemap.xml` is a generated copy.
+sitemap already lives at `/<locale>/sitemap.xml`, so the index names those. The same locale list supplies the
+search routes for a single locale and for the whole site. The repository's `locales/<locale>/sitemap.xml` is a generated copy.
 **Rejected:** one flat file (it grows with the square of the locale count, since every URL lists every translation); a hand-kept file per locale.
 
 ## WPM-R311 — Every folder in a locale is named in that locale's language and script

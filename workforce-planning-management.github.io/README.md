@@ -19,11 +19,16 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 
 ## What it shows
 
+As of 2026-12-29, the site covers 53 locales. The addresses below use the same
+section names in every language. The source directories have translated names
+and are matched by `.locale-peer-id` (WPM-R311).
+
 | Route | Document |
 | --- | --- |
 | `/` | the landing page, [`locales/en-001/index.md`](../locales/en-001/index.md) |
 | `/<locale>/` | a locale's landing page, `locales/<locale>/index.md` (53 locales) |
-| `/<locale>/start/` | the guided tutorial, `locales/<locale>/start/index.md` |
+| `/<locale>/start/` | the guided tutorial |
+| `/<locale>/path-to-production/` | readiness estimates and what remains to be done |
 | `/compare/`, `/compare/<slug>/` | [`docs/compare/`](../docs/compare/index.md) (11 products, English) |
 | `/docs/` | [`index.md`](../index.md) |
 | `/readme/` | [`README.md`](../README.md) |
@@ -34,9 +39,9 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 | `/family-bridges/` | [`docs/tutorials/family-bridges.md`](../docs/tutorials/family-bridges.md) |
 | `/spec/` | [`spec/index.md`](../spec/index.md) |
 | `/worldwide/` | [`spec/worldwide.md`](../spec/worldwide.md) |
-| `/<locale>/privacy/` | the privacy notice, `locales/<locale>/privacy/index.md` (53 locales), linked from every page's footer and from the application's |
+| `/<locale>/privacy/` | the privacy notice, linked from every page's footer and from the application's |
 | `/<locale>/for/` | a locale's list of role briefs (53 locales) |
-| `/<locale>/for/<role>/` | a role brief (11 roles in each locale; the directory name is translated) |
+| `/<locale>/for/<role>/` | a role brief (13 roles per locale, 689 briefs in total) |
 | `/search/`, `/<locale>/search/` | search, in the browser, over the static `/search-index/<language>.json` files (see "Search index" below) |
 | `/sitemap.xml`, `/sitemap-site.xml`, `/<locale>/sitemap.xml` | the index, the site's own documents, and one locale; canonical addresses only, so not `/` or `/search/` (WPM-T728) |
 | `/404.html` | the not-found page, in each catalogue's language |

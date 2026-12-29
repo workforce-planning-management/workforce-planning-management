@@ -8375,6 +8375,26 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       **Verified locally:** five trace tests, the bridge cases among 27 PostgreSQL tests, 25 UI unit
       tests for locales, themes, and the proxy, and the CMS configuration check. The sibling services
       and hosted CI were not run.
+      **Part done (2026-12-29), WPM-R131, WPM-R217, WPM-R231, WPM-R246, and WPM-R310:**
+      the combined sitemap list held 976 addresses. Comparing it to the files in the index exposed
+      53 missing locale search pages. It now lists all 1,029 canonical addresses. Each individual
+      sitemap already had the correct pages. Tests check the same 13 roles by peer id in all 53
+      locales and include the five missing home pages in the browser checks. Corrected the old
+      role count and the description of translated folders. Updated the landing page class and
+      readiness slider ids after the site checker reported two deprecated Svelte constructs.
+      **Verified locally:** 111 site unit tests, 100% line coverage, the content check, Svelte
+      checks with zero warnings, a fresh static build, and 53 matching locale sitemaps.
+      Inspected light and dark home page screenshots. The full site run had 1,024 Chromium passes
+      and four tutorial navigation timeouts (de-de, pt-br, pt-pt, sv-se), all passing on retry.
+      The browser tests now compare every canonical link to the sitemap addresses and check the
+      tutorial's destination before clicking. One ur-001 navigation still timed out after 20 seconds.
+      All 50 isolated clicks and 20 repeated browser cases across those five locales passed.
+      The intermittent navigation delay remains unexplained. With tracing on, the single check
+      of over a thousand pages exceeded 30 seconds. Split it by locale. All 109 affected cases
+      then passed at normal timeouts with tracing on and retries off. The complete site suite was
+      not repeated after these test changes. Hosted CI and publication were not run.
+      Including the new coverage test in WPM-T803, 193 of 283 built requirements now have a
+      test citation. **Left:** 90 without a citation, deliberate departures, and phase order.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

@@ -434,16 +434,18 @@ export function searchPacks(): Record<string, SearchPack> {
  * `en-001`'s file.
  */
 export function sitemapRoutes(locale?: BriefLocale): string[] {
+  const locales = locale ? [locale] : BRIEF_LOCALES;
   const homes = HOME_LOCALES.filter((l) => !locale || l === locale);
   const routes = [
     ...homes.map((l) => `/${l}/`),
     ...homes.map((l) => `/${l}/start/`),
-    ...BRIEF_LOCALES.filter((l) => !locale || l === locale).map((l) => `/${l}/path-to-production/`),
-    ...BRIEF_LOCALES.filter((l) => !locale || l === locale).map((l) => `/${l}/privacy/`),
+    ...locales.map((l) => `/${l}/path-to-production/`),
+    ...locales.map((l) => `/${l}/privacy/`),
   ];
   routes.push(...LISTS.filter((l) => !locale || l.locale === locale).map((l) => briefRoute(l.locale as BriefLocale, null)));
   routes.push(...BRIEFS.filter((b) => !locale || b.locale === locale).map((b) => briefRoute(b.locale as BriefLocale, b.slug)));
-  if (locale) return [...routes, `/${locale}/search/`];
+  routes.push(...locales.map((l) => `/${l}/search/`));
+  if (locale) return routes;
   const compare = ["/compare/", ...COMPARE_SLUGS.map((c) => `/compare/${c}/`)];
   return ["/", ...DOC_PAGES.map((d) => `/${d.slug}/`), ...compare, ...routes, "/search/"].filter((r) => canonicalRoute(r) === r);
 }

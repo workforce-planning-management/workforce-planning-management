@@ -207,6 +207,19 @@ nothing behind, that every worker present has its one audit row, and that the se
 
 - **Cargo profiles (WPM-T762).** `[profile.dev]` keeps line-table debug info and unpacked split-debuginfo; `[profile.dev.package."*"]` builds dependencies at `opt-level = 2` with `debug = false`; `[profile.test]` runs at `opt-level = 1` with `overflow-checks = true`; and `[profile.release]` enables `overflow-checks = true`. `Cargo.lock` is unchanged.
 
+## Documentation site (`workforce-planning-management.github.io`)
+
+The site checks its content copy before building and compares each locale's sitemap
+with the freshly built file afterwards. `pnpm run test:coverage` measures the site's
+TypeScript library, excluding `src/lib/index.ts` (WPM-T631). The thresholds are 100% of
+lines, statements, and functions and 95% of branches.
+
+For [WPM-R310](github-pages-site.md), `tests/unit/content.test.ts` compares the
+combined sitemap list both to the individual lists and to the search index plus
+each locale's search page. `tests/e2e/site.spec.ts` checks the canonical address
+in the built HTML and compares the full set of addresses with the generated
+sitemap files. The home page checks cover every locale (WPM-T727).
+
 ## Mobile time-off screens (WPM-T850)
 
 The Swift transport holds a refresh while the model changes year. The Kotlin

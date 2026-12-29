@@ -18,7 +18,7 @@
 
 <ul class="readiness">
   {#each items as item, i (i)}
-    {@const id = `readiness-${item.title.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}-${i}`}
+    {const id = $derived(`readiness-${item.title.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}-${i}`)}
     <li>
       <div class="estimate">
         <Slider

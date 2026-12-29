@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The documentation site's combined sitemap list now includes each locale's search page.
+  The individual sitemaps already included them (WPM-T727).
+
 - Release packaging now stops if an image has missing or malformed system package data,
   including either required API package (WPM-T725).
 
