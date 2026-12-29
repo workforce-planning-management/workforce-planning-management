@@ -21,8 +21,8 @@ data: a demo session reaches only that service, with no authentication.
 
 ## Prerequisites
 
-- **Rust** — stable (pinned to `1.100.1` in `rust-toolchain.toml`). The service,
-  the matcher crate, and `entity-ref` all declare `rust-version = "1.98"`, the
+- **Rust** — stable (pinned to `1.101.0` in `rust-toolchain.toml`). The service,
+  the matcher crate, and `entity-ref` all declare `rust-version = "1.99"`, the
   project's N-2 policy.
 - **Podman** (not Docker) — for the service's test database and Redis.
 - **PostgreSQL 19 and Redis 8** — provided by

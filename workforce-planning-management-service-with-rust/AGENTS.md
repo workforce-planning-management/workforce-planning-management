@@ -148,7 +148,7 @@ after a restore; and the imports `import_framework`, `import_esco`, `import_sfia
 [testing](../spec/testing.md) for running the suites (`entity-ref` is vendored in `crates/`;
 `authentication-verifier` comes from crates.io).
 
-**MSRV.** The policy is stable minus two (`rust-toolchain.toml` pins `1.100.1`).
-`entity-ref`, the domain crate, and the matcher crate declare `rust-version = "1.98"`;
+**MSRV.** The policy is stable minus two (`rust-toolchain.toml` pins `1.101.0`).
+`entity-ref`, the domain crate, and the matcher crate declare `rust-version = "1.99"`;
 the service declares `rust-version = "1.99"` (for `axa 0.31.0`, matching `1.101 - 2`),
 all checked by CI's `msrv` job.

@@ -89,9 +89,9 @@ def upstream_digest(registry: str, repo: str, tag: str) -> str:
 
 
 def self_test() -> int:
-    sample = "FROM docker.io/library/rust:1.100.1-slim-bookworm@sha256:" + "a" * 64
+    sample = "FROM docker.io/library/rust:1.101.0-slim-bookworm@sha256:" + "a" * 64
     refs = parse_refs(sample)
-    if refs != {("docker.io", "library/rust", "1.100.1-slim-bookworm", "sha256:" + "a" * 64)}:
+    if refs != {("docker.io", "library/rust", "1.101.0-slim-bookworm", "sha256:" + "a" * 64)}:
         print(f"self-test failed: {refs}", file=sys.stderr)
         return 1
     print("self-test ok: digest reference parsing works")
