@@ -20,7 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   after the timed streams. Technology guides now point to the recorded measurements (WPM-T749).
 
 - CI lists built requirements with no test citation. The report now includes Swift, Android,
-  and repository script tests (WPM-T727).
+  and repository script tests. The requirements and design indexes link individual ids
+  to their topic files, and the documentation checks flag stale links (WPM-T727).
 
 - Local fast CI rebuilds the documentation site before checking its sitemaps. Tests that render the full
   site share the expected search documents and have a 30-second limit (WPM-T854).

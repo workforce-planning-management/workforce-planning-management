@@ -1,5 +1,7 @@
 # Spec-driven delivery
 
+Updated 2026-12-29, through WPM-T856.
+
 [`spec/`](../spec/index.md) is the single source of truth. **No code lands
 without the spec describing it.**
 
@@ -20,6 +22,12 @@ Requirements and decisions live in `spec/requirements.md` / `spec/design.md`
 [communication-and-leadership](../spec/communication-and-leadership.md),
 [locales](../spec/locales-for-global-sharing-with-svelte/index.md)). Next free
 ids (as of 2026-12-27, checked by `python3 scripts/status.py --check`): **WPM-R337**, **WPM-D284**, **WPM-T857**. Which ids a topic file holds is listed in that topic file and in [`spec/index.md`](../spec/index.md), not here; WPM-R280–R286, WPM-D224–D229 and WPM-T638–T644 are the mobile apps ([`spec/mobile-apps.md`](../spec/mobile-apps.md), proposed; merged 2026-12-05); WPM-R287 and WPM-D230 were left unused. Withdrawn ids (WPM-R71, WPM-D51, WPM-T120–T122, by WPM-D55) are not reused.
+
+After adding, moving, or removing a requirement or decision in a topic file
+or the plan, run `python3 scripts/trace.py --write-index`. Commit the updated
+tables in `spec/requirements.md` and `spec/design.md` with the change.
+Keep handwritten summaries outside the markers. The documentation checks
+verify both tables (WPM-T727).
 
 ## Writing a task entry
 

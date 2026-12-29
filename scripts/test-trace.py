@@ -9,6 +9,16 @@ import tempfile
 import unittest
 
 
+def check_index(script):
+    return subprocess.run([sys.executable, script, "--check-index"], capture_output=True, text=True)
+
+
+class Repository(unittest.TestCase):
+    def test_topic_indexes_are_current(self):
+        result = check_index(Path(__file__).with_name("trace.py"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class Trace(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
@@ -32,6 +42,42 @@ class Trace(unittest.TestCase):
 
     def report(self, *args):
         return subprocess.check_output([sys.executable, self.script, *args], cwd=self.root, text=True)
+
+    def test_indexes_link_definitions_and_preserve_the_report_and_handwritten_text(self):
+        markers = "<!-- begin topic index -->\n<!-- end topic index -->\n"
+        self.write("spec/requirements.md", "# Summary\n" + markers + "After\n")
+        self.write("spec/design.md", "## WPM-D1\n" + markers)
+        self.write("spec/plan.md", "- **@R901** copy\n- **@R913** only here\n## WPM-D5\n")
+        self.write("spec/nested/index.md", "### WPM-D5\n- **WPM-D7** mentions @R912\n")
+        self.write("spec/nested/README.md", "### WPM-D5\n- **WPM-D7** mentions @R912\n")
+        before = self.report("--json")
+        self.assertNotEqual(check_index(self.script).returncode, 0)
+        self.report("--write-index")
+        self.assertEqual(self.report("--json"), before)
+        self.assertEqual(check_index(self.script).returncode, 0)
+        requirements = (self.root / "spec/requirements.md").read_text()
+        self.assertTrue(requirements.startswith("# Summary\n"))
+        self.assertTrue(requirements.endswith("After\n"))
+        self.assertIn("[plan.md](plan.md) | WPM-R" + "913 |", requirements)
+        self.assertEqual(requirements.count("WPM-R" + "901"), 1)
+        self.assertNotIn("WPM-R" + "912", requirements)
+        decisions = (self.root / "spec/design.md").read_text()
+        self.assertIn("[nested/index.md](nested/index.md) | WPM-D5, WPM-D7 |", decisions)
+        self.assertNotIn("plan.md", decisions)
+        self.assertNotIn("README.md", decisions)
+        self.assertEqual(decisions.count("WPM-D1"), 1)
+        self.write("spec/topic.md", "## @R903\n")
+        self.assertIn("requirements.md", check_index(self.script).stderr)
+
+    def test_bad_markers_in_one_index_leave_both_files_alone(self):
+        original = "<!-- begin topic index -->\n<!-- end topic index -->\n"
+        self.write("spec/requirements.md", original)
+        for broken in ("", original * 2, "<!-- end topic index -->\n<!-- begin topic index -->\n"):
+            self.write("spec/design.md", broken)
+            result = subprocess.run([sys.executable, self.script, "--write-index"], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((self.root / "spec/requirements.md").read_text(), original)
+            self.assertEqual((self.root / "spec/design.md").read_text(), broken)
 
     def test_mobile_and_script_tests_count_but_application_code_and_fixtures_do_not(self):
         swift = "workforce-planning-management-mobile-app-with-swift"

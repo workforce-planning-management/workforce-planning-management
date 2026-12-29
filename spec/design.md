@@ -4,6 +4,7 @@ Numbered, stable; tasks ([tasks.md](tasks.md)) trace to them.
 
 The [topic index](index.md) also lists decisions held beside their requirements, including
 [WPM-D107 on refusing an unaudited write](audit.md) and [WPM-D171 on local CI](local-ci-cd.md).
+Find individual ids in the [decision index](#decision-index).
 
 ## WPM-D1 — Consumer application, identities by URN
 
@@ -684,3 +685,62 @@ WPM-R335. A restored database and its source can share a deployment name. Pass t
 Keep the service's normal configuration precedence elsewhere. Use the container ID returned by Podman.
 Give scratch databases and role checks unique names and record ownership only after creation succeeds.
 The restore drill exercises the standard role names, so reserve both together or refuse the run.
+
+## Decision index
+
+<!-- begin topic index -->
+
+| File | IDs |
+| --- | --- |
+| [absence-and-line-managers.md](absence-and-line-managers.md) | WPM-D121, WPM-D122, WPM-D123, WPM-D124 |
+| [audit.md](audit.md) | WPM-D107 |
+| [auth.md](auth.md) | WPM-D222 |
+| [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md) | WPM-D246, WPM-D247, WPM-D248 |
+| [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) | WPM-D238, WPM-D239, WPM-D240, WPM-D241 |
+| [communication-and-leadership.md](communication-and-leadership.md) | WPM-D35, WPM-D36, WPM-D105 |
+| [containerization-in-wpm.md](containerization-in-wpm.md) | WPM-D278, WPM-D279, WPM-D280, WPM-D281 |
+| [cross-app-bridges.md](cross-app-bridges.md) | WPM-D134, WPM-D135, WPM-D136, WPM-D138, WPM-D139, WPM-D140, WPM-D141, WPM-D146, WPM-D147, WPM-D148 |
+| [disability-and-adjustments.md](disability-and-adjustments.md) | WPM-D125, WPM-D126, WPM-D127 |
+| [expense-claims.md](expense-claims.md) | WPM-D42 |
+| [github-pages-site.md](github-pages-site.md) | WPM-D150, WPM-D175, WPM-D194, WPM-D201, WPM-D249, WPM-D250, WPM-D265 |
+| [help-and-learning.md](help-and-learning.md) | WPM-D191, WPM-D192 |
+| [human-capital-reporting.md](human-capital-reporting.md) | WPM-D100 |
+| [individual-goals.md](individual-goals.md) | WPM-D163, WPM-D164, WPM-D165, WPM-D166, WPM-D177, WPM-D180, WPM-D181, WPM-D182 |
+| [integrations.md](integrations.md) | WPM-D101, WPM-D102, WPM-D106, WPM-D145, WPM-D270 |
+| [job-levels.md](job-levels.md) | WPM-D39, WPM-D40 |
+| [joiners-and-leavers.md](joiners-and-leavers.md) | WPM-D34 |
+| [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md) | WPM-D231, WPM-D232, WPM-D233, WPM-D234, WPM-D235, WPM-D236, WPM-D237 |
+| [learning-economics.md](learning-economics.md) | WPM-D172, WPM-D173, WPM-D174 |
+| [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md) | WPM-D197, WPM-D198, WPM-D199, WPM-D200 |
+| [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md) | WPM-D245 |
+| [local-ci-cd.md](local-ci-cd.md) | WPM-D171 |
+| [locales-x-for-roles/index.md](locales-x-for-roles/index.md) | WPM-D79 |
+| [mhra.md](mhra.md) | WPM-D137 |
+| [mobile-apps.md](mobile-apps.md) | WPM-D224, WPM-D225, WPM-D226, WPM-D227, WPM-D228, WPM-D229, WPM-D275 |
+| [operations-and-governance.md](operations-and-governance.md) | WPM-D60, WPM-D61, WPM-D62, WPM-D63, WPM-D64, WPM-D84, WPM-D86 |
+| [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md) | WPM-D242, WPM-D243, WPM-D244, WPM-D259, WPM-D271 |
+| [pay-scales.md](pay-scales.md) | WPM-D38, WPM-D41 |
+| [pay-transparency.md](pay-transparency.md) | WPM-D99 |
+| [payroll-compensation.md](payroll-compensation.md) | WPM-D108, WPM-D256, WPM-D257, WPM-D277 |
+| [people-directory-and-cover.md](people-directory-and-cover.md) | WPM-D29, WPM-D30, WPM-D31 |
+| [plan.md](plan.md) | WPM-D45, WPM-D46, WPM-D47, WPM-D48, WPM-D49, WPM-D50, WPM-D51, WPM-D53, WPM-D56, WPM-D57, WPM-D58, WPM-D59, WPM-D66, WPM-D67, WPM-D68, WPM-D71, WPM-D72, WPM-D73, WPM-D103, WPM-D110, WPM-D111 |
+| [positions.md](positions.md) | WPM-D104 |
+| [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md) | WPM-D251, WPM-D252, WPM-D253, WPM-D254 |
+| [ppm-issues-and-changes.md](ppm-issues-and-changes.md) | WPM-D65, WPM-D142 |
+| [production-readiness.md](production-readiness.md) | WPM-D52, WPM-D54, WPM-D78, WPM-D80, WPM-D81, WPM-D82, WPM-D83, WPM-D88, WPM-D89, WPM-D90, WPM-D95, WPM-D96, WPM-D97, WPM-D98, WPM-D195, WPM-D221, WPM-D272, WPM-D273 |
+| [rust-axum-stack.md](rust-axum-stack.md) | WPM-D183, WPM-D184, WPM-D185, WPM-D186, WPM-D187, WPM-D188, WPM-D189, WPM-D190, WPM-D193, WPM-D202, WPM-D203 |
+| [self-service-and-worker-requests.md](self-service-and-worker-requests.md) | WPM-D74, WPM-D75, WPM-D76, WPM-D77, WPM-D264, WPM-D269 |
+| [sfia.md](sfia.md) | WPM-D69, WPM-D70 |
+| [skills-and-training.md](skills-and-training.md) | WPM-D32, WPM-D33, WPM-D91, WPM-D92, WPM-D109 |
+| [staff-records-and-pay.md](staff-records-and-pay.md) | WPM-D112, WPM-D113, WPM-D114, WPM-D115, WPM-D116, WPM-D117, WPM-D118, WPM-D119, WPM-D120, WPM-D167, WPM-D168, WPM-D176 |
+| [statutory-pay-protections.md](statutory-pay-protections.md) | WPM-D154, WPM-D155, WPM-D156, WPM-D157, WPM-D158, WPM-D159, WPM-D160, WPM-D161, WPM-D162, WPM-D169, WPM-D170, WPM-D179, WPM-D276 |
+| [strategic-workforce-planning.md](strategic-workforce-planning.md) | WPM-D26, WPM-D27, WPM-D28 |
+| [succession-deputies-and-acting-up.md](succession-deputies-and-acting-up.md) | WPM-D128, WPM-D129, WPM-D130, WPM-D131, WPM-D132, WPM-D133 |
+| [supplier-assurance.md](supplier-assurance.md) | WPM-D214, WPM-D215, WPM-D216, WPM-D217, WPM-D218, WPM-D219, WPM-D220 |
+| [themes-and-contrast.md](themes-and-contrast.md) | WPM-D196 |
+| [tolerances.md](tolerances.md) | WPM-D93, WPM-D94 |
+| [worker-matching.md](worker-matching.md) | WPM-D85, WPM-D87 |
+| [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) | WPM-D207, WPM-D208, WPM-D209, WPM-D210, WPM-D211, WPM-D212, WPM-D213 |
+| [worldwide.md](worldwide.md) | WPM-D143, WPM-D144, WPM-D149, WPM-D151, WPM-D152, WPM-D153, WPM-D204, WPM-D205, WPM-D206, WPM-D255 |
+
+<!-- end topic index -->

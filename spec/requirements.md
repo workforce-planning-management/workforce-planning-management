@@ -9,7 +9,8 @@ management & development, WPM-R13–R14 payroll & compensation,
 WPM-R15–R17 cross-cutting.
 
 WPM-R18 and WPM-R19 were never assigned (WPM-T512). The [topic index](index.md)
-lists the files that hold further requirements and decisions.
+lists the files that hold further requirements and decisions. The
+[requirement index](#requirement-index) lists their individual ids.
 
 ## WPM-R1 — Requisitions (ATS pipeline root)
 
@@ -713,3 +714,63 @@ acceptance criteria and traces to the tasks that delivered it:
   architecture whose image is built for another is refused, and the version tag is published only when it serves both.
   Packaging one architecture preserves the other bundle. The two signed manifests must agree on version and
   revision before the first push. See WPM-D283 and WPM-T856.
+
+## Requirement index
+
+<!-- begin topic index -->
+
+| File | IDs |
+| --- | --- |
+| [absence-and-line-managers.md](absence-and-line-managers.md) | WPM-R179, WPM-R180, WPM-R181, WPM-R182, WPM-R183, WPM-R184, WPM-R185, WPM-R186, WPM-R187, WPM-R188, WPM-R189 |
+| [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md) | WPM-R307, WPM-R308, WPM-R309 |
+| [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) | WPM-R299, WPM-R300, WPM-R301 |
+| [communication-and-leadership.md](communication-and-leadership.md) | WPM-R47, WPM-R48, WPM-R49 |
+| [containerization-in-wpm.md](containerization-in-wpm.md) | WPM-R330, WPM-R331, WPM-R332, WPM-R333, WPM-R334 |
+| [cross-app-bridges.md](cross-app-bridges.md) | WPM-R206, WPM-R207, WPM-R208, WPM-R209, WPM-R210, WPM-R211, WPM-R215, WPM-R216 |
+| [disability-and-adjustments.md](disability-and-adjustments.md) | WPM-R190, WPM-R191, WPM-R192, WPM-R193, WPM-R194, WPM-R195, WPM-R196 |
+| [expense-claims.md](expense-claims.md) | WPM-R55 |
+| [github-pages-site.md](github-pages-site.md) | WPM-R217, WPM-R231, WPM-R246, WPM-R253, WPM-R310, WPM-R311, WPM-R319 |
+| [help-and-learning.md](help-and-learning.md) | WPM-R243, WPM-R244, WPM-R245 |
+| [hr-core.md](hr-core.md) | WPM-R323 |
+| [human-capital-reporting.md](human-capital-reporting.md) | WPM-R147 |
+| [individual-goals.md](individual-goals.md) | WPM-R224, WPM-R225, WPM-R226, WPM-R232, WPM-R233, WPM-R234, WPM-R235, WPM-R236 |
+| [integrations.md](integrations.md) | WPM-R149, WPM-R150, WPM-R151 |
+| [job-levels.md](job-levels.md) | WPM-R52, WPM-R53 |
+| [joiners-and-leavers.md](joiners-and-leavers.md) | WPM-R45, WPM-R46 |
+| [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md) | WPM-R288, WPM-R289, WPM-R290, WPM-R291, WPM-R292, WPM-R293, WPM-R294, WPM-R295, WPM-R296, WPM-R297, WPM-R298 |
+| [learning-economics.md](learning-economics.md) | WPM-R227, WPM-R228, WPM-R229, WPM-R230 |
+| [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md) | WPM-R248, WPM-R249, WPM-R250, WPM-R251, WPM-R252 |
+| [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md) | WPM-R306 |
+| [locales-x-for-roles/index.md](locales-x-for-roles/index.md) | WPM-R131 |
+| [mhra.md](mhra.md) | WPM-R212 |
+| [mobile-apps.md](mobile-apps.md) | WPM-R280, WPM-R281, WPM-R282, WPM-R283, WPM-R284, WPM-R285, WPM-R286 |
+| [operations-and-governance.md](operations-and-governance.md) | WPM-R89, WPM-R90, WPM-R91, WPM-R92, WPM-R93, WPM-R94, WPM-R133, WPM-R135 |
+| [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md) | WPM-R302, WPM-R303, WPM-R304, WPM-R305 |
+| [pay-scales.md](pay-scales.md) | WPM-R51, WPM-R54 |
+| [pay-transparency.md](pay-transparency.md) | WPM-R144, WPM-R145, WPM-R146 |
+| [payroll-compensation.md](payroll-compensation.md) | WPM-R320, WPM-R321, WPM-R322, WPM-R329 |
+| [people-directory-and-cover.md](people-directory-and-cover.md) | WPM-R39, WPM-R40, WPM-R41, WPM-R42 |
+| [plan.md](plan.md) | WPM-R56, WPM-R57, WPM-R58, WPM-R59, WPM-R60, WPM-R61, WPM-R62, WPM-R63, WPM-R64, WPM-R65, WPM-R66, WPM-R67, WPM-R68, WPM-R69, WPM-R70, WPM-R75, WPM-R76, WPM-R79, WPM-R80, WPM-R81, WPM-R82, WPM-R83, WPM-R84, WPM-R85, WPM-R86, WPM-R98, WPM-R99, WPM-R100, WPM-R101, WPM-R114, WPM-R115, WPM-R117, WPM-R118, WPM-R119, WPM-R120, WPM-R121, WPM-R123, WPM-R142, WPM-R143, WPM-R148, WPM-R154, WPM-R155, WPM-R156, WPM-R159, WPM-R160 |
+| [positions.md](positions.md) | WPM-R152, WPM-R153 |
+| [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md) | WPM-R312, WPM-R313, WPM-R314 |
+| [ppm-issues-and-changes.md](ppm-issues-and-changes.md) | WPM-R95, WPM-R96, WPM-R97 |
+| [production-readiness.md](production-readiness.md) | WPM-R72, WPM-R73, WPM-R74, WPM-R77, WPM-R78, WPM-R87, WPM-R88, WPM-R116, WPM-R122, WPM-R132, WPM-R137, WPM-R237, WPM-R238, WPM-R239, WPM-R240, WPM-R241, WPM-R242, WPM-R278, WPM-R328 |
+| [self-service-and-worker-requests.md](self-service-and-worker-requests.md) | WPM-R124, WPM-R125, WPM-R126, WPM-R127, WPM-R128, WPM-R129, WPM-R130, WPM-R318, WPM-R326 |
+| [sfia.md](sfia.md) | WPM-R109, WPM-R110, WPM-R111, WPM-R112, WPM-R113 |
+| [skills-and-training.md](skills-and-training.md) | WPM-R43, WPM-R44, WPM-R138, WPM-R139, WPM-R157, WPM-R158, WPM-R317 |
+| [staff-records-and-pay.md](staff-records-and-pay.md) | WPM-R161, WPM-R162, WPM-R163, WPM-R164, WPM-R165, WPM-R166, WPM-R167, WPM-R168, WPM-R169, WPM-R170, WPM-R171, WPM-R172, WPM-R173, WPM-R174, WPM-R175, WPM-R176, WPM-R177, WPM-R178 |
+| [statutory-pay-protections.md](statutory-pay-protections.md) | WPM-R218, WPM-R219, WPM-R220, WPM-R221, WPM-R222, WPM-R223 |
+| [strategic-workforce-planning.md](strategic-workforce-planning.md) | WPM-R34, WPM-R35, WPM-R36, WPM-R37, WPM-R38 |
+| [succession-deputies-and-acting-up.md](succession-deputies-and-acting-up.md) | WPM-R197, WPM-R198, WPM-R199, WPM-R200, WPM-R201, WPM-R202, WPM-R203, WPM-R204, WPM-R205 |
+| [supplier-assurance.md](supplier-assurance.md) | WPM-R267, WPM-R268, WPM-R269, WPM-R270, WPM-R271, WPM-R272, WPM-R273, WPM-R274, WPM-R277 |
+| [talent-acquisition.md](talent-acquisition.md) | WPM-R324 |
+| [testing.md](testing.md) | WPM-R327 |
+| [themes-and-contrast.md](themes-and-contrast.md) | WPM-R247 |
+| [tolerances.md](tolerances.md) | WPM-R140, WPM-R141 |
+| [worker-matching.md](worker-matching.md) | WPM-R134, WPM-R136 |
+| [worker-unions.md](worker-unions.md) | WPM-R102, WPM-R103, WPM-R104, WPM-R105, WPM-R106, WPM-R107, WPM-R108 |
+| [workforce-management.md](workforce-management.md) | WPM-R325 |
+| [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) | WPM-R254, WPM-R255, WPM-R256, WPM-R257, WPM-R258, WPM-R259, WPM-R260, WPM-R261, WPM-R262, WPM-R263, WPM-R264, WPM-R265, WPM-R266, WPM-R275, WPM-R276 |
+| [worldwide.md](worldwide.md) | WPM-R214, WPM-R315 |
+
+<!-- end topic index -->

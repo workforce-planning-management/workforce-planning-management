@@ -8340,6 +8340,12 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       locale finds its catalogue. **Verified:** two report tests, both local CI script suites, the site content check,
       and five catalogue tests. Hosted CI and the mobile apps were not run. **Left:** the remaining citations and
       topic pointers, the deliberate departures, and phase order.
+      **Part done (2026-12-29), WPM-R251:** the [requirement index](requirements.md#requirement-index)
+      and [decision index](design.md#decision-index) link 295 requirements and 240 decisions to their
+      topics or the plan. The documentation checks fail on a stale table. **Verified locally:** five
+      trace tests, including stale entries and malformed markers. The JSON report was identical before
+      and after generation. **Left:** 120 of 283 built requirements have no test citation in this
+      checkout. Deliberate departures and phase order remain with the owner. Hosted CI was not run.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of

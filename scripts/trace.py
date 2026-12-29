@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the requirements marked built that no test cites (WPM-T512, WPM-R251). Report only: it always exits 0.
+"""List the requirements marked built that no test cites (WPM-T512, WPM-R251). Missing citations are advisory.
 
 A requirement is one defined in `spec/` (a `## WPM-R<n>` heading, or a `- **WPM-R<n>` item). No requirement carries a
 "built" mark of its own, so a requirement counts as **built** when a task marked done (`- [x]`) in `spec/tasks.md` cites
@@ -14,7 +14,11 @@ the trace is missing, not how well anything is tested.
 
     python3 scripts/trace.py            # the counts, then each built requirement no test cites
     python3 scripts/trace.py --json     # the same, as JSON
+    python3 scripts/trace.py --write-index  # refresh the two topic indexes (WPM-T727)
+    python3 scripts/trace.py --check-index  # fail on stale indexes
 """
+import argparse
+from collections import defaultdict
 import json
 import re
 import sys
@@ -28,7 +32,9 @@ SITE = ROOT / "workforce-planning-management.github.io"
 SWIFT = ROOT / "workforce-planning-management-mobile-app-with-swift"
 ANDROID = ROOT / "workforce-planning-management-mobile-app-with-kotlin"
 
-DEFINED = re.compile(r"^(?:##+ |- \*\*)WPM-R(\d+)\b", re.M)
+SPEC = ROOT / "spec"
+REGISTRIES = {"R": "requirements.md", "D": "design.md"}
+DEFINED = re.compile(r"^(?:##+ |- \*\*)WPM-([RD])(\d+)\b", re.M)
 REQ = re.compile(r"\bWPM-R(\d+)\b")
 # A range such as "WPM-R101–R104" or "WPM-R1-R3" cites every id in it.
 RANGE = re.compile(r"\bWPM-R(\d+)\s*[–-]\s*(?:WPM-)?R(\d+)\b")
@@ -46,11 +52,51 @@ def ids_in(text: str) -> set[int]:
     return found
 
 
-def defined() -> set[int]:
-    found: set[int] = set()
-    for path in (ROOT / "spec").rglob("*.md"):
-        found.update(int(n) for n in DEFINED.findall(path.read_text()))
-    return found
+def definitions():
+    for path in SPEC.rglob("*.md"):
+        name = path.relative_to(SPEC).as_posix()
+        for kind, number in DEFINED.findall(path.read_text()):
+            yield kind, int(number), name
+
+
+def topic_tables():
+    # A plan entry can point to a topic, and README.md can mirror the adjacent index.md.
+    sources = defaultdict(set)
+    for kind, number, name in definitions():
+        if name not in REGISTRIES.values() and name != "tasks.md":
+            sources[kind, number].add(name)
+    rows = {kind: defaultdict(list) for kind in REGISTRIES}
+    for (kind, number), names in sorted(sources.items()):
+        for name in names - {"plan.md"} or names:
+            path = Path(name)
+            if path.name == "README.md" and path.with_name("index.md").as_posix() in names:
+                continue
+            rows[kind][name].append(f"WPM-{kind}{number}")
+    for kind, topics in rows.items():
+        table = ["| File | IDs |", "| --- | --- |"]
+        for name, ids in sorted(topics.items()):
+            table.append(f"| [{name}]({name}) | {', '.join(ids)} |")
+        yield SPEC / REGISTRIES[kind], "\n".join(table)
+
+
+def indexes(write: bool) -> int:
+    begin, end = "<!-- begin topic index -->", "<!-- end topic index -->"
+    changes = {}
+    for path, table in topic_tables():
+        text = path.read_text()
+        if text.count(begin) != 1 or text.count(end) != 1 or text.find(begin) > text.find(end):
+            print(f"{path.name}: expected one ordered pair of topic index markers", file=sys.stderr)
+            return 1
+        updated = text.partition(begin)[0] + f"{begin}\n\n{table}\n\n{end}" + text.partition(end)[2]
+        if text != updated:
+            changes[path] = updated
+    if changes and not write:
+        stale = ", ".join(path.name for path in changes)
+        print(f"{stale}: run python3 scripts/trace.py --write-index", file=sys.stderr)
+        return 1
+    for path, updated in changes.items():
+        path.write_text(updated)
+    return 0
 
 
 def built() -> set[int]:
@@ -98,7 +144,16 @@ def cited() -> set[int]:
 
 
 def main() -> int:
-    every, done, tested = defined(), built(), cited()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true")
+    mode.add_argument("--write-index", action="store_true")
+    mode.add_argument("--check-index", action="store_true")
+    args = parser.parse_args()
+    if args.write_index or args.check_index:
+        return indexes(args.write_index)
+    every = {number for kind, number, _ in definitions() if kind == "R"}
+    done, tested = built(), cited()
     built_known = done & every
     untested = sorted(built_known - tested)
     report = {
@@ -108,7 +163,7 @@ def main() -> int:
         "built_and_cited_by_no_test": untested,
         "cited_by_a_done_task_but_defined_nowhere": sorted(done - every),
     }
-    if "--json" in sys.argv[1:]:
+    if args.json:
         print(json.dumps(report, indent=2))
         return 0
     print(f"requirements defined in spec/: {report['requirements']}")
