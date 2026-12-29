@@ -39,6 +39,8 @@ decisions explained, recognition) are on the [roadmap](roadmap.md) until a deplo
 - **Vacancy age** is worked out from it for every open vacancy, not only for the filled ones (time to fill counts only the
   requisitions that were filled, which leaves out the worst cases).
 - A post vacant before the history began shows `vacant, start unknown`, **never zero**.
+- If erasure clears a holder still linked in an older record, the vacancy starts on the UTC date
+  of erasure. Restoring a backup and replaying the ledger must produce the same vacancy age.
 - A report by unit, band and critical role gives vacancies by age, with the number frozen and the number with no review date
   (R289). **Abolished posts are shown beside it**, because a vacancy age can be cut by abolishing the post.
 - **Accept when:** ages count open vacancies; an unknown start is shown as unknown; abolished posts appear beside the ages; no
@@ -197,7 +199,11 @@ cancelled`), which has no stage before `open` and none between `interviewing` an
   2026-11-27**). The holder history is about the
   post as much as the person: deleting an erased holder's tenures would turn a post that had three holders into one that had two and
   a gap, and the continuity figures would be wrong for everyone after. So erasure sets the worker of each tenure to nothing and ends
-  an open one that day; the dates stay and name no one. The table is otherwise append-only: a trigger allows only closing an open
+  an open one that day. The dates stay and name no one. Where a link survives employment ending,
+  erasure uses the same locked release as termination, with the ledger date and a distinct audit
+  reason (WPM-T649). A filled post returns to approved. An approved, open, or frozen post keeps its
+  state and gains a departure entry without replacing any freeze review. A second replay finds no
+  link to release. The table is otherwise append-only: a trigger allows only closing an open
   tenure once and cutting a worker, and refuses any other change and every delete. The owner chose this over deleting an erased
   holder's tenures on 2026-11-27. **Rejected:** deletion, which would show a held post as empty and make every continuity figure
   built on it wrong for good. **The risk kept:** in a small, well-known group an unnamed date range can still point to someone; one

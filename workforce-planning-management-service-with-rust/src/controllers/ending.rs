@@ -89,7 +89,13 @@ pub(super) async fn settle(
             db::audit(tx, "benefit_enrollment", row.pid, "ended", actor, why()).await?;
         }
     }
-    let posts = positions::release_all_held_by(tx, worker, out_from, actor).await?;
+    let posts = positions::release_all_held_by(
+        tx,
+        worker,
+        positions::Release::EmploymentEnded(out_from),
+        actor,
+    )
+    .await?;
     Ok(Settled {
         shifts_cancelled: shifts.len(),
         enrollments_ended: enrollments.len(),

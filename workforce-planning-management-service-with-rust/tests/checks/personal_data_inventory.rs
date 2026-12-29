@@ -2,7 +2,7 @@
 //! erased or on the retention schedule, or is named here with the reason it is not. A new table that holds personal data cannot be
 //! added without one of the two, which is the rule in `AGENTS/privacy-and-data-rules.md` made checkable.
 //!
-//! This reads the migrations and `src/controllers/privacy.rs` (no database), and keeps `spec/governance/personal-data-inventory.md`
+//! This reads the migrations and the erasure and export code (no database), and keeps `spec/governance/personal-data-inventory.md`
 //! current: run `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main` to rewrite it.
 //!
 //! A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) must be in every export that
@@ -287,7 +287,17 @@ fn export_sources(source: &str) -> [&str; 2] {
 }
 
 fn privacy_source() -> String {
-    fs::read_to_string(root().join("src/controllers/privacy.rs")).unwrap()
+    let mut source = fs::read_to_string(root().join("src/controllers/privacy.rs")).unwrap();
+    // WPM-T649: the position update is shared with termination. Only count the called
+    // function, since other position writes have nothing to do with erasure.
+    if source.contains("positions::release_all_held_by(") {
+        let positions = fs::read_to_string(root().join("src/controllers/positions.rs")).unwrap();
+        let (_, release) = positions
+            .split_once("async fn release_all_held_by(")
+            .unwrap();
+        source.push_str(release.split_once("\n}").unwrap().0);
+    }
+    source
 }
 
 fn exported(source: &str, table: &str) -> bool {
@@ -456,10 +466,10 @@ fn inventory() -> String {
     let mut out = String::from(
         "# Personal-data inventory\n\n\
          Every table that is keyed to a person, and what happens to it on a subject-access request and on erasure. **Generated** by\n\
-         `workforce-planning-management-service-with-rust/tests/personal_data_inventory.rs` from the migrations and `src/controllers/privacy.rs`;\n\
-         do not edit by hand. Rewrite it with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`; the test fails when it is out of date.\n\n\
+         `workforce-planning-management-service-with-rust/tests/checks/personal_data_inventory.rs` from the migrations and the export and erasure code.\n\
+         Do not edit by hand. Regenerate with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`. The test fails on a stale copy.\n\n\
          - **Export**: the table is in `GET /api/workers/{pid}/subject-access` (or, for applicants, `GET /api/candidates/{pid}/subject-access`).\n\
-         - **Erasure**: a statement in `erasure_statements` deletes or scrubs it when a worker is erased (WPM-D22).\n\
+         - **Erasure**: the erasure transaction deletes or scrubs it when a worker is erased (WPM-D22).\n\
          - **Retention**: the table is on the retention schedule ([retention-schedule.md](retention-schedule.md)); a soft-deleted row is removed for good after its horizon.\n\
          - A table with neither erasure nor retention, or no export, carries the reason in the last column.\n\
          - A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) is not listed: the same test\n\

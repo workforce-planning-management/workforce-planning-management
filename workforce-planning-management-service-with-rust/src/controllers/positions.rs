@@ -398,8 +398,13 @@ async fn record_move(
     Ok(())
 }
 
-/// Release every post a leaver holds (WPM-R323), from the first day they are out of work. A post that was `filled` goes back to
-/// `approved`, since a filled post has a holder; an approved, open or frozen one keeps its state and its vacancy begins. Answers how many.
+pub(super) enum Release {
+    EmploymentEnded(Date),
+    Erasure(Date),
+}
+
+/// Release all the worker's posts once, including older links still present on erasure
+/// (WPM-R288, WPM-R290, WPM-R323). Both callers already hold the worker lock.
 ///
 /// # Errors
 ///
@@ -407,11 +412,16 @@ async fn record_move(
 pub(super) async fn release_all_held_by(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     worker: Uuid,
-    out_from: Date,
+    release: Release,
     actor: Option<&str>,
 ) -> Result<usize> {
-    // A history says what has happened: a last day of today is recorded today, not tomorrow.
-    let on = out_from.min(crate::dates::today());
+    let (on, reason) = match release {
+        // A last day of today is recorded today, not tomorrow.
+        Release::EmploymentEnded(out_from) => {
+            (out_from.min(crate::dates::today()), "employment_ended")
+        }
+        Release::Erasure(on) => (on, "erasure"),
+    };
     let held = sqlx::query!(
         "SELECT id, pid, organization_ref, state FROM positions WHERE holder_worker_pid = $1 ORDER BY id FOR UPDATE",
         worker,
@@ -419,11 +429,7 @@ pub(super) async fn release_all_held_by(
     .fetch_all(&mut **tx)
     .await?;
     for post in &held {
-        let to = if post.state == "filled" {
-            "approved"
-        } else {
-            post.state.as_str()
-        };
+        let to = history::after_release(&post.state);
         sqlx::query!(
             "UPDATE positions SET holder_worker_pid = NULL, state = $2, recorded_by = $3 WHERE id = $1",
             post.id,
@@ -461,7 +467,7 @@ pub(super) async fn release_all_held_by(
             post.pid,
             "position_holder_set",
             actor,
-            Some(json!({ "linked": false, "reason": "employment_ended" })),
+            Some(json!({ "linked": false, "reason": reason })),
         )
         .await?;
     }

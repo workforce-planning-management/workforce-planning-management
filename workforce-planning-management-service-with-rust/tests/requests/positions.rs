@@ -480,7 +480,7 @@ async fn every_holder_is_a_tenure_that_survives_their_erasure_without_naming_the
         let export: Value = request.get(&format!("/api/workers/{first}/subject-access")).await.json();
         assert_eq!(export["position_holder_history"].as_array().unwrap().len(), 2, "{export}");
 
-        // Erasure cuts the person and keeps the dates: the count of tenures stays and the open one ends.
+        // WPM-R290 keeps the dates of past tenures even after the person leaves and is erased.
         assert_eq!(link(Value::Null).await, 200);
         for to in ["active", "offboarding", "terminated"] {
             request.post(&format!("/api/workers/{first}/status")).json(&json!({ "to": to })).await.assert_status_ok();
@@ -496,6 +496,113 @@ async fn every_holder_is_a_tenure_that_survives_their_erasure_without_naming_the
         assert_eq!(body["continuity"]["tenures"], 3);
     })
     .await;
+}
+
+// A backup can predate automatic release on termination. Give each old post a dated tenure
+// and a backfilled move with an unknown start. The departure must override that unknown.
+async fn legacy_post(ctx: &axa::AppContext, org: &str, who: &str, state: &str) {
+    sqlx::query(
+        "WITH post AS (
+            INSERT INTO positions (pid, organization_ref, cost_centre, title, budget_fte_percent, funding_kind, state, holder_worker_pid)
+            VALUES (gen_random_uuid(), $1, 'Legacy', 'Old post', 100, 'core', $3, $2::uuid)
+            RETURNING pid, state
+        ), history AS (
+            INSERT INTO position_state_moves (position_pid, organization_ref, to_state, moved_on, start_known, review_on)
+            SELECT pid, $1, state, CURRENT_DATE - 100, FALSE,
+                CASE WHEN state = 'frozen' THEN CURRENT_DATE + 10 END FROM post
+        )
+        INSERT INTO position_holders (position_pid, organization_ref, worker_pid, started_on)
+        SELECT pid, $1, $2::uuid, CURRENT_DATE - 100 FROM post",
+    )
+    .bind(org)
+    .bind(who)
+    .bind(state)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn erasure_releases_legacy_posts_and_counts_each_link_once() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let who = worker(&request, &org, "Legacy", 100).await;
+        for to in ["active", "offboarding", "terminated"] {
+            request
+                .post(&format!("/api/workers/{who}/status"))
+                .json(&json!({ "to": to }))
+                .await
+                .assert_status_ok();
+        }
+        for state in ["filled", "approved", "open", "frozen"] {
+            legacy_post(&ctx, &org, &who, state).await;
+        }
+        request
+            .post(&format!("/api/workers/{who}/erase"))
+            .await
+            .assert_status_ok();
+        // WPM-R288 and WPM-R289: the vacancy starts now, including for the frozen post with its existing review.
+        let report: Value = request
+            .get(&format!("/api/positions/vacancy-age?organization={org}"))
+            .await
+            .json();
+        let unit = group(&report, "cost_centres", "Legacy");
+        assert_eq!(unit["by_age"]["0-30"], 4, "{report}");
+        assert_eq!(unit["start_unknown"], 0);
+        assert_eq!(unit["frozen"], 1);
+        assert_eq!(unit["frozen_without_review_date"], 0);
+        assert!(!report.to_string().contains(&who));
+        let counts: Value = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE action = 'erased' AND entity_pid = $1::uuid",
+        )
+        .bind(&who)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+        assert_eq!(counts["position_holders_cleared"], 4);
+        assert_eq!(counts["position_tenures_anonymised"], 4);
+        let reasons: Vec<Value> = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE action = 'position_holder_set'",
+        )
+        .fetch_all(&ctx.db)
+        .await
+        .unwrap();
+        assert_eq!(
+            reasons,
+            vec![json!({"linked": false, "reason": "erasure"}); 4]
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn erasure_replay_dates_the_vacancy_and_tenure_from_the_ledger_once() {
+    use workforce_planning_management::controllers::privacy::replay_erasures;
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let who = worker(&request, &org, "Restored", 100).await;
+        legacy_post(&ctx, &org, &who, "approved").await;
+        sqlx::query("INSERT INTO erasure_ledger (worker_pid, erased_at) VALUES ($1::uuid, now() - interval '40 days')")
+            .bind(&who).execute(&ctx.db).await.unwrap();
+        for _ in 0..2 {
+            replay_erasures(&ctx.db, None).await.unwrap();
+            let report: Value = request.get(&format!("/api/positions/vacancy-age?organization={org}")).await.json();
+            assert_eq!(group(&report, "cost_centres", "Legacy")["by_age"]["31-90"], 1, "{report}");
+            let correct: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM position_holders h
+                 JOIN position_state_moves m ON m.position_pid = h.position_pid AND m.holder_left
+                 JOIN erasure_ledger e ON e.worker_pid = $1::uuid
+                 WHERE h.organization_ref = $2 AND h.worker_pid IS NULL AND h.ended_on = m.moved_on
+                   AND m.moved_on = (e.erased_at AT TIME ZONE 'UTC')::date
+                   AND m.from_state = 'approved' AND m.to_state = 'approved'",
+            ).bind(&who).bind(&org).fetch_one(&ctx.db).await.unwrap();
+            assert_eq!(correct, 1);
+        }
+    }).await;
 }
 
 #[tokio::test]

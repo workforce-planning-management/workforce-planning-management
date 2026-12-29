@@ -732,20 +732,6 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
                 "UPDATE credential_issuances SET worker_pid = '00000000-0000-0000-0000-000000000000', source_pid = '00000000-0000-0000-0000-000000000000', revoked_at = COALESCE(revoked_at, now()), revoked_by = COALESCE(revoked_by, 'erasure') WHERE worker_pid = '{epid}'"
             ),
         ),
-        // A seat outlives the person who held it (WPM-D104): only the link is cut.
-        (
-            "position_holders_cleared",
-            format!(
-                "UPDATE positions SET holder_worker_pid = NULL WHERE holder_worker_pid = '{epid}'"
-            ),
-        ),
-        // The tenures keep their dates and lose the person (WPM-D236); an open one ends today, as the link above does.
-        (
-            "position_tenures_anonymised",
-            format!(
-                "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, CURRENT_DATE) WHERE worker_pid = '{epid}'"
-            ),
-        ),
         (
             "webhook_deliveries_deleted",
             format!("DELETE FROM webhook_deliveries WHERE subject = 'worker:{epid}'"),
@@ -1005,6 +991,51 @@ async fn run_statement(tx: &mut sqlx::PgConnection, statement: String) -> Result
         .rows_affected())
 }
 
+const POSTS_CLEARED: &str = "position_holders_cleared";
+const TENURES_ANONYMISED: &str = "position_tenures_anonymised";
+
+/// Live erasure and replay share the ledger's UTC day, even when the restore happens much later.
+/// Release any remaining links before anonymising the history (WPM-D236). A normally terminated
+/// worker has no posts left to release, and closed tenures keep their original end dates.
+async fn erase_data(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    epid: Uuid,
+    actor: Option<&str>,
+) -> Result<serde_json::Map<String, serde_json::Value>> {
+    let erased_at = sqlx::query_scalar!(
+        "SELECT erased_at FROM erasure_ledger WHERE worker_pid = $1",
+        epid
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+    let on = crate::dates::date_of(erased_at);
+    let cleared = super::positions::release_all_held_by(
+        tx,
+        epid,
+        super::positions::Release::Erasure(on),
+        actor,
+    )
+    .await?;
+    let tenures = sqlx::query!(
+        "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, GREATEST(started_on, $2)) WHERE worker_pid = $1",
+        epid,
+        SqlDate(on),
+    )
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    let mut counts = serde_json::Map::new();
+    counts.insert(POSTS_CLEARED.into(), serde_json::json!(cleared));
+    counts.insert(TENURES_ANONYMISED.into(), serde_json::json!(tenures));
+    // Some statements need the identity to find their rows.
+    for (key, statement) in erasure_statements(epid) {
+        let touched = run_statement(tx, statement).await?;
+        counts.insert(key.to_string(), serde_json::json!(touched));
+    }
+    scrub_identity(tx, epid).await?;
+    Ok(counts)
+}
+
 /// What a replay did.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ReplayReport {
@@ -1045,20 +1076,9 @@ pub async fn replay_erasures(pool: &sqlx::PgPool, since: Option<Date>) -> Result
             tx.commit().await?;
             continue;
         }
-        // Before the identity goes: some statements find rows by it.
-        for (_, statement) in erasure_statements(epid) {
-            run_statement(&mut tx, statement).await?;
-        }
-        scrub_identity(&mut tx, epid).await?;
-        crate::db::audit(
-            &mut tx,
-            "worker",
-            epid,
-            "erasure_replayed",
-            Some("task:replay_erasures"),
-            None,
-        )
-        .await?;
+        let actor = Some("task:replay_erasures");
+        erase_data(&mut tx, epid, actor).await?;
+        crate::db::audit(&mut tx, "worker", epid, "erasure_replayed", actor, None).await?;
         tx.commit().await?;
         crate::controllers::tally::bump(&mut report.reapplied);
     }
@@ -1101,14 +1121,8 @@ async fn erase(
              relationship is the lawful basis for the data)",
         ));
     }
-    // Free text they authored, and rows that are about them only. Before the identity goes: some statements find rows by it.
-    let mut counts = serde_json::Map::new();
-    for (key, statement) in erasure_statements(epid) {
-        let touched = run_statement(&mut tx, statement).await?;
-        counts.insert(key.to_string(), serde_json::json!(touched));
-    }
-    scrub_identity(&mut tx, epid).await?;
     record_erasure(&mut tx, epid).await?;
+    let counts = erase_data(&mut tx, epid, caller.actor()).await?;
     crate::db::audit(
         &mut tx,
         "worker",
@@ -1444,6 +1458,9 @@ mod erasure_count_tests {
         let statements = erasure_statements(Uuid::nil());
         assert_ne!(statements.len(), 0);
         let mut seen = std::collections::HashSet::new();
+        for key in [POSTS_CLEARED, TENURES_ANONYMISED] {
+            assert!(!key.is_empty() && seen.insert(key));
+        }
         for (key, sql) in &statements {
             assert!(!key.is_empty(), "empty audit key for {sql}");
             assert!(seen.insert(*key), "duplicate erasure audit key: {key}");

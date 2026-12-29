@@ -108,6 +108,11 @@ actor, and — where a detail would itself be sensitive — **without it**:
 
 - `expense_claim_created|submitted|draft|cancelled|approved|rejected|reimbursed` (never an amount, title or description),
 - `pay_position_set|cleared` on a worker (never the band, step or amount),
+- `position_holder_set` on each post released on termination or erasure (WPM-T649).
+  The snapshot records `linked: false` and the reason `employment_ended` or `erasure`
+  without the holder's identity. The worker's `erased` event counts links cleared
+  and tenures anonymised separately. Replaying an already cleared link adds no
+  further post event.
 - `job_level_set|cleared` on a worker (never the level), `grade_set|cleared` on a
   role profile (the level and band named — a role is not a person),
 - `emergency_contact_added|updated|removed` (never the contact's details),

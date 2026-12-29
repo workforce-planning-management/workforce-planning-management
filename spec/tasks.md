@@ -7596,8 +7596,19 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       a group under the floor (10) is withheld for every caller and `suppression::with_total` withholds its complement (pure core
       `position_history::critical_report`; 3 domain tests, 1 request test). The screen: `/positions` shows the report and one seat's
       holders (hidden on a 403). **Not done:** the kind of cover on a tenure (WPM-T651); a retention schedule of its own under the staff-record
-      rule (erasure only for now); a view for the post's line manager (privileged callers only); the screen; an erasure of a holder
-      of a post in a vacant state does not add a `holder_left` row, so that post's vacancy age counts from its last state move.
+      rule (erasure only for now); a view for the post's line manager (privileged callers only).
+      **Erasure of a linked holder (2026-12-29), WPM-R288 and WPM-R290:** older records can still have
+      a holder after employment ends. Use the ledger date to release any remaining post, close the
+      tenure, and record the vacancy once, including after a restore (WPM-D236).
+      **Verified locally (2026-12-29):** before the fix, erasing the holder of four posts left a
+      filled post without a holder and three unknown vacancy starts. A restored link also had an
+      unknown start. Both regression tests passed on PostgreSQL 18.7 after the fix. The frozen
+      post kept its review date. Two replays of an erasure from 40 calendar days ago produced one
+      departure, with the tenure and vacancy meeting on the ledger date. The original audit counts
+      remain separate. Passed 27 selected database tests including the bridge cases in WPM-T727,
+      1,664 workspace library tests, 25 service checks, formatting, Clippy on all targets, and SQL
+      query regeneration against a freshly migrated database.
+      The full database matrix, least-privilege drill, and hosted CI were not run.
       **Verified (2026-11-26):** 5 new domain unit tests (15 in `position_history`, 1,304 in the domain crate); 1 new request test
       (tenures opened, unchanged and closed, a person holding twice, four changes refused by the database, the per-post read and its
       404, the export, erasure keeping the count and naming no one); the 6 other position request tests; all 219 service unit tests

@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Erasing a worker still linked to a post in an older record now starts the vacancy and closes the
+  tenure together. Replaying a restore uses the original erasure date and keeps freeze reviews (WPM-T649).
+
 - The load generator uses the seeded worker and real request bodies for five writes, including
   in mixed runs. Ramp-up increases the shared rate gradually. The CLI documents local workers
   and stress warnings and drops the unused `--prometheus` and `--check-memory` options (WPM-T749).

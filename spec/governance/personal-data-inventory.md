@@ -1,11 +1,11 @@
 # Personal-data inventory
 
 Every table that is keyed to a person, and what happens to it on a subject-access request and on erasure. **Generated** by
-`workforce-planning-management-service-with-rust/tests/personal_data_inventory.rs` from the migrations and `src/controllers/privacy.rs`;
-do not edit by hand. Rewrite it with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`; the test fails when it is out of date.
+`workforce-planning-management-service-with-rust/tests/checks/personal_data_inventory.rs` from the migrations and the export and erasure code.
+Do not edit by hand. Regenerate with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`. The test fails on a stale copy.
 
 - **Export**: the table is in `GET /api/workers/{pid}/subject-access` (or, for applicants, `GET /api/candidates/{pid}/subject-access`).
-- **Erasure**: a statement in `erasure_statements` deletes or scrubs it when a worker is erased (WPM-D22).
+- **Erasure**: the erasure transaction deletes or scrubs it when a worker is erased (WPM-D22).
 - **Retention**: the table is on the retention schedule ([retention-schedule.md](retention-schedule.md)); a soft-deleted row is removed for good after its horizon.
 - A table with neither erasure nor retention, or no export, carries the reason in the last column.
 - A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) is not listed: the same test
