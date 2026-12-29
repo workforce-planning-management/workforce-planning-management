@@ -24,14 +24,24 @@ use crate::rules::webhook::Disposition;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 
 /// Where and how to push.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     /// The SCIM service base URL, without a trailing slash.
     pub base_url: String,
-    /// The bearer token.
+    /// The bearer token (redacted in `Debug`, never stored or logged).
     pub token: String,
     /// Only this organization's workers, when set.
     pub organization: Option<String>,
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("base_url", &self.base_url)
+            .field("token", &"<redacted>")
+            .field("organization", &self.organization)
+            .finish()
+    }
 }
 
 /// What one run did.
@@ -509,5 +519,18 @@ mod arithmetic_tests {
         assert_eq!(depth(b, &chain), 0);
         let cycle = HashMap::from([(a, Some(b)), (b, Some(a))]);
         assert_eq!(depth(a, &cycle), 65);
+    }
+
+    #[test]
+    fn config_debug_redacts_the_bearer_token() {
+        let marker = "WPM-SCIM-MARKER-DO-NOT-LOG";
+        let cfg = Config {
+            base_url: "https://idp.example/scim/v2".to_string(),
+            token: marker.to_string(),
+            organization: None,
+        };
+        let rendered = format!("{cfg:?}");
+        assert!(!rendered.contains(marker), "{rendered}");
+        assert!(rendered.contains("<redacted>"), "{rendered}");
     }
 }

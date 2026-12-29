@@ -500,3 +500,34 @@ async fn a_first_run_makes_no_account_for_someone_who_has_left() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// Threat model T33: a planted SCIM bearer token marker is redacted in `Config::Debug` and never
+/// appears in stored `scim_pushes.last_error` or the task summary even on 401/500/unreachable failures.
+async fn the_scim_bearer_token_is_redacted_in_debug_and_never_stored_in_errors() {
+    const MARKER: &str = "WPM-SCIM-TOKEN-MARKER-998877";
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        hire(&request, &org, "SM-1", None, "2020-01-05").await;
+        let bad_base = fixed((401, json!({ "detail": MARKER })), json!({})).await;
+        let cfg = Config {
+            base_url: bad_base,
+            token: MARKER.to_string(),
+            organization: Some(org),
+        };
+        assert!(!format!("{cfg:?}").contains(MARKER));
+        let summary = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
+        assert_eq!(summary.rejected, 1);
+        assert!(!json!(summary).to_string().contains(MARKER));
+        let errors: Vec<Option<String>> = sqlx::query_scalar("SELECT last_error FROM scim_pushes")
+            .fetch_all(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        for err in errors.into_iter().flatten() {
+            assert!(!err.contains(MARKER), "token leaked into last_error: {err}");
+        }
+    })
+    .await;
+}
