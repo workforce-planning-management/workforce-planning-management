@@ -285,7 +285,7 @@ fn summarize_phase(phase: &PhaseMetrics) -> Result<PhaseSummary, MetricsError> {
     let achieved_rps = phase.run.and_then(|run| {
         let secs = run.elapsed.as_secs_f64();
         // Reported figure; a phase of no length has no rate.
-        (secs > 0.0).then(|| run.started as f64 / secs)
+        (secs > 0.0).then_some(run.started as f64 / secs)
     });
     Ok(PhaseSummary {
         total_requests,
