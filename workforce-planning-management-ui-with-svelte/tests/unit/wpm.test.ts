@@ -559,6 +559,11 @@ describe("api path map", () => {
     });
     await wpm.positionGradeDifferences("organization:abc");
     await wpm.changeAssignment("as1", { clear_grade: true });
+    await wpm.analyzeWorkforce({
+      organization: "organization:abc",
+      dimensions: ["organizational_unit", "engagement_basis"],
+      measures: ["headcount", "fte"],
+    });
     expect(calls).toEqual([
       "/api/proxy/workers?department=engineering",
       "/api/proxy/workers/p1",
@@ -830,6 +835,7 @@ describe("api path map", () => {
       "/api/proxy/capacity/actuals",
       "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
       "/api/proxy/assignments/as1/change",
+      "/api/proxy/analysis/workforce",
     ]);
     vi.unstubAllGlobals();
   });

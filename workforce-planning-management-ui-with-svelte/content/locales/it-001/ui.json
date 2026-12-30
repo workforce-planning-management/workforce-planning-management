@@ -60,7 +60,8 @@
     "help": "Aiuto",
     "allocations": "Assegnazioni",
     "payrollCompliance": "Conformità delle paghe",
-    "webhooks": "Webhook in uscita"
+    "webhooks": "Webhook in uscita",
+    "analysis": "Analisi dell'organico"
   },
   "pr": {
     "sweepConfirm": "Avviare la pulizia? Tutti i record oltre il periodo di conservazione vengono eliminati per sempre.",
@@ -3779,5 +3780,47 @@
     "ended": "Concluso",
     "gradeHeading": "Modifica o cancella il grado dell'incarico",
     "chooseAssignment": "Incarico attuale"
+  },
+  "analysis": {
+    "lead": "Combina fino a tre dimensioni per organico, FTE, posti vacanti e costo facoltativo. Le celle piccole e complementari sono oscurate affinché nessuna cella nascosta sia ricavabile dai totali.",
+    "queryHeading": "Scegli dimensioni e misure",
+    "dim1": "Prima dimensione",
+    "dim2": "Seconda dimensione (facoltativa)",
+    "dim3": "Terza dimensione (facoltativa)",
+    "dimNone": "Nessuna",
+    "dim": {
+      "organizational_unit": "Unità organizzativa",
+      "engagement_basis": "Tipo di contratto",
+      "role": "Ruolo lavorativo",
+      "job_title": "Qualifica",
+      "band": "Fascia retributiva",
+      "pay_point": "Scatto retributivo",
+      "fte_band": "Classe FTE",
+      "cost_centre": "Centro di costo"
+    },
+    "measuresLegend": "Misure",
+    "measure": {
+      "headcount": "Organico",
+      "fte": "FTE coperto",
+      "vacancy": "FTE vacante",
+      "cost": "Costo annuo"
+    },
+    "costBasisLabel": "Base di costo",
+    "costBasis": {
+      "salary": "Stipendi registrati",
+      "post_grade": "Grado della posizione su scala"
+    },
+    "asOf": "Alla data",
+    "run": "Avvia analisi",
+    "pickMeasure": "Seleziona almeno una misura per avviare l'analisi.",
+    "resultsHeading": "Tabella e grafico di analisi",
+    "metaLine": "Al {date} · Soglia minima {floor} con oscuramento complementare",
+    "costBasisNote": "Base di costo: {basis}",
+    "costWithheldNotice": "Costo oscurato (accesso stipendi richiesto)",
+    "empty": "Nessun dato corrispondente in questa organizzazione.",
+    "withheld": "Oscurato",
+    "unknown": "Sconosciuto",
+    "grandTotal": "Totale generale",
+    "chartHeading": "Grafico a barre — {measure}"
   }
 }

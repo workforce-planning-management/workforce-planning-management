@@ -60,7 +60,8 @@
     "help": "Cymorth",
     "allocations": "Dyraniadau",
     "payrollCompliance": "Cydymffurfio cyflogres",
-    "webhooks": "Bachau gwe allanol"
+    "webhooks": "Bachau gwe allanol",
+    "analysis": "Dadansoddiad gweithlu"
   },
   "pr": {
     "sweepConfirm": "Rhedeg y clirio? Caiff pob cofnod sydd wedi pasio ei gyfnod cadw ei ddileu am byth.",
@@ -3809,5 +3810,47 @@
     "ended": "Wedi dod i ben",
     "gradeHeading": "Newid neu glirio gradd aseiniad",
     "chooseAssignment": "Aseiniad cyfredol"
+  },
+  "analysis": {
+    "lead": "Cyfunwch hyd at dri dimensiwn ar draws nifer staff, FTE, swyddi gwag a chost ddewisol. Cedwir celloedd bach a chelloedd ategol yn ôl fel na ellir canfod cell gudd o gyfansymiau.",
+    "queryHeading": "Dewis dimensiynau a mesurau",
+    "dim1": "Dimensiwn cyntaf",
+    "dim2": "Ail ddimensiwn (dewisol)",
+    "dim3": "Trydydd dimensiwn (dewisol)",
+    "dimNone": "Dim un",
+    "dim": {
+      "organizational_unit": "Uned sefydliadol",
+      "engagement_basis": "Sail ymgysylltu",
+      "role": "Rôl swydd",
+      "job_title": "Teitl swydd",
+      "band": "Band cyflog",
+      "pay_point": "Pwynt cyflog",
+      "fte_band": "Band FTE",
+      "cost_centre": "Canolfan gost"
+    },
+    "measuresLegend": "Mesurau",
+    "measure": {
+      "headcount": "Nifer y staff",
+      "fte": "FTE a ddelir",
+      "vacancy": "FTE gwag",
+      "cost": "Cost flynyddol"
+    },
+    "costBasisLabel": "Sail gost",
+    "costBasis": {
+      "salary": "Cyflogau cofnodedig",
+      "post_grade": "Gradd y swydd ar y raddfa gyflog"
+    },
+    "asOf": "Dyddiad cyfeirio",
+    "run": "Rhedeg dadansoddiad",
+    "pickMeasure": "Dewiswch o leiaf un mesur i redeg dadansoddiad.",
+    "resultsHeading": "Tabl dadansoddi a siart",
+    "metaLine": "Ar {date} · Llawr cell fach {floor} gyda chuddio ategol",
+    "costBasisNote": "Sail gost: {basis}",
+    "costWithheldNotice": "Cost wedi'i chadw'n ôl (angen mynediad cyflog)",
+    "empty": "Dim cofnodion cyfatebol yn y sefydliad hwn.",
+    "withheld": "Wedi'i gadw'n ôl",
+    "unknown": "Anhysbys",
+    "grandTotal": "Cyfanswm terfynol",
+    "chartHeading": "Siart bar — {measure}"
   }
 }

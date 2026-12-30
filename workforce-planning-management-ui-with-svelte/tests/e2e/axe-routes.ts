@@ -9,6 +9,7 @@ export const ROUTES: Record<string, string> = {
   "/": "/",
   "/ai-register": "/ai-register",
   "/allocations": "/allocations",
+  "/analysis": "/analysis",
   "/announcements": "/announcements",
   "/bargaining": "/bargaining",
   "/benchmarks": "/benchmarks",

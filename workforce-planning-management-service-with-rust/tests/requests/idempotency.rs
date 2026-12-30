@@ -656,21 +656,24 @@ async fn a_dropped_in_flight_http_response_after_commit_replays_to_overlapping_r
             .expect("write HTTP request");
         stream.flush().await.expect("flush HTTP request");
 
-        let mut committed_pid: Option<uuid::Uuid> = None;
-        for _ in 0..500 {
-            committed_pid = sqlx::query_scalar(
-                "SELECT pid FROM payroll_runs WHERE organization_ref = $1",
-            )
-            .bind(&org)
-            .fetch_optional(pool)
+        let committed_pid: uuid::Uuid =
+            tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                loop {
+                    let found: Option<uuid::Uuid> = sqlx::query_scalar(
+                        "SELECT pid FROM payroll_runs WHERE organization_ref = $1",
+                    )
+                    .bind(&org)
+                    .fetch_optional(pool)
+                    .await
+                    .unwrap();
+                    if let Some(pid) = found {
+                        return pid;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
             .await
-            .unwrap();
-            if committed_pid.is_some() {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        let committed_pid = committed_pid.expect("the payroll run committed");
+            .expect("the payroll run committed");
         // Drop the client connection without reading any response bytes.
         drop(stream);
 

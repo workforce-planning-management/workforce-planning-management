@@ -60,7 +60,8 @@
     "help": "Aide",
     "allocations": "Affectations",
     "payrollCompliance": "Conformité de la paie",
-    "webhooks": "Webhooks sortants"
+    "webhooks": "Webhooks sortants",
+    "analysis": "Analyse des effectifs"
   },
   "pr": {
     "sweepConfirm": "Lancer le nettoyage ? Toutes les données dont la durée de conservation est dépassée sont supprimées définitivement.",
@@ -3779,5 +3780,47 @@
     "ended": "Terminée",
     "gradeHeading": "Modifier ou effacer le grade d'affectation",
     "chooseAssignment": "Affectation en cours"
+  },
+  "analysis": {
+    "lead": "Combinez jusqu'à trois dimensions pour les effectifs, les ETP, les vacances et le coût facultatif. Les petites cellules et les cellules complémentaires sont masquées afin qu'aucune cellule cachée ne puisse être déduite des totaux.",
+    "queryHeading": "Choisir dimensions et mesures",
+    "dim1": "Première dimension",
+    "dim2": "Deuxième dimension (facultative)",
+    "dim3": "Troisième dimension (facultative)",
+    "dimNone": "Aucune",
+    "dim": {
+      "organizational_unit": "Unité organisationnelle",
+      "engagement_basis": "Type d'engagement",
+      "role": "Rôle métier",
+      "job_title": "Intitulé du poste",
+      "band": "Bande salariale",
+      "pay_point": "Échelon",
+      "fte_band": "Tranche ETP",
+      "cost_centre": "Centre de coût"
+    },
+    "measuresLegend": "Mesures",
+    "measure": {
+      "headcount": "Effectif",
+      "fte": "ETP occupé",
+      "vacancy": "ETP vacant",
+      "cost": "Coût annuel"
+    },
+    "costBasisLabel": "Base de coût",
+    "costBasis": {
+      "salary": "Salaires enregistrés",
+      "post_grade": "Grade du poste sur la grille"
+    },
+    "asOf": "Date de référence",
+    "run": "Lancer l'analyse",
+    "pickMeasure": "Sélectionnez au moins une mesure pour lancer l'analyse.",
+    "resultsHeading": "Tableau et graphique d'analyse",
+    "metaLine": "Au {date} · Seuil minimal {floor} avec masquage complémentaire",
+    "costBasisNote": "Base de coût : {basis}",
+    "costWithheldNotice": "Coût masqué (accès aux salaires requis)",
+    "empty": "Aucun enregistrement correspondant dans cette organisation.",
+    "withheld": "Masqué",
+    "unknown": "Inconnu",
+    "grandTotal": "Total général",
+    "chartHeading": "Diagramme en barres — {measure}"
   }
 }

@@ -60,7 +60,8 @@
     "help": "Help",
     "allocations": "Toewijzingen",
     "payrollCompliance": "Loonnaleving",
-    "webhooks": "Uitgaande webhooks"
+    "webhooks": "Uitgaande webhooks",
+    "analysis": "Personeelsanalyse"
   },
   "pr": {
     "sweepConfirm": "Opschoning starten? Alle records waarvan de bewaartermijn voorbij is, worden definitief verwijderd.",
@@ -3769,5 +3770,47 @@
     "ended": "Beëindigd",
     "gradeHeading": "Schaal van aanstelling wijzigen of wissen",
     "chooseAssignment": "Huidige aanstelling"
+  },
+  "analysis": {
+    "lead": "Combineer tot drie dimensies voor aantallen, FTE, vacatures en optionele kosten. Kleine cellen en aanvullende cellen worden achtergehouden zodat geen verborgen cel uit totalen is af te leiden.",
+    "queryHeading": "Dimensies en maatstaven kiezen",
+    "dim1": "Eerste dimensie",
+    "dim2": "Tweede dimensie (optioneel)",
+    "dim3": "Derde dimensie (optioneel)",
+    "dimNone": "Geen",
+    "dim": {
+      "organizational_unit": "Organisatie-eenheid",
+      "engagement_basis": "Dienstverbandvorm",
+      "role": "Functierol",
+      "job_title": "Functietitel",
+      "band": "Loonschaal",
+      "pay_point": "Loontrede",
+      "fte_band": "FTE-groep",
+      "cost_centre": "Kostenplaats"
+    },
+    "measuresLegend": "Maatstaven",
+    "measure": {
+      "headcount": "Aantal personen",
+      "fte": "Bezette FTE",
+      "vacancy": "Vacante FTE",
+      "cost": "Jaarkosten"
+    },
+    "costBasisLabel": "Kostenbasis",
+    "costBasis": {
+      "salary": "Vastgelegde salarissen",
+      "post_grade": "Functieschaal op loontabel"
+    },
+    "asOf": "Peildatum",
+    "run": "Analyse uitvoeren",
+    "pickMeasure": "Kies minstens één maatstaf om de analyse uit te voeren.",
+    "resultsHeading": "Analysetabel en staafdiagram",
+    "metaLine": "Per {date} · Ondergrens {floor} met aanvullende afscherming",
+    "costBasisNote": "Kostenbasis: {basis}",
+    "costWithheldNotice": "Kosten afgeschermd (salarisinzage vereist)",
+    "empty": "Geen overeenkomende gegevens in deze organisatie.",
+    "withheld": "Afgeschermd",
+    "unknown": "Onbekend",
+    "grandTotal": "Eindtotaal",
+    "chartHeading": "Staafdiagram — {measure}"
   }
 }

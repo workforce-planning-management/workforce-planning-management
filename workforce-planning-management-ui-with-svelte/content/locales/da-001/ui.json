@@ -60,7 +60,8 @@
     "help": "Hjælp",
     "allocations": "Allokeringer",
     "payrollCompliance": "Lønoverholdelse",
-    "webhooks": "Udgående webhooks"
+    "webhooks": "Udgående webhooks",
+    "analysis": "Arbejdsstyrkeanalyse"
   },
   "pr": {
     "sweepConfirm": "Kør oprydningen? Alle poster, der er ældre end opbevaringsperioden, slettes for altid.",
@@ -3769,5 +3770,47 @@
     "ended": "Afsluttet",
     "gradeHeading": "Ændr eller ryd ansættelsesgrad",
     "chooseAssignment": "Nuværende ansættelse"
+  },
+  "analysis": {
+    "lead": "Kombinér op til tre dimensioner på tværs af antal ansatte, FTE, vakancer og valgfri omkostning. Små celler og komplementære celler tilbageholdes, så skjulte celler ikke kan udledes af totaler.",
+    "queryHeading": "Vælg dimensioner og mål",
+    "dim1": "Første dimension",
+    "dim2": "Anden dimension (valgfri)",
+    "dim3": "Tredje dimension (valgfri)",
+    "dimNone": "Ingen",
+    "dim": {
+      "organizational_unit": "Organisationsenhed",
+      "engagement_basis": "Ansættelsesgrundlag",
+      "role": "Jobrolle",
+      "job_title": "Stillingstitel",
+      "band": "Lønbånd",
+      "pay_point": "Løntrin",
+      "fte_band": "FTE-gruppe",
+      "cost_centre": "Omkostningssted"
+    },
+    "measuresLegend": "Mål",
+    "measure": {
+      "headcount": "Antal ansatte",
+      "fte": "Besat FTE",
+      "vacancy": "Ledig FTE",
+      "cost": "Årlig omkostning"
+    },
+    "costBasisLabel": "Omkostningsgrundlag",
+    "costBasis": {
+      "salary": "Registrerede lønninger",
+      "post_grade": "Stillingsgrad på lønskala"
+    },
+    "asOf": "Pr. dato",
+    "run": "Kør analyse",
+    "pickMeasure": "Vælg mindst ét mål for at køre analysen.",
+    "resultsHeading": "Analysetabel og diagram",
+    "metaLine": "Pr. {date} · Mindstegrænse {floor} med komplementær udeladelse",
+    "costBasisNote": "Omkostningsgrundlag: {basis}",
+    "costWithheldNotice": "Omkostning tilbageholdt (kræver lønadgang)",
+    "empty": "Ingen matchende poster i denne organisation.",
+    "withheld": "Tilbageholdt",
+    "unknown": "Ukendt",
+    "grandTotal": "Hovedtotal",
+    "chartHeading": "Søjlediagram — {measure}"
   }
 }

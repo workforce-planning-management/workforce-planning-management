@@ -60,7 +60,8 @@
     "help": "Hjälp",
     "allocations": "Allokeringar",
     "payrollCompliance": "Löneefterlevnad",
-    "webhooks": "Utgående webhooks"
+    "webhooks": "Utgående webhooks",
+    "analysis": "Bemanningsanalys"
   },
   "pr": {
     "sweepConfirm": "Kör rensningen? Alla poster som har passerat sin lagringstid raderas för alltid.",
@@ -3769,5 +3770,47 @@
     "ended": "Avslutat",
     "gradeHeading": "Ändra eller rensa förordnandegrad",
     "chooseAssignment": "Nuvarande förordnande"
+  },
+  "analysis": {
+    "lead": "Kombinera upp till tre dimensioner för antal anställda, FTE, vakanser och valfri kostnad. Små och kompletterande celler utelämnas så att ingen dold cell kan räknas ut från summor.",
+    "queryHeading": "Välj dimensioner och mått",
+    "dim1": "Första dimension",
+    "dim2": "Andra dimension (valfri)",
+    "dim3": "Tredje dimension (valfri)",
+    "dimNone": "Ingen",
+    "dim": {
+      "organizational_unit": "Organisationsenhet",
+      "engagement_basis": "Anställningsform",
+      "role": "Yrkesroll",
+      "job_title": "Befattningstitel",
+      "band": "Löneband",
+      "pay_point": "Lönesteg",
+      "fte_band": "FTE-grupp",
+      "cost_centre": "Kostnadsställe"
+    },
+    "measuresLegend": "Mått",
+    "measure": {
+      "headcount": "Antal personer",
+      "fte": "Tillsatt FTE",
+      "vacancy": "Vakant FTE",
+      "cost": "Årskostnad"
+    },
+    "costBasisLabel": "Kostnadsbas",
+    "costBasis": {
+      "salary": "Registrerade löner",
+      "post_grade": "Befattningsgrad på löneskala"
+    },
+    "asOf": "Per datum",
+    "run": "Kör analys",
+    "pickMeasure": "Välj minst ett mått för att köra analysen.",
+    "resultsHeading": "Analystabell och stapeldiagram",
+    "metaLine": "Per {date} · Minsta grupp {floor} med kompletterande sekretess",
+    "costBasisNote": "Kostnadsbas: {basis}",
+    "costWithheldNotice": "Kostnad utelämnad (kräver lönebehörighet)",
+    "empty": "Inga matchande poster i denna organisation.",
+    "withheld": "Utelämnad",
+    "unknown": "Okänt",
+    "grandTotal": "Slutsumma",
+    "chartHeading": "Stapeldiagram — {measure}"
   }
 }

@@ -60,7 +60,8 @@
     "help": "도움말",
     "allocations": "배정",
     "payrollCompliance": "급여 준수",
-    "webhooks": "아웃바운드 웹훅"
+    "webhooks": "아웃바운드 웹훅",
+    "analysis": "인력 구성 분석"
   },
   "pr": {
     "sweepConfirm": "정리를 실행하시겠습니까? 보존 기간이 지난 모든 기록이 영구히 삭제됩니다.",
@@ -3759,5 +3760,47 @@
     "ended": "종료됨",
     "gradeHeading": "배치 등급 변경 또는 해제",
     "chooseAssignment": "현재 배치"
+  },
+  "analysis": {
+    "lead": "인원, FTE, 결원 및 선택적 비용에 대해 최대 세 가지 차원을 조합해 분석합니다. 합계에서 숨겨진 셀을 역산할 수 없도록 소규모 셀과 보완 셀을 비공개 처리합니다.",
+    "queryHeading": "차원 및 지표 선택",
+    "dim1": "첫 번째 차원",
+    "dim2": "두 번째 차원 (선택)",
+    "dim3": "세 번째 차원 (선택)",
+    "dimNone": "없음",
+    "dim": {
+      "organizational_unit": "조직 단위",
+      "engagement_basis": "고용 형태",
+      "role": "직무 역할",
+      "job_title": "직무명",
+      "band": "급여 밴드",
+      "pay_point": "호봉",
+      "fte_band": "FTE 구간",
+      "cost_centre": "원가 센터"
+    },
+    "measuresLegend": "지표",
+    "measure": {
+      "headcount": "인원수",
+      "fte": "재직 FTE",
+      "vacancy": "결원 FTE",
+      "cost": "연간 비용"
+    },
+    "costBasisLabel": "비용 기준",
+    "costBasis": {
+      "salary": "기록된 급여",
+      "post_grade": "급여표의 직위 등급"
+    },
+    "asOf": "기준일",
+    "run": "분석 실행",
+    "pickMeasure": "분석을 실행하려면 지표를 하나 이상 선택하세요.",
+    "resultsHeading": "분석 표 및 막대 차트",
+    "metaLine": "기준일 {date} · 보완 비공개 적용 하한 {floor}",
+    "costBasisNote": "비용 기준: {basis}",
+    "costWithheldNotice": "비용 비공개 (급여 열람 권한 필요)",
+    "empty": "이 조직에 일치하는 기록이 없습니다.",
+    "withheld": "비공개",
+    "unknown": "미상",
+    "grandTotal": "총합계",
+    "chartHeading": "막대 차트 — {measure}"
   }
 }

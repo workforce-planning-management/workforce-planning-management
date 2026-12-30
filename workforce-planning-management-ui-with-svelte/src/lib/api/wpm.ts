@@ -7810,3 +7810,66 @@ export function positionGradeDifferences(
     init,
   );
 }
+
+export const ANALYSIS_DIMENSIONS = [
+  "organizational_unit",
+  "engagement_basis",
+  "role",
+  "job_title",
+  "band",
+  "pay_point",
+  "fte_band",
+  "cost_centre",
+] as const;
+
+export type AnalysisDimension = (typeof ANALYSIS_DIMENSIONS)[number];
+export type AnalysisMeasure = "headcount" | "fte" | "vacancy" | "cost";
+export type AnalysisCostBasis = "salary" | "post_grade";
+
+export type AnalysisFigure<T> =
+  | { status: "shown"; value: T }
+  | { status: "withheld" }
+  | { status: "unknown" };
+
+export interface AnalysisCellMeasures {
+  headcount: AnalysisFigure<number> | null;
+  fte_centi: AnalysisFigure<number> | null;
+  vacancy_centi: AnalysisFigure<number> | null;
+  cost_minor: AnalysisFigure<number> | null;
+}
+
+export interface AnalysisCell {
+  key: string[];
+  suppressed: boolean;
+  measures: AnalysisCellMeasures;
+}
+
+export interface AnalysisMarginal {
+  key: Array<string | null>;
+  measures: AnalysisCellMeasures;
+}
+
+export interface AnalysisTable {
+  organization: string;
+  as_of: string;
+  dimensions: AnalysisDimension[];
+  cost_basis: AnalysisCostBasis | null;
+  salary_visible: boolean;
+  min_group: number;
+  cells: AnalysisCell[];
+  marginals: AnalysisMarginal[];
+  grand_total: AnalysisCellMeasures;
+}
+
+/** Combined-dimension workforce analysis with small-cell and complementary suppression (WPM-R256, WPM-D209). */
+export function analyzeWorkforce(body: {
+  organization: string;
+  dimensions: AnalysisDimension[];
+  measures: AnalysisMeasure[];
+  cost_basis?: AnalysisCostBasis;
+  as_of?: string;
+  min_group?: number;
+  filters?: Partial<Record<AnalysisDimension, string>>;
+}): Promise<AnalysisTable> {
+  return api("/analysis/workforce", { method: "POST", body });
+}

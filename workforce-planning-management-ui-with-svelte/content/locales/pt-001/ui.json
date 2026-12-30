@@ -60,7 +60,8 @@
     "help": "Ajuda",
     "allocations": "Alocações",
     "payrollCompliance": "Conformidade da folha de pagamento",
-    "webhooks": "Webhooks de saída"
+    "webhooks": "Webhooks de saída",
+    "analysis": "Análise de pessoal"
   },
   "pr": {
     "sweepConfirm": "Executar a limpeza? Todos os registos que ultrapassaram o prazo de conservação são eliminados para sempre.",
@@ -3779,5 +3780,47 @@
     "ended": "Encerrada",
     "gradeHeading": "Alterar ou limpar grau da alocação",
     "chooseAssignment": "Alocação vigente"
+  },
+  "analysis": {
+    "lead": "Combine até três dimensões para efetivo, ETI, vagas e custo opcional. Células pequenas e complementares são ocultadas para que nenhuma célula oculta possa ser deduzida dos totais.",
+    "queryHeading": "Escolher dimensões e medidas",
+    "dim1": "Primeira dimensão",
+    "dim2": "Segunda dimensão (opcional)",
+    "dim3": "Terceira dimensão (opcional)",
+    "dimNone": "Nenhuma",
+    "dim": {
+      "organizational_unit": "Unidade organizacional",
+      "engagement_basis": "Tipo de vínculo",
+      "role": "Papel profissional",
+      "job_title": "Cargo",
+      "band": "Faixa salarial",
+      "pay_point": "Nível salarial",
+      "fte_band": "Faixa de ETI",
+      "cost_centre": "Centro de custo"
+    },
+    "measuresLegend": "Medidas",
+    "measure": {
+      "headcount": "Efetivo",
+      "fte": "ETI ocupado",
+      "vacancy": "ETI vago",
+      "cost": "Custo anual"
+    },
+    "costBasisLabel": "Base de custo",
+    "costBasis": {
+      "salary": "Salários registrados",
+      "post_grade": "Grau do posto na tabela salarial"
+    },
+    "asOf": "Data de referência",
+    "run": "Executar análise",
+    "pickMeasure": "Selecione ao menos uma medida para executar a análise.",
+    "resultsHeading": "Tabela e gráfico de análise",
+    "metaLine": "Em {date} · Piso mínimo {floor} com supressão complementar",
+    "costBasisNote": "Base de custo: {basis}",
+    "costWithheldNotice": "Custo retido (requer acesso a salários)",
+    "empty": "Nenhum registro correspondente nesta organização.",
+    "withheld": "Retido",
+    "unknown": "Desconhecido",
+    "grandTotal": "Total geral",
+    "chartHeading": "Gráfico de barras — {measure}"
   }
 }

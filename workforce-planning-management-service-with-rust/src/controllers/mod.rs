@@ -108,6 +108,7 @@ pub mod transfers;
 pub mod webhooks;
 pub mod wellbeing;
 pub mod workforce;
+pub mod workforce_analysis;
 
 /// Map a non-empty problem list to the family's `422 Unprocessable
 /// Entity` validation error (every problem in one response).

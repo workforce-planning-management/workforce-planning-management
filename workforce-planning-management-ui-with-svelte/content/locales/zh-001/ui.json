@@ -60,7 +60,8 @@
     "help": "帮助",
     "allocations": "分配",
     "payrollCompliance": "薪资合规",
-    "webhooks": "出站 Webhook"
+    "webhooks": "出站 Webhook",
+    "analysis": "人员结构分析"
   },
   "pr": {
     "sweepConfirm": "要运行清理吗？所有超过保留期限的记录将被永久删除。",
@@ -3759,5 +3760,47 @@
     "ended": "已结束",
     "gradeHeading": "修改或清除任职职级",
     "chooseAssignment": "当前任职"
+  },
+  "analysis": {
+    "lead": "最多组合三个维度分析人数、FTE、空缺及可选成本。对小样本单元格和互补单元格进行脱敏隐藏，防止通过合计反推隐藏数据。",
+    "queryHeading": "选择维度与指标",
+    "dim1": "第一维度",
+    "dim2": "第二维度（可选）",
+    "dim3": "第三维度（可选）",
+    "dimNone": "无",
+    "dim": {
+      "organizational_unit": "组织单元",
+      "engagement_basis": "用工性质",
+      "role": "岗位角色",
+      "job_title": "职位名称",
+      "band": "薪级",
+      "pay_point": "薪点",
+      "fte_band": "FTE 分档",
+      "cost_centre": "成本中心"
+    },
+    "measuresLegend": "指标",
+    "measure": {
+      "headcount": "人数",
+      "fte": "在岗 FTE",
+      "vacancy": "空缺 FTE",
+      "cost": "年度成本"
+    },
+    "costBasisLabel": "成本依据",
+    "costBasis": {
+      "salary": "已登记薪酬",
+      "post_grade": "薪级表岗位职级"
+    },
+    "asOf": "统计日期",
+    "run": "运行分析",
+    "pickMeasure": "请至少选择一项指标再运行分析。",
+    "resultsHeading": "分析表与柱状图",
+    "metaLine": "截至 {date} · 最小分组阈值 {floor}（含互补隐藏）",
+    "costBasisNote": "成本依据：{basis}",
+    "costWithheldNotice": "成本已隐藏（需薪酬查看权限）",
+    "empty": "该组织内没有匹配记录。",
+    "withheld": "已隐藏",
+    "unknown": "未知",
+    "grandTotal": "总计",
+    "chartHeading": "柱状图 — {measure}"
   }
 }

@@ -60,7 +60,8 @@
     "help": "ヘルプ",
     "allocations": "配分",
     "payrollCompliance": "給与コンプライアンス",
-    "webhooks": "送信ウェブフック"
+    "webhooks": "送信ウェブフック",
+    "analysis": "人員構成分析"
   },
   "pr": {
     "sweepConfirm": "一括削除を実行しますか？保存期間を過ぎた記録はすべて完全に削除されます。",
@@ -3759,5 +3760,47 @@
     "ended": "終了",
     "gradeHeading": "配属等級の変更または解除",
     "chooseAssignment": "現在の配属"
+  },
+  "analysis": {
+    "lead": "人数・FTE・欠員・任意コストについて最大3軸を組み合わせて分析します。合計から非開示セルを逆算できないよう、少人数セルと補完セルを秘匿します。",
+    "queryHeading": "軸と指標を選択",
+    "dim1": "第1軸",
+    "dim2": "第2軸（任意）",
+    "dim3": "第3軸（任意）",
+    "dimNone": "なし",
+    "dim": {
+      "organizational_unit": "組織単位",
+      "engagement_basis": "雇用形態",
+      "role": "職務ロール",
+      "job_title": "職名",
+      "band": "給与バンド",
+      "pay_point": "号俸",
+      "fte_band": "FTE区分",
+      "cost_centre": "原価部門"
+    },
+    "measuresLegend": "指標",
+    "measure": {
+      "headcount": "人数",
+      "fte": "在籍FTE",
+      "vacancy": "欠員FTE",
+      "cost": "年間コスト"
+    },
+    "costBasisLabel": "コスト基準",
+    "costBasis": {
+      "salary": "記録済み給与",
+      "post_grade": "給与表のポスト等級"
+    },
+    "asOf": "基準日",
+    "run": "分析を実行",
+    "pickMeasure": "分析を実行するには指標を1つ以上選択してください。",
+    "resultsHeading": "分析表と棒グラフ",
+    "metaLine": "基準日 {date} · 補完秘匿付き下限 {floor}",
+    "costBasisNote": "コスト基準: {basis}",
+    "costWithheldNotice": "コスト非表示（給与閲覧権限が必要）",
+    "empty": "この組織に一致する記録はありません。",
+    "withheld": "秘匿",
+    "unknown": "不明",
+    "grandTotal": "総計",
+    "chartHeading": "棒グラフ — {measure}"
   }
 }

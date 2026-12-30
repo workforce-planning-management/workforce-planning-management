@@ -60,7 +60,8 @@
     "help": "Bantuan",
     "allocations": "Alokasi",
     "payrollCompliance": "Kepatuhan penggajian",
-    "webhooks": "Webhook keluar"
+    "webhooks": "Webhook keluar",
+    "analysis": "Analisis tenaga kerja"
   },
   "pr": {
     "sweepConfirm": "Jalankan pembersihan? Setiap catatan yang melewati masa penyimpanannya dihapus selamanya.",
@@ -3759,5 +3760,47 @@
     "ended": "Berakhir",
     "gradeHeading": "Ubah atau hapus tingkat penugasan",
     "chooseAssignment": "Penugasan saat ini"
+  },
+  "analysis": {
+    "lead": "Gabungkan hingga tiga dimensi untuk jumlah pegawai, FTE, kekosongan, dan biaya opsional. Sel kecil dan sel pelengkap ditahan agar tidak ada sel tersembunyi yang dapat dihitung dari total.",
+    "queryHeading": "Pilih dimensi dan ukuran",
+    "dim1": "Dimensi pertama",
+    "dim2": "Dimensi kedua (opsional)",
+    "dim3": "Dimensi ketiga (opsional)",
+    "dimNone": "Tidak ada",
+    "dim": {
+      "organizational_unit": "Unit organisasi",
+      "engagement_basis": "Dasar ikatan kerja",
+      "role": "Peran kerja",
+      "job_title": "Jabatan",
+      "band": "Golongan gaji",
+      "pay_point": "Tingkat gaji",
+      "fte_band": "Kelompok FTE",
+      "cost_centre": "Pusat biaya"
+    },
+    "measuresLegend": "Ukuran",
+    "measure": {
+      "headcount": "Jumlah pegawai",
+      "fte": "FTE terisi",
+      "vacancy": "FTE kosong",
+      "cost": "Biaya tahunan"
+    },
+    "costBasisLabel": "Dasar biaya",
+    "costBasis": {
+      "salary": "Gaji tercatat",
+      "post_grade": "Tingkat jabatan pada skala gaji"
+    },
+    "asOf": "Per tanggal",
+    "run": "Jalankan analisis",
+    "pickMeasure": "Pilih minimal satu ukuran untuk menjalankan analisis.",
+    "resultsHeading": "Tabel dan diagram analisis",
+    "metaLine": "Per {date} · Batas sel kecil {floor} dengan penahanan pelengkap",
+    "costBasisNote": "Dasar biaya: {basis}",
+    "costWithheldNotice": "Biaya ditahan (diperlukan akses gaji)",
+    "empty": "Tidak ada catatan yang cocok di organisasi ini.",
+    "withheld": "Ditahan",
+    "unknown": "Tidak diketahui",
+    "grandTotal": "Total keseluruhan",
+    "chartHeading": "Diagram batang — {measure}"
   }
 }

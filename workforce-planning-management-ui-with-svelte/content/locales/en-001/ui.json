@@ -60,7 +60,8 @@
     "help": "Help",
     "allocations": "Allocations",
     "payrollCompliance": "Payroll compliance",
-    "webhooks": "Outbound webhooks"
+    "webhooks": "Outbound webhooks",
+    "analysis": "Workforce analysis"
   },
   "pr": {
     "sweepConfirm": "Run the sweep? Every record past its retention period is deleted for good.",
@@ -3769,5 +3770,47 @@
     "ended": "Ended",
     "gradeHeading": "Change or clear assignment grade",
     "chooseAssignment": "Current assignment"
+  },
+  "analysis": {
+    "lead": "Combine up to three dimensions across headcount, FTE, vacancy, and optional cost. Small cells and complementary cells are withheld so no hidden cell can be derived from totals.",
+    "queryHeading": "Choose dimensions and measures",
+    "dim1": "First dimension",
+    "dim2": "Second dimension (optional)",
+    "dim3": "Third dimension (optional)",
+    "dimNone": "None",
+    "dim": {
+      "organizational_unit": "Organizational unit",
+      "engagement_basis": "Engagement basis",
+      "role": "Job role",
+      "job_title": "Job title",
+      "band": "Pay band",
+      "pay_point": "Pay point",
+      "fte_band": "FTE band",
+      "cost_centre": "Cost centre"
+    },
+    "measuresLegend": "Measures",
+    "measure": {
+      "headcount": "Headcount",
+      "fte": "Held FTE",
+      "vacancy": "Vacant FTE",
+      "cost": "Annual cost"
+    },
+    "costBasisLabel": "Cost basis",
+    "costBasis": {
+      "salary": "Recorded salaries",
+      "post_grade": "Post grade on pay scale"
+    },
+    "asOf": "As-of date",
+    "run": "Run analysis",
+    "pickMeasure": "Select at least one measure to run analysis.",
+    "resultsHeading": "Analysis table and chart",
+    "metaLine": "As of {date} · Small-cell floor {floor} with complementary suppression",
+    "costBasisNote": "Cost basis: {basis}",
+    "costWithheldNotice": "Cost withheld (salary visibility required)",
+    "empty": "No matching records in this organization.",
+    "withheld": "Withheld",
+    "unknown": "Unknown",
+    "grandTotal": "Grand total",
+    "chartHeading": "Bar chart — {measure}"
   }
 }

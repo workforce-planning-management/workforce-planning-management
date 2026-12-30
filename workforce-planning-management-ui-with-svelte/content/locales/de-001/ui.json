@@ -60,7 +60,8 @@
     "help": "Hilfe",
     "allocations": "Zuordnungen",
     "payrollCompliance": "Lohnabrechnungs-Compliance",
-    "webhooks": "Ausgehende Webhooks"
+    "webhooks": "Ausgehende Webhooks",
+    "analysis": "Personalbestand-Analyse"
   },
   "pr": {
     "sweepConfirm": "Bereinigung starten? Alle Datensätze nach Ablauf der Aufbewahrungsfrist werden endgültig gelöscht.",
@@ -3769,5 +3770,47 @@
     "ended": "Beendet",
     "gradeHeading": "Bewertung der Zuordnung ändern oder löschen",
     "chooseAssignment": "Aktuelle Zuordnung"
+  },
+  "analysis": {
+    "lead": "Kombinieren Sie bis zu drei Dimensionen für Kopfzahl, VZÄ, Vakanzen und optionale Kosten. Kleine Zellen und Komplementärzellen werden zurückgehalten, damit keine verborgene Zelle aus Summen ableitbar ist.",
+    "queryHeading": "Dimensionen und Kennzahlen wählen",
+    "dim1": "Erste Dimension",
+    "dim2": "Zweite Dimension (optional)",
+    "dim3": "Dritte Dimension (optional)",
+    "dimNone": "Keine",
+    "dim": {
+      "organizational_unit": "Organisationseinheit",
+      "engagement_basis": "Beschäftigungsart",
+      "role": "Aufgabenrolle",
+      "job_title": "Tätigkeitsbezeichnung",
+      "band": "Entgeltgruppe",
+      "pay_point": "Entgeltstufe",
+      "fte_band": "VZÄ-Gruppe",
+      "cost_centre": "Kostenstelle"
+    },
+    "measuresLegend": "Kennzahlen",
+    "measure": {
+      "headcount": "Kopfzahl",
+      "fte": "Besetzte VZÄ",
+      "vacancy": "Unbesetzte VZÄ",
+      "cost": "Jahreskosten"
+    },
+    "costBasisLabel": "Kostenbasis",
+    "costBasis": {
+      "salary": "Hinterlegte Gehälter",
+      "post_grade": "Stellenbewertung laut Tarif"
+    },
+    "asOf": "Stichtag",
+    "run": "Analyse ausführen",
+    "pickMeasure": "Wählen Sie mindestens eine Kennzahl für die Analyse.",
+    "resultsHeading": "Analysetabelle und Balkendiagramm",
+    "metaLine": "Stand {date} · Untergrenze {floor} mit komplementärer Sperrung",
+    "costBasisNote": "Kostenbasis: {basis}",
+    "costWithheldNotice": "Kosten zurückgehalten (Gehaltsberechtigung erforderlich)",
+    "empty": "Keine passenden Datensätze in dieser Organisation.",
+    "withheld": "Zurückgehalten",
+    "unknown": "Unbekannt",
+    "grandTotal": "Gesamtsumme",
+    "chartHeading": "Balkendiagramm — {measure}"
   }
 }

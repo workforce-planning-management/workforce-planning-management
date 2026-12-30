@@ -88,6 +88,7 @@ mod tolerances;
 mod webhooks;
 mod wellbeing;
 mod workforce;
+mod workforce_analysis;
 
 /// A fresh synthetic `person:` URN.
 pub fn a_person() -> String {

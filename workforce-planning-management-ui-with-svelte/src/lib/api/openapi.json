@@ -2233,6 +2233,38 @@
         ]
       }
     },
+    "/api/analysis/workforce": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AnalysisTable",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Combined-dimension workforce analysis over 1–3 allowlisted dimensions with small-cell and complementary suppression; cost withheld from non-salary readers; audited with dimensions and filter keys only (WPM-R256, WPM-D209)",
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
     "/api/announcements": {
       "get": {
         "responses": {

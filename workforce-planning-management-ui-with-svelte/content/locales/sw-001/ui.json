@@ -60,7 +60,8 @@
     "help": "Msaada",
     "allocations": "Mgawanyo wa kazi",
     "payrollCompliance": "Uzingatiaji wa mishahara",
-    "webhooks": "Webhooks zinazotoka"
+    "webhooks": "Webhooks zinazotoka",
+    "analysis": "Uchambuzi wa wafanyakazi"
   },
   "pr": {
     "sweepConfirm": "Endesha usafishaji? Kila rekodi iliyopita muda wake wa kuhifadhiwa itafutwa kabisa.",
@@ -3769,5 +3770,47 @@
     "ended": "Limemalizika",
     "gradeHeading": "Badilisha au futa daraja la jukumu",
     "chooseAssignment": "Jukumu la sasa"
+  },
+  "analysis": {
+    "lead": "Unganisha hadi vipimo vitatu kwa idadi ya wafanyakazi, FTE, nafasi wazi na gharama ya hiari. Seli ndogo na za nyongeza hufichwa ili hakuna seli iliyofichwa inayoweza kukokotolewa kutoka jumla.",
+    "queryHeading": "Chagua vipimo na viwango",
+    "dim1": "Kipimo cha kwanza",
+    "dim2": "Kipimo cha pili (hiari)",
+    "dim3": "Kipimo cha tatu (hiari)",
+    "dimNone": "Hakuna",
+    "dim": {
+      "organizational_unit": "Kitengo cha shirika",
+      "engagement_basis": "Aina ya ajira",
+      "role": "Jukumu la kazi",
+      "job_title": "Cheo cha kazi",
+      "band": "Bendi ya mshahara",
+      "pay_point": "Hatua ya mshahara",
+      "fte_band": "Kundi la FTE",
+      "cost_centre": "Kituo cha gharama"
+    },
+    "measuresLegend": "Viwango",
+    "measure": {
+      "headcount": "Idadi ya watu",
+      "fte": "FTE inayoshikiliwa",
+      "vacancy": "FTE iliyo wazi",
+      "cost": "Gharama ya mwaka"
+    },
+    "costBasisLabel": "Msingi wa gharama",
+    "costBasis": {
+      "salary": "Mishahara iliyorekodiwa",
+      "post_grade": "Daraja la nafasi kwenye ngazi ya mshahara"
+    },
+    "asOf": "Kufikia tarehe",
+    "run": "Endesha uchambuzi",
+    "pickMeasure": "Chagua angalau kiwango kimoja ili kuendesha uchambuzi.",
+    "resultsHeading": "Jedwali na chati ya uchambuzi",
+    "metaLine": "Kufikia {date} · Kiwango cha chini {floor} na uficho wa nyongeza",
+    "costBasisNote": "Msingi wa gharama: {basis}",
+    "costWithheldNotice": "Gharama imefichwa (ruhusa ya mshahara inahitajika)",
+    "empty": "Hakuna rekodi zinazolingana katika shirika hili.",
+    "withheld": "Imefichwa",
+    "unknown": "Haijulikani",
+    "grandTotal": "Jumla kuu",
+    "chartHeading": "Chati ya pau — {measure}"
   }
 }

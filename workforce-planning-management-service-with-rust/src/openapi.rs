@@ -470,6 +470,7 @@ pub fn spec() -> Value {
             "/api/workforce-plans/{pid}/alignment": { "get": { "tags": ["planning"], "summary": "Share of planned headcount tied to objectives; unresourced objectives; unaligned lines", "responses": ok("Alignment") } },
             "/api/workforce-intelligence/succession": { "get": { "tags": ["intelligence"], "summary": "Bench strength + single points of failure (criticality × risk of loss)", "responses": ok("Succession") } },
             "/api/workforce-intelligence/pipelines": { "get": { "tags": ["intelligence"], "summary": "Pipeline funnel + early-career conversion rates", "responses": ok("Pipelines") } },
+            "/api/analysis/workforce": { "post": { "tags": ["intelligence"], "summary": "Combined-dimension workforce analysis over 1–3 allowlisted dimensions with small-cell and complementary suppression; cost withheld from non-salary readers; audited with dimensions and filter keys only (WPM-R256, WPM-D209)", "responses": ok("AnalysisTable") } },
             "/api/wellbeing-entitlements": {
                 "post": { "tags": ["wellbeing"], "summary": "Add an entitlement rule (kind health|benefit; non-clinical predicates only: age band, departments, job titles; a benefit rule may link a benefit plan; WPM-D17/D18)", "responses": created },
                 "get": { "tags": ["wellbeing"], "summary": "The configured entitlement rules (?kind=health|benefit)", "responses": ok("Entitlements") }

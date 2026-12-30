@@ -87,6 +87,7 @@
     ["/positions", "nav.positions"],
     ["/allocations", "nav.allocations"],
     ["/workforce", "nav.workforce"],
+    ["/analysis", "nav.analysis"],
     ["/contingent", "nav.contingent"],
     ["/capacity", "nav.capacity"],
     ["/resilience", "nav.resilience"],

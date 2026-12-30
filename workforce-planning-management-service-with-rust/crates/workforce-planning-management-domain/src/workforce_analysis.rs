@@ -157,7 +157,9 @@ pub struct WorkforceRecord {
 }
 
 impl WorkforceRecord {
-    fn value_of(&self, dim: Dimension) -> String {
+    /// Resolve the value of `dim` for this record (`"unknown"` when absent or blank).
+    #[must_use]
+    pub fn value_of(&self, dim: Dimension) -> String {
         let raw = match dim {
             Dimension::Role => self.role.as_deref(),
             Dimension::JobTitle => self.job_title.as_deref(),
@@ -172,6 +174,41 @@ impl WorkforceRecord {
             .filter(|s| !s.is_empty())
             .map_or_else(|| "unknown".to_string(), ToString::to_string)
     }
+
+    /// Whether this record satisfies every allowlisted dimension filter (case-insensitive trimmed match).
+    #[must_use]
+    pub fn matches_filters(&self, filters: &BTreeMap<Dimension, String>) -> bool {
+        filters
+            .iter()
+            .all(|(dim, want)| self.value_of(*dim).eq_ignore_ascii_case(want.trim()))
+    }
+}
+
+/// Derive prorated annual cost in minor units from a pay-scale grade (`scale`, `band`, optional 1-based `pay_point`)
+/// and contracted `fte_percent` (`100` = 1.00 FTE). Uses entry step when `pay_point` is `None`.
+#[must_use]
+pub fn post_grade_annual_minor(
+    scale_id: Option<&str>,
+    band_code: Option<&str>,
+    pay_point: Option<i32>,
+    fte_percent: i32,
+) -> Option<i64> {
+    if fte_percent < 0_i32 {
+        return None;
+    }
+    let scale = crate::pay_scale::find(scale_id?.trim())?;
+    let band = scale.band(band_code?.trim())?;
+    let step = match pay_point {
+        Some(n) if n >= 1_i32 => {
+            let idx = usize::try_from(n.checked_sub(1_i32)?).ok()?;
+            band.steps.get(idx)?
+        }
+        Some(_) => return None,
+        None => band.steps.first()?,
+    };
+    step.annual_minor
+        .checked_mul(i64::from(fte_percent))?
+        .checked_div(100_i64)
 }
 
 /// Visibility wrapper for any figure in an analysis cell or total.
@@ -760,5 +797,34 @@ mod tests {
         // The small cell itself is suppressed, and at least 7 other cells or marginals protect it.
         assert!(table.cells[0].suppressed);
         assert_eq!(table.cells[0].measures.cost_minor, Some(Figure::Withheld));
+    }
+
+    #[test]
+    fn filters_and_post_grade_cost_proration_work() {
+        let sample = rec("Nursing", "5", "permanent", 1, Some(3_000_000));
+        let mut filters = BTreeMap::new();
+        filters.insert(Dimension::OrganizationalUnit, " nursing ".to_string());
+        filters.insert(Dimension::Band, "5".to_string());
+        assert!(sample.matches_filters(&filters));
+        filters.insert(Dimension::EngagementBasis, "contractor".to_string());
+        assert!(!sample.matches_filters(&filters));
+
+        let full = post_grade_annual_minor(Some("national-2026-27"), Some("5"), Some(1), 100)
+            .expect("band 5 step 1 exists");
+        let half = post_grade_annual_minor(Some("national-2026-27"), Some("5"), Some(1), 50)
+            .expect("50% prorated");
+        assert_eq!(half, full / 2);
+        assert_eq!(
+            post_grade_annual_minor(Some("national-2026-27"), Some("5"), None, 100),
+            Some(full)
+        );
+        assert_eq!(
+            post_grade_annual_minor(Some("national-2026-27"), Some("5"), Some(0), 100),
+            None
+        );
+        assert_eq!(
+            post_grade_annual_minor(Some("national-2026-27"), Some("5"), Some(1), -10),
+            None
+        );
     }
 }

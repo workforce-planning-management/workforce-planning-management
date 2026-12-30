@@ -256,6 +256,7 @@ pub fn route_groups() -> Vec<Routes> {
         controllers::transfers::routes(),
         controllers::talent::routes(),
         controllers::intelligence::routes(),
+        controllers::workforce_analysis::routes(),
         controllers::payroll::routes(),
         controllers::wellbeing::routes(),
         controllers::appraisals::routes(),

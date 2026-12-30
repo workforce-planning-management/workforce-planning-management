@@ -60,7 +60,8 @@
     "help": "Ayuda",
     "allocations": "Asignaciones",
     "payrollCompliance": "Cumplimiento de nóminas",
-    "webhooks": "Webhooks salientes"
+    "webhooks": "Webhooks salientes",
+    "analysis": "Análisis de plantilla"
   },
   "pr": {
     "sweepConfirm": "¿Ejecutar la limpieza? Todos los registros que superan su plazo de conservación se borran para siempre.",
@@ -3779,5 +3780,47 @@
     "ended": "Finalizada",
     "gradeHeading": "Cambiar o borrar grado de la asignación",
     "chooseAssignment": "Asignación vigente"
+  },
+  "analysis": {
+    "lead": "Combine hasta tres dimensiones para plantilla, ETC, vacantes y coste opcional. Las celdas pequeñas y complementarias se ocultan para que ninguna celda oculta pueda deducirse de los totales.",
+    "queryHeading": "Elegir dimensiones y medidas",
+    "dim1": "Primera dimensión",
+    "dim2": "Segunda dimensión (opcional)",
+    "dim3": "Tercera dimensión (opcional)",
+    "dimNone": "Ninguna",
+    "dim": {
+      "organizational_unit": "Unidad organizativa",
+      "engagement_basis": "Tipo de vinculación",
+      "role": "Función del puesto",
+      "job_title": "Cargo",
+      "band": "Banda salarial",
+      "pay_point": "Escalón salarial",
+      "fte_band": "Tramo ETC",
+      "cost_centre": "Centro de coste"
+    },
+    "measuresLegend": "Medidas",
+    "measure": {
+      "headcount": "Plantilla",
+      "fte": "ETC ocupado",
+      "vacancy": "ETC vacante",
+      "cost": "Coste anual"
+    },
+    "costBasisLabel": "Base de coste",
+    "costBasis": {
+      "salary": "Salarios registrados",
+      "post_grade": "Grado del puesto en la escala"
+    },
+    "asOf": "Fecha de corte",
+    "run": "Ejecutar análisis",
+    "pickMeasure": "Seleccione al menos una medida para ejecutar el análisis.",
+    "resultsHeading": "Tabla y gráfico de análisis",
+    "metaLine": "A fecha {date} · Umbral mínimo {floor} con supresión complementaria",
+    "costBasisNote": "Base de coste: {basis}",
+    "costWithheldNotice": "Coste oculto (se requiere acceso salarial)",
+    "empty": "No hay registros coincidentes en esta organización.",
+    "withheld": "Oculto",
+    "unknown": "Desconocido",
+    "grandTotal": "Total general",
+    "chartHeading": "Gráfico de barras — {measure}"
   }
 }

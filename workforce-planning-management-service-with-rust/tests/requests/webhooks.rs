@@ -524,7 +524,7 @@ async fn given_up_deliveries_can_be_listed_and_replayed_in_a_chosen_batch() {
             let summary = run(&ctx, clock).await.unwrap();
             if attempt < workforce_planning_management::rules::webhook::MAX_ATTEMPTS {
                 assert_eq!(summary, Summary { retrying: 1, ..Summary::default() }, "attempt {attempt}");
-                clock = clock + jiff::SignedDuration::from_hours(25);
+                clock += jiff::SignedDuration::from_hours(25);
             } else {
                 assert_eq!(summary, Summary { given_up: 1, ..Summary::default() }, "final attempt {attempt}");
             }

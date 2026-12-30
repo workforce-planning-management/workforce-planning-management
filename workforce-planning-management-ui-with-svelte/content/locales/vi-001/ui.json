@@ -60,7 +60,8 @@
     "help": "Trợ giúp",
     "allocations": "Phân bổ",
     "payrollCompliance": "Tuân thủ tiền lương",
-    "webhooks": "Webhook gửi đi"
+    "webhooks": "Webhook gửi đi",
+    "analysis": "Phân tích nhân sự"
   },
   "pr": {
     "sweepConfirm": "Chạy dọn dẹp? Mọi hồ sơ đã quá thời hạn lưu giữ sẽ bị xóa vĩnh viễn.",
@@ -3769,5 +3770,47 @@
     "ended": "Đã kết thúc",
     "gradeHeading": "Đổi hoặc xóa ngạch phân công",
     "chooseAssignment": "Phân công hiện tại"
+  },
+  "analysis": {
+    "lead": "Kết hợp tối đa ba chiều theo quân số, FTE, vị trí trống và chi phí tùy chọn. Ô nhỏ và ô bổ sung được giữ kín để không thể suy ra ô ẩn từ tổng cộng.",
+    "queryHeading": "Chọn chiều và chỉ số",
+    "dim1": "Chiều thứ nhất",
+    "dim2": "Chiều thứ hai (tùy chọn)",
+    "dim3": "Chiều thứ ba (tùy chọn)",
+    "dimNone": "Không chọn",
+    "dim": {
+      "organizational_unit": "Đơn vị tổ chức",
+      "engagement_basis": "Hình thức làm việc",
+      "role": "Vai trò công việc",
+      "job_title": "Chức danh",
+      "band": "Ngạch lương",
+      "pay_point": "Bậc lương",
+      "fte_band": "Nhóm FTE",
+      "cost_centre": "Trung tâm chi phí"
+    },
+    "measuresLegend": "Chỉ số",
+    "measure": {
+      "headcount": "Quân số",
+      "fte": "FTE hiện giữ",
+      "vacancy": "FTE trống",
+      "cost": "Chi phí năm"
+    },
+    "costBasisLabel": "Cơ sở chi phí",
+    "costBasis": {
+      "salary": "Lương đã ghi nhận",
+      "post_grade": "Ngạch vị trí theo thang lương"
+    },
+    "asOf": "Tính đến ngày",
+    "run": "Chạy phân tích",
+    "pickMeasure": "Chọn ít nhất một chỉ số để chạy phân tích.",
+    "resultsHeading": "Bảng và biểu đồ phân tích",
+    "metaLine": "Tính đến {date} · Ngưỡng tối thiểu {floor} kèm ẩn bổ sung",
+    "costBasisNote": "Cơ sở chi phí: {basis}",
+    "costWithheldNotice": "Chi phí được ẩn (cần quyền xem lương)",
+    "empty": "Không có bản ghi phù hợp trong tổ chức này.",
+    "withheld": "Giữ kín",
+    "unknown": "Chưa rõ",
+    "grandTotal": "Tổng cộng",
+    "chartHeading": "Biểu đồ cột — {measure}"
   }
 }
