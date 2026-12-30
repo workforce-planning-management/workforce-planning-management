@@ -582,6 +582,30 @@ describe("api path map", () => {
     await wpm.setServiceReservations("pool1", [
       { service_ref: "service:ed", reservation_bp: 1000 },
     ]);
+    await wpm.capacitySignals("organization:abc");
+    await wpm.capacitySignals("organization:abc", {
+      from: "2027-01-01",
+      months: 3,
+      slack_threshold_bp: 7500,
+    });
+    await wpm.checkInternalFirst({
+      organization: "organization:abc",
+      kind: "contractor_requisition",
+      month: "2027-01-01",
+      requested_fte_centi: 100,
+      role_profile_pid: "rp1",
+      slack_threshold_bp: 8000,
+    });
+    await wpm.recordInternalFirstDecision({
+      organization_ref: "organization:abc",
+      kind: "partner_request",
+      pool_pid: "pool1",
+      month: "2027-01-01",
+      requested_fte_centi: 100,
+      decision: "proceed",
+      reason: "Specialized coverage",
+    });
+    await wpm.listInternalFirstDecisions("organization:abc");
     await wpm.positionGradeDifferences("organization:abc");
     await wpm.changeAssignment("as1", { clear_grade: true });
     await wpm.analyzeWorkforce({
@@ -889,6 +913,11 @@ describe("api path map", () => {
       "/api/proxy/service-delivery/d1",
       "/api/proxy/skill-pools/pool1/service-reservations",
       "/api/proxy/skill-pools/pool1/service-reservations",
+      "/api/proxy/capacity/signals?organization=organization%3Aabc",
+      "/api/proxy/capacity/signals?organization=organization%3Aabc&from=2027-01-01&months=3&slack_threshold_bp=7500",
+      "/api/proxy/capacity/internal-first?organization=organization%3Aabc&kind=contractor_requisition&month=2027-01-01&requested_fte_centi=100&role_profile_pid=rp1&slack_threshold_bp=8000",
+      "/api/proxy/capacity/internal-first/decisions",
+      "/api/proxy/capacity/internal-first/decisions?organization=organization%3Aabc",
       "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
       "/api/proxy/assignments/as1/change",
       "/api/proxy/analysis/workforce",

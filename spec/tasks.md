@@ -6541,9 +6541,19 @@ work starts. Sizes: S, M, L.
       (`SlackStanding`, `evaluate_slack`, `CriticalConflict`, `find_critical_conflicts`, `ReallocationSuggestion`,
       `suggest_reallocations`, `InternalFirstCheck`, `check_internal_first`, `validate_proceed_reason`). Verified with
       domain unit tests, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
-- [ ] WPM-T563 **Allocation signals: API and screens.** *(WPM-R259)* Signals in the capacity view, and suggestions with their
+- [x] (2026-12-30) WPM-T563 **Allocation signals: API and screens.** *(WPM-R259)* Signals in the capacity view, and suggestions with their
       evidence. The internal-first panel on partner requests and contractor requisitions, where proceeding needs a recorded
       reason. Audit the decision, not the reason text. (M)
+      **Done (2026-12-30):** migration `20261230000163_internal_first_decisions.sql` (`internal_first_decisions`, no person
+      columns); controller `src/controllers/capacity/signals.rs` (`GET /api/capacity/signals`,
+      `GET /api/capacity/internal-first`, `POST /api/capacity/internal-first/decisions`,
+      `GET /api/capacity/internal-first/decisions`; evaluates `slack` vs `unknown`, critical-service claim conflicts naming
+      claims and never people, skill-matched reallocation suggestions with evidence never auto-applied, and internal-first
+      checks requiring a reason when proceeding despite slack while auditing only the decision and matched slack, never the
+      reason text); OpenAPI + `access::READS`; live PostgreSQL test
+      `allocation_signals_and_internal_first_decisions_audit_without_reason_text`; Svelte `AllocationSignalsPanel.svelte` and
+      `InternalFirstPanel.svelte` on `/capacity` and `/requisitions` (contractor basis), 21 base locales, and
+      `tests/e2e/allocation-signals.spec.ts` (light/dark axe checks).
 - [~] WPM-T564 **Planned versus actual at pool level.** *(WPM-R260, WPM-D211)* Unblocked 2026-11-20 (WPM-D211 decided);
       planned reads confirmed allocations where the pool tracks them (WPM-T597).
       Aggregate actuals per pool, source, and month, entered or received from PPM, with source and age. The variance view, per

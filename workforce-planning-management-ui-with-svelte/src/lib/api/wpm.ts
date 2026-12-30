@@ -7891,6 +7891,161 @@ export function setServiceReservations(
   );
 }
 
+export interface PoolSlackCell {
+  month: string;
+  status: "slack" | "no_slack" | "unknown";
+  free_fte_centi: number | null;
+}
+
+export interface CriticalConflictRow {
+  pool_pid: string;
+  pool_name: string;
+  month: string;
+  service_ref: string;
+  minimum_fte_centi: number;
+  claims: Array<{ claim_pid: string; source_ref: string; fte_centi: number }>;
+  combined_fte_centi: number;
+  shortfall_centi: number;
+}
+
+export interface ReallocationSuggestionRow {
+  month: string;
+  from_pool_pid: string;
+  from_pool_name: string;
+  to_pool_pid: string;
+  to_pool_name: string;
+  from_free_fte_centi: number;
+  qualified_member_count: number;
+  qualified_fte_centi: number;
+  to_shortfall_centi: number;
+  movable_fte_centi: number;
+  matched_skills: Array<{ skill_pid: string; min_proficiency: number }>;
+}
+
+export interface CapacitySignalsReport {
+  organization_ref: string;
+  from: string | null;
+  months: string[];
+  slack_threshold_bp: number;
+  pools: Array<{
+    pool_pid: string;
+    pool_name: string;
+    cells: PoolSlackCell[];
+  }>;
+  critical_conflicts: CriticalConflictRow[];
+  reallocation_suggestions: ReallocationSuggestionRow[];
+  advisory: string;
+}
+
+/** Under-use (slack), critical-service claim conflicts, and advisory reallocation suggestions (WPM-R259). */
+export function capacitySignals(
+  organization: string,
+  opts: { from?: string; months?: number; slack_threshold_bp?: number } = {},
+  init?: FetchLike,
+): Promise<CapacitySignalsReport> {
+  const params = new URLSearchParams({ organization });
+  if (opts.from) params.set("from", opts.from);
+  if (opts.months !== undefined) params.set("months", String(opts.months));
+  if (opts.slack_threshold_bp !== undefined) {
+    params.set("slack_threshold_bp", String(opts.slack_threshold_bp));
+  }
+  return api(`/capacity/signals?${params.toString()}`, init);
+}
+
+export type ExternalRequestKind = "partner_request" | "contractor_requisition";
+
+export interface InternalFirstCheckBody {
+  kind: ExternalRequestKind;
+  requested_fte_centi: number;
+  total_matching_slack_centi: number;
+  matching_pools: Array<{
+    pool_pid: string;
+    pool_name: string;
+    month: string;
+    matching_fte_centi: number;
+  }>;
+  reason_required: boolean;
+}
+
+export interface InternalFirstReport {
+  organization_ref: string;
+  month: string;
+  slack_threshold_bp: number;
+  check: InternalFirstCheckBody;
+  advisory: string;
+}
+
+/** Internal-first evidence check before a partner request or contractor requisition (WPM-R259, WPM-D210). */
+export function checkInternalFirst(
+  params: {
+    organization: string;
+    kind: ExternalRequestKind;
+    month: string;
+    requested_fte_centi: number;
+    pool_pid?: string;
+    role_profile_pid?: string;
+    slack_threshold_bp?: number;
+  },
+  init?: FetchLike,
+): Promise<InternalFirstReport> {
+  const qs = new URLSearchParams({
+    organization: params.organization,
+    kind: params.kind,
+    month: params.month,
+    requested_fte_centi: String(params.requested_fte_centi),
+  });
+  if (params.pool_pid) qs.set("pool_pid", params.pool_pid);
+  if (params.role_profile_pid) {
+    qs.set("role_profile_pid", params.role_profile_pid);
+  }
+  if (params.slack_threshold_bp !== undefined) {
+    qs.set("slack_threshold_bp", String(params.slack_threshold_bp));
+  }
+  return api(`/capacity/internal-first?${qs.toString()}`, init);
+}
+
+export interface InternalFirstDecisionRow {
+  pid: string;
+  organization_ref: string;
+  request_kind: ExternalRequestKind;
+  request_ref: string | null;
+  pool_pid: string | null;
+  role_profile_pid: string | null;
+  month: string;
+  requested_fte_centi: number;
+  matched_slack_centi: number;
+  decision: "proceed" | "use_internal";
+  reason: string | null;
+  decided_at: string;
+}
+
+/** Record an internal-first decision; proceeding despite matching slack needs a recorded reason (WPM-R259, WPM-D210). */
+export function recordInternalFirstDecision(body: {
+  organization_ref: string;
+  kind: ExternalRequestKind;
+  request_ref?: string;
+  pool_pid?: string;
+  role_profile_pid?: string;
+  month: string;
+  requested_fte_centi: number;
+  decision: "proceed" | "use_internal";
+  reason?: string;
+  slack_threshold_bp?: number;
+}): Promise<InternalFirstDecisionRow> {
+  return api("/capacity/internal-first/decisions", { method: "POST", body });
+}
+
+/** Recorded internal-first decisions for an organization, newest first (WPM-R259). */
+export function listInternalFirstDecisions(
+  organization: string,
+  init?: FetchLike,
+): Promise<InternalFirstDecisionRow[]> {
+  return api(
+    `/capacity/internal-first/decisions?organization=${encodeURIComponent(organization)}`,
+    init,
+  );
+}
+
 export interface GradeDifferenceItem {
   position_pid: string;
   position_number: string | null;

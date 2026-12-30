@@ -3625,6 +3625,68 @@
         ]
       }
     },
+    "/api/capacity/internal-first": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "InternalFirstCheck"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Internal-first evidence check (?organization=&kind=&month=&requested_fte_centi=&pool_pid=&role_profile_pid=): matching internal slack for a partner request or contractor requisition; never blocks proceeding (WPM-R259, WPM-D210)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/internal-first/decisions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "InternalFirstDecisions"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Recorded internal-first decisions (?organization=), newest first (WPM-R259)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "InternalFirstDecision",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record an internal-first decision (proceed or use_internal); proceeding while matching internal slack exists requires a recorded reason; audits the decision and matched slack only, never the reason text (WPM-R259, WPM-D210)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/capacity/peer-demand": {
       "post": {
         "parameters": [
@@ -3746,6 +3808,22 @@
           }
         },
         "summary": "Set or clear the work-in-progress limit, and optionally switch per-person allocation tracking on or off (allocation_tracked; absent keeps it)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/signals": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "CapacitySignals"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Advisory allocation signals (?organization=&from=&months=&slack_threshold_bp=): under-use (slack, never from unrecorded demand), critical-service claim conflicts (naming claims, never people), and skill-matched reallocation suggestions with evidence (never auto-applied; WPM-R259)",
         "tags": [
           "capacity"
         ]

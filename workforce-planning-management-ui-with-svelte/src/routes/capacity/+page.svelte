@@ -17,7 +17,9 @@
     setProgrammeDemand,
     type CapacityView,
   } from "#lib/api/wpm.js";
+  import AllocationSignalsPanel from "#lib/components/AllocationSignalsPanel.svelte";
   import CapacityHeatmap from "#lib/components/CapacityHeatmap.svelte";
+  import InternalFirstPanel from "#lib/components/InternalFirstPanel.svelte";
   import PlannedVsActual from "#lib/components/PlannedVsActual.svelte";
   import ServiceFloorsPanel from "#lib/components/ServiceFloorsPanel.svelte";
   import OrgPicker from "#lib/components/OrgPicker.svelte";
@@ -266,6 +268,14 @@
     <WriteResult {failed} />
   </section>
 
+  <AllocationSignalsPanel {org} {reload} />
+  <InternalFirstPanel
+    {org}
+    defaultKind="partner_request"
+    pools={view?.pools ?? []}
+    {roleProfiles}
+    {reload}
+  />
   <PlannedVsActual {org} pools={view?.pools ?? []} {reload} />
   <ServiceFloorsPanel
     {org}

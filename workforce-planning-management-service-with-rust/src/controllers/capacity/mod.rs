@@ -158,6 +158,7 @@ mod people_impact;
 mod pools;
 mod service_floors;
 mod settings;
+mod signals;
 mod start_check;
 mod view;
 mod what_if;
@@ -178,6 +179,10 @@ use self::service_floors::{
     set_service_floor, set_service_reservations,
 };
 use self::settings::{get_settings, set_settings, wip_limit_of};
+use self::signals::{
+    capacity_signals, internal_first_check, list_internal_first_decisions,
+    record_internal_first_decision,
+};
 use self::start_check::{list_start_decisions, record_start_decision, start_check};
 use self::view::{OrgCapacity, capacity_view, constraint_of, counts_here, held_by};
 pub(crate) use self::view::{load_org_capacity, pack_view};
@@ -222,6 +227,16 @@ pub fn routes() -> Routes {
         .add("/partner-commitments", get(list_commitments))
         .add("/partner-commitments/{pid}", delete(delete_commitment))
         .add("/capacity", get(capacity_view))
+        .add("/capacity/signals", get(capacity_signals))
+        .add("/capacity/internal-first", get(internal_first_check))
+        .add(
+            "/capacity/internal-first/decisions",
+            post(record_internal_first_decision),
+        )
+        .add(
+            "/capacity/internal-first/decisions",
+            get(list_internal_first_decisions),
+        )
         .add("/capacity/actuals", put(set_actual))
         .add("/capacity/planned-vs-actual", get(planned_vs_actual))
         .add("/capacity/settings", put(set_settings))

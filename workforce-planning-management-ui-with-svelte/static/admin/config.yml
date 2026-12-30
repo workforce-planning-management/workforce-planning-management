@@ -3140,6 +3140,57 @@ collections:
                   - { name: "noDelivery", label: "No Delivery", widget: string, required: false, i18n: true }
                   - { name: "unitRef", label: "Unit Ref", widget: string, required: false, i18n: true }
                   - { name: "saveDelivery", label: "Save Delivery", widget: string, required: false, i18n: true }
+              - name: "signals"
+                label: "Signals"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "threshold", label: "Threshold", widget: string, required: false, i18n: true }
+                  - { name: "slackTitle", label: "Slack Title", widget: string, required: false, i18n: true }
+                  - { name: "noSlack", label: "No Slack", widget: string, required: false, i18n: true }
+                  - { name: "freeFte", label: "Free Fte", widget: string, required: false, i18n: true }
+                  - { name: "conflictsTitle", label: "Conflicts Title", widget: string, required: false, i18n: true }
+                  - { name: "noConflicts", label: "No Conflicts", widget: string, required: false, i18n: true }
+                  - { name: "conflictingClaims", label: "Conflicting Claims", widget: string, required: false, i18n: true }
+                  - { name: "shortfallFte", label: "Shortfall Fte", widget: string, required: false, i18n: true }
+                  - { name: "suggestionsTitle", label: "Suggestions Title", widget: string, required: false, i18n: true }
+                  - { name: "noSuggestions", label: "No Suggestions", widget: string, required: false, i18n: true }
+                  - { name: "fromPool", label: "From Pool", widget: string, required: false, i18n: true }
+                  - { name: "toPool", label: "To Pool", widget: string, required: false, i18n: true }
+                  - { name: "qualifiedCount", label: "Qualified Count", widget: string, required: false, i18n: true }
+                  - { name: "movableFte", label: "Movable Fte", widget: string, required: false, i18n: true }
+              - name: "internalFirst"
+                label: "Internal First"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "kind", label: "Kind", widget: string, required: false, i18n: true }
+                  - { name: "kindPartner", label: "Kind Partner", widget: string, required: false, i18n: true }
+                  - { name: "kindContractor", label: "Kind Contractor", widget: string, required: false, i18n: true }
+                  - { name: "requestedFte", label: "Requested Fte", widget: string, required: false, i18n: true }
+                  - { name: "checkButton", label: "Check Button", widget: string, required: false, i18n: true }
+                  - { name: "matchedTotal", label: "Matched Total", widget: string, required: false, i18n: true }
+                  - { name: "reasonRequiredNotice", label: "Reason Required Notice", widget: string, required: false, i18n: true }
+                  - { name: "noSlackNotice", label: "No Slack Notice", widget: string, required: false, i18n: true }
+                  - { name: "reasonRequiredError", label: "Reason Required Error", widget: string, required: false, i18n: true }
+                  - { name: "requestRef", label: "Request Ref", widget: string, required: false, i18n: true }
+                  - { name: "decision", label: "Decision", widget: string, required: false, i18n: true }
+                  - { name: "decisionProceed", label: "Decision Proceed", widget: string, required: false, i18n: true }
+                  - { name: "decisionInternal", label: "Decision Internal", widget: string, required: false, i18n: true }
+                  - { name: "reason", label: "Reason", widget: string, required: false, i18n: true }
+                  - { name: "recordDecision", label: "Record Decision", widget: string, required: false, i18n: true }
+                  - { name: "historyTitle", label: "History Title", widget: string, required: false, i18n: true }
+                  - { name: "noHistory", label: "No History", widget: string, required: false, i18n: true }
+                  - { name: "matchedCol", label: "Matched Col", widget: string, required: false, i18n: true }
+                  - { name: "decidedAt", label: "Decided At", widget: string, required: false, i18n: true }
           - name: "res"
             label: "Res"
             widget: object

@@ -2858,3 +2858,282 @@ async fn service_floors_delivery_model_and_reservations_drive_capacity_warnings(
     })
     .await;
 }
+
+/// WPM-R259, WPM-D210, WPM-T563: slack vs unknown, critical-service conflicts (naming claims,
+/// never people), skill-matched reallocation suggestions, and internal-first checks & decisions
+/// that require a reason when proceeding despite slack while auditing ONLY the decision (never
+/// the reason text).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn allocation_signals_and_internal_first_decisions_audit_without_reason_text() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+
+        // Create a shared skill and two role profiles (one for each pool).
+        let skill: Value = request
+            .post("/api/skills")
+            .json(&json!({ "name": format!("Rust Core {tag}"), "category": "technical" }))
+            .await
+            .json();
+        let skill_pid = skill["pid"].as_str().unwrap().to_string();
+
+        let over_role: Value = request
+            .post("/api/role-profiles")
+            .json(&json!({ "job_title": format!("Platform Lead {tag}") }))
+            .await
+            .json();
+        let over_role_pid = over_role["pid"].as_str().unwrap().to_string();
+        request
+            .put(&format!("/api/role-profiles/{over_role_pid}/requirements"))
+            .json(&json!({
+                "skill_pid": skill_pid,
+                "min_proficiency": 3,
+                "importance": "critical",
+            }))
+            .await
+            .assert_status_ok();
+
+        let slack_role: Value = request
+            .post("/api/role-profiles")
+            .json(&json!({ "job_title": format!("Data Engineer {tag}") }))
+            .await
+            .json();
+        let slack_role_pid = slack_role["pid"].as_str().unwrap().to_string();
+
+        // Worker 1 in Over Pool (1.00 FTE).
+        let w1: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": crate::requests::a_person(),
+                "organization_ref": org,
+                "worker_number": format!("SIG-1-{tag}"),
+                "display_name": "Over Worker",
+                "employment_type": "permanent",
+                "department": "platform",
+                "job_title": format!("Platform Lead {tag}"),
+                "hired_on": "2025-01-01",
+                "fte_percent": 100,
+            }))
+            .await
+            .json();
+        activate!(&request, w1["pid"].as_str().unwrap()).await;
+
+        // Workers 2 & 3 in Slack Pool (2.00 FTE total); Worker 2 holds Rust Core at level 4 (qualifies).
+        for (idx, prof) in [(2, 4), (3, 2)] {
+            let w: Value = request
+                .post("/api/workers")
+                .json(&json!({
+                    "person_ref": crate::requests::a_person(),
+                    "organization_ref": org,
+                    "worker_number": format!("SIG-{idx}-{tag}"),
+                    "display_name": format!("Slack Worker {idx}"),
+                    "employment_type": "permanent",
+                    "department": "data",
+                    "job_title": format!("Data Engineer {tag}"),
+                    "hired_on": "2025-01-01",
+                    "fte_percent": 100,
+                }))
+                .await
+                .json();
+            let wpid = w["pid"].as_str().unwrap();
+            activate!(&request, wpid).await;
+            request
+                .put(&format!("/api/workers/{wpid}/skills"))
+                .json(&json!({ "skill_pid": skill_pid, "proficiency": prof }))
+                .await
+                .assert_status_ok();
+        }
+
+        // Three pools: Over Pool, Slack Pool, and Quiet Pool (no recorded demand -> unknown, never slack).
+        let over_pool = make_pool(&request, &org, &format!("A Over Pool {tag}"), 0).await;
+        let slack_pool = make_pool(&request, &org, &format!("B Slack Pool {tag}"), 0).await;
+        let quiet_pool = make_pool(&request, &org, &format!("C Quiet Pool {tag}"), 0).await;
+
+        request
+            .post(&format!("/api/skill-pools/{over_pool}/members"))
+            .json(&json!({ "role_profile_pid": over_role_pid }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/skill-pools/{slack_pool}/members"))
+            .json(&json!({ "role_profile_pid": slack_role_pid }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/skill-pools/{quiet_pool}/members"))
+            .json(&json!({ "role_profile_pid": slack_role_pid }))
+            .await
+            .assert_status_ok();
+
+        // Critical service floor on Over Pool (0.50 FTE) + two active claims (0.70 + 0.80 = 1.50 FTE)
+        // -> Over Pool is over by 0.50 FTE AND the two claims breach the critical floor.
+        request
+            .put("/api/service-floors")
+            .json(&json!({
+                "service_ref": "service:core-auth",
+                "pool_pid": over_pool,
+                "critical": true,
+                "minimum_fte_centi": 50,
+            }))
+            .await
+            .assert_status_ok();
+
+        for (src, fte) in [("programme:alpha", 70), ("product:beta", 80)] {
+            request
+                .put("/api/programme-demands")
+                .json(&json!({
+                    "programme_ref": src,
+                    "pool_pid": over_pool,
+                    "month": "2027-01-01",
+                    "fte_centi": fte,
+                }))
+                .await
+                .assert_status_ok();
+            request
+                .post("/api/capacity/start-decisions")
+                .json(&json!({
+                    "organization_ref": org,
+                    "programme_ref": src,
+                    "decision": "proceed",
+                    "reason": "Active claim for WPM-T563 test",
+                }))
+                .await
+                .assert_status_ok();
+        }
+
+        // Slack Pool has 0.50 FTE active demand out of 2.00 FTE supply (25% < 80% -> 1.50 FTE free slack).
+        request
+            .put("/api/programme-demands")
+            .json(&json!({
+                "programme_ref": "programme:analytics",
+                "pool_pid": slack_pool,
+                "month": "2027-01-01",
+                "fte_centi": 50,
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "programme_ref": "programme:analytics",
+                "decision": "proceed",
+                "reason": "Active claim on slack pool",
+            }))
+            .await
+            .assert_status_ok();
+
+        // 1. GET /api/capacity/signals
+        let signals: Value = request
+            .get(&format!(
+                "/api/capacity/signals?organization={org}&from=2027-01-01&months=1"
+            ))
+            .await
+            .json();
+
+        assert_eq!(signals["slack_threshold_bp"], 8000, "{signals}");
+        let pools = signals["pools"].as_array().unwrap();
+        let find_pool = |pid: &str| {
+            pools
+                .iter()
+                .find(|p| p["pool_pid"].as_str() == Some(pid))
+                .unwrap()
+        };
+        assert_eq!(find_pool(&over_pool)["cells"][0]["status"], "no_slack");
+        assert_eq!(find_pool(&slack_pool)["cells"][0]["status"], "slack");
+        assert_eq!(find_pool(&slack_pool)["cells"][0]["free_fte_centi"], 150);
+        // Quiet Pool has zero recorded demand -> unknown, NEVER slack (WPM-D46).
+        assert_eq!(find_pool(&quiet_pool)["cells"][0]["status"], "unknown");
+        assert_eq!(find_pool(&quiet_pool)["cells"][0]["free_fte_centi"], Value::Null);
+
+        // Critical-service conflict names claims, never people.
+        let conflicts = signals["critical_conflicts"].as_array().unwrap();
+        assert!(!conflicts.is_empty(), "{signals}");
+        assert_eq!(conflicts[0]["service_ref"], "service:core-auth");
+        let serialized_conflicts = conflicts[0].to_string();
+        assert!(!serialized_conflicts.contains("Over Worker"));
+
+        // Reallocation suggestion moves up to min(free=150, qualified=100, shortfall=50) = 50 centi-FTE.
+        let suggestions = signals["reallocation_suggestions"].as_array().unwrap();
+        assert_eq!(suggestions.len(), 1, "{signals}");
+        assert_eq!(suggestions[0]["from_pool_pid"], slack_pool.as_str());
+        assert_eq!(suggestions[0]["to_pool_pid"], over_pool.as_str());
+        assert_eq!(suggestions[0]["qualified_member_count"], 1);
+        assert_eq!(suggestions[0]["movable_fte_centi"], 50);
+
+        // 2. GET /api/capacity/internal-first for a contractor requisition (matched by role profile skills)
+        let check: Value = request
+            .get(&format!(
+                "/api/capacity/internal-first?organization={org}&kind=contractor_requisition&month=2027-01-01&requested_fte_centi=100&role_profile_pid={over_role_pid}"
+            ))
+            .await
+            .json();
+        assert_eq!(check["check"]["reason_required"], true, "{check}");
+        assert_eq!(check["check"]["total_matching_slack_centi"], 100);
+        assert_eq!(check["check"]["matching_pools"][0]["pool_pid"], slack_pool.as_str());
+
+        // 3. POST /api/capacity/internal-first/decisions:
+        // Proceeding without a reason when slack exists is refused (422).
+        let refused = request
+            .post("/api/capacity/internal-first/decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "kind": "contractor_requisition",
+                "role_profile_pid": over_role_pid,
+                "month": "2027-01-01",
+                "requested_fte_centi": 100,
+                "decision": "proceed",
+            }))
+            .await;
+        assert_eq!(refused.status_code(), 422);
+
+        // Proceeding WITH a reason succeeds (never blocked) and audits ONLY the decision, NEVER the reason text.
+        let secret_reason = "CONFIDENTIAL_REASON_TEXT_MUST_NOT_APPEAR_IN_AUDIT";
+        let decided: Value = request
+            .post("/api/capacity/internal-first/decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "kind": "contractor_requisition",
+                "request_ref": "requisition:ext-42",
+                "role_profile_pid": over_role_pid,
+                "month": "2027-01-01",
+                "requested_fte_centi": 100,
+                "decision": "proceed",
+                "reason": secret_reason,
+            }))
+            .await
+            .json();
+        assert_eq!(decided["decision"], "proceed", "{decided}");
+        assert_eq!(decided["matched_slack_centi"], 100);
+        let decision_pid = uuid::Uuid::parse_str(decided["pid"].as_str().unwrap()).unwrap();
+
+        let audit_snapshot: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE entity = 'internal_first_decision' AND entity_pid = $1",
+        )
+        .bind(decision_pid)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let snap = audit_snapshot.expect("audit snapshot present");
+        assert_eq!(snap["decision"], "proceed");
+        assert_eq!(snap["matched_slack_centi"], 100);
+        assert!(
+            !snap.to_string().contains(secret_reason),
+            "audit log must never carry free-text reason: {snap}"
+        );
+
+        // 4. GET /api/capacity/internal-first/decisions returns the recorded decision.
+        let list: Value = request
+            .get(&format!(
+                "/api/capacity/internal-first/decisions?organization={org}"
+            ))
+            .await
+            .json();
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["pid"], decided["pid"]);
+    })
+    .await;
+}
