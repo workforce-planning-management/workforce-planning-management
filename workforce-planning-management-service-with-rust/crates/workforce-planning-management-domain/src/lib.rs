@@ -65,6 +65,7 @@ pub mod announcements;
 pub mod appraisal;
 pub mod assessment;
 pub mod assignment;
+pub mod audit_anchor;
 pub mod auth_context;
 pub mod bargaining;
 pub mod bargaining_pack;

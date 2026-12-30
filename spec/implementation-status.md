@@ -14,10 +14,10 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Highest task number marked done | WPM-T858 |
 | Database migrations | 161 |
 | Controllers | 100 |
-| Pure rule modules | 147 |
+| Pure rule modules | 148 |
 | OpenAPI paths | 569 |
-| Rust unit tests (`#[test]` in `src/`) | 1695 |
-| Rust request tests (`tests/requests/`) | 378 |
+| Rust unit tests (`#[test]` in `src/`) | 1698 |
+| Rust request tests (`tests/requests/`) | 379 |
 | Rust test binaries beside the request suite | 28 |
 | Front-end unit test files | 74 |
 | Front-end unit tests (`it(` / `test(`) | 487 |

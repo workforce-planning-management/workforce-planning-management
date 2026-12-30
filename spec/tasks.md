@@ -6710,9 +6710,16 @@ the entry records only the evidence it needs.
       actions were read from the source. **Not verified:** the scope against a CREST or CHECK template. **Not done:** a link
       from the tester's brief (it is copied to every locale and synchronized to the site). The penetration test itself stays
       open (WPM-T201).
-- [ ] WPM-T588 **Anchor the audit chain outside the database.** *(WPM-R271, WPM-D218)* A signed head published to a sink, a
+- [~] WPM-T588 **Anchor the audit chain outside the database.** *(WPM-R271, WPM-D218)* A signed head published to a sink, a
       verifier reporting `truncated` and `rewritten`, and grant ids in the SIEM export. Tests that cut the tail and rewrite a row
       under a database owner. Close the path-to-production gap. (M)
+      **Part done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/audit_anchor.rs`
+      (`ChainAnchor`, `AnchorVerdict::{Consistent, Truncated, Rewritten, InvalidSignature}`, HMAC-SHA256 `sign_anchor` /
+      constant-time `verify_signature`, `verify_against_anchor`), PostgreSQL verifier `controllers::audits::verify_chain_against_anchor`
+      and `current_head`, `support_grant_id` pass-through in `src/audit_export.rs` (keeping `snapshot` and IP addresses absent,
+      WPM-D218), and live PostgreSQL test `external_anchor_detects_tail_truncation_and_owner_rewrite_with_recomputed_hashes`
+      proving both DB-owner tail truncation and forged-hash rewrite are caught even when the internal chain verifies cleanly.
+      **Left:** scheduled outbound HTTP/object-lock sink publishing task and closing the path-to-production note once a sink is wired.
 - [x] (2026-12-30) WPM-T589 **Supplier assurance pack template and checklist refresh.** *(WPM-D214, WPM-D61)* Write
       `spec/governance/supplier-assurance-pack.md`, listing each evidence item, where it comes from (the repository, or the
       supplier's), and the shared responsibility matrix. Evidence that no shared or backdoor account exists: sign-in only
