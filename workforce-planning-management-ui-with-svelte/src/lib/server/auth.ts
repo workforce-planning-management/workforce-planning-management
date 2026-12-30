@@ -1,11 +1,28 @@
 // BFF server-side calls to the authentication service (never bundled into
 // the browser). The SvelteKit server holds the session cookie and does all
 // token handling here; the browser never sees an access token.
+//
+// Core auth-service calls and timeouts come from `axa-sveltekit-bff`; WPM
+// adds optional `locale` on magic-link requests and its `/api/auth/sso/*`
+// federation routes.
 
+import {
+  AUTH_PATIENCE_MS,
+  AuthUnavailable,
+  LINK_PATIENCE_MS,
+  createAuthClient,
+  within,
+} from "axa-sveltekit-bff";
 import { AUTH_API_URL } from "./config";
 import { SESSION_COOKIE } from "./session";
 
+export { AUTH_PATIENCE_MS, AuthUnavailable, LINK_PATIENCE_MS };
+
 type FetchFn = typeof fetch;
+
+const client = createAuthClient(() => AUTH_API_URL, {
+  sessionCookie: SESSION_COOKIE,
+});
 
 /** Consume a magic-link token; returns the raw upstream response so the
  *  caller can read the `Set-Cookie` that establishes the session. */
@@ -13,9 +30,7 @@ export function verifyMagicLink(
   fetchFn: FetchFn,
   token: string,
 ): Promise<Response> {
-  return fetchFn(
-    `${AUTH_API_URL}/api/auth/magic-link/${encodeURIComponent(token)}`,
-  );
+  return client.verifyMagicLink(fetchFn, token);
 }
 
 /** Request a magic link for an existing account, telling the auth service
@@ -26,12 +41,19 @@ export async function requestMagicLink(
   returnUrl: string,
   locale?: string,
 ): Promise<boolean> {
-  const res = await fetchFn(`${AUTH_API_URL}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, locale, return_url: returnUrl }),
+  if (!locale) {
+    return client.requestMagicLink(fetchFn, email, returnUrl);
+  }
+  const base = AUTH_API_URL.replace(/\/+$/, "");
+  return within(LINK_PATIENCE_MS, async (signal) => {
+    const res = await fetchFn(`${base}/api/auth/magic-link`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, locale, return_url: returnUrl }),
+      signal,
+    });
+    return res.ok;
   });
-  return res.ok;
 }
 
 /** Build the authentication service's SSO (Keycloak) start URL, telling it
@@ -48,32 +70,29 @@ export function ssoStartUrl(returnUrl: string): string {
  *  response so the caller can read the `Set-Cookie`, mirroring
  *  {@link verifyMagicLink}. */
 export function verifySso(fetchFn: FetchFn, code: string): Promise<Response> {
-  return fetchFn(
-    `${AUTH_API_URL}/api/auth/sso/callback?code=${encodeURIComponent(code)}`,
+  const base = AUTH_API_URL.replace(/\/+$/, "");
+  return within(LINK_PATIENCE_MS, (signal) =>
+    fetchFn(`${base}/api/auth/sso/callback?code=${encodeURIComponent(code)}`, {
+      signal,
+    }),
   );
 }
 
 /** Exchange the opaque session id for a short-lived PASETO (server-to-
  *  server; sends the session as a `Cookie` header). `null` if invalid. */
-export async function exchangeToken(
+export function exchangeToken(
   fetchFn: FetchFn,
   sid: string,
+  csrf?: string | null,
 ): Promise<string | null> {
-  const res = await fetchFn(`${AUTH_API_URL}/api/auth/token`, {
-    method: "POST",
-    headers: { cookie: `${SESSION_COOKIE}=${sid}` },
-  });
-  if (!res.ok) return null;
-  const body = (await res.json()) as { token?: string };
-  return body.token ?? null;
+  return client.exchangeToken(fetchFn, sid, csrf);
 }
 
 /** Revoke the session server-side (best-effort) before the cookie clear. */
-export async function signout(fetchFn: FetchFn, sid: string): Promise<void> {
-  const token = await exchangeToken(fetchFn, sid);
-  if (!token) return;
-  await fetchFn(`${AUTH_API_URL}/api/auth/signout`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}` },
-  });
+export function signout(
+  fetchFn: FetchFn,
+  sid: string,
+  csrf?: string | null,
+): Promise<void> {
+  return client.signout(fetchFn, sid, csrf);
 }

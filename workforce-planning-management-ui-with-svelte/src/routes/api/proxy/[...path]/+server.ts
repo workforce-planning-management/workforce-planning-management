@@ -12,11 +12,15 @@
 // serves its API under `/api/`, so `/api/proxy/workers` goes to `<root>/api/workers`.
 
 import type { RequestHandler } from "./$types";
+import { readBoundedBody } from "axa-sveltekit-bff";
 import {
   WORKFORCE_PLANNING_MANAGEMENT_API_URL,
   WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL,
   WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL,
 } from "#lib/server/config.js";
+
+/** Maximum request body buffered by the BFF proxy (2 MiB, matching the API's JSON body limit). */
+const MAX_PROXY_BODY_BYTES = 2 * 1024 * 1024;
 import { demoMemberships, isDemoSession } from "#lib/server/demo.js";
 import { exchangeToken } from "#lib/server/auth.js";
 import { tokens } from "#lib/server/token-cache.js";
@@ -97,10 +101,18 @@ const proxy: RequestHandler = async ({
       },
     });
   }
-  // The body is read once, here, so a body of the wrong type costs no token exchange.
-  let body: ArrayBuffer | null = null;
+  // The body is read once, bounded to MAX_PROXY_BODY_BYTES, so an oversized or wrong-type body costs no token exchange.
+  let body: Uint8Array<ArrayBuffer> | null = null;
   if (request.method !== "GET" && request.method !== "HEAD") {
-    body = await request.arrayBuffer();
+    body = await readBoundedBody(request, MAX_PROXY_BODY_BYTES);
+    if (body === null) {
+      return refuse(
+        { status: 413, code: "payload_too_large" },
+        requestId,
+        request.method,
+        url.pathname,
+      );
+    }
     const type = checkBodyType(
       request.headers.get("content-type"),
       body.byteLength,

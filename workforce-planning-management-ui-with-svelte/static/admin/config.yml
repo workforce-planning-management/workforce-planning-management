@@ -2898,6 +2898,28 @@ collections:
               - { name: "collecting", label: "Collecting", widget: string, required: false, i18n: true }
               - { name: "reassigned", label: "Reassigned", widget: string, required: false, i18n: true }
               - { name: "revoked", label: "Revoked", widget: string, required: false, i18n: true }
+              - { name: "confidential", label: "Confidential", widget: string, required: false, i18n: true }
+              - { name: "anonymous", label: "Anonymous", widget: string, required: false, i18n: true }
+              - { name: "named", label: "Named", widget: string, required: false, i18n: true }
+              - { name: "evaluating", label: "Evaluating", widget: string, required: false, i18n: true }
+              - { name: "offer_declined", label: "Offer_declined", widget: string, required: false, i18n: true }
+              - { name: "budget_change", label: "Budget_change", widget: string, required: false, i18n: true }
+              - { name: "scope_change", label: "Scope_change", widget: string, required: false, i18n: true }
+              - { name: "candidate_withdrew", label: "Candidate_withdrew", widget: string, required: false, i18n: true }
+              - { name: "panel_reopen", label: "Panel_reopen", widget: string, required: false, i18n: true }
+              - { name: "role_not_needed", label: "Role_not_needed", widget: string, required: false, i18n: true }
+              - { name: "sickness_leave", label: "Sickness_leave", widget: string, required: false, i18n: true }
+              - { name: "adjustments", label: "Adjustments", widget: string, required: false, i18n: true }
+              - { name: "injury_record", label: "Injury_record", widget: string, required: false, i18n: true }
+              - { name: "equality_data", label: "Equality_data", widget: string, required: false, i18n: true }
+              - { name: "review_content", label: "Review_content", widget: string, required: false, i18n: true }
+              - { name: "acting_up", label: "Acting_up", widget: string, required: false, i18n: true }
+              - { name: "secondment", label: "Secondment", widget: string, required: false, i18n: true }
+              - { name: "interim", label: "Interim", widget: string, required: false, i18n: true }
+              - { name: "recruit", label: "Recruit", widget: string, required: false, i18n: true }
+              - { name: "abolish", label: "Abolish", widget: string, required: false, i18n: true }
+              - { name: "not_decided", label: "Not_decided", widget: string, required: false, i18n: true }
+              - { name: "funded", label: "Funded", widget: string, required: false, i18n: true }
           - name: "engagement"
             label: "Engagement"
             widget: object

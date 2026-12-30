@@ -7,3 +7,16 @@ minimumReleaseAgeExclude:
   # Owner-approved age exceptions for the 2026-12-27 lockfile only (WPM-T846).
   - 'minimatch@11.0.28'
   - 'uri-js-replace@1.0.4'
+  - '@typescript-eslint/eslint-plugin@8.79.0'
+  - '@typescript-eslint/parser@8.79.0'
+  - '@typescript-eslint/project-service@8.79.0'
+  - '@typescript-eslint/scope-manager@8.79.0'
+  - '@typescript-eslint/tsconfig-utils@8.79.0'
+  - '@typescript-eslint/type-utils@8.79.0'
+  - '@typescript-eslint/types@8.79.0'
+  - '@typescript-eslint/typescript-estree@8.79.0'
+  - '@typescript-eslint/utils@8.79.0'
+  - '@typescript-eslint/visitor-keys@8.79.0'
+  - typescript-eslint@8.79.0
+  # Owner-approved age exception on 2026-12-30 for axa-sveltekit-bff@0.1.0.
+  - 'axa-sveltekit-bff@0.1.0'

@@ -1,10 +1,15 @@
 // Security response headers for every page and BFF response (WPM-R73).
 //
-// The content security policy itself comes from `kit.csp` in
-// `vite.config.ts` (SvelteKit adds the nonces and hashes for its own inline
-// scripts); this module adds the rest, as a pure function so a unit test can
-// pin it. `frame-ancestors` is in the policy; `X-Frame-Options` is the same
-// rule for older browsers.
+// Baseline headers and HTTPS detection come from `axa-sveltekit-bff`;
+// WPM layers its 2-year HSTS, `/admin` popup COOP, `/api/` sandbox CSP,
+// and authenticated `Cache-Control: no-store` rules on top.
+// The page content security policy itself comes from `kit.csp` in `vite.config.ts`.
+
+import { SECURITY_HEADERS, isHttps } from "axa-sveltekit-bff";
+
+const BASELINE_LOWERCASE: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(SECURITY_HEADERS).map(([k, v]) => [k.toLowerCase(), v]),
+);
 
 /** The headers to add to a response for `url`. `forwardedProto` is the
  *  `x-forwarded-proto` request header a TLS-terminating proxy sets.
@@ -14,18 +19,8 @@ export function securityHeaders(
   forwardedProto: string | null,
   hasSession = false,
 ): Record<string, string> {
-  const headers: Record<string, string> = {
-    "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "permissions-policy":
-      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-    "cross-origin-opener-policy": "same-origin",
-    "cross-origin-resource-policy": "same-origin",
-  };
-  const https =
-    url.protocol === "https:" || forwardedProto?.toLowerCase() === "https";
-  if (https) {
+  const headers: Record<string, string> = { ...BASELINE_LOWERCASE };
+  if (isHttps(url, forwardedProto)) {
     headers["strict-transport-security"] =
       "max-age=63072000; includeSubDomains";
   }
