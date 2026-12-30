@@ -44,6 +44,7 @@ pub mod equipment;
 pub mod ergonomics;
 pub mod esco;
 pub mod expenses;
+pub mod financial_planning;
 pub mod flexible_working;
 pub mod framework_roles;
 pub mod funding;

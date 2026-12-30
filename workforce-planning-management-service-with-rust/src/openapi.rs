@@ -975,6 +975,15 @@ fn add_integration_paths(document: &mut Value) {
         "/api/cost-centres/{pid}/close": {
             "post": { "tags": ["assignments"], "summary": "Close a cost centre on a day not before it opened. Never deleted; a closed one is not reopened here. HR", "responses": ok("The closing day") }
         },
+        "/api/financial-planning/budget-envelopes/import": {
+            "post": { "tags": ["planning"], "summary": "Import dated, sourced monthly budget envelopes per cost centre and currency; refuses unknown or closed cost centres line by line with 422 (WPM-R264)", "responses": ok("BudgetImportResult") }
+        },
+        "/api/financial-planning/budget-envelopes": {
+            "get": { "tags": ["planning"], "summary": "List recorded monthly budget envelopes for an organization (?organization=&cost_centre=&from=&to=) (WPM-R264)", "responses": ok("BudgetEnvelopes") }
+        },
+        "/api/financial-planning/cost-export": {
+            "get": { "tags": ["planning"], "summary": "Export masked workforce cost by cost centre, financial code (WPM-R164), month, and optional published scenario version as JSON or CSV; restricted to callers who may read salaries and audited on every export (WPM-R264)", "responses": ok("FinancialCostExport") }
+        },
         "/api/holiday-regions": {
             "get": { "tags": ["leave"], "summary": "The regions that have a public-holiday rule pack, each marked verified or not, with the weekend days (ISO 1 to 7) it was written for. Every shipped pack is an unverified example, not an official source; one uses tabular Islamic dates and a Friday and Saturday weekend", "responses": ok("The regions") }
         },

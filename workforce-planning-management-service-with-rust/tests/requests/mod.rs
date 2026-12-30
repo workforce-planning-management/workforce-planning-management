@@ -40,6 +40,7 @@ mod ergonomics;
 mod escalations;
 mod expenses;
 mod extractors;
+mod financial_planning;
 mod grades;
 mod health_detail;
 mod hr;

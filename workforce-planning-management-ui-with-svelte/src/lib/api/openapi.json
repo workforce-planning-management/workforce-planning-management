@@ -6235,6 +6235,70 @@
         ]
       }
     },
+    "/api/financial-planning/budget-envelopes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "BudgetEnvelopes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List recorded monthly budget envelopes for an organization (?organization=&cost_centre=&from=&to=) (WPM-R264)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/financial-planning/budget-envelopes/import": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BudgetImportResult",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Import dated, sourced monthly budget envelopes per cost centre and currency; refuses unknown or closed cost centres line by line with 422 (WPM-R264)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/financial-planning/cost-export": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "FinancialCostExport"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Export masked workforce cost by cost centre, financial code (WPM-R164), month, and optional published scenario version as JSON or CSV; restricted to callers who may read salaries and audited on every export (WPM-R264)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/flexible-working": {
       "get": {
         "responses": {

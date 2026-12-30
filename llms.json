@@ -14,14 +14,14 @@
     "api": "Rust, Axum, axa, sqlx, PostgreSQL 19",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1703,
-      "service_request_declared": 384,
+      "service_unit_declared": 1706,
+      "service_request_declared": 385,
       "ui_unit_declared": 499,
       "ui_e2e_declared": 540,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
-    "migrations": 164,
-    "controllers": 101,
+    "migrations": 165,
+    "controllers": 102,
     "pages": 75
   },
   "sections": {

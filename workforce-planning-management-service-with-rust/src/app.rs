@@ -223,6 +223,7 @@ pub fn route_groups() -> Vec<Routes> {
         controllers::bridges::routes(),
         controllers::category_vocabulary::routes(),
         controllers::cost_centres::routes(),
+        controllers::financial_planning::routes(),
         controllers::holidays::routes(),
         controllers::policies::routes(),
         controllers::credentials::routes(),

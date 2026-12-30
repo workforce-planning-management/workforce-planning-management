@@ -121,6 +121,8 @@ pub const READS: &[(&str, Audience)] = &[
     ("events/recent", Privileged),
     ("expense-claims", ControllerDecides),
     ("expense-claims/{}", ControllerDecides),
+    ("financial-planning/budget-envelopes", Open),
+    ("financial-planning/cost-export", ControllerDecides),
     ("flexible-working", ControllerDecides),
     ("frameworks/selectable", Open),
     ("groups", Open),
