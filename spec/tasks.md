@@ -6528,10 +6528,15 @@ work starts. Sizes: S, M, L.
       request test `pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases`.
       **Left:** Svelte UI variance screen (deferred while uncommitted UI TypeScript 7.1.2 changes are held) and agreeing PPM's
       outbound push contract with the sibling repository.
-- [ ] WPM-T565 **Scenario lineage and levers, pure core.** *(WPM-R261)* Copy a plan into a scenario that records its parent
+- [x] (2026-12-30) WPM-T565 **Scenario lineage and levers, pure core.** *(WPM-R261)* Copy a plan into a scenario that records its parent
       version. Levers: budget change or freeze, hiring freeze, shortage, recruitment lag (observed time to fill, or
       `unknown`), and priority order. The forecast applies each lever and names it in its answer, and unmet lines are listed
       by priority. Exhaustive tests, including a freeze with lag and a shortage larger than supply. (L)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/scenario_levers.rs`
+      (`VersionState`, `ScenarioVersion`, `copy_from_parent`, `check_editable`, `publish_version`, `BudgetLever`,
+      `HiringFreeze`, `ShortageLever`, `RecruitmentLag`, `LeverSet`, `validate_levers`, `apply_levers`, `ScenarioForecast`,
+      `UnmetReason`). Verified with unit tests including freeze+lag interaction, shortage larger than supply, unknown lag,
+      and budget-constrained priority allocation, plus clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
 - [ ] WPM-T566 **Scenario versions and comparison.** *(WPM-R261, WPM-D212)* Publish an immutable numbered version that records
       who and when. Compare two to four versions side by side. Adopting a scenario archives the active plan. API, screen, and
       audit. (L)

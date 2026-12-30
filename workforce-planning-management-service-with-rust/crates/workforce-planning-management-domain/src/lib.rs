@@ -172,6 +172,7 @@ pub mod roles;
 pub mod rota;
 pub mod same_text;
 pub mod scale;
+pub mod scenario_levers;
 pub mod scim;
 pub mod scoring;
 #[cfg(test)]
