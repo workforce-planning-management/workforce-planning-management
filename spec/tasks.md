@@ -6489,8 +6489,11 @@ work starts. Sizes: S, M, L.
       point (`pay_points`) beside the cost centres, with the same floor and no netting (an ungraded post is `unknown`, a graded one
       with no pay point `scale:band:unknown`); a grade on an assignment (migration 139), given on `POST
       /api/workers/{pid}/assignments` and on a change, which keeps it when left out (WPM-D112), in the export with the assignment;
-      the screen's "Group by" on the establishment. **Not done:** the difference from the holder's own band; a screen for
-      assignments (there is none yet, so the assignment grade is API only); a way to clear an assignment's grade.
+      the screen's "Group by" on the establishment. **Built 2026-12-30 (backend complete):** pure `position::compare_post_and_holder_grade`
+      and HR-only `GET /api/positions/grade-differences?organization=` (audited counts only, never auto-reconciles, keeps unknown
+      post grades and unknown holder pay positions distinct) plus `clear_grade: true` on `POST /api/assignments/{pid}/change`
+      (refused if combined with `grade`), verified with live PostgreSQL test `grade_differences_and_clearing_an_assignment_grade`.
+      **Left:** a Svelte screen for assignments (deferred while uncommitted UI TypeScript 7.1.2 files are held untouched).
 - [ ] WPM-T559 **Organizational units.** *(WPM-R257)* Unit tree with configurable level names, dated validity, a no-loop check,
       and closure instead of deletion. Map units to cost centres. Resolve `department` to a unit, and list unmatched values
       for HR. A screen beside the org chart. Pure core first. (L)

@@ -193,6 +193,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("positions/{}/train-or-hire", Privileged),
     ("positions/critical-continuity", ControllerDecides),
     ("positions/establishment", ControllerDecides),
+    ("positions/grade-differences", Privileged),
     ("positions/temporary-cover-summary", ControllerDecides),
     ("positions/vacancy-age", ControllerDecides),
     ("positions/{}/temporary-covers", ControllerDecides),

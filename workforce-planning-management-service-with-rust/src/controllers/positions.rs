@@ -1354,6 +1354,148 @@ async fn temporary_cover_summary(
     }))
 }
 
+struct GradeDiffRow {
+    position_pid: Uuid,
+    position_number: Option<String>,
+    cost_centre: String,
+    title: String,
+    grade_scale: Option<String>,
+    grade_band: Option<String>,
+    grade_pay_point: Option<i32>,
+    worker_pid: Uuid,
+    worker_number: String,
+    holder_scale: Option<String>,
+    holder_band: Option<String>,
+    holder_step: Option<i32>,
+}
+
+fn summarize_grade_differences(rows: &[GradeDiffRow]) -> (serde_json::Value, Vec<serde_json::Value>) {
+    let mut differences = Vec::new();
+    let mut matched = 0_usize;
+    let mut band_differs = 0_usize;
+    let mut pay_point_differs = 0_usize;
+    let mut unknown_post_grade = 0_usize;
+    let mut unknown_holder_pay_position = 0_usize;
+
+    for r in rows {
+        let cmp = rules::compare_post_and_holder_grade(
+            r.grade_scale.as_deref(),
+            r.grade_band.as_deref(),
+            r.grade_pay_point,
+            r.holder_scale.as_deref(),
+            r.holder_band.as_deref(),
+            r.holder_step,
+        );
+        match cmp {
+            rules::GradeComparison::Match => {
+                matched = matched.checked_add(1_usize).unwrap_or(matched);
+            }
+            rules::GradeComparison::BandDiffers | rules::GradeComparison::PayPointDiffers => {
+                if cmp == rules::GradeComparison::BandDiffers {
+                    band_differs = band_differs.checked_add(1_usize).unwrap_or(band_differs);
+                } else {
+                    pay_point_differs = pay_point_differs
+                        .checked_add(1_usize)
+                        .unwrap_or(pay_point_differs);
+                }
+                differences.push(json!({
+                    "position_pid": r.position_pid,
+                    "position_number": r.position_number,
+                    "cost_centre": r.cost_centre,
+                    "title": r.title,
+                    "worker_pid": r.worker_pid,
+                    "worker_number": r.worker_number,
+                    "difference": cmp.as_str(),
+                    "post_grade": { "scale": r.grade_scale, "band": r.grade_band, "pay_point": r.grade_pay_point },
+                    "holder_pay_position": { "scale": r.holder_scale, "band": r.holder_band, "step": r.holder_step },
+                }));
+            }
+            rules::GradeComparison::UnknownPostGrade => {
+                unknown_post_grade = unknown_post_grade
+                    .checked_add(1_usize)
+                    .unwrap_or(unknown_post_grade);
+            }
+            rules::GradeComparison::UnknownHolderPayPosition => {
+                unknown_holder_pay_position = unknown_holder_pay_position
+                    .checked_add(1_usize)
+                    .unwrap_or(unknown_holder_pay_position);
+            }
+        }
+    }
+
+    let summary = json!({
+        "held_positions": rows.len(),
+        "matched": matched,
+        "band_differs": band_differs,
+        "pay_point_differs": pay_point_differs,
+        "unknown_post_grade": unknown_post_grade,
+        "unknown_holder_pay_position": unknown_holder_pay_position,
+    });
+    (summary, differences)
+}
+
+/// `GET /api/positions/grade-differences?organization=` — HR-only comparison of each held position's
+/// recorded grade against its holder's own pay position (WPM-R255, WPM-D208, WPM-D41).
+///
+/// Shown as evidence only (protected pay, acting up, and trainees are legitimate reasons for a difference)
+/// and never reconciled automatically. Audited with counts only (no band, step, or pay figure).
+#[debug_handler]
+async fn grade_differences(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Query(query): axa::extract::Query<EstablishmentQuery>,
+) -> Result<Response> {
+    ensure_valid(&organization_problems(&query.organization))?;
+    ensure_org_in_scope(&ctx, &caller, &query.organization).await?;
+    if !super::policies::privileged(&ctx, &caller, &query.organization).await? {
+        return Err(super::forbidden(
+            "post grade and holder pay-position differences are HR-only",
+        ));
+    }
+    let rows = sqlx::query_as!(
+        GradeDiffRow,
+        r#"SELECT p.pid AS position_pid, p.number AS position_number, p.cost_centre, p.title,
+                  p.grade_scale, p.grade_band, p.grade_pay_point,
+                  w.pid AS worker_pid, w.worker_number,
+                  pp.scale_id AS "holder_scale?", pp.band AS "holder_band?", pp.step AS "holder_step?"
+             FROM positions p
+             JOIN workers w ON w.pid = p.holder_worker_pid AND w.deleted_at IS NULL
+             LEFT JOIN worker_pay_positions pp ON pp.worker_pid = w.pid
+            WHERE p.organization_ref = $1
+              AND p.state <> 'abolished'
+              AND p.holder_worker_pid IS NOT NULL
+            ORDER BY p.cost_centre, p.title, p.id"#,
+        query.organization,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+
+    let (summary, differences) = summarize_grade_differences(&rows);
+
+    if crate::auth::require_auth() {
+        db::audit(
+            &mut *db::pool(&ctx).acquire().await?,
+            "organization",
+            Uuid::nil(),
+            "position_grade_differences_read",
+            caller.actor(),
+            Some(json!({
+                "organization": query.organization,
+                "held_positions": rows.len(),
+                "differences": differences.len(),
+            })),
+        )
+        .await?;
+    }
+
+    format::json(json!({
+        "organization": query.organization,
+        "reconciled_automatically": false,
+        "summary": summary,
+        "differences": differences,
+    }))
+}
+
 /// The routes.
 pub fn routes() -> Routes {
     Routes::new()
@@ -1361,6 +1503,7 @@ pub fn routes() -> Routes {
         .add("/positions", get(list))
         .add("/positions", post(create))
         .add("/positions/establishment", get(establishment))
+        .add("/positions/grade-differences", get(grade_differences))
         .add("/positions/vacancy-age", get(vacancy_age))
         .add("/positions/critical-continuity", get(critical_continuity))
         .add(

@@ -89,6 +89,7 @@ mod tests {
         ("controllers/grades.rs", "job_level_read"),
         ("controllers/pay_positions.rs", "pay_position_read"),
         ("controllers/positions.rs", "position_holders_read"),
+        ("controllers/positions.rs", "position_grade_differences_read"),
     ];
 
     /// The audit writers, one entry (WPM-D184) and many (WPM-T789), each with the place of the action among its arguments.

@@ -875,3 +875,139 @@ async fn temporary_covers_sum_renewals_keep_categories_separate_and_leave_vacanc
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn grade_differences_and_clearing_an_assignment_grade() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+
+        // 1. Clearing an assignment's grade on change (WPM-R255, WPM-T558).
+        let w1 = worker(&request, &org, "GD-1", 100).await;
+        let added = request
+            .post(&format!("/api/workers/{w1}/assignments"))
+            .json(&json!({
+                "job_title": "Senior Engineer",
+                "department": "engineering",
+                "fte_percent": 50,
+                "starts_on": "2026-01-01",
+                "grade": { "scale": "national-2026-27", "band": "6", "pay_point": 2 }
+            }))
+            .await;
+        // Primary assignment is 100%, so lower primary or add at 0? Wait: worker starts with 100% primary;
+        // let's use a 50% worker for a second 50% assignment, or change the primary assignment itself!
+        assert_eq!(added.status_code(), 422);
+
+        let w_part = worker(&request, &org, "GD-PART", 50).await;
+        let added = request
+            .post(&format!("/api/workers/{w_part}/assignments"))
+            .json(&json!({
+                "job_title": "Secondary Role",
+                "department": "engineering",
+                "fte_percent": 50,
+                "starts_on": "2026-01-01",
+                "grade": { "scale": "national-2026-27", "band": "6", "pay_point": 2 }
+            }))
+            .await;
+        assert_eq!(added.status_code(), 200, "{}", added.text());
+        let a_pid = added.json::<Value>()["pid"].as_str().unwrap().to_string();
+
+        // Refuses both grade and clear_grade: true.
+        let both = request
+            .post(&format!("/api/assignments/{a_pid}/change"))
+            .json(&json!({
+                "effective_on": "2026-02-01",
+                "grade": { "scale": "national-2026-27", "band": "5" },
+                "clear_grade": true
+            }))
+            .await;
+        assert_eq!(both.status_code(), 422);
+
+        // Clearing the grade produces a replacement assignment with null grade fields.
+        let cleared = request
+            .post(&format!("/api/assignments/{a_pid}/change"))
+            .json(&json!({
+                "effective_on": "2026-02-01",
+                "clear_grade": true
+            }))
+            .await;
+        assert_eq!(cleared.status_code(), 200, "{}", cleared.text());
+        let new_pid = cleared.json::<Value>()["pid"].as_str().unwrap().to_string();
+        let list: Value = request
+            .get(&format!("/api/workers/{w_part}/assignments"))
+            .await
+            .json();
+        let replacement = list["assignments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["pid"] == new_pid)
+            .unwrap();
+        assert!(replacement["grade_scale"].is_null());
+        assert!(replacement["grade_band"].is_null());
+        assert!(replacement["grade_pay_point"].is_null());
+
+        // 2. Post-grade vs holder pay-position differences (WPM-R255, WPM-D208).
+        let w_match = worker(&request, &org, "GD-M", 100).await;
+        let w_band = worker(&request, &org, "GD-B", 100).await;
+        let w_step = worker(&request, &org, "GD-S", 100).await;
+        let w_no_pp = worker(&request, &org, "GD-N", 100).await;
+
+        let set_pp = |wpid: &str, band: &str, step: i32| {
+            let req = &request;
+            let url = format!("/api/workers/{wpid}/pay-position");
+            let body = json!({ "scale": "national-2026-27", "band": band, "step": step, "step_since": "2026-01-01" });
+            async move {
+                let r = req.put(&url).json(&body).await;
+                assert_eq!(r.status_code(), 200, "{}", r.text());
+            }
+        };
+        set_pp(&w_match, "5", 2).await;
+        set_pp(&w_band, "5", 1).await; // holds Band 6 post -> band_differs
+        set_pp(&w_step, "6", 1).await; // holds Band 6 point 3 post -> pay_point_differs
+
+        async fn make_held(
+            req: &axa_test::TestServer,
+            org_ref: &str,
+            cc: &str,
+            wpid: &str,
+            grade: Option<Value>,
+        ) -> String {
+            let p = seat(req, org_ref, cc, 100).await;
+            assert_eq!(go(req, &p, "approved").await.0, 200);
+            let hold = req
+                .put(&format!("/api/positions/{p}/holder"))
+                .json(&json!({ "worker_pid": wpid }))
+                .await;
+            assert_eq!(hold.status_code(), 200, "{}", hold.text());
+            if let Some(g) = grade {
+                let gr = req.put(&format!("/api/positions/{p}/grade")).json(&g).await;
+                assert_eq!(gr.status_code(), 200, "{}", gr.text());
+            }
+            p
+        }
+        make_held(&request, &org, "CC-G", &w_match, Some(json!({ "scale": "national-2026-27", "band": "5", "pay_point": 2 }))).await;
+        let p_band = make_held(&request, &org, "CC-G", &w_band, Some(json!({ "scale": "national-2026-27", "band": "6", "pay_point": 1 }))).await;
+        let p_step = make_held(&request, &org, "CC-G", &w_step, Some(json!({ "scale": "national-2026-27", "band": "6", "pay_point": 3 }))).await;
+        make_held(&request, &org, "CC-G", &w_no_pp, Some(json!({ "scale": "national-2026-27", "band": "5" }))).await;
+        make_held(&request, &org, "CC-G", &w1, None).await; // ungraded post -> unknown_post_grade
+
+        let diff: Value = request
+            .get(&format!("/api/positions/grade-differences?organization={org}"))
+            .await
+            .json();
+        assert_eq!(diff["reconciled_automatically"], false);
+        assert_eq!(diff["summary"]["held_positions"], 5);
+        assert_eq!(diff["summary"]["matched"], 1);
+        assert_eq!(diff["summary"]["band_differs"], 1);
+        assert_eq!(diff["summary"]["pay_point_differs"], 1);
+        assert_eq!(diff["summary"]["unknown_post_grade"], 1);
+        assert_eq!(diff["summary"]["unknown_holder_pay_position"], 1);
+        let list = diff["differences"].as_array().unwrap();
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().any(|d| d["position_pid"] == p_band && d["difference"] == "band_differs"));
+        assert!(list.iter().any(|d| d["position_pid"] == p_step && d["difference"] == "pay_point_differs"));
+    })
+    .await;
+}

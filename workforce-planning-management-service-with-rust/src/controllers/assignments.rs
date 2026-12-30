@@ -331,6 +331,8 @@ struct ChangePayload {
     fte_percent: Option<i32>,
     /// A new grade; left out, the grade is kept. A change of grade is a change of the assignment (WPM-D112).
     grade: Option<GradeIn>,
+    /// Set true to clear the recorded grade (WPM-R255); cannot be combined with `grade`.
+    clear_grade: Option<bool>,
 }
 
 /// `POST /api/assignments/{pid}/change` — end this assignment the day before `effective_on` and start another from it, with the
@@ -459,18 +461,27 @@ struct Fields {
 }
 
 impl Fields {
-    /// The fields after a change. A grade given is resolved against the published scales; left out, the one recorded is kept, read back
-    /// through the same resolution so that a scale retired since is refused rather than copied blind.
+    /// The fields after a change. A grade given is resolved against the published scales; `clear_grade: true` clears it
+    /// (refused if `grade` is also set); left out, the one recorded is kept, read back through the same resolution so
+    /// that a scale retired since is refused rather than copied blind.
     fn merged(old: &assignments::Model, p: &ChangePayload) -> Result<Self> {
-        let kept = match (&old.grade_scale, &old.grade_band) {
-            (Some(s), Some(b)) => Some(GradeIn {
-                scale: s.clone(),
-                band: b.clone(),
-                pay_point: old.grade_pay_point,
-            }),
-            _ => None,
+        let clearing = p.clear_grade.unwrap_or(false);
+        if clearing && p.grade.is_some() {
+            return Err(unprocessable("cannot set both grade and clear_grade"));
+        }
+        let grade = if clearing {
+            None
+        } else {
+            let kept = match (&old.grade_scale, &old.grade_band) {
+                (Some(s), Some(b)) => Some(GradeIn {
+                    scale: s.clone(),
+                    band: b.clone(),
+                    pay_point: old.grade_pay_point,
+                }),
+                _ => None,
+            };
+            resolve(p.grade.as_ref().or(kept.as_ref()))?
         };
-        let grade = resolve(p.grade.as_ref().or(kept.as_ref()))?;
         let pick =
             |new: &Option<String>, was: &Option<String>| clean(new.clone()).or_else(|| was.clone());
         Ok(Self {

@@ -802,6 +802,9 @@ fn add_integration_paths(document: &mut Value) {
         "/api/positions/temporary-cover-summary": {
             "get": { "tags": ["positions"], "summary": "Temporary cover summary across an organization (?organization=, WPM-R291, WPM-D131): acting_up, secondment and interim shown separately beside the total calendar days and active end plans. Temporary cover does not fill a vacancy; no person is named or ranked", "responses": ok("Temporary cover summary") }
         },
+        "/api/positions/grade-differences": {
+            "get": { "tags": ["positions"], "summary": "HR-only comparison of each held position's recorded grade against its holder's own pay position (?organization=, WPM-R255, WPM-D208). Shows band and pay-point differences beside counts of matched and unknown records, never reconciles automatically, and audits counts only", "responses": ok("Post grade vs holder pay-position differences") }
+        },
         "/api/concern-routes": {
             "get": { "tags": ["governance"], "summary": "Directory of routes for raising a concern (?organization=&quarter=, WPM-R298, WPM-D232): purpose, confidentiality, receiver, expected reply in business days, and optional owner-entered quarterly counts (withheld below floor, unknown when unentered). WPM holds no concerns", "responses": ok("Concern routes") },
             "post": { "tags": ["governance"], "summary": "Add a concern route directory entry (WPM-R298, WPM-D232). Audited in the same transaction", "responses": ok("The route pid") }
@@ -1012,7 +1015,7 @@ fn add_integration_paths(document: &mut Value) {
             "post": { "tags": ["allocations"], "summary": "Move an allocation: tentative and confirmed either way, either to ended; ended is final. Confirming tells the person. HR and resource managers", "responses": ok("The new status") }
         },
         "/api/assignments/{pid}/change": {
-            "post": { "tags": ["assignments"], "summary": "End this assignment the day before effective_on (today or earlier) and start another from it, with the fields given changed. A grade given replaces the one recorded; left out, it is kept. A primary change is written through to the worker row. HR", "responses": ok("The new assignment, and the day the old one ended") }
+            "post": { "tags": ["assignments"], "summary": "End this assignment the day before effective_on (today or earlier) and start another from it, with the fields given changed. A grade given replaces the one recorded; clear_grade: true clears it (refused if grade is also given); left out, it is kept. A primary change is written through to the worker row. HR", "responses": ok("The new assignment, and the day the old one ended") }
         },
         "/api/workers/{pid}/equipment": {
             "get": { "tags": ["equipment"], "summary": "What a worker holds and has held, and how many pieces are still out. The worker themself and HR", "responses": ok("The issues") }

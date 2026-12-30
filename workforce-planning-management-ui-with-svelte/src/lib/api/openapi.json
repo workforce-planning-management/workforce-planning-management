@@ -3062,7 +3062,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "End this assignment the day before effective_on (today or earlier) and start another from it, with the fields given changed. A grade given replaces the one recorded; left out, it is kept. A primary change is written through to the worker row. HR",
+        "summary": "End this assignment the day before effective_on (today or earlier) and start another from it, with the fields given changed. A grade given replaces the one recorded; clear_grade: true clears it (refused if grade is also given); left out, it is kept. A primary change is written through to the worker row. HR",
         "tags": [
           "assignments"
         ]
@@ -12819,6 +12819,22 @@
           }
         },
         "summary": "The establishment per cost centre (?organization=): positions, budget, held, vacant, over, the vacancy sitting in frozen positions and positions by state; the same by band (bands) and by band and pay point (pay_points), an ungraded post in unknown. Approved, open, filled and frozen positions count. Over-establishment is never netted against a vacancy elsewhere; an unknown holder FTE is unknown; no holder is named, and a caller who may not see holders gets held, vacant and over withheld for a centre under the floor",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
+    "/api/positions/grade-differences": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Post grade vs holder pay-position differences"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "HR-only comparison of each held position's recorded grade against its holder's own pay position (?organization=, WPM-R255, WPM-D208). Shows band and pay-point differences beside counts of matched and unknown records, never reconciles automatically, and audits counts only",
         "tags": [
           "positions"
         ]
