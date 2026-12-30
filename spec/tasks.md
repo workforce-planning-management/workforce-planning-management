@@ -7823,6 +7823,10 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       (`retries_that_race_for_an_abandoned_key_run_it_once`). The 386 routes that change something were traced by a script to the audit write in the
       transaction of their change: all reach it but marking an announcement read, which is the same however often it runs. The script reads the source
       by name and is not kept, so it is a finding of that day and not a standing check. What a stalled request did after a take-over: WPM-T829.
+      **Done 2026-12-30:** replaced the two-statement stale-claim takeover (`DELETE` + `INSERT`) in `src/idempotency.rs` with a single-statement atomic
+      `UPDATE ... WHERE actor = $1 AND idem_key = $2 AND fingerprint = $3 AND status_code IS NULL AND committed_at IS NULL AND created_at < now() - make_interval(secs => $5) RETURNING id`
+      rotating `claim_token` and refreshing `created_at` in place (`atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash`).
+      **Remaining:** a standing CI check that every mutating route audits in its transaction; a test that drops a real in-flight HTTP response after commit.
 - [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
       keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline

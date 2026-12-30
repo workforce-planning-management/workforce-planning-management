@@ -531,3 +531,76 @@ async fn retries_that_race_for_an_abandoned_key_run_it_once() {
     })
     .await;
 }
+
+/// Taking over an abandoned uncommitted claim updates the row in place in one statement (no delete-then-insert gap),
+/// rotates `claim_token`, refreshes `created_at`, and still refuses a different request under the same key (WPM-T668).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash() {
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let org = an_org();
+        let title = format!("AtomicTakeover {}", uuid::Uuid::new_v4().simple());
+        let body = json!({ "organization_ref": org, "title": title, "body": "same" });
+        let other = json!({ "organization_ref": org, "title": title, "body": "different" });
+        let key = "t668-atomic-takeover-0001";
+        let fp = workforce_planning_management::rules::idempotency::fingerprint(
+            "POST",
+            "/api/announcements",
+            body.to_string().as_bytes(),
+        )
+        .unwrap();
+        let old_token = uuid::Uuid::new_v4();
+        let original_id: i32 = sqlx::query_scalar(
+            "INSERT INTO idempotency_keys (actor, idem_key, fingerprint, claim_token, created_at)
+             VALUES ('anonymous', $1, $2, $3, now() - interval '10 minutes')
+             RETURNING id",
+        )
+        .bind(key)
+        .bind(&fp)
+        .bind(old_token)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+
+        // A different request under the stale key is refused and leaves the claim untouched.
+        let clash = request
+            .post("/api/announcements")
+            .add_header("idempotency-key", key)
+            .json(&other)
+            .await;
+        assert_eq!(clash.status_code(), 422, "{}", clash.text());
+
+        // The matching retry takes over the exact same row in place and succeeds once.
+        let taken = request
+            .post("/api/announcements")
+            .add_header("idempotency-key", key)
+            .json(&body)
+            .await;
+        assert_eq!(taken.status_code(), 200, "{}", taken.text());
+        assert!(taken.maybe_header("idempotent-replayed").is_none());
+
+        let (after_id, after_token, status_code, age_secs): (i32, Option<uuid::Uuid>, Option<i32>, i64) =
+            sqlx::query_as(
+                "SELECT id, claim_token, status_code, EXTRACT(EPOCH FROM (now() - created_at))::BIGINT
+                   FROM idempotency_keys WHERE idem_key = $1",
+            )
+            .bind(key)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(after_id, original_id, "taken over in place without deleting and reinserting");
+        assert_ne!(after_token, Some(old_token), "claim token rotated");
+        assert_eq!(status_code, Some(200));
+        assert!(age_secs < 60, "created_at refreshed on takeover, got {age_secs}s");
+        assert_eq!(count(&request, &org, &title).await, 1);
+
+        sqlx::query("DELETE FROM idempotency_keys WHERE idem_key = $1")
+            .bind(key)
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}

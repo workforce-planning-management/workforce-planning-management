@@ -104,7 +104,7 @@ tokio::task_local! {
 ///
 /// A request that stalled may have had its key taken over by a retry. Its change must not be kept as well as the retry's, so
 /// this is then an error, which rolls the change back, and the middleware answers `409` (WPM-T829). A take-over cannot pass
-/// between this and the commit: it deletes the row this statement has locked, and leaves a committed one alone.
+/// between this and the commit: it updates the row this statement has locked, and leaves a committed one alone.
 ///
 /// # Errors
 /// The database error, or that the key is another request's now.
@@ -250,21 +250,31 @@ async fn release(ctx: &AppContext, claim: &Claim) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-/// Atomically release only an unfinished, stale claim so a racing takeover can
-/// never delete a freshly stored replay response or another caller's fresh claim (WPM-T668).
-async fn release_stale(ctx: &AppContext, actor: &str, key: &str) -> Result<(), sqlx::Error> {
+/// Atomically take over an unfinished, uncommitted, stale claim for the same request fingerprint in one statement
+/// (WPM-T668). Only one racing retry can win; a claim that committed, finished, has a different fingerprint, or was
+/// already taken over is untouched.
+async fn take_over(
+    ctx: &AppContext,
+    claim: &Claim,
+    fingerprint: &str,
+) -> Result<bool, sqlx::Error> {
     let stale_secs = i32::try_from(rules::IN_PROGRESS_SECONDS).unwrap_or(300_i32);
-    sqlx::query(
-        "DELETE FROM idempotency_keys
-          WHERE actor = $1 AND idem_key = $2 AND status_code IS NULL AND committed_at IS NULL
-            AND created_at < now() - make_interval(secs => $3)",
+    Ok(sqlx::query_scalar::<_, i32>(
+        "UPDATE idempotency_keys
+            SET claim_token = $4, created_at = now(), updated_at = now()
+          WHERE actor = $1 AND idem_key = $2 AND fingerprint = $3
+            AND status_code IS NULL AND committed_at IS NULL
+            AND created_at < now() - make_interval(secs => $5)
+          RETURNING id",
     )
-    .bind(actor)
-    .bind(key)
+    .bind(&claim.actor)
+    .bind(&claim.key)
+    .bind(fingerprint)
+    .bind(claim.token)
     .bind(stale_secs)
-    .execute(crate::db::pool(ctx))
-    .await?;
-    Ok(())
+    .fetch_optional(crate::db::pool(ctx))
+    .await?
+    .is_some())
 }
 
 /// Store the response, only for the claim's owner and only if a handler has not already stored it.
@@ -383,9 +393,12 @@ async fn claim_or_answer(
                 )));
             }
             Decision::TakeOver if attempt == 0_i32 => {
-                release_stale(ctx, actor, key)
+                if take_over(ctx, mine, fingerprint)
                     .await
-                    .map_err(|e| Box::new(unavailable(&e)))?;
+                    .map_err(|e| Box::new(unavailable(&e)))?
+                {
+                    return Ok(());
+                }
             }
             Decision::Committed => return Err(Box::new(already_done())),
             Decision::InProgress | Decision::TakeOver | Decision::Run => {
