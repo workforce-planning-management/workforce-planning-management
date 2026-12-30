@@ -61,7 +61,8 @@
     "allocations": "आवंटन",
     "payrollCompliance": "पेरोल अनुपालन",
     "webhooks": "आउटबाउंड वेबहुक",
-    "analysis": "कार्यबल विश्लेषण"
+    "analysis": "कार्यबल विश्लेषण",
+    "planningOverview": "योजना अवलोकन"
   },
   "pr": {
     "sweepConfirm": "सफ़ाई चलाएँ? अपनी संधारण अवधि पार कर चुका हर रिकॉर्ड हमेशा के लिए हट जाएगा।",
@@ -3812,5 +3813,25 @@
     "unknown": "अज्ञात",
     "grandTotal": "महायोग",
     "chartHeading": "बार चार्ट — {measure}"
+  },
+  "planningOverview": {
+    "lead": "वर्तमान रिकॉर्ड से पठन के समय तैयार केवल-पठनीय सारांश। प्रत्येक टाइल अपनी तिथि बताती है और मूल दृश्य से जुड़ती है।",
+    "workforceTitle": "वर्तमान कर्मचारी संख्या और FTE",
+    "headcountAndFte": "{headcount} व्यक्ति · {fte} FTE",
+    "vacancyTitle": "रिक्त पद FTE",
+    "someWithheldOrUnknown": "कुछ लागत केंद्र रोके गए या अज्ञात हैं।",
+    "capacityTitle": "अगले तीन महीनों में पूल",
+    "capacityCounts": "{over} अधिक · {slack} अतिरिक्त · {belowFloor} न्यूनतम से नीचे",
+    "unknownPools": "अज्ञात माह वाले पूल: {count}",
+    "benchTitle": "बिना बैकअप वाली महत्वपूर्ण भूमिकाएँ",
+    "planGapTitle": "सक्रिय योजना जनबल अंतर",
+    "noActivePlan": "इस संगठन के लिए कोई सक्रिय कार्यबल योजना नहीं है।",
+    "asOf": "तिथि {date}",
+    "openMetrics": "मीट्रिक खोलें",
+    "openAnalysis": "कार्यबल विश्लेषण खोलें",
+    "openPositions": "पद खोलें",
+    "openCapacity": "क्षमता खोलें",
+    "openResilience": "लचीलापन खोलें",
+    "openPlanning": "योजना खोलें"
   }
 }

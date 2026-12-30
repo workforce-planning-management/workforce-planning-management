@@ -61,7 +61,8 @@
     "allocations": "Dyraniadau",
     "payrollCompliance": "Cydymffurfio cyflogres",
     "webhooks": "Bachau gwe allanol",
-    "analysis": "Dadansoddiad gweithlu"
+    "analysis": "Dadansoddiad gweithlu",
+    "planningOverview": "Trosolwg cynllunio"
   },
   "pr": {
     "sweepConfirm": "Rhedeg y clirio? Caiff pob cofnod sydd wedi pasio ei gyfnod cadw ei ddileu am byth.",
@@ -3852,5 +3853,25 @@
     "unknown": "Anhysbys",
     "grandTotal": "Cyfanswm terfynol",
     "chartHeading": "Siart bar — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Crynodeb darllen yn unig wedi'i gyfrifo wrth ddarllen o gofnodion cyfredol. Mae pob teilsen yn nodi ei dyddiad ac yn cysylltu â'r olygfa lawn.",
+    "workforceTitle": "Nifer y staff a FTE nawr",
+    "headcountAndFte": "{headcount} o bobl · {fte} FTE",
+    "vacancyTitle": "FTE swyddi gwag",
+    "someWithheldOrUnknown": "Mae rhai canolfannau cost wedi'u cadw'n ôl neu'n anhysbys.",
+    "capacityTitle": "Cronfeydd yn y tri mis nesaf",
+    "capacityCounts": "{over} drosodd · {slack} rhydd · {belowFloor} o dan y llawr",
+    "unknownPools": "Cronfeydd â mis anhysbys: {count}",
+    "benchTitle": "Rolau hanfodol heb gefnogaeth",
+    "planGapTitle": "Bwlch nifer staff y cynllun gweithredol",
+    "noActivePlan": "Dim cynllun gweithlu gweithredol ar gyfer y sefydliad hwn.",
+    "asOf": "Ar {date}",
+    "openMetrics": "Agor metrigau",
+    "openAnalysis": "Agor dadansoddiad gweithlu",
+    "openPositions": "Agor swyddi",
+    "openCapacity": "Agor capasiti",
+    "openResilience": "Agor gwytnwch",
+    "openPlanning": "Agor cynllunio"
   }
 }

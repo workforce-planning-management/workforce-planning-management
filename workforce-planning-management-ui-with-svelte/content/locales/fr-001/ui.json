@@ -61,7 +61,8 @@
     "allocations": "Affectations",
     "payrollCompliance": "Conformité de la paie",
     "webhooks": "Webhooks sortants",
-    "analysis": "Analyse des effectifs"
+    "analysis": "Analyse des effectifs",
+    "planningOverview": "Vue d'ensemble de la planification"
   },
   "pr": {
     "sweepConfirm": "Lancer le nettoyage ? Toutes les données dont la durée de conservation est dépassée sont supprimées définitivement.",
@@ -3822,5 +3823,25 @@
     "unknown": "Inconnu",
     "grandTotal": "Total général",
     "chartHeading": "Diagramme en barres — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Synthèse en lecture seule calculée à la lecture depuis les données actuelles. Chaque tuile indique sa date de référence et renvoie vers la vue dédiée.",
+    "workforceTitle": "Effectif et ETP actuels",
+    "headcountAndFte": "{headcount} personnes · {fte} ETP",
+    "vacancyTitle": "ETP vacants ouverts",
+    "someWithheldOrUnknown": "Certains centres de coût sont masqués ou inconnus.",
+    "capacityTitle": "Viviers sur les trois prochains mois",
+    "capacityCounts": "{over} saturés · {slack} disponibles · {belowFloor} sous le plancher",
+    "unknownPools": "Viviers avec mois inconnu : {count}",
+    "benchTitle": "Rôles critiques sans relève",
+    "planGapTitle": "Écart d'effectif du plan actif",
+    "noActivePlan": "Aucun plan d'effectifs actif pour cette organisation.",
+    "asOf": "Au {date}",
+    "openMetrics": "Ouvrir les indicateurs",
+    "openAnalysis": "Ouvrir l'analyse des effectifs",
+    "openPositions": "Ouvrir les postes",
+    "openCapacity": "Ouvrir la capacité",
+    "openResilience": "Ouvrir la résilience",
+    "openPlanning": "Ouvrir la planification"
   }
 }

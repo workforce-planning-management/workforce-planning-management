@@ -61,7 +61,8 @@
     "allocations": "Toewijzingen",
     "payrollCompliance": "Loonnaleving",
     "webhooks": "Uitgaande webhooks",
-    "analysis": "Personeelsanalyse"
+    "analysis": "Personeelsanalyse",
+    "planningOverview": "Planningsoverzicht"
   },
   "pr": {
     "sweepConfirm": "Opschoning starten? Alle records waarvan de bewaartermijn voorbij is, worden definitief verwijderd.",
@@ -3812,5 +3813,25 @@
     "unknown": "Onbekend",
     "grandTotal": "Eindtotaal",
     "chartHeading": "Staafdiagram — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Alleen-lezen overzicht, bij het lezen berekend uit actuele gegevens. Elke tegel noemt de peildatum en linkt naar het onderliggende scherm.",
+    "workforceTitle": "Aantal personen en FTE nu",
+    "headcountAndFte": "{headcount} personen · {fte} FTE",
+    "vacancyTitle": "Openstaande vacature-FTE",
+    "someWithheldOrUnknown": "Sommige kostenplaatsen zijn afgeschermd of onbekend.",
+    "capacityTitle": "Pools in de komende drie maanden",
+    "capacityCounts": "{over} overbelast · {slack} ruimte · {belowFloor} onder vloer",
+    "unknownPools": "Pools met onbekende maand: {count}",
+    "benchTitle": "Kritieke rollen zonder reserve",
+    "planGapTitle": "Personeelstekort actief plan",
+    "noActivePlan": "Geen actief personeelsplan voor deze organisatie.",
+    "asOf": "Per {date}",
+    "openMetrics": "Cijfers openen",
+    "openAnalysis": "Personeelsanalyse openen",
+    "openPositions": "Functies openen",
+    "openCapacity": "Capaciteit openen",
+    "openResilience": "Weerbaarheid openen",
+    "openPlanning": "Planning openen"
   }
 }

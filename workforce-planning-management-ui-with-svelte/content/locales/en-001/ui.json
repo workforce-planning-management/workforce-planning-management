@@ -61,7 +61,8 @@
     "allocations": "Allocations",
     "payrollCompliance": "Payroll compliance",
     "webhooks": "Outbound webhooks",
-    "analysis": "Workforce analysis"
+    "analysis": "Workforce analysis",
+    "planningOverview": "Planning overview"
   },
   "pr": {
     "sweepConfirm": "Run the sweep? Every record past its retention period is deleted for good.",
@@ -3812,5 +3813,25 @@
     "unknown": "Unknown",
     "grandTotal": "Grand total",
     "chartHeading": "Bar chart — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Read-only summary derived on read from current records. Each tile states its as-of date and links to the underlying view.",
+    "workforceTitle": "Headcount and FTE now",
+    "headcountAndFte": "{headcount} people · {fte} FTE",
+    "vacancyTitle": "Open vacancy FTE",
+    "someWithheldOrUnknown": "Some cost centres are withheld or unknown.",
+    "capacityTitle": "Pools in the next three months",
+    "capacityCounts": "{over} over · {slack} slack · {belowFloor} below floor",
+    "unknownPools": "Pools with an unknown month: {count}",
+    "benchTitle": "Critical roles with no bench",
+    "planGapTitle": "Active plan headcount gap",
+    "noActivePlan": "No active workforce plan for this organization.",
+    "asOf": "As of {date}",
+    "openMetrics": "Open metrics",
+    "openAnalysis": "Open workforce analysis",
+    "openPositions": "Open positions",
+    "openCapacity": "Open capacity",
+    "openResilience": "Open resilience",
+    "openPlanning": "Open planning"
   }
 }

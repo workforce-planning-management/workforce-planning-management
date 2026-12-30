@@ -104,6 +104,7 @@
     ["/skill-gaps", "nav.skillGaps"],
     ["/cpd", "nav.cpd"],
     ["/planning", "nav.planning"],
+    ["/planning-overview", "nav.planningOverview"],
     ["/change", "nav.change"],
     ["/mentorship", "nav.mentorship"],
     ["/wellbeing", "nav.wellbeing"],

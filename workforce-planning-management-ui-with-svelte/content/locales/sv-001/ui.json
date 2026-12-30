@@ -61,7 +61,8 @@
     "allocations": "Allokeringar",
     "payrollCompliance": "Löneefterlevnad",
     "webhooks": "Utgående webhooks",
-    "analysis": "Bemanningsanalys"
+    "analysis": "Bemanningsanalys",
+    "planningOverview": "Planeringsöversikt"
   },
   "pr": {
     "sweepConfirm": "Kör rensningen? Alla poster som har passerat sin lagringstid raderas för alltid.",
@@ -3812,5 +3813,25 @@
     "unknown": "Okänt",
     "grandTotal": "Slutsumma",
     "chartHeading": "Stapeldiagram — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Skrivskyddad översikt beräknad vid läsning från aktuella uppgifter. Varje kort anger sitt datum och länkar till underliggande vy.",
+    "workforceTitle": "Antal personer och FTE nu",
+    "headcountAndFte": "{headcount} personer · {fte} FTE",
+    "vacancyTitle": "Öppna vakanser i FTE",
+    "someWithheldOrUnknown": "Vissa kostnadsställen är utelämnade eller okända.",
+    "capacityTitle": "Pooler under kommande tre månader",
+    "capacityCounts": "{over} över · {slack} lediga · {belowFloor} under golv",
+    "unknownPools": "Pooler med okänd månad: {count}",
+    "benchTitle": "Kritiska roller utan ersättare",
+    "planGapTitle": "Aktiv plans bemanningsgap",
+    "noActivePlan": "Ingen aktiv bemanningsplan för denna organisation.",
+    "asOf": "Per {date}",
+    "openMetrics": "Öppna nyckeltal",
+    "openAnalysis": "Öppna bemanningsanalys",
+    "openPositions": "Öppna befattningar",
+    "openCapacity": "Öppna kapacitet",
+    "openResilience": "Öppna motståndskraft",
+    "openPlanning": "Öppna planering"
   }
 }

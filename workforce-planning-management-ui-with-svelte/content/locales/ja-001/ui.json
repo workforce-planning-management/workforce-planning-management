@@ -61,7 +61,8 @@
     "allocations": "配分",
     "payrollCompliance": "給与コンプライアンス",
     "webhooks": "送信ウェブフック",
-    "analysis": "人員構成分析"
+    "analysis": "人員構成分析",
+    "planningOverview": "計画概要"
   },
   "pr": {
     "sweepConfirm": "一括削除を実行しますか？保存期間を過ぎた記録はすべて完全に削除されます。",
@@ -3802,5 +3803,25 @@
     "unknown": "不明",
     "grandTotal": "総計",
     "chartHeading": "棒グラフ — {measure}"
+  },
+  "planningOverview": {
+    "lead": "最新データから閲覧時に算出する参照専用サマリーです。各タイルに基準日と詳細画面へのリンクを表示します。",
+    "workforceTitle": "現在の人数とFTE",
+    "headcountAndFte": "{headcount}名 · {fte} FTE",
+    "vacancyTitle": "募集中の欠員FTE",
+    "someWithheldOrUnknown": "一部の原価部門は秘匿または不明です。",
+    "capacityTitle": "今後3か月のスキルプール",
+    "capacityCounts": "超過 {over} · 余力 {slack} · 下限割れ {belowFloor}",
+    "unknownPools": "不明月を含むプール：{count}",
+    "benchTitle": "後継者不在の重要役割",
+    "planGapTitle": "有効な計画の人数ギャップ",
+    "noActivePlan": "この組織には有効な人員計画がありません。",
+    "asOf": "基準日 {date}",
+    "openMetrics": "指標を開く",
+    "openAnalysis": "人員構成分析を開く",
+    "openPositions": "ポストを開く",
+    "openCapacity": "キャパシティを開く",
+    "openResilience": "レジリエンスを開く",
+    "openPlanning": "人員計画を開く"
   }
 }

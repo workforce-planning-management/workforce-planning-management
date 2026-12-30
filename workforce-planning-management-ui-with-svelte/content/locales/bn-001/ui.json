@@ -61,7 +61,8 @@
     "allocations": "বরাদ্দ",
     "payrollCompliance": "বেতন সম্মতি",
     "webhooks": "আউটবাউন্ড ওয়েবহুক",
-    "analysis": "কর্মশক্তি বিশ্লেষণ"
+    "analysis": "কর্মশক্তি বিশ্লেষণ",
+    "planningOverview": "পরিকল্পনার সারসংক্ষেপ"
   },
   "pr": {
     "sweepConfirm": "পরিষ্কার চালাবেন? মেয়াদ পেরোনো প্রতিটি রেকর্ড চিরতরে মুছে যাবে।",
@@ -3812,5 +3813,25 @@
     "unknown": "অজানা",
     "grandTotal": "সর্বমোট",
     "chartHeading": "বার চার্ট — {measure}"
+  },
+  "planningOverview": {
+    "lead": "বর্তমান রেকর্ড থেকে পঠনকালে প্রাপ্ত কেবল-পঠনযোগ্য সারসংক্ষেপ। প্রতিটি টাইল তার তারিখ জানায় এবং মূল পাতায় লিংক করে।",
+    "workforceTitle": "বর্তমান জনবল ও FTE",
+    "headcountAndFte": "{headcount} জন · {fte} FTE",
+    "vacancyTitle": "শূন্য পদের FTE",
+    "someWithheldOrUnknown": "কিছু ব্যয় কেন্দ্র গোপন বা অজানা।",
+    "capacityTitle": "আগামী তিন মাসে পুলসমূহ",
+    "capacityCounts": "{over} অতিরিক্ত · {slack} উদ্বৃত্ত · {belowFloor} সীমার নিচে",
+    "unknownPools": "অজানা মাসসহ পুল: {count}",
+    "benchTitle": "বিকল্পবিহীন গুরুত্বপূর্ণ ভূমিকা",
+    "planGapTitle": "সক্রিয় পরিকল্পনার জনবল ঘাটতি",
+    "noActivePlan": "এই প্রতিষ্ঠানের জন্য কোনো সক্রিয় কর্মশক্তি পরিকল্পনা নেই।",
+    "asOf": "তারিখ {date}",
+    "openMetrics": "পরিমাপ খুলুন",
+    "openAnalysis": "কর্মশক্তি বিশ্লেষণ খুলুন",
+    "openPositions": "পদসমূহ খুলুন",
+    "openCapacity": "সক্ষমতা খুলুন",
+    "openResilience": "স্থিতিস্থাপকতা খুলুন",
+    "openPlanning": "পরিকল্পনা খুলুন"
   }
 }

@@ -61,7 +61,8 @@
     "allocations": "Alokasi",
     "payrollCompliance": "Kepatuhan penggajian",
     "webhooks": "Webhook keluar",
-    "analysis": "Analisis tenaga kerja"
+    "analysis": "Analisis tenaga kerja",
+    "planningOverview": "Ringkasan perencanaan"
   },
   "pr": {
     "sweepConfirm": "Jalankan pembersihan? Setiap catatan yang melewati masa penyimpanannya dihapus selamanya.",
@@ -3802,5 +3803,25 @@
     "unknown": "Tidak diketahui",
     "grandTotal": "Total keseluruhan",
     "chartHeading": "Diagram batang — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Ringkasan baca-saja yang dihitung saat dibaca dari data terkini. Setiap ubin menyebutkan tanggal acuan dan menaut ke tampilan lengkapnya.",
+    "workforceTitle": "Jumlah pegawai dan FTE saat ini",
+    "headcountAndFte": "{headcount} orang · {fte} FTE",
+    "vacancyTitle": "FTE posisi kosong",
+    "someWithheldOrUnknown": "Sebagian pusat biaya ditahan atau tidak diketahui.",
+    "capacityTitle": "Kelompok dalam tiga bulan ke depan",
+    "capacityCounts": "{over} berlebih · {slack} longgar · {belowFloor} di bawah batas",
+    "unknownPools": "Kelompok dengan bulan tidak diketahui: {count}",
+    "benchTitle": "Peran kritis tanpa cadangan",
+    "planGapTitle": "Selisih jumlah pegawai rencana aktif",
+    "noActivePlan": "Tidak ada rencana tenaga kerja aktif untuk organisasi ini.",
+    "asOf": "Per {date}",
+    "openMetrics": "Buka metrik",
+    "openAnalysis": "Buka analisis tenaga kerja",
+    "openPositions": "Buka jabatan",
+    "openCapacity": "Buka kapasitas",
+    "openResilience": "Buka ketahanan",
+    "openPlanning": "Buka perencanaan"
   }
 }

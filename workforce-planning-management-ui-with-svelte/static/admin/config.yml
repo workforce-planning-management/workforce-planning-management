@@ -94,6 +94,7 @@ collections:
               - { name: "payrollCompliance", label: "Payroll Compliance", widget: string, required: false, i18n: true }
               - { name: "webhooks", label: "Webhooks", widget: string, required: false, i18n: true }
               - { name: "analysis", label: "Analysis", widget: string, required: false, i18n: true }
+              - { name: "planningOverview", label: "Planning Overview", widget: string, required: false, i18n: true }
           - name: "pr"
             label: "Pr"
             widget: object
@@ -5149,3 +5150,28 @@ collections:
               - { name: "unknown", label: "Unknown", widget: string, required: false, i18n: true }
               - { name: "grandTotal", label: "Grand Total", widget: string, required: false, i18n: true }
               - { name: "chartHeading", label: "Chart Heading", widget: string, required: false, i18n: true }
+          - name: "planningOverview"
+            label: "Planning Overview"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "workforceTitle", label: "Workforce Title", widget: string, required: false, i18n: true }
+              - { name: "headcountAndFte", label: "Headcount And Fte", widget: string, required: false, i18n: true }
+              - { name: "vacancyTitle", label: "Vacancy Title", widget: string, required: false, i18n: true }
+              - { name: "someWithheldOrUnknown", label: "Some Withheld Or Unknown", widget: string, required: false, i18n: true }
+              - { name: "capacityTitle", label: "Capacity Title", widget: string, required: false, i18n: true }
+              - { name: "capacityCounts", label: "Capacity Counts", widget: string, required: false, i18n: true }
+              - { name: "unknownPools", label: "Unknown Pools", widget: string, required: false, i18n: true }
+              - { name: "benchTitle", label: "Bench Title", widget: string, required: false, i18n: true }
+              - { name: "planGapTitle", label: "Plan Gap Title", widget: string, required: false, i18n: true }
+              - { name: "noActivePlan", label: "No Active Plan", widget: string, required: false, i18n: true }
+              - { name: "asOf", label: "As Of", widget: string, required: false, i18n: true }
+              - { name: "openMetrics", label: "Open Metrics", widget: string, required: false, i18n: true }
+              - { name: "openAnalysis", label: "Open Analysis", widget: string, required: false, i18n: true }
+              - { name: "openPositions", label: "Open Positions", widget: string, required: false, i18n: true }
+              - { name: "openCapacity", label: "Open Capacity", widget: string, required: false, i18n: true }
+              - { name: "openResilience", label: "Open Resilience", widget: string, required: false, i18n: true }
+              - { name: "openPlanning", label: "Open Planning", widget: string, required: false, i18n: true }

@@ -61,7 +61,8 @@
     "allocations": "Mgawanyo wa kazi",
     "payrollCompliance": "Uzingatiaji wa mishahara",
     "webhooks": "Webhooks zinazotoka",
-    "analysis": "Uchambuzi wa wafanyakazi"
+    "analysis": "Uchambuzi wa wafanyakazi",
+    "planningOverview": "Muhtasari wa mipango"
   },
   "pr": {
     "sweepConfirm": "Endesha usafishaji? Kila rekodi iliyopita muda wake wa kuhifadhiwa itafutwa kabisa.",
@@ -3812,5 +3813,25 @@
     "unknown": "Haijulikani",
     "grandTotal": "Jumla kuu",
     "chartHeading": "Chati ya pau — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Muhtasari wa kusoma pekee unaokokotolewa wakati wa kusoma kutoka rekodi za sasa. Kila kadi hutaja tarehe yake na kuunganisha kwenye mwonekano wake.",
+    "workforceTitle": "Idadi ya watu na FTE sasa",
+    "headcountAndFte": "Watu {headcount} · FTE {fte}",
+    "vacancyTitle": "FTE ya nafasi wazi",
+    "someWithheldOrUnknown": "Baadhi ya vituo vya gharama vimefichwa au havijulikani.",
+    "capacityTitle": "Makundi katika miezi mitatu ijayo",
+    "capacityCounts": "{over} zimezidi · {slack} zina nafasi · {belowFloor} chini ya kiwango",
+    "unknownPools": "Makundi yenye mwezi usiojulikana: {count}",
+    "benchTitle": "Majukumu muhimu yasiyo na mbadala",
+    "planGapTitle": "Pengo la mpango unaotumika",
+    "noActivePlan": "Hakuna mpango hai wa wafanyakazi kwa shirika hili.",
+    "asOf": "Kufikia {date}",
+    "openMetrics": "Fungua vipimo",
+    "openAnalysis": "Fungua uchambuzi wa wafanyakazi",
+    "openPositions": "Fungua nafasi",
+    "openCapacity": "Fungua uwezo",
+    "openResilience": "Fungua ustahimilivu",
+    "openPlanning": "Fungua mipango"
   }
 }

@@ -61,7 +61,8 @@
     "allocations": "Alocações",
     "payrollCompliance": "Conformidade da folha de pagamento",
     "webhooks": "Webhooks de saída",
-    "analysis": "Análise de pessoal"
+    "analysis": "Análise de pessoal",
+    "planningOverview": "Visão geral do planejamento"
   },
   "pr": {
     "sweepConfirm": "Executar a limpeza? Todos os registos que ultrapassaram o prazo de conservação são eliminados para sempre.",
@@ -3822,5 +3823,25 @@
     "unknown": "Desconhecido",
     "grandTotal": "Total geral",
     "chartHeading": "Gráfico de barras — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Resumo somente leitura derivado na leitura a partir dos registros atuais. Cada cartão informa sua data de referência e leva à tela correspondente.",
+    "workforceTitle": "Efetivo e ETI atuais",
+    "headcountAndFte": "{headcount} pessoas · {fte} ETI",
+    "vacancyTitle": "ETI em aberto",
+    "someWithheldOrUnknown": "Alguns centros de custo estão retidos ou desconhecidos.",
+    "capacityTitle": "Grupos nos próximos três meses",
+    "capacityCounts": "{over} acima · {slack} folga · {belowFloor} abaixo do piso",
+    "unknownPools": "Grupos com mês desconhecido: {count}",
+    "benchTitle": "Funções críticas sem sucessão",
+    "planGapTitle": "Lacuna de efetivo do plano ativo",
+    "noActivePlan": "Nenhum plano de pessoal ativo para esta organização.",
+    "asOf": "Em {date}",
+    "openMetrics": "Abrir métricas",
+    "openAnalysis": "Abrir análise de pessoal",
+    "openPositions": "Abrir postos",
+    "openCapacity": "Abrir capacidade",
+    "openResilience": "Abrir resiliência",
+    "openPlanning": "Abrir planejamento"
   }
 }

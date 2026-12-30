@@ -61,7 +61,8 @@
     "allocations": "Zuordnungen",
     "payrollCompliance": "Lohnabrechnungs-Compliance",
     "webhooks": "Ausgehende Webhooks",
-    "analysis": "Personalbestand-Analyse"
+    "analysis": "Personalbestand-Analyse",
+    "planningOverview": "Planungsübersicht"
   },
   "pr": {
     "sweepConfirm": "Bereinigung starten? Alle Datensätze nach Ablauf der Aufbewahrungsfrist werden endgültig gelöscht.",
@@ -3812,5 +3813,25 @@
     "unknown": "Unbekannt",
     "grandTotal": "Gesamtsumme",
     "chartHeading": "Balkendiagramm — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Schreibgeschützte Übersicht, beim Lesen aus aktuellen Daten ermittelt. Jede Kachel nennt ihr Stichtagsdatum und verlinkt zur Detailansicht.",
+    "workforceTitle": "Kopfzahl und VZÄ aktuell",
+    "headcountAndFte": "{headcount} Personen · {fte} VZÄ",
+    "vacancyTitle": "Offene VZÄ-Vakanzen",
+    "someWithheldOrUnknown": "Einige Kostenstellen sind zurückgehalten oder unbekannt.",
+    "capacityTitle": "Pools in den nächsten drei Monaten",
+    "capacityCounts": "{over} überlastet · {slack} Spielraum · {belowFloor} unter Mindestgrenze",
+    "unknownPools": "Pools mit unbekanntem Monat: {count}",
+    "benchTitle": "Kritische Rollen ohne Nachfolge",
+    "planGapTitle": "Personalbedarfslücke des aktiven Plans",
+    "noActivePlan": "Kein aktiver Personalplan für diese Organisation.",
+    "asOf": "Stand {date}",
+    "openMetrics": "Kennzahlen öffnen",
+    "openAnalysis": "Personalbestand-Analyse öffnen",
+    "openPositions": "Stellen öffnen",
+    "openCapacity": "Kapazität öffnen",
+    "openResilience": "Resilienz öffnen",
+    "openPlanning": "Planung öffnen"
   }
 }

@@ -61,7 +61,8 @@
     "allocations": "Phân bổ",
     "payrollCompliance": "Tuân thủ tiền lương",
     "webhooks": "Webhook gửi đi",
-    "analysis": "Phân tích nhân sự"
+    "analysis": "Phân tích nhân sự",
+    "planningOverview": "Tổng quan hoạch định"
   },
   "pr": {
     "sweepConfirm": "Chạy dọn dẹp? Mọi hồ sơ đã quá thời hạn lưu giữ sẽ bị xóa vĩnh viễn.",
@@ -3812,5 +3813,25 @@
     "unknown": "Chưa rõ",
     "grandTotal": "Tổng cộng",
     "chartHeading": "Biểu đồ cột — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Tóm tắt chỉ đọc được tính khi tải từ hồ sơ hiện tại. Mỗi ô nêu rõ ngày số liệu và liên kết tới màn hình chi tiết.",
+    "workforceTitle": "Quân số và FTE hiện tại",
+    "headcountAndFte": "{headcount} người · {fte} FTE",
+    "vacancyTitle": "FTE vị trí còn trống",
+    "someWithheldOrUnknown": "Một số trung tâm chi phí bị giữ kín hoặc chưa rõ.",
+    "capacityTitle": "Nhóm trong ba tháng tới",
+    "capacityCounts": "{over} quá tải · {slack} dư năng lực · {belowFloor} dưới sàn",
+    "unknownPools": "Nhóm có tháng chưa rõ: {count}",
+    "benchTitle": "Vai trò trọng yếu chưa có kế cận",
+    "planGapTitle": "Chênh lệch quân số của kế hoạch hiệu lực",
+    "noActivePlan": "Không có kế hoạch nhân sự đang hiệu lực cho tổ chức này.",
+    "asOf": "Tính đến {date}",
+    "openMetrics": "Mở chỉ số",
+    "openAnalysis": "Mở phân tích nhân sự",
+    "openPositions": "Mở vị trí",
+    "openCapacity": "Mở năng lực",
+    "openResilience": "Mở khả năng chống chịu",
+    "openPlanning": "Mở hoạch định"
   }
 }

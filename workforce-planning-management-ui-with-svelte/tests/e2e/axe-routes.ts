@@ -58,6 +58,7 @@ export const ROUTES: Record<string, string> = {
   "/injury-records": "/injury-records",
   "/qualifications": "/qualifications",
   "/planning": "/planning",
+  "/planning-overview": "/planning-overview",
   "/policies": "/policies",
   "/positions": "/positions",
   "/privacy": "/privacy",

@@ -61,7 +61,8 @@
     "allocations": "Allokeringer",
     "payrollCompliance": "Lønoverholdelse",
     "webhooks": "Udgående webhooks",
-    "analysis": "Arbejdsstyrkeanalyse"
+    "analysis": "Arbejdsstyrkeanalyse",
+    "planningOverview": "Planlægningsoversigt"
   },
   "pr": {
     "sweepConfirm": "Kør oprydningen? Alle poster, der er ældre end opbevaringsperioden, slettes for altid.",
@@ -3812,5 +3813,25 @@
     "unknown": "Ukendt",
     "grandTotal": "Hovedtotal",
     "chartHeading": "Søjlediagram — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Skrivebeskyttet oversigt beregnet ved læsning fra aktuelle data. Hvert felt angiver sin opgørelsesdato og linker til den underliggende visning.",
+    "workforceTitle": "Antal ansatte og FTE nu",
+    "headcountAndFte": "{headcount} personer · {fte} FTE",
+    "vacancyTitle": "Ledig FTE",
+    "someWithheldOrUnknown": "Nogle omkostningssteder er tilbageholdt eller ukendte.",
+    "capacityTitle": "Puljer de næste tre måneder",
+    "capacityCounts": "{over} over · {slack} ledig · {belowFloor} under bund",
+    "unknownPools": "Puljer med ukendt måned: {count}",
+    "benchTitle": "Kritiske roller uden reserve",
+    "planGapTitle": "Aktiv plans bemandingsgab",
+    "noActivePlan": "Ingen aktiv arbejdsstyrkeplan for denne organisation.",
+    "asOf": "Pr. {date}",
+    "openMetrics": "Åbn nøgletal",
+    "openAnalysis": "Åbn arbejdsstyrkeanalyse",
+    "openPositions": "Åbn stillinger",
+    "openCapacity": "Åbn kapacitet",
+    "openResilience": "Åbn modstandskraft",
+    "openPlanning": "Åbn planlægning"
   }
 }

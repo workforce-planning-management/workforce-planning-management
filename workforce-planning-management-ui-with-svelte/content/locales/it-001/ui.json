@@ -61,7 +61,8 @@
     "allocations": "Assegnazioni",
     "payrollCompliance": "Conformità delle paghe",
     "webhooks": "Webhook in uscita",
-    "analysis": "Analisi dell'organico"
+    "analysis": "Analisi dell'organico",
+    "planningOverview": "Panoramica della pianificazione"
   },
   "pr": {
     "sweepConfirm": "Avviare la pulizia? Tutti i record oltre il periodo di conservazione vengono eliminati per sempre.",
@@ -3822,5 +3823,25 @@
     "unknown": "Sconosciuto",
     "grandTotal": "Totale generale",
     "chartHeading": "Grafico a barre — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Riepilogo di sola lettura calcolato alla lettura dai dati correnti. Ogni riquadro indica la data di riferimento e rimanda alla vista di dettaglio.",
+    "workforceTitle": "Organico e FTE attuali",
+    "headcountAndFte": "{headcount} persone · {fte} FTE",
+    "vacancyTitle": "FTE posizioni vacanti",
+    "someWithheldOrUnknown": "Alcuni centri di costo sono oscurati o sconosciuti.",
+    "capacityTitle": "Bacini nei prossimi tre mesi",
+    "capacityCounts": "{over} oltre · {slack} margine · {belowFloor} sotto soglia",
+    "unknownPools": "Bacini con mese sconosciuto: {count}",
+    "benchTitle": "Ruoli critici senza riserva",
+    "planGapTitle": "Scostamento organico del piano attivo",
+    "noActivePlan": "Nessun piano dell'organico attivo per questa organizzazione.",
+    "asOf": "Al {date}",
+    "openMetrics": "Apri metriche",
+    "openAnalysis": "Apri analisi dell'organico",
+    "openPositions": "Apri posizioni",
+    "openCapacity": "Apri capacità",
+    "openResilience": "Apri resilienza",
+    "openPlanning": "Apri pianificazione"
   }
 }

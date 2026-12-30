@@ -61,7 +61,8 @@
     "allocations": "Asignaciones",
     "payrollCompliance": "Cumplimiento de nóminas",
     "webhooks": "Webhooks salientes",
-    "analysis": "Análisis de plantilla"
+    "analysis": "Análisis de plantilla",
+    "planningOverview": "Resumen de planificación"
   },
   "pr": {
     "sweepConfirm": "¿Ejecutar la limpieza? Todos los registros que superan su plazo de conservación se borran para siempre.",
@@ -3822,5 +3823,25 @@
     "unknown": "Desconocido",
     "grandTotal": "Total general",
     "chartHeading": "Gráfico de barras — {measure}"
+  },
+  "planningOverview": {
+    "lead": "Resumen de solo lectura calculado al leer a partir de los registros actuales. Cada tarjeta indica su fecha de corte y enlaza con su vista.",
+    "workforceTitle": "Plantilla y ETC actuales",
+    "headcountAndFte": "{headcount} personas · {fte} ETC",
+    "vacancyTitle": "ETC vacante abierto",
+    "someWithheldOrUnknown": "Algunos centros de coste están ocultos o son desconocidos.",
+    "capacityTitle": "Grupos en los próximos tres meses",
+    "capacityCounts": "{over} saturados · {slack} con holgura · {belowFloor} bajo mínimo",
+    "unknownPools": "Grupos con mes desconocido: {count}",
+    "benchTitle": "Puestos críticos sin relevo",
+    "planGapTitle": "Brecha de plantilla del plan activo",
+    "noActivePlan": "No hay un plan de plantilla activo para esta organización.",
+    "asOf": "A fecha {date}",
+    "openMetrics": "Abrir métricas",
+    "openAnalysis": "Abrir análisis de plantilla",
+    "openPositions": "Abrir puestos",
+    "openCapacity": "Abrir capacidad",
+    "openResilience": "Abrir resiliencia",
+    "openPlanning": "Abrir planificación"
   }
 }

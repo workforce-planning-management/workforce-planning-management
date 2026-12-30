@@ -61,7 +61,8 @@
     "allocations": "التخصيصات",
     "payrollCompliance": "امتثال الرواتب",
     "webhooks": "الخطافات الصادرة",
-    "analysis": "تحليل القوى العاملة"
+    "analysis": "تحليل القوى العاملة",
+    "planningOverview": "نظرة عامة على التخطيط"
   },
   "pr": {
     "sweepConfirm": "هل تريد تشغيل الحذف؟ تُحذف نهائيًا كل السجلات التي تجاوزت مدة الاحتفاظ.",
@@ -3852,5 +3853,25 @@
     "unknown": "غير معروف",
     "grandTotal": "الإجمالي الكلي",
     "chartHeading": "مخطط شريطي — {measure}"
+  },
+  "planningOverview": {
+    "lead": "ملخص للقراءة فقط مشتق عند القراءة من السجلات الحالية. يذكر كل مربع تاريخه ويرتبط بالعرض الكامل.",
+    "workforceTitle": "العدد ومكافئ الدوام الآن",
+    "headcountAndFte": "{headcount} شخص · {fte} مكافئ دوام",
+    "vacancyTitle": "مكافئ الدوام الشاغر",
+    "someWithheldOrUnknown": "بعض مراكز التكلفة محجوبة أو غير معروفة.",
+    "capacityTitle": "المجموعات خلال الأشهر الثلاثة القادمة",
+    "capacityCounts": "{over} متجاوز · {slack} فائض · {belowFloor} دون الحد",
+    "unknownPools": "مجموعات بها شهر غير معروف: {count}",
+    "benchTitle": "الأدوار الحرجة بلا بدلاء",
+    "planGapTitle": "فجوة الخطة النشطة",
+    "noActivePlan": "لا توجد خطة قوى عاملة نشطة لهذه المؤسسة.",
+    "asOf": "بتاريخ {date}",
+    "openMetrics": "فتح المقاييس",
+    "openAnalysis": "فتح تحليل القوى العاملة",
+    "openPositions": "فتح الوظائف",
+    "openCapacity": "فتح السعة",
+    "openResilience": "فتح المرونة",
+    "openPlanning": "فتح التخطيط"
   }
 }

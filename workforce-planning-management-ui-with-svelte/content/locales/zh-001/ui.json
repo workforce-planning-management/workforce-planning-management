@@ -61,7 +61,8 @@
     "allocations": "分配",
     "payrollCompliance": "薪资合规",
     "webhooks": "出站 Webhook",
-    "analysis": "人员结构分析"
+    "analysis": "人员结构分析",
+    "planningOverview": "规划总览"
   },
   "pr": {
     "sweepConfirm": "要运行清理吗？所有超过保留期限的记录将被永久删除。",
@@ -3802,5 +3803,25 @@
     "unknown": "未知",
     "grandTotal": "总计",
     "chartHeading": "柱状图 — {measure}"
+  },
+  "planningOverview": {
+    "lead": "读取时根据当前记录实时汇总的只读总览。每张卡片均标明统计日期并链接至对应明细视图。",
+    "workforceTitle": "当前人数与 FTE",
+    "headcountAndFte": "{headcount} 人 · {fte} FTE",
+    "vacancyTitle": "空缺岗位 FTE",
+    "someWithheldOrUnknown": "部分成本中心已隐藏或未知。",
+    "capacityTitle": "未来三个月技能池状态",
+    "capacityCounts": "超负荷 {over} · 富余 {slack} · 低于底线 {belowFloor}",
+    "unknownPools": "存在未知月份的技能池：{count}",
+    "benchTitle": "无后备的关键岗位",
+    "planGapTitle": "现行规划人数缺口",
+    "noActivePlan": "该组织暂无生效中的人力规划。",
+    "asOf": "截至 {date}",
+    "openMetrics": "查看指标",
+    "openAnalysis": "查看人员结构分析",
+    "openPositions": "查看岗位",
+    "openCapacity": "查看产能",
+    "openResilience": "查看韧性",
+    "openPlanning": "查看规划"
   }
 }

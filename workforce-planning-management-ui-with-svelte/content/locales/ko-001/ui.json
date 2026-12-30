@@ -61,7 +61,8 @@
     "allocations": "배정",
     "payrollCompliance": "급여 준수",
     "webhooks": "아웃바운드 웹훅",
-    "analysis": "인력 구성 분석"
+    "analysis": "인력 구성 분석",
+    "planningOverview": "인력 계획 개요"
   },
   "pr": {
     "sweepConfirm": "정리를 실행하시겠습니까? 보존 기간이 지난 모든 기록이 영구히 삭제됩니다.",
@@ -3802,5 +3803,25 @@
     "unknown": "미상",
     "grandTotal": "총합계",
     "chartHeading": "막대 차트 — {measure}"
+  },
+  "planningOverview": {
+    "lead": "현재 기록에서 조회 시 계산되는 읽기 전용 요약입니다. 각 타일에 기준일과 상세 화면 링크가 표시됩니다.",
+    "workforceTitle": "현재 인원 및 FTE",
+    "headcountAndFte": "{headcount}명 · {fte} FTE",
+    "vacancyTitle": "공석 FTE",
+    "someWithheldOrUnknown": "일부 원가 센터는 비공개이거나 미상입니다.",
+    "capacityTitle": "향후 3개월 역량 풀",
+    "capacityCounts": "초과 {over} · 여유 {slack} · 하한 미달 {belowFloor}",
+    "unknownPools": "미상 월 포함 풀: {count}",
+    "benchTitle": "후보군이 없는 핵심 역할",
+    "planGapTitle": "활성 계획 인원 격차",
+    "noActivePlan": "이 조직에 활성 인력 계획이 없습니다.",
+    "asOf": "기준일 {date}",
+    "openMetrics": "지표 열기",
+    "openAnalysis": "인력 구성 분석 열기",
+    "openPositions": "직위 열기",
+    "openCapacity": "역량 열기",
+    "openResilience": "회복탄력성 열기",
+    "openPlanning": "인력 계획 열기"
   }
 }

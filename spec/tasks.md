@@ -6590,8 +6590,13 @@ work starts. Sizes: S, M, L.
       centre line by line. Database-backed tests. (M)
 - [ ] WPM-T572 **Forecast accuracy.** *(WPM-R265, WPM-D27)* Keep each version's forecast. Compare it with later snapshots per
       unit, reporting mean absolute error and the months compared, or `insufficient_history`. (M)
-- [ ] WPM-T573 **Planning overview page.** *(WPM-R266)* Read-only tiles with their as-of times and links. Localized, with axe
+- [x] (2026-12-30) WPM-T573 **Planning overview page.** *(WPM-R266)* Read-only tiles with their as-of times and links. Localized, with axe
       in light and dark themes. (S)
+      **Done (2026-12-30):** added pure summary helpers (`src/lib/planning-overview.ts`, `tests/unit/planning-overview.test.ts` —
+      never treats withheld/unknown as zero), read-only `/planning-overview` route (`src/routes/planning-overview/+page.svelte`
+      with five derived-on-read tiles: headcount & FTE now, open vacancy FTE, next-3-months pools `over`/`slack`/`below_floor`,
+      critical roles with no bench, and active plan headcount gap, each with its as-of date and links), 21 base locales +
+      `cms-config`, `axe-routes.ts`, and `tests/e2e/planning-overview.spec.ts` (light/dark axe and 390px phone-width checks).
 
 ## Supplier assurance for a health buyer ([supplier-assurance.md](supplier-assurance.md)), proposed 2026-11-20
 

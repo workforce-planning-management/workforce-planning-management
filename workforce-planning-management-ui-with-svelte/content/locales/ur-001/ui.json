@@ -61,7 +61,8 @@
     "allocations": "مختص کاری",
     "payrollCompliance": "پے رول کی تعمیل",
     "webhooks": "آؤٹ باؤنڈ ویب ہُکس",
-    "analysis": "افرادی قوت کا تجزیہ"
+    "analysis": "افرادی قوت کا تجزیہ",
+    "planningOverview": "منصوبہ بندی کا جائزہ"
   },
   "pr": {
     "sweepConfirm": "صفائی چلائیں؟ محفوظ رکھنے کی مدت سے گزرا ہر ریکارڈ ہمیشہ کے لیے حذف ہو جائے گا۔",
@@ -3812,5 +3813,25 @@
     "unknown": "نامعلوم",
     "grandTotal": "کل میزان",
     "chartHeading": "بار چارٹ — {measure}"
+  },
+  "planningOverview": {
+    "lead": "موجودہ ریکارڈ سے پڑھتے وقت اخذ کردہ صرف-مطالعہ خلاصہ۔ ہر کارڈ اپنی تاریخ بتاتا ہے اور متعلقہ صفحے سے جوڑتا ہے۔",
+    "workforceTitle": "موجودہ افرادی تعداد اور FTE",
+    "headcountAndFte": "{headcount} افراد · {fte} FTE",
+    "vacancyTitle": "خالی اسامیوں کا FTE",
+    "someWithheldOrUnknown": "کچھ لاگت مراکز روکے گئے یا نامعلوم ہیں۔",
+    "capacityTitle": "آئندہ تین مہینوں میں پولز",
+    "capacityCounts": "{over} زائد · {slack} گنجائش · {belowFloor} حد سے نیچے",
+    "unknownPools": "نامعلوم مہینے والے پولز: {count}",
+    "benchTitle": "بغیر متبادل اہم عہدے",
+    "planGapTitle": "فعال منصوبے کا افرادی فرق",
+    "noActivePlan": "اس ادارے کے لیے کوئی فعال افرادی منصوبہ نہیں۔",
+    "asOf": "بتاریخ {date}",
+    "openMetrics": "اعداد و شمار کھولیں",
+    "openAnalysis": "افرادی قوت کا تجزیہ کھولیں",
+    "openPositions": "اسامیاں کھولیں",
+    "openCapacity": "گنجائش کھولیں",
+    "openResilience": "لچک کھولیں",
+    "openPlanning": "منصوبہ بندی کھولیں"
   }
 }
