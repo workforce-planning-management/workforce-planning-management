@@ -6596,9 +6596,14 @@ work starts. Sizes: S, M, L.
       `combined_dimension_analysis_suppresses_by_complement_and_audits_without_cells`, and the Svelte `/analysis` table + bar
       chart screen (`src/routes/analysis/+page.svelte`, 21 base locales, `tests/e2e/workforce-analysis.spec.ts` with light/dark
       axe checks).
-- [ ] WPM-T569 **Map ITIL (Version 5) by name.** *(WPM-R258, WPM-D100, WPM-D213)* With access to the practices, record which
+- [x] (2026-12-30) WPM-T569 **Map ITIL (Version 5) by name.** *(WPM-R258, WPM-D100, WPM-D213)* With access to the practices, record which
       terms WPM uses (product, service, value stream, AI governance) and where (R258, the deployer register R148). No licensed
       text. If access is not available, record that and map only the terms in public material. (S)
+      **Done (2026-12-30):** wrote [docs/itil-terminology-map.md](../docs/itil-terminology-map.md) (linked from
+      [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) and [docs/agile-delivery.md](../docs/agile-delivery.md))
+      explicitly recording that PeopleCert Plus licensed practice text was not accessed and mapping only public ITIL (Version 5)
+      terms (`product`, `service`, `value stream`, `operations`, `transformation`, `AI governance`) to WPM features (`WPM-R258`,
+      `WPM-R148`, `WPM-D213`) without copying licensed text.
 - [x] (2026-12-30) WPM-T570 **Say how WPM supports customer-led, agile delivery.** *(WPM-D213)* A help page covering stable team capacity,
       monthly claims, frequent scenarios, and what WPM does not measure (velocity, story points, individuals), with the four
       values cited from the public Manifesto. (S)

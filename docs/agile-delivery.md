@@ -51,3 +51,7 @@ To protect psychological safety, team autonomy, and data-minimization rules
   and show availability — never for performance reviews, pay, or ranking.
 - **No automated staffing decisions or individual flight-risk scores:** every
   start check, forecast, and gap flag is advisory; a person decides.
+
+## Related documentation
+
+- [ITIL (Version 5) public terminology map](itil-terminology-map.md) (`WPM-R258`, `WPM-D100`, `WPM-T569`)

@@ -117,7 +117,7 @@ below.*
   service under its floor. That is the bottleneck warning; it never blocks a claim.
 - The operations reservation (R56) can be broken down by service, so "kept for running live services" says which.
 - ITIL (Version 5) terms (product, service, value stream) are **mapped by name** where the deployer uses them; no licensed text
-  is copied (WPM-D100).
+  is copied (`WPM-D100`; see [docs/itil-terminology-map.md](../docs/itil-terminology-map.md)).
 
 ### WPM-R259 — Allocation signals and reallocation suggestions
 
