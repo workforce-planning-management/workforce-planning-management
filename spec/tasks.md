@@ -9307,8 +9307,14 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       `/decision-gates`, `/pay-range`, `/me/payslips`, `/me/goals`, and `SeparationPanel`.
       **Verified locally:** 78 unit files (633 tests) and 762 passed / 19 skipped Chromium
       tests with a stubbed API covered **97.53%** (15,363 of 15,752 lines; 389 lines
-      unexecuted). The floor rose to **97.45%**. **Left:** 389 lines unexecuted toward the
-      99% target; live API and hosted CI were not run.
+      unexecuted). The floor rose to **97.45%**.
+      After adding `ScenarioVersionsPanel` (`WPM-T566`, `tests/e2e/scenario-versions.spec.ts`),
+      added `tests/e2e/coverage-push-3.spec.ts` covering `GoalCard.svelte`, `/rota`,
+      `Aspirations.svelte`, `/consultations`, and `/cpd`. **Verified locally:** 78 unit files
+      (633 tests) and 769 passed / 19 skipped Chromium tests with a stubbed API covered
+      **97.76%** (15,566 of 15,922 lines across 845 pages; 356 lines unexecuted). The floor
+      rose to **97.70%**. **Left:** 356 lines unexecuted toward the 99% target; live API and
+      hosted CI were not run.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four
