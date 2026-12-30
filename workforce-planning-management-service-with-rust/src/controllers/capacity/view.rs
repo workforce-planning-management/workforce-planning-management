@@ -3,9 +3,13 @@
 // A section of one controller: it shares the parent module's imports.
 use super::{
     AppContext, BTreeMap, DEFAULT_MONTHS, Deserialize, MaybeAuthUser, Response, Result, State,
-    Uuid, commitments_to, debug_handler, demands_on, ensure_org_in_scope, format, json, members_in,
-    partner_commitments, pools_of, programme_demands, rules, skill_pools, today, unprocessable,
-    wip_limit_of,
+    Uuid, commitments_to, debug_handler, demands_on, ensure_org_in_scope, floors_on, format, json,
+    members_in, partner_commitments, pools_of, programme_demands, reservations_on, rules,
+    skill_pools, today, unprocessable, wip_limit_of,
+};
+use crate::absent::AbsentIsEmpty as _;
+use crate::rules::service_floors::{
+    ActiveClaim, PoolMonthFloorCheck, ServiceFloor, evaluate_pool_month_floors,
 };
 use crate::sql_time::SqlDate;
 use jiff::civil::Date;
@@ -267,7 +271,7 @@ pub(super) fn constraint_of(capacity: &OrgCapacity) -> Option<String> {
     rules::constraint_pool(&pairs).map(ToString::to_string)
 }
 
-pub(super) fn cell_json(cell: &rules::Cell) -> serde_json::Value {
+pub(super) fn cell_json(cell: &rules::Cell, floor_check: &PoolMonthFloorCheck) -> serde_json::Value {
     json!({
         "month": cell.month,
         "supply_centi": cell.supply_centi,
@@ -277,11 +281,46 @@ pub(super) fn cell_json(cell: &rules::Cell) -> serde_json::Value {
         "firm_partner_centi": cell.firm_partner_centi,
         "remaining_shortfall_centi": cell.remaining_shortfall_centi,
         "status": cell.status.as_str(),
+        "below_floor": floor_check.below_floor,
+        "floor_unknown": floor_check.floor_unknown,
+        "service_floors": floor_check.services,
         "partners": cell.partners.iter().map(|p| json!({
             "partner": p.partner,
             "status": p.commitment.map(|(s, _)| s.as_str()),
             "fte_centi": p.commitment.map(|(_, f)| f),
         })).collect::<Vec<_>>(),
+    })
+}
+
+fn evaluate_cell_floors(
+    pool_pid: Uuid,
+    view: &rules::PoolView,
+    cell: &rules::Cell,
+    demands: &[rules::Demand],
+    floors: &[ServiceFloor],
+) -> PoolMonthFloorCheck {
+    let active_claims: Vec<ActiveClaim> = demands
+        .iter()
+        .filter(|d| d.month == cell.month && d.status == rules::DemandStatus::Active)
+        .map(|d| ActiveClaim {
+            source_ref: d.programme.clone(),
+            fte_centi: d.fte_centi,
+        })
+        .collect();
+    evaluate_pool_month_floors(
+        pool_pid,
+        cell.status,
+        view.demand_known,
+        cell.supply_centi,
+        cell.firm_partner_centi,
+        &active_claims,
+        floors,
+    )
+    .unwrap_or_else(|| PoolMonthFloorCheck {
+        cell_status: cell.status.as_str(),
+        below_floor: false,
+        floor_unknown: false,
+        services: Vec::new(),
     })
 }
 
@@ -351,6 +390,9 @@ pub(super) async fn capacity_view(
     let from = query.from.unwrap_or_else(today);
     let capacity =
         load_org_capacity(&ctx, &org, from, query.months.unwrap_or(DEFAULT_MONTHS)).await?;
+    let pool_pids: Vec<Uuid> = capacity.pools.iter().map(|p| p.pid).collect();
+    let floors = floors_on(&ctx, &pool_pids).await?;
+    let reservations = reservations_on(&ctx, &pool_pids).await?;
     let constraint = constraint_of(&capacity);
     let wip_limit = wip_limit_of(&ctx, &org).await?;
     let wip = constraint.as_ref().map(|key| {
@@ -364,16 +406,32 @@ pub(super) async fn capacity_view(
         .filter_map(|pool| {
             let key = pool.pid.to_string();
             let view = capacity.views.get(&key)?;
+            let pool_demands = capacity.demand.get(&key).map_or(&[][..], Vec::as_slice);
+            let checks: Vec<PoolMonthFloorCheck> = view
+                .cells
+                .iter()
+                .map(|cell| evaluate_cell_floors(pool.pid, view, cell, pool_demands, &floors))
+                .collect();
+            let below_floor_months = checks.iter().filter(|check| check.below_floor).count();
+            let cells: Vec<serde_json::Value> = view
+                .cells
+                .iter()
+                .zip(&checks)
+                .map(|(cell, check)| cell_json(cell, check))
+                .collect();
+            let slices = reservations.get(&pool.pid).cloned().or_empty();
             Some(json!({
                 "pid": pool.pid,
                 "name": pool.name,
                 "operations_reservation_bp": pool.operations_reservation_bp,
-                "members": capacity.member_counts.get(&key).copied().unwrap_or(0),
+                "service_reservations": slices,
+                "members": capacity.member_counts.get(&key).copied().unwrap_or(0_usize),
                 "over_months": view.over_months,
                 "unknown_months": view.unknown_months,
+                "below_floor_months": below_floor_months,
                 "demand_known": view.demand_known,
                 "over_total_centi": view.over_total_centi,
-                "cells": view.cells.iter().map(cell_json).collect::<Vec<_>>(),
+                "cells": cells,
             }))
         })
         .collect();

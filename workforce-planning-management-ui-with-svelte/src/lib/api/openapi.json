@@ -3587,7 +3587,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Pool x month supply against demand (?organization=&from=&months=, default 12, at most 36): supply is employed FTE by available days less approved leave and the operations reservation; flags over-commitment, names the constraint pool, shows each partner (unknown where silent) and the derivation",
+        "summary": "Pool x month supply against demand (?organization=&from=&months=, default 12, at most 36): supply is employed FTE by available days less approved leave and the operations reservation; flags over-commitment and critical-service below_floor warnings (advisory, never blocking), names the constraint pool, shows each partner (unknown where silent) and the derivation",
         "tags": [
           "capacity"
         ]
@@ -13270,7 +13270,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Programme claims on pools (?pool=&programme=): FTE in hundredths per month",
+        "summary": "Demand claims on pools (?pool=&programme=): FTE in hundredths per month for programmes, products, or services",
         "tags": [
           "capacity"
         ]
@@ -13307,7 +13307,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Set a programme's claim on a pool for a month (programme_ref is a thing: URN owned by project-portfolio-management, month is a first-of-month, fte_centi 1-1000000); status may be proposed or closed, never active: a claim becomes active through a recorded start decision",
+        "summary": "Set a demand claim on a pool for a month (programme_ref accepts programme:, product:, service:, or legacy thing: URNs; month is a first-of-month, fte_centi 1-1000000); status may be proposed or closed, never active: a claim becomes active through a recorded start decision (WPM-R258)",
         "tags": [
           "capacity"
         ]
@@ -15005,6 +15005,162 @@
         ]
       }
     },
+    "/api/service-delivery": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ServiceDeliveryList"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Service delivery model mapping organizational units, services, and skill pools (?organization=&service=&pool=, WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServiceDelivery",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record which organizational unit delivers a service using which skill pool (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/service-delivery/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Soft-delete a service delivery mapping (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/service-floors": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ServiceFloors"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Configured critical-service minimum FTE floors per skill pool (?organization=&pool=, WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServiceFloor",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Define or update a service's minimum FTE floor on a skill pool (service: URN, critical flag, minimum_fte_centi; advisory warning, never blocks claims; WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/service-floors/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Soft-delete a service floor (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/sfia/skills": {
       "get": {
         "responses": {
@@ -15505,6 +15661,52 @@
           }
         },
         "summary": "Link the pool to the peer app's pool for the same skills (peer_pool_ref, a lower-case hyphenated UUID), or remove the link with null. Set by a person, never matched by name. A linked pool counts the peer's demand claims and an unlinked one its own, never both; nothing is deleted either way",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/skill-pools/{pid}/service-reservations": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ServiceReservations"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Per-service breakdown of a skill pool's operations reservation (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServiceReservations",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Replace per-service basis-point slices of a skill pool's operations reservation; must fit within the pool's operations_reservation_bp (WPM-R258)",
         "tags": [
           "capacity"
         ]

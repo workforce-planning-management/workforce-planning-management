@@ -39,11 +39,9 @@ pub(super) async fn set_demand(
     Json(payload): Json<DemandPayload>,
 ) -> Result<Response> {
     let mut problems = Problems::new();
-    problems.require_ref(
-        "programme_ref",
-        entity_ref::EntityType::Thing,
-        &payload.programme_ref,
-    );
+    if let Err(err) = crate::rules::service_floors::parse_demand_source(&payload.programme_ref) {
+        problems.push(format!("programme_ref: {err}"));
+    }
     ensure_valid(&problems.into_vec())?;
     rules::validate_month(payload.month).map_err(|e| unprocessable(&e))?;
     rules::validate_fte_centi(payload.fte_centi).map_err(|e| unprocessable(&e))?;

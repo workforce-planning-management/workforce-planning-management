@@ -2282,6 +2282,24 @@
       "sourceRef": "URN fonte di domanda",
       "actualFte": "FTE consuntivo",
       "saveActual": "Salva consuntivo"
+    },
+    "belowFloor": "Sotto la soglia minima",
+    "belowFloorMonths": "sotto soglia: {count}",
+    "floors": {
+      "title": "Soglie minime dei servizi critici e modello di erogazione",
+      "lead": "Le soglie minime avvisano quando altra domanda attiva lascia scoperto un servizio critico; non bloccano mai una richiesta. Il modello di erogazione collega unità organizzative, servizi e bacini di competenze.",
+      "floorsTitle": "Soglie di servizio",
+      "noFloors": "Nessuna soglia di servizio è configurata per questa organizzazione.",
+      "serviceRef": "Riferimento servizio",
+      "critical": "Servizio critico",
+      "criticalYes": "Critico",
+      "criticalNo": "Consultivo",
+      "minFte": "FTE minimo",
+      "saveFloor": "Salva soglia di servizio",
+      "deliveryTitle": "Modello di erogazione servizi",
+      "noDelivery": "Nessuna mappatura di erogazione è registrata per questa organizzazione.",
+      "unitRef": "Unità organizzativa",
+      "saveDelivery": "Salva mappatura di erogazione"
     }
   },
   "res": {

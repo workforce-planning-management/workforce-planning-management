@@ -52,7 +52,7 @@ describe("planning-overview pure summaries", () => {
   });
 
   it("counts distinct pools reaching over, slack, below_floor, and unknown in next 3 months only", () => {
-    const cell = (status: string) => ({
+    const cell = (status: string, belowFloor?: boolean) => ({
       month: "2026-11-01",
       supply_centi: 100,
       demand_centi: 100,
@@ -61,6 +61,7 @@ describe("planning-overview pure summaries", () => {
       firm_partner_centi: 0,
       remaining_shortfall_centi: 0,
       partners: [],
+      below_floor: belowFloor,
       status:
         status as CapacityView["pools"][number]["cells"][number]["status"],
     });
@@ -73,7 +74,12 @@ describe("planning-overview pure summaries", () => {
         over_months: 2,
         unknown_months: 1,
         over_total_centi: 100,
-        cells: [cell("over"), cell("over"), cell("fits"), cell("unknown")],
+        cells: [
+          cell("over"),
+          cell("over"),
+          cell("fits", true),
+          cell("unknown"),
+        ],
       },
       {
         pid: "p2",
@@ -90,7 +96,7 @@ describe("planning-overview pure summaries", () => {
       totalPools: 2,
       over: 1,
       slack: 1,
-      belowFloor: 1,
+      belowFloor: 2,
       unknown: 1,
     });
   });

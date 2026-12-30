@@ -234,11 +234,9 @@ pub(super) async fn receive_peer_demand(
     Json(payload): Json<PeerDemandPayload>,
 ) -> Result<Response> {
     let mut problems = Problems::new();
-    problems.require_ref(
-        "programme_ref",
-        entity_ref::EntityType::Thing,
-        &payload.programme_ref,
-    );
+    if let Err(err) = crate::rules::service_floors::parse_demand_source(&payload.programme_ref) {
+        problems.push(format!("programme_ref: {err}"));
+    }
     let mut problems = problems.into_vec();
     let event = payload.peer_event_id.trim();
     if event.is_empty() || event.len() > MAX_EVENT_ID {

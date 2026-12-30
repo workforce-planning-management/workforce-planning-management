@@ -2282,6 +2282,24 @@
       "sourceRef": "URN da fonte de demanda",
       "actualFte": "ETI realizado",
       "saveActual": "Salvar realizado do grupo"
+    },
+    "belowFloor": "Abaixo do mínimo",
+    "belowFloorMonths": "abaixo do mínimo: {count}",
+    "floors": {
+      "title": "Mínimos de serviços críticos e modelo de entrega",
+      "lead": "Os mínimos alertam quando outra procura ativa deixa um serviço crítico descoberto; nunca bloqueiam um pedido. O modelo de entrega associa unidades organizacionais, serviços e bolsas de competências.",
+      "floorsTitle": "Mínimos de serviço",
+      "noFloors": "Não existem mínimos de serviço configurados para esta organização.",
+      "serviceRef": "Referência do serviço",
+      "critical": "Serviço crítico",
+      "criticalYes": "Crítico",
+      "criticalNo": "Consultivo",
+      "minFte": "ETI mínimo",
+      "saveFloor": "Guardar mínimo de serviço",
+      "deliveryTitle": "Modelo de entrega de serviços",
+      "noDelivery": "Não existem associações de entrega registadas para esta organização.",
+      "unitRef": "Unidade organizacional",
+      "saveDelivery": "Guardar associação de entrega"
     }
   },
   "res": {

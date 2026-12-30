@@ -2273,6 +2273,24 @@
       "sourceRef": "URN för efterfrågekälla",
       "actualFte": "Utfall FTE",
       "saveActual": "Spara poolutfall"
+    },
+    "belowFloor": "Under lägstanivå",
+    "belowFloorMonths": "under lägstanivå: {count}",
+    "floors": {
+      "title": "Lägstanivåer för kritiska tjänster och leveransmodell",
+      "lead": "Lägstanivåer varnar när annan aktiv efterfrågan lämnar en kritisk tjänst underbemannad; de blockerar aldrig ett anspråk. Leveransmodellen kopplar enheter, tjänster och kompetenspooler.",
+      "floorsTitle": "Tjänsters lägstanivåer",
+      "noFloors": "Inga lägstanivåer är inställda för denna organisation.",
+      "serviceRef": "Tjänstereferens",
+      "critical": "Kritisk tjänst",
+      "criticalYes": "Kritisk",
+      "criticalNo": "Rådgivande",
+      "minFte": "Minsta heltidsekvivalent",
+      "saveFloor": "Spara lägstanivå",
+      "deliveryTitle": "Leveransmodell för tjänster",
+      "noDelivery": "Inga leveranskopplingar är registrerade för denna organisation.",
+      "unitRef": "Organisationsenhet",
+      "saveDelivery": "Spara leveranskoppling"
     }
   },
   "res": {

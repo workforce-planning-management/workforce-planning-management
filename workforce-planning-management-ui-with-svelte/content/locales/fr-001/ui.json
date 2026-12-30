@@ -2282,6 +2282,24 @@
       "sourceRef": "URN de la source de demande",
       "actualFte": "ETP réalisé",
       "saveActual": "Enregistrer le réalisé"
+    },
+    "belowFloor": "Sous le plancher",
+    "belowFloorMonths": "sous le plancher : {count}",
+    "floors": {
+      "title": "Planchers des services critiques et modèle de prestation",
+      "lead": "Les planchers avertissent lorsqu'une autre demande active laisse un service critique à découvert ; ils ne bloquent jamais une demande. Le modèle de prestation relie unités, services et viviers de compétences.",
+      "floorsTitle": "Planchers de service",
+      "noFloors": "Aucun plancher de service n'est configuré pour cette organisation.",
+      "serviceRef": "Référence de service",
+      "critical": "Service critique",
+      "criticalYes": "Critique",
+      "criticalNo": "Indicatif",
+      "minFte": "ETP minimal",
+      "saveFloor": "Enregistrer le plancher",
+      "deliveryTitle": "Modèle de prestation de services",
+      "noDelivery": "Aucune correspondance de prestation n'est enregistrée pour cette organisation.",
+      "unitRef": "Unité organisationnelle",
+      "saveDelivery": "Enregistrer la correspondance"
     }
   },
   "res": {

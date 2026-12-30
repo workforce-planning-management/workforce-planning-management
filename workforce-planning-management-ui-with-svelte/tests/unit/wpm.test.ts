@@ -557,6 +557,31 @@ describe("api path map", () => {
       actual_fte_centi: 120,
       source: "pool_owner",
     });
+    await wpm.listServiceFloors("organization:abc");
+    await wpm.listServiceFloors("organization:abc", "pool1");
+    await wpm.setServiceFloor({
+      service_ref: "service:ed",
+      pool_pid: "pool1",
+      critical: true,
+      minimum_fte_centi: 120,
+    });
+    await wpm.deleteServiceFloor("f1");
+    await wpm.listServiceDelivery("organization:abc");
+    await wpm.listServiceDelivery("organization:abc", {
+      service: "service:ed",
+      pool: "pool1",
+    });
+    await wpm.setServiceDelivery({
+      organization_ref: "organization:abc",
+      unit_ref: "urgent-care",
+      service_ref: "service:ed",
+      pool_pid: "pool1",
+    });
+    await wpm.deleteServiceDelivery("d1");
+    await wpm.getServiceReservations("pool1");
+    await wpm.setServiceReservations("pool1", [
+      { service_ref: "service:ed", reservation_bp: 1000 },
+    ]);
     await wpm.positionGradeDifferences("organization:abc");
     await wpm.changeAssignment("as1", { clear_grade: true });
     await wpm.analyzeWorkforce({
@@ -854,6 +879,16 @@ describe("api path map", () => {
       "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc",
       "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc&from=2026-10-01&months=3&pool=pool1&source=thing%3Ap",
       "/api/proxy/capacity/actuals",
+      "/api/proxy/service-floors?organization=organization%3Aabc",
+      "/api/proxy/service-floors?organization=organization%3Aabc&pool=pool1",
+      "/api/proxy/service-floors",
+      "/api/proxy/service-floors/f1",
+      "/api/proxy/service-delivery?organization=organization%3Aabc",
+      "/api/proxy/service-delivery?organization=organization%3Aabc&service=service%3Aed&pool=pool1",
+      "/api/proxy/service-delivery",
+      "/api/proxy/service-delivery/d1",
+      "/api/proxy/skill-pools/pool1/service-reservations",
+      "/api/proxy/skill-pools/pool1/service-reservations",
       "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
       "/api/proxy/assignments/as1/change",
       "/api/proxy/analysis/workforce",

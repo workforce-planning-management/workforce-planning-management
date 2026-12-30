@@ -13,6 +13,7 @@
     name: string;
     over_months: number;
     unknown_months: number;
+    below_floor_months?: number;
     /** False when a linked application has sent no demand: its figure is not known, and is never shown as 0 (WPM-D141). */
     demand_known?: boolean;
     cells: Array<{
@@ -20,6 +21,8 @@
       supply_centi: number;
       demand_centi: number;
       status: CellStatus;
+      below_floor?: boolean;
+      floor_unknown?: boolean;
     }>;
   };
 
@@ -51,13 +54,29 @@
             {pool.name}
             <span class="muted small">
               {tf("cap.overMonths", { over: pool.over_months, unknown: pool.unknown_months })}
+              {#if (pool.below_floor_months ?? 0) > 0}
+                {" · "}
+                <span class="floor-count" data-testid="pool-below-floor-count">
+                  {tf("cap.belowFloorMonths", { count: pool.below_floor_months ?? 0 })}
+                </span>
+              {/if}
             </span>
           </th>
           {#each pool.cells as cell (cell.month)}
-            <td class="cell {cell.status}" data-status={cell.status} data-testid="heat-cell">
+            <td
+              class={["cell", cell.status, cell.below_floor === true && "below-floor"]}
+              data-status={cell.status}
+              data-below-floor={cell.below_floor === true ? "true" : undefined}
+              data-testid="heat-cell"
+            >
               <span class="mark" aria-hidden="true">{MARK[cell.status]}</span>
               <span class="word">{stateLabel(cell.status)}</span>
               <span class="nums">{fte(cell.supply_centi)} / {pool.demand_known === false ? "?" : fte(cell.demand_centi)}</span>
+              {#if cell.below_floor === true}
+                <span class="floor-warn" data-testid="cell-below-floor">
+                  <span aria-hidden="true">! </span>{t("cap.belowFloor")}
+                </span>
+              {/if}
             </td>
           {/each}
         </tr>
@@ -124,5 +143,19 @@
       var(--panel) 6px 12px
     );
     border: 1px dashed var(--state-reserved);
+  }
+  .below-floor {
+    box-shadow: inset 0 0 0 2px var(--state-closed);
+  }
+  .floor-warn {
+    display: block;
+    margin-block-start: 0.2rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .floor-count {
+    font-weight: 600;
+    color: var(--ink);
   }
 </style>

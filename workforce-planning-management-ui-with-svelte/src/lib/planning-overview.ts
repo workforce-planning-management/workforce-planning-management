@@ -56,7 +56,12 @@ export function summarizeNextThreeMonths(
     const statuses = new Set<string>(window.map((m) => m.status));
     if (statuses.has("over")) over += 1;
     if (statuses.has("slack")) slack += 1;
-    if (statuses.has("below_floor")) belowFloor += 1;
+    if (
+      statuses.has("below_floor") ||
+      window.some((m) => m.below_floor === true)
+    ) {
+      belowFloor += 1;
+    }
     if (statuses.has("unknown")) unknown += 1;
   }
   return {

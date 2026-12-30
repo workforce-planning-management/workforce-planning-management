@@ -2273,6 +2273,24 @@
       "sourceRef": "URN nguồn nhu cầu",
       "actualFte": "FTE thực tế",
       "saveActual": "Lưu thực tế nhóm"
+    },
+    "belowFloor": "Dưới mức sàn",
+    "belowFloorMonths": "dưới mức sàn: {count}",
+    "floors": {
+      "title": "Mức sàn dịch vụ trọng yếu và mô hình cung ứng",
+      "lead": "Mức sàn cảnh báo khi nhu cầu đang hoạt động khác khiến dịch vụ trọng yếu thiếu hụt; không bao giờ chặn yêu cầu. Mô hình cung ứng ánh xạ đơn vị tổ chức, dịch vụ và nhóm kỹ năng.",
+      "floorsTitle": "Mức sàn dịch vụ",
+      "noFloors": "Chưa cấu hình mức sàn dịch vụ cho tổ chức này.",
+      "serviceRef": "Mã tham chiếu dịch vụ",
+      "critical": "Dịch vụ trọng yếu",
+      "criticalYes": "Trọng yếu",
+      "criticalNo": "Khuyến nghị",
+      "minFte": "FTE tối thiểu",
+      "saveFloor": "Lưu mức sàn dịch vụ",
+      "deliveryTitle": "Mô hình cung ứng dịch vụ",
+      "noDelivery": "Chưa ghi nhận ánh xạ cung ứng dịch vụ cho tổ chức này.",
+      "unitRef": "Đơn vị tổ chức",
+      "saveDelivery": "Lưu ánh xạ cung ứng"
     }
   },
   "res": {

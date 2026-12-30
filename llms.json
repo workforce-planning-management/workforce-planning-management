@@ -15,12 +15,12 @@
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
       "service_unit_declared": 1699,
-      "service_request_declared": 380,
+      "service_request_declared": 381,
       "ui_unit_declared": 497,
-      "ui_e2e_declared": 523,
+      "ui_e2e_declared": 525,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
-    "migrations": 161,
+    "migrations": 162,
     "controllers": 101,
     "pages": 75
   },

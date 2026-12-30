@@ -2273,6 +2273,24 @@
       "sourceRef": "URN der Bedarfsquelle",
       "actualFte": "Ist-VZÄ",
       "saveActual": "Pool-Ist-Wert speichern"
+    },
+    "belowFloor": "Unter Untergrenze",
+    "belowFloorMonths": "unter Untergrenze: {count}",
+    "floors": {
+      "title": "Untergrenzen kritischer Dienste und Liefermodell",
+      "lead": "Mindest-VZÄ warnen, wenn anderer aktiver Bedarf einen kritischen Dienst unterdeckt; sie blockieren niemals eine Anforderung. Das Liefermodell ordnet Einheiten, Dienste und Kompetenzpools zu.",
+      "floorsTitle": "Dienstuntergrenzen",
+      "noFloors": "Für diese Organisation sind keine Dienstuntergrenzen eingerichtet.",
+      "serviceRef": "Dienst-Kennung",
+      "critical": "Kritischer Dienst",
+      "criticalYes": "Kritisch",
+      "criticalNo": "Hinweisend",
+      "minFte": "Mindest-VZÄ",
+      "saveFloor": "Dienstuntergrenze speichern",
+      "deliveryTitle": "Dienstliefermodell",
+      "noDelivery": "Für diese Organisation sind keine Lieferzuordnungen erfasst.",
+      "unitRef": "Organisationseinheit",
+      "saveDelivery": "Lieferzuordnung speichern"
     }
   },
   "res": {

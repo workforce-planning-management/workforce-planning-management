@@ -4642,6 +4642,16 @@ export interface CapacityCell {
   firm_partner_centi: number;
   remaining_shortfall_centi: number;
   status: CellStatus;
+  below_floor?: boolean;
+  floor_unknown?: boolean;
+  service_floors?: Array<{
+    service_ref: string;
+    minimum_fte_centi: number;
+    other_demand_centi: number | null;
+    remaining_for_service_centi: number | null;
+    shortfall_centi: number | null;
+    standing: "met" | "below_floor" | "unknown";
+  }>;
   partners: Array<{
     partner: string;
     status: string | null;
@@ -4658,9 +4668,15 @@ export interface CapacityView {
     pid: string;
     name: string;
     operations_reservation_bp: number;
+    service_reservations?: Array<{
+      service_ref: string;
+      reservation_bp: number;
+    }>;
     members: number;
     over_months: number;
     unknown_months: number;
+    below_floor_months?: number;
+    demand_known?: boolean;
     over_total_centi: number;
     cells: CapacityCell[];
   }>;
@@ -7762,6 +7778,117 @@ export function recordPoolActual(body: {
   source?: PoolActualSource;
 }): Promise<RecordedPoolActual> {
   return api("/capacity/actuals", { method: "PUT", body });
+}
+
+export interface ServiceFloorRow {
+  pid: string;
+  organization_ref: string;
+  service_ref: string;
+  pool_pid: string;
+  pool_name?: string;
+  critical: boolean;
+  minimum_fte_centi: number;
+}
+
+/** List configured critical-service minimum FTE floors for an organization (WPM-R258). */
+export function listServiceFloors(
+  organization: string,
+  pool?: string,
+  init?: FetchLike,
+): Promise<ServiceFloorRow[]> {
+  const params = new URLSearchParams({ organization });
+  if (pool) params.set("pool", pool);
+  return api(`/service-floors?${params.toString()}`, init);
+}
+
+/** Define or update a service's minimum FTE floor on a skill pool (WPM-R258). */
+export function setServiceFloor(body: {
+  service_ref: string;
+  pool_pid: string;
+  critical: boolean;
+  minimum_fte_centi: number;
+}): Promise<ServiceFloorRow> {
+  return api("/service-floors", { method: "PUT", body });
+}
+
+/** Soft-delete a service floor (WPM-R258). */
+export function deleteServiceFloor(pid: string): Promise<{ pid: string }> {
+  return api(`/service-floors/${encodeURIComponent(pid)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface ServiceDeliveryRow {
+  pid: string;
+  organization_ref: string;
+  unit_ref: string;
+  service_ref: string;
+  pool_pid: string;
+  pool_name: string;
+}
+
+/** List service delivery mappings (unit, service, skill pool) for an organization (WPM-R258). */
+export function listServiceDelivery(
+  organization: string,
+  opts: { service?: string; pool?: string } = {},
+  init?: FetchLike,
+): Promise<ServiceDeliveryRow[]> {
+  const params = new URLSearchParams({ organization });
+  if (opts.service) params.set("service", opts.service);
+  if (opts.pool) params.set("pool", opts.pool);
+  return api(`/service-delivery?${params.toString()}`, init);
+}
+
+/** Record which organizational unit delivers a service using which skill pool (WPM-R258). */
+export function setServiceDelivery(body: {
+  organization_ref: string;
+  unit_ref: string;
+  service_ref: string;
+  pool_pid: string;
+}): Promise<ServiceDeliveryRow> {
+  return api("/service-delivery", { method: "PUT", body });
+}
+
+/** Soft-delete a service delivery mapping (WPM-R258). */
+export function deleteServiceDelivery(pid: string): Promise<{ pid: string }> {
+  return api(`/service-delivery/${encodeURIComponent(pid)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface ServiceReservationSlice {
+  service_ref: string;
+  reservation_bp: number;
+}
+
+export interface ServiceReservationsView {
+  pool_pid: string;
+  pool_name: string;
+  operations_reservation_bp: number;
+  slices: ServiceReservationSlice[];
+  unassigned_bp: number;
+}
+
+/** Per-service breakdown of a skill pool's operations reservation (WPM-R258). */
+export function getServiceReservations(
+  poolPid: string,
+  init?: FetchLike,
+): Promise<ServiceReservationsView> {
+  return api(
+    `/skill-pools/${encodeURIComponent(poolPid)}/service-reservations`,
+    init,
+  );
+}
+
+/** Replace per-service basis-point slices of a skill pool's operations reservation (WPM-R258). */
+export function setServiceReservations(
+  poolPid: string,
+  slices: ServiceReservationSlice[],
+): Promise<ServiceReservationsView> {
+  return api(
+    `/skill-pools/${encodeURIComponent(poolPid)}/service-reservations`,
+    { method: "PUT", body: { slices } },
+  );
 }
 
 export interface GradeDifferenceItem {

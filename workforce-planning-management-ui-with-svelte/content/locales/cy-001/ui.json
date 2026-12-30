@@ -2309,6 +2309,24 @@
       "sourceRef": "URN ffynhonnell galw",
       "actualFte": "FTE gwirioneddol",
       "saveActual": "Cadw gwirioneddol y gronfa"
+    },
+    "belowFloor": "O dan y llawr",
+    "belowFloorMonths": "o dan y llawr: {count}",
+    "floors": {
+      "title": "Lloriau gwasanaethau hanfodol a model cyflawni",
+      "lead": "Mae lloriau lleiafswm yn rhybuddio pan fydd galw gweithredol arall yn gadael gwasanaeth hanfodol yn brin; nid ydynt byth yn rhwystro cais. Mae'r model cyflawni yn cysylltu unedau, gwasanaethau a chronfeydd sgiliau.",
+      "floorsTitle": "Lloriau gwasanaeth",
+      "noFloors": "Nid oes unrhyw loriau gwasanaeth wedi'u gosod ar gyfer y sefydliad hwn.",
+      "serviceRef": "Cyfeirnod gwasanaeth",
+      "critical": "Gwasanaeth hanfodol",
+      "criticalYes": "Hanfodol",
+      "criticalNo": "Cynghorol",
+      "minFte": "Lleiafswm cyfwerth ag amser llawn",
+      "saveFloor": "Cadw llawr gwasanaeth",
+      "deliveryTitle": "Model cyflawni gwasanaeth",
+      "noDelivery": "Nid oes unrhyw fapio cyflawni gwasanaeth wedi'i gofnodi ar gyfer y sefydliad hwn.",
+      "unitRef": "Uned sefydliadol",
+      "saveDelivery": "Cadw mapio cyflawni"
     }
   },
   "res": {

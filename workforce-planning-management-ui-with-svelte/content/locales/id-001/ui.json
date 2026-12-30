@@ -2264,6 +2264,24 @@
       "sourceRef": "URN sumber permintaan",
       "actualFte": "FTE aktual",
       "saveActual": "Simpan aktual kelompok"
+    },
+    "belowFloor": "Di bawah batas minimum",
+    "belowFloorMonths": "di bawah batas: {count}",
+    "floors": {
+      "title": "Batas minimum layanan kritis dan model penyampaian",
+      "lead": "Batas minimum memberi peringatan bila permintaan aktif lain membuat layanan kritis kekurangan kapasitas; ini tidak pernah memblokir klaim. Model penyampaian memetakan unit organisasi, layanan, dan kelompok keahlian.",
+      "floorsTitle": "Batas minimum layanan",
+      "noFloors": "Belum ada batas minimum layanan untuk organisasi ini.",
+      "serviceRef": "Referensi layanan",
+      "critical": "Layanan kritis",
+      "criticalYes": "Kritis",
+      "criticalNo": "Penasihat",
+      "minFte": "FTE minimum",
+      "saveFloor": "Simpan batas layanan",
+      "deliveryTitle": "Model penyampaian layanan",
+      "noDelivery": "Belum ada pemetaan penyampaian layanan untuk organisasi ini.",
+      "unitRef": "Unit organisasi",
+      "saveDelivery": "Simpan pemetaan penyampaian"
     }
   },
   "res": {

@@ -2273,6 +2273,24 @@
       "sourceRef": "Demand source URN",
       "actualFte": "Actual FTE",
       "saveActual": "Save pool actual"
+    },
+    "belowFloor": "Below floor",
+    "belowFloorMonths": "below floor: {count}",
+    "floors": {
+      "title": "Critical-service floors and delivery model",
+      "lead": "Minimum FTE floors warn when other active demand leaves a critical service short; they never block a claim. Service delivery maps organizational units, services, and skill pools.",
+      "floorsTitle": "Service floors",
+      "noFloors": "No service floors are configured for this organization.",
+      "serviceRef": "Service URN",
+      "critical": "Critical service",
+      "criticalYes": "Critical",
+      "criticalNo": "Advisory",
+      "minFte": "Minimum FTE",
+      "saveFloor": "Save service floor",
+      "deliveryTitle": "Service delivery model",
+      "noDelivery": "No service delivery mappings are recorded for this organization.",
+      "unitRef": "Organizational unit",
+      "saveDelivery": "Save delivery mapping"
     }
   },
   "res": {

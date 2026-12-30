@@ -2638,3 +2638,223 @@ async fn pool_actuals_report_monthly_and_cumulative_variance_across_both_planned
     })
     .await;
 }
+
+/// WPM-R258, WPM-T561: product/service demand URNs, critical-service floors (`below_floor` in
+/// `GET /api/capacity` without blocking claims), service delivery model (unit, service, pool),
+/// and per-service operations reservation breakdowns.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn service_floors_delivery_model_and_reservations_drive_capacity_warnings() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let role: Value = request
+            .post("/api/role-profiles")
+            .json(&json!({ "job_title": format!("Floor Nurse {tag}") }))
+            .await
+            .json();
+        let role_pid = role["pid"].as_str().unwrap();
+
+        // Two 1.00 FTE active workers -> 2.00 FTE gross supply; 20% operations reservation -> 1.60 FTE net supply.
+        for idx in 1..=2 {
+            let w: Value = request
+                .post("/api/workers")
+                .json(&json!({
+                    "person_ref": crate::requests::a_person(),
+                    "organization_ref": org,
+                    "worker_number": format!("FLR-{idx}-{tag}"),
+                    "display_name": format!("Clinician {idx}"),
+                    "employment_type": "permanent",
+                    "department": "urgent-care",
+                    "job_title": format!("Floor Nurse {tag}"),
+                    "hired_on": "2025-01-01",
+                    "fte_percent": 100,
+                }))
+                .await
+                .json();
+            activate!(&request, w["pid"].as_str().unwrap()).await;
+        }
+
+        let pool_pid = make_pool(&request, &org, &format!("Urgent Pool {tag}"), 2_000).await;
+        request
+            .post(&format!("/api/skill-pools/{pool_pid}/members"))
+            .json(&json!({ "role_profile_pid": role_pid }))
+            .await
+            .assert_status_ok();
+
+        // Validation: service floors refuse non-service URNs and non-positive minimums.
+        for bad in [
+            json!({ "service_ref": "product:portal", "pool_pid": pool_pid, "critical": true, "minimum_fte_centi": 100 }),
+            json!({ "service_ref": "service:ed-triage", "pool_pid": pool_pid, "critical": true, "minimum_fte_centi": 0 }),
+        ] {
+            assert_eq!(
+                request.put("/api/service-floors").json(&bad).await.status_code(),
+                422
+            );
+        }
+
+        // Define a critical floor of 1.20 FTE and a non-critical floor of 1.50 FTE.
+        let crit_floor: Value = request
+            .put("/api/service-floors")
+            .json(&json!({
+                "service_ref": "service:ed-triage",
+                "pool_pid": pool_pid,
+                "critical": true,
+                "minimum_fte_centi": 120,
+            }))
+            .await
+            .json();
+        let crit_floor_pid = crit_floor["pid"].as_str().unwrap().to_string();
+
+        let noncrit_floor: Value = request
+            .put("/api/service-floors")
+            .json(&json!({
+                "service_ref": "service:backoffice",
+                "pool_pid": pool_pid,
+                "critical": false,
+                "minimum_fte_centi": 150,
+            }))
+            .await
+            .json();
+        let noncrit_floor_pid = noncrit_floor["pid"].as_str().unwrap().to_string();
+
+        let listed_floors: Value = request
+            .get(&format!("/api/service-floors?organization={org}&pool={pool_pid}"))
+            .await
+            .json();
+        assert_eq!(listed_floors.as_array().unwrap().len(), 2, "{listed_floors}");
+
+        // Service delivery model: map unit + service + pool.
+        assert_eq!(
+            request
+                .put("/api/service-delivery")
+                .json(&json!({
+                    "organization_ref": org,
+                    "unit_ref": "urgent-care",
+                    "service_ref": "product:not-a-service",
+                    "pool_pid": pool_pid,
+                }))
+                .await
+                .status_code(),
+            422
+        );
+        let delivery: Value = request
+            .put("/api/service-delivery")
+            .json(&json!({
+                "organization_ref": org,
+                "unit_ref": "urgent-care",
+                "service_ref": "service:ed-triage",
+                "pool_pid": pool_pid,
+            }))
+            .await
+            .json();
+        let delivery_pid = delivery["pid"].as_str().unwrap().to_string();
+        let listed_delivery: Value = request
+            .get(&format!("/api/service-delivery?organization={org}&service=service:ed-triage"))
+            .await
+            .json();
+        assert_eq!(listed_delivery.as_array().unwrap().len(), 1);
+        assert_eq!(listed_delivery[0]["unit_ref"], "urgent-care");
+
+        // Per-service operations reservation breakdown: sum > 2000 bp refused; valid breakdown stored.
+        assert_eq!(
+            request
+                .put(&format!("/api/skill-pools/{pool_pid}/service-reservations"))
+                .json(&json!({
+                    "slices": [{ "service_ref": "service:ed-triage", "reservation_bp": 2_500 }]
+                }))
+                .await
+                .status_code(),
+            422
+        );
+        let resv: Value = request
+            .put(&format!("/api/skill-pools/{pool_pid}/service-reservations"))
+            .json(&json!({
+                "slices": [{ "service_ref": "service:ed-triage", "reservation_bp": 1_500 }]
+            }))
+            .await
+            .json();
+        assert_eq!(resv["unassigned_bp"], 500, "{resv}");
+        let got_resv: Value = request
+            .get(&format!("/api/skill-pools/{pool_pid}/service-reservations"))
+            .await
+            .json();
+        assert_eq!(got_resv["slices"][0]["service_ref"], "service:ed-triage");
+        assert_eq!(got_resv["unassigned_bp"], 500);
+
+        // Demand claim from a `product:` URN (0.70 FTE in Jan leaves 1.60 - 0.70 = 0.90 < 1.20 critical floor!).
+        // Claim is NOT blocked; activating it triggers `below_floor: true` in Jan and `met` in Feb.
+        request
+            .put("/api/programme-demands")
+            .json(&json!({
+                "programme_ref": "product:patient-portal",
+                "pool_pid": pool_pid,
+                "month": "2027-01-01",
+                "fte_centi": 70,
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "programme_ref": "product:patient-portal",
+                "decision": "proceed",
+                "reason": "Testing advisory critical-service floor warning",
+            }))
+            .await
+            .assert_status_ok();
+
+        let cap: Value = request
+            .get(&format!("/api/capacity?organization={org}&from=2027-01-01&months=2"))
+            .await
+            .json();
+        let pool_view = &cap["pools"][0];
+        assert_eq!(pool_view["below_floor_months"], 1, "{pool_view}");
+        assert_eq!(pool_view["service_reservations"][0]["reservation_bp"], 1_500);
+
+        let jan = &pool_view["cells"][0];
+        assert_eq!(jan["status"], "fits", "overall pool still fits (1.60 >= 0.70)");
+        assert_eq!(jan["below_floor"], true, "critical floor warning fires");
+        assert_eq!(jan["service_floors"].as_array().unwrap().len(), 1, "only critical floors evaluated");
+        assert_eq!(jan["service_floors"][0]["service_ref"], "service:ed-triage");
+        assert_eq!(jan["service_floors"][0]["standing"], "below_floor");
+        assert_eq!(jan["service_floors"][0]["shortfall_centi"], 30);
+
+        let feb = &pool_view["cells"][1];
+        assert_eq!(feb["below_floor"], false);
+        assert_eq!(feb["service_floors"][0]["standing"], "met");
+
+        // Soft-deleting the critical floor clears `below_floor`, and soft-deleting delivery removes it.
+        request
+            .delete(&format!("/api/service-floors/{crit_floor_pid}"))
+            .await
+            .assert_status_ok();
+        request
+            .delete(&format!("/api/service-floors/{noncrit_floor_pid}"))
+            .await
+            .assert_status_ok();
+        request
+            .delete(&format!("/api/service-delivery/{delivery_pid}"))
+            .await
+            .assert_status_ok();
+
+        let cap_after: Value = request
+            .get(&format!("/api/capacity?organization={org}&from=2027-01-01&months=2"))
+            .await
+            .json();
+        assert_eq!(cap_after["pools"][0]["below_floor_months"], 0);
+
+        // Audit rows written for floor, delivery, and reservations.
+        let audit_rows: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE entity IN ('service_floor', 'service_delivery') OR action = 'service_reservations_set'",
+        )
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert!(audit_rows >= 5, "expected audit rows, got {audit_rows}");
+    })
+    .await;
+}

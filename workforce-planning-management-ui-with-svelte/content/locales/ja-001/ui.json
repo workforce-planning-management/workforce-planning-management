@@ -2264,6 +2264,24 @@
       "sourceRef": "需要元URN",
       "actualFte": "実績FTE",
       "saveActual": "プール実績を保存"
+    },
+    "belowFloor": "下限未満",
+    "belowFloorMonths": "下限未満: {count}",
+    "floors": {
+      "title": "重要サービスの下限と提供モデル",
+      "lead": "他の有効需要によって重要サービスが下限を下回るときに警告します。申請をブロックすることはありません。提供モデルは組織単位・サービス・スキルプールを対応付けます。",
+      "floorsTitle": "サービス下限",
+      "noFloors": "この組織にはサービス下限が設定されていません。",
+      "serviceRef": "サービス参照",
+      "critical": "重要サービス",
+      "criticalYes": "重要",
+      "criticalNo": "参考",
+      "minFte": "最小FTE",
+      "saveFloor": "サービス下限を保存",
+      "deliveryTitle": "サービス提供モデル",
+      "noDelivery": "この組織にはサービス提供の対応付けが記録されていません。",
+      "unitRef": "組織単位",
+      "saveDelivery": "提供対応付けを保存"
     }
   },
   "res": {

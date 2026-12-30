@@ -3117,6 +3117,29 @@ collections:
                   - { name: "sourceRef", label: "Source Ref", widget: string, required: false, i18n: true }
                   - { name: "actualFte", label: "Actual Fte", widget: string, required: false, i18n: true }
                   - { name: "saveActual", label: "Save Actual", widget: string, required: false, i18n: true }
+              - { name: "belowFloor", label: "Below Floor", widget: string, required: false, i18n: true }
+              - { name: "belowFloorMonths", label: "Below Floor Months", widget: string, required: false, i18n: true }
+              - name: "floors"
+                label: "Floors"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "floorsTitle", label: "Floors Title", widget: string, required: false, i18n: true }
+                  - { name: "noFloors", label: "No Floors", widget: string, required: false, i18n: true }
+                  - { name: "serviceRef", label: "Service Ref", widget: string, required: false, i18n: true }
+                  - { name: "critical", label: "Critical", widget: string, required: false, i18n: true }
+                  - { name: "criticalYes", label: "Critical Yes", widget: string, required: false, i18n: true }
+                  - { name: "criticalNo", label: "Critical No", widget: string, required: false, i18n: true }
+                  - { name: "minFte", label: "Min Fte", widget: string, required: false, i18n: true }
+                  - { name: "saveFloor", label: "Save Floor", widget: string, required: false, i18n: true }
+                  - { name: "deliveryTitle", label: "Delivery Title", widget: string, required: false, i18n: true }
+                  - { name: "noDelivery", label: "No Delivery", widget: string, required: false, i18n: true }
+                  - { name: "unitRef", label: "Unit Ref", widget: string, required: false, i18n: true }
+                  - { name: "saveDelivery", label: "Save Delivery", widget: string, required: false, i18n: true }
           - name: "res"
             label: "Res"
             widget: object

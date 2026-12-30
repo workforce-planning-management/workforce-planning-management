@@ -2264,6 +2264,24 @@
       "sourceRef": "수요 출처 URN",
       "actualFte": "실적 FTE",
       "saveActual": "풀 실적 저장"
+    },
+    "belowFloor": "하한 미달",
+    "belowFloorMonths": "하한 미달: {count}",
+    "floors": {
+      "title": "핵심 서비스 하한 및 제공 모델",
+      "lead": "다른 활성 수요로 핵심 서비스가 최소치에 미달할 때 경고하며, 요청을 차단하지는 않습니다. 제공 모델은 조직 단위, 서비스, 기술 풀을 연결합니다.",
+      "floorsTitle": "서비스 하한",
+      "noFloors": "이 조직에 설정된 서비스 하한이 없습니다.",
+      "serviceRef": "서비스 참조",
+      "critical": "핵심 서비스",
+      "criticalYes": "핵심",
+      "criticalNo": "권고",
+      "minFte": "최소 FTE",
+      "saveFloor": "서비스 하한 저장",
+      "deliveryTitle": "서비스 제공 모델",
+      "noDelivery": "이 조직에 기록된 서비스 제공 연결이 없습니다.",
+      "unitRef": "조직 단위",
+      "saveDelivery": "제공 연결 저장"
     }
   },
   "res": {

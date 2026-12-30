@@ -54,11 +54,9 @@ pub(super) async fn run_start_check(
         entity_ref::EntityType::Organization,
         &payload.organization_ref,
     );
-    problems.require_ref(
-        "programme_ref",
-        entity_ref::EntityType::Thing,
-        &payload.programme_ref,
-    );
+    if let Err(err) = crate::rules::service_floors::parse_demand_source(&payload.programme_ref) {
+        problems.push(format!("programme_ref: {err}"));
+    }
     ensure_valid(&problems.into_vec())?;
     ensure_org_in_scope(ctx, caller, &payload.organization_ref).await?;
     let pool_rows = pools_of(ctx, &payload.organization_ref).await?;

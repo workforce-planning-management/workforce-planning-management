@@ -2282,6 +2282,24 @@
       "sourceRef": "URN de la fuente de demanda",
       "actualFte": "ETC real",
       "saveActual": "Guardar dato real"
+    },
+    "belowFloor": "Por debajo del mínimo",
+    "belowFloorMonths": "bajo mínimo: {count}",
+    "floors": {
+      "title": "Mínimos de servicios críticos y modelo de prestación",
+      "lead": "Los mínimos advierten cuando otra demanda activa deja corto a un servicio crítico; nunca bloquean una solicitud. El modelo de prestación vincula unidades organizativas, servicios y grupos de competencias.",
+      "floorsTitle": "Mínimos de servicio",
+      "noFloors": "No hay mínimos de servicio configurados para esta organización.",
+      "serviceRef": "Referencia de servicio",
+      "critical": "Servicio crítico",
+      "criticalYes": "Crítico",
+      "criticalNo": "Informativo",
+      "minFte": "ETC mínimo",
+      "saveFloor": "Guardar mínimo de servicio",
+      "deliveryTitle": "Modelo de prestación de servicios",
+      "noDelivery": "No hay asignaciones de prestación registradas para esta organización.",
+      "unitRef": "Unidad organizativa",
+      "saveDelivery": "Guardar asignación de prestación"
     }
   },
   "res": {

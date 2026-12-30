@@ -2273,6 +2273,24 @@
       "sourceRef": "URN van vraagbron",
       "actualFte": "Werkelijke FTE",
       "saveActual": "Werkelijke inzet opslaan"
+    },
+    "belowFloor": "Onder ondergrens",
+    "belowFloorMonths": "onder ondergrens: {count}",
+    "floors": {
+      "title": "Ondergrenzen voor kritieke diensten en leveringsmodel",
+      "lead": "Ondergrenzen waarschuwen wanneer andere actieve vraag een kritieke dienst tekort laat komen; ze blokkeren nooit een aanvraag. Het leveringsmodel koppelt organisatie-eenheden, diensten en vaardighedenpools.",
+      "floorsTitle": "Dienstondergrenzen",
+      "noFloors": "Er zijn geen dienstondergrenzen ingesteld voor deze organisatie.",
+      "serviceRef": "Dienstverwijzing",
+      "critical": "Kritieke dienst",
+      "criticalYes": "Kritiek",
+      "criticalNo": "Adviserend",
+      "minFte": "Minimale fte",
+      "saveFloor": "Dienstondergrens opslaan",
+      "deliveryTitle": "Leveringsmodel voor diensten",
+      "noDelivery": "Er zijn geen leveringskoppelingen vastgelegd voor deze organisatie.",
+      "unitRef": "Organisatie-eenheid",
+      "saveDelivery": "Leveringskoppeling opslaan"
     }
   },
   "res": {

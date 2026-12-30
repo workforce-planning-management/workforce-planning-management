@@ -156,6 +156,7 @@ mod demand;
 mod peer;
 mod people_impact;
 mod pools;
+mod service_floors;
 mod settings;
 mod start_check;
 mod view;
@@ -170,6 +171,11 @@ use self::people_impact::people_impact;
 use self::pools::{
     OrgQuery, add_member, create_pool, delete_pool, get_pool, list_pools, remove_member,
     update_pool,
+};
+use self::service_floors::{
+    delete_service_delivery, delete_service_floor, floors_on, get_service_reservations,
+    list_service_delivery, list_service_floors, reservations_on, set_service_delivery,
+    set_service_floor, set_service_reservations,
 };
 use self::settings::{get_settings, set_settings, wip_limit_of};
 use self::start_check::{list_start_decisions, record_start_decision, start_check};
@@ -192,6 +198,20 @@ pub fn routes() -> Routes {
             delete(remove_member),
         )
         .add("/skill-pools/{pid}/peer-link", put(set_peer_link))
+        .add(
+            "/skill-pools/{pid}/service-reservations",
+            get(get_service_reservations),
+        )
+        .add(
+            "/skill-pools/{pid}/service-reservations",
+            put(set_service_reservations),
+        )
+        .add("/service-floors", get(list_service_floors))
+        .add("/service-floors", put(set_service_floor))
+        .add("/service-floors/{pid}", delete(delete_service_floor))
+        .add("/service-delivery", get(list_service_delivery))
+        .add("/service-delivery", put(set_service_delivery))
+        .add("/service-delivery/{pid}", delete(delete_service_delivery))
         .add("/capacity/peer-demand", post(receive_peer_demand))
         .add("/capacity/peer-supply", get(peer_supply_view))
         .add("/capacity/people-impact", get(people_impact))

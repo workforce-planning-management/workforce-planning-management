@@ -70,11 +70,9 @@ pub(super) async fn what_if(
         entity_ref::EntityType::Organization,
         &payload.organization_ref,
     );
-    problems.require_ref(
-        "programme_ref",
-        entity_ref::EntityType::Thing,
-        &payload.programme_ref,
-    );
+    if let Err(err) = crate::rules::service_floors::parse_demand_source(&payload.programme_ref) {
+        problems.push(format!("programme_ref: {err}"));
+    }
     let mut problems = problems.into_vec();
     if payload.changes.len() > MAX_CHANGES {
         problems.push(format!("a proposal has at most {MAX_CHANGES} changes"));

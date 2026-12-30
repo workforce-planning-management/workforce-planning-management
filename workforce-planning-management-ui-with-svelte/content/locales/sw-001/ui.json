@@ -2273,6 +2273,24 @@
       "sourceRef": "URN ya chanzo cha mahitaji",
       "actualFte": "FTE halisi",
       "saveActual": "Hifadhi halisi ya kundi"
+    },
+    "belowFloor": "Chini ya kiwango cha chini",
+    "belowFloorMonths": "chini ya kiwango: {count}",
+    "floors": {
+      "title": "Viwango vya chini vya huduma muhimu na mfumo wa utoaji",
+      "lead": "Viwango vya chini huonya mahitaji mengine hai yanapoiacha huduma muhimu na upungufu; havizuii dai lolote. Mfumo wa utoaji huunganisha vitengo vya shirika, huduma na vikundi vya ujuzi.",
+      "floorsTitle": "Viwango vya chini vya huduma",
+      "noFloors": "Hakuna viwango vya chini vya huduma vilivyowekwa kwa shirika hili.",
+      "serviceRef": "Rejeleo la huduma",
+      "critical": "Huduma muhimu",
+      "criticalYes": "Muhimu",
+      "criticalNo": "Ushauri",
+      "minFte": "Kiwango cha chini cha FTE",
+      "saveFloor": "Hifadhi kiwango cha huduma",
+      "deliveryTitle": "Mfumo wa utoaji wa huduma",
+      "noDelivery": "Hakuna uhusiano wa utoaji wa huduma uliorekodiwa kwa shirika hili.",
+      "unitRef": "Kitengo cha shirika",
+      "saveDelivery": "Hifadhi uhusiano wa utoaji"
     }
   },
   "res": {

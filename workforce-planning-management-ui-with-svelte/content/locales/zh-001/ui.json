@@ -2264,6 +2264,24 @@
       "sourceRef": "需求来源 URN",
       "actualFte": "实际 FTE",
       "saveActual": "保存技能池实际值"
+    },
+    "belowFloor": "低于底线",
+    "belowFloorMonths": "低于底线：{count}",
+    "floors": {
+      "title": "关键服务底线与交付模型",
+      "lead": "当其他有效需求使关键服务出现缺口时，最低底线会发出提醒，绝不会阻止申请。交付模型将组织单元、服务与技能池关联起来。",
+      "floorsTitle": "服务底线",
+      "noFloors": "该组织尚未配置服务底线。",
+      "serviceRef": "服务标识",
+      "critical": "关键服务",
+      "criticalYes": "关键",
+      "criticalNo": "参考",
+      "minFte": "最低全职当量",
+      "saveFloor": "保存服务底线",
+      "deliveryTitle": "服务交付模型",
+      "noDelivery": "该组织尚未记录服务交付映射。",
+      "unitRef": "组织单元",
+      "saveDelivery": "保存交付映射"
     }
   },
   "res": {

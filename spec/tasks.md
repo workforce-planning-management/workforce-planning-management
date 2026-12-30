@@ -6519,9 +6519,20 @@ work starts. Sizes: S, M, L.
       `evaluate_pool_month_floors`, `ServiceReservation`, `validate_service_reservations`, `reservation_breakdown`).
       Verified with unit tests covering all 8 combinations of the four `CellStatus` results with a critical floor plus
       unknown demand, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
-- [ ] WPM-T561 **Services and floors: records, API, capacity view.** *(WPM-R258)* Migration, endpoints, the capacity view and
+- [x] (2026-12-30) WPM-T561 **Services and floors: records, API, capacity view.** *(WPM-R258)* Migration, endpoints, the capacity view and
       heatmap showing `below_floor`, and the service delivery model (unit, service, pool). The bridge contract note for PPM's
       demand source type. (M)
+      **Done (2026-12-30):** migration `20261230000162_service_floors_and_delivery.sql` (`service_floors`, `service_delivery`,
+      `service_reservations`; reference/aggregate only, no personal columns); controller `src/controllers/capacity/service_floors.rs`
+      (`GET`/`PUT`/`DELETE /api/service-floors`, `GET`/`PUT`/`DELETE /api/service-delivery`,
+      `GET`/`PUT /api/skill-pools/{pid}/service-reservations`, all writes audited in transaction); `programme:`, `product:`,
+      `service:`, and legacy `thing:` demand URNs accepted via `parse_demand_source` on demand, peer-demand, start-check, and
+      what-if routes; `GET /api/capacity` integrated with `evaluate_pool_month_floors` reporting `below_floor` (advisory, never
+      blocking), `floor_unknown`, `below_floor_months`, `service_floors`, and `service_reservations`; PPM demand source type
+      bridge contract note in [cross-app-bridges.md](cross-app-bridges.md); live PostgreSQL test
+      `service_floors_delivery_model_and_reservations_drive_capacity_warnings`; Svelte `CapacityHeatmap.svelte` `below_floor`
+      accessible badge + `ServiceFloorsPanel.svelte` on `/capacity` (21 base locales, `tests/e2e/service-floors.spec.ts` with
+      light/dark axe checks).
 - [x] (2026-12-30) WPM-T562 **Allocation signals, pure core.** *(WPM-R259, WPM-D210)* Find `slack` against a configured share, where no
       demand is `unknown`. Find conflicts against a critical floor. Suggest reallocation from slack pools whose members hold
       the over pool's skills, with the FTE that could move. Compute internal slack matching a partner request or a contractor
