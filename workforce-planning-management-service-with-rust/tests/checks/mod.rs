@@ -4,6 +4,7 @@
 mod cryptography_inventory;
 mod golden_outputs;
 mod health_command;
+mod metrics_catalogue;
 mod migration_adoption;
 mod mutating_routes_audit;
 mod no_union_membership;

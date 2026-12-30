@@ -6268,9 +6268,14 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   `event_id`, `POST /api/webhook-subscriptions/{pid}/deliveries/replay` (administrators only, audited in the same transaction
   with no payload, idempotent on re-run, skips rejected deliveries), OpenAPI, live PostgreSQL request test, and the Svelte
   multi-select replay controls on `/webhooks` (`tests/e2e/webhooks.spec.ts`).
-- [ ] WPM-T518 **A catalogue of metric and log-event names** (WPM-R252). List every metric and event, with its labels, in
+- [x] (2026-12-30) WPM-T518 **A catalogue of metric and log-event names** (WPM-R252). List every metric and event, with its labels, in
   [rust-tracing-stack.md](rust-tracing-stack.md). A test asserts the emitted names match the list exactly, and that no
   label value comes from a person's data. Flag any listed metric that nothing emits. (M)
+  **Done (2026-12-30):** replaced the stale stub in [rust-tracing-stack.md](rust-tracing-stack.md) with the exact Metric
+  catalogue (all 10 Prometheus metrics from `src/metrics.rs` with kinds and labels) and Log-event catalogue (all 24 emitting
+  modules and `src/tasks/*.rs` with structured fields), and added DB-free standing CI check `tests/checks/metrics_catalogue.rs`
+  verifying 1-to-1 match between rendered metrics and catalogue, verifying every listed counter is incremented in `src/`,
+  enforcing non-PII metric label allowlist, and checking every `tracing::*` call in `src/` against forbidden PII field names.
 - [x] (2026-11-17) WPM-T519 **A register of deliberate departures.** One table of where WPM departs on purpose from a statute, a
   standard (SCIM, ESCO, SFIA) or a sibling app's contract: what the rule says, what WPM does, why, where it is specified,
   and an empty "confirmed by, date, decision" column for the accountable person. (S)
