@@ -3051,6 +3051,61 @@ collections:
               - { name: "fte", label: "Fte", widget: string, required: false, i18n: true }
               - { name: "saveClaim", label: "Save Claim", widget: string, required: false, i18n: true }
               - { name: "claimHint", label: "Claim Hint", widget: text, required: false, i18n: true }
+              - name: "pva"
+                label: "Pva"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "basis", label: "Basis", widget: string, required: false, i18n: true }
+                  - name: "basisKind"
+                    label: "Basis Kind"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "active_claim", label: "Active_claim", widget: string, required: false, i18n: true }
+                      - { name: "confirmed_allocations", label: "Confirmed_allocations", widget: string, required: false, i18n: true }
+                  - { name: "none", label: "None", widget: string, required: false, i18n: true }
+                  - { name: "cumulativeLine", label: "Cumulative Line", widget: text, required: false, i18n: true }
+                  - { name: "complete", label: "Complete", widget: string, required: false, i18n: true }
+                  - { name: "partial", label: "Partial", widget: string, required: false, i18n: true }
+                  - { name: "colPlanned", label: "Col Planned", widget: string, required: false, i18n: true }
+                  - { name: "colActual", label: "Col Actual", widget: string, required: false, i18n: true }
+                  - { name: "colVariance", label: "Col Variance", widget: string, required: false, i18n: true }
+                  - { name: "colStatus", label: "Col Status", widget: string, required: false, i18n: true }
+                  - { name: "colSource", label: "Col Source", widget: string, required: false, i18n: true }
+                  - { name: "colRecorded", label: "Col Recorded", widget: string, required: false, i18n: true }
+                  - { name: "colAge", label: "Col Age", widget: string, required: false, i18n: true }
+                  - { name: "ageDays", label: "Age Days", widget: string, required: false, i18n: true }
+                  - name: "status"
+                    label: "Status"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "unknown", label: "Unknown", widget: string, required: false, i18n: true }
+                      - { name: "over", label: "Over", widget: string, required: false, i18n: true }
+                      - { name: "under", label: "Under", widget: string, required: false, i18n: true }
+                      - { name: "on_plan", label: "On_plan", widget: string, required: false, i18n: true }
+                  - name: "source"
+                    label: "Source"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "pool_owner", label: "Pool_owner", widget: string, required: false, i18n: true }
+                      - { name: "ppm", label: "Ppm", widget: string, required: false, i18n: true }
+                  - { name: "recordTitle", label: "Record Title", widget: string, required: false, i18n: true }
+                  - { name: "sourceRef", label: "Source Ref", widget: string, required: false, i18n: true }
+                  - { name: "actualFte", label: "Actual Fte", widget: string, required: false, i18n: true }
+                  - { name: "saveActual", label: "Save Actual", widget: string, required: false, i18n: true }
           - name: "res"
             label: "Res"
             widget: object

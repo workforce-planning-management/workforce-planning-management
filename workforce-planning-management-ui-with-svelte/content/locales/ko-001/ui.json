@@ -2218,7 +2218,42 @@
     "demandTitle": "프로그램의 풀 사용 요청",
     "fte": "해당 월 FTE",
     "saveClaim": "요청 저장",
-    "claimHint": "새 요청은 제안 상태입니다. 표시되지만 시작 결정으로 활성화되기 전까지는 반영되지 않습니다."
+    "claimHint": "새 요청은 제안 상태입니다. 표시되지만 시작 결정으로 활성화되기 전까지는 반영되지 않습니다.",
+    "pva": {
+      "title": "계획 대비 실적",
+      "lead": "역량 풀, 수요 출처 및 달력 월별 집계 FTE이며 개인별로는 기록하지 않습니다. 실적이 기록되지 않은 월은 0이 아니라 미상으로 표시됩니다.",
+      "basis": "계획 기준",
+      "basisKind": {
+        "active_claim": "활성 수요 요청",
+        "confirmed_allocations": "확정된 배정"
+      },
+      "none": "이 기간에 계획된 수요나 기록된 실적이 없습니다.",
+      "cumulativeLine": "계획 {planned} FTE (확인된 월 {plannedKnown}), 실적 {actual} FTE, 누적 차이 {variance} FTE",
+      "complete": "{known}개월 모두 기록됨",
+      "partial": "{known}개월 기록됨, {unknown}개월 미상",
+      "colPlanned": "계획 FTE",
+      "colActual": "실적 FTE",
+      "colVariance": "차이 FTE",
+      "colStatus": "현황",
+      "colSource": "실적 출처",
+      "colRecorded": "기록 시각",
+      "colAge": "경과",
+      "ageDays": "{days}일",
+      "status": {
+        "unknown": "미상",
+        "over": "계획 초과",
+        "under": "계획 미만",
+        "on_plan": "계획 일치"
+      },
+      "source": {
+        "pool_owner": "풀 담당자",
+        "ppm": "PPM 브리지"
+      },
+      "recordTitle": "풀 실적 기록",
+      "sourceRef": "수요 출처 URN",
+      "actualFte": "실적 FTE",
+      "saveActual": "풀 실적 저장"
+    }
   },
   "res": {
     "title": "회복 탄력성",

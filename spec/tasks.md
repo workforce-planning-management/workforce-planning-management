@@ -6535,10 +6535,11 @@ work starts. Sizes: S, M, L.
       `PlannedBasis`, `validate_actual`, `variance_series` keeping unrecorded months `unknown`/`None` distinct from recorded `0`
       and comparing cumulative variance strictly over known months), migration `20261230000161_pool_actuals.sql` (aggregate only,
       no person column), `PUT /api/capacity/actuals` (audited) and `GET /api/capacity/planned-vs-actual` (reads confirmed
-      allocations when `allocation_tracked` is enabled, else active claims), OpenAPI, `access::READS`, and live PostgreSQL
-      request test `pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases`.
-      **Left:** Svelte UI variance screen (deferred while uncommitted UI TypeScript 7.1.2 changes are held) and agreeing PPM's
-      outbound push contract with the sibling repository.
+      allocations when `allocation_tracked` is enabled, else active claims), OpenAPI, `access::READS`, live PostgreSQL
+      request test `pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases`, and the Svelte
+      `PlannedVsActual.svelte` variance panel + actual-recording form on `/capacity` (21 base locales, `tests/e2e/capacity-actuals.spec.ts`
+      with light/dark axe checks).
+      **Left:** agreeing PPM's outbound push contract with the sibling repository (separate repo, not edited from here).
 - [x] (2026-12-30) WPM-T565 **Scenario lineage and levers, pure core.** *(WPM-R261)* Copy a plan into a scenario that records its parent
       version. Levers: budget change or freeze, hiring freeze, shortage, recruitment lag (observed time to fill, or
       `unknown`), and priority order. The forecast applies each lever and names it in its answer, and unmet lines are listed

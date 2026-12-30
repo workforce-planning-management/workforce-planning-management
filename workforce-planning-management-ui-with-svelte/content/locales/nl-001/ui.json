@@ -2227,7 +2227,42 @@
     "demandTitle": "De claim van een programma op een pool",
     "fte": "FTE voor de maand",
     "saveClaim": "Claim opslaan",
-    "claimHint": "Een nieuwe claim wordt voorgesteld: ze wordt getoond maar telt niet mee totdat een startbesluit haar actief maakt."
+    "claimHint": "Een nieuwe claim wordt voorgesteld: ze wordt getoond maar telt niet mee totdat een startbesluit haar actief maakt.",
+    "pva": {
+      "title": "Gepland versus werkelijk",
+      "lead": "Geaggregeerde FTE per vaardigheidspool, vraagbron en kalendermaand — nooit per persoon. Maanden zonder geregistreerd werkelijk cijfer blijven onbekend, nooit nul.",
+      "basis": "Planningsbasis",
+      "basisKind": {
+        "active_claim": "Actieve vraagclaims",
+        "confirmed_allocations": "Bevestigde toewijzingen"
+      },
+      "none": "Geen geplande vraag of geregistreerde werkelijke cijfers in dit tijdvak.",
+      "cumulativeLine": "Gepland {planned} FTE (bekende maanden {plannedKnown}), werkelijk {actual} FTE, cumulatieve afwijking {variance} FTE",
+      "complete": "{known} van {known} maanden vastgelegd",
+      "partial": "{known} maanden vastgelegd, {unknown} onbekend",
+      "colPlanned": "Geplande FTE",
+      "colActual": "Werkelijke FTE",
+      "colVariance": "Afwijking FTE",
+      "colStatus": "Stand",
+      "colSource": "Bron werkelijk",
+      "colRecorded": "Vastgelegd op",
+      "colAge": "Leeftijd",
+      "ageDays": "{days} dgn",
+      "status": {
+        "unknown": "Onbekend",
+        "over": "Boven plan",
+        "under": "Onder plan",
+        "on_plan": "Op schema"
+      },
+      "source": {
+        "pool_owner": "Pooleigenaar",
+        "ppm": "PPM-koppeling"
+      },
+      "recordTitle": "Werkelijke poolinzet vastleggen",
+      "sourceRef": "URN van vraagbron",
+      "actualFte": "Werkelijke FTE",
+      "saveActual": "Werkelijke inzet opslaan"
+    }
   },
   "res": {
     "title": "Weerbaarheid",

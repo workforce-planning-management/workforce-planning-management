@@ -2236,7 +2236,42 @@
     "demandTitle": "Demande d'un programme sur un pool",
     "fte": "ETP du mois",
     "saveClaim": "Enregistrer la demande",
-    "claimHint": "Une nouvelle demande est proposée : elle s'affiche mais ne compte pas tant qu'une décision de démarrage ne l'active pas."
+    "claimHint": "Une nouvelle demande est proposée : elle s'affiche mais ne compte pas tant qu'une décision de démarrage ne l'active pas.",
+    "pva": {
+      "title": "Prévu contre réalisé",
+      "lead": "ETP agrégé par vivier de compétences, source de demande et mois civil — jamais par personne. Les mois sans réalisé enregistré restent inconnus, jamais zéro.",
+      "basis": "Base du prévu",
+      "basisKind": {
+        "active_claim": "Demandes actives",
+        "confirmed_allocations": "Affectations confirmées"
+      },
+      "none": "Aucune demande prévue ni réalisé enregistré sur cette période.",
+      "cumulativeLine": "Prévu {planned} ETP (mois connus {plannedKnown}), réalisé {actual} ETP, écart cumulé {variance} ETP",
+      "complete": "{known} mois sur {known} enregistrés",
+      "partial": "{known} mois enregistrés, {unknown} inconnus",
+      "colPlanned": "ETP prévu",
+      "colActual": "ETP réalisé",
+      "colVariance": "Écart ETP",
+      "colStatus": "Situation",
+      "colSource": "Source du réalisé",
+      "colRecorded": "Enregistré le",
+      "colAge": "Ancienneté",
+      "ageDays": "{days} j",
+      "status": {
+        "unknown": "Inconnu",
+        "over": "Au-dessus du plan",
+        "under": "En dessous du plan",
+        "on_plan": "Conforme au plan"
+      },
+      "source": {
+        "pool_owner": "Responsable du vivier",
+        "ppm": "Passerelle PPM"
+      },
+      "recordTitle": "Enregistrer un réalisé de vivier",
+      "sourceRef": "URN de la source de demande",
+      "actualFte": "ETP réalisé",
+      "saveActual": "Enregistrer le réalisé"
+    }
   },
   "res": {
     "title": "Résilience",

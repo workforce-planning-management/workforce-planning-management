@@ -21,7 +21,7 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Rust test binaries beside the request suite | 28 |
 | Front-end unit test files | 74 |
 | Front-end unit tests (`it(` / `test(`) | 488 |
-| Playwright tests (`test(`) | 509 |
+| Playwright tests (`test(`) | 510 |
 | Front-end pages (`+page.svelte`) | 73 |
 | Content locales | 25 |
 | Topic files in `spec/` (not counting this one) | 77 |

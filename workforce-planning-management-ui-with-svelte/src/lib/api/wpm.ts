@@ -7664,3 +7664,81 @@ export function replayWebhookDeliveries(
     body: { delivery_pids: deliveryPids },
   });
 }
+
+export type PoolActualSource = "pool_owner" | "ppm";
+export type PoolPlannedBasis = "active_claim" | "confirmed_allocations";
+export type PoolVarianceStatus = "unknown" | "over" | "under" | "on_plan";
+
+export interface PoolMonthVariance {
+  month: string;
+  planned_fte_centi: number;
+  actual_fte_centi: number | null;
+  variance_fte_centi: number | null;
+  status: PoolVarianceStatus;
+  actual_source: PoolActualSource | null;
+  recorded_at: string | null;
+  age_days: number | null;
+}
+
+export interface PoolCumulativeVariance {
+  planned_fte_centi: number | null;
+  planned_for_known_months_fte_centi: number | null;
+  actual_fte_centi: number | null;
+  variance_fte_centi: number | null;
+  known_months: number;
+  unknown_months: number;
+  complete: boolean;
+}
+
+export interface PoolVarianceSeries {
+  pool_pid: string;
+  pool_name: string;
+  source_ref: string;
+  planned_basis: PoolPlannedBasis;
+  months: PoolMonthVariance[];
+  cumulative: PoolCumulativeVariance;
+}
+
+export interface PlannedVsActualReport {
+  organization_ref: string;
+  as_of: string;
+  from: string;
+  months: number;
+  planned_basis: PoolPlannedBasis;
+  series: PoolVarianceSeries[];
+}
+
+export interface RecordedPoolActual {
+  pid: string;
+  pool_pid: string;
+  source_ref: string;
+  month: string;
+  actual_fte_centi: number;
+  source: PoolActualSource;
+  recorded_at: string;
+}
+
+/** Monthly and cumulative planned-versus-actual variance per `(pool, source)` (WPM-R260, WPM-D211). */
+export function plannedVsActual(
+  organization: string,
+  opts: { from?: string; months?: number; pool?: string; source?: string } = {},
+  init?: FetchLike,
+): Promise<PlannedVsActualReport> {
+  const params = new URLSearchParams({ organization });
+  if (opts.from) params.set("from", opts.from);
+  if (opts.months !== undefined) params.set("months", String(opts.months));
+  if (opts.pool) params.set("pool", opts.pool);
+  if (opts.source) params.set("source", opts.source);
+  return api(`/capacity/planned-vs-actual?${params.toString()}`, init);
+}
+
+/** Record or update an aggregate pool-level actual FTE for `(pool, source_ref, month)` (WPM-R260). */
+export function recordPoolActual(body: {
+  pool_pid: string;
+  source_ref: string;
+  month: string;
+  actual_fte_centi: number;
+  source?: PoolActualSource;
+}): Promise<RecordedPoolActual> {
+  return api("/capacity/actuals", { method: "PUT", body });
+}

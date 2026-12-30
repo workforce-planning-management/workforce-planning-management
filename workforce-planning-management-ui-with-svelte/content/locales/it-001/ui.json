@@ -2236,7 +2236,42 @@
     "demandTitle": "La richiesta di un programma su un gruppo",
     "fte": "FTE per il mese",
     "saveClaim": "Salva la richiesta",
-    "claimHint": "Una nuova richiesta è proposta: viene mostrata ma non conta finché una decisione di avvio non la rende attiva."
+    "claimHint": "Una nuova richiesta è proposta: viene mostrata ma non conta finché una decisione di avvio non la rende attiva.",
+    "pva": {
+      "title": "Pianificato rispetto al consuntivo",
+      "lead": "FTE aggregato per bacino di competenze, fonte di domanda e mese solare — mai per singola persona. I mesi senza consuntivo registrato restano sconosciuti, mai zero.",
+      "basis": "Base del pianificato",
+      "basisKind": {
+        "active_claim": "Richieste di domanda attive",
+        "confirmed_allocations": "Allocazioni confermate"
+      },
+      "none": "Nessuna domanda pianificata o consuntivo registrato in questo periodo.",
+      "cumulativeLine": "Pianificato {planned} FTE (mesi noti {plannedKnown}), consuntivo {actual} FTE, scostamento cumulativo {variance} FTE",
+      "complete": "{known} di {known} mesi registrati",
+      "partial": "{known} mesi registrati, {unknown} sconosciuti",
+      "colPlanned": "FTE pianificato",
+      "colActual": "FTE consuntivo",
+      "colVariance": "Scostamento FTE",
+      "colStatus": "Andamento",
+      "colSource": "Fonte consuntivo",
+      "colRecorded": "Registrato il",
+      "colAge": "Età",
+      "ageDays": "{days} gg",
+      "status": {
+        "unknown": "Sconosciuto",
+        "over": "Sopra il piano",
+        "under": "Sotto il piano",
+        "on_plan": "In linea col piano"
+      },
+      "source": {
+        "pool_owner": "Responsabile bacino",
+        "ppm": "Ponte PPM"
+      },
+      "recordTitle": "Registra consuntivo del bacino",
+      "sourceRef": "URN fonte di domanda",
+      "actualFte": "FTE consuntivo",
+      "saveActual": "Salva consuntivo"
+    }
   },
   "res": {
     "title": "Resilienza",

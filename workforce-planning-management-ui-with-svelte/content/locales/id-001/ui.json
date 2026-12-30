@@ -2218,7 +2218,42 @@
     "demandTitle": "Klaim program atas kelompok",
     "fte": "FTE untuk bulan itu",
     "saveClaim": "Simpan klaim",
-    "claimHint": "Klaim baru berstatus diusulkan: ditampilkan tetapi tidak dihitung sampai keputusan mulai mengaktifkannya."
+    "claimHint": "Klaim baru berstatus diusulkan: ditampilkan tetapi tidak dihitung sampai keputusan mulai mengaktifkannya.",
+    "pva": {
+      "title": "Rencana versus aktual",
+      "lead": "FTE agregat per kelompok keahlian, sumber permintaan, dan bulan kalender — tidak pernah per orang. Bulan tanpa catatan aktual tetap tidak diketahui, bukan nol.",
+      "basis": "Dasar rencana",
+      "basisKind": {
+        "active_claim": "Klaim permintaan aktif",
+        "confirmed_allocations": "Alokasi terkonfirmasi"
+      },
+      "none": "Tidak ada permintaan terencana atau catatan aktual pada rentang ini.",
+      "cumulativeLine": "Rencana {planned} FTE (bulan diketahui {plannedKnown}), aktual {actual} FTE, selisih kumulatif {variance} FTE",
+      "complete": "{known} dari {known} bulan tercatat",
+      "partial": "{known} bulan tercatat, {unknown} tidak diketahui",
+      "colPlanned": "FTE rencana",
+      "colActual": "FTE aktual",
+      "colVariance": "Selisih FTE",
+      "colStatus": "Kedudukan",
+      "colSource": "Sumber aktual",
+      "colRecorded": "Dicatat pada",
+      "colAge": "Usia",
+      "ageDays": "{days} hari",
+      "status": {
+        "unknown": "Tidak diketahui",
+        "over": "Di atas rencana",
+        "under": "Di bawah rencana",
+        "on_plan": "Sesuai rencana"
+      },
+      "source": {
+        "pool_owner": "Pemilik kelompok",
+        "ppm": "Jembatan PPM"
+      },
+      "recordTitle": "Catat aktual kelompok",
+      "sourceRef": "URN sumber permintaan",
+      "actualFte": "FTE aktual",
+      "saveActual": "Simpan aktual kelompok"
+    }
   },
   "res": {
     "title": "Ketahanan",

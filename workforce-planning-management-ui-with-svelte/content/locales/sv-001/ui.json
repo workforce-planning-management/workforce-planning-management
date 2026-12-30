@@ -2227,7 +2227,42 @@
     "demandTitle": "Ett programs krav på en pool",
     "fte": "Heltidsekv. för månaden",
     "saveClaim": "Spara kravet",
-    "claimHint": "Ett nytt krav är föreslaget: det visas men räknas inte förrän ett startbeslut gör det aktivt."
+    "claimHint": "Ett nytt krav är föreslaget: det visas men räknas inte förrän ett startbeslut gör det aktivt.",
+    "pva": {
+      "title": "Planerat mot utfall",
+      "lead": "Samlad FTE per kompetenspool, efterfrågekälla och kalendermånad — aldrig per person. Månader utan registrerat utfall förblir okända, aldrig noll.",
+      "basis": "Planeringsgrund",
+      "basisKind": {
+        "active_claim": "Aktiva efterfrågeanspråk",
+        "confirmed_allocations": "Bekräftade allokeringar"
+      },
+      "none": "Ingen planerad efterfrågan eller registrerat utfall i detta fönster.",
+      "cumulativeLine": "Planerat {planned} FTE (kända månader {plannedKnown}), utfall {actual} FTE, ackumulerad avvikelse {variance} FTE",
+      "complete": "{known} av {known} månader registrerade",
+      "partial": "{known} månader registrerade, {unknown} okända",
+      "colPlanned": "Planerad FTE",
+      "colActual": "Utfall FTE",
+      "colVariance": "Avvikelse FTE",
+      "colStatus": "Läge",
+      "colSource": "Utfallskälla",
+      "colRecorded": "Registrerad",
+      "colAge": "Ålder",
+      "ageDays": "{days} dgr",
+      "status": {
+        "unknown": "Okänt",
+        "over": "Över planen",
+        "under": "Under planen",
+        "on_plan": "Enligt plan"
+      },
+      "source": {
+        "pool_owner": "Poolägare",
+        "ppm": "PPM-brygga"
+      },
+      "recordTitle": "Registrera poolutfall",
+      "sourceRef": "URN för efterfrågekälla",
+      "actualFte": "Utfall FTE",
+      "saveActual": "Spara poolutfall"
+    }
   },
   "res": {
     "title": "Motståndskraft",

@@ -2227,7 +2227,42 @@
     "demandTitle": "Dai la programu kwenye kikundi",
     "fte": "FTE kwa mwezi",
     "saveClaim": "Hifadhi dai",
-    "claimHint": "Dai jipya linapendekezwa: linaonyeshwa lakini halihesabiwi hadi uamuzi wa kuanza ulifanye kuwa hai."
+    "claimHint": "Dai jipya linapendekezwa: linaonyeshwa lakini halihesabiwi hadi uamuzi wa kuanza ulifanye kuwa hai.",
+    "pva": {
+      "title": "Iliyopangwa dhidi ya halisi",
+      "lead": "FTE ya jumla kwa kila kundi la ujuzi, chanzo cha mahitaji na mwezi — kamwe si kwa mtu mmoja. Miezi isiyo na rekodi halisi hubaki haijulikani, si sifuri.",
+      "basis": "Msingi wa mpango",
+      "basisKind": {
+        "active_claim": "Madai ya mahitaji yanayotumika",
+        "confirmed_allocations": "Ugawaji uliothibitishwa"
+      },
+      "none": "Hakuna mahitaji yaliyopangwa au rekodi halisi katika kipindi hiki.",
+      "cumulativeLine": "Iliyopangwa {planned} FTE (miezi inayojulikana {plannedKnown}), halisi {actual} FTE, tofauti ya jumla {variance} FTE",
+      "complete": "Miezi {known} kati ya {known} imerekodiwa",
+      "partial": "Miezi {known} imerekodiwa, {unknown} haijulikani",
+      "colPlanned": "FTE iliyopangwa",
+      "colActual": "FTE halisi",
+      "colVariance": "Tofauti FTE",
+      "colStatus": "Hali",
+      "colSource": "Chanzo halisi",
+      "colRecorded": "Ilirekodiwa saa",
+      "colAge": "Umri",
+      "ageDays": "siku {days}",
+      "status": {
+        "unknown": "Haijulikani",
+        "over": "Zaidi ya mpango",
+        "under": "Chini ya mpango",
+        "on_plan": "Kulingana na mpango"
+      },
+      "source": {
+        "pool_owner": "Mmiliki wa kundi",
+        "ppm": "Daraja la PPM"
+      },
+      "recordTitle": "Rekodi kiasi halisi cha kundi",
+      "sourceRef": "URN ya chanzo cha mahitaji",
+      "actualFte": "FTE halisi",
+      "saveActual": "Hifadhi halisi ya kundi"
+    }
   },
   "res": {
     "title": "Ustahimilivu",

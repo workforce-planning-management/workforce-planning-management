@@ -2218,7 +2218,42 @@
     "demandTitle": "プログラムによるプールへの要求",
     "fte": "月のFTE",
     "saveClaim": "要求を保存",
-    "claimHint": "新しい要求は提案状態です。表示されますが、開始の判断で有効になるまで算入されません。"
+    "claimHint": "新しい要求は提案状態です。表示されますが、開始の判断で有効になるまで算入されません。",
+    "pva": {
+      "title": "計画対実績",
+      "lead": "スキルプール・需要元・暦月ごとの合計FTE（個人別には記録しません）。実績未登録の月はゼロではなく不明のまま表示されます。",
+      "basis": "計画の基準",
+      "basisKind": {
+        "active_claim": "有効な需要申請",
+        "confirmed_allocations": "確定済み割当"
+      },
+      "none": "この期間に計画需要または登録済み実績はありません。",
+      "cumulativeLine": "計画 {planned} FTE（既知月 {plannedKnown}）、実績 {actual} FTE、累計差異 {variance} FTE",
+      "complete": "{known}か月すべて記録済み",
+      "partial": "{known}か月記録済み、{unknown}か月不明",
+      "colPlanned": "計画FTE",
+      "colActual": "実績FTE",
+      "colVariance": "差異FTE",
+      "colStatus": "状況",
+      "colSource": "実績の提供元",
+      "colRecorded": "記録日時",
+      "colAge": "経過日数",
+      "ageDays": "{days}日",
+      "status": {
+        "unknown": "不明",
+        "over": "計画超過",
+        "under": "計画未満",
+        "on_plan": "計画通り"
+      },
+      "source": {
+        "pool_owner": "プール管理者",
+        "ppm": "PPM連携"
+      },
+      "recordTitle": "プール実績を記録",
+      "sourceRef": "需要元URN",
+      "actualFte": "実績FTE",
+      "saveActual": "プール実績を保存"
+    }
   },
   "res": {
     "title": "レジリエンス",

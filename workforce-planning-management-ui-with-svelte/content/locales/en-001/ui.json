@@ -2227,7 +2227,42 @@
     "demandTitle": "A programme's claim on a pool",
     "fte": "FTE for the month",
     "saveClaim": "Save claim",
-    "claimHint": "A new claim is proposed: it is shown but does not count until a start decision makes it active."
+    "claimHint": "A new claim is proposed: it is shown but does not count until a start decision makes it active.",
+    "pva": {
+      "title": "Planned versus actual",
+      "lead": "Aggregate FTE per skill pool, demand source and calendar month — never per person. Months with no recorded actual remain unknown, never zero.",
+      "basis": "Planned basis",
+      "basisKind": {
+        "active_claim": "Active demand claims",
+        "confirmed_allocations": "Confirmed allocations"
+      },
+      "none": "No planned demand or recorded actuals in this window.",
+      "cumulativeLine": "Planned {planned} FTE (known months {plannedKnown}), actual {actual} FTE, cumulative variance {variance} FTE",
+      "complete": "{known} of {known} months recorded",
+      "partial": "{known} months recorded, {unknown} unknown",
+      "colPlanned": "Planned FTE",
+      "colActual": "Actual FTE",
+      "colVariance": "Variance FTE",
+      "colStatus": "Standing",
+      "colSource": "Actual source",
+      "colRecorded": "Recorded at",
+      "colAge": "Age",
+      "ageDays": "{days} d",
+      "status": {
+        "unknown": "Unknown",
+        "over": "Over plan",
+        "under": "Under plan",
+        "on_plan": "On plan"
+      },
+      "source": {
+        "pool_owner": "Pool owner",
+        "ppm": "PPM bridge"
+      },
+      "recordTitle": "Record pool actual",
+      "sourceRef": "Demand source URN",
+      "actualFte": "Actual FTE",
+      "saveActual": "Save pool actual"
+    }
   },
   "res": {
     "title": "Resilience",

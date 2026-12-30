@@ -2263,7 +2263,42 @@
     "demandTitle": "Hawliad rhaglen ar bwll",
     "fte": "FTE ar gyfer y mis",
     "saveClaim": "Cadw'r hawliad",
-    "claimHint": "Mae hawliad newydd wedi'i gynnig: dangosir ef ond nid yw'n cyfrif nes bod penderfyniad cychwyn yn ei wneud yn weithredol."
+    "claimHint": "Mae hawliad newydd wedi'i gynnig: dangosir ef ond nid yw'n cyfrif nes bod penderfyniad cychwyn yn ei wneud yn weithredol.",
+    "pva": {
+      "title": "Cynlluniedig yn erbyn gwirioneddol",
+      "lead": "FTE cyfanredol fesul cronfa sgiliau, ffynhonnell galw a mis calendr — byth fesul person. Mae misoedd heb ffigur gwirioneddol yn aros yn anhysbys, byth yn sero.",
+      "basis": "Sail gynlluniedig",
+      "basisKind": {
+        "active_claim": "Ceisiadau galw gweithredol",
+        "confirmed_allocations": "Dyraniadau wedi'u cadarnhau"
+      },
+      "none": "Dim galw cynlluniedig na ffigurau gwirioneddol yn y cyfnod hwn.",
+      "cumulativeLine": "Cynlluniedig {planned} FTE (misoedd hysbys {plannedKnown}), gwirioneddol {actual} FTE, gwahaniaeth cronnus {variance} FTE",
+      "complete": "{known} o {known} mis wedi'u cofnodi",
+      "partial": "{known} mis wedi'u cofnodi, {unknown} yn anhysbys",
+      "colPlanned": "FTE cynlluniedig",
+      "colActual": "FTE gwirioneddol",
+      "colVariance": "Gwahaniaeth FTE",
+      "colStatus": "Safle",
+      "colSource": "Ffynhonnell wirioneddol",
+      "colRecorded": "Cofnodwyd ar",
+      "colAge": "Oedran",
+      "ageDays": "{days} diwrnod",
+      "status": {
+        "unknown": "Anhysbys",
+        "over": "Dros y cynllun",
+        "under": "O dan y cynllun",
+        "on_plan": "Ar y cynllun"
+      },
+      "source": {
+        "pool_owner": "Perchennog y gronfa",
+        "ppm": "Pont PPM"
+      },
+      "recordTitle": "Cofnodi gwirioneddol y gronfa",
+      "sourceRef": "URN ffynhonnell galw",
+      "actualFte": "FTE gwirioneddol",
+      "saveActual": "Cadw gwirioneddol y gronfa"
+    }
   },
   "res": {
     "title": "Gwydnwch",

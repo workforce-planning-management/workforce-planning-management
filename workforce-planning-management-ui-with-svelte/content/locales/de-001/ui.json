@@ -2227,7 +2227,42 @@
     "demandTitle": "Anspruch eines Programms auf einen Pool",
     "fte": "FTE für den Monat",
     "saveClaim": "Anspruch speichern",
-    "claimHint": "Ein neuer Anspruch ist vorgeschlagen: Er wird gezeigt, zählt aber erst, wenn eine Startentscheidung ihn aktiv macht."
+    "claimHint": "Ein neuer Anspruch ist vorgeschlagen: Er wird gezeigt, zählt aber erst, wenn eine Startentscheidung ihn aktiv macht.",
+    "pva": {
+      "title": "Soll gegen Ist",
+      "lead": "Aggregierte VZÄ je Kompetenzpool, Bedarfsquelle und Kalendermonat — niemals personenbezogen. Monate ohne erfassten Ist-Wert bleiben unbekannt, niemals null.",
+      "basis": "Planungsgrundlage",
+      "basisKind": {
+        "active_claim": "Aktive Bedarfsanforderungen",
+        "confirmed_allocations": "Bestätigte Zuteilungen"
+      },
+      "none": "Kein geplanter Bedarf und keine erfassten Ist-Werte in diesem Zeitraum.",
+      "cumulativeLine": "Geplant {planned} VZÄ (bekannte Monate {plannedKnown}), Ist {actual} VZÄ, kumulierte Abweichung {variance} VZÄ",
+      "complete": "{known} von {known} Monaten erfasst",
+      "partial": "{known} Monate erfasst, {unknown} unbekannt",
+      "colPlanned": "Soll-VZÄ",
+      "colActual": "Ist-VZÄ",
+      "colVariance": "Abweichung VZÄ",
+      "colStatus": "Stand",
+      "colSource": "Ist-Quelle",
+      "colRecorded": "Erfasst am",
+      "colAge": "Alter",
+      "ageDays": "{days} T.",
+      "status": {
+        "unknown": "Unbekannt",
+        "over": "Über Plan",
+        "under": "Unter Plan",
+        "on_plan": "Im Plan"
+      },
+      "source": {
+        "pool_owner": "Pool-Verantwortliche",
+        "ppm": "PPM-Brücke"
+      },
+      "recordTitle": "Pool-Ist-Wert erfassen",
+      "sourceRef": "URN der Bedarfsquelle",
+      "actualFte": "Ist-VZÄ",
+      "saveActual": "Pool-Ist-Wert speichern"
+    }
   },
   "res": {
     "title": "Resilienz",

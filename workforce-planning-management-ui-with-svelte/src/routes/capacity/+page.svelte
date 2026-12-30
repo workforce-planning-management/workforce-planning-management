@@ -18,6 +18,7 @@
     type CapacityView,
   } from "#lib/api/wpm.js";
   import CapacityHeatmap from "#lib/components/CapacityHeatmap.svelte";
+  import PlannedVsActual from "#lib/components/PlannedVsActual.svelte";
   import OrgPicker from "#lib/components/OrgPicker.svelte";
   import WriteResult from "#lib/components/WriteResult.svelte";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -263,6 +264,8 @@
     {#if choicesError}<ErrorNote testid="choices-error" message={choicesError} />{/if}
     <WriteResult {failed} />
   </section>
+
+  <PlannedVsActual {org} pools={view?.pools ?? []} {reload} />
 {/if}
 
 <style>

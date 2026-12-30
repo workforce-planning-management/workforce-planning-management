@@ -2227,7 +2227,42 @@
     "demandTitle": "Et programs krav på en pulje",
     "fte": "FTE for måneden",
     "saveClaim": "Gem krav",
-    "claimHint": "Et nyt krav er foreslået: det vises, men tæller ikke, før en startbeslutning gør det aktivt."
+    "claimHint": "Et nyt krav er foreslået: det vises, men tæller ikke, før en startbeslutning gør det aktivt.",
+    "pva": {
+      "title": "Planlagt mod faktisk",
+      "lead": "Samlet FTE pr. kompetencepulje, efterspørgselskilde og kalendermåned — aldrig pr. person. Måneder uden registreret faktisk forbliver ukendte, aldrig nul.",
+      "basis": "Planlægningsgrundlag",
+      "basisKind": {
+        "active_claim": "Aktive efterspørgselskrav",
+        "confirmed_allocations": "Bekræftede allokeringer"
+      },
+      "none": "Ingen planlagt efterspørgsel eller registrerede faktiske tal i dette vindue.",
+      "cumulativeLine": "Planlagt {planned} FTE (kendte måneder {plannedKnown}), faktisk {actual} FTE, akkumuleret afvigelse {variance} FTE",
+      "complete": "{known} af {known} måneder registreret",
+      "partial": "{known} måneder registreret, {unknown} ukendte",
+      "colPlanned": "Planlagt FTE",
+      "colActual": "Faktisk FTE",
+      "colVariance": "Afvigelse FTE",
+      "colStatus": "Stilling",
+      "colSource": "Faktisk kilde",
+      "colRecorded": "Registreret",
+      "colAge": "Alder",
+      "ageDays": "{days} dage",
+      "status": {
+        "unknown": "Ukendt",
+        "over": "Over planen",
+        "under": "Under planen",
+        "on_plan": "På plan"
+      },
+      "source": {
+        "pool_owner": "Puljeejer",
+        "ppm": "PPM-bro"
+      },
+      "recordTitle": "Registrer puljens faktiske forbrug",
+      "sourceRef": "URN for efterspørgselskilde",
+      "actualFte": "Faktisk FTE",
+      "saveActual": "Gem faktisk forbrug"
+    }
   },
   "res": {
     "title": "Robusthed",

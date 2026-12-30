@@ -2236,7 +2236,42 @@
     "demandTitle": "Reivindicação de um programa sobre um grupo",
     "fte": "FTE do mês",
     "saveClaim": "Guardar a reivindicação",
-    "claimHint": "Uma nova reivindicação é proposta: é mostrada, mas só conta quando uma decisão de início a torna ativa."
+    "claimHint": "Uma nova reivindicação é proposta: é mostrada, mas só conta quando uma decisão de início a torna ativa.",
+    "pva": {
+      "title": "Planejado versus realizado",
+      "lead": "ETI agregado por grupo de competências, fonte de demanda e mês calendário — nunca por pessoa. Meses sem realizado registrado permanecem desconhecidos, nunca zero.",
+      "basis": "Base do planejado",
+      "basisKind": {
+        "active_claim": "Demandas ativas",
+        "confirmed_allocations": "Alocações confirmadas"
+      },
+      "none": "Nenhuma demanda planejada ou realizado registrado nesta janela.",
+      "cumulativeLine": "Planejado {planned} ETI (meses conhecidos {plannedKnown}), realizado {actual} ETI, variação acumulada {variance} ETI",
+      "complete": "{known} de {known} meses registrados",
+      "partial": "{known} meses registrados, {unknown} desconhecidos",
+      "colPlanned": "ETI planejado",
+      "colActual": "ETI realizado",
+      "colVariance": "Variação ETI",
+      "colStatus": "Situação",
+      "colSource": "Fonte do realizado",
+      "colRecorded": "Registrado em",
+      "colAge": "Idade",
+      "ageDays": "{days} dias",
+      "status": {
+        "unknown": "Desconhecido",
+        "over": "Acima do plano",
+        "under": "Abaixo do plano",
+        "on_plan": "No plano"
+      },
+      "source": {
+        "pool_owner": "Responsável pelo grupo",
+        "ppm": "Ponte PPM"
+      },
+      "recordTitle": "Registrar realizado do grupo",
+      "sourceRef": "URN da fonte de demanda",
+      "actualFte": "ETI realizado",
+      "saveActual": "Salvar realizado do grupo"
+    }
   },
   "res": {
     "title": "Resiliência",

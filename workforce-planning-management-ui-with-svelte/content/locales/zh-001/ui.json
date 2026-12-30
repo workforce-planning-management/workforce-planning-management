@@ -2218,7 +2218,42 @@
     "demandTitle": "项目对技能池的申请",
     "fte": "该月 FTE",
     "saveClaim": "保存申请",
-    "claimHint": "新申请为“拟议”状态：会显示，但在启动决定使其生效之前不计入。"
+    "claimHint": "新申请为“拟议”状态：会显示，但在启动决定使其生效之前不计入。",
+    "pva": {
+      "title": "计划与实际对比",
+      "lead": "按技能池、需求来源与自然月汇总的 FTE，绝不涉及个人。未记录实际的月份保持未知，绝不视为零。",
+      "basis": "计划依据",
+      "basisKind": {
+        "active_claim": "有效需求申报",
+        "confirmed_allocations": "已确认分配"
+      },
+      "none": "此窗口内没有计划需求或已记录的实际数据。",
+      "cumulativeLine": "计划 {planned} FTE（已知月份 {plannedKnown}），实际 {actual} FTE，累计偏差 {variance} FTE",
+      "complete": "已记录 {known}/{known} 个月",
+      "partial": "已记录 {known} 个月，{unknown} 个月未知",
+      "colPlanned": "计划 FTE",
+      "colActual": "实际 FTE",
+      "colVariance": "偏差 FTE",
+      "colStatus": "状态",
+      "colSource": "实际来源",
+      "colRecorded": "记录时间",
+      "colAge": "数据龄期",
+      "ageDays": "{days} 天",
+      "status": {
+        "unknown": "未知",
+        "over": "超出计划",
+        "under": "低于计划",
+        "on_plan": "符合计划"
+      },
+      "source": {
+        "pool_owner": "技能池负责人",
+        "ppm": "PPM 桥接"
+      },
+      "recordTitle": "记录技能池实际值",
+      "sourceRef": "需求来源 URN",
+      "actualFte": "实际 FTE",
+      "saveActual": "保存技能池实际值"
+    }
   },
   "res": {
     "title": "韧性",

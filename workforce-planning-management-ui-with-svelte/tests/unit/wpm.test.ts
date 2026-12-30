@@ -543,6 +543,20 @@ describe("api path map", () => {
     await wpm.listWebhookDeliveries("s1");
     await wpm.listWebhookDeliveries("s1", { status: "given_up", limit: 50 });
     await wpm.replayWebhookDeliveries("s1", ["d1", "d2"]);
+    await wpm.plannedVsActual("organization:abc");
+    await wpm.plannedVsActual("organization:abc", {
+      from: "2026-10-01",
+      months: 3,
+      pool: "pool1",
+      source: "thing:p",
+    });
+    await wpm.recordPoolActual({
+      pool_pid: "pool1",
+      source_ref: "thing:p",
+      month: "2026-10-01",
+      actual_fte_centi: 120,
+      source: "pool_owner",
+    });
     expect(calls).toEqual([
       "/api/proxy/workers?department=engineering",
       "/api/proxy/workers/p1",
@@ -809,6 +823,9 @@ describe("api path map", () => {
       "/api/proxy/webhook-subscriptions/s1/deliveries",
       "/api/proxy/webhook-subscriptions/s1/deliveries?status=given_up&limit=50",
       "/api/proxy/webhook-subscriptions/s1/deliveries/replay",
+      "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc",
+      "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc&from=2026-10-01&months=3&pool=pool1&source=thing%3Ap",
+      "/api/proxy/capacity/actuals",
     ]);
     vi.unstubAllGlobals();
   });

@@ -2236,7 +2236,42 @@
     "demandTitle": "Reclamación de un programa sobre un grupo",
     "fte": "FTE del mes",
     "saveClaim": "Guardar la reclamación",
-    "claimHint": "Una reclamación nueva es propuesta: se muestra, pero no cuenta hasta que una decisión de inicio la activa."
+    "claimHint": "Una reclamación nueva es propuesta: se muestra, pero no cuenta hasta que una decisión de inicio la activa.",
+    "pva": {
+      "title": "Planificado frente a real",
+      "lead": "ETC agregado por grupo de competencias, fuente de demanda y mes natural — nunca por persona. Los meses sin dato real registrado siguen siendo desconocidos, nunca cero.",
+      "basis": "Base de planificación",
+      "basisKind": {
+        "active_claim": "Demandas activas",
+        "confirmed_allocations": "Asignaciones confirmadas"
+      },
+      "none": "No hay demanda planificada ni datos reales registrados en este periodo.",
+      "cumulativeLine": "Planificado {planned} ETC (meses conocidos {plannedKnown}), real {actual} ETC, variación acumulada {variance} ETC",
+      "complete": "{known} de {known} meses registrados",
+      "partial": "{known} meses registrados, {unknown} desconocidos",
+      "colPlanned": "ETC planificado",
+      "colActual": "ETC real",
+      "colVariance": "Variación ETC",
+      "colStatus": "Situación",
+      "colSource": "Fuente del dato real",
+      "colRecorded": "Registrado el",
+      "colAge": "Antigüedad",
+      "ageDays": "{days} días",
+      "status": {
+        "unknown": "Desconocido",
+        "over": "Por encima del plan",
+        "under": "Por debajo del plan",
+        "on_plan": "Según el plan"
+      },
+      "source": {
+        "pool_owner": "Responsable del grupo",
+        "ppm": "Puente PPM"
+      },
+      "recordTitle": "Registrar dato real del grupo",
+      "sourceRef": "URN de la fuente de demanda",
+      "actualFte": "ETC real",
+      "saveActual": "Guardar dato real"
+    }
   },
   "res": {
     "title": "Resiliencia",

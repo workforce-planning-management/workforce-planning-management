@@ -2227,7 +2227,42 @@
     "demandTitle": "Yêu cầu của một chương trình đối với một nhóm",
     "fte": "FTE cho tháng",
     "saveClaim": "Lưu yêu cầu",
-    "claimHint": "Yêu cầu mới ở trạng thái đề xuất: nó được hiển thị nhưng không được tính cho đến khi một quyết định bắt đầu biến nó thành đang hoạt động."
+    "claimHint": "Yêu cầu mới ở trạng thái đề xuất: nó được hiển thị nhưng không được tính cho đến khi một quyết định bắt đầu biến nó thành đang hoạt động.",
+    "pva": {
+      "title": "Kế hoạch so với thực tế",
+      "lead": "FTE tổng hợp theo nhóm kỹ năng, nguồn nhu cầu và tháng dương lịch — không bao giờ theo cá nhân. Tháng chưa ghi nhận thực tế vẫn là chưa rõ, không phải bằng không.",
+      "basis": "Cơ sở kế hoạch",
+      "basisKind": {
+        "active_claim": "Yêu cầu nhu cầu đang hoạt động",
+        "confirmed_allocations": "Phân bổ đã xác nhận"
+      },
+      "none": "Không có nhu cầu kế hoạch hay số liệu thực tế trong khoảng thời gian này.",
+      "cumulativeLine": "Kế hoạch {planned} FTE (tháng đã biết {plannedKnown}), thực tế {actual} FTE, chênh lệch lũy kế {variance} FTE",
+      "complete": "Đã ghi nhận {known}/{known} tháng",
+      "partial": "Đã ghi nhận {known} tháng, {unknown} chưa rõ",
+      "colPlanned": "FTE kế hoạch",
+      "colActual": "FTE thực tế",
+      "colVariance": "Chênh lệch FTE",
+      "colStatus": "Trạng thái",
+      "colSource": "Nguồn thực tế",
+      "colRecorded": "Thời điểm ghi nhận",
+      "colAge": "Độ cũ",
+      "ageDays": "{days} ngày",
+      "status": {
+        "unknown": "Chưa rõ",
+        "over": "Vượt kế hoạch",
+        "under": "Thấp hơn kế hoạch",
+        "on_plan": "Đúng kế hoạch"
+      },
+      "source": {
+        "pool_owner": "Chủ nhóm",
+        "ppm": "Cầu nối PPM"
+      },
+      "recordTitle": "Ghi nhận thực tế của nhóm",
+      "sourceRef": "URN nguồn nhu cầu",
+      "actualFte": "FTE thực tế",
+      "saveActual": "Lưu thực tế nhóm"
+    }
   },
   "res": {
     "title": "Khả năng chống chịu",
