@@ -6203,10 +6203,16 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   (`controllers/padr.rs`), `WORKFORCE_PLANNING_MANAGEMENT_LEARNING_DUE_SOON_DAYS` (`controllers/mandatory_learning.rs`) and the bridge base URLs
   (`clients.rs`) into the configuration read at start, and add a test that fails if `std::env::var` appears outside the
   configuration module. Needs WPM-T509. (S)
-- [ ] WPM-T511 **A planted marker never leaks.** For each module that can put text from a request or a record into an
+- [x] (2026-12-30) WPM-T511 **A planted marker never leaks.** For each module that can put text from a request or a record into an
   error, a log or a webhook, a test sends a distinctive marker through every failure path and asserts it is in neither
   the response nor the captured log. While doing so, scope each database assertion to the run's own keys, with a row
   count. (M)
+  **Done (2026-12-30):** added `workforce-planning-management-service-with-rust/tests/marker_non_leakage.rs` (standalone
+  binary capturing all `tracing` logs at `DEBUG` level) planting `WPM-PLANTED-MARKER-9F3A7C2E` across directory queries,
+  `Authorization`/`X-Request-Id`/`User-Agent` headers, invalid worker PIDs, invalid/clashing `Idempotency-Key`s, worker
+  `display_name`, outbound webhook delivery on `500` and `400` responses that echo the marker back, expense claims/items
+  (valid + `422` invalid) and their `audit_logs`, leave requests and worker erasure, and `/metrics.prom` — with every DB
+  assertion scoped to the run's own keys and exact row count. Verified against live PostgreSQL (`1 passed, 0 failed`).
 - [x] (2026-11-17) WPM-T512 **List the requirements no test cites** (WPM-R251). `scripts/trace.py` reads the WPM-R ids marked built and
   the citations in `tests/`, `src/**/tests` and the UI's tests, and prints those with none. Report only, so the first run
   shows the size of the gap. (M)
