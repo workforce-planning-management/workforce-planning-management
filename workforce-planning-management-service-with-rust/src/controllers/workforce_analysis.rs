@@ -247,8 +247,9 @@ async fn analyze_workforce(
     let dimension_names: Vec<&'static str> =
         query.dimensions.iter().map(|d| d.as_str()).collect();
 
+    let mut tx = pool.begin().await?;
     db::audit(
-        &mut *pool.acquire().await?,
+        &mut tx,
         "organization",
         Uuid::nil(),
         "workforce_analysis_read",
@@ -265,6 +266,7 @@ async fn analyze_workforce(
         })),
     )
     .await?;
+    tx.commit().await?;
 
     format::json(json!({
         "organization": org,
