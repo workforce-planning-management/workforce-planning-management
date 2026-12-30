@@ -19,9 +19,9 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Rust unit tests (`#[test]` in `src/`) | 1699 |
 | Rust request tests (`tests/requests/`) | 382 |
 | Rust test binaries beside the request suite | 28 |
-| Front-end unit test files | 77 |
-| Front-end unit tests (`it(` / `test(`) | 497 |
-| Playwright tests (`test(`) | 527 |
+| Front-end unit test files | 78 |
+| Front-end unit tests (`it(` / `test(`) | 499 |
+| Playwright tests (`test(`) | 538 |
 | Front-end pages (`+page.svelte`) | 75 |
 | Content locales | 25 |
 | Topic files in `spec/` (not counting this one) | 77 |

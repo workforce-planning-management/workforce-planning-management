@@ -288,3 +288,87 @@ test("shows internal-first panel when creating a contractor requisition on /requ
     "Contractor requisition",
   );
 });
+
+test("handles empty signals, signals read error, internal-first validation, and history error", async ({
+  page,
+}) => {
+  await base(page);
+  await json(page, "**/api/proxy/role-profiles", [
+    { pid: ROLE_PID, job_title: "Platform Lead" },
+  ]);
+  await json(page, "**/api/proxy/skills", []);
+  await json(page, "**/api/proxy/capacity?*", CAPACITY);
+  await json(page, "**/api/proxy/capacity/signals?*", {
+    organization_ref: ORG,
+    from: "2027-01-01",
+    months: ["2027-01-01"],
+    slack_threshold_bp: 8000,
+    pools: [
+      {
+        pool_pid: OVER_POOL,
+        pool_name: "Core Platform",
+        cells: [
+          { month: "2027-01-01", status: "unknown", free_fte_centi: null },
+        ],
+      },
+    ],
+    critical_conflicts: [],
+    reallocation_suggestions: [],
+    advisory: "Advisory only.",
+  });
+  await json(page, "**/api/proxy/capacity/planned-vs-actual?*", {
+    organization_ref: ORG,
+    as_of: "2026-12-30",
+    from: "2027-01-01",
+    months: 1,
+    planned_basis: "active_claim",
+    series: [],
+  });
+  await json(page, "**/api/proxy/service-floors?*", []);
+  await json(page, "**/api/proxy/service-delivery?*", []);
+  await json(page, "**/api/proxy/capacity/internal-first/decisions?*", []);
+  await json(page, "**/api/proxy/capacity/internal-first?*", {
+    organization_ref: ORG,
+    month: "2027-01-01",
+    slack_threshold_bp: 8000,
+    check: {
+      kind: "contractor_requisition",
+      requested_fte_centi: 100,
+      total_matching_slack_centi: 0,
+      matching_pools: [],
+      reason_required: false,
+    },
+    advisory: "Advisory only.",
+  });
+
+  await page.goto("/capacity");
+  await expect(page.getByTestId("signals-no-slack")).toBeVisible();
+  await expect(page.getByTestId("signals-no-conflicts")).toBeVisible();
+  await expect(page.getByTestId("signals-no-suggestions")).toBeVisible();
+  await expect(page.getByTestId("if-history-none")).toBeVisible();
+
+  // Switch kind to contractor_requisition, trigger invalid FTE validation error, then run no-slack check.
+  await page.getByTestId("if-kind").selectOption("contractor_requisition");
+  await page.getByTestId("if-role").selectOption(ROLE_PID);
+  await page.getByTestId("if-month").fill("2027-01-01");
+  await page.getByTestId("if-fte").fill("0");
+  await page.getByTestId("if-check-submit").click();
+  await expect(page.getByTestId("if-validation-error")).toBeVisible();
+
+  await page.getByTestId("if-fte").fill("1");
+  await page.getByTestId("if-check-submit").click();
+  await expect(page.getByTestId("if-check-result")).toContainText("0.00");
+
+  // Reload with signals 500 and decisions 500 -> both show their ErrorNote.
+  await page.unroute("**/api/proxy/capacity/signals?*");
+  await page.route("**/api/proxy/capacity/signals?*", (r) =>
+    r.fulfill({ status: 500, json: { error: "signals fail" } }),
+  );
+  await page.unroute("**/api/proxy/capacity/internal-first/decisions?*");
+  await page.route("**/api/proxy/capacity/internal-first/decisions?*", (r) =>
+    r.fulfill({ status: 500, json: { error: "decisions fail" } }),
+  );
+  await page.reload();
+  await expect(page.getByTestId("signals-error")).toBeVisible();
+  await expect(page.getByTestId("if-history-error")).toBeVisible();
+});

@@ -9289,8 +9289,16 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       `tests/e2e/coverage-push.spec.ts` covering `metrics`, `pay-scales`, `capacity`,
       `RoleProfileDetail`, and `pay-gap`. **Verified locally:** 77 unit files (631 tests) and
       747 passed / 19 skipped Chromium tests with a stubbed API covered **97.10%** (14,839 of
-      15,282 lines; 443 lines unexecuted). The floor rose to **97.0%**. **Left:** 443 lines
-      unexecuted toward the 99% target; live API and hosted CI were not run.
+      15,282 lines; 443 lines unexecuted). The floor rose to **97.0%**.
+      After adding `ServiceFloorsPanel` (`WPM-T561`), `AllocationSignalsPanel`, and
+      `InternalFirstPanel` (`WPM-T563`), added `tests/unit/verify-server.test.ts` (bringing
+      `src/routes/verify/+page.server.ts` to 100%) and `tests/e2e/coverage-push-2.spec.ts`
+      covering `/oversight`, `/bargaining`, `/change`, `/allocations`, `EscoOccupationSeed`,
+      `/decision-gates`, `/pay-range`, `/me/payslips`, `/me/goals`, and `SeparationPanel`.
+      **Verified locally:** 78 unit files (633 tests) and 762 passed / 19 skipped Chromium
+      tests with a stubbed API covered **97.53%** (15,363 of 15,752 lines; 389 lines
+      unexecuted). The floor rose to **97.45%**. **Left:** 389 lines unexecuted toward the
+      99% target; live API and hosted CI were not run.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four
