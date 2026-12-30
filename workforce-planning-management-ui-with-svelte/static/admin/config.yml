@@ -2315,6 +2315,15 @@ collections:
                   - { name: "erased", label: "Erased", widget: string, required: false, i18n: true }
                   - { name: "counted_from", label: "Counted_from", widget: string, required: false, i18n: true }
                   - { name: "window_partial", label: "Window_partial", widget: text, required: false, i18n: true }
+                  - { name: "grade_differences", label: "Grade_differences", widget: string, required: false, i18n: true }
+                  - { name: "grade_differences_note", label: "Grade_differences_note", widget: text, required: false, i18n: true }
+                  - { name: "grade_differences_summary", label: "Grade_differences_summary", widget: text, required: false, i18n: true }
+                  - { name: "grade_differences_none", label: "Grade_differences_none", widget: string, required: false, i18n: true }
+                  - { name: "post_grade_col", label: "Post_grade_col", widget: string, required: false, i18n: true }
+                  - { name: "holder_pay_col", label: "Holder_pay_col", widget: string, required: false, i18n: true }
+                  - { name: "difference_col", label: "Difference_col", widget: string, required: false, i18n: true }
+                  - { name: "grade_diff_band_differs", label: "Grade_diff_band_differs", widget: string, required: false, i18n: true }
+                  - { name: "grade_diff_pay_point_differs", label: "Grade_diff_pay_point_differs", widget: string, required: false, i18n: true }
               - name: "orgshape"
                 label: "Orgshape"
                 widget: object
@@ -5057,3 +5066,23 @@ collections:
                   - { name: "delivered", label: "Delivered", widget: string, required: false, i18n: true }
                   - { name: "rejected", label: "Rejected", widget: string, required: false, i18n: true }
                   - { name: "given_up", label: "Given_up", widget: string, required: false, i18n: true }
+          - name: "assignments"
+            label: "Assignments"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "totalFte", label: "Total Fte", widget: string, required: false, i18n: true }
+              - { name: "none", label: "None", widget: string, required: false, i18n: true }
+              - { name: "colTitle", label: "Col Title", widget: string, required: false, i18n: true }
+              - { name: "colDepartment", label: "Col Department", widget: string, required: false, i18n: true }
+              - { name: "colFte", label: "Col Fte", widget: string, required: false, i18n: true }
+              - { name: "colState", label: "Col State", widget: string, required: false, i18n: true }
+              - { name: "colGrade", label: "Col Grade", widget: string, required: false, i18n: true }
+              - { name: "current", label: "Current", widget: string, required: false, i18n: true }
+              - { name: "ended", label: "Ended", widget: string, required: false, i18n: true }
+              - { name: "gradeHeading", label: "Grade Heading", widget: string, required: false, i18n: true }
+              - { name: "chooseAssignment", label: "Choose Assignment", widget: string, required: false, i18n: true }

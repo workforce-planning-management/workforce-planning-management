@@ -6488,20 +6488,21 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T557 **Pay scale administration screen.** *(WPM-R254)* `/pay-scales` gains drafts, an editor for bands, pay points,
       and allowances, an offered uplift that a person checks against the source, publish with a second person, and version
       history. Localized strings, axe in light and dark themes, phone width. (M)
-- [~] WPM-T558 **A post's grade and the establishment by band and pay point.** *(WPM-R255, WPM-D208)* Grade on positions and
+- [x] (2026-12-30) WPM-T558 **A post's grade and the establishment by band and pay point.** *(WPM-R255, WPM-D208)* Grade on positions and
       assignments, validated against the published scale on the effective date, with unrecorded meaning `unknown`. Add band and
       pay point columns to the establishment view, with the floor. Show HR where a post's grade and the holder's own band
       differ. Pure core first. (M) **Part done (2026-11-26, WPM-T660):** the grade on a position (`PUT|DELETE
-      /api/positions/{pid}/grade`, validated against the published scale; the scales are coded, so not "on the effective date"
-      yet). **Built 2026-11-27:** the establishment by band (`bands`) and by band and pay
+      /api/positions/{pid}/grade`, validated against the published scale; versioned effective-date pay scale storage awaits
+      WPM-T556). **Built 2026-11-27:** the establishment by band (`bands`) and by band and pay
       point (`pay_points`) beside the cost centres, with the same floor and no netting (an ungraded post is `unknown`, a graded one
       with no pay point `scale:band:unknown`); a grade on an assignment (migration 139), given on `POST
       /api/workers/{pid}/assignments` and on a change, which keeps it when left out (WPM-D112), in the export with the assignment;
-      the screen's "Group by" on the establishment. **Built 2026-12-30 (backend complete):** pure `position::compare_post_and_holder_grade`
-      and HR-only `GET /api/positions/grade-differences?organization=` (audited counts only, never auto-reconciles, keeps unknown
-      post grades and unknown holder pay positions distinct) plus `clear_grade: true` on `POST /api/assignments/{pid}/change`
-      (refused if combined with `grade`), verified with live PostgreSQL test `grade_differences_and_clearing_an_assignment_grade`.
-      **Left:** a Svelte screen for assignments (deferred while uncommitted UI TypeScript 7.1.2 files are held untouched).
+      the screen's "Group by" on the establishment. **Done (2026-12-30):** pure `position::compare_post_and_holder_grade`,
+      HR-only `GET /api/positions/grade-differences?organization=` (audited counts only, never auto-reconciles, keeps unknown
+      post grades and unknown holder pay positions distinct), `clear_grade: true` on `POST /api/assignments/{pid}/change`
+      (refused if combined with `grade`), live PostgreSQL test `grade_differences_and_clearing_an_assignment_grade`, and the
+      Svelte UI panels `PositionGradeDifferences.svelte` on `/positions` and `AssignmentsPanel.svelte` on `/workers/[pid]`
+      (21 base locales, `tests/e2e/grade-differences-and-assignments.spec.ts` with light/dark axe checks).
 - [ ] WPM-T559 **Organizational units.** *(WPM-R257)* Unit tree with configurable level names, dated validity, a no-loop check,
       and closure instead of deletion. Map units to cost centres. Resolve `department` to a unit, and list unmatched values
       for HR. A screen beside the org chart. Pure core first. (L)

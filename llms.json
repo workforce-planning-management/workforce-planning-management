@@ -17,7 +17,7 @@
       "service_unit_declared": 1698,
       "service_request_declared": 379,
       "ui_unit_declared": 488,
-      "ui_e2e_declared": 510,
+      "ui_e2e_declared": 512,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
     "migrations": 161,

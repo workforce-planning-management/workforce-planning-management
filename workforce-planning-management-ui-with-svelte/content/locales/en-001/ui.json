@@ -1584,7 +1584,16 @@
       "still_holds": "Holds it now",
       "erased": "Erased",
       "counted_from": "Counted from",
-      "window_partial": "This post's history is shorter than 36 months, so it is counted from the day its history begins."
+      "window_partial": "This post's history is shorter than 36 months, so it is counted from the day its history begins.",
+      "grade_differences": "Post grade and holder pay-position differences",
+      "grade_differences_note": "Evidence for HR only — protected pay, acting up, and trainees are legitimate reasons for a difference. Nothing is reconciled automatically.",
+      "grade_differences_summary": "{held} held posts: {matched} matched, {bandDiffers} band differs, {payPointDiffers} pay point differs, {unknownPost} unknown post grade, {unknownHolder} unknown holder pay position.",
+      "grade_differences_none": "No differences between graded posts and holders with recorded pay positions.",
+      "post_grade_col": "Post grade",
+      "holder_pay_col": "Holder pay position",
+      "difference_col": "Difference kind",
+      "grade_diff_band_differs": "Band differs",
+      "grade_diff_pay_point_differs": "Pay point differs"
     },
     "orgshape": {
       "page_title": "The organization now and as planned — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Rejected (not retried)",
       "given_up": "Given up"
     }
+  },
+  "assignments": {
+    "title": "Assignments and grades",
+    "lead": "Jobs this worker holds and has held, with each assignment's recorded pay-scale grade. Unrecorded grades remain unknown.",
+    "totalFte": "Current total FTE: {fte}",
+    "none": "No assignments recorded.",
+    "colTitle": "Job title",
+    "colDepartment": "Department",
+    "colFte": "FTE",
+    "colState": "Assignment state",
+    "colGrade": "Recorded grade",
+    "current": "In force",
+    "ended": "Ended",
+    "gradeHeading": "Change or clear assignment grade",
+    "chooseAssignment": "Current assignment"
   }
 }

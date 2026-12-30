@@ -1584,7 +1584,16 @@
       "still_holds": "Hat sie jetzt inne",
       "erased": "Gelöscht",
       "counted_from": "Gezählt ab",
-      "window_partial": "Die Historie dieser Stelle ist kürzer als 36 Monate, daher wird ab dem Tag gezählt, an dem ihre Historie beginnt."
+      "window_partial": "Die Historie dieser Stelle ist kürzer als 36 Monate, daher wird ab dem Tag gezählt, an dem ihre Historie beginnt.",
+      "grade_differences": "Abweichungen zwischen Stellenbewertung und Eingruppierung",
+      "grade_differences_note": "Nur Nachweis für die Personalabteilung — Besitzstand, vorübergehende Vertretung und Ausbildung sind legitime Gründe für eine Abweichung. Nichts wird automatisch angeglichen.",
+      "grade_differences_summary": "{held} besetzte Stellen: {matched} übereinstimmend, {bandDiffers} Entgeltgruppe weicht ab, {payPointDiffers} Stufe weicht ab, {unknownPost} Stellenbewertung unbekannt, {unknownHolder} Eingruppierung unbekannt.",
+      "grade_differences_none": "Keine Abweichungen zwischen bewerteten Stellen und besetzenden Personen mit erfasster Eingruppierung.",
+      "post_grade_col": "Stellenbewertung",
+      "holder_pay_col": "Eingruppierung der Person",
+      "difference_col": "Art der Abweichung",
+      "grade_diff_band_differs": "Entgeltgruppe weicht ab",
+      "grade_diff_pay_point_differs": "Stufe weicht ab"
     },
     "orgshape": {
       "page_title": "Die Organisation jetzt und wie geplant — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Abgelehnt (kein Neuversuch)",
       "given_up": "Aufgegeben"
     }
+  },
+  "assignments": {
+    "title": "Zuordnungen und Bewertungen",
+    "lead": "Tätigkeiten dieser Person mit der jeweils hinterlegten Tarifbewertung. Nicht erfasste Bewertungen bleiben unbekannt.",
+    "totalFte": "Aktuelle Gesamt-VZÄ: {fte}",
+    "none": "Keine Zuordnungen erfasst.",
+    "colTitle": "Tätigkeitsbezeichnung",
+    "colDepartment": "Abteilung",
+    "colFte": "VZÄ",
+    "colState": "Zuordnungsstatus",
+    "colGrade": "Erfasste Bewertung",
+    "current": "Aktiv",
+    "ended": "Beendet",
+    "gradeHeading": "Bewertung der Zuordnung ändern oder löschen",
+    "chooseAssignment": "Aktuelle Zuordnung"
   }
 }

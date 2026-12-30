@@ -557,6 +557,8 @@ describe("api path map", () => {
       actual_fte_centi: 120,
       source: "pool_owner",
     });
+    await wpm.positionGradeDifferences("organization:abc");
+    await wpm.changeAssignment("as1", { clear_grade: true });
     expect(calls).toEqual([
       "/api/proxy/workers?department=engineering",
       "/api/proxy/workers/p1",
@@ -826,6 +828,8 @@ describe("api path map", () => {
       "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc",
       "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc&from=2026-10-01&months=3&pool=pool1&source=thing%3Ap",
       "/api/proxy/capacity/actuals",
+      "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
+      "/api/proxy/assignments/as1/change",
     ]);
     vi.unstubAllGlobals();
   });

@@ -1584,7 +1584,16 @@
       "still_holds": "Bezet haar nu",
       "erased": "Gewist",
       "counted_from": "Geteld vanaf",
-      "window_partial": "De geschiedenis van deze formatieplaats is korter dan 36 maanden, dus wordt ze geteld vanaf de dag waarop haar geschiedenis begint."
+      "window_partial": "De geschiedenis van deze formatieplaats is korter dan 36 maanden, dus wordt ze geteld vanaf de dag waarop haar geschiedenis begint.",
+      "grade_differences": "Verschillen tussen functieschaal en salarispositie van de houder",
+      "grade_differences_note": "Alleen bewijs voor HR — loongarantie, waarneming en trainees zijn legitieme redenen voor een verschil. Niets wordt automatisch gelijkgetrokken.",
+      "grade_differences_summary": "{held} bezette functies: {matched} overeenkomend, {bandDiffers} schaal verschilt, {payPointDiffers} trede verschilt, {unknownPost} functieschaal onbekend, {unknownHolder} salarispositie onbekend.",
+      "grade_differences_none": "Geen verschillen tussen ingeschaalde functies en houders met vastgelegde salarispositie.",
+      "post_grade_col": "Functieschaal",
+      "holder_pay_col": "Salarispositie houder",
+      "difference_col": "Soort verschil",
+      "grade_diff_band_differs": "Schaal verschilt",
+      "grade_diff_pay_point_differs": "Trede verschilt"
     },
     "orgshape": {
       "page_title": "De organisatie nu en zoals gepland — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Geweigerd (niet opnieuw geprobeerd)",
       "given_up": "Opgegeven"
     }
+  },
+  "assignments": {
+    "title": "Aanstellingen en schalen",
+    "lead": "Functies die deze medewerker vervult en heeft vervuld, met de vastgelegde schaal per aanstelling. Niet-vastgelegde schalen blijven onbekend.",
+    "totalFte": "Huidige totale FTE: {fte}",
+    "none": "Geen aanstellingen vastgelegd.",
+    "colTitle": "Functietitel",
+    "colDepartment": "Afdeling",
+    "colFte": "Voltijdsequivalent",
+    "colState": "Status aanstelling",
+    "colGrade": "Vastgelegde schaal",
+    "current": "Van kracht",
+    "ended": "Beëindigd",
+    "gradeHeading": "Schaal van aanstelling wijzigen of wissen",
+    "chooseAssignment": "Huidige aanstelling"
   }
 }

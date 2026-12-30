@@ -1576,7 +1576,16 @@
       "still_holds": "현재 담당 중",
       "erased": "삭제됨",
       "counted_from": "기산일",
-      "window_partial": "이 직위의 이력은 36개월보다 짧아서 이력이 시작된 날부터 계산합니다."
+      "window_partial": "이 직위의 이력은 36개월보다 짧아서 이력이 시작된 날부터 계산합니다.",
+      "grade_differences": "직위 등급과 재직자 급여 위치 차이",
+      "grade_differences_note": "인사팀 확인용 근거입니다. 보호 급여, 직무 대행, 수습 등은 정당한 차이 사유이며 자동으로 조정되지 않습니다.",
+      "grade_differences_summary": "충원 직위 {held}건: 일치 {matched}, 밴드 차이 {bandDiffers}, 호봉 차이 {payPointDiffers}, 직위 등급 미상 {unknownPost}, 재직자 급여 위치 미상 {unknownHolder}.",
+      "grade_differences_none": "등급이 부여된 직위와 급여 위치가 기록된 재직자 사이에 차이가 없습니다.",
+      "post_grade_col": "직위 등급",
+      "holder_pay_col": "재직자 급여 위치",
+      "difference_col": "차이 유형",
+      "grade_diff_band_differs": "밴드 차이",
+      "grade_diff_pay_point_differs": "호봉 차이"
     },
     "orgshape": {
       "page_title": "현재 조직과 계획된 조직 — WPM",
@@ -3735,5 +3744,20 @@
       "rejected": "거부됨 (재시도 안 함)",
       "given_up": "전송 포기"
     }
+  },
+  "assignments": {
+    "title": "배치 및 등급",
+    "lead": "이 직원이 현재 및 과거에 맡은 직무와 각 배치에 기록된 급여 등급입니다. 기록되지 않은 등급은 미상으로 남습니다.",
+    "totalFte": "현재 총 FTE: {fte}",
+    "none": "기록된 배치가 없습니다.",
+    "colTitle": "직무명",
+    "colDepartment": "부서",
+    "colFte": "전일제 환산",
+    "colState": "배치 상태",
+    "colGrade": "기록된 등급",
+    "current": "유효",
+    "ended": "종료됨",
+    "gradeHeading": "배치 등급 변경 또는 해제",
+    "chooseAssignment": "현재 배치"
   }
 }

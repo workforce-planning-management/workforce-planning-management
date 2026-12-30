@@ -1584,7 +1584,16 @@
       "still_holds": "Besidder den nu",
       "erased": "Slettet",
       "counted_from": "Talt fra",
-      "window_partial": "Denne stillings historik er kortere end 36 måneder, så den tælles fra den dag, dens historik begynder."
+      "window_partial": "Denne stillings historik er kortere end 36 måneder, så den tælles fra den dag, dens historik begynder.",
+      "grade_differences": "Forskelle mellem stillingsgrad og indehaverens løntrin",
+      "grade_differences_note": "Kun dokumentation til HR — beskyttet løn, konstituering og elever er gyldige årsager til en forskel. Intet udlignes automatisk.",
+      "grade_differences_summary": "{held} besatte stillinger: {matched} stemmer, {bandDiffers} lønbånd afviger, {payPointDiffers} løntrin afviger, {unknownPost} ukendt stillingsgrad, {unknownHolder} ukendt lønplacering.",
+      "grade_differences_none": "Ingen forskelle mellem klassificerede stillinger og indehavere med registreret lønplacering.",
+      "post_grade_col": "Stillingsgrad",
+      "holder_pay_col": "Indehaverens lønplacering",
+      "difference_col": "Afvigelsestype",
+      "grade_diff_band_differs": "Lønbånd afviger",
+      "grade_diff_pay_point_differs": "Løntrin afviger"
     },
     "orgshape": {
       "page_title": "Organisationen nu og som planlagt — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Afvist (forsøges ikke igen)",
       "given_up": "Opgivet"
     }
+  },
+  "assignments": {
+    "title": "Ansættelser og grader",
+    "lead": "Stillinger denne medarbejder har og har haft, med hver ansættelses registrerede lønskalagrad. Uregistrerede grader forbliver ukendte.",
+    "totalFte": "Nuværende samlet FTE: {fte}",
+    "none": "Ingen ansættelser registreret.",
+    "colTitle": "Stillingstitel",
+    "colDepartment": "Afdeling",
+    "colFte": "Fuldtidsækvivalent",
+    "colState": "Ansættelsestilstand",
+    "colGrade": "Registreret grad",
+    "current": "Gældende",
+    "ended": "Afsluttet",
+    "gradeHeading": "Ændr eller ryd ansættelsesgrad",
+    "chooseAssignment": "Nuværende ansættelse"
   }
 }

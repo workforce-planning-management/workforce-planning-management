@@ -7550,13 +7550,19 @@ export function deleteAllocation(
   return api(`/allocations/${pid}`, { method: "DELETE" });
 }
 
-/** One assignment as the allocation form needs it: what it is and whether it is in force. */
+/** One assignment as the allocation and grade panels need it: what it is, whether it is in force, and its grade. */
 export interface AssignmentSummary {
   pid: string;
   job_title: string;
   department: string;
   fte_percent: number;
   current: boolean;
+  is_primary?: boolean;
+  starts_on?: string;
+  ends_on?: string | null;
+  grade_scale?: string | null;
+  grade_band?: string | null;
+  grade_pay_point?: number | null;
 }
 
 /** The jobs a worker holds and has held (the worker and HR). */
@@ -7566,6 +7572,21 @@ export function getWorkerAssignments(workerPid: string): Promise<{
   assignments: AssignmentSummary[];
 }> {
   return api(`/workers/${workerPid}/assignments`);
+}
+
+/** Change an assignment from `effective_on` (defaults to today), including setting or clearing its grade (WPM-R255). */
+export function changeAssignment(
+  assignmentPid: string,
+  body: {
+    effective_on?: string;
+    grade?: { scale: string; band: string; pay_point?: number };
+    clear_grade?: boolean;
+  },
+): Promise<AssignmentSummary> {
+  return api(`/assignments/${assignmentPid}/change`, {
+    method: "POST",
+    body,
+  });
 }
 
 /** Allocate a share of one of a worker's assignments (HR and resource managers, not for themselves). */
@@ -7741,4 +7762,51 @@ export function recordPoolActual(body: {
   source?: PoolActualSource;
 }): Promise<RecordedPoolActual> {
   return api("/capacity/actuals", { method: "PUT", body });
+}
+
+export interface GradeDifferenceItem {
+  position_pid: string;
+  position_number: string | null;
+  cost_centre: string;
+  title: string;
+  worker_pid: string;
+  worker_number: string;
+  difference: "band_differs" | "pay_point_differs";
+  post_grade: {
+    scale: string | null;
+    band: string | null;
+    pay_point: number | null;
+  };
+  holder_pay_position: {
+    scale: string | null;
+    band: string | null;
+    step: number | null;
+  };
+}
+
+export interface GradeDifferencesSummary {
+  held_positions: number;
+  matched: number;
+  band_differs: number;
+  pay_point_differs: number;
+  unknown_post_grade: number;
+  unknown_holder_pay_position: number;
+}
+
+export interface PositionGradeDifferencesReport {
+  organization: string;
+  reconciled_automatically: boolean;
+  summary: GradeDifferencesSummary;
+  differences: GradeDifferenceItem[];
+}
+
+/** HR-only comparison of each held position's grade against its holder's own pay position (WPM-R255, WPM-D208). */
+export function positionGradeDifferences(
+  organization: string,
+  init?: FetchLike,
+): Promise<PositionGradeDifferencesReport> {
+  return api(
+    `/positions/grade-differences?organization=${encodeURIComponent(organization)}`,
+    init,
+  );
 }

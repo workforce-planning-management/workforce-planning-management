@@ -1592,7 +1592,16 @@
       "still_holds": "Ocupa-a agora",
       "erased": "Apagado",
       "counted_from": "Contado desde",
-      "window_partial": "O histórico desta posição é mais curto do que 36 meses, por isso é contado a partir do dia em que o seu histórico começa."
+      "window_partial": "O histórico desta posição é mais curto do que 36 meses, por isso é contado a partir do dia em que o seu histórico começa.",
+      "grade_differences": "Diferenças entre o grau do posto e a posição salarial do titular",
+      "grade_differences_note": "Apenas evidência para RH — salário protegido, substituição temporária e trainees são motivos legítimos. Nada é conciliado automaticamente.",
+      "grade_differences_summary": "{held} postos ocupados: {matched} compatíveis, {bandDiffers} faixa diferente, {payPointDiffers} nível diferente, {unknownPost} grau do posto desconhecido, {unknownHolder} posição salarial desconhecida.",
+      "grade_differences_none": "Nenhuma diferença entre postos classificados e titulares com posição salarial registrada.",
+      "post_grade_col": "Grau do posto",
+      "holder_pay_col": "Posição salarial do titular",
+      "difference_col": "Tipo de diferença",
+      "grade_diff_band_differs": "Faixa diferente",
+      "grade_diff_pay_point_differs": "Nível diferente"
     },
     "orgshape": {
       "page_title": "A organização agora e conforme o plano — WPM",
@@ -3755,5 +3764,20 @@
       "rejected": "Rejeitada (sem nova tentativa)",
       "given_up": "Desistida"
     }
+  },
+  "assignments": {
+    "title": "Alocações e graus",
+    "lead": "Cargos que este trabalhador ocupa e ocupou, com o grau salarial registrado de cada alocação. Graus não registrados permanecem desconhecidos.",
+    "totalFte": "ETI total atual: {fte}",
+    "none": "Nenhuma alocação registrada.",
+    "colTitle": "Cargo",
+    "colDepartment": "Departamento",
+    "colFte": "ETI",
+    "colState": "Estado da alocação",
+    "colGrade": "Grau registrado",
+    "current": "Vigente",
+    "ended": "Encerrada",
+    "gradeHeading": "Alterar ou limpar grau da alocação",
+    "chooseAssignment": "Alocação vigente"
   }
 }

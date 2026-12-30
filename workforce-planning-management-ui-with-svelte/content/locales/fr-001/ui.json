@@ -1592,7 +1592,16 @@
       "still_holds": "L'occupe actuellement",
       "erased": "Effacé",
       "counted_from": "Compté à partir du",
-      "window_partial": "L'historique de ce poste couvre moins de 36 mois ; il est donc compté à partir du jour où son historique commence."
+      "window_partial": "L'historique de ce poste couvre moins de 36 mois ; il est donc compté à partir du jour où son historique commence.",
+      "grade_differences": "Écarts entre le grade du poste et l'échelon du titulaire",
+      "grade_differences_note": "Constat réservé aux RH — maintien de salaire, intérim et stagiaires sont des motifs légitimes d'écart. Rien n'est aligné automatiquement.",
+      "grade_differences_summary": "{held} postes pourvus : {matched} concordants, {bandDiffers} bande différente, {payPointDiffers} échelon différent, {unknownPost} grade du poste inconnu, {unknownHolder} position salariale inconnue.",
+      "grade_differences_none": "Aucun écart entre les postes gradés et les titulaires ayant une position salariale enregistrée.",
+      "post_grade_col": "Grade du poste",
+      "holder_pay_col": "Position salariale du titulaire",
+      "difference_col": "Type d'écart",
+      "grade_diff_band_differs": "Bande différente",
+      "grade_diff_pay_point_differs": "Échelon différent"
     },
     "orgshape": {
       "page_title": "L'organisation aujourd'hui et selon le plan — WPM",
@@ -3755,5 +3764,20 @@
       "rejected": "Rejetée (sans réessai)",
       "given_up": "Abandonnée"
     }
+  },
+  "assignments": {
+    "title": "Affectations et grades",
+    "lead": "Postes occupés actuellement et par le passé par cette personne, avec le grade enregistré pour chaque affectation. Un grade non saisi reste inconnu.",
+    "totalFte": "ETP total actuel : {fte}",
+    "none": "Aucune affectation enregistrée.",
+    "colTitle": "Intitulé du poste",
+    "colDepartment": "Service",
+    "colFte": "ETP",
+    "colState": "État de l'affectation",
+    "colGrade": "Grade enregistré",
+    "current": "En cours",
+    "ended": "Terminée",
+    "gradeHeading": "Modifier ou effacer le grade d'affectation",
+    "chooseAssignment": "Affectation en cours"
   }
 }

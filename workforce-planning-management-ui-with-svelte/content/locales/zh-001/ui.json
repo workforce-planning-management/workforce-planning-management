@@ -1576,7 +1576,16 @@
       "still_holds": "现任",
       "erased": "已抹除",
       "counted_from": "起算日",
-      "window_partial": "该岗位的历史记录短于 36 个月，因此从其历史记录开始之日起计算。"
+      "window_partial": "该岗位的历史记录短于 36 个月，因此从其历史记录开始之日起计算。",
+      "grade_differences": "岗位职级与在岗人员薪级差异",
+      "grade_differences_note": "仅供人事核查——薪酬保护、代理履职和见习人员均属合理差异，系统绝不自动拉齐。",
+      "grade_differences_summary": "在岗岗位 {held} 个：一致 {matched}，职级不同 {bandDiffers}，薪点不同 {payPointDiffers}，岗位职级未知 {unknownPost}，在岗薪级未知 {unknownHolder}。",
+      "grade_differences_none": "已定级岗位与已记录薪级的在岗人员之间没有差异。",
+      "post_grade_col": "岗位职级",
+      "holder_pay_col": "在岗薪级",
+      "difference_col": "差异类型",
+      "grade_diff_band_differs": "职级不同",
+      "grade_diff_pay_point_differs": "薪点不同"
     },
     "orgshape": {
       "page_title": "组织现状与规划 — WPM",
@@ -3735,5 +3744,20 @@
       "rejected": "已拒绝（不再重试）",
       "given_up": "已放弃"
     }
+  },
+  "assignments": {
+    "title": "任职与职级",
+    "lead": "该员工当前及历次任职记录及其登记的薪级表职级。未登记的职级保持未知。",
+    "totalFte": "当前合计 FTE：{fte}",
+    "none": "尚未记录任职信息。",
+    "colTitle": "职位名称",
+    "colDepartment": "部门",
+    "colFte": "全职当量",
+    "colState": "任职状态",
+    "colGrade": "登记职级",
+    "current": "生效中",
+    "ended": "已结束",
+    "gradeHeading": "修改或清除任职职级",
+    "chooseAssignment": "当前任职"
   }
 }

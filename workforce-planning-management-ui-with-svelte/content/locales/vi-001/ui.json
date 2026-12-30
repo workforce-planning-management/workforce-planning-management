@@ -1584,7 +1584,16 @@
       "still_holds": "Đang đảm nhiệm",
       "erased": "Đã xóa vĩnh viễn",
       "counted_from": "Tính từ",
-      "window_partial": "Lịch sử của vị trí này ngắn hơn 36 tháng, nên được tính từ ngày lịch sử của nó bắt đầu."
+      "window_partial": "Lịch sử của vị trí này ngắn hơn 36 tháng, nên được tính từ ngày lịch sử của nó bắt đầu.",
+      "grade_differences": "Chênh lệch giữa ngạch vị trí và bậc lương của người đảm nhiệm",
+      "grade_differences_note": "Chỉ làm bằng chứng cho nhân sự — lương bảo lưu, kiêm nhiệm và thực tập sinh là lý do chính đáng. Không tự động điều chỉnh.",
+      "grade_differences_summary": "{held} vị trí có người giữ: {matched} khớp, {bandDiffers} khác ngạch, {payPointDiffers} khác bậc lương, {unknownPost} chưa rõ ngạch vị trí, {unknownHolder} chưa rõ bậc lương.",
+      "grade_differences_none": "Không có chênh lệch giữa vị trí đã gắn ngạch và người giữ có bậc lương ghi nhận.",
+      "post_grade_col": "Ngạch vị trí",
+      "holder_pay_col": "Bậc lương người giữ",
+      "difference_col": "Loại chênh lệch",
+      "grade_diff_band_differs": "Khác ngạch",
+      "grade_diff_pay_point_differs": "Khác bậc lương"
     },
     "orgshape": {
       "page_title": "Tổ chức hiện tại và theo kế hoạch — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Bị từ chối (không thử lại)",
       "given_up": "Đã từ bỏ"
     }
+  },
+  "assignments": {
+    "title": "Phân công và ngạch",
+    "lead": "Các công việc nhân viên này đang và đã đảm nhiệm kèm ngạch thang lương của từng phân công. Ngạch chưa ghi nhận vẫn là chưa rõ.",
+    "totalFte": "Tổng FTE hiện tại: {fte}",
+    "none": "Chưa có phân công nào được ghi nhận.",
+    "colTitle": "Chức danh",
+    "colDepartment": "Phòng ban",
+    "colFte": "Tương đương toàn thời gian",
+    "colState": "Trạng thái phân công",
+    "colGrade": "Ngạch đã ghi nhận",
+    "current": "Đang hiệu lực",
+    "ended": "Đã kết thúc",
+    "gradeHeading": "Đổi hoặc xóa ngạch phân công",
+    "chooseAssignment": "Phân công hiện tại"
   }
 }

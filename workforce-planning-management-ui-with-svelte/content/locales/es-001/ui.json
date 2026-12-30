@@ -1592,7 +1592,16 @@
       "still_holds": "Lo ocupa ahora",
       "erased": "Borrado",
       "counted_from": "Contado desde",
-      "window_partial": "El historial de este puesto es más corto que 36 meses, así que se cuenta desde el día en que empieza su historial."
+      "window_partial": "El historial de este puesto es más corto que 36 meses, así que se cuenta desde el día en que empieza su historial.",
+      "grade_differences": "Diferencias entre el grado del puesto y la posición salarial del titular",
+      "grade_differences_note": "Solo evidencia para RR. HH.: el salario protegido, las suplencias y el personal en formación son motivos legítimos. Nada se concilia automáticamente.",
+      "grade_differences_summary": "{held} puestos ocupados: {matched} coinciden, {bandDiffers} difiere la banda, {payPointDiffers} difiere el escalón, {unknownPost} grado del puesto desconocido, {unknownHolder} posición salarial desconocida.",
+      "grade_differences_none": "No hay diferencias entre los puestos clasificados y los titulares con posición salarial registrada.",
+      "post_grade_col": "Grado del puesto",
+      "holder_pay_col": "Posición salarial del titular",
+      "difference_col": "Tipo de diferencia",
+      "grade_diff_band_differs": "La banda difiere",
+      "grade_diff_pay_point_differs": "El escalón difiere"
     },
     "orgshape": {
       "page_title": "La organización ahora y según el plan — WPM",
@@ -3755,5 +3764,20 @@
       "rejected": "Rechazada (sin reintento)",
       "given_up": "Abandonada"
     }
+  },
+  "assignments": {
+    "title": "Asignaciones y grados",
+    "lead": "Puestos que esta persona ocupa y ha ocupado, con el grado salarial registrado de cada asignación. Los grados no registrados siguen siendo desconocidos.",
+    "totalFte": "ETC total actual: {fte}",
+    "none": "No hay asignaciones registradas.",
+    "colTitle": "Cargo",
+    "colDepartment": "Departamento",
+    "colFte": "ETC",
+    "colState": "Estado de la asignación",
+    "colGrade": "Grado registrado",
+    "current": "Vigente",
+    "ended": "Finalizada",
+    "gradeHeading": "Cambiar o borrar grado de la asignación",
+    "chooseAssignment": "Asignación vigente"
   }
 }

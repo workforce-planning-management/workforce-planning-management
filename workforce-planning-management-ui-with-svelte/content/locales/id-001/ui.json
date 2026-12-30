@@ -1576,7 +1576,16 @@
       "still_holds": "Memegangnya sekarang",
       "erased": "Dihapus permanen",
       "counted_from": "Dihitung sejak",
-      "window_partial": "Riwayat posisi ini lebih pendek dari 36 bulan, jadi dihitung sejak hari riwayatnya dimulai."
+      "window_partial": "Riwayat posisi ini lebih pendek dari 36 bulan, jadi dihitung sejak hari riwayatnya dimulai.",
+      "grade_differences": "Perbedaan tingkat jabatan dan posisi gaji pemegang",
+      "grade_differences_note": "Hanya bukti untuk SDM — gaji terlindungi, pelaksana tugas, dan peserta pelatihan adalah alasan sah untuk perbedaan. Tidak ada yang diselaraskan otomatis.",
+      "grade_differences_summary": "{held} jabatan terisi: {matched} cocok, {bandDiffers} golongan berbeda, {payPointDiffers} tingkat gaji berbeda, {unknownPost} tingkat jabatan tidak diketahui, {unknownHolder} posisi gaji tidak diketahui.",
+      "grade_differences_none": "Tidak ada perbedaan antara jabatan bertingkat dan pemegang dengan posisi gaji tercatat.",
+      "post_grade_col": "Tingkat jabatan",
+      "holder_pay_col": "Posisi gaji pemegang",
+      "difference_col": "Jenis perbedaan",
+      "grade_diff_band_differs": "Golongan berbeda",
+      "grade_diff_pay_point_differs": "Tingkat gaji berbeda"
     },
     "orgshape": {
       "page_title": "Organisasi sekarang dan menurut rencana — WPM",
@@ -3735,5 +3744,20 @@
       "rejected": "Ditolak (tidak dicoba ulang)",
       "given_up": "Dihentikan"
     }
+  },
+  "assignments": {
+    "title": "Penugasan dan tingkat",
+    "lead": "Pekerjaan yang dipegang dan pernah dipegang pekerja ini, beserta tingkat skala gaji tiap penugasan. Tingkat yang tidak dicatat tetap tidak diketahui.",
+    "totalFte": "Total FTE saat ini: {fte}",
+    "none": "Belum ada penugasan yang dicatat.",
+    "colTitle": "Jabatan",
+    "colDepartment": "Departemen",
+    "colFte": "Setara penuh waktu",
+    "colState": "Status penugasan",
+    "colGrade": "Tingkat tercatat",
+    "current": "Berlaku",
+    "ended": "Berakhir",
+    "gradeHeading": "Ubah atau hapus tingkat penugasan",
+    "chooseAssignment": "Penugasan saat ini"
   }
 }

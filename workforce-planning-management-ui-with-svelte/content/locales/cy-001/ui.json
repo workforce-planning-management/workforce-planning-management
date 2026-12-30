@@ -1616,7 +1616,16 @@
       "still_holds": "Yn ei dal nawr",
       "erased": "Wedi'i ddileu'n llwyr",
       "counted_from": "Cyfrifwyd o",
-      "window_partial": "Mae hanes y swydd hon yn fyrrach na 36 mis, felly caiff ei chyfrif o'r diwrnod y mae ei hanes yn dechrau."
+      "window_partial": "Mae hanes y swydd hon yn fyrrach na 36 mis, felly caiff ei chyfrif o'r diwrnod y mae ei hanes yn dechrau.",
+      "grade_differences": "Gwahaniaethau rhwng gradd y swydd a safle cyflog y deiliad",
+      "grade_differences_note": "Tystiolaeth i AD yn unig — mae cyflog gwarchodedig, dirprwyo a hyfforddeion yn rhesymau dilys dros wahaniaeth. Ni chaiff dim ei gysoni'n awtomatig.",
+      "grade_differences_summary": "{held} swydd â deiliad: {matched} yn cyd-fynd, {bandDiffers} â band gwahanol, {payPointDiffers} â phwynt cyflog gwahanol, {unknownPost} gradd swydd anhysbys, {unknownHolder} safle cyflog deiliad anhysbys.",
+      "grade_differences_none": "Dim gwahaniaethau rhwng swyddi graddedig a deiliaid â safle cyflog cofnodedig.",
+      "post_grade_col": "Gradd y swydd",
+      "holder_pay_col": "Safle cyflog y deiliad",
+      "difference_col": "Math o wahaniaeth",
+      "grade_diff_band_differs": "Band yn wahanol",
+      "grade_diff_pay_point_differs": "Pwynt cyflog yn wahanol"
     },
     "orgshape": {
       "page_title": "Y sefydliad nawr ac fel y cynllunnir — WPM",
@@ -3785,5 +3794,20 @@
       "rejected": "Gwrthodwyd (dim ail-ymdrech)",
       "given_up": "Wedi rhoi'r gorau iddi"
     }
+  },
+  "assignments": {
+    "title": "Aseiniadau a graddau",
+    "lead": "Swyddi mae'r gweithiwr hwn yn eu dal ac wedi'u dal, gyda gradd raddfa gyflog pob aseiniad. Mae graddau heb eu cofnodi yn aros yn anhysbys.",
+    "totalFte": "Cyfanswm FTE cyfredol: {fte}",
+    "none": "Dim aseiniadau wedi'u cofnodi.",
+    "colTitle": "Teitl y swydd",
+    "colDepartment": "Adran",
+    "colFte": "Cyfwerth llawn amser",
+    "colState": "Cyflwr aseiniad",
+    "colGrade": "Gradd gofnodedig",
+    "current": "Mewn grym",
+    "ended": "Wedi dod i ben",
+    "gradeHeading": "Newid neu glirio gradd aseiniad",
+    "chooseAssignment": "Aseiniad cyfredol"
   }
 }

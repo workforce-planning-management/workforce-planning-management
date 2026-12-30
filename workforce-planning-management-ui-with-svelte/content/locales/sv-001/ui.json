@@ -1584,7 +1584,16 @@
       "still_holds": "Innehar den nu",
       "erased": "Raderad",
       "counted_from": "Räknat från",
-      "window_partial": "Den här tjänstens historik är kortare än 36 månader, så den räknas från den dag dess historik börjar."
+      "window_partial": "Den här tjänstens historik är kortare än 36 månader, så den räknas från den dag dess historik börjar.",
+      "grade_differences": "Skillnader mellan befattningsgrad och innehavarens löneplacering",
+      "grade_differences_note": "Endast underlag för HR — skyddad lön, tillförordnande och praktikanter är giltiga skäl till skillnad. Inget jämkas automatiskt.",
+      "grade_differences_summary": "{held} tillsatta befattningar: {matched} överensstämmer, {bandDiffers} löneband skiljer, {payPointDiffers} lönesteg skiljer, {unknownPost} okänd befattningsgrad, {unknownHolder} okänd löneplacering.",
+      "grade_differences_none": "Inga skillnader mellan graderade befattningar och innehavare med registrerad löneplacering.",
+      "post_grade_col": "Befattningsgrad",
+      "holder_pay_col": "Innehavarens löneplacering",
+      "difference_col": "Typ av skillnad",
+      "grade_diff_band_differs": "Löneband skiljer",
+      "grade_diff_pay_point_differs": "Lönesteg skiljer"
     },
     "orgshape": {
       "page_title": "Organisationen nu och enligt plan — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Avvisad (försöks ej igen)",
       "given_up": "Uppgiven"
     }
+  },
+  "assignments": {
+    "title": "Förordnanden och grader",
+    "lead": "Befattningar som denna medarbetare innehar och har innehaft, med registrerad löneskalagrad per förordnande. Oregistrerade grader förblir okända.",
+    "totalFte": "Aktuell total FTE: {fte}",
+    "none": "Inga förordnanden registrerade.",
+    "colTitle": "Befattningstitel",
+    "colDepartment": "Avdelning",
+    "colFte": "Heltidsekvivalent",
+    "colState": "Förordnandestatus",
+    "colGrade": "Registrerad grad",
+    "current": "Gällande",
+    "ended": "Avslutat",
+    "gradeHeading": "Ändra eller rensa förordnandegrad",
+    "chooseAssignment": "Nuvarande förordnande"
   }
 }

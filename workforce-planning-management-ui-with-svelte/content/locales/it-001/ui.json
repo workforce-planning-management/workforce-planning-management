@@ -1592,7 +1592,16 @@
       "still_holds": "La occupa ora",
       "erased": "Cancellato",
       "counted_from": "Contato dal",
-      "window_partial": "Lo storico di questa posizione è più breve di 36 mesi, quindi viene contato dal giorno in cui inizia il suo storico."
+      "window_partial": "Lo storico di questa posizione è più breve di 36 mesi, quindi viene contato dal giorno in cui inizia il suo storico.",
+      "grade_differences": "Differenze tra grado della posizione e inquadramento del titolare",
+      "grade_differences_note": "Solo evidenza per le risorse umane — retribuzione protetta, reggenze e tirocinanti sono motivi legittimi di scostamento. Nulla viene allineato automaticamente.",
+      "grade_differences_summary": "{held} posizioni coperte: {matched} allineate, {bandDiffers} fascia diversa, {payPointDiffers} scatto diverso, {unknownPost} grado posizione sconosciuto, {unknownHolder} inquadramento sconosciuto.",
+      "grade_differences_none": "Nessuna differenza tra posizioni classificate e titolari con inquadramento registrato.",
+      "post_grade_col": "Grado della posizione",
+      "holder_pay_col": "Inquadramento titolare",
+      "difference_col": "Tipo di differenza",
+      "grade_diff_band_differs": "Fascia diversa",
+      "grade_diff_pay_point_differs": "Scatto diverso"
     },
     "orgshape": {
       "page_title": "L'organizzazione oggi e come pianificata — WPM",
@@ -3755,5 +3764,20 @@
       "rejected": "Rifiutata (nessun nuovo tentativo)",
       "given_up": "Abbandonata"
     }
+  },
+  "assignments": {
+    "title": "Incarichi e gradi",
+    "lead": "Ruoli ricoperti attualmente e in passato dal lavoratore, con il grado retributivo registrato per ciascun incarico. I gradi non registrati restano sconosciuti.",
+    "totalFte": "FTE totale attuale: {fte}",
+    "none": "Nessun incarico registrato.",
+    "colTitle": "Qualifica",
+    "colDepartment": "Reparto",
+    "colFte": "Equivalente tempo pieno",
+    "colState": "Stato incarico",
+    "colGrade": "Grado registrato",
+    "current": "In vigore",
+    "ended": "Concluso",
+    "gradeHeading": "Modifica o cancella il grado dell'incarico",
+    "chooseAssignment": "Incarico attuale"
   }
 }

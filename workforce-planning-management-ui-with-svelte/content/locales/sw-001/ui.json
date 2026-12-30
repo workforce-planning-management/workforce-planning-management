@@ -1584,7 +1584,16 @@
       "still_holds": "Anaishikilia sasa",
       "erased": "Imefutwa kabisa",
       "counted_from": "Imehesabiwa kuanzia",
-      "window_partial": "Historia ya nafasi hii ni fupi kuliko miezi 36, kwa hiyo inahesabiwa kuanzia siku historia yake inapoanza."
+      "window_partial": "Historia ya nafasi hii ni fupi kuliko miezi 36, kwa hiyo inahesabiwa kuanzia siku historia yake inapoanza.",
+      "grade_differences": "Tofauti kati ya daraja la nafasi na nafasi ya mshahara ya mshikiliaji",
+      "grade_differences_note": "Ushahidi kwa HR pekee — mshahara uliolindwa, kaimu na wafunzwa ni sababu halali za tofauti. Hakuna kinachosawazishwa kiotomatiki.",
+      "grade_differences_summary": "Nafasi {held} zenye washikiliaji: {matched} zinalingana, {bandDiffers} bendi inatofautiana, {payPointDiffers} hatua ya mshahara inatofautiana, {unknownPost} daraja la nafasi halijulikani, {unknownHolder} mshahara wa mshikiliaji haujulikani.",
+      "grade_differences_none": "Hakuna tofauti kati ya nafasi zenye daraja na washikiliaji walio na rekodi ya mshahara.",
+      "post_grade_col": "Daraja la nafasi",
+      "holder_pay_col": "Nafasi ya mshahara",
+      "difference_col": "Aina ya tofauti",
+      "grade_diff_band_differs": "Bendi inatofautiana",
+      "grade_diff_pay_point_differs": "Hatua inatofautiana"
     },
     "orgshape": {
       "page_title": "Shirika sasa na kama lilivyopangwa — WPM",
@@ -3745,5 +3754,20 @@
       "rejected": "Imekataliwa (haijaribiwi tena)",
       "given_up": "Imeachwa"
     }
+  },
+  "assignments": {
+    "title": "Majukumu na madaraja",
+    "lead": "Kazi ambazo mfanyakazi huyu anashikilia na alishikilia, pamoja na daraja la mshahara la kila jukumu. Madaraja ambayo hayajarekodiwa hubaki hayajulikani.",
+    "totalFte": "Jumla ya FTE ya sasa: {fte}",
+    "none": "Hakuna majukumu yaliyorekodiwa.",
+    "colTitle": "Cheo cha kazi",
+    "colDepartment": "Idara",
+    "colFte": "Sawa na muda wote",
+    "colState": "Hali ya jukumu",
+    "colGrade": "Daraja lililorekodiwa",
+    "current": "Linatumika",
+    "ended": "Limemalizika",
+    "gradeHeading": "Badilisha au futa daraja la jukumu",
+    "chooseAssignment": "Jukumu la sasa"
   }
 }
