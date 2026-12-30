@@ -4,6 +4,46 @@ Two kinds of measurement live here: the load test (`scripts/load-test.sh`, from 
 service and its database, and the Criterion benchmarks of the pure rules (`benches/`, from WPM-T495, 2026-11-15), which show how
 a rule grows with the organization without a database in the number (WPM-D195). The latest of each is first; the history follows.
 
+## Planning memory and weighted group projection (WPM-T672, 2026-12-30)
+
+Before WPM-T672 (commit `643c930c`), `controllers/planning/staff.rs` read SQL-grouped worker counts and expanded every group
+with `std::iter::repeat_n` into one `Person` per worker (up to 200,000 entries per request). After WPM-T672 (commit `23d327c8`),
+the planning forecast and cost views pass `WeightedPerson` counts straight into `planning::project_by_basis_groups` and
+`planning::contract_fte_groups` without expansion.
+
+**End-to-end HTTP measurement (same seed and hardware):** Apple M-series laptop (`Darwin arm64`, 16 CPUs), Rust 1.100.1,
+release binaries of `643c930c` ("before") and `23d327c8` ("after"), local PostgreSQL (`shared_buffers=256MB`, `max_connections=100`),
+20 service database connections, `APP_ENV=demo`, sign-in enforcement and rate limits off. Seed: 200,000 active permanent workers
+in one organization across 20 departments (`dept-0`..`dept-19`, 10,000 workers each, the `scripts/load-test.sh` shape) and one
+workforce plan with a demand line in all 20 departments. Driven by `oha` for 10 seconds per stream while sampling the service
+process's resident memory (`ps -o rss=`) every 50 ms. Idle resident memory was 23.1 MiB (before) and 23.4 MiB (after); response
+JSON bodies for both `/forecast` and `/cost` were byte-for-byte identical between versions.
+
+| Version | Endpoint | Concurrency | requests/s | p50 ms | p95 ms | p99 ms | Peak RSS MiB | Errors |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| before (`643c930c`) | `/api/workforce-plans/{pid}/forecast` | 8 | 24.5 | 350.9 | 542.8 | 610.2 | 62.5 | 0 |
+| after (`23d327c8`) | `/api/workforce-plans/{pid}/forecast` | 8 | 33.3 | 215.3 | 506.4 | 816.6 | 30.0 | 0 |
+| before (`643c930c`) | `/api/workforce-plans/{pid}/cost` | 8 | 16.4 | 453.2 | 736.5 | 779.6 | 70.8 | 0 |
+| after (`23d327c8`) | `/api/workforce-plans/{pid}/cost` | 8 | 31.3 | 268.3 | 338.2 | 380.0 | 30.6 | 0 |
+| before (`643c930c`) | `/api/workforce-plans/{pid}/forecast` | 32 | 26.5 | 1,217.9 | 1,848.4 | 2,633.1 | 108.5 | 0 |
+| after (`23d327c8`) | `/api/workforce-plans/{pid}/forecast` | 32 | 41.6 | 784.1 | 1,021.2 | 1,180.1 | 34.6 | 0 |
+
+**Pure-core Criterion benchmarks** (`cargo bench --locked -p workforce-planning-management-domain --bench rules -- planning/ --warm-up-time 1 --measurement-time 2`,
+same laptop, Rust 1.100.1, bench profile, 100 samples, middle of Criterion's estimate):
+
+| Benchmark | 1,000 | 10,000 | 50,000 | 200,000 | Grows |
+|---|---:|---:|---:|---:|---|
+| `planning/project_by_basis` (expanded `Person` slice) | 3.92 µs | 31.5 µs | 169 µs | 668 µs | linearly in worker count |
+| `planning/project_by_basis_groups` (weighted `WeightedPerson` slice) | 1.47 µs | 1.51 µs | 1.92 µs | 1.73 µs | with distinct groups, not headcount |
+| `planning/contract_fte` (expanded `Person` slice) | 1.97 µs | 22.0 µs | 90.6 µs | 360 µs | linearly in worker count |
+| `planning/contract_fte_groups` (weighted `WeightedPerson` slice) | 0.56 µs | 0.60 µs | 0.60 µs | 0.64 µs | with distinct groups, not headcount |
+
+What it shows: removing the `repeat_n` expansion cuts peak resident memory above idle by 83%–87% at 200,000 workers
+(108.5 MiB down to 34.6 MiB at 32 concurrent forecast requests), raises cost throughput by 91% and forecast throughput at 32
+connections by 57%, and keeps pure projection time flat as headcount grows. What it does **not** show: sign-in enforcement,
+rate limits, a remote or managed database, workforces with hundreds of thousands of distinct `(employment_type, fte_percent,
+engagement_end)` combinations (where the SQL group count approaches headcount), or run-to-run variance across repeated trials.
+
 ## What a request pays apart from the database (WPM-T527, 2026-11-17)
 
 `cargo bench --bench requests` (the service), Criterion 0.8.2 with its defaults, Rust 1.100.0, the bench profile, one Apple

@@ -14,7 +14,7 @@ use workforce_planning_management_domain::{
     duplicates::{self, Known, Query},
     engagement::Basis,
     pay_gap::{self, Declared, Variable, VariableBasis, WorkerPay},
-    planning::{self, Person},
+    planning::{self, Person, WeightedPerson},
     working_time,
 };
 
@@ -155,6 +155,41 @@ fn plan_people(n: usize) -> Vec<Person> {
         .collect()
 }
 
+/// The same population collapsed into distinct `(basis, fte_percent, ends_on)` groups, matching the SQL query in the planning views (WPM-T672).
+fn plan_groups(n: usize) -> Vec<WeightedPerson> {
+    let mut counts: std::collections::BTreeMap<(u8, i32, Option<Date>), usize> =
+        std::collections::BTreeMap::new();
+    for p in plan_people(n) {
+        let key = (
+            match p.basis {
+                Basis::Permanent => 0,
+                Basis::FixedTerm => 1,
+                Basis::Contractor => 2,
+                Basis::Intern => 3,
+            },
+            p.fte_percent,
+            p.ends_on,
+        );
+        *counts.entry(key).or_insert(0) += 1;
+    }
+    counts
+        .into_iter()
+        .map(|((basis, fte_percent, ends_on), count)| WeightedPerson {
+            person: Person {
+                basis: match basis {
+                    0 => Basis::Permanent,
+                    1 => Basis::FixedTerm,
+                    2 => Basis::Contractor,
+                    _ => Basis::Intern,
+                },
+                fte_percent,
+                ends_on,
+            },
+            count,
+        })
+        .collect()
+}
+
 fn bench_planning(c: &mut Criterion) {
     let mut group = c.benchmark_group("planning/project_by_basis");
     for n in SIZES {
@@ -173,12 +208,38 @@ fn bench_planning(c: &mut Criterion) {
         });
     }
     group.finish();
+    let mut group = c.benchmark_group("planning/project_by_basis_groups");
+    for n in SIZES {
+        let groups = plan_groups(n);
+        group.throughput(Throughput::Elements(count(n)));
+        group.bench_with_input(BenchmarkId::from_parameter(n), &groups, |b, groups| {
+            b.iter(|| {
+                planning::project_by_basis_groups(
+                    black_box(groups),
+                    date(2026, 1, 1),
+                    date(2027, 6, 30),
+                    Some(1_000),
+                    "stated",
+                )
+            });
+        });
+    }
+    group.finish();
     let mut group = c.benchmark_group("planning/contract_fte");
     for n in SIZES {
         let people = plan_people(n);
         group.throughput(Throughput::Elements(count(n)));
         group.bench_with_input(BenchmarkId::from_parameter(n), &people, |b, people| {
             b.iter(|| planning::contract_fte(black_box(people)));
+        });
+    }
+    group.finish();
+    let mut group = c.benchmark_group("planning/contract_fte_groups");
+    for n in SIZES {
+        let groups = plan_groups(n);
+        group.throughput(Throughput::Elements(count(n)));
+        group.bench_with_input(BenchmarkId::from_parameter(n), &groups, |b, groups| {
+            b.iter(|| planning::contract_fte_groups(black_box(groups)));
         });
     }
     group.finish();
