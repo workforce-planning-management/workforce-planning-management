@@ -290,6 +290,19 @@ response JSON and a query parameter. [Worldwide decision WPM-D206](worldwide.md)
 - **Seed task**: a synthetic org (~40 employees, requisitions in every stage, a
   payroll run) — synthetic data only. No real personal data anywhere.
 
+## Golden files for outbound payloads and worked statutory examples (WPM-T515)
+
+`workforce-planning-management-service-with-rust/tests/checks/golden_outputs.rs` compares canonical outputs
+against committed fixtures in `tests/fixtures/golden/`:
+
+- `webhook_payloads.json` (outbound webhook bodies: `worker_hired`, `worker_terminated`, `worker_activated`, proving `WPM-D106` / `WPM-D145` field allowlisting)
+- `scim_users.json` (outbound SCIM 2.0 User payloads and RFC 7644 lookup filter: employment facts only, `WPM-D102`)
+- `open_badge_credential.json` (Open Badges 3.0 / VC Data Model 2.0 JSON-LD, naming no person, `WPM-D109`)
+- `payroll_export.csv` (RFC 4180 CSV export with formula-injection neutralization, `WPM-R135`)
+- `statutory_worked_examples.json` (worked GBP stub payslips, minimum-wage hourly/monthly/none-by-law cases, and statutory overtime bands)
+
+**Rule:** a golden file changes **only** with a deliberate specification change or design decision, never merely to silence a failing test. Refresh intentionally with `WORKFORCE_PLANNING_MANAGEMENT_UPDATE_GOLDEN=1 cargo test --locked --test main checks::golden_outputs` and review every diff line.
+
 ## Operational isolation (WPM-R335)
 
 Run `python3 scripts/test-operational-isolation.py` for refusal, cleanup and database selection cases with

@@ -2,6 +2,7 @@
 //! schedule, the `health` command and the adoption of a database `SeaORM` migrated. Each was its own test binary until WPM-T534.
 
 mod cryptography_inventory;
+mod golden_outputs;
 mod health_command;
 mod migration_adoption;
 mod mutating_routes_audit;

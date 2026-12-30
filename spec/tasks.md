@@ -6227,9 +6227,13 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   each of: the matcher's normalisers, the CSV and ESCO import, the cursor decoder, the ABAC policy reader and the
   configuration readers. Each asserts properties only. Crash inputs are kept as seeds, CI replays the seeds on stable
   through a test, and a scheduled job fuzzes for a fixed time. (M)
-- [ ] WPM-T515 **Golden files for what WPM sends.** Committed examples of the payroll exports, SCIM payloads, webhook
+- [x] (2026-12-30) WPM-T515 **Golden files for what WPM sends.** Committed examples of the payroll exports, SCIM payloads, webhook
   bodies and the worked statutory examples, compared in canonical form. The spec says a golden file changes only with a
   decision or a spec change. (M)
+  **Done (2026-12-30):** committed five canonical fixtures in `workforce-planning-management-service-with-rust/tests/fixtures/golden/`
+  (`webhook_payloads.json`, `scim_users.json`, `open_badge_credential.json`, `payroll_export.csv`, `statutory_worked_examples.json`),
+  checked by DB-free `tests/checks/golden_outputs.rs` (5 tests, wired into `tests/checks/mod.rs`), and documented the change-only-with-spec/decision
+  policy in [testing.md](testing.md). Verified with `cargo test --locked --test main checks::golden_outputs` (5 passed) and repo checks.
 - [~] WPM-T516 **Three outcomes, and a given-up state** (WPM-R249, WPM-D197). Webhook and SCIM deliveries classify each
   answer as accepted, rejected or deferred. A rejected delivery is not retried, and a deferred one that runs out of retries
   is marked given up. The webhook admin screen lists given-up deliveries with the reason, the last answer and the attempt
