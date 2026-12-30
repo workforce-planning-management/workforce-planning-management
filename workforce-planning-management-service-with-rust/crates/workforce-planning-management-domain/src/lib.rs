@@ -59,6 +59,7 @@ pub mod adjustments;
 pub mod agreement;
 pub mod ai_register;
 pub mod allocation;
+pub mod allocation_signals;
 pub mod announcements;
 pub mod appraisal;
 pub mod assessment;

@@ -6505,10 +6505,14 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T561 **Services and floors: records, API, capacity view.** *(WPM-R258)* Migration, endpoints, the capacity view and
       heatmap showing `below_floor`, and the service delivery model (unit, service, pool). The bridge contract note for PPM's
       demand source type. (M)
-- [ ] WPM-T562 **Allocation signals, pure core.** *(WPM-R259, WPM-D210)* Find `slack` against a configured share, where no
+- [x] (2026-12-30) WPM-T562 **Allocation signals, pure core.** *(WPM-R259, WPM-D210)* Find `slack` against a configured share, where no
       demand is `unknown`. Find conflicts against a critical floor. Suggest reallocation from slack pools whose members hold
       the over pool's skills, with the FTE that could move. Compute internal slack matching a partner request or a contractor
       requisition. (M)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/allocation_signals.rs`
+      (`SlackStanding`, `evaluate_slack`, `CriticalConflict`, `find_critical_conflicts`, `ReallocationSuggestion`,
+      `suggest_reallocations`, `InternalFirstCheck`, `check_internal_first`, `validate_proceed_reason`). Verified with
+      domain unit tests, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
 - [ ] WPM-T563 **Allocation signals: API and screens.** *(WPM-R259)* Signals in the capacity view, and suggestions with their
       evidence. The internal-first panel on partner requests and contractor requisitions, where proceeding needs a recorded
       reason. Audit the decision, not the reason text. (M)
