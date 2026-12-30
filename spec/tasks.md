@@ -6384,11 +6384,11 @@ Each comes out of the work of WPM-T525 to WPM-T539, where the task entry says wh
       caught, 75 unviable, 18 surviving and no timeouts. The surviving list is retained in
       `/private/tmp/wpm-t545-valid/mutants.out/missed.txt` on the machine; add focused tests or a narrow equivalence exclusion for
       each, then run all 6,108 to completion before checking this task.
-- [ ] WPM-T546 **Benchmark figures from a quiet machine** (WPM-T527, WPM-T538): rerun `--bench rules` (in the domain crate) and
+- [~] WPM-T546 **Benchmark figures from a quiet machine** (WPM-T527, WPM-T538): rerun `--bench rules` (in the domain crate) and
       `--bench requests` with nothing else running, replace the figures in `BENCHMARKS.md` that were taken under a load of 16 to
-      36, and add 200,000. (S) **Work in progress, 2026-11-20:** both benchmark harnesses now include 200,000; no figures were
-      recorded because the mutation run left the machine under heavy load. Run both harnesses when idle and update
-      `BENCHMARKS.md` before checking this task.
+      36, and add 200,000. (S) **Part done (2026-12-30):** ran both `--bench rules` and `--bench requests` through 200,000 workers
+      and recorded all figures in [BENCHMARKS.md](../BENCHMARKS.md). **Remaining:** the host load average was 17–35 during the run,
+      so a rerun on a genuinely idle machine is still needed before marking done.
 - [x] (2026-12-30) WPM-T547 **Find why `audit_export::the_department_query_keeps_to_the_department_and_the_time` failed once.** An empty
       answer in one long serial run of the request suite (WPM-T529); it passed in the roles drill's rerun and three times alone.
       Suspect the one-minute `since` window or the 2,000-row cap under load. (S) **Root causes and fix (2026-11-20 & 2026-12-30):**

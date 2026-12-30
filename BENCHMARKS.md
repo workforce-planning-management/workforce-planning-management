@@ -44,6 +44,45 @@ connections by 57%, and keeps pure projection time flat as headcount grows. What
 rate limits, a remote or managed database, workforces with hundreds of thousands of distinct `(employment_type, fte_percent,
 engagement_end)` combinations (where the SQL group count approaches headcount), or run-to-run variance across repeated trials.
 
+## Full Criterion run through 200,000 workers (WPM-T546, 2026-12-30)
+
+`cargo bench --locked -p workforce-planning-management-domain --bench rules -- --warm-up-time 1 --measurement-time 2` and
+`cargo bench --locked --bench requests -- --warm-up-time 1 --measurement-time 2`, Criterion 0.8.2, Rust 1.100.1, bench profile,
+Apple M-series laptop (16 cores). **Not a quiet machine:** host load averages were 30.35 / 17.07 / 27.02 at start and
+35.03 / 42.71 / 38.23 at end, so treat these as upper-bound orders of magnitude until rerun on an idle host (WPM-T546 stays
+part-done). Middle of Criterion's estimate; synthetic deterministic inputs.
+
+**Pure rules (`--bench rules`):**
+
+| Benchmark | 1,000 | 10,000 | 50,000 | 200,000 |
+|---|---:|---:|---:|---:|
+| `capacity/pool_supply_centi` | 21.7 µs | 223 µs | 1.04 ms | 4.09 ms |
+| `pay_gap/report` | 43.0 µs | 446 µs | 3.15 ms | 15.7 ms |
+| `planning/project_by_basis` (expanded) | 4.08 µs | 31.2 µs | 232 µs | 857 µs |
+| `planning/project_by_basis_groups` (weighted) | 2.22 µs | 2.48 µs | 3.08 µs | 1.86 µs |
+| `planning/contract_fte` (expanded) | 1.88 µs | 18.7 µs | 98.9 µs | 408 µs |
+| `planning/contract_fte_groups` (weighted) | 0.62 µs | 0.95 µs | 0.71 µs | 0.59 µs |
+| `working_time/breaches_by_worker` (20 shifts/worker) | 669 µs | 7.99 ms | 43.5 ms | 251 ms |
+| `duplicates/possible_duplicates` | 1.74 ms | 17.5 ms | 93.5 ms | 358 ms |
+
+**Request-layer rules (`--bench requests`):**
+
+| Benchmark | 1,000 | 10,000 | 50,000 | 200,000 |
+|---|---:|---:|---:|---:|
+| `directory/search/two_terms_one_department` | 132 µs | 1.43 ms | 6.85 ms | 29.0 ms |
+| `directory/search/empty_query` | 243 µs | 2.42 ms | 11.7 ms | 47.5 ms |
+| `directory/json` | 178 µs | 1.79 ms | 9.92 ms | 60.3 ms |
+| `csv/parse` | 518 µs | 4.26 ms | 22.7 ms | 91.8 ms |
+| `csv/write` | 53.8 µs | 522 µs | 2.78 ms | 11.7 ms |
+
+Single-item request operations: `access/classify_read/first` **13.6 ns**, `access/classify_read/near_the_end` **5.05 µs**,
+`access/classify_read/no_match` **4.38 µs**, `link_token/hash` **336 ns**.
+
+What it shows: at the supported 200,000-worker size every pure rule and request helper completes in under 360 ms even on a
+busy laptop (`duplicates/possible_duplicates` is 358 ms, `working_time/breaches_by_worker` over 4,000,000 shifts is 251 ms,
+and `csv/parse` holds ~208 MiB/s across 200,000 rows). What it does **not** show: figures from an idle machine, database I/O,
+or network/TLS overhead.
+
 ## What a request pays apart from the database (WPM-T527, 2026-11-17)
 
 `cargo bench --bench requests` (the service), Criterion 0.8.2 with its defaults, Rust 1.100.0, the bench profile, one Apple
