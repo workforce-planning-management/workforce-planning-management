@@ -181,6 +181,7 @@ pub mod sfia;
 pub mod skill_gap;
 pub mod skill_merge;
 pub mod statutory_overtime;
+pub mod support_access;
 pub mod suppression;
 pub mod talent;
 pub mod temporary_cover;

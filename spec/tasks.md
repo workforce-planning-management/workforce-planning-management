@@ -6565,10 +6565,14 @@ the entry records only the evidence it needs.
       covering MIT/Apache-2.0 selection, no source-disclosure duty from hosting, GPL distribution obligations, separate third-party
       content licensing (SFIA), and the not-legal-advice caveat. Verified with `check-licenses.py`, `check-links.py`, `check-days.py`,
       `status.py --check`, `llms.py --check`, and `rumdl`.
-- [ ] WPM-T576 **Support access grants, pure core.** *(WPM-R267)* Grant states (requested, approved, live, expired, revoked),
+- [x] (2026-12-30) WPM-T576 **Support access grants, pure core.** *(WPM-R267)* Grant states (requested, approved, live, expired, revoked),
       requester differs from approver, and the approver is a buyer administrator. Scope matching for record kind, organization,
       department and record. Named sensitive categories. The 8-hour cap, break glass with the 1-hour cap, and review due.
       Exhaustive unit tests. (M)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/support_access.rs` (`GrantState`,
+      `GrantScope`, `Grant`, `ReadTarget`, `SENSITIVE_CATEGORIES`, `validate_request`, `check_approval`, `check_break_glass_review`,
+      `state_of`, `review_due`, `allows_read`). Verified with domain unit tests (all domain tests + clippy pedantic + MSRV 1.99 +
+      `check-checked-arithmetic.py`).
 - [ ] WPM-T577 **Support access: policy, records, API, screen.** *(WPM-R267)* The `support` role in the reference policy, and
       the grant tables and endpoints. Each request checks the grant, and support reads carry the grant id in the audit.
       Administrators can list and revoke grants, and get an in-app notice on break glass. Database-backed tests for expiry and
