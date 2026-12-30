@@ -150,8 +150,9 @@ pub(super) async fn forecast_value(
     let departments: Vec<serde_json::Value> = groups
         .iter()
         .map(|((department, target_on), group)| {
-            let people: &[rules::Person] = people_in.get(department).map_or(&[], Vec::as_slice);
-            let opening = people.len();
+            let people: &[rules::WeightedPerson] =
+                people_in.get(department).map_or(&[], Vec::as_slice);
+            let opening = rules::group_headcount(people);
             let demand_lines = demand_lines_of(group);
             let rules::Breakdown {
                 total: demand_total,
@@ -161,10 +162,10 @@ pub(super) async fn forecast_value(
             let demand = demand_total.headcount;
             let days = crate::dates::days_between(today, *target_on).max(0);
             let projection =
-                rules::project_by_basis(people, today, *target_on, attrition, source);
+                rules::project_by_basis_groups(people, today, *target_on, attrition, source);
             let supply = projection.total_headcount;
             let gap = supply.zip(demand).and_then(|(s, d)| rules::headcount_gap(d, s));
-            let contract = rules::contract_fte(people);
+            let contract = rules::contract_fte_groups(people);
             let conversions = rules::conversion_cover(
                 &open_conversions
                     .get(department)

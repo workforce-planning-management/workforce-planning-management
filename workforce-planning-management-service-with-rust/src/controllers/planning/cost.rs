@@ -107,14 +107,16 @@ pub(super) async fn cost_value(
     let rows: Vec<serde_json::Value> = groups
         .iter()
         .map(|((department, target_on), group)| {
-            let people: &[rules::Person] = people_in.get(department).map_or(&[], Vec::as_slice);
+            let people: &[rules::WeightedPerson] =
+                people_in.get(department).map_or(&[], Vec::as_slice);
             // A demand that does not fit an `i64` is unknown, so is the gap and the hires and the cost (RCA-AGG-1).
             let demand: Option<i64> = group.iter().try_fold(0_i64, |sum, l| {
                 sum.checked_add(i64::from(l.target_headcount))
             });
             // The forecast's own projection, contract end dates included, so that the two never disagree about the gap (WPM-T821).
-            let supply = rules::project_by_basis(people, today, *target_on, attrition, source)
-                .total_headcount;
+            let supply =
+                rules::project_by_basis_groups(people, today, *target_on, attrition, source)
+                    .total_headcount;
             let gap = demand
                 .zip(supply)
                 .and_then(|(demand, supply)| rules::headcount_gap(demand, supply));

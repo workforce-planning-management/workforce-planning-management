@@ -22,14 +22,15 @@ struct PersonGroup {
     people: i64,
 }
 
-/// The employed people of each department, as the projection sees them. Refused over the deployer's
-/// ceiling (`WORKFORCE_PLANNING_MANAGEMENT_MAX_ORG_WORKERS`, WPM-D90). "Employed" is the rule [`is_employed_on`], in SQL.
+/// The employed people of each department, kept as SQL-grouped counts rather than expanded per worker
+/// (WPM-R142, WPM-D95, WPM-T672). Refused over the deployer's ceiling
+/// (`WORKFORCE_PLANNING_MANAGEMENT_MAX_ORG_WORKERS`, WPM-D90). "Employed" is the rule [`is_employed_on`], in SQL.
 pub(super) async fn people_by_department(
     ctx: &AppContext,
     org: &str,
     departments: &BTreeSet<String>,
     today: Date,
-) -> Result<BTreeMap<String, Vec<rules::Person>>> {
+) -> Result<BTreeMap<String, Vec<rules::WeightedPerson>>> {
     let wanted: Vec<String> = departments.iter().cloned().collect();
     let count = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM workers
@@ -55,7 +56,7 @@ pub(super) async fn people_by_department(
     )
     .fetch_all(pool(ctx))
     .await?;
-    let mut out: BTreeMap<String, Vec<rules::Person>> = BTreeMap::new();
+    let mut out: BTreeMap<String, Vec<rules::WeightedPerson>> = BTreeMap::new();
     for g in groups {
         let person = rules::Person {
             basis: crate::rules::engagement::Basis::parse(&g.employment_type)
@@ -63,12 +64,12 @@ pub(super) async fn people_by_department(
             fte_percent: g.fte_percent,
             ends_on: g.engagement_ends_on.map(SqlDate::get),
         };
-        out.entry(g.department)
-            .or_default()
-            .extend(std::iter::repeat_n(
-                person,
-                usize::try_from(g.people).unwrap_or(0),
-            ));
+        let count = usize::try_from(g.people).unwrap_or(0);
+        if count > 0 {
+            out.entry(g.department)
+                .or_default()
+                .push(rules::WeightedPerson { person, count });
+        }
     }
     Ok(out)
 }

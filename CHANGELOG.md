@@ -77,6 +77,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Workforce planning supply and cost projections (`src/controllers/planning/{staff,forecast,cost}.rs`)
+  now compute directly over SQL-grouped `WeightedPerson` counts instead of repeating one `Person`
+  struct per worker in memory (WPM-R142, WPM-D95, WPM-T672).
+
 - Rust MSRV raised to `1.99` (`N-2` for stable Rust `1.101.0`) across the matcher,
   `entity-ref`, domain, load-test, and service manifests (WPM-T857).
 

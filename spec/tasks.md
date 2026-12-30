@@ -7853,11 +7853,16 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       Add a short journey on the deployable UI and API with the selected identity integration and synthetic data: sign in, read one's own record, one
       authorized write, confirm the audit event, sign out; include one organization-scoped refusal and one expired-session recovery. **Acceptance:** the
       job fails if it skips, uses demo authentication or stubs the API; redacted results are kept against the tested commit and image digest.
-- [ ] WPM-T672 (2026-11-29) **Measure planning memory against workforce size.** *(WPM-R142)* `people_by_department` expands each SQL count into one `Person`
+- [~] WPM-T672 (2026-11-29) **Measure planning memory against workforce size.** *(WPM-R142)* `people_by_department` expands each SQL count into one `Person`
       per worker (a single group can be 200,000 entries) while the module comment says memory follows distinct groups. Measure first; keep counts in the
       projection if the numbers justify it, and prove the weighted calculation equals the current one across contract types, FTEs, end dates, unknowns and
       overflow. **Acceptance:** same seed and hardware, peak resident memory, p95, errors and concurrency recorded for both versions in `BENCHMARKS.md`; the
       public path-to-production page, which still says a 10,000-worker planning ceiling, states the measured workload and date.
+      **Part done (2026-12-29):** added `WeightedPerson`, `group_headcount`, `project_by_basis_groups`, and `contract_fte_groups` in
+      `workforce-planning-management-domain/src/planning.rs` and switched `src/controllers/planning/{staff,forecast,cost}.rs` to keep SQL-grouped counts
+      without `std::iter::repeat_n` expansion. Unit test `weighted_groups_match_expanded_people_across_bases_ftes_dates_unknowns_and_overflow` proves
+      exact equivalence across all four contract bases, FTEs, end dates, unknowns, and overflow. **Left:** peak resident memory / p95 benchmark recording
+      in `BENCHMARKS.md` and updating the path-to-production page.
 
 ## Lessons from DHCW's roadmaps repository (proposed 2026-11-29, [lessons](lessons/20261129/index.md))
 

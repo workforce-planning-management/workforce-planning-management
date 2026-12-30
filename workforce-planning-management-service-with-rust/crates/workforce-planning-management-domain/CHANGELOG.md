@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `planning::{WeightedPerson, group_headcount, project_by_basis_groups, contract_fte_groups}`
+  projecting workforce supply and contract FTE directly from SQL-grouped counts without per-worker
+  expansion (WPM-R142, WPM-D95, WPM-T672).
+
 - `concern_routes` module (`CONFIDENTIALITY_KINDS`, `check_route`, `check_quarter`, `check_counts`,
   `publish_counts`) for concern-route directory validation and floored quarterly counts (WPM-R298,
   WPM-D232, WPM-T658).
