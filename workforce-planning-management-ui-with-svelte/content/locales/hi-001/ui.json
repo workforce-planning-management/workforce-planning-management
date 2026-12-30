@@ -59,7 +59,8 @@
     "injuryRecords": "चोट के रिकॉर्ड",
     "help": "सहायता",
     "allocations": "आवंटन",
-    "payrollCompliance": "पेरोल अनुपालन"
+    "payrollCompliance": "पेरोल अनुपालन",
+    "webhooks": "आउटबाउंड वेबहुक"
   },
   "pr": {
     "sweepConfirm": "सफ़ाई चलाएँ? अपनी संधारण अवधि पार कर चुका हर रिकॉर्ड हमेशा के लिए हट जाएगा।",
@@ -3668,5 +3669,46 @@
     "expand": "{task} विस्तृत करें",
     "collapse": "{task} संक्षिप्त करें",
     "dependsOn": "इन पर निर्भर: {tasks}"
+  },
+  "webhooks": {
+    "lead": "डिलीवरी के परिणाम और प्रशासक द्वारा चुना गया पुनः प्रेषण। परिणाम, प्रयास, अंतिम उत्तर कोड और कारण दिखाए जाते हैं; पेलोड और हस्ताक्षर कुंजी कभी नहीं दिखाई जाती।",
+    "subscriptions": "वेबहुक सदस्यताएँ",
+    "noSubscriptions": "कोई वेबहुक सदस्यता कॉन्फ़िगर नहीं है।",
+    "colName": "सदस्यता का नाम",
+    "colEndpoint": "एंडपॉइंट यूआरएल",
+    "colState": "सदस्यता की स्थिति",
+    "colSecret": "हस्ताक्षर कुंजी",
+    "colAction": "डिलीवरी",
+    "active": "सक्रिय",
+    "inactive": "रोकी गई",
+    "secretSet": "कॉन्फ़िगर किया गया",
+    "secretMissing": "कॉन्फ़िगर नहीं है",
+    "inspect": "डिलीवरी देखें",
+    "deliveriesFor": "{name} के लिए डिलीवरी लॉग",
+    "filterStatus": "परिणाम के अनुसार फ़िल्टर करें",
+    "filterAll": "सभी परिणाम",
+    "selectAllGivenUp": "सभी छोड़े गए चुनें",
+    "clearSelection": "चयन साफ़ करें",
+    "replaySelected": "चयनित पुनः भेजें ({count})",
+    "replayDone": "पुनः प्रेषण दर्ज हुआ",
+    "replayId": "पुनः प्रेषण आईडी",
+    "replaySummary": "कतार में {queued}, पहले से वितरित {delivered}, पहले से लंबित {pending}, अपात्र {ineligible}।",
+    "noDeliveries": "इस फ़िल्टर से कोई डिलीवरी मेल नहीं खाती।",
+    "colSelect": "चुनें",
+    "colKind": "इवेंट प्रकार",
+    "colSubject": "रिकॉर्ड यूआरएन",
+    "colStatus": "परिणाम",
+    "colAttempts": "प्रयास",
+    "colHttpStatus": "अंतिम उत्तर कोड",
+    "colReason": "विफलता का कारण",
+    "colOccurredAt": "घटने का समय",
+    "colReplayId": "पुनः प्रेषण आईडी",
+    "selectDelivery": "पुनः भेजने के लिए इवेंट {id} चुनें",
+    "status": {
+      "pending": "डिलीवरी लंबित",
+      "delivered": "वितरित",
+      "rejected": "अस्वीकृत (पुनः प्रयास नहीं)",
+      "given_up": "छोड़ दिया गया"
+    }
   }
 }

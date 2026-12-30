@@ -92,6 +92,7 @@ collections:
               - { name: "help", label: "Help", widget: string, required: false, i18n: true }
               - { name: "allocations", label: "Allocations", widget: string, required: false, i18n: true }
               - { name: "payrollCompliance", label: "Payroll Compliance", widget: string, required: false, i18n: true }
+              - { name: "webhooks", label: "Webhooks", widget: string, required: false, i18n: true }
           - name: "pr"
             label: "Pr"
             widget: object
@@ -4950,3 +4951,54 @@ collections:
               - { name: "expand", label: "Expand", widget: string, required: false, i18n: true }
               - { name: "collapse", label: "Collapse", widget: string, required: false, i18n: true }
               - { name: "dependsOn", label: "Depends On", widget: string, required: false, i18n: true }
+          - name: "webhooks"
+            label: "Webhooks"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "subscriptions", label: "Subscriptions", widget: string, required: false, i18n: true }
+              - { name: "noSubscriptions", label: "No Subscriptions", widget: string, required: false, i18n: true }
+              - { name: "colName", label: "Col Name", widget: string, required: false, i18n: true }
+              - { name: "colEndpoint", label: "Col Endpoint", widget: string, required: false, i18n: true }
+              - { name: "colState", label: "Col State", widget: string, required: false, i18n: true }
+              - { name: "colSecret", label: "Col Secret", widget: string, required: false, i18n: true }
+              - { name: "colAction", label: "Col Action", widget: string, required: false, i18n: true }
+              - { name: "active", label: "Active", widget: string, required: false, i18n: true }
+              - { name: "inactive", label: "Inactive", widget: string, required: false, i18n: true }
+              - { name: "secretSet", label: "Secret Set", widget: string, required: false, i18n: true }
+              - { name: "secretMissing", label: "Secret Missing", widget: string, required: false, i18n: true }
+              - { name: "inspect", label: "Inspect", widget: string, required: false, i18n: true }
+              - { name: "deliveriesFor", label: "Deliveries For", widget: string, required: false, i18n: true }
+              - { name: "filterStatus", label: "Filter Status", widget: string, required: false, i18n: true }
+              - { name: "filterAll", label: "Filter All", widget: string, required: false, i18n: true }
+              - { name: "selectAllGivenUp", label: "Select All Given Up", widget: string, required: false, i18n: true }
+              - { name: "clearSelection", label: "Clear Selection", widget: string, required: false, i18n: true }
+              - { name: "replaySelected", label: "Replay Selected", widget: string, required: false, i18n: true }
+              - { name: "replayDone", label: "Replay Done", widget: string, required: false, i18n: true }
+              - { name: "replayId", label: "Replay Id", widget: string, required: false, i18n: true }
+              - { name: "replaySummary", label: "Replay Summary", widget: text, required: false, i18n: true }
+              - { name: "noDeliveries", label: "No Deliveries", widget: string, required: false, i18n: true }
+              - { name: "colSelect", label: "Col Select", widget: string, required: false, i18n: true }
+              - { name: "colKind", label: "Col Kind", widget: string, required: false, i18n: true }
+              - { name: "colSubject", label: "Col Subject", widget: string, required: false, i18n: true }
+              - { name: "colStatus", label: "Col Status", widget: string, required: false, i18n: true }
+              - { name: "colAttempts", label: "Col Attempts", widget: string, required: false, i18n: true }
+              - { name: "colHttpStatus", label: "Col Http Status", widget: string, required: false, i18n: true }
+              - { name: "colReason", label: "Col Reason", widget: string, required: false, i18n: true }
+              - { name: "colOccurredAt", label: "Col Occurred At", widget: string, required: false, i18n: true }
+              - { name: "colReplayId", label: "Col Replay Id", widget: string, required: false, i18n: true }
+              - { name: "selectDelivery", label: "Select Delivery", widget: string, required: false, i18n: true }
+              - name: "status"
+                label: "Status"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "pending", label: "Pending", widget: string, required: false, i18n: true }
+                  - { name: "delivered", label: "Delivered", widget: string, required: false, i18n: true }
+                  - { name: "rejected", label: "Rejected", widget: string, required: false, i18n: true }
+                  - { name: "given_up", label: "Given_up", widget: string, required: false, i18n: true }

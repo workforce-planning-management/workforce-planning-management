@@ -74,6 +74,7 @@ export const ROUTES: Record<string, string> = {
   "/verify": "/verify",
   "/verify/sso": "/verify/sso",
   "/warnings": "/warnings",
+  "/webhooks": "/webhooks",
   "/wellbeing": "/wellbeing",
   "/workers": "/workers",
   "/workers/[pid]": `/workers/${PID}`,

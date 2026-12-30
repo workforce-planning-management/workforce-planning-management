@@ -59,7 +59,8 @@
     "injuryRecords": "Registratie van letsel",
     "help": "Help",
     "allocations": "Toewijzingen",
-    "payrollCompliance": "Loonnaleving"
+    "payrollCompliance": "Loonnaleving",
+    "webhooks": "Uitgaande webhooks"
   },
   "pr": {
     "sweepConfirm": "Opschoning starten? Alle records waarvan de bewaartermijn voorbij is, worden definitief verwijderd.",
@@ -3668,5 +3669,46 @@
     "expand": "{task} uitklappen",
     "collapse": "{task} inklappen",
     "dependsOn": "Afhankelijk van: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Bezorgresultaten en door de beheerder gekozen herverzending. Resultaat, pogingen, laatste antwoordcode en reden worden getoond; payloads en signeergeheimen nooit.",
+    "subscriptions": "Webhook-abonnementen",
+    "noSubscriptions": "Er zijn geen webhook-abonnementen ingesteld.",
+    "colName": "Abonnementsnaam",
+    "colEndpoint": "Eindpunt-URL",
+    "colState": "Abonnementsstatus",
+    "colSecret": "Signeergeheim",
+    "colAction": "Bezorgingen",
+    "active": "Ingeschakeld",
+    "inactive": "Gepauzeerd",
+    "secretSet": "Ingesteld",
+    "secretMissing": "Niet ingesteld",
+    "inspect": "Bezorgingen bekijken",
+    "deliveriesFor": "Bezorglogboek voor {name}",
+    "filterStatus": "Filteren op resultaat",
+    "filterAll": "Alle resultaten",
+    "selectAllGivenUp": "Alle opgegeven selecteren",
+    "clearSelection": "Selectie wissen",
+    "replaySelected": "Geselecteerde opnieuw verzenden ({count})",
+    "replayDone": "Herverzending vastgelegd",
+    "replayId": "Herverzendings-ID",
+    "replaySummary": "In wachtrij {queued}, al bezorgd {delivered}, al wachtend {pending}, niet in aanmerking {ineligible}.",
+    "noDeliveries": "Geen bezorgingen komen overeen met dit filter.",
+    "colSelect": "Selecteren",
+    "colKind": "Gebeurtenistype",
+    "colSubject": "Record-URN",
+    "colStatus": "Resultaat",
+    "colAttempts": "Pogingen",
+    "colHttpStatus": "Laatste antwoordcode",
+    "colReason": "Reden van fout",
+    "colOccurredAt": "Opgetreden op",
+    "colReplayId": "Herverzendings-ID",
+    "selectDelivery": "Gebeurtenis {id} selecteren voor herverzending",
+    "status": {
+      "pending": "Wacht op bezorging",
+      "delivered": "Bezorgd",
+      "rejected": "Geweigerd (niet opnieuw geprobeerd)",
+      "given_up": "Opgegeven"
+    }
   }
 }

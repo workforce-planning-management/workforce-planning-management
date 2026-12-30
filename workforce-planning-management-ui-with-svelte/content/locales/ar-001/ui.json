@@ -59,7 +59,8 @@
     "injuryRecords": "سجلات الإصابات",
     "help": "المساعدة",
     "allocations": "التخصيصات",
-    "payrollCompliance": "امتثال الرواتب"
+    "payrollCompliance": "امتثال الرواتب",
+    "webhooks": "الخطافات الصادرة"
   },
   "pr": {
     "sweepConfirm": "هل تريد تشغيل الحذف؟ تُحذف نهائيًا كل السجلات التي تجاوزت مدة الاحتفاظ.",
@@ -3708,5 +3709,46 @@
     "expand": "توسيع {task}",
     "collapse": "طي {task}",
     "dependsOn": "يعتمد على: {tasks}"
+  },
+  "webhooks": {
+    "lead": "نتائج التسليم وإعادة الإرسال التي يختارها المسؤول. تُعرض الحالة والمحاولات وآخر رمز استجابة والسبب؛ ولا تُعرض الحمولات أو أسرار التوقيع أبدًا.",
+    "subscriptions": "اشتراكات الخطافات",
+    "noSubscriptions": "لا توجد اشتراكات خطافات مهيأة.",
+    "colName": "اسم الاشتراك",
+    "colEndpoint": "عنوان نقطة النهاية",
+    "colState": "حالة الاشتراك",
+    "colSecret": "سر التوقيع",
+    "colAction": "التسليمات",
+    "active": "مفعّل",
+    "inactive": "متوقف مؤقتًا",
+    "secretSet": "مهيأ",
+    "secretMissing": "غير مهيأ",
+    "inspect": "عرض التسليمات",
+    "deliveriesFor": "سجل التسليم لاشتراك {name}",
+    "filterStatus": "تصفية حسب النتيجة",
+    "filterAll": "جميع النتائج",
+    "selectAllGivenUp": "تحديد جميع المتوقفة",
+    "clearSelection": "مسح التحديد",
+    "replaySelected": "إعادة إرسال المحدد ({count})",
+    "replayDone": "تم تسجيل إعادة الإرسال",
+    "replayId": "معرّف إعادة الإرسال",
+    "replaySummary": "في قائمة الانتظار {queued}، تم تسليمها مسبقًا {delivered}، قيد الانتظار مسبقًا {pending}، غير مؤهلة {ineligible}.",
+    "noDeliveries": "لا توجد تسليمات تطابق هذا المرشح.",
+    "colSelect": "تحديد",
+    "colKind": "نوع الحدث",
+    "colSubject": "معرّف السجل",
+    "colStatus": "النتيجة",
+    "colAttempts": "المحاولات",
+    "colHttpStatus": "آخر رمز استجابة",
+    "colReason": "سبب الفشل",
+    "colOccurredAt": "وقت الحدوث",
+    "colReplayId": "معرّف إعادة الإرسال",
+    "selectDelivery": "تحديد الحدث {id} لإعادة الإرسال",
+    "status": {
+      "pending": "قيد الانتظار",
+      "delivered": "تم التسليم",
+      "rejected": "مرفوض (دون إعادة محاولة)",
+      "given_up": "متوقف بعد المحاولات"
+    }
   }
 }

@@ -59,7 +59,8 @@
     "injuryRecords": "Rekodi za majeraha",
     "help": "Msaada",
     "allocations": "Mgawanyo wa kazi",
-    "payrollCompliance": "Uzingatiaji wa mishahara"
+    "payrollCompliance": "Uzingatiaji wa mishahara",
+    "webhooks": "Webhooks zinazotoka"
   },
   "pr": {
     "sweepConfirm": "Endesha usafishaji? Kila rekodi iliyopita muda wake wa kuhifadhiwa itafutwa kabisa.",
@@ -3668,5 +3669,46 @@
     "expand": "Panua {task}",
     "collapse": "Kunja {task}",
     "dependsOn": "Inategemea: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Matokeo ya uwasilishaji na kutuma tena kulikochaguliwa na msimamizi. Matokeo, majaribio, msimbo wa mwisho wa majibu na sababu huonyeshwa; maudhui na siri za saini hazionyeshwi kamwe.",
+    "subscriptions": "Usajili wa webhooks",
+    "noSubscriptions": "Hakuna usajili wa webhooks uliosanidiwa.",
+    "colName": "Jina la usajili",
+    "colEndpoint": "URL ya mwisho",
+    "colState": "Hali ya usajili",
+    "colSecret": "Siri ya saini",
+    "colAction": "Uwasilishaji",
+    "active": "Imewashwa",
+    "inactive": "Imesimamishwa",
+    "secretSet": "Imesanidiwa",
+    "secretMissing": "Haijasanidiwa",
+    "inspect": "Tazama uwasilishaji",
+    "deliveriesFor": "Kumbukumbu ya uwasilishaji wa {name}",
+    "filterStatus": "Chuja kwa matokeo",
+    "filterAll": "Matokeo yote",
+    "selectAllGivenUp": "Chagua zote zilizokata tamaa",
+    "clearSelection": "Futa uteuzi",
+    "replaySelected": "Tuma tena zilizochaguliwa ({count})",
+    "replayDone": "Kutuma tena kumerekodiwa",
+    "replayId": "Kitambulisho cha kutuma tena",
+    "replaySummary": "Kwenye foleni {queued}, tayari zimewasilishwa {delivered}, tayari zinasubiri {pending}, hazistahili {ineligible}.",
+    "noDeliveries": "Hakuna uwasilishaji unaolingana na kichujio hiki.",
+    "colSelect": "Chagua",
+    "colKind": "Aina ya tukio",
+    "colSubject": "URN ya rekodi",
+    "colStatus": "Matokeo",
+    "colAttempts": "Majaribio",
+    "colHttpStatus": "Msimbo wa mwisho wa majibu",
+    "colReason": "Sababu ya kushindwa",
+    "colOccurredAt": "Ilitokea saa",
+    "colReplayId": "Kitambulisho cha kutuma tena",
+    "selectDelivery": "Chagua tukio {id} kutuma tena",
+    "status": {
+      "pending": "Inasubiri uwasilishaji",
+      "delivered": "Imewasilishwa",
+      "rejected": "Imekataliwa (haijaribiwi tena)",
+      "given_up": "Imeachwa"
+    }
   }
 }

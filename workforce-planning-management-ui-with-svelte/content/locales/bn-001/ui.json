@@ -59,7 +59,8 @@
     "injuryRecords": "আঘাতের নথি",
     "help": "সাহায্য",
     "allocations": "বরাদ্দ",
-    "payrollCompliance": "বেতন সম্মতি"
+    "payrollCompliance": "বেতন সম্মতি",
+    "webhooks": "আউটবাউন্ড ওয়েবহুক"
   },
   "pr": {
     "sweepConfirm": "পরিষ্কার চালাবেন? মেয়াদ পেরোনো প্রতিটি রেকর্ড চিরতরে মুছে যাবে।",
@@ -3668,5 +3669,46 @@
     "expand": "{task} প্রসারিত করুন",
     "collapse": "{task} সংকুচিত করুন",
     "dependsOn": "নির্ভর করে: {tasks}"
+  },
+  "webhooks": {
+    "lead": "ডেলিভারির ফলাফল এবং প্রশাসকের নির্বাচিত পুনঃপ্রেরণ। অবস্থা, চেষ্টা, শেষ উত্তর কোড ও কারণ দেখানো হয়; পেলোড বা সইয়ের গোপন কী কখনো দেখানো হয় না।",
+    "subscriptions": "ওয়েবহুক সাবস্ক্রিপশন",
+    "noSubscriptions": "কোনো ওয়েবহুক সাবস্ক্রিপশন কনফিগার করা নেই।",
+    "colName": "সাবস্ক্রিপশনের নাম",
+    "colEndpoint": "এন্ডপয়েন্ট ইউআরএল",
+    "colState": "সাবস্ক্রিপশনের অবস্থা",
+    "colSecret": "সাইনিং সিক্রেট",
+    "colAction": "ডেলিভারি",
+    "active": "চালু",
+    "inactive": "বিরতিতে",
+    "secretSet": "কনফিগার করা",
+    "secretMissing": "কনফিগার করা নয়",
+    "inspect": "ডেলিভারি দেখুন",
+    "deliveriesFor": "{name}-এর ডেলিভারি লগ",
+    "filterStatus": "ফলাফল অনুযায়ী ছাঁকুন",
+    "filterAll": "সব ফলাফল",
+    "selectAllGivenUp": "সব হাল-ছাড়া নির্বাচন করুন",
+    "clearSelection": "নির্বাচন মুছুন",
+    "replaySelected": "নির্বাচিত পুনঃপ্রেরণ ({count})",
+    "replayDone": "পুনঃপ্রেরণ নথিভুক্ত হয়েছে",
+    "replayId": "পুনঃপ্রেরণ আইডি",
+    "replaySummary": "সারিতে {queued}, আগেই ডেলিভারি {delivered}, আগেই অপেক্ষমাণ {pending}, অযোগ্য {ineligible}।",
+    "noDeliveries": "এই ফিল্টারে কোনো ডেলিভারি মেলেনি।",
+    "colSelect": "নির্বাচন",
+    "colKind": "ইভেন্টের ধরন",
+    "colSubject": "রেকর্ড ইউআরএন",
+    "colStatus": "ফলাফল",
+    "colAttempts": "চেষ্টা",
+    "colHttpStatus": "শেষ উত্তর কোড",
+    "colReason": "ব্যর্থতার কারণ",
+    "colOccurredAt": "ঘটার সময়",
+    "colReplayId": "পুনঃপ্রেরণ আইডি",
+    "selectDelivery": "পুনঃপ্রেরণের জন্য ইভেন্ট {id} নির্বাচন করুন",
+    "status": {
+      "pending": "ডেলিভারির অপেক্ষায়",
+      "delivered": "ডেলিভারি হয়েছে",
+      "rejected": "প্রত্যাখ্যাত (পুনরায় চেষ্টা নয়)",
+      "given_up": "হাল ছাড়া হয়েছে"
+    }
   }
 }

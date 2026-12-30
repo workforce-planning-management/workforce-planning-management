@@ -59,7 +59,8 @@
     "injuryRecords": "労働災害記録",
     "help": "ヘルプ",
     "allocations": "配分",
-    "payrollCompliance": "給与コンプライアンス"
+    "payrollCompliance": "給与コンプライアンス",
+    "webhooks": "送信ウェブフック"
   },
   "pr": {
     "sweepConfirm": "一括削除を実行しますか？保存期間を過ぎた記録はすべて完全に削除されます。",
@@ -3658,5 +3659,46 @@
     "expand": "{task}を展開",
     "collapse": "{task}を折りたたむ",
     "dependsOn": "依存先：{tasks}"
+  },
+  "webhooks": {
+    "lead": "配信結果と管理者が選択した再送。結果、試行回数、最終応答コード、理由のみを表示し、ペイロードや署名シークレットは一切表示しません。",
+    "subscriptions": "ウェブフック購読",
+    "noSubscriptions": "ウェブフック購読は設定されていません。",
+    "colName": "購読名",
+    "colEndpoint": "送信先URL",
+    "colState": "購読状態",
+    "colSecret": "署名シークレット",
+    "colAction": "配信一覧",
+    "active": "有効",
+    "inactive": "一時停止",
+    "secretSet": "設定済み",
+    "secretMissing": "未設定",
+    "inspect": "配信を表示",
+    "deliveriesFor": "{name} の配信ログ",
+    "filterStatus": "結果で絞り込み",
+    "filterAll": "すべての結果",
+    "selectAllGivenUp": "断念済みをすべて選択",
+    "clearSelection": "選択を解除",
+    "replaySelected": "選択を再送 ({count})",
+    "replayDone": "再送を記録しました",
+    "replayId": "再送ID",
+    "replaySummary": "再送待ち {queued}、配信済み {delivered}、待機中 {pending}、対象外 {ineligible}。",
+    "noDeliveries": "この条件に一致する配信はありません。",
+    "colSelect": "選択",
+    "colKind": "イベント種別",
+    "colSubject": "対象URN",
+    "colStatus": "結果",
+    "colAttempts": "試行回数",
+    "colHttpStatus": "最終応答コード",
+    "colReason": "失敗理由",
+    "colOccurredAt": "発生日時",
+    "colReplayId": "再送ID",
+    "selectDelivery": "再送対象としてイベント {id} を選択",
+    "status": {
+      "pending": "配信待ち",
+      "delivered": "配信済み",
+      "rejected": "拒否（再試行なし）",
+      "given_up": "断念済み"
+    }
   }
 }

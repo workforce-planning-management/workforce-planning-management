@@ -59,7 +59,8 @@
     "injuryRecords": "Hồ sơ tai nạn",
     "help": "Trợ giúp",
     "allocations": "Phân bổ",
-    "payrollCompliance": "Tuân thủ tiền lương"
+    "payrollCompliance": "Tuân thủ tiền lương",
+    "webhooks": "Webhook gửi đi"
   },
   "pr": {
     "sweepConfirm": "Chạy dọn dẹp? Mọi hồ sơ đã quá thời hạn lưu giữ sẽ bị xóa vĩnh viễn.",
@@ -3668,5 +3669,46 @@
     "expand": "Mở rộng {task}",
     "collapse": "Thu gọn {task}",
     "dependsOn": "Phụ thuộc vào: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Kết quả gửi và gửi lại do quản trị viên chọn. Hiển thị kết quả, số lần thử, mã phản hồi cuối và lý do; không bao giờ hiển thị nội dung gói tin hay bí mật ký.",
+    "subscriptions": "Đăng ký webhook",
+    "noSubscriptions": "Chưa cấu hình đăng ký webhook nào.",
+    "colName": "Tên đăng ký",
+    "colEndpoint": "URL đích",
+    "colState": "Trạng thái đăng ký",
+    "colSecret": "Bí mật ký",
+    "colAction": "Lượt gửi",
+    "active": "Đang bật",
+    "inactive": "Tạm dừng",
+    "secretSet": "Đã cấu hình",
+    "secretMissing": "Chưa cấu hình",
+    "inspect": "Xem lượt gửi",
+    "deliveriesFor": "Nhật ký gửi của {name}",
+    "filterStatus": "Lọc theo kết quả",
+    "filterAll": "Tất cả kết quả",
+    "selectAllGivenUp": "Chọn tất cả đã từ bỏ",
+    "clearSelection": "Bỏ chọn",
+    "replaySelected": "Gửi lại mục đã chọn ({count})",
+    "replayDone": "Đã ghi nhận gửi lại",
+    "replayId": "Mã gửi lại",
+    "replaySummary": "Đã xếp hàng {queued}, đã gửi trước đó {delivered}, đang chờ sẵn {pending}, không đủ điều kiện {ineligible}.",
+    "noDeliveries": "Không có lượt gửi nào khớp bộ lọc này.",
+    "colSelect": "Chọn",
+    "colKind": "Loại sự kiện",
+    "colSubject": "URN bản ghi",
+    "colStatus": "Kết quả",
+    "colAttempts": "Số lần thử",
+    "colHttpStatus": "Mã phản hồi cuối",
+    "colReason": "Lý do lỗi",
+    "colOccurredAt": "Thời điểm xảy ra",
+    "colReplayId": "Mã gửi lại",
+    "selectDelivery": "Chọn sự kiện {id} để gửi lại",
+    "status": {
+      "pending": "Đang chờ gửi",
+      "delivered": "Đã gửi",
+      "rejected": "Bị từ chối (không thử lại)",
+      "given_up": "Đã từ bỏ"
+    }
   }
 }

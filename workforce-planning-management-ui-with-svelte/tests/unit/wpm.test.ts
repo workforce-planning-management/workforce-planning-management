@@ -539,6 +539,10 @@ describe("api path map", () => {
     await wpm.positionHolders("p1");
     await wpm.setPositionGrade("p1", { scale: "national-2026-27", band: "5" });
     await wpm.clearPositionGrade("p1");
+    await wpm.listWebhookSubscriptions();
+    await wpm.listWebhookDeliveries("s1");
+    await wpm.listWebhookDeliveries("s1", { status: "given_up", limit: 50 });
+    await wpm.replayWebhookDeliveries("s1", ["d1", "d2"]);
     expect(calls).toEqual([
       "/api/proxy/workers?department=engineering",
       "/api/proxy/workers/p1",
@@ -801,6 +805,10 @@ describe("api path map", () => {
       "/api/proxy/positions/p1/holders",
       "/api/proxy/positions/p1/grade",
       "/api/proxy/positions/p1/grade",
+      "/api/proxy/webhook-subscriptions",
+      "/api/proxy/webhook-subscriptions/s1/deliveries",
+      "/api/proxy/webhook-subscriptions/s1/deliveries?status=given_up&limit=50",
+      "/api/proxy/webhook-subscriptions/s1/deliveries/replay",
     ]);
     vi.unstubAllGlobals();
   });

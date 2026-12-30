@@ -59,7 +59,8 @@
     "injuryRecords": "Skaderegister",
     "help": "Hjälp",
     "allocations": "Allokeringar",
-    "payrollCompliance": "Löneefterlevnad"
+    "payrollCompliance": "Löneefterlevnad",
+    "webhooks": "Utgående webhooks"
   },
   "pr": {
     "sweepConfirm": "Kör rensningen? Alla poster som har passerat sin lagringstid raderas för alltid.",
@@ -3668,5 +3669,46 @@
     "expand": "Fäll ut {task}",
     "collapse": "Fäll ihop {task}",
     "dependsOn": "Beror på: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Leveransutfall och omsändning vald av administratör. Utfall, försök, senaste svarskod och orsak visas; nyttolast och signeringshemligheter visas aldrig.",
+    "subscriptions": "Webhook-prenumerationer",
+    "noSubscriptions": "Inga webhook-prenumerationer är konfigurerade.",
+    "colName": "Prenumerationsnamn",
+    "colEndpoint": "Slutpunkts-URL",
+    "colState": "Prenumerationsläge",
+    "colSecret": "Signeringshemlighet",
+    "colAction": "Leveranser",
+    "active": "Aktiverad",
+    "inactive": "Pausad",
+    "secretSet": "Konfigurerad",
+    "secretMissing": "Inte konfigurerad",
+    "inspect": "Visa leveranser",
+    "deliveriesFor": "Leveranslogg för {name}",
+    "filterStatus": "Filtrera efter utfall",
+    "filterAll": "Alla utfall",
+    "selectAllGivenUp": "Välj alla uppgivna",
+    "clearSelection": "Rensa urval",
+    "replaySelected": "Skicka valda igen ({count})",
+    "replayDone": "Omsändning registrerad",
+    "replayId": "Omsändnings-ID",
+    "replaySummary": "Köade {queued}, redan levererade {delivered}, redan väntande {pending}, ej valbara {ineligible}.",
+    "noDeliveries": "Inga leveranser matchar detta filter.",
+    "colSelect": "Välj",
+    "colKind": "Händelsetyp",
+    "colSubject": "Post-URN",
+    "colStatus": "Utfall",
+    "colAttempts": "Försök",
+    "colHttpStatus": "Senaste svarskod",
+    "colReason": "Felorsak",
+    "colOccurredAt": "Inträffade",
+    "colReplayId": "Omsändnings-ID",
+    "selectDelivery": "Välj händelse {id} för omsändning",
+    "status": {
+      "pending": "Väntar på leverans",
+      "delivered": "Levererad",
+      "rejected": "Avvisad (försöks ej igen)",
+      "given_up": "Uppgiven"
+    }
   }
 }

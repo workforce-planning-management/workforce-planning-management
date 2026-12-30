@@ -59,7 +59,8 @@
     "injuryRecords": "Catatan cedera",
     "help": "Bantuan",
     "allocations": "Alokasi",
-    "payrollCompliance": "Kepatuhan penggajian"
+    "payrollCompliance": "Kepatuhan penggajian",
+    "webhooks": "Webhook keluar"
   },
   "pr": {
     "sweepConfirm": "Jalankan pembersihan? Setiap catatan yang melewati masa penyimpanannya dihapus selamanya.",
@@ -3658,5 +3659,46 @@
     "expand": "Luaskan {task}",
     "collapse": "Ciutkan {task}",
     "dependsOn": "Bergantung pada: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Hasil pengiriman dan pengiriman ulang pilihan administrator. Hasil, percobaan, kode respons terakhir, dan alasan ditampilkan; muatan dan rahasia penandatanganan tidak pernah ditampilkan.",
+    "subscriptions": "Langganan webhook",
+    "noSubscriptions": "Belum ada langganan webhook yang dikonfigurasi.",
+    "colName": "Nama langganan",
+    "colEndpoint": "URL titik akhir",
+    "colState": "Status langganan",
+    "colSecret": "Rahasia penandatanganan",
+    "colAction": "Pengiriman",
+    "active": "Diaktifkan",
+    "inactive": "Dijeda",
+    "secretSet": "Terkonfigurasi",
+    "secretMissing": "Belum dikonfigurasi",
+    "inspect": "Lihat pengiriman",
+    "deliveriesFor": "Log pengiriman untuk {name}",
+    "filterStatus": "Saring menurut hasil",
+    "filterAll": "Semua hasil",
+    "selectAllGivenUp": "Pilih semua yang dihentikan",
+    "clearSelection": "Hapus pilihan",
+    "replaySelected": "Kirim ulang pilihan ({count})",
+    "replayDone": "Pengiriman ulang dicatat",
+    "replayId": "ID pengiriman ulang",
+    "replaySummary": "Diantrekan {queued}, sudah terkirim {delivered}, sudah tertunda {pending}, tidak memenuhi syarat {ineligible}.",
+    "noDeliveries": "Tidak ada pengiriman yang cocok dengan saringan ini.",
+    "colSelect": "Pilih",
+    "colKind": "Jenis peristiwa",
+    "colSubject": "URN catatan",
+    "colStatus": "Hasil",
+    "colAttempts": "Percobaan",
+    "colHttpStatus": "Kode respons terakhir",
+    "colReason": "Alasan kegagalan",
+    "colOccurredAt": "Terjadi pada",
+    "colReplayId": "ID pengiriman ulang",
+    "selectDelivery": "Pilih peristiwa {id} untuk dikirim ulang",
+    "status": {
+      "pending": "Menunggu pengiriman",
+      "delivered": "Terkirim",
+      "rejected": "Ditolak (tidak dicoba ulang)",
+      "given_up": "Dihentikan"
+    }
   }
 }

@@ -59,7 +59,8 @@
     "injuryRecords": "伤害记录",
     "help": "帮助",
     "allocations": "分配",
-    "payrollCompliance": "薪资合规"
+    "payrollCompliance": "薪资合规",
+    "webhooks": "出站 Webhook"
   },
   "pr": {
     "sweepConfirm": "要运行清理吗？所有超过保留期限的记录将被永久删除。",
@@ -3658,5 +3659,46 @@
     "expand": "展开{task}",
     "collapse": "折叠{task}",
     "dependsOn": "依赖于：{tasks}"
+  },
+  "webhooks": {
+    "lead": "投递结果与管理员选定的重放。仅显示结果、尝试次数、最后响应码和原因，绝不显示负载或签名密钥。",
+    "subscriptions": "Webhook 订阅",
+    "noSubscriptions": "尚未配置任何 Webhook 订阅。",
+    "colName": "订阅名称",
+    "colEndpoint": "端点地址",
+    "colState": "订阅状态",
+    "colSecret": "签名密钥",
+    "colAction": "投递记录",
+    "active": "已启用",
+    "inactive": "已暂停",
+    "secretSet": "已配置",
+    "secretMissing": "未配置",
+    "inspect": "查看投递",
+    "deliveriesFor": "{name} 的投递日志",
+    "filterStatus": "按结果筛选",
+    "filterAll": "全部结果",
+    "selectAllGivenUp": "全选已放弃项",
+    "clearSelection": "清除选择",
+    "replaySelected": "重放所选项 ({count})",
+    "replayDone": "已记录重放",
+    "replayId": "重放编号",
+    "replaySummary": "已入队 {queued}，已投递 {delivered}，已待发 {pending}，不符合条件 {ineligible}。",
+    "noDeliveries": "没有符合该筛选条件的投递记录。",
+    "colSelect": "选择",
+    "colKind": "事件类型",
+    "colSubject": "记录 URN",
+    "colStatus": "结果",
+    "colAttempts": "尝试次数",
+    "colHttpStatus": "最后响应码",
+    "colReason": "失败原因",
+    "colOccurredAt": "发生时间",
+    "colReplayId": "重放编号",
+    "selectDelivery": "选择事件 {id} 进行重放",
+    "status": {
+      "pending": "待投递",
+      "delivered": "已投递",
+      "rejected": "已拒绝（不再重试）",
+      "given_up": "已放弃"
+    }
   }
 }

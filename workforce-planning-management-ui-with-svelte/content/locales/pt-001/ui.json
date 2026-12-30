@@ -59,7 +59,8 @@
     "injuryRecords": "Registos de lesões",
     "help": "Ajuda",
     "allocations": "Alocações",
-    "payrollCompliance": "Conformidade da folha de pagamento"
+    "payrollCompliance": "Conformidade da folha de pagamento",
+    "webhooks": "Webhooks de saída"
   },
   "pr": {
     "sweepConfirm": "Executar a limpeza? Todos os registos que ultrapassaram o prazo de conservação são eliminados para sempre.",
@@ -3678,5 +3679,46 @@
     "expand": "Expandir {task}",
     "collapse": "Recolher {task}",
     "dependsOn": "Depende de: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Resultados de entrega e reenvio escolhido pelo administrador. São mostrados resultado, tentativas, último código de resposta e motivo; cargas úteis e segredos de assinatura nunca são exibidos.",
+    "subscriptions": "Assinaturas de webhook",
+    "noSubscriptions": "Nenhuma assinatura de webhook está configurada.",
+    "colName": "Nome da assinatura",
+    "colEndpoint": "URL de destino",
+    "colState": "Estado da assinatura",
+    "colSecret": "Segredo de assinatura",
+    "colAction": "Entregas",
+    "active": "Ativada",
+    "inactive": "Pausada",
+    "secretSet": "Configurado",
+    "secretMissing": "Não configurado",
+    "inspect": "Ver entregas",
+    "deliveriesFor": "Registro de entregas de {name}",
+    "filterStatus": "Filtrar por resultado",
+    "filterAll": "Todos os resultados",
+    "selectAllGivenUp": "Selecionar todas as desistidas",
+    "clearSelection": "Limpar seleção",
+    "replaySelected": "Reenviar selecionadas ({count})",
+    "replayDone": "Reenvio registrado",
+    "replayId": "ID do reenvio",
+    "replaySummary": "Na fila {queued}, já entregues {delivered}, já pendentes {pending}, inelegíveis {ineligible}.",
+    "noDeliveries": "Nenhuma entrega corresponde a este filtro.",
+    "colSelect": "Selecionar",
+    "colKind": "Tipo de evento",
+    "colSubject": "URN do registro",
+    "colStatus": "Resultado",
+    "colAttempts": "Tentativas",
+    "colHttpStatus": "Último código de resposta",
+    "colReason": "Motivo da falha",
+    "colOccurredAt": "Ocorrido em",
+    "colReplayId": "ID do reenvio",
+    "selectDelivery": "Selecionar evento {id} para reenvio",
+    "status": {
+      "pending": "Entrega pendente",
+      "delivered": "Entregue",
+      "rejected": "Rejeitada (sem nova tentativa)",
+      "given_up": "Desistida"
+    }
   }
 }

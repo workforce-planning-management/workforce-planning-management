@@ -107,6 +107,7 @@
     ["/mentorship", "nav.mentorship"],
     ["/wellbeing", "nav.wellbeing"],
     ["/privacy", "nav.privacy"],
+    ["/webhooks", "nav.webhooks"],
     ["/payroll", "nav.payroll"],
     ["/payroll-compliance", "nav.payrollCompliance"],
     ["/benchmarks", "nav.benchmarks"],

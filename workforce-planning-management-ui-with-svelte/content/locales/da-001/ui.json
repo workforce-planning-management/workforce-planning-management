@@ -59,7 +59,8 @@
     "injuryRecords": "Registreringer af skader",
     "help": "Hjælp",
     "allocations": "Allokeringer",
-    "payrollCompliance": "Lønoverholdelse"
+    "payrollCompliance": "Lønoverholdelse",
+    "webhooks": "Udgående webhooks"
   },
   "pr": {
     "sweepConfirm": "Kør oprydningen? Alle poster, der er ældre end opbevaringsperioden, slettes for altid.",
@@ -3668,5 +3669,46 @@
     "expand": "Udvid {task}",
     "collapse": "Skjul {task}",
     "dependsOn": "Afhænger af: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Leveringsudfald og genafsendelse valgt af administrator. Udfald, forsøg, seneste svarkode og årsag vises; nyttelast og signeringshemmeligheder vises aldrig.",
+    "subscriptions": "Webhook-abonnementer",
+    "noSubscriptions": "Ingen webhook-abonnementer er konfigureret.",
+    "colName": "Abonnementsnavn",
+    "colEndpoint": "Slutpunkts-URL",
+    "colState": "Abonnementstilstand",
+    "colSecret": "Signeringshemmelighed",
+    "colAction": "Leveringer",
+    "active": "Aktiveret",
+    "inactive": "Sat på pause",
+    "secretSet": "Konfigureret",
+    "secretMissing": "Ikke konfigureret",
+    "inspect": "Vis leveringer",
+    "deliveriesFor": "Leveringslog for {name}",
+    "filterStatus": "Filtrer efter udfald",
+    "filterAll": "Alle udfald",
+    "selectAllGivenUp": "Vælg alle opgivne",
+    "clearSelection": "Ryd valg",
+    "replaySelected": "Genafsend valgte ({count})",
+    "replayDone": "Genafsendelse registreret",
+    "replayId": "Genafsendelses-id",
+    "replaySummary": "Sat i kø {queued}, allerede leveret {delivered}, allerede afventende {pending}, ikke berettiget {ineligible}.",
+    "noDeliveries": "Ingen leveringer matcher dette filter.",
+    "colSelect": "Vælg",
+    "colKind": "Hændelsestype",
+    "colSubject": "Post-URN",
+    "colStatus": "Udfald",
+    "colAttempts": "Forsøg",
+    "colHttpStatus": "Seneste svarkode",
+    "colReason": "Fejlårsag",
+    "colOccurredAt": "Indtruffet",
+    "colReplayId": "Genafsendelses-id",
+    "selectDelivery": "Vælg hændelse {id} til genafsendelse",
+    "status": {
+      "pending": "Afventer levering",
+      "delivered": "Leveret",
+      "rejected": "Afvist (forsøges ikke igen)",
+      "given_up": "Opgivet"
+    }
   }
 }

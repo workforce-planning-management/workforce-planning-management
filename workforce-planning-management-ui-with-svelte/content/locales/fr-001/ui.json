@@ -59,7 +59,8 @@
     "injuryRecords": "Registres des blessures",
     "help": "Aide",
     "allocations": "Affectations",
-    "payrollCompliance": "Conformité de la paie"
+    "payrollCompliance": "Conformité de la paie",
+    "webhooks": "Webhooks sortants"
   },
   "pr": {
     "sweepConfirm": "Lancer le nettoyage ? Toutes les données dont la durée de conservation est dépassée sont supprimées définitivement.",
@@ -3678,5 +3679,46 @@
     "expand": "Développer {task}",
     "collapse": "Réduire {task}",
     "dependsOn": "Dépend de : {tasks}"
+  },
+  "webhooks": {
+    "lead": "Résultats de livraison et renvoi choisi par l'administrateur. L'issue, les tentatives, le dernier code de réponse et le motif sont affichés ; les charges utiles et secrets de signature ne sont jamais affichés.",
+    "subscriptions": "Abonnements webhook",
+    "noSubscriptions": "Aucun abonnement webhook n'est configuré.",
+    "colName": "Nom de l'abonnement",
+    "colEndpoint": "URL de destination",
+    "colState": "État de l'abonnement",
+    "colSecret": "Secret de signature",
+    "colAction": "Livraisons",
+    "active": "Activé",
+    "inactive": "En pause",
+    "secretSet": "Configuré",
+    "secretMissing": "Non configuré",
+    "inspect": "Voir les livraisons",
+    "deliveriesFor": "Journal des livraisons pour {name}",
+    "filterStatus": "Filtrer par issue",
+    "filterAll": "Toutes les issues",
+    "selectAllGivenUp": "Tout sélectionner (abandonnées)",
+    "clearSelection": "Effacer la sélection",
+    "replaySelected": "Renvoyer la sélection ({count})",
+    "replayDone": "Renvoi enregistré",
+    "replayId": "Identifiant de renvoi",
+    "replaySummary": "En file {queued}, déjà livrées {delivered}, déjà en attente {pending}, non éligibles {ineligible}.",
+    "noDeliveries": "Aucune livraison ne correspond à ce filtre.",
+    "colSelect": "Sélection",
+    "colKind": "Type d'événement",
+    "colSubject": "URN de l'enregistrement",
+    "colStatus": "Issue",
+    "colAttempts": "Tentatives",
+    "colHttpStatus": "Dernier code de réponse",
+    "colReason": "Motif d'échec",
+    "colOccurredAt": "Survenu le",
+    "colReplayId": "Identifiant de renvoi",
+    "selectDelivery": "Sélectionner l'événement {id} pour renvoi",
+    "status": {
+      "pending": "Livraison en attente",
+      "delivered": "Livrée",
+      "rejected": "Rejetée (sans réessai)",
+      "given_up": "Abandonnée"
+    }
   }
 }

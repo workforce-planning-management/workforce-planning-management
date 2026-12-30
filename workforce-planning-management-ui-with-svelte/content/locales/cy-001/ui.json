@@ -59,7 +59,8 @@
     "injuryRecords": "Cofnodion anafiadau",
     "help": "Cymorth",
     "allocations": "Dyraniadau",
-    "payrollCompliance": "Cydymffurfio cyflogres"
+    "payrollCompliance": "Cydymffurfio cyflogres",
+    "webhooks": "Bachau gwe allanol"
   },
   "pr": {
     "sweepConfirm": "Rhedeg y clirio? Caiff pob cofnod sydd wedi pasio ei gyfnod cadw ei ddileu am byth.",
@@ -3708,5 +3709,46 @@
     "expand": "Ehangu {task}",
     "collapse": "Crebachu {task}",
     "dependsOn": "Yn dibynnu ar: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Canlyniadau dosbarthu ac ail-anfon a ddewiswyd gan weinyddwr. Dangosir y canlyniad, yr ymdrechion, y cod ymateb diwethaf a'r rheswm; ni ddangosir llwythi na chyfrinachau llofnodi erioed.",
+    "subscriptions": "Tanysgrifiadau bachau gwe",
+    "noSubscriptions": "Nid oes tanysgrifiadau bachau gwe wedi'u ffurfweddu.",
+    "colName": "Enw'r tanysgrifiad",
+    "colEndpoint": "Cyfeiriad pwynt terfyn",
+    "colState": "Cyflwr tanysgrifiad",
+    "colSecret": "Cyfrinach llofnodi",
+    "colAction": "Dosbarthiadau",
+    "active": "Wedi'i alluogi",
+    "inactive": "Wedi'i oedi",
+    "secretSet": "Wedi'i ffurfweddu",
+    "secretMissing": "Heb ei ffurfweddu",
+    "inspect": "Gweld dosbarthiadau",
+    "deliveriesFor": "Cofnod dosbarthu ar gyfer {name}",
+    "filterStatus": "Hidlo yn ôl canlyniad",
+    "filterAll": "Pob canlyniad",
+    "selectAllGivenUp": "Dewis pob un wedi rhoi'r gorau iddi",
+    "clearSelection": "Clirio'r dewis",
+    "replaySelected": "Ail-anfon y rhai a ddewiswyd ({count})",
+    "replayDone": "Ail-anfon wedi'i gofnodi",
+    "replayId": "Dynodwr ail-anfon",
+    "replaySummary": "Yn y ciw {queued}, eisoes wedi'i ddosbarthu {delivered}, eisoes yn aros {pending}, anghymwys {ineligible}.",
+    "noDeliveries": "Nid oes dosbarthiadau yn cyfateb i'r hidlydd hwn.",
+    "colSelect": "Dewis",
+    "colKind": "Math o ddigwyddiad",
+    "colSubject": "URN y cofnod",
+    "colStatus": "Canlyniad",
+    "colAttempts": "Ymdrechion",
+    "colHttpStatus": "Cod ymateb diwethaf",
+    "colReason": "Rheswm methiant",
+    "colOccurredAt": "Digwyddodd am",
+    "colReplayId": "Dynodwr ail-anfon",
+    "selectDelivery": "Dewis digwyddiad {id} i'w ail-anfon",
+    "status": {
+      "pending": "Yn aros i'w ddosbarthu",
+      "delivered": "Wedi'i ddosbarthu",
+      "rejected": "Gwrthodwyd (dim ail-ymdrech)",
+      "given_up": "Wedi rhoi'r gorau iddi"
+    }
   }
 }

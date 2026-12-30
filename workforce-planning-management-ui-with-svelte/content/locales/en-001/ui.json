@@ -59,7 +59,8 @@
     "injuryRecords": "Injury records",
     "help": "Help",
     "allocations": "Allocations",
-    "payrollCompliance": "Payroll compliance"
+    "payrollCompliance": "Payroll compliance",
+    "webhooks": "Outbound webhooks"
   },
   "pr": {
     "sweepConfirm": "Run the sweep? Every record past its retention period is deleted for good.",
@@ -3668,5 +3669,46 @@
     "expand": "Expand {task}",
     "collapse": "Collapse {task}",
     "dependsOn": "Depends on: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Delivery outcomes and administrator-chosen replay. Status, attempts, last response code and reason are shown; payloads and signing secrets are never shown.",
+    "subscriptions": "Webhook subscriptions",
+    "noSubscriptions": "No webhook subscriptions are configured.",
+    "colName": "Subscription name",
+    "colEndpoint": "Endpoint URL",
+    "colState": "Subscription state",
+    "colSecret": "Signing secret",
+    "colAction": "Deliveries",
+    "active": "Enabled",
+    "inactive": "Paused",
+    "secretSet": "Configured",
+    "secretMissing": "Not configured",
+    "inspect": "View deliveries",
+    "deliveriesFor": "Delivery log for {name}",
+    "filterStatus": "Filter by outcome",
+    "filterAll": "All outcomes",
+    "selectAllGivenUp": "Select all given-up",
+    "clearSelection": "Clear selection",
+    "replaySelected": "Replay selected ({count})",
+    "replayDone": "Replay recorded",
+    "replayId": "Replay ID",
+    "replaySummary": "Queued {queued}, already delivered {delivered}, already pending {pending}, ineligible {ineligible}.",
+    "noDeliveries": "No deliveries match this filter.",
+    "colSelect": "Select",
+    "colKind": "Event kind",
+    "colSubject": "Record URN",
+    "colStatus": "Outcome",
+    "colAttempts": "Attempts",
+    "colHttpStatus": "Last response code",
+    "colReason": "Failure reason",
+    "colOccurredAt": "Occurred at",
+    "colReplayId": "Replay ID",
+    "selectDelivery": "Select event {id} for replay",
+    "status": {
+      "pending": "Pending delivery",
+      "delivered": "Delivered",
+      "rejected": "Rejected (not retried)",
+      "given_up": "Given up"
+    }
   }
 }

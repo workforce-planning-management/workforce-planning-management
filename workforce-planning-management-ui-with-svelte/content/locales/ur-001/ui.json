@@ -59,7 +59,8 @@
     "injuryRecords": "چوٹ کے ریکارڈ",
     "help": "مدد",
     "allocations": "مختص کاری",
-    "payrollCompliance": "پے رول کی تعمیل"
+    "payrollCompliance": "پے رول کی تعمیل",
+    "webhooks": "آؤٹ باؤنڈ ویب ہُکس"
   },
   "pr": {
     "sweepConfirm": "صفائی چلائیں؟ محفوظ رکھنے کی مدت سے گزرا ہر ریکارڈ ہمیشہ کے لیے حذف ہو جائے گا۔",
@@ -3668,5 +3669,46 @@
     "expand": "{task} پھیلائیں",
     "collapse": "{task} سمیٹیں",
     "dependsOn": "ان پر منحصر: {tasks}"
+  },
+  "webhooks": {
+    "lead": "ترسیل کے نتائج اور منتظم کی منتخب کردہ دوبارہ ترسیل۔ نتیجہ، کوششیں، آخری جوابی کوڈ اور وجہ دکھائی جاتی ہے؛ پے لوڈ اور دستخطی راز کبھی نہیں دکھائے جاتے۔",
+    "subscriptions": "ویب ہُک سبسکرپشنز",
+    "noSubscriptions": "کوئی ویب ہُک سبسکرپشن ترتیب نہیں دی گئی۔",
+    "colName": "سبسکرپشن کا نام",
+    "colEndpoint": "اینڈ پوائنٹ یو آر ایل",
+    "colState": "سبسکرپشن کی حالت",
+    "colSecret": "دستخطی راز",
+    "colAction": "ترسیلات",
+    "active": "فعال",
+    "inactive": "موقوف",
+    "secretSet": "ترتیب شدہ",
+    "secretMissing": "غیر ترتیب شدہ",
+    "inspect": "ترسیلات دیکھیں",
+    "deliveriesFor": "{name} کا ترسیل لاگ",
+    "filterStatus": "نتیجے کے مطابق فلٹر کریں",
+    "filterAll": "تمام نتائج",
+    "selectAllGivenUp": "تمام ترک شدہ منتخب کریں",
+    "clearSelection": "انتخاب صاف کریں",
+    "replaySelected": "منتخب دوبارہ بھیجیں ({count})",
+    "replayDone": "دوبارہ ترسیل ریکارڈ ہو گئی",
+    "replayId": "دوبارہ ترسیل آئی ڈی",
+    "replaySummary": "قطار میں {queued}، پہلے سے موصول {delivered}، پہلے سے زیرِ التوا {pending}، نااہل {ineligible}۔",
+    "noDeliveries": "اس فلٹر سے کوئی ترسیل مطابقت نہیں رکھتی۔",
+    "colSelect": "انتخاب",
+    "colKind": "واقعے کی قسم",
+    "colSubject": "ریکارڈ یو آر این",
+    "colStatus": "نتیجہ",
+    "colAttempts": "کوششیں",
+    "colHttpStatus": "آخری جوابی کوڈ",
+    "colReason": "ناکامی کی وجہ",
+    "colOccurredAt": "وقوع کا وقت",
+    "colReplayId": "دوبارہ ترسیل آئی ڈی",
+    "selectDelivery": "دوبارہ بھیجنے کے لیے واقعہ {id} منتخب کریں",
+    "status": {
+      "pending": "ترسیل زیرِ التوا",
+      "delivered": "موصول ہو گیا",
+      "rejected": "مسترد (دوبارہ کوشش نہیں)",
+      "given_up": "ترک کر دیا گیا"
+    }
   }
 }

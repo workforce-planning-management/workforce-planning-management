@@ -59,7 +59,8 @@
     "injuryRecords": "Verletzungsmeldungen",
     "help": "Hilfe",
     "allocations": "Zuordnungen",
-    "payrollCompliance": "Lohnabrechnungs-Compliance"
+    "payrollCompliance": "Lohnabrechnungs-Compliance",
+    "webhooks": "Ausgehende Webhooks"
   },
   "pr": {
     "sweepConfirm": "Bereinigung starten? Alle Datensätze nach Ablauf der Aufbewahrungsfrist werden endgültig gelöscht.",
@@ -3668,5 +3669,46 @@
     "expand": "{task} aufklappen",
     "collapse": "{task} zuklappen",
     "dependsOn": "Abhängig von: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Zustellungsergebnisse und von Administratoren gewählte Wiederholung. Ergebnis, Versuche, letzter Antwortcode und Grund werden angezeigt; Nutzdaten und Signiergeheimnisse niemals.",
+    "subscriptions": "Webhook-Abonnements",
+    "noSubscriptions": "Es sind keine Webhook-Abonnements eingerichtet.",
+    "colName": "Abonnementname",
+    "colEndpoint": "Endpunkt-URL",
+    "colState": "Abonnementstatus",
+    "colSecret": "Signiergeheimnis",
+    "colAction": "Zustellungen",
+    "active": "Aktiviert",
+    "inactive": "Pausiert",
+    "secretSet": "Eingerichtet",
+    "secretMissing": "Nicht eingerichtet",
+    "inspect": "Zustellungen ansehen",
+    "deliveriesFor": "Zustellungsprotokoll für {name}",
+    "filterStatus": "Nach Ergebnis filtern",
+    "filterAll": "Alle Ergebnisse",
+    "selectAllGivenUp": "Alle aufgegebenen auswählen",
+    "clearSelection": "Auswahl aufheben",
+    "replaySelected": "Ausgewählte wiederholen ({count})",
+    "replayDone": "Wiederholung erfasst",
+    "replayId": "Wiederholungs-ID",
+    "replaySummary": "Eingereiht {queued}, bereits zugestellt {delivered}, bereits ausstehend {pending}, nicht berechtigt {ineligible}.",
+    "noDeliveries": "Keine Zustellungen entsprechen diesem Filter.",
+    "colSelect": "Auswahl",
+    "colKind": "Ereignisart",
+    "colSubject": "Datensatz-URN",
+    "colStatus": "Ergebnis",
+    "colAttempts": "Versuche",
+    "colHttpStatus": "Letzter Antwortcode",
+    "colReason": "Fehlergrund",
+    "colOccurredAt": "Aufgetreten am",
+    "colReplayId": "Wiederholungs-ID",
+    "selectDelivery": "Ereignis {id} zur Wiederholung auswählen",
+    "status": {
+      "pending": "Ausstehende Zustellung",
+      "delivered": "Zugestellt",
+      "rejected": "Abgelehnt (kein Neuversuch)",
+      "given_up": "Aufgegeben"
+    }
   }
 }

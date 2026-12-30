@@ -7584,3 +7584,83 @@ export function createAllocation(
 ): Promise<{ pid: string }> {
   return api(`/workers/${workerPid}/allocations`, { method: "POST", body });
 }
+
+export type WebhookDeliveryStatus =
+  "pending" | "delivered" | "rejected" | "given_up";
+
+export interface WebhookDeliveryCounts {
+  pending: number;
+  delivered: number;
+  rejected: number;
+  given_up: number;
+}
+
+export interface WebhookSubscription {
+  pid: string;
+  name: string;
+  url: string;
+  kinds: string[];
+  secret_ref: string;
+  secret_set: boolean;
+  active: boolean;
+  created_by?: string | null;
+  deliveries: WebhookDeliveryCounts;
+}
+
+export interface WebhookDelivery {
+  pid: string;
+  subscription_pid: string;
+  event_id: string;
+  kind: string;
+  subject: string;
+  occurred_at: string;
+  status: WebhookDeliveryStatus;
+  attempts: number;
+  last_status: number | null;
+  last_error: string | null;
+  next_attempt_at: string | null;
+  delivered_at: string | null;
+  replay_id: string | null;
+}
+
+export interface WebhookReplayResult {
+  replay_id: string;
+  queued: string[];
+  already_delivered: string[];
+  already_pending: string[];
+  not_eligible: string[];
+}
+
+/** Outbound webhook subscriptions with delivery counts (administrators only; WPM-R151, WPM-R249). */
+export function listWebhookSubscriptions(
+  init?: FetchLike,
+): Promise<{ kinds: string[]; subscriptions: WebhookSubscription[] }> {
+  return api("/webhook-subscriptions", init);
+}
+
+/** Delivery outcomes for one subscription, newest first — never payloads (WPM-R249). */
+export function listWebhookDeliveries(
+  subscriptionPid: string,
+  opts: { status?: WebhookDeliveryStatus; limit?: number } = {},
+  init?: FetchLike,
+): Promise<WebhookDelivery[]> {
+  const params = new URLSearchParams();
+  if (opts.status) params.set("status", opts.status);
+  if (opts.limit !== undefined) params.set("limit", String(opts.limit));
+  const qs = params.toString();
+  return api(
+    `/webhook-subscriptions/${subscriptionPid}/deliveries${qs ? `?${qs}` : ""}`,
+    init,
+  );
+}
+
+/** Replay an administrator-chosen batch of given-up deliveries (WPM-R250, WPM-D198). */
+export function replayWebhookDeliveries(
+  subscriptionPid: string,
+  deliveryPids: string[],
+): Promise<WebhookReplayResult> {
+  return api(`/webhook-subscriptions/${subscriptionPid}/deliveries/replay`, {
+    method: "POST",
+    body: { delivery_pids: deliveryPids },
+  });
+}

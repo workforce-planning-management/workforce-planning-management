@@ -59,7 +59,8 @@
     "injuryRecords": "Registro degli infortuni",
     "help": "Aiuto",
     "allocations": "Assegnazioni",
-    "payrollCompliance": "Conformità delle paghe"
+    "payrollCompliance": "Conformità delle paghe",
+    "webhooks": "Webhook in uscita"
   },
   "pr": {
     "sweepConfirm": "Avviare la pulizia? Tutti i record oltre il periodo di conservazione vengono eliminati per sempre.",
@@ -3678,5 +3679,46 @@
     "expand": "Espandi {task}",
     "collapse": "Comprimi {task}",
     "dependsOn": "Dipende da: {tasks}"
+  },
+  "webhooks": {
+    "lead": "Esiti di consegna e reinvio scelto dall'amministratore. Sono mostrati esito, tentativi, ultimo codice di risposta e motivo; payload e segreti di firma non sono mai mostrati.",
+    "subscriptions": "Sottoscrizioni webhook",
+    "noSubscriptions": "Nessuna sottoscrizione webhook configurata.",
+    "colName": "Nome sottoscrizione",
+    "colEndpoint": "URL endpoint",
+    "colState": "Stato sottoscrizione",
+    "colSecret": "Segreto di firma",
+    "colAction": "Consegne",
+    "active": "Attiva",
+    "inactive": "In pausa",
+    "secretSet": "Configurato",
+    "secretMissing": "Non configurato",
+    "inspect": "Vedi consegne",
+    "deliveriesFor": "Registro consegne per {name}",
+    "filterStatus": "Filtra per esito",
+    "filterAll": "Tutti gli esiti",
+    "selectAllGivenUp": "Seleziona tutte le abbandonate",
+    "clearSelection": "Cancella selezione",
+    "replaySelected": "Reinvia selezionate ({count})",
+    "replayDone": "Reinvio registrato",
+    "replayId": "ID reinvio",
+    "replaySummary": "In coda {queued}, già consegnate {delivered}, già in attesa {pending}, non idonee {ineligible}.",
+    "noDeliveries": "Nessuna consegna corrisponde a questo filtro.",
+    "colSelect": "Seleziona",
+    "colKind": "Tipo di evento",
+    "colSubject": "URN del record",
+    "colStatus": "Esito",
+    "colAttempts": "Tentativi",
+    "colHttpStatus": "Ultimo codice di risposta",
+    "colReason": "Motivo dell'errore",
+    "colOccurredAt": "Avvenuto il",
+    "colReplayId": "ID reinvio",
+    "selectDelivery": "Seleziona evento {id} per il reinvio",
+    "status": {
+      "pending": "Consegna in attesa",
+      "delivered": "Consegnata",
+      "rejected": "Rifiutata (nessun nuovo tentativo)",
+      "given_up": "Abbandonata"
+    }
   }
 }

@@ -59,7 +59,8 @@
     "injuryRecords": "재해 기록",
     "help": "도움말",
     "allocations": "배정",
-    "payrollCompliance": "급여 준수"
+    "payrollCompliance": "급여 준수",
+    "webhooks": "아웃바운드 웹훅"
   },
   "pr": {
     "sweepConfirm": "정리를 실행하시겠습니까? 보존 기간이 지난 모든 기록이 영구히 삭제됩니다.",
@@ -3658,5 +3659,46 @@
     "expand": "{task} 펼치기",
     "collapse": "{task} 접기",
     "dependsOn": "선행 작업: {tasks}"
+  },
+  "webhooks": {
+    "lead": "전송 결과 및 관리자가 선택한 재전송입니다. 결과, 시도 횟수, 마지막 응답 코드 및 사유만 표시하며 페이로드와 서명 비밀키는 절대 표시하지 않습니다.",
+    "subscriptions": "웹훅 구독",
+    "noSubscriptions": "구성된 웹훅 구독이 없습니다.",
+    "colName": "구독 이름",
+    "colEndpoint": "엔드포인트 URL",
+    "colState": "구독 상태",
+    "colSecret": "서명 비밀키",
+    "colAction": "전송 내역",
+    "active": "활성화됨",
+    "inactive": "일시 중지됨",
+    "secretSet": "구성됨",
+    "secretMissing": "미구성",
+    "inspect": "전송 보기",
+    "deliveriesFor": "{name} 전송 로그",
+    "filterStatus": "결과별 필터",
+    "filterAll": "모든 결과",
+    "selectAllGivenUp": "포기된 항목 모두 선택",
+    "clearSelection": "선택 해제",
+    "replaySelected": "선택 항목 재전송 ({count})",
+    "replayDone": "재전송이 기록됨",
+    "replayId": "재전송 ID",
+    "replaySummary": "대기열 등록 {queued}, 이미 전송됨 {delivered}, 이미 대기 중 {pending}, 대상 아님 {ineligible}.",
+    "noDeliveries": "이 필터와 일치하는 전송이 없습니다.",
+    "colSelect": "선택",
+    "colKind": "이벤트 종류",
+    "colSubject": "레코드 URN",
+    "colStatus": "결과",
+    "colAttempts": "시도 횟수",
+    "colHttpStatus": "마지막 응답 코드",
+    "colReason": "실패 사유",
+    "colOccurredAt": "발생 시각",
+    "colReplayId": "재전송 ID",
+    "selectDelivery": "재전송할 이벤트 {id} 선택",
+    "status": {
+      "pending": "전송 대기 중",
+      "delivered": "전송 완료",
+      "rejected": "거부됨 (재시도 안 함)",
+      "given_up": "전송 포기"
+    }
   }
 }
