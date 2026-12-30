@@ -9257,9 +9257,13 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       `/webhooks` (`WPM-T516`/`WPM-T517`), `PlannedVsActual` (`WPM-T564`), `PositionGradeDifferences`,
       and `AssignmentsPanel` (`WPM-T558`) screens, added `tests/unit/auth-client.test.ts` and
       expanded branch coverage across `webhooks.spec.ts`, `capacity-actuals.spec.ts`, and
-      `grade-differences-and-assignments.spec.ts`. **Verified locally:** 75 unit files (625 tests)
-      and 734 passed / 19 skipped Chromium tests with a stubbed API covered **96.54%** (14,394 of
-      14,910 lines; 516 lines unexecuted). The floor rose to **96.45%**. **Left:** 516 lines
+      `grade-differences-and-assignments.spec.ts`. After adding `/analysis` (`WPM-T568`) and
+      `/planning-overview` (`WPM-T573`), added `tests/unit/layout-server.test.ts`, expanded
+      `tests/unit/wpm.test.ts` (all remaining unexecuted path-map helpers), and added
+      `tests/e2e/coverage-push.spec.ts` covering `metrics`, `pay-scales`, `capacity`,
+      `RoleProfileDetail`, and `pay-gap`. **Verified locally:** 77 unit files (631 tests) and
+      747 passed / 19 skipped Chromium tests with a stubbed API covered **97.10%** (14,839 of
+      15,282 lines; 443 lines unexecuted). The floor rose to **97.0%**. **Left:** 443 lines
       unexecuted toward the 99% target; live API and hosted CI were not run.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives

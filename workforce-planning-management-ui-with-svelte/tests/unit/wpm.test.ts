@@ -564,6 +564,27 @@ describe("api path map", () => {
       dimensions: ["organizational_unit", "engagement_basis"],
       measures: ["headcount", "fte"],
     });
+    await wpm.requisitionStatus("r1", "open");
+    await wpm.leaveGroup("g1", "w1");
+    await wpm.leaveGroup("g1", "w1", true);
+    await wpm.removeSkillRef("s1", "esco");
+    await wpm.mentorshipStatus("m1", "active");
+    await wpm.eraseWorker("w1");
+    await wpm.moveGoal("g1", "done");
+    await wpm.removeMyPlanBenefit("b1");
+    await wpm.createAsset({
+      organization_ref: "organization:abc",
+      kind: "laptop",
+      tag: "LT-1",
+      owner_role: "IT",
+    });
+    await wpm.deleteSkillMapping("sm1");
+    await wpm.changePayCategory("c1", {
+      organization_ref: "organization:abc",
+      name: "N",
+      basis: "B",
+      job_titles: ["Analyst"],
+    });
     expect(calls).toEqual([
       "/api/proxy/workers?department=engineering",
       "/api/proxy/workers/p1",
@@ -836,6 +857,17 @@ describe("api path map", () => {
       "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
       "/api/proxy/assignments/as1/change",
       "/api/proxy/analysis/workforce",
+      "/api/proxy/requisitions/r1/status",
+      "/api/proxy/groups/g1/members/w1",
+      "/api/proxy/me/groups/g1/membership?worker=w1",
+      "/api/proxy/skills/s1/refs/esco",
+      "/api/proxy/mentorships/m1/status",
+      "/api/proxy/workers/w1/erase",
+      "/api/proxy/me/goals/g1/status",
+      "/api/proxy/me/development-plan-benefits/b1",
+      "/api/proxy/assets",
+      "/api/proxy/skill-mappings/sm1",
+      "/api/proxy/pay-categories/c1",
     ]);
     vi.unstubAllGlobals();
   });
