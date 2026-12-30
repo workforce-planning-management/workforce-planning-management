@@ -6271,10 +6271,16 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   service's own `rust-version` (1.99), as before: the service builds on the pinned 1.100 (`rust-toolchain.toml`) and the job
   never checked it. **Verified:** the same `sed` reads 1.98 from both files; `cargo +1.98 check` passes for both crates; zizmor
   finds nothing; the YAML parses. **Not checked:** CI.
-- [ ] WPM-T521 **An upgrade and rollback runbook in the hub's shape.** It starts from the property that must hold throughout
+- [x] (2026-12-30) WPM-T521 **An upgrade and rollback runbook in the hub's shape.** It starts from the property that must hold throughout
   (a rollback needs no data migration, or the step is a migration and says so). Then: the steps in order of least costly
   failure, real commands, "roll back rather than debug forward", and a "before you call it done" checklist. Built from
   [operations/runbook.md](operations/runbook.md) and the restore drill. (S)
+  **Done (2026-12-30):** rewrote [operations/upgrade-and-migration.md](operations/upgrade-and-migration.md) in the hub's shape
+  (invariant property, least-costly-failure sequence with real commands from `container-verify.sh`, `check`, `verify_audit_chain`,
+  `export-erasure-ledger.sh`, `backup.sh`, `db migrate`, `roles.sql`, `restore.sh`, `idempotency_purge`, "roll back rather than
+  debug forward" decision table and restore commands, updated data-changing migrations table through `000160`, and "Before you call
+  it done" checklist) and linked it from [operations/runbook.md](operations/runbook.md). Verified with `check-links.py`, `check-days.py`,
+  `status.py --check`, `llms.py --check`, and `rumdl`.
 
 
 ## The website's privacy notice ([github-pages-site.md](github-pages-site.md), WPM-R253, WPM-D201), 2026-11-16

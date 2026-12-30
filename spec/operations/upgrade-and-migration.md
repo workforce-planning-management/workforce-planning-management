@@ -1,57 +1,131 @@
-# Upgrade and migration guide (WPM-R90)
+# Upgrade and rollback runbook (WPM-R90, WPM-T521)
 
-## Principles
+## The invariant property
 
-- **Migrations only go forward.** `down` exists for the early ones but is not a rollback
-  plan; some migrations rewrite data (for example `m20261009_000050_generic_pay_scale_id`
-  moves stored ids and its `down` does nothing). **The way back is a restore.** `db down`,
-  `db reset` and `db truncate` are refused in production (WPM-R237).
-- **Back up first, every time.** Run `scripts/backup.sh`, check it, then migrate.
-- **Production does not migrate on start** (`auto_migrate: false`). Migrating is a step
-  you take on purpose. A migration may take as long as it needs: neither `db migrate` nor a start that migrates (the demo, development)
-  holds it to the limits on a request's statements (`DB_STATEMENT_TIMEOUT_MS`, `DB_LOCK_TIMEOUT_MS`).
-- Pin the version you deploy: a release tag and the verified OCI manifest digest
-  from `scripts/container-release.sh` / `.github/workflows/release.yml`, checked
-  offline with `scripts/container-verify.sh` before deploying (WPM-R333).
+**Every upgrade step either leaves a clean rollback with no data migration, or is explicitly marked below as a data-changing migration whose rollback is a full restore from the pre-upgrade backup.**
 
-## Steps
+- **Migrations only go forward (WPM-D193).** `db down`, `db reset` and `db truncate` are refused in production (WPM-R237). Any step past `db migrate` must be treated as a point of no return unless backed by a verified pre-upgrade backup and an off-host erasure ledger.
+- **Production never migrates on start** (`auto_migrate: false`). Migration is an explicit operator command (`db migrate`) with no request statement or lock timeout (`DB_STATEMENT_TIMEOUT_MS`, `DB_LOCK_TIMEOUT_MS` apply only to the HTTP server).
+- **Every release is pinned and verified offline** before it touches a production host: release tag, OCI manifest digest, Ed25519 signature, CycloneDX 1.5 SBOM, and SLSA v1.0 provenance (`scripts/container-verify.sh`, WPM-R333).
 
-1. Read the release notes and `CHANGELOG.md` for **BREAKING** entries. For example, in
-   the 2026-10 changes: sign-in enforcement became **on by default**; `/metrics.prom`
-   now needs a token; `GET /api/retention` returns `horizons` per record kind in place of
-   `horizon_days`; the pay scale id became `national-2026-27`. In the 2026-11 changes:
-   **behind a proxy, `TRUSTED_PROXIES` must be set before you upgrade**, or every caller
-   shares the proxy's rate-limit bucket, and `WORKFORCE_PLANNING_MANAGEMENT_TRUST_FORWARDED`
-   does nothing now (remove it, WPM-R239); health probes moved to `/_health/live`,
-   `/_health/ready`, and `/_health/startup` (`axa` 0.11); list pagination uses signed
-   cursors (`?offset=` is refused with `422`); and the UI requires
-   `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` when `APP_ENV=production` (WPM-R299).
-2. Take and verify a backup: `scripts/backup.sh` (the `.sha256` file is checked on
-   restore). Start the next restore drill on a copy if you can. When the upgrade crosses
-   release v0.1.6, read [encrypted backups made before
-   2026-11-30](#encrypted-backups-made-before-2026-11-30-wpm-t718) first: the new
-   `restore.sh` refuses a backup the old `backup.sh` made.
-3. Stop traffic (or put the proxy in maintenance) if the release says migrations lock
-   tables. None of the migrations so far take long on a database of this size, but test
-   yours.
-4. Deploy the new binary or image **without** starting traffic, then run
-   `workforce-planning-management db migrate` as `wpm_migrator`. When running with
-   least-privilege roles (`postgres-roles/roles.sql`, WPM-R123), **re-run `roles.sql`
-   after migrations** so `wpm_app` receives grants on any newly added tables (see
-   [deployment.md](deployment.md)).
-5. Start it. Check `GET /_health/ready`, `GET /_posture` (`auth_enforced: true`), and a read.
-6. Watch the logs for `WARN` lines: the service warns when sign-in is off, when it is
-   on with no key source, and when `WORKFORCE_PLANNING_MANAGEMENT_TRUST_FORWARDED` is still set.
-7. Keep the previous image and the backup until the new version has run a full
-   scheduled-task cycle.
+## Steps, in order of least costly failure
 
-## Rolling back
+Run these in order. Stop immediately if any step fails: earlier steps touch nothing and cost nothing to abort.
 
-There is no automatic rollback. If the new version is bad **before** it has written data
-you need: stop it, restore the backup into an empty database with `scripts/restore.sh`
-(replaying erasures; a backup the old version made before 2026-11-30 needs that version's
-script, [below](#encrypted-backups-made-before-2026-11-30-wpm-t718)), and start the old version. If it has been running a while, work out
-what would be lost (the audit log shows what changed) before restoring.
+### 1. Verify the release and inspect breaking changes (zero impact)
+
+1. Read the release notes and `CHANGELOG.md` for **BREAKING** entries and new rows in [Migrations that change data](#migrations-that-change-data). Examples from past releases: sign-in enforcement on by default; `/metrics.prom` requiring a bearer token; `TRUSTED_PROXIES` replacing `WORKFORCE_PLANNING_MANAGEMENT_TRUST_FORWARDED` (WPM-R239); health probes at `/_health/live`, `/_health/ready`, `/_health/startup`; cursor pagination refusing `?offset=` with `422`; and `WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL` required when `APP_ENV=production` (WPM-R299).
+2. Verify the release bundle offline before loading the image (WPM-R333):
+
+   ```sh
+   scripts/container-verify.sh \
+     --bundle ./release-bundle \
+     --arch amd64 \
+     --allowed-signers deploy/signing/allowed_signers \
+     --signer-identity release@workforce-planning-management.example \
+     --load
+   ```
+
+3. Validate the new binary's production configuration **before** touching the database or opening a port:
+
+   ```sh
+   APP_ENV=production "$NEW_WPM_BIN" check
+   ```
+
+### 2. Record the audit head, export the erasure ledger, and back up (read-only)
+
+1. Record the current audit-chain head hash off-host (WPM-R115):
+
+   ```sh
+   "$OLD_WPM_BIN" task verify_audit_chain
+   ```
+
+2. Export the erasure ledger off-host so any recent erasure survives a rollback restore (WPM-D63):
+
+   ```sh
+   DATABASE_URL="$MIGRATOR_DB_URL" scripts/export-erasure-ledger.sh /path/off-host/erasure-ledger.csv
+   ```
+
+3. Take an encrypted backup and verify its checksum and HMAC tag (WPM-R117). If crossing release v0.1.6, read [encrypted backups made before 2026-11-30](#encrypted-backups-made-before-2026-11-30-wpm-t718) first:
+
+   ```sh
+   WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key \
+     DATABASE_URL="$MIGRATOR_DB_URL" \
+     scripts/backup.sh /path/to/backups
+   ```
+
+### 3. Drain traffic and apply forward migrations (point of no return)
+
+1. Drain HTTP traffic (allow `SHUTDOWN_DRAIN_SECONDS` + `SHUTDOWN_TIMEOUT_SECONDS`) and pause scheduled tasks if the release includes a table-locking migration (see [Migrations that change data](#migrations-that-change-data)).
+2. Apply migrations as `wpm_migrator`, then re-apply least-privilege grants (`postgres-roles/roles.sql`, WPM-R123) so `wpm_app` has permissions on any newly created tables:
+
+   ```sh
+   DB_URL="$MIGRATOR_DB_URL" "$NEW_WPM_BIN" db migrate
+   psql "$ADMIN_DATABASE_URL" -v migrator_password="$MIGRATOR_PW" -v runtime_password="$RUNTIME_PW" \
+     -f postgres-roles/roles.sql
+   ```
+
+### 4. Start the new version and run immediate probes
+
+1. Start the new service instances (and UI image if upgraded together) with `wpm_app`.
+2. Verify health, security posture, and audit-chain integrity before returning full traffic:
+
+   ```sh
+   curl -fsS "https://$HOST/_health/ready"
+   curl -fsS "https://$HOST/_posture"          # confirm auth_enforced: true
+   "$NEW_WPM_BIN" task verify_audit_chain      # intact chain; head >= pre-upgrade head
+   ```
+
+3. Inspect startup logs for unexpected `WARN` lines (sign-in off, missing key source, deprecated variable names, `TRUST_FORWARDED` leftover, or invalid statutory overrides).
+
+## Roll back rather than debug forward
+
+When an upgrade misbehaves in production, **roll back first and diagnose on a copy later**. Do not apply ad-hoc SQL patches to a live database during an incident.
+
+| Where failure occurred | Action |
+| --- | --- |
+| **Before step 3 (`db migrate`)** | Stop immediately. The database and running version were never changed. |
+| **After `db migrate`, before user writes** | Stop the new instances, restore the step-2 backup into an **empty** database, replay erasures, purge expired idempotency copies, re-apply `roles.sql`, and start the previous pinned version. |
+| **After user writes have occurred** | Take the service out of rotation first. Inspect `GET /api/audits/recent` to quantify what was written since cutover; if the business approves discarding post-cutover writes, restore the step-2 backup below; otherwise hold traffic offline and prepare a tested forward fix. |
+
+### Rollback restore commands (WPM-R89, WPM-D63, WPM-T669)
+
+```sh
+# 1. Prepare roles on a fresh, empty database
+psql "$ADMIN_DATABASE_URL" -v migrator_password="$MIGRATOR_PW" -v runtime_password="$RUNTIME_PW" \
+  -f postgres-roles/roles.sql
+
+# 2. Verify checksum/HMAC, decrypt, restore, and replay erasures from the off-host ledger
+APP_ENV=production \
+  WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID="$DEPLOYMENT_ID" \
+  WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key \
+  WORKFORCE_PLANNING_MANAGEMENT_BIN="$OLD_WPM_BIN" \
+  scripts/restore.sh \
+    /path/to/backups/wpm-PRE-UPGRADE.dump.enc \
+    "$NEW_EMPTY_MIGRATOR_DB_URL" \
+    /path/off-host/erasure-ledger.csv
+
+# 3. Re-apply least-privilege grants, verify audit head, and clear stale idempotency replay rows
+psql "$ADMIN_DATABASE_URL" -v migrator_password="$MIGRATOR_PW" -v runtime_password="$RUNTIME_PW" \
+  -f postgres-roles/roles.sql
+DB_URL="$NEW_EMPTY_MIGRATOR_DB_URL" "$OLD_WPM_BIN" task verify_audit_chain
+DB_URL="$NEW_EMPTY_MIGRATOR_DB_URL" "$OLD_WPM_BIN" task idempotency_purge
+
+# 4. Point the previous pinned version at the restored database and reopen traffic
+```
+
+A backup made before 2026-11-30 (release v0.1.5 or earlier) requires that release's `restore.sh`; see [below](#encrypted-backups-made-before-2026-11-30-wpm-t718).
+
+## Before you call it done
+
+- [ ] `GET /_health/ready` returns `200` on every instance.
+- [ ] `GET /_posture` reports `auth_enforced: true` and the expected deployment id.
+- [ ] `task verify_audit_chain` exits `0` with an intact chain.
+- [ ] Startup logs contain no unexpected `WARN` or `ERROR` lines.
+- [ ] `GET /metrics.prom` serves all live gauges and `idempotency_cleanup_lag_seconds` stays below `7200` (2 hours).
+- [ ] One authenticated read and one audited write succeed end to end.
+- [ ] At least one full scheduled-task cycle completes cleanly (`scheduled_job_last_success_timestamp_seconds` advances).
+- [ ] The previous pinned container image, the pre-upgrade encrypted backup, and the exported erasure ledger are retained until the new version has run stably through that cycle.
 
 ## Encrypted backups made before 2026-11-30 (WPM-T718)
 
@@ -120,6 +194,10 @@ migrate`, and replay before the service starts.
 | `…_000050_generic_pay_scale_id` | Moves stored pay-scale ids to `national-2026-27` | Restore |
 | `…_000051_erasure_ledger` | Adds the erasure ledger | Drop the table (nothing depends on it before replay) |
 | `20261228000156_reminder_uniqueness` | Locks notifications while marking historical repeats and indexing rota turns and policy versions. Pause the scheduler and allow for the table lock. All messages and read states survive. | Restore |
+| `20261229000157_webhook_outcomes_and_replay` | Adds `rejected` and `given_up` states and `replay_id` to `webhook_deliveries` and `scim_pushes`. Additive; re-run `roles.sql`. | Restore |
+| `20261229000158_requisition_status_history` | Creates append-only `requisition_status_moves` and backfills one baseline row per existing requisition with `start_known = FALSE`. Re-run `roles.sql`. | Restore |
+| `20261229000159_temporary_covers` | Creates post-level `position_temporary_covers` table. Additive; re-run `roles.sql`. | Restore |
+| `20261229000160_concern_routes` | Creates `concern_routes` and `concern_route_quarterly_counts` tables. Additive; re-run `roles.sql`. | Restore |
 
 New data-changing migrations add a row here in the change that introduces them.
 

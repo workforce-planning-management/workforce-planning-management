@@ -47,11 +47,12 @@ Connections: `DB_MAX_CONNECTIONS` against the server's limit. Size: the audit lo
 headcount snapshots only grow; the sweep removes soft-deleted rows past their horizon, not
 the audit. Do not delete from the database by hand.
 
-## Restoring
+## Restoring and upgrading
 
-Follow [backup-and-restore.md](backup-and-restore.md): empty database, checksum, restore,
-**replay erasures before traffic**, check, then start. Tell the people who use it the data
-is as of the backup time.
+- **Restoring:** follow [backup-and-restore.md](backup-and-restore.md): empty database, checksum, restore,
+  **replay erasures before traffic**, purge expired idempotency copies, re-apply `roles.sql`, check, then start. Tell the people who use it the data
+  is as of the backup time.
+- **Upgrading and rolling back:** follow [upgrade-and-migration.md](upgrade-and-migration.md) (WPM-T521) in order of least costly failure; roll back via restore rather than debugging forward in production.
 
 ## A suspected breach
 
