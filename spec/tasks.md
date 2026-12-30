@@ -6494,9 +6494,14 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T559 **Organizational units.** *(WPM-R257)* Unit tree with configurable level names, dated validity, a no-loop check,
       and closure instead of deletion. Map units to cost centres. Resolve `department` to a unit, and list unmatched values
       for HR. A screen beside the org chart. Pure core first. (L)
-- [ ] WPM-T560 **Products and services as demand, and critical-service floors, pure core.** *(WPM-R258)* A demand source is a
+- [x] (2026-12-30) WPM-T560 **Products and services as demand, and critical-service floors, pure core.** *(WPM-R258)* A demand source is a
       programme, a product, or a service URN. A floor per service and pool. `below_floor` per pool-month after other active
       demand. The operations reservation by service. Unit tests for every combination of the four results with a floor. (M)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/service_floors.rs`
+      (`DemandSourceKind`, `DemandSource`, `parse_demand_source`, `ServiceFloor`, `validate_service_floor`, `FloorStanding`,
+      `evaluate_pool_month_floors`, `ServiceReservation`, `validate_service_reservations`, `reservation_breakdown`).
+      Verified with unit tests covering all 8 combinations of the four `CellStatus` results with a critical floor plus
+      unknown demand, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
 - [ ] WPM-T561 **Services and floors: records, API, capacity view.** *(WPM-R258)* Migration, endpoints, the capacity view and
       heatmap showing `below_floor`, and the service delivery model (unit, service, pool). The bridge contract note for PPM's
       demand source type. (M)

@@ -178,6 +178,7 @@ mod second_profile;
 pub mod self_service;
 pub mod separation;
 pub mod service;
+pub mod service_floors;
 pub mod sfia;
 pub mod skill_gap;
 pub mod skill_merge;
