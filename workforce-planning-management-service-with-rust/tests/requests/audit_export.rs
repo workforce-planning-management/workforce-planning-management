@@ -1,7 +1,6 @@
 //! The audit trail as JSON Lines for a security monitoring system (WPM-R122, WPM-T197): resumable,
 //! oldest first, capped, and without snapshots.
 
-use jiff::Timestamp;
 use serde_json::Value;
 use serial_test::serial;
 use workforce_planning_management::absent::AbsentIsEmpty as _;
@@ -106,9 +105,16 @@ async fn the_trail_is_exported_in_order_and_resumes_where_it_stopped() {
 async fn the_department_query_keeps_to_the_department_and_the_time() {
     crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
-        let since = workforce_planning_management::dates::rfc3339_seconds(
-            Timestamp::now() - jiff::SignedDuration::from_mins(1),
-        );
+        let pool = workforce_planning_management::db::pool(&ctx);
+        // Derive both window bounds from PostgreSQL's own clock so a host/container clock skew
+        // cannot make fresh rows look older than `since` (WPM-T547).
+        let (since, later): (String, String) = sqlx::query_as(
+            "SELECT to_char((now() - interval '1 minute') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), \
+                    to_char((now() + interval '1 hour') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("database clock");
         let first = seed_worker!(&request, &org, "d1", None::<i64>).await;
         let second = seed_worker!(&request, &org, "d2", None::<i64>).await;
 
@@ -120,7 +126,7 @@ async fn the_department_query_keeps_to_the_department_and_the_time() {
              FROM generate_series(1, 2001)",
         )
         .bind(uuid::Uuid::new_v4())
-        .execute(workforce_planning_management::db::pool(&ctx))
+        .execute(pool)
         .await
         .expect("newer unrelated audit activity");
 
@@ -152,9 +158,6 @@ async fn the_department_query_keeps_to_the_department_and_the_time() {
             .json();
         assert_eq!(elsewhere, serde_json::json!([]));
 
-        let later = workforce_planning_management::dates::rfc3339_seconds(
-            Timestamp::now() + jiff::SignedDuration::from_hours(1),
-        );
         let none: Value = request
             .get(&format!("/api/audits?department=engineering&since={later}"))
             .await

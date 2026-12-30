@@ -6373,20 +6373,15 @@ Each comes out of the work of WPM-T525 to WPM-T539, where the task entry says wh
       36, and add 200,000. (S) **Work in progress, 2026-11-20:** both benchmark harnesses now include 200,000; no figures were
       recorded because the mutation run left the machine under heavy load. Run both harnesses when idle and update
       `BENCHMARKS.md` before checking this task.
-- [ ] WPM-T547 **Find why `audit_export::the_department_query_keeps_to_the_department_and_the_time` failed once.** An empty
+- [x] (2026-12-30) WPM-T547 **Find why `audit_export::the_department_query_keeps_to_the_department_and_the_time` failed once.** An empty
       answer in one long serial run of the request suite (WPM-T529); it passed in the roles drill's rerun and three times alone.
-      Suspect the one-minute `since` window or the 2,000-row cap under load. (S) **Work in progress, 2026-11-20:** the cause is
-      the cap: the query selected the newest 2,000 rows across every department and only then filtered in memory, so unrelated
-      traffic could hide an in-window result. The query now filters the snapshot department in SQL before its 200-row response
-      cap, and the regression inserts 2,001 newer unrelated rows. SQLx generated offline metadata for the corrected query on
-      2026-11-20, but the owner stopped the preparation during its final `cargo check`; a subsequent focused database-backed
-      regression was also stopped before it produced a result. A complete regression run and `cargo sqlx prepare --check`
-      remain before checking this task.
-      **Evidence, 2026-11-20 (during WPM-T598):** in a fresh local database container the test failed every time, alone and in
-      the full suite, and the container's clock read 11:57 UTC while the host read 13:35 UTC. The test takes `since` from the
-      host clock and the rows' `created_at` from the database's, so a database clock more than a minute behind makes every row
-      look older than the window. That is an environmental cause of the same symptom. The Podman machine's clock was not
-      changed. Comparing the window with the database's own `now()` would remove the dependence on the two clocks agreeing.
+      Suspect the one-minute `since` window or the 2,000-row cap under load. (S) **Root causes and fix (2026-11-20 & 2026-12-30):**
+      (1) The query previously selected the newest 2,000 rows across every department and filtered in memory, so unrelated traffic could
+      hide an in-window result; it now filters `snapshot->>'department'` in SQL before its 200-row response cap, and the regression inserts
+      2,001 newer unrelated rows. (2) The test derived `since` and `later` from the host clock (`Timestamp::now()`) while `audit_logs.created_at`
+      uses PostgreSQL's `now()`, failing whenever host and container clocks skewed by more than 1 minute; `tests/requests/audit_export.rs` now
+      derives both bounds from PostgreSQL's `now()`. **Verified (2026-12-30):** `requests::audit_export` (2/2 passed against live PostgreSQL)
+      and `cargo sqlx prepare --check --workspace -- --all-targets`.
 - [x] (2026-12-05) WPM-T548 **Withdrawn:** the `ring` JWT provider it was to try was removed (WPM-T698). (S)
 - [ ] WPM-T549 **Take out the chrono acceptance when `expect-json` drops chrono** (WPM-T535): watch `axum-test` and
       `expect-json`; then remove `RUSTSEC-2026-0543` from `deny.toml`. (S)
