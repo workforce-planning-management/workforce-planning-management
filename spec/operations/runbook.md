@@ -63,7 +63,15 @@ the audit. Do not delete from the database by hand.
    finding); take a backup of
    the database as it is, before changing anything.
 3. Assess: what could the attacker read? The sensitivity map is in
-   [auth.md](../auth.md); the reads of the highest tiers are audited.
+   [auth.md](../auth.md); the reads of the highest tiers are audited. Run the read-only
+   breach-scoping SQL queries in [processor-inputs.md](../governance/processor-inputs.md) §3.3
+   against a preserved copy (or read-only role) to answer:
+   - *Whose records did an actor read between two timestamps?*
+   - *Who read a specific person's record, plus any unnamed list reads in the same window?*
+   - *Which exports (`subject_access_exported`, `separation_exported`, `pay_gap_report_exported`,
+     `information_pack_disclosed`) left the system during the window?*
+   Remember that `audit_logs` holds no IP address or session id (WPM-D218); correlate with
+   your reverse-proxy logs by timestamp and request id where needed.
 4. Notify: the deployer's data protection officer decides duties and deadlines (in the UK
    a personal data breach that risks people's rights is reportable to the regulator within
    72 hours of becoming aware). **This repository cannot make that decision.**

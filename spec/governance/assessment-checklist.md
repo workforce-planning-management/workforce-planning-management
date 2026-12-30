@@ -16,8 +16,9 @@ does not certify anything.
 
 An answer without evidence is not "met" (WPM-D61). The software is **demo software** and
 the maintainers have not been independently assessed. Evidence paths are relative to the
-repository root; "T" numbers are in [tasks.md](../tasks.md). Supplier-side questions (support access, isolation, residency, exit)
-are assessed in [supplier-assurance.md](../supplier-assurance.md); some answers below are stale and are refreshed by WPM-T589.
+repository root; "T" numbers are in [tasks.md](../tasks.md). Supplier-side questions (support access, isolation, residency, exit) are assessed in
+[supplier-assurance.md](../supplier-assurance.md) and assembled using the
+[supplier assurance pack template](supplier-assurance-pack.md) (WPM-D214, WPM-T589).
 
 ## 1. Company information
 
@@ -63,10 +64,10 @@ are assessed in [supplier-assurance.md](../supplier-assurance.md); some answers 
 | --- | --- | --- | --- |
 | 4.1 | Is sign-in enforced by default, and can it be switched off in production? | Met | On by default; production refuses to start with it off or with no token key source (WPM-D52, T126); unit and live tests, mutation-checked |
 | 4.2 | How are users authenticated? | Met | Offline-verified signed tokens from an identity provider (PASETO or OIDC, including Entra ID); the UI holds no token in browser JavaScript (WPM-D62, `SECURITY.md`) |
-| 4.3 | Is multi-factor authentication supported? | Deployer to answer | It is the identity provider's feature; WPM neither adds nor blocks it |
+| 4.3 | Is multi-factor authentication supported? | Partly met | Multi-factor authentication is enforced by the identity provider; on OIDC builds, `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT` verifies required `amr`/`acr` claims on every request and fails closed if misconfigured (WPM-R269, WPM-T579). Not yet verified against a live Entra ID tenant |
 | 4.4 | Are security headers and a content security policy set? | Met | API and UI (WPM-R73, T127); a test asserts them. `style-src` allows inline styles; the content manager loads an unpinned script from a public CDN (a known gap) |
 | 4.5 | Is there protection against brute force and abuse? | Partly met | Per-address rate limiting with a stricter class (WPM-R74, T128), tested. Per instance only; behind a proxy it needs `TRUSTED_PROXIES` (WPM-R239), or every caller shares the proxy's bucket |
-| 4.6 | Is data encrypted in transit and at rest? | Deployer to answer | TLS is terminated by the deployer's proxy (HSTS is sent); encryption at rest is the database and backup storage's |
+| 4.6 | Is data encrypted in transit and at rest? | Partly met | TLS is terminated by the deployer's proxy (HSTS is sent), plaintext database connections are refused in production (WPM-T191), and backups are encrypted (`scripts/backup.sh`, WPM-T192). Storage encryption at rest is the deployer's platform; application-level column encryption (WPM-R270) is not yet built |
 | 4.7 | Is there an independent penetration test? | Not met | None. A blocking OWASP ZAP baseline scan against the built demo API image is configured in `.github/workflows/ci.yml` (T124), not an independent penetration test |
 | 4.8 | Are vulnerabilities in dependencies found and fixed? | Partly met | `cargo deny check`, Dependabot (including `Containerfile`s via `docker`), `zizmor`, `check-actions-pinned.py`, `check-container-policy.py`, `scripts/scan-image.sh` (`HIGH`/`CRITICAL` + CISA KEV + `cargo-auditable` coverage), weekly rescans (`.github/workflows/weekly.yml`), and advisory `pnpm audit` |
 | 4.9 | Is there a software bill of materials? | Met | CycloneDX 1.5 SBOMs and SLSA v1.0 provenance generated for both API and UI images in `scripts/container-release.sh`, signed with independent Ed25519 keys, and verified offline by `scripts/container-verify.sh` (WPM-R333, WPM-T834) |

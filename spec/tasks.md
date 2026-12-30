@@ -6703,15 +6703,25 @@ the entry records only the evidence it needs.
 - [ ] WPM-T588 **Anchor the audit chain outside the database.** *(WPM-R271, WPM-D218)* A signed head published to a sink, a
       verifier reporting `truncated` and `rewritten`, and grant ids in the SIEM export. Tests that cut the tail and rewrite a row
       under a database owner. Close the path-to-production gap. (M)
-- [ ] WPM-T589 **Supplier assurance pack template and checklist refresh.** *(WPM-D214, WPM-D61)* Write
+- [x] (2026-12-30) WPM-T589 **Supplier assurance pack template and checklist refresh.** *(WPM-D214, WPM-D61)* Write
       `spec/governance/supplier-assurance-pack.md`, listing each evidence item, where it comes from (the repository, or the
       supplier's), and the shared responsibility matrix. Evidence that no shared or backdoor account exists: sign-in only
       through the identity provider, `svc` limited to service clients. Refresh stale answers in the
       [assessment checklist](governance/assessment-checklist.md): 6.2 (axe tests now run), 6.3 (17 locales), and 4.7–4.9, then
       regenerate the status counts. (M)
-- [ ] WPM-T590 **Incident response plan and exercise.** *Supplier's task, with a software part.* The supplier's 24/7 plan, the
+      **Done (2026-12-30):** wrote [spec/governance/supplier-assurance-pack.md](governance/supplier-assurance-pack.md) with
+      the repository-vs-supplier evidence inventory (including no-backdoor / IdP-only sign-in / `svc` scoping), shared
+      responsibility matrix, and refresh cadence; updated [spec/governance/assessment-checklist.md](governance/assessment-checklist.md)
+      (4.3 MFA `amr`/`acr` check, 4.6 production DB TLS + encrypted backups, and intro link; 4.7–4.9 and 6.2–6.3 already refreshed
+      to 25 UI / 53 brief locales, CycloneDX 1.5 + SLSA v1.0, and full-route axe); regenerated `spec/implementation-status.md`
+      and `llms.txt`/`llms.json`. Verified with `status.py`, `llms.py`, `check-links.py`, `check-days.py`, and `rumdl`.
+- [~] WPM-T590 **Incident response plan and exercise.** *Supplier's task, with a software part.* The supplier's 24/7 plan, the
       notice hours agreed with the buyer, and a tabletop exercise with its record. Software part: extend the
       [runbook](operations/runbook.md)'s breach section with the audit queries that scope an incident. (M)
+      **Software part done (2026-12-30):** extended [spec/operations/runbook.md](operations/runbook.md) "A suspected breach"
+      step 3 with the breach-scoping queries in [spec/governance/processor-inputs.md](governance/processor-inputs.md) §3.3
+      and the proxy-log correlation reminder (WPM-D218). **Remaining (supplier's task):** 24/7 plan, on-call rota, DPA notice
+      hours, and dated tabletop exercise record.
 - [ ] WPM-T591 **Cyber Essentials Plus and ISO/IEC 27001.** *Supplier's task.* Certification whose scope covers hosting and
       support. Answer assessment checklist 4.14 only with a current certificate. (L)
 - [ ] WPM-T592 **WIGTK onboarding and the Article 28 agreement.** *Supplier's task.* DHCW's supplier route as WPM-T574 finds

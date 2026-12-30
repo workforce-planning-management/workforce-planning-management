@@ -9,8 +9,8 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 
 | Measure | Count |
 | --- | ---: |
-| Tasks done in `spec/tasks.md` | 678 |
-| Tasks not done (open or proposed) | 176 |
+| Tasks done in `spec/tasks.md` | 679 |
+| Tasks not done (open or proposed) | 175 |
 | Highest task number marked done | WPM-T858 |
 | Database migrations | 161 |
 | Controllers | 100 |
@@ -26,6 +26,6 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Content locales | 25 |
 | Topic files in `spec/` (not counting this one) | 77 |
 | Assessment checklist answers: met | 17 |
-| Assessment checklist answers: partly met | 16 |
+| Assessment checklist answers: partly met | 18 |
 | Assessment checklist answers: not met | 5 |
-| Assessment checklist answers: deployer to answer | 9 |
+| Assessment checklist answers: deployer to answer | 7 |
