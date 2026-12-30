@@ -3403,10 +3403,17 @@ Specified in [plan.md](plan.md) section I. The template and the register of toda
       a deployer-supplied grouping and **storing nothing**, HR-only and audited without the grouping.
       Unit tests (a clear gap, equal rates, a small group, an empty group) and a request test that
       nothing is persisted.
-- [ ] WPM-T169 **Guards.** *(WPM-R99, WPM-D67, WPM-D68)* A test with a deny-list of fields that must never be inputs to
+- [x] (2026-12-30) WPM-T169 **Guards.** *(WPM-R99, WPM-D67, WPM-D68)* A test with a deny-list of fields that must never be inputs to
       any registered score (protected characteristics, union membership or activity, sickness absence,
       leave, adjustments, postcode); a test that no `risk_of_loss`, `flight_risk` or similar individual
       measure exists in the code or API; both mutation-checked.
+      **Done (2026-12-30):** added DB-free standing guard `tests/checks/scoring_guards.rs` (wired into `tests/checks/mod.rs`):
+      `no_registered_score_uses_a_forbidden_input_field` walks every domain module referenced in `rules::scoring::REGISTER` (and the
+      register's `inputs` text) against the deny-list (protected characteristics, equality monitoring, date of birth, union membership/activity,
+      sickness absence, leave, adjustments, postcode); `no_individual_flight_risk_or_new_risk_of_loss_measure_exists` scans all Rust source,
+      migrations, and `openapi.json` for individual flight-risk/attrition measures and pins the only pre-existing `risk_of_loss` references
+      to the human-entered role field on `succession_plans` (never on `workers`); `scoring_guards_catch_injected_forbidden_inputs_and_flight_risk_measures`
+      mutation-checks both guards against all forbidden input categories and flight-risk/risk-of-loss injections.
 
 ## Phase 18 — worker unions (proposed WPM-R102–R108, WPM-D68)
 

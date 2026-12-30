@@ -12,3 +12,4 @@ mod post_quantum_tls;
 mod program;
 mod route_coverage;
 mod scheduler_config;
+mod scoring_guards;
