@@ -67,6 +67,8 @@ jobs:
           images=""
           if podman pull "${base}/wpm-api:${tag}" 2>/dev/null; then
             images="${base}/wpm-api:${tag}"
+          elif podman pull "${base}-api:${tag}" 2>/dev/null; then
+            images="${base}-api:${tag}"
           elif podman pull "${base}-api:${version}" 2>/dev/null; then
             images="${base}-api:${version}"
           fi
