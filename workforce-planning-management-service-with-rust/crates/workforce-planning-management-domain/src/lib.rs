@@ -56,6 +56,7 @@
 pub mod absence_category;
 pub mod access;
 pub mod adjustments;
+pub mod adverse_impact;
 pub mod agreement;
 pub mod ai_register;
 pub mod allocation;

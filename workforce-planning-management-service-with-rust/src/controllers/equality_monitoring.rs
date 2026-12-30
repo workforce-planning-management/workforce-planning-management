@@ -262,9 +262,80 @@ async fn summary(
     }))
 }
 
+#[derive(Debug, Deserialize)]
+struct AdverseImpactPayload {
+    score_id: String,
+    organization_ref: String,
+    min_group: Option<usize>,
+    declared_groups: Option<Vec<String>>,
+    observations: Vec<crate::rules::adverse_impact::Observation>,
+}
+
+/// `POST /api/equality-impact/adverse-impact` — stateless adverse-impact check over a deployer-supplied
+/// grouping for a registered score (WPM-R100, WPM-T168). HR / privileged only; stores **nothing**;
+/// audited with the score id, organization, and total observation count — never with group labels or rates.
+#[debug_handler]
+async fn adverse_impact(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Json(payload): axa::extract::Json<AdverseImpactPayload>,
+) -> Result<Response> {
+    use crate::absent::AbsentIsEmpty as _;
+    super::ensure_valid(&super::pay_transparency::organization_problems(
+        &payload.organization_ref,
+    ))?;
+    super::ensure_org_in_scope(&ctx, &caller, &payload.organization_ref).await?;
+    if !super::policies::privileged(&ctx, &caller, &payload.organization_ref).await? {
+        return Err(super::forbidden("adverse-impact checks are HR-only"));
+    }
+    let Some(registered) = crate::rules::scoring::REGISTER
+        .iter()
+        .find(|e| e.id == payload.score_id.trim())
+    else {
+        return Err(unprocessable(
+            "score_id must name a registered score (see scoring register)",
+        ));
+    };
+    let min_group = payload
+        .min_group
+        .unwrap_or(crate::rules::adverse_impact::DEFAULT_MIN_GROUP);
+    let declared = payload.declared_groups.or_empty();
+    let report = crate::rules::adverse_impact::evaluate_adverse_impact(
+        &payload.observations,
+        &declared,
+        min_group,
+    )
+    .map_err(|problems| unprocessable(&problems.join("; ")))?;
+
+    let mut tx = pool(&ctx).begin().await?;
+    // Audited without the grouping, group labels, or outcomes (WPM-R100).
+    db::audit(
+        &mut tx,
+        "adverse_impact",
+        uuid::Uuid::nil(),
+        "adverse_impact_checked",
+        caller.actor(),
+        Some(json!({
+            "score_id": registered.id,
+            "organization": payload.organization_ref,
+            "observation_count": report.total_observations,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    format::json(json!({
+        "score_id": registered.id,
+        "score_name": registered.name,
+        "stored": false,
+        "report": report,
+    }))
+}
+
 /// The routes. The worker's own are in [`super::me`].
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
         .add("/equality-monitoring/summary", get(summary))
+        .add("/equality-impact/adverse-impact", post(adverse_impact))
 }

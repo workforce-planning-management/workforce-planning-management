@@ -5565,6 +5565,38 @@
         ]
       }
     },
+    "/api/equality-impact/adverse-impact": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AdverseImpactReport",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Stateless adverse-impact check over a deployer-supplied grouping for a registered score (WPM-R100): favourable-outcome rates, ratio to the best-treated shown group, small groups withheld, missing groups kept as unknown. HR-only; stores nothing; audited without the grouping",
+        "tags": [
+          "equality-monitoring"
+        ]
+      }
+    },
     "/api/equality-monitoring/summary": {
       "get": {
         "responses": {

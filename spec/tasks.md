@@ -3398,11 +3398,18 @@ Specified in [plan.md](plan.md) section I. The template and the register of toda
       a person decides" and the assessment id; put the "do not use absence, leave, working pattern or
       adjustments" guidance beside the succession rating, the pipeline stage, the review rating and the
       assessment band; strings in the 13 locales under the catalogue rules (WPM-R94).
-- [ ] WPM-T168 **Adverse-impact check.** *(WPM-R100)* Pure core: favourable-outcome rate per group, ratio to
+- [x] (2026-12-30) WPM-T168 **Adverse-impact check.** *(WPM-R100)* Pure core: favourable-outcome rate per group, ratio to
       the best-treated group, small groups withheld, input missing treated as unknown; an endpoint taking
       a deployer-supplied grouping and **storing nothing**, HR-only and audited without the grouping.
       Unit tests (a clear gap, equal rates, a small group, an empty group) and a request test that
       nothing is persisted.
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/adverse_impact.rs`
+      (`Observation`, `GroupOutcome`, `GroupReport`, `AdverseImpactReport`, `evaluate_adverse_impact`, built on
+      `crate::suppression::visible` with missing/blank inputs isolated as `unknown`), HR-only stateless endpoint
+      `POST /api/equality-impact/adverse-impact` in `src/controllers/equality_monitoring.rs` (stores nothing, validates
+      `score_id` against `rules::scoring::REGISTER`, audits `adverse_impact_checked` with only score id, organization,
+      and total observation count — zero group labels or outcomes), OpenAPI docs, and live PostgreSQL request test
+      `adverse_impact_check_stores_nothing_and_audits_without_grouping`.
 - [x] (2026-12-30) WPM-T169 **Guards.** *(WPM-R99, WPM-D67, WPM-D68)* A test with a deny-list of fields that must never be inputs to
       any registered score (protected characteristics, union membership or activity, sickness absence,
       leave, adjustments, postcode); a test that no `risk_of_loss`, `flight_risk` or similar individual
