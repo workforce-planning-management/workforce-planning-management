@@ -6465,10 +6465,14 @@ work starts. Sizes: S, M, L.
       scales, protected pay, and how posts are graded (job evaluation). Record what WPM models and what it leaves out in
       [pay-scales.md](pay-scales.md), with dates read. Keep it a worked example: say how a non-UK scale fits the same shape
       (WPM-R214). (S)
-- [ ] WPM-T555 **Pay scale store, pure core.** *(WPM-R254, WPM-D207)* Validation of a scale, its bands, pay points, and
+- [x] (2026-12-30) WPM-T555 **Pay scale store, pure core.** *(WPM-R254, WPM-D207)* Validation of a scale, its bands, pay points, and
       allowances (order, non-negative minor units, the years on a point, a closed band). Draft and publish states, and maker
       differs from checker. A published version is immutable, and a correction names what it corrects. Effective-date
       resolution picks the version in force on a date. Exhaustive unit tests. (M)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/pay_scale_store.rs`
+      (`ScaleState`, `ScaleVersion`, `ScaleBand`, `PayPoint`, `ScaleAllowance`, `validate_version`, `check_editable`,
+      `check_publish`, `check_retire`, `check_correction`, `resolve_in_force`, `resolve_point`, `offer_uplift_draft`).
+      Verified with domain unit tests, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
 - [ ] WPM-T556 **Pay scale records and API; readers moved to the store.** *(WPM-R254)* Migration and tables. Draft CRUD and
       publish under `pay_scale_admin`. Seed `national-2026-27` from the current constant as a worked example. Pay positions
       (R54), role bands (R53), the position lookup (R51), and pay-range analysis (R154) read the store, and their responses

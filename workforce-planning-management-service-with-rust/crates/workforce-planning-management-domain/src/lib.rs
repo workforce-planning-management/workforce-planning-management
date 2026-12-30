@@ -151,6 +151,7 @@ pub mod pay_information;
 pub mod pay_position;
 pub mod pay_range;
 pub mod pay_scale;
+pub mod pay_scale_store;
 pub mod payroll;
 pub mod people_impact;
 pub mod phone;
