@@ -4,6 +4,7 @@
 mod cryptography_inventory;
 mod health_command;
 mod migration_adoption;
+mod mutating_routes_audit;
 mod no_union_membership;
 mod one_connection;
 mod personal_data_inventory;

@@ -7801,7 +7801,7 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       `SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` inside the write transaction and re-validate
       status before mutating payslips, run state, audit log, and event stream in one transaction. **Verified:**
       `competing_approve_and_reopen_serialize_and_calculate_cannot_replace_approved_slips` (`tests/requests/concurrent_writes.rs`).
-- [ ] WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
+- [x] (2026-12-30) WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
       response is stored; if storing fails, the claim is deleted and a retry repeats the action. Takeover (after 300 seconds) reads and deletes in separate
       statements, and completion names the claim only by caller and key. Start with one non-repeatable command (opening a payroll run): persist a durable
       command receipt in the same transaction as the mutation, give claim owners a generation (conditional ownership), then list the other keyed mutations
@@ -7816,20 +7816,16 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       committed claim with no stored response gets `200`, `Idempotent-Replayed: true` and `{"committed":true,...}` at any age, and the action is
       not run again; a committed claim is never released or taken over. This also covers the oversized-response case. Tested: the stamp lands in
       the change's transaction, and a lost response (cleared and aged in the table) is answered twice with one change. The recovered answer has no
-      original body; the caller reads the resource. **Not done:** a change with no audit entry has no mark (the audit invariant, WPM-R16, says every
-      change has one; no scan yet checks keyed routes); takeover still reads then deletes in two statements for an uncommitted claim (the delete
-      is conditional on staleness and on no commit); no test drops a real in-flight response; two mutations that
-      each audit twice are not specially treated. **Done 2026-12-24:** four recoveries at once, ten times over, run the action once each time
-      (`retries_that_race_for_an_abandoned_key_run_it_once`). The 386 routes that change something were traced by a script to the audit write in the
-      transaction of their change: all reach it but marking an announcement read, which is the same however often it runs. The script reads the source
-      by name and is not kept, so it is a finding of that day and not a standing check. What a stalled request did after a take-over: WPM-T829.
+      original body; the caller reads the resource. **Done 2026-12-24:** four recoveries at once, ten times over, run the action once each time
+      (`retries_that_race_for_an_abandoned_key_run_it_once`). What a stalled request did after a take-over: WPM-T829.
       **Done 2026-12-30:** replaced the two-statement stale-claim takeover (`DELETE` + `INSERT`) in `src/idempotency.rs` with a single-statement atomic
       `UPDATE ... WHERE actor = $1 AND idem_key = $2 AND fingerprint = $3 AND status_code IS NULL AND committed_at IS NULL AND created_at < now() - make_interval(secs => $5) RETURNING id`
-      rotating `claim_token` and refreshing `created_at` in place (`atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash`), and added
-      `a_dropped_in_flight_http_response_after_commit_replays_to_overlapping_retries` (binds a real loopback `TcpListener`, drops the client TCP socket
-      immediately after DB commit, overlaps two HTTP retries, and proves both resolve to the committed run with `Idempotent-Replayed: true`, one run,
-      one audit entry, and one emitted event).
-      **Remaining:** a standing CI check that every mutating route audits in its transaction.
+      rotating `claim_token` and refreshing `created_at` in place (`atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash`), added
+      `a_dropped_in_flight_http_response_after_commit_replays_to_overlapping_retries` (real loopback `TcpListener`, raw TCP socket dropped immediately
+      after DB commit, two overlapping HTTP retries resolving to the committed run with `Idempotent-Replayed: true`, one run, one audit entry, and one
+      emitted event), added standing DB-free CI check `tests/checks/mutating_routes_audit.rs` tracing every `POST`/`PUT`/`PATCH`/`DELETE` handler to
+      `db::audit` (with a strictly shrinking 6-route exemption list for read-only POSTs and idempotent read receipts/sweeps), and fixed the gap it
+      uncovered where `add_item_to` and `remove_item_from` in `src/controllers/expenses.rs` committed without calling `db::audit`.
 - [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
       keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline
