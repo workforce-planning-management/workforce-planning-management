@@ -884,3 +884,122 @@ pub(super) async fn adopt_scenario(
         "archived_plan_pids": archived_pids.iter().map(ToString::to_string).collect::<Vec<_>>(),
     }))
 }
+
+fn extract_forecast_points(
+    snapshot: Option<&serde_json::Value>,
+) -> Vec<crate::rules::forecast_accuracy::ForecastPoint> {
+    let Some(depts) = snapshot
+        .and_then(|s| s.get("departments"))
+        .and_then(serde_json::Value::as_array)
+    else {
+        return Vec::new();
+    };
+    let mut points = Vec::new();
+    for dept in depts {
+        let Some(unit) = dept.get("department").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let Some(target_on) = dept
+            .get("target_on")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|s| s.parse::<Date>().ok())
+        else {
+            continue;
+        };
+        let Some(forecast_headcount) = dept
+            .get("projected_supply")
+            .and_then(serde_json::Value::as_i64)
+        else {
+            continue;
+        };
+        let forecast_fte_centi = dept
+            .get("projected_supply_fte_centi")
+            .and_then(serde_json::Value::as_i64);
+        points.push(crate::rules::forecast_accuracy::ForecastPoint {
+            unit: unit.to_string(),
+            target_on,
+            forecast_headcount,
+            forecast_fte_centi,
+        });
+    }
+    points
+}
+
+/// `GET /api/workforce-plans/versions/{pid}/accuracy` — compare a published scenario
+/// version's preserved forecast against later `headcount_snapshots` per unit (`WPM-R265`,
+/// `WPM-D27`), returning per-unit MAE and months compared or `insufficient_history`.
+#[debug_handler]
+pub(super) async fn version_accuracy(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let version_pid = Uuid::parse_str(&pid).map_err(|_| axa::Error::NotFound)?;
+    let maybe_row = sqlx::query(
+        "SELECT v.pid, v.plan_pid, v.organization_ref, v.parent_plan_pid,
+                v.parent_version_number, v.version_number, v.state, v.levers,
+                v.forecast_snapshot, v.published_by, v.published_on, v.published_at,
+                p.name AS plan_name
+           FROM plan_versions v
+           JOIN workforce_plans p ON p.pid = v.plan_pid
+          WHERE v.pid = $1 AND p.deleted_at IS NULL",
+    )
+    .bind(version_pid)
+    .fetch_optional(crate::db::pool(&ctx))
+    .await?;
+
+    let row = maybe_row.ok_or(axa::Error::NotFound)?;
+    let plan_name: String = row.try_get("plan_name")?;
+    let version = row_from_pg(&row)?;
+    ensure_org_in_scope(&ctx, &caller, &version.organization_ref).await?;
+
+    if version.state != VersionState::Published {
+        return Err(unprocessable(
+            "only published scenario versions have a preserved forecast for accuracy comparison",
+        ));
+    }
+
+    let forecasts = extract_forecast_points(version.forecast_snapshot.as_ref());
+    let snap_rows = sqlx::query(
+        "SELECT department, as_of, headcount, fte_percent_total
+           FROM headcount_snapshots
+          WHERE organization_ref = $1
+          ORDER BY as_of ASC",
+    )
+    .bind(&version.organization_ref)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+
+    let mut actuals = Vec::with_capacity(snap_rows.len());
+    for sr in snap_rows {
+        let unit: String = sr.try_get("department")?;
+        let as_of: SqlDate = sr.try_get("as_of")?;
+        let headcount: i32 = sr.try_get("headcount")?;
+        let fte_centi: i64 = sr.try_get("fte_percent_total")?;
+        actuals.push(crate::rules::forecast_accuracy::ActualSnapshot {
+            unit,
+            as_of: as_of.get(),
+            actual_headcount: i64::from(headcount),
+            actual_fte_centi: fte_centi,
+        });
+    }
+
+    let report = crate::rules::forecast_accuracy::evaluate_accuracy(
+        &forecasts,
+        &actuals,
+        crate::rules::forecast_accuracy::DEFAULT_MIN_MONTHS,
+    )
+    .ok_or_else(|| super::super::internal("forecast accuracy calculation overflowed"))?;
+
+    format::json(json!({
+        "version_pid": version.pid.to_string(),
+        "plan_pid": version.plan_pid.to_string(),
+        "plan_name": plan_name,
+        "version_number": version.version_number,
+        "published_on": version.published_on,
+        "min_months_required": report.min_months_required,
+        "measured_units": report.measured_units,
+        "insufficient_history_units": report.insufficient_history_units,
+        "units": report.units,
+    }))
+}

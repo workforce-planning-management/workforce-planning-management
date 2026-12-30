@@ -62,6 +62,7 @@ use self::staff::{
 use self::tolerances::{delete_tolerance, dimension_states, list_tolerances, set_tolerance};
 use self::versions::{
     adopt_scenario, compare_versions, copy_scenario, list_versions, publish_version, set_levers,
+    version_accuracy,
 };
 
 /// The workforce-planning routes.
@@ -71,6 +72,10 @@ pub fn routes() -> Routes {
         .add("/workforce-plans", post(create_plan))
         .add("/workforce-plans", get(list_plans))
         .add("/workforce-plans/versions/compare", get(compare_versions))
+        .add(
+            "/workforce-plans/versions/{pid}/accuracy",
+            get(version_accuracy),
+        )
         .add("/workforce-plans/{pid}", get(get_plan))
         .add("/workforce-plans/{pid}/copy", post(copy_scenario))
         .add("/workforce-plans/{pid}/adopt", post(adopt_scenario))

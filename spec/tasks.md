@@ -6622,8 +6622,9 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T571 **Workforce cost to and from financial planning.** *(WPM-R264)* Export cost by cost centre, financial code,
       month, and scenario version (CSV and JSON, masked, audited). Import budget envelopes, refusing an unknown or closed cost
       centre line by line. Database-backed tests. (M)
-- [ ] WPM-T572 **Forecast accuracy.** *(WPM-R265, WPM-D27)* Keep each version's forecast. Compare it with later snapshots per
+- [x] (2026-12-30) WPM-T572 **Forecast accuracy.** *(WPM-R265, WPM-D27)* Keep each version's forecast. Compare it with later snapshots per
       unit, reporting mean absolute error and the months compared, or `insufficient_history`. (M)
+      **Done (2026-12-30):** added pure core `crates/workforce-planning-management-domain/src/forecast_accuracy.rs` (exact integer centi-unit MAE, calendar-month nearest-snapshot matching, `insufficient_history` with `None` MAE below `DEFAULT_MIN_MONTHS = 3`, unknown forecast FTE never treated as zero), preserved `projected_supply_fte_centi` in `forecast.rs` / published version snapshots, added `GET /api/workforce-plans/versions/{pid}/accuracy` (org-scoped, refuses drafts with 422, registered in `access.rs` and `openapi.rs`), and verified with domain unit tests and live PostgreSQL request test `published_version_forecast_accuracy_reports_insufficient_history_then_mae`.
 - [x] (2026-12-30) WPM-T573 **Planning overview page.** *(WPM-R266)* Read-only tiles with their as-of times and links. Localized, with axe
       in light and dark themes. (S)
       **Done (2026-12-30):** added pure summary helpers (`src/lib/planning-overview.ts`, `tests/unit/planning-overview.test.ts` —

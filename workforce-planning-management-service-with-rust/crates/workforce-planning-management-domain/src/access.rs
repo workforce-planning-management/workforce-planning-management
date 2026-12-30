@@ -368,6 +368,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("workforce-intelligence/skill-gaps", Open),
     ("workforce-plans", Open),
     ("workforce-plans/versions/compare", Open),
+    ("workforce-plans/versions/{}/accuracy", Open),
     ("workforce-plans/{}", Open),
     ("workforce-plans/{}/versions", Open),
     ("workforce-plans/{}/alignment", Open),

@@ -223,6 +223,7 @@ pub(super) async fn forecast_value(
                 })).collect::<Vec<_>>(),
                 "projected_supply": supply,
                 "projected_supply_fte": projection.total_fte_centi.map(centi),
+                "projected_supply_fte_centi": projection.total_fte_centi,
                 "supply_by_basis": {
                     "permanent": supply_json(&projection.permanent),
                     "fixed_term": supply_json(&projection.fixed_term),

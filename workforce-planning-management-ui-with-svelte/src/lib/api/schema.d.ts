@@ -25230,6 +25230,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workforce-plans/versions/{pid}/accuracy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare a published scenario version's preserved forecast against later headcount snapshots per unit, reporting MAE and months compared or insufficient_history (WPM-R265, WPM-D27) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description VersionForecastAccuracy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workforce-plans/{pid}": {
         parameters: {
             query?: never;

@@ -110,6 +110,7 @@ pub mod esco;
 pub mod exact_float;
 pub mod expenses;
 pub mod flexible_working;
+pub mod forecast_accuracy;
 pub mod framework;
 pub mod framework_roles;
 pub mod funding;

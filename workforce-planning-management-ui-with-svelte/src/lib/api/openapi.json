@@ -19888,6 +19888,22 @@
         ]
       }
     },
+    "/api/workforce-plans/versions/{pid}/accuracy": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "VersionForecastAccuracy"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Compare a published scenario version's preserved forecast against later headcount snapshots per unit, reporting MAE and months compared or insufficient_history (WPM-R265, WPM-D27)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/workforce-plans/{pid}": {
       "get": {
         "responses": {

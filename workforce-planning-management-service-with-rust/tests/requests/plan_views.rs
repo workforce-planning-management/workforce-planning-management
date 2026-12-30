@@ -354,3 +354,120 @@ async fn scenario_lineage_levers_immutable_versions_comparison_and_adoption() {
     })
     .await;
 }
+
+/// WPM-R265, WPM-D27, WPM-T572: published scenario versions preserve their forecast
+/// snapshot and compare it per unit against later `headcount_snapshots`, reporting
+/// `insufficient_history` when fewer than 3 months have snapshots and exact MAE once
+/// at least 3 months exist.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn published_version_forecast_accuracy_reports_insufficient_history_then_mae() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+
+        // Create a plan with 0% attrition and 3 target months in department "nursing".
+        // With 0 employed workers at publish time, projected_supply = 0, projected_supply_fte_centi = 0.
+        let plan: Value = request
+            .post("/api/workforce-plans")
+            .json(&json!({
+                "name": "FY27 Accuracy Plan",
+                "organization_ref": org,
+                "horizon_start": "2027-01-01",
+                "horizon_end": "2027-12-31",
+                "attrition_bp": 0
+            }))
+            .await
+            .json();
+        let plan_pid = plan["pid"].as_str().unwrap().to_string();
+
+        for target_on in ["2027-01-31", "2027-02-28", "2027-03-31"] {
+            let line = request
+                .put(&format!("/api/workforce-plans/{plan_pid}/demand-lines"))
+                .json(&json!({
+                    "department": "nursing",
+                    "target_on": target_on,
+                    "target_headcount": 5
+                }))
+                .await;
+            assert_eq!(line.status_code(), 200);
+        }
+
+        // Draft version cannot be evaluated for forecast accuracy (422).
+        let draft: Value = request
+            .put(&format!("/api/workforce-plans/{plan_pid}/levers"))
+            .json(&json!({}))
+            .await
+            .json();
+        let draft_pid = draft["pid"].as_str().unwrap().to_string();
+        let draft_acc = request
+            .get(&format!("/api/workforce-plans/versions/{draft_pid}/accuracy"))
+            .await;
+        assert_eq!(draft_acc.status_code(), 422);
+
+        // Publish v1 -> preserves forecast snapshot for all 3 target months.
+        let published: Value = request
+            .post(&format!("/api/workforce-plans/{plan_pid}/versions/publish"))
+            .await
+            .json();
+        assert_eq!(published["state"], "published");
+        let version_pid = published["pid"].as_str().unwrap().to_string();
+
+        // With 2 actual snapshots (< 3 min months), reports `insufficient_history` and null MAE (WPM-D27).
+        for (as_of, hc, fte_centi) in [("2027-01-31", 2_i32, 200_i64), ("2027-02-28", 1_i32, 100_i64)]
+        {
+            sqlx::query(
+                "INSERT INTO headcount_snapshots (pid, organization_ref, department, as_of, headcount, fte_percent_total)
+                 VALUES ($1, $2, 'nursing', $3::date, $4, $5)",
+            )
+            .bind(uuid::Uuid::new_v4())
+            .bind(&org)
+            .bind(as_of)
+            .bind(hc)
+            .bind(fte_centi)
+            .execute(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        }
+
+        let acc_short: Value = request
+            .get(&format!("/api/workforce-plans/versions/{version_pid}/accuracy"))
+            .await
+            .json();
+        assert_eq!(acc_short["min_months_required"], 3, "{acc_short}");
+        assert_eq!(acc_short["measured_units"], 0, "{acc_short}");
+        assert_eq!(acc_short["insufficient_history_units"], 1, "{acc_short}");
+        assert_eq!(acc_short["units"][0]["unit"], "nursing");
+        assert_eq!(acc_short["units"][0]["status"], "insufficient_history");
+        assert_eq!(acc_short["units"][0]["months_compared"], 2);
+        assert!(acc_short["units"][0]["mae_headcount_centi"].is_null());
+        assert!(acc_short["units"][0]["mae_fte_centi"].is_null());
+
+        // Add a 3rd snapshot month (hc = 0, fte = 0) -> abs errors = 2, 1, 0 -> MAE = 100 centi (1.00).
+        sqlx::query(
+            "INSERT INTO headcount_snapshots (pid, organization_ref, department, as_of, headcount, fte_percent_total)
+             VALUES ($1, $2, 'nursing', '2027-03-31'::date, 0, 0)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(&org)
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+
+        let acc_measured: Value = request
+            .get(&format!("/api/workforce-plans/versions/{version_pid}/accuracy"))
+            .await
+            .json();
+        assert_eq!(acc_measured["measured_units"], 1, "{acc_measured}");
+        assert_eq!(acc_measured["insufficient_history_units"], 0, "{acc_measured}");
+        assert_eq!(acc_measured["units"][0]["status"], "measured");
+        assert_eq!(acc_measured["units"][0]["months_compared"], 3);
+        assert_eq!(acc_measured["units"][0]["mae_headcount_centi"], 100);
+        assert_eq!(acc_measured["units"][0]["mae_fte_centi"], 100);
+        assert_eq!(
+            acc_measured["units"][0]["comparisons"].as_array().unwrap().len(),
+            3
+        );
+    })
+    .await;
+}
