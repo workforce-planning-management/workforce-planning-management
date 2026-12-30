@@ -15,6 +15,7 @@
   import { listCarriesLines, overviewFromList, overviewFromReads, type PlanOverview } from "#lib/plan-overview.js";
   import PlanForecast from "#lib/components/planning/PlanForecast.svelte";
   import PlanTolerances from "#lib/components/planning/PlanTolerances.svelte";
+  import ScenarioVersionsPanel from "#lib/components/planning/ScenarioVersionsPanel.svelte";
   import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
@@ -536,4 +537,16 @@
       <button type="submit" disabled={busy}>{t("pages.planning.add")}</button>
     </form>
   {/if}
+  <ScenarioVersionsPanel
+    planPid={plan.pid}
+    planName={plan.name}
+    planStatus={plan.status}
+    onCopied={(newPid) => {
+      selected = newPid;
+      void loadAll();
+    }}
+    onAdopted={() => {
+      void loadAll();
+    }}
+  />
 {/if}

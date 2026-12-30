@@ -3031,6 +3031,46 @@ collections:
               - { name: "conversionsAgreed", label: "Conversions Agreed", widget: string, required: false, i18n: true }
               - { name: "conversionsHoped", label: "Conversions Hoped", widget: string, required: false, i18n: true }
               - { name: "conversionsNote", label: "Conversions Note", widget: string, required: false, i18n: true }
+              - name: "versions"
+                label: "Versions"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "copyName", label: "Copy Name", widget: string, required: false, i18n: true }
+                  - { name: "copyButton", label: "Copy Button", widget: string, required: false, i18n: true }
+                  - { name: "freezeFrom", label: "Freeze From", widget: string, required: false, i18n: true }
+                  - { name: "lagMonths", label: "Lag Months", widget: string, required: false, i18n: true }
+                  - { name: "saveLevers", label: "Save Levers", widget: string, required: false, i18n: true }
+                  - { name: "publishButton", label: "Publish Button", widget: string, required: false, i18n: true }
+                  - { name: "adoptButton", label: "Adopt Button", widget: string, required: false, i18n: true }
+                  - { name: "none", label: "None", widget: string, required: false, i18n: true }
+                  - { name: "colCompare", label: "Col Compare", widget: string, required: false, i18n: true }
+                  - { name: "colVersion", label: "Col Version", widget: string, required: false, i18n: true }
+                  - { name: "colState", label: "Col State", widget: string, required: false, i18n: true }
+                  - { name: "colPublishedBy", label: "Col Published By", widget: string, required: false, i18n: true }
+                  - { name: "colPublishedOn", label: "Col Published On", widget: string, required: false, i18n: true }
+                  - { name: "colTargetHc", label: "Col Target Hc", widget: string, required: false, i18n: true }
+                  - { name: "colUnmetFte", label: "Col Unmet Fte", widget: string, required: false, i18n: true }
+                  - { name: "colPlan", label: "Col Plan", widget: string, required: false, i18n: true }
+                  - { name: "colLevers", label: "Col Levers", widget: string, required: false, i18n: true }
+                  - { name: "versionNum", label: "Version Num", widget: string, required: false, i18n: true }
+                  - { name: "pickVersion", label: "Pick Version", widget: string, required: false, i18n: true }
+                  - { name: "compareButton", label: "Compare Button", widget: string, required: false, i18n: true }
+                  - { name: "compareBounds", label: "Compare Bounds", widget: string, required: false, i18n: true }
+                  - { name: "compareTitle", label: "Compare Title", widget: string, required: false, i18n: true }
+                  - name: "state"
+                    label: "State"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "draft", label: "Draft", widget: string, required: false, i18n: true }
+                      - { name: "published", label: "Published", widget: string, required: false, i18n: true }
           - name: "cap"
             label: "Cap"
             widget: object

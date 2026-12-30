@@ -606,6 +606,14 @@ describe("api path map", () => {
       reason: "Specialized coverage",
     });
     await wpm.listInternalFirstDecisions("organization:abc");
+    await wpm.copyPlanAsScenario("p1", { name: "Scenario A" });
+    await wpm.listPlanVersions("p1");
+    await wpm.setPlanLevers("p1", {
+      recruitment_lags: [{ scope: { scope: "default" }, lag_months: 2 }],
+    });
+    await wpm.publishPlanVersion("p1");
+    await wpm.comparePlanVersions(["v1", "v2"]);
+    await wpm.adoptScenarioPlan("p1");
     await wpm.positionGradeDifferences("organization:abc");
     await wpm.changeAssignment("as1", { clear_grade: true });
     await wpm.analyzeWorkforce({
@@ -918,6 +926,12 @@ describe("api path map", () => {
       "/api/proxy/capacity/internal-first?organization=organization%3Aabc&kind=contractor_requisition&month=2027-01-01&requested_fte_centi=100&role_profile_pid=rp1&slack_threshold_bp=8000",
       "/api/proxy/capacity/internal-first/decisions",
       "/api/proxy/capacity/internal-first/decisions?organization=organization%3Aabc",
+      "/api/proxy/workforce-plans/p1/copy",
+      "/api/proxy/workforce-plans/p1/versions",
+      "/api/proxy/workforce-plans/p1/levers",
+      "/api/proxy/workforce-plans/p1/versions/publish",
+      "/api/proxy/workforce-plans/versions/compare?versions=v1%2Cv2",
+      "/api/proxy/workforce-plans/p1/adopt",
       "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
       "/api/proxy/assignments/as1/change",
       "/api/proxy/analysis/workforce",

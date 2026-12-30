@@ -1,0 +1,886 @@
+//! **Scenario lineage, levers, immutable numbered versions, side-by-side comparison, and adoption**
+//! (`WPM-R261`, `WPM-D212`, `WPM-T566`).
+//!
+//! Aggregate and hypothetical only: never names or touches a worker record (`WPM-D26`).
+//! Drafts change freely; published versions are immutable snapshots (`WPM-D212`) preserving
+//! who published them, when, their levers, and their forecast snapshot.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use axa::extract::{Json, Path};
+use jiff::{Timestamp, civil::Date};
+use serde::Deserialize;
+use serde_json::json;
+use sqlx::Row as _;
+
+use super::{
+    AppContext, MaybeAuthUser, Response, Result, State, Uuid, debug_handler, ensure_editable,
+    ensure_org_in_scope, ensure_valid, forecast_value, format, plan_lines, records, role_titles,
+    scoped_plan, unprocessable, workforce_plans,
+};
+use crate::controllers::ensure_org_writable;
+use crate::rules::scenario_levers::{
+    self as lever_rules, LeverSet, ScenarioDemandLine, ScenarioVersion, VersionState,
+};
+use crate::sql_time::{SqlDate, SqlTimestamp};
+
+/// `POST /api/workforce-plans/{pid}/copy` body.
+#[derive(Debug, Deserialize)]
+pub(super) struct CopyScenarioPayload {
+    name: String,
+    #[serde(default)]
+    rationale: Option<String>,
+}
+
+/// Internal row loaded from `plan_versions`.
+struct VersionRow {
+    pid: Uuid,
+    plan_pid: Uuid,
+    organization_ref: String,
+    parent_plan_pid: Option<Uuid>,
+    parent_version_number: Option<u32>,
+    version_number: u32,
+    state: VersionState,
+    levers: LeverSet,
+    forecast_snapshot: Option<serde_json::Value>,
+    published_by: Option<String>,
+    published_on: Option<Date>,
+    published_at: Option<Timestamp>,
+}
+
+fn parse_u32_positive(value: i32, field: &str) -> Result<u32> {
+    u32::try_from(value)
+        .ok()
+        .filter(|&n| n >= 1_u32)
+        .ok_or_else(|| super::super::internal(&format!("{field} must be >= 1")))
+}
+
+fn row_from_pg(row: &sqlx::postgres::PgRow) -> Result<VersionRow> {
+    let state_str: String = row.try_get("state")?;
+    let state = match state_str.as_str() {
+        "draft" => VersionState::Draft,
+        "published" => VersionState::Published,
+        _ => return Err(super::super::internal("unknown plan_version state")),
+    };
+    let levers_val: serde_json::Value = row.try_get("levers")?;
+    let levers: LeverSet = serde_json::from_value(levers_val).unwrap_or_else(|_| LeverSet::default());
+    let parent_vn: Option<i32> = row.try_get("parent_version_number")?;
+    let parent_version_number = parent_vn
+        .map(|v| parse_u32_positive(v, "parent_version_number"))
+        .transpose()?;
+    let version_number = parse_u32_positive(row.try_get("version_number")?, "version_number")?;
+    let published_on: Option<SqlDate> = row.try_get("published_on")?;
+    let published_at: Option<SqlTimestamp> = row.try_get("published_at")?;
+    Ok(VersionRow {
+        pid: row.try_get("pid")?,
+        plan_pid: row.try_get("plan_pid")?,
+        organization_ref: row.try_get("organization_ref")?,
+        parent_plan_pid: row.try_get("parent_plan_pid")?,
+        parent_version_number,
+        version_number,
+        state,
+        levers,
+        forecast_snapshot: row.try_get("forecast_snapshot")?,
+        published_by: row.try_get("published_by")?,
+        published_on: published_on.map(SqlDate::get),
+        published_at: published_at.map(SqlTimestamp::get),
+    })
+}
+
+impl VersionRow {
+    fn as_rule(&self) -> ScenarioVersion {
+        ScenarioVersion {
+            plan_pid: self.plan_pid,
+            parent_plan_pid: self.parent_plan_pid,
+            parent_version_number: self.parent_version_number,
+            version_number: self.version_number,
+            state: self.state,
+            published_by: self.published_by.clone(),
+            published_on: self.published_on,
+        }
+    }
+
+    fn to_json(&self) -> serde_json::Value {
+        json!({
+            "pid": self.pid.to_string(),
+            "plan_pid": self.plan_pid.to_string(),
+            "organization_ref": self.organization_ref,
+            "parent_plan_pid": self.parent_plan_pid.map(|u| u.to_string()),
+            "parent_version_number": self.parent_version_number,
+            "version_number": self.version_number,
+            "state": self.state,
+            "levers": self.levers,
+            "forecast_snapshot": self.forecast_snapshot,
+            "published_by": self.published_by,
+            "published_on": self.published_on,
+            "published_at": self.published_at.map(crate::dates::rfc3339_seconds),
+        })
+    }
+}
+
+async fn versions_of_plan(ctx: &AppContext, plan_pid: Uuid) -> Result<Vec<VersionRow>> {
+    let rows = sqlx::query(
+        "SELECT pid, plan_pid, organization_ref, parent_plan_pid, parent_version_number,
+                version_number, state, levers, forecast_snapshot, published_by, published_on, published_at
+           FROM plan_versions
+          WHERE plan_pid = $1
+          ORDER BY version_number ASC",
+    )
+    .bind(plan_pid)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    rows.iter().map(row_from_pg).collect()
+}
+
+fn first_of_month(d: Date) -> Date {
+    crate::rules::capacity::month_start(d)
+}
+
+/// Build the lever-adjusted scenario forecast + department forecast snapshot for `plan`.
+async fn build_version_snapshot(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: &workforce_plans::Model,
+    levers: &LeverSet,
+) -> Result<serde_json::Value> {
+    let base_forecast = forecast_value(ctx, caller, &plan.pid.to_string()).await?;
+    let lines = plan_lines(ctx, plan.pid).await?;
+    let titles = role_titles(ctx).await?;
+    let line_pids: Vec<Uuid> = lines.iter().map(|l| l.pid).collect();
+
+    // First linked objective per demand line (used for priority ordering).
+    let mut first_obj: BTreeMap<Uuid, Uuid> = BTreeMap::new();
+    if !line_pids.is_empty() {
+        let obj_rows = sqlx::query(
+            "SELECT line_pid, objective_pid FROM demand_line_objectives
+              WHERE line_pid = ANY($1) ORDER BY id ASC",
+        )
+        .bind(&line_pids)
+        .fetch_all(crate::db::pool(ctx))
+        .await?;
+        for row in obj_rows {
+            let lpid: Uuid = row.try_get("line_pid")?;
+            let opid: Uuid = row.try_get("objective_pid")?;
+            first_obj.entry(lpid).or_insert(opid);
+        }
+    }
+
+    // Build baseline supply map per (department, target_on) from base_forecast["departments"].
+    let mut supply_by_group: BTreeMap<(String, String), i64> = BTreeMap::new();
+    if let Some(depts) = base_forecast.get("departments").and_then(|v| v.as_array()) {
+        for dept in depts {
+            let d_name = dept
+                .get("department")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let t_on = dept
+                .get("target_on")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let projected_hc = dept
+                .get("projected_supply")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0_i64);
+            let supply_centi = projected_hc.checked_mul(100_i64).unwrap_or(0_i64);
+            supply_by_group.insert((d_name, t_on), supply_centi);
+        }
+    }
+
+    let scenario_lines: Vec<ScenarioDemandLine> = lines
+        .iter()
+        .map(|l| {
+            let role = l
+                .role_profile_pid
+                .and_then(|rp| titles.get(&rp).cloned())
+                .unwrap_or_else(|| "unspecified".to_string());
+            let target_demand_centi = l.target_fte_percent.map_or_else(
+                || i64::from(l.target_headcount).checked_mul(100_i64).unwrap_or(0_i64),
+                i64::from,
+            );
+            let baseline_supply_centi = supply_by_group
+                .get(&(l.department.clone(), l.target_on.get().to_string()))
+                .copied()
+                .unwrap_or(0_i64);
+            ScenarioDemandLine {
+                line_pid: l.pid,
+                unit: l.department.clone(),
+                role,
+                pool_pid: None,
+                objective_pid: first_obj.get(&l.pid).copied(),
+                target_month: first_of_month(l.target_on.get()),
+                baseline_supply_centi,
+                target_demand_centi,
+                unit_cost_minor: None,
+            }
+        })
+        .collect();
+
+    let approval_month = first_of_month(plan.horizon_start.get());
+    let lever_forecast = lever_rules::apply_levers(
+        approval_month,
+        plan.budget_minor,
+        levers,
+        &scenario_lines,
+    )
+    .ok_or_else(|| super::super::internal("scenario lever forecast overflowed"))?;
+
+    let mut total_target_headcount = 0_i64;
+    for l in &lines {
+        total_target_headcount = total_target_headcount
+            .checked_add(i64::from(l.target_headcount))
+            .ok_or_else(|| super::super::internal("target headcount total overflowed"))?;
+    }
+    let mut total_unmet_centi = 0_i64;
+    for ul in &lever_forecast.unmet_lines {
+        total_unmet_centi = total_unmet_centi
+            .checked_add(ul.unmet_centi)
+            .ok_or_else(|| super::super::internal("unmet FTE total overflowed"))?;
+    }
+
+    Ok(json!({
+        "captured_on": crate::dates::today(),
+        "total_demand_lines": lines.len(),
+        "total_target_headcount": total_target_headcount,
+        "unmet_line_count": lever_forecast.unmet_lines.len(),
+        "total_unmet_centi": total_unmet_centi,
+        "levers_applied": lever_forecast.levers_applied,
+        "lever_forecast": lever_forecast,
+        "departments": base_forecast.get("departments").cloned().unwrap_or_else(|| json!([])),
+    }))
+}
+
+/// `POST /api/workforce-plans/{pid}/copy` — copy a plan into a new `draft` scenario recording
+/// its parent plan and parent version (`WPM-R261`).
+#[expect(
+    clippy::too_many_lines,
+    reason = "Clones plan, objectives, demand lines, links, and initial version in one atomic transaction"
+)]
+#[debug_handler]
+pub(super) async fn copy_scenario(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<CopyScenarioPayload>,
+) -> Result<Response> {
+    let base = scoped_plan(&ctx, &caller, &pid).await?;
+    ensure_org_writable(&ctx, &caller, &base.organization_ref).await?;
+
+    let name = payload.name.trim().to_string();
+    if name.is_empty() || name.chars().count() > 120_usize {
+        return Err(unprocessable("name must be 1 to 120 characters"));
+    }
+
+    let parent_versions = versions_of_plan(&ctx, base.pid).await?;
+    let parent_latest = parent_versions.last().map_or_else(
+        || ScenarioVersion {
+            plan_pid: base.pid,
+            parent_plan_pid: None,
+            parent_version_number: None,
+            version_number: 1_u32,
+            state: VersionState::Draft,
+            published_by: None,
+            published_on: None,
+        },
+        VersionRow::as_rule,
+    );
+    let parent_levers = parent_versions
+        .last()
+        .map_or_else(LeverSet::default, |v| v.levers.clone());
+
+    let new_plan_pid = Uuid::new_v4();
+    let child_version =
+        lever_rules::copy_from_parent(&parent_latest, new_plan_pid).map_err(unprocessable)?;
+    let version_pid = Uuid::new_v4();
+    let rationale = payload
+        .rationale
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+        .or_else(|| base.rationale.clone());
+
+    let old_lines = plan_lines(&ctx, base.pid).await?;
+    let mut tx = crate::db::pool(&ctx).begin().await?;
+    sqlx::query(
+        "INSERT INTO workforce_plans
+            (pid, name, organization_ref, horizon_start, horizon_end, rationale, attrition_bp,
+             budget_minor, budget_currency, on_cost_bp, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'draft')",
+    )
+    .bind(new_plan_pid)
+    .bind(&name)
+    .bind(&base.organization_ref)
+    .bind(base.horizon_start)
+    .bind(base.horizon_end)
+    .bind(&rationale)
+    .bind(base.attrition_bp)
+    .bind(base.budget_minor)
+    .bind(&base.budget_currency)
+    .bind(base.on_cost_bp)
+    .execute(&mut *tx)
+    .await?;
+
+    // Copy objectives and record old -> new mapping so demand-line links stay intact.
+    let old_objs = sqlx::query(
+        "SELECT pid, title, owner FROM plan_objectives WHERE plan_pid = $1 ORDER BY id",
+    )
+    .bind(base.pid)
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut obj_map: BTreeMap<Uuid, Uuid> = BTreeMap::new();
+    for row in old_objs {
+        let old_pid: Uuid = row.try_get("pid")?;
+        let new_pid = Uuid::new_v4();
+        let title: String = row.try_get("title")?;
+        let owner: Option<String> = row.try_get("owner")?;
+        sqlx::query(
+            "INSERT INTO plan_objectives (pid, plan_pid, title, owner) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(new_pid)
+        .bind(new_plan_pid)
+        .bind(title)
+        .bind(owner)
+        .execute(&mut *tx)
+        .await?;
+        obj_map.insert(old_pid, new_pid);
+    }
+
+    // Copy demand lines and their objective links.
+    let mut line_map: BTreeMap<Uuid, Uuid> = BTreeMap::new();
+    for line in &old_lines {
+        let new_line_pid = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO plan_demand_lines
+                (pid, plan_pid, department, role_profile_pid, target_on, target_headcount,
+                 note, programme_ref, target_fte_percent, basis, expected_ends_on)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+        )
+        .bind(new_line_pid)
+        .bind(new_plan_pid)
+        .bind(&line.department)
+        .bind(line.role_profile_pid)
+        .bind(line.target_on)
+        .bind(line.target_headcount)
+        .bind(&line.note)
+        .bind(&line.programme_ref)
+        .bind(line.target_fte_percent)
+        .bind(&line.basis)
+        .bind(line.expected_ends_on)
+        .execute(&mut *tx)
+        .await?;
+        line_map.insert(line.pid, new_line_pid);
+    }
+    let old_line_pids: Vec<Uuid> = old_lines.iter().map(|l| l.pid).collect();
+    if !old_line_pids.is_empty() {
+        let obj_links = sqlx::query(
+            "SELECT line_pid, objective_pid FROM demand_line_objectives WHERE line_pid = ANY($1) ORDER BY id",
+        )
+        .bind(&old_line_pids)
+        .fetch_all(&mut *tx)
+        .await?;
+        for link in obj_links {
+            let old_l: Uuid = link.try_get("line_pid")?;
+            let old_o: Uuid = link.try_get("objective_pid")?;
+            if let (Some(&new_l), Some(&new_o)) = (line_map.get(&old_l), obj_map.get(&old_o)) {
+                sqlx::query(
+                    "INSERT INTO demand_line_objectives (pid, line_pid, objective_pid) VALUES ($1, $2, $3)",
+                )
+                .bind(Uuid::new_v4())
+                .bind(new_l)
+                .bind(new_o)
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
+    }
+
+    // Create initial draft version recording parent lineage.
+    let parent_ver_i32 = child_version
+        .parent_version_number
+        .map(i32::try_from)
+        .transpose()
+        .map_err(|_| super::super::internal("parent_version_number overflow"))?;
+    let version_num_i32 = i32::try_from(child_version.version_number)
+        .map_err(|_| super::super::internal("version_number overflow"))?;
+    sqlx::query(
+        "INSERT INTO plan_versions
+            (pid, plan_pid, organization_ref, parent_plan_pid, parent_version_number,
+             version_number, state, levers)
+         VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7)",
+    )
+    .bind(version_pid)
+    .bind(new_plan_pid)
+    .bind(&base.organization_ref)
+    .bind(child_version.parent_plan_pid)
+    .bind(parent_ver_i32)
+    .bind(version_num_i32)
+    .bind(serde_json::to_value(&parent_levers)?)
+    .execute(&mut *tx)
+    .await?;
+
+    crate::db::audit(
+        &mut tx,
+        "workforce_plan",
+        new_plan_pid,
+        "scenario_copied",
+        caller.actor(),
+        Some(json!({
+            "parent_plan_pid": base.pid.to_string(),
+            "parent_version_number": child_version.parent_version_number,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    format::json(json!({
+        "pid": new_plan_pid.to_string(),
+        "name": name,
+        "parent_plan_pid": base.pid.to_string(),
+        "parent_version_number": child_version.parent_version_number,
+        "version_pid": version_pid.to_string(),
+        "version_number": child_version.version_number,
+        "state": "draft",
+    }))
+}
+
+/// `GET /api/workforce-plans/{pid}/versions` — list all versions of a plan in version order.
+#[debug_handler]
+pub(super) async fn list_versions(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let plan = scoped_plan(&ctx, &caller, &pid).await?;
+    let versions = versions_of_plan(&ctx, plan.pid).await?;
+    format::json(
+        versions
+            .iter()
+            .map(VersionRow::to_json)
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// `PUT /api/workforce-plans/{pid}/levers` — save levers on the plan's current draft version
+/// (opens a new draft version `N + 1` if all prior versions are published; never edits a published version).
+#[debug_handler]
+pub(super) async fn set_levers(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(levers): Json<LeverSet>,
+) -> Result<Response> {
+    let plan = scoped_plan(&ctx, &caller, &pid).await?;
+    ensure_editable(&plan)?;
+    ensure_org_writable(&ctx, &caller, &plan.organization_ref).await?;
+
+    let problems = lever_rules::validate_levers(&levers);
+    ensure_valid(&problems)?;
+
+    let existing = versions_of_plan(&ctx, plan.pid).await?;
+    let mut tx = crate::db::pool(&ctx).begin().await?;
+    let (version_pid, version_number) = if let Some(draft) =
+        existing.iter().rev().find(|v| v.state == VersionState::Draft)
+    {
+        lever_rules::check_editable(&draft.as_rule()).map_err(unprocessable)?;
+        sqlx::query(
+            "UPDATE plan_versions SET levers = $2, updated_at = CURRENT_TIMESTAMP WHERE pid = $1",
+        )
+        .bind(draft.pid)
+        .bind(serde_json::to_value(&levers)?)
+        .execute(&mut *tx)
+        .await?;
+        (draft.pid, draft.version_number)
+    } else {
+        let next_num = existing
+            .last()
+            .map_or(1_u32, |v| v.version_number)
+            .checked_add(u32::from(!existing.is_empty()))
+            .ok_or_else(|| super::super::internal("version_number overflow"))?;
+        let next_i32 =
+            i32::try_from(next_num).map_err(|_| super::super::internal("version_number overflow"))?;
+        let parent_plan = existing.first().and_then(|v| v.parent_plan_pid);
+        let parent_ver = existing
+            .first()
+            .and_then(|v| v.parent_version_number)
+            .map(i32::try_from)
+            .transpose()
+            .map_err(|_| super::super::internal("parent_version_number overflow"))?;
+        let new_pid = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO plan_versions
+                (pid, plan_pid, organization_ref, parent_plan_pid, parent_version_number,
+                 version_number, state, levers)
+             VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7)",
+        )
+        .bind(new_pid)
+        .bind(plan.pid)
+        .bind(&plan.organization_ref)
+        .bind(parent_plan)
+        .bind(parent_ver)
+        .bind(next_i32)
+        .bind(serde_json::to_value(&levers)?)
+        .execute(&mut *tx)
+        .await?;
+        (new_pid, next_num)
+    };
+
+    crate::db::audit(
+        &mut tx,
+        "plan_version",
+        version_pid,
+        "levers_set",
+        caller.actor(),
+        Some(json!({ "version_number": version_number })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    let preview = build_version_snapshot(&ctx, &caller, &plan, &levers).await?;
+    format::json(json!({
+        "pid": version_pid.to_string(),
+        "plan_pid": plan.pid.to_string(),
+        "version_number": version_number,
+        "state": "draft",
+        "levers": levers,
+        "forecast_preview": preview,
+    }))
+}
+
+/// `POST /api/workforce-plans/{pid}/versions/publish` — publish the current draft as an
+/// immutable numbered version recording who, when, levers, and its forecast snapshot (`WPM-D212`).
+#[expect(
+    clippy::too_many_lines,
+    reason = "Publishes draft or creates and publishes v1 with forecast snapshot and audit in one transaction"
+)]
+#[debug_handler]
+pub(super) async fn publish_version(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let plan = scoped_plan(&ctx, &caller, &pid).await?;
+    ensure_editable(&plan)?;
+    ensure_org_writable(&ctx, &caller, &plan.organization_ref).await?;
+
+    let actor = caller.actor().unwrap_or("system").to_string();
+    let today = crate::dates::today();
+    let now = Timestamp::now();
+    let existing = versions_of_plan(&ctx, plan.pid).await?;
+
+    let (draft_pid, draft_rule, levers, is_new) = if let Some(draft) =
+        existing.iter().rev().find(|v| v.state == VersionState::Draft)
+    {
+        (draft.pid, draft.as_rule(), draft.levers.clone(), false)
+    } else {
+        let next_num = existing
+            .last()
+            .map_or(1_u32, |v| v.version_number)
+            .checked_add(u32::from(!existing.is_empty()))
+            .ok_or_else(|| super::super::internal("version_number overflow"))?;
+        let carried_levers = existing
+            .last()
+            .map_or_else(LeverSet::default, |v| v.levers.clone());
+        let rule = ScenarioVersion {
+            plan_pid: plan.pid,
+            parent_plan_pid: existing.first().and_then(|v| v.parent_plan_pid),
+            parent_version_number: existing.first().and_then(|v| v.parent_version_number),
+            version_number: next_num,
+            state: VersionState::Draft,
+            published_by: None,
+            published_on: None,
+        };
+        (Uuid::new_v4(), rule, carried_levers, true)
+    };
+
+    let published = match lever_rules::publish_version(&draft_rule, &levers, &actor, today) {
+        Ok(v) => v,
+        Err(problems) => {
+            ensure_valid(&problems)?;
+            return Err(unprocessable("cannot publish version"));
+        }
+    };
+    let snapshot = build_version_snapshot(&ctx, &caller, &plan, &levers).await?;
+
+    let mut tx = crate::db::pool(&ctx).begin().await?;
+    if is_new {
+        let version_i32 = i32::try_from(published.version_number)
+            .map_err(|_| super::super::internal("version_number overflow"))?;
+        let parent_ver_i32 = published
+            .parent_version_number
+            .map(i32::try_from)
+            .transpose()
+            .map_err(|_| super::super::internal("parent_version_number overflow"))?;
+        sqlx::query(
+            "INSERT INTO plan_versions
+                (pid, plan_pid, organization_ref, parent_plan_pid, parent_version_number,
+                 version_number, state, levers, forecast_snapshot, published_by, published_on, published_at)
+             VALUES ($1, $2, $3, $4, $5, $6, 'published', $7, $8, $9, $10, $11)",
+        )
+        .bind(draft_pid)
+        .bind(plan.pid)
+        .bind(&plan.organization_ref)
+        .bind(published.parent_plan_pid)
+        .bind(parent_ver_i32)
+        .bind(version_i32)
+        .bind(serde_json::to_value(&levers)?)
+        .bind(&snapshot)
+        .bind(&published.published_by)
+        .bind(published.published_on.map(SqlDate))
+        .bind(SqlTimestamp(now))
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query(
+            "UPDATE plan_versions
+                SET state = 'published',
+                    forecast_snapshot = $2,
+                    published_by = $3,
+                    published_on = $4,
+                    published_at = $5,
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE pid = $1 AND state = 'draft'",
+        )
+        .bind(draft_pid)
+        .bind(&snapshot)
+        .bind(&published.published_by)
+        .bind(published.published_on.map(SqlDate))
+        .bind(SqlTimestamp(now))
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    crate::db::audit(
+        &mut tx,
+        "plan_version",
+        draft_pid,
+        "published",
+        caller.actor(),
+        Some(json!({
+            "plan_pid": plan.pid.to_string(),
+            "version_number": published.version_number,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    format::json(json!({
+        "pid": draft_pid.to_string(),
+        "plan_pid": plan.pid.to_string(),
+        "parent_plan_pid": published.parent_plan_pid.map(|u| u.to_string()),
+        "parent_version_number": published.parent_version_number,
+        "version_number": published.version_number,
+        "state": "published",
+        "levers": levers,
+        "forecast_snapshot": snapshot,
+        "published_by": published.published_by,
+        "published_on": published.published_on,
+        "published_at": crate::dates::rfc3339_seconds(now),
+    }))
+}
+
+/// Query for `GET /api/workforce-plans/versions/compare`.
+#[derive(Debug, Deserialize)]
+pub(super) struct CompareQuery {
+    versions: Option<String>,
+}
+
+/// `GET /api/workforce-plans/versions/compare?versions=pid1,pid2[,pid3,pid4]` —
+/// compare 2 to 4 published versions side by side (`WPM-R261`, `WPM-D212`).
+#[expect(
+    clippy::too_many_lines,
+    reason = "Validates 2..=4 published versions in scope and computes baseline deltas"
+)]
+#[debug_handler]
+pub(super) async fn compare_versions(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Query(query): axa::extract::Query<CompareQuery>,
+) -> Result<Response> {
+    let raw = query
+        .versions
+        .ok_or_else(|| unprocessable("versions query parameter is required (2 to 4 comma-separated UUIDs)"))?;
+    let mut pids = Vec::new();
+    let mut seen = BTreeSet::new();
+    for part in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let parsed = records::parse_pid(part)?;
+        if seen.insert(parsed) {
+            pids.push(parsed);
+        }
+    }
+    if !(2_usize..=4_usize).contains(&pids.len()) {
+        return Err(unprocessable(
+            "comparison requires between 2 and 4 distinct published version pids",
+        ));
+    }
+
+    let rows = sqlx::query(
+        "SELECT v.pid, v.plan_pid, v.organization_ref, v.parent_plan_pid, v.parent_version_number,
+                v.version_number, v.state, v.levers, v.forecast_snapshot, v.published_by,
+                v.published_on, v.published_at, p.name AS plan_name
+           FROM plan_versions v
+           JOIN workforce_plans p ON p.pid = v.plan_pid AND p.deleted_at IS NULL
+          WHERE v.pid = ANY($1)",
+    )
+    .bind(&pids)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+
+    let mut by_pid: BTreeMap<Uuid, (VersionRow, String)> = BTreeMap::new();
+    for row in &rows {
+        let v = row_from_pg(row)?;
+        let plan_name: String = row.try_get("plan_name")?;
+        ensure_org_in_scope(&ctx, &caller, &v.organization_ref).await?;
+        if v.state != VersionState::Published {
+            return Err(unprocessable(
+                "only published scenario versions can be compared; publish drafts first",
+            ));
+        }
+        by_pid.insert(v.pid, (v, plan_name));
+    }
+    if by_pid.len() != pids.len() {
+        return Err(super::Error::NotFound);
+    }
+
+    // Preserve caller's requested order and compute deltas against the first version (baseline).
+    let mut ordered = Vec::with_capacity(pids.len());
+    for pid in &pids {
+        if let Some(item) = by_pid.remove(pid) {
+            ordered.push(item);
+        }
+    }
+    let baseline_hc = ordered
+        .first()
+        .and_then(|(v, _)| v.forecast_snapshot.as_ref())
+        .and_then(|s| s.get("total_target_headcount"))
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(0_i64);
+    let baseline_unmet = ordered
+        .first()
+        .and_then(|(v, _)| v.forecast_snapshot.as_ref())
+        .and_then(|s| s.get("total_unmet_centi"))
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(0_i64);
+
+    let compared: Vec<serde_json::Value> = ordered
+        .iter()
+        .map(|(v, plan_name)| {
+            let hc = v
+                .forecast_snapshot
+                .as_ref()
+                .and_then(|s| s.get("total_target_headcount"))
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0_i64);
+            let unmet = v
+                .forecast_snapshot
+                .as_ref()
+                .and_then(|s| s.get("total_unmet_centi"))
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0_i64);
+            let levers_applied = v
+                .forecast_snapshot
+                .as_ref()
+                .and_then(|s| s.get("levers_applied"))
+                .cloned()
+                .unwrap_or_else(|| json!([]));
+            let hc_delta = hc.checked_sub(baseline_hc).unwrap_or(0_i64);
+            let unmet_delta = unmet.checked_sub(baseline_unmet).unwrap_or(0_i64);
+            json!({
+                "pid": v.pid.to_string(),
+                "plan_pid": v.plan_pid.to_string(),
+                "plan_name": plan_name,
+                "version_number": v.version_number,
+                "parent_plan_pid": v.parent_plan_pid.map(|u| u.to_string()),
+                "parent_version_number": v.parent_version_number,
+                "published_by": v.published_by,
+                "published_on": v.published_on,
+                "levers": v.levers,
+                "levers_applied": levers_applied,
+                "total_target_headcount": hc,
+                "headcount_delta_vs_first": hc_delta,
+                "total_unmet_centi": unmet,
+                "unmet_centi_delta_vs_first": unmet_delta,
+                "forecast_snapshot": v.forecast_snapshot,
+            })
+        })
+        .collect();
+
+    format::json(json!({
+        "count": compared.len(),
+        "versions": compared,
+    }))
+}
+
+/// `POST /api/workforce-plans/{pid}/adopt` — adopt a `draft` scenario as the organization's
+/// active plan, archiving any previously active plan (keeping its versions intact; `WPM-R261`).
+#[debug_handler]
+pub(super) async fn adopt_scenario(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let plan = scoped_plan(&ctx, &caller, &pid).await?;
+    ensure_org_writable(&ctx, &caller, &plan.organization_ref).await?;
+    if plan.status != "draft" {
+        return Err(unprocessable(
+            "only a draft scenario plan can be adopted as the active plan",
+        ));
+    }
+
+    let mut tx = crate::db::pool(&ctx).begin().await?;
+    let org_plans = sqlx::query(
+        "SELECT id, pid, status FROM workforce_plans
+          WHERE organization_ref = $1 AND deleted_at IS NULL
+          ORDER BY id FOR UPDATE",
+    )
+    .bind(&plan.organization_ref)
+    .fetch_all(&mut *tx)
+    .await?;
+
+    let mut archived_pids: Vec<Uuid> = Vec::new();
+    for row in org_plans {
+        let plan_row_id: i32 = row.try_get("id")?;
+        let existing_pid: Uuid = row.try_get("pid")?;
+        let status: String = row.try_get("status")?;
+        if status == "active" && existing_pid != plan.pid {
+            sqlx::query("UPDATE workforce_plans SET status = 'archived' WHERE id = $1")
+                .bind(plan_row_id)
+                .execute(&mut *tx)
+                .await?;
+            crate::db::audit(
+                &mut tx,
+                "workforce_plan",
+                existing_pid,
+                "archived_on_adopt",
+                caller.actor(),
+                Some(json!({ "replaced_by_plan_pid": plan.pid.to_string() })),
+            )
+            .await?;
+            archived_pids.push(existing_pid);
+        }
+    }
+
+    sqlx::query("UPDATE workforce_plans SET status = 'active' WHERE id = $1")
+        .bind(plan.id)
+        .execute(&mut *tx)
+        .await?;
+    crate::db::audit(
+        &mut tx,
+        "workforce_plan",
+        plan.pid,
+        "adopted",
+        caller.actor(),
+        Some(json!({
+            "archived_plan_pids": archived_pids.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    format::json(json!({
+        "pid": plan.pid.to_string(),
+        "status": "active",
+        "archived_plan_pids": archived_pids.iter().map(ToString::to_string).collect::<Vec<_>>(),
+    }))
+}

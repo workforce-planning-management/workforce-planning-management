@@ -2203,7 +2203,37 @@
     "conversions": "전환 계획",
     "conversionsAgreed": "합의됨",
     "conversionsHoped": "희망",
-    "conversionsNote": "둘 다 예상 공급을 바꾸지 않습니다."
+    "conversionsNote": "둘 다 예상 공급을 바꾸지 않습니다.",
+    "versions": {
+      "title": "시나리오 버전 및 비교",
+      "lead": "계획을 초안 시나리오로 복사하고 가정 레버를 조정하며 변경 불가능한 번호 버전을 발행해 2~4개를 나란히 비교하거나 활성 계획으로 채택합니다.",
+      "copyName": "새 시나리오 이름",
+      "copyButton": "시나리오로 복사",
+      "freezeFrom": "채용 동결 시작월",
+      "lagMonths": "기본 채용 소요 기간(개월)",
+      "saveLevers": "초안 레버 저장",
+      "publishButton": "버전 발행",
+      "adoptButton": "시나리오 채택",
+      "none": "이 계획에 기록된 버전이 아직 없습니다.",
+      "colCompare": "비교",
+      "colVersion": "버전",
+      "colState": "상태",
+      "colPublishedBy": "발행자",
+      "colPublishedOn": "발행일",
+      "colTargetHc": "목표 인원",
+      "colUnmetFte": "미충족 FTE",
+      "colPlan": "계획",
+      "colLevers": "적용 레버",
+      "versionNum": "버전 {n}",
+      "pickVersion": "비교할 버전 {version} 선택",
+      "compareButton": "선택한 버전 비교",
+      "compareBounds": "비교할 발행 버전을 2개에서 4개 사이로 선택하세요.",
+      "compareTitle": "버전 나란히 비교",
+      "state": {
+        "draft": "초안",
+        "published": "발행됨"
+      }
+    }
   },
   "cap": {
     "title": "수용 능력",

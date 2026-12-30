@@ -2203,7 +2203,37 @@
     "conversions": "転換計画",
     "conversionsAgreed": "合意済み",
     "conversionsHoped": "希望",
-    "conversionsNote": "どちらも予測供給を変えません。"
+    "conversionsNote": "どちらも予測供給を変えません。",
+    "versions": {
+      "title": "シナリオバージョンと比較",
+      "lead": "計画を下書きシナリオへ複製し、前提条件を調整し、変更不可の番号付きバージョンを公開して2〜4件を並列比較、または有効計画として採用します。",
+      "copyName": "新しいシナリオ名",
+      "copyButton": "シナリオとして複製",
+      "freezeFrom": "採用凍結開始月",
+      "lagMonths": "標準採用リードタイム（か月）",
+      "saveLevers": "下書き条件を保存",
+      "publishButton": "バージョンを公開",
+      "adoptButton": "シナリオを採用",
+      "none": "この計画のバージョンはまだ記録されていません。",
+      "colCompare": "比較",
+      "colVersion": "バージョン",
+      "colState": "状態",
+      "colPublishedBy": "公開者",
+      "colPublishedOn": "公開日",
+      "colTargetHc": "目標人員",
+      "colUnmetFte": "未達FTE",
+      "colPlan": "計画",
+      "colLevers": "適用条件",
+      "versionNum": "第{n}版",
+      "pickVersion": "比較用に第{version}版を選択",
+      "compareButton": "選択したバージョンを比較",
+      "compareBounds": "比較する公開済みバージョンを2〜4件選択してください。",
+      "compareTitle": "バージョン並列比較",
+      "state": {
+        "draft": "下書き",
+        "published": "公開済み"
+      }
+    }
   },
   "cap": {
     "title": "キャパシティ",

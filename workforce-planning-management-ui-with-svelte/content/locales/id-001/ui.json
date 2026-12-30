@@ -2203,7 +2203,37 @@
     "conversions": "Rencana konversi",
     "conversionsAgreed": "disepakati",
     "conversionsHoped": "diharapkan",
-    "conversionsNote": "Keduanya tidak mengubah proyeksi pasokan."
+    "conversionsNote": "Keduanya tidak mengubah proyeksi pasokan.",
+    "versions": {
+      "title": "Versi skenario dan perbandingan",
+      "lead": "Salin rencana menjadi skenario draf, atur tuas asumsi, terbitkan versi bernomor permanen, bandingkan dua hingga empat versi berdampingan, atau adopsi skenario.",
+      "copyName": "Nama skenario baru",
+      "copyButton": "Salin sebagai skenario",
+      "freezeFrom": "Pembekuan rekrutmen mulai bulan",
+      "lagMonths": "Jeda rekrutmen bawaan (bulan)",
+      "saveLevers": "Simpan tuas draf",
+      "publishButton": "Terbitkan versi",
+      "adoptButton": "Adopsi skenario",
+      "none": "Belum ada versi yang dicatat untuk rencana ini.",
+      "colCompare": "Bandingkan",
+      "colVersion": "Versi",
+      "colState": "Status",
+      "colPublishedBy": "Diterbitkan oleh",
+      "colPublishedOn": "Diterbitkan pada",
+      "colTargetHc": "Target jumlah staf",
+      "colUnmetFte": "FTE belum terpenuhi",
+      "colPlan": "Rencana",
+      "colLevers": "Tuas diterapkan",
+      "versionNum": "ver {n}",
+      "pickVersion": "Pilih versi {version} untuk perbandingan",
+      "compareButton": "Bandingkan versi terpilih",
+      "compareBounds": "Pilih antara dua hingga empat versi terbit untuk dibandingkan.",
+      "compareTitle": "Perbandingan versi berdampingan",
+      "state": {
+        "draft": "Draf",
+        "published": "Diterbitkan"
+      }
+    }
   },
   "cap": {
     "title": "Kapasitas",

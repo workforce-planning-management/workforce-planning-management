@@ -2203,7 +2203,37 @@
     "conversions": "转正计划",
     "conversionsAgreed": "已商定",
     "conversionsHoped": "期望中",
-    "conversionsNote": "两者都不会改变预测的供给。"
+    "conversionsNote": "两者都不会改变预测的供给。",
+    "versions": {
+      "title": "情景版本与对比",
+      "lead": "将计划复制为草稿情景，调整假设参数，发布不可更改的编号版本，并排对比两到四个版本，或采纳情景为当前生效计划。",
+      "copyName": "新情景名称",
+      "copyButton": "复制为情景",
+      "freezeFrom": "招聘冻结起始月份",
+      "lagMonths": "默认招聘周期（月）",
+      "saveLevers": "保存草稿参数",
+      "publishButton": "发布版本",
+      "adoptButton": "采纳情景",
+      "none": "该计划尚未记录任何版本。",
+      "colCompare": "对比",
+      "colVersion": "版本",
+      "colState": "状态",
+      "colPublishedBy": "发布人",
+      "colPublishedOn": "发布日期",
+      "colTargetHc": "目标人数",
+      "colUnmetFte": "未满足当量",
+      "colPlan": "计划",
+      "colLevers": "已应用参数",
+      "versionNum": "第{n}版",
+      "pickVersion": "选择第{version}版进行对比",
+      "compareButton": "对比所选版本",
+      "compareBounds": "请选择两到四个已发布版本进行对比。",
+      "compareTitle": "版本并排对比",
+      "state": {
+        "draft": "草稿",
+        "published": "已发布"
+      }
+    }
   },
   "cap": {
     "title": "产能",

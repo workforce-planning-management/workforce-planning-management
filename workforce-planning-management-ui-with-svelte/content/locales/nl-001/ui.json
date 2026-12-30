@@ -2212,7 +2212,37 @@
     "conversions": "Omzettingsplannen",
     "conversionsAgreed": "overeengekomen",
     "conversionsHoped": "gehoopt",
-    "conversionsNote": "Geen van beide verandert het verwachte aanbod."
+    "conversionsNote": "Geen van beide verandert het verwachte aanbod.",
+    "versions": {
+      "title": "Scenarioversies en vergelijking",
+      "lead": "Kopieer een plan naar een conceptscenario, pas aannames aan, publiceer onveranderlijke genummerde versies, vergelijk twee tot vier versies naast elkaar of stel het scenario vast.",
+      "copyName": "Nieuwe scenarionaam",
+      "copyButton": "Kopiëren als scenario",
+      "freezeFrom": "Wervingsstop vanaf maand",
+      "lagMonths": "Standaard wervingsduur (maanden)",
+      "saveLevers": "Conceptaannames opslaan",
+      "publishButton": "Versie publiceren",
+      "adoptButton": "Scenario vaststellen",
+      "none": "Er zijn nog geen versies vastgelegd voor dit plan.",
+      "colCompare": "Vergelijken",
+      "colVersion": "Versie",
+      "colState": "Status",
+      "colPublishedBy": "Gepubliceerd door",
+      "colPublishedOn": "Gepubliceerd op",
+      "colTargetHc": "Doelbezetting",
+      "colUnmetFte": "Niet-gedekte fte",
+      "colPlan": "Plan",
+      "colLevers": "Toegepaste knoppen",
+      "versionNum": "versie {n}",
+      "pickVersion": "Selecteer versie {version} om te vergelijken",
+      "compareButton": "Geselecteerde versies vergelijken",
+      "compareBounds": "Selecteer twee tot vier gepubliceerde versies om te vergelijken.",
+      "compareTitle": "Versievergelijking naast elkaar",
+      "state": {
+        "draft": "Concept",
+        "published": "Gepubliceerd"
+      }
+    }
   },
   "cap": {
     "title": "Capaciteit",

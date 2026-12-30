@@ -2212,7 +2212,37 @@
     "conversions": "Mipango ya kubadilisha kuwa ya kudumu",
     "conversionsAgreed": "iliyokubaliwa",
     "conversionsHoped": "inayotarajiwa",
-    "conversionsNote": "Hakuna kinachobadilisha ugavi uliokadiriwa."
+    "conversionsNote": "Hakuna kinachobadilisha ugavi uliokadiriwa.",
+    "versions": {
+      "title": "Matoleo ya hali na ulinganisho",
+      "lead": "Nakili mpango kuwa hali ya rasimu, rekebisha vigezo, chapisha matoleo yenye nambari yasiyobadilika, linganisha matoleo mawili hadi manne au teua hali iwe mpango hai.",
+      "copyName": "Jina jipya la hali",
+      "copyButton": "Nakili kama hali",
+      "freezeFrom": "Kusitisha ajira kuanzia mwezi",
+      "lagMonths": "Muda wa kawaida wa kuajiri (miezi)",
+      "saveLevers": "Hifadhi vigezo vya rasimu",
+      "publishButton": "Chapisha toleo",
+      "adoptButton": "Teua hali",
+      "none": "Hakuna matoleo yaliyorekodiwa kwa mpango huu bado.",
+      "colCompare": "Linganisha",
+      "colVersion": "Toleo",
+      "colState": "Hali",
+      "colPublishedBy": "Ilichapishwa na",
+      "colPublishedOn": "Tarehe ya kuchapishwa",
+      "colTargetHc": "Lengo la idadi",
+      "colUnmetFte": "FTE isiyotimizwa",
+      "colPlan": "Mpango",
+      "colLevers": "Vigezo vilivyotumika",
+      "versionNum": "toleo {n}",
+      "pickVersion": "Chagua toleo {version} kwa ulinganisho",
+      "compareButton": "Linganisha matoleo yaliyochaguliwa",
+      "compareBounds": "Chagua kati ya matoleo mawili na manne yaliyochapishwa ili kulinganisha.",
+      "compareTitle": "Ulinganisho wa matoleo sambamba",
+      "state": {
+        "draft": "Rasimu",
+        "published": "Imechapishwa"
+      }
+    }
   },
   "cap": {
     "title": "Uwezo",

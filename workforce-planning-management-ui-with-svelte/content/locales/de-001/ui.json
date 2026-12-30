@@ -2212,7 +2212,37 @@
     "conversions": "Umwandlungspläne",
     "conversionsAgreed": "vereinbart",
     "conversionsHoped": "erhofft",
-    "conversionsNote": "Keiner von beiden ändert das prognostizierte Angebot."
+    "conversionsNote": "Keiner von beiden ändert das prognostizierte Angebot.",
+    "versions": {
+      "title": "Szenarioversionen und Vergleich",
+      "lead": "Plan als Entwurfsszenario kopieren, Stellhebel anpassen, unveränderliche nummerierte Versionen veröffentlichen, zwei bis vier vergleichen oder ein Szenario übernehmen.",
+      "copyName": "Neuer Szenarioname",
+      "copyButton": "Als Szenario kopieren",
+      "freezeFrom": "Einstellungsstopp ab Monat",
+      "lagMonths": "Standard-Besetzungsdauer (Monate)",
+      "saveLevers": "Entwurfshebel speichern",
+      "publishButton": "Version veröffentlichen",
+      "adoptButton": "Szenario übernehmen",
+      "none": "Für diesen Plan sind noch keine Versionen erfasst.",
+      "colCompare": "Vergleichen",
+      "colVersion": "Versionsnr.",
+      "colState": "Zustand",
+      "colPublishedBy": "Veröffentlicht von",
+      "colPublishedOn": "Veröffentlicht am",
+      "colTargetHc": "Zielkopfzahl",
+      "colUnmetFte": "Ungedeckte VZÄ",
+      "colPlan": "Plan",
+      "colLevers": "Angewendete Hebel",
+      "versionNum": "V{n}",
+      "pickVersion": "Version {version} zum Vergleich wählen",
+      "compareButton": "Ausgewählte Versionen vergleichen",
+      "compareBounds": "Wählen Sie zwei bis vier veröffentlichte Versionen zum Vergleichen.",
+      "compareTitle": "Versionsvergleich nebeneinander",
+      "state": {
+        "draft": "Entwurf",
+        "published": "Veröffentlicht"
+      }
+    }
   },
   "cap": {
     "title": "Kapazität",

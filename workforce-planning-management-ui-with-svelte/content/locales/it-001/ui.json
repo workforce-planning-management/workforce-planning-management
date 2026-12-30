@@ -2221,7 +2221,37 @@
     "conversions": "Piani di trasformazione",
     "conversionsAgreed": "concordati",
     "conversionsHoped": "auspicati",
-    "conversionsNote": "Nessuno dei due cambia l'offerta prevista."
+    "conversionsNote": "Nessuno dei due cambia l'offerta prevista.",
+    "versions": {
+      "title": "Versioni di scenario e confronto",
+      "lead": "Copia un piano in uno scenario bozza, modifica le leve, pubblica versioni numerate immutabili, confronta da due a quattro versioni o adotta lo scenario.",
+      "copyName": "Nome nuovo scenario",
+      "copyButton": "Copia come scenario",
+      "freezeFrom": "Blocco assunzioni dal mese",
+      "lagMonths": "Tempo di assunzione predefinito (mesi)",
+      "saveLevers": "Salva leve bozza",
+      "publishButton": "Pubblica versione",
+      "adoptButton": "Adotta scenario",
+      "none": "Nessuna versione ancora registrata per questo piano.",
+      "colCompare": "Confronta",
+      "colVersion": "Versione",
+      "colState": "Stato",
+      "colPublishedBy": "Pubblicato da",
+      "colPublishedOn": "Pubblicato il",
+      "colTargetHc": "Organico obiettivo",
+      "colUnmetFte": "FTE non coperti",
+      "colPlan": "Piano",
+      "colLevers": "Leve applicate",
+      "versionNum": "vers. {n}",
+      "pickVersion": "Seleziona versione {version} per il confronto",
+      "compareButton": "Confronta versioni selezionate",
+      "compareBounds": "Selezionare tra due e quattro versioni pubblicate da confrontare.",
+      "compareTitle": "Confronto versioni affiancate",
+      "state": {
+        "draft": "Bozza",
+        "published": "Pubblicata"
+      }
+    }
   },
   "cap": {
     "title": "Capacità",

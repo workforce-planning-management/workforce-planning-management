@@ -2212,7 +2212,37 @@
     "conversions": "Omvandlingsplaner",
     "conversionsAgreed": "överenskomna",
     "conversionsHoped": "önskade",
-    "conversionsNote": "Ingen av dem ändrar det prognostiserade utbudet."
+    "conversionsNote": "Ingen av dem ändrar det prognostiserade utbudet.",
+    "versions": {
+      "title": "Scenarioversioner och jämförelse",
+      "lead": "Kopiera en plan till ett utkastscenario, justera antaganden, publicera oföränderliga numrerade versioner, jämför två till fyra sida vid sida eller anta scenariot.",
+      "copyName": "Nytt scenarionamn",
+      "copyButton": "Kopiera som scenario",
+      "freezeFrom": "Anställningsstopp från månad",
+      "lagMonths": "Standard rekryteringstid (månader)",
+      "saveLevers": "Spara utkastantaganden",
+      "publishButton": "Publicera version",
+      "adoptButton": "Anta scenario",
+      "none": "Inga versioner registrerade för denna plan ännu.",
+      "colCompare": "Jämför",
+      "colVersion": "Versionsnr",
+      "colState": "Tillstånd",
+      "colPublishedBy": "Publicerad av",
+      "colPublishedOn": "Publicerad den",
+      "colTargetHc": "Målantal",
+      "colUnmetFte": "Otäckt behov",
+      "colPlan": "Plan",
+      "colLevers": "Tillämpade reglage",
+      "versionNum": "ver. {n}",
+      "pickVersion": "Välj version {version} för jämförelse",
+      "compareButton": "Jämför valda versioner",
+      "compareBounds": "Välj mellan två och fyra publicerade versioner att jämföra.",
+      "compareTitle": "Versionsjämförelse sida vid sida",
+      "state": {
+        "draft": "Utkast",
+        "published": "Publicerad"
+      }
+    }
   },
   "cap": {
     "title": "Kapacitet",

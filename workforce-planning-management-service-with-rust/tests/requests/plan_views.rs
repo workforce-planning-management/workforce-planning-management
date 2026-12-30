@@ -157,3 +157,200 @@ async fn plan_views_count_every_kind_of_person_once() {
     })
     .await;
 }
+
+/// WPM-R261, WPM-D212, WPM-T566: copy a base plan into a scenario recording parent lineage,
+/// configure levers, publish immutable numbered versions, compare 2 to 4 published versions side
+/// by side, and adopt a draft scenario (archiving the previous active plan while keeping its versions).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn scenario_lineage_levers_immutable_versions_comparison_and_adoption() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        // 1. Create and activate base plan with an objective and a demand line.
+        let base: Value = request
+            .post("/api/workforce-plans")
+            .json(&json!({
+                "name": "FY27 Base Plan",
+                "organization_ref": org,
+                "horizon_start": "2027-01-01",
+                "horizon_end": "2027-12-31",
+                "attrition_bp": 0,
+            }))
+            .await
+            .json();
+        let base_pid = base["pid"].as_str().unwrap().to_string();
+        let obj: Value = request
+            .post(&format!("/api/workforce-plans/{base_pid}/objectives"))
+            .json(&json!({ "title": "Protect clinical capacity" }))
+            .await
+            .json();
+        let obj_pid = obj["pid"].as_str().unwrap().to_string();
+        let line: Value = request
+            .put(&format!("/api/workforce-plans/{base_pid}/demand-lines"))
+            .json(&json!({
+                "department": "clinical",
+                "target_on": "2027-06-01",
+                "target_headcount": 5,
+                "basis": "permanent",
+            }))
+            .await
+            .json();
+        let line_pid = line["pid"].as_str().unwrap().to_string();
+        request
+            .put(&format!(
+                "/api/workforce-plans/{base_pid}/demand-lines/{line_pid}/objectives"
+            ))
+            .json(&json!({ "objective_pids": [obj_pid] }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workforce-plans/{base_pid}/status"))
+            .json(&json!({ "to": "active" }))
+            .await
+            .assert_status_ok();
+
+        // Publish v1 of the base plan.
+        let v1: Value = request
+            .post(&format!("/api/workforce-plans/{base_pid}/versions/publish"))
+            .await
+            .json();
+        assert_eq!(v1["version_number"], 1, "{v1}");
+        assert_eq!(v1["state"], "published");
+        assert!(v1["published_on"].is_string());
+        let v1_pid = v1["pid"].as_str().unwrap().to_string();
+
+        // 2. Copy active plan into a draft scenario; check parent lineage & cloned demand/objectives.
+        let copied: Value = request
+            .post(&format!("/api/workforce-plans/{base_pid}/copy"))
+            .json(&json!({ "name": "Hiring Freeze Scenario" }))
+            .await
+            .json();
+        let scen_pid = copied["pid"].as_str().unwrap().to_string();
+        assert_eq!(copied["parent_plan_pid"], base_pid.as_str());
+        assert_eq!(copied["parent_version_number"], 1);
+        assert_eq!(copied["state"], "draft");
+
+        let scen_detail: Value = request
+            .get(&format!("/api/workforce-plans/{scen_pid}"))
+            .await
+            .json();
+        assert_eq!(scen_detail["demand_lines"].as_array().unwrap().len(), 1);
+        assert_eq!(scen_detail["objectives"].as_array().unwrap().len(), 1);
+
+        // 3. Configure a hiring freeze lever on the draft scenario and publish v1.
+        let lever_res: Value = request
+            .put(&format!("/api/workforce-plans/{scen_pid}/levers"))
+            .json(&json!({
+                "hiring_freezes": [
+                    { "scope": { "scope": "all" }, "from_month": "2027-01-01", "until_month": null }
+                ],
+                "recruitment_lags": [
+                    { "scope": { "scope": "default" }, "lag_months": 2 }
+                ]
+            }))
+            .await
+            .json();
+        assert_eq!(lever_res["version_number"], 1);
+        assert_eq!(lever_res["forecast_preview"]["unmet_line_count"], 1, "{lever_res}");
+
+        let sv1: Value = request
+            .post(&format!("/api/workforce-plans/{scen_pid}/versions/publish"))
+            .await
+            .json();
+        assert_eq!(sv1["version_number"], 1);
+        assert_eq!(sv1["state"], "published");
+        assert_eq!(sv1["forecast_snapshot"]["unmet_line_count"], 1);
+        let sv1_pid = sv1["pid"].as_str().unwrap().to_string();
+
+        // Editing levers after publish opens a NEW draft v2; v1 stays immutable.
+        let v2_draft: Value = request
+            .put(&format!("/api/workforce-plans/{scen_pid}/levers"))
+            .json(&json!({
+                "recruitment_lags": [{ "scope": { "scope": "default" }, "lag_months": 1 }]
+            }))
+            .await
+            .json();
+        assert_eq!(v2_draft["version_number"], 2);
+        assert_eq!(v2_draft["state"], "draft");
+
+        // Comparing a draft version is refused (422); comparing < 2 versions is refused (422).
+        let v2_draft_pid = v2_draft["pid"].as_str().unwrap();
+        assert_eq!(
+            request
+                .get(&format!(
+                    "/api/workforce-plans/versions/compare?versions={v1_pid},{v2_draft_pid}"
+                ))
+                .await
+                .status_code(),
+            422
+        );
+        assert_eq!(
+            request
+                .get(&format!(
+                    "/api/workforce-plans/versions/compare?versions={v1_pid}"
+                ))
+                .await
+                .status_code(),
+            422
+        );
+
+        // 4. Compare two published versions side by side.
+        let cmp: Value = request
+            .get(&format!(
+                "/api/workforce-plans/versions/compare?versions={v1_pid},{sv1_pid}"
+            ))
+            .await
+            .json();
+        assert_eq!(cmp["count"], 2, "{cmp}");
+        assert_eq!(cmp["versions"][0]["pid"], v1_pid.as_str());
+        assert_eq!(cmp["versions"][1]["pid"], sv1_pid.as_str());
+        assert!(
+            cmp["versions"][1]["levers_applied"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s.as_str().unwrap_or("").starts_with("hiring_freeze:")),
+            "{cmp}"
+        );
+
+        // 5. List versions on scenario shows v1 published + v2 draft.
+        let listed: Value = request
+            .get(&format!("/api/workforce-plans/{scen_pid}/versions"))
+            .await
+            .json();
+        assert_eq!(listed.as_array().unwrap().len(), 2);
+        assert_eq!(listed[0]["state"], "published");
+        assert_eq!(listed[1]["state"], "draft");
+
+        // 6. Adopt the draft scenario: becomes active, archives previous active plan, keeps its versions.
+        let adopted: Value = request
+            .post(&format!("/api/workforce-plans/{scen_pid}/adopt"))
+            .await
+            .json();
+        assert_eq!(adopted["status"], "active", "{adopted}");
+        assert_eq!(adopted["archived_plan_pids"], json!([base_pid]));
+
+        let old_plan: Value = request
+            .get(&format!("/api/workforce-plans/{base_pid}"))
+            .await
+            .json();
+        assert_eq!(old_plan["status"], "archived");
+        let old_versions: Value = request
+            .get(&format!("/api/workforce-plans/{base_pid}/versions"))
+            .await
+            .json();
+        assert_eq!(old_versions.as_array().unwrap().len(), 1);
+
+        // Audit trail recorded scenario copy, lever write, publish, archive-on-adopt, and adopt.
+        let audit_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE action IN ('scenario_copied', 'levers_set', 'published', 'archived_on_adopt', 'adopted')",
+        )
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert!(audit_count >= 5, "expected >= 5 audit rows, got {audit_count}");
+    })
+    .await;
+}

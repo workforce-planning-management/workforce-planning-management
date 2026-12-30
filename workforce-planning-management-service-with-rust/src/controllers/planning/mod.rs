@@ -39,6 +39,7 @@ mod org_shape;
 mod plans;
 mod staff;
 mod tolerances;
+mod versions;
 // The sections share this module's imports and each other's handlers.
 use self::alignment::{alignment, alignment_value};
 use self::cost::{CostQuery, cost, cost_value};
@@ -59,6 +60,9 @@ use self::staff::{
     skill_levels_by_department,
 };
 use self::tolerances::{delete_tolerance, dimension_states, list_tolerances, set_tolerance};
+use self::versions::{
+    adopt_scenario, compare_versions, copy_scenario, list_versions, publish_version, set_levers,
+};
 
 /// The workforce-planning routes.
 pub fn routes() -> Routes {
@@ -66,7 +70,13 @@ pub fn routes() -> Routes {
         .prefix("/api")
         .add("/workforce-plans", post(create_plan))
         .add("/workforce-plans", get(list_plans))
+        .add("/workforce-plans/versions/compare", get(compare_versions))
         .add("/workforce-plans/{pid}", get(get_plan))
+        .add("/workforce-plans/{pid}/copy", post(copy_scenario))
+        .add("/workforce-plans/{pid}/adopt", post(adopt_scenario))
+        .add("/workforce-plans/{pid}/versions", get(list_versions))
+        .add("/workforce-plans/{pid}/versions/publish", post(publish_version))
+        .add("/workforce-plans/{pid}/levers", put(set_levers))
         .add("/workforce-plans/{pid}/status", post(set_status))
         .add("/workforce-plans/{pid}/demand-lines", put(set_line))
         .add(

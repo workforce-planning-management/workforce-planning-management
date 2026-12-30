@@ -2221,7 +2221,37 @@
     "conversions": "Plans de conversion",
     "conversionsAgreed": "convenus",
     "conversionsHoped": "espérés",
-    "conversionsNote": "Aucun ne modifie l'offre projetée."
+    "conversionsNote": "Aucun ne modifie l'offre projetée.",
+    "versions": {
+      "title": "Versions de scénario et comparaison",
+      "lead": "Copiez un plan en scénario brouillon, ajustez les leviers, publiez des versions numérotées immuables, comparez deux à quatre versions ou adoptez un scénario.",
+      "copyName": "Nom du nouveau scénario",
+      "copyButton": "Copier en scénario",
+      "freezeFrom": "Gel des recrutements à partir du mois",
+      "lagMonths": "Délai de recrutement par défaut (mois)",
+      "saveLevers": "Enregistrer les leviers du brouillon",
+      "publishButton": "Publier la version",
+      "adoptButton": "Adopter le scénario",
+      "none": "Aucune version enregistrée pour ce plan pour le moment.",
+      "colCompare": "Comparer",
+      "colVersion": "N° de version",
+      "colState": "État",
+      "colPublishedBy": "Publié par",
+      "colPublishedOn": "Publié le",
+      "colTargetHc": "Effectif cible",
+      "colUnmetFte": "ETP non couverts",
+      "colPlan": "Plan",
+      "colLevers": "Leviers appliqués",
+      "versionNum": "v.{n}",
+      "pickVersion": "Sélectionner la version {version} pour comparer",
+      "compareButton": "Comparer les versions sélectionnées",
+      "compareBounds": "Sélectionnez entre deux et quatre versions publiées à comparer.",
+      "compareTitle": "Comparaison côte à côte des versions",
+      "state": {
+        "draft": "Brouillon",
+        "published": "Publiée"
+      }
+    }
   },
   "cap": {
     "title": "Capacité",

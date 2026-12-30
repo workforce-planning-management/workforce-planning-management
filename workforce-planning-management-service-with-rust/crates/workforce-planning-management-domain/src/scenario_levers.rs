@@ -178,6 +178,7 @@ pub struct HiringFreeze {
     /// First frozen month (day 1, inclusive).
     pub from_month: Date,
     /// Optional last frozen month (day 1, inclusive); `None` means open-ended.
+    #[serde(default)]
     pub until_month: Option<Date>,
 }
 
@@ -212,6 +213,7 @@ pub struct ShortageLever {
     /// First month affected (day 1, inclusive).
     pub from_month: Date,
     /// Optional last month affected (day 1, inclusive); `None` means open-ended.
+    #[serde(default)]
     pub until_month: Option<Date>,
     /// FTE lost in hundredths (`1..=MAX_FTE_CENTI`).
     pub loss_fte_centi: i64,
@@ -248,6 +250,7 @@ pub struct RecruitmentLag {
 
 /// Complete set of levers attached to a scenario version.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LeverSet {
     /// Optional budget change or freeze.
     pub budget: Option<BudgetLever>,

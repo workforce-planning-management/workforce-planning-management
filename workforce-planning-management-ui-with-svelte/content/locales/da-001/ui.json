@@ -2212,7 +2212,37 @@
     "conversions": "Omlægningsplaner",
     "conversionsAgreed": "aftalt",
     "conversionsHoped": "håbet",
-    "conversionsNote": "Ingen af dem ændrer det fremskrevne udbud."
+    "conversionsNote": "Ingen af dem ændrer det fremskrevne udbud.",
+    "versions": {
+      "title": "Scenarieversioner og sammenligning",
+      "lead": "Kopiér en plan til et udkastscenarie, tilpas forudsætninger, udgiv uforanderlige nummererede versioner, sammenlign to til fire side om side eller vedtag scenariet.",
+      "copyName": "Nyt scenarienavn",
+      "copyButton": "Kopiér som scenarie",
+      "freezeFrom": "Ansættelsesstop fra måned",
+      "lagMonths": "Standard rekrutteringstid (måneder)",
+      "saveLevers": "Gem udkastforudsætninger",
+      "publishButton": "Udgiv version",
+      "adoptButton": "Vedtag scenarie",
+      "none": "Ingen versioner registreret for denne plan endnu.",
+      "colCompare": "Sammenlign",
+      "colVersion": "Versionsnr.",
+      "colState": "Tilstand",
+      "colPublishedBy": "Udgivet af",
+      "colPublishedOn": "Udgivet den",
+      "colTargetHc": "Målantal",
+      "colUnmetFte": "Udækkede årsværk",
+      "colPlan": "Plan",
+      "colLevers": "Anvendte håndtag",
+      "versionNum": "ver. {n}",
+      "pickVersion": "Vælg version {version} til sammenligning",
+      "compareButton": "Sammenlign valgte versioner",
+      "compareBounds": "Vælg mellem to og fire udgivne versioner til sammenligning.",
+      "compareTitle": "Sammenligning af versioner side om side",
+      "state": {
+        "draft": "Udkast",
+        "published": "Udgivet"
+      }
+    }
   },
   "cap": {
     "title": "Kapacitet",

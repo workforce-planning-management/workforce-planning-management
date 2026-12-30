@@ -6576,9 +6576,17 @@ work starts. Sizes: S, M, L.
       `HiringFreeze`, `ShortageLever`, `RecruitmentLag`, `LeverSet`, `validate_levers`, `apply_levers`, `ScenarioForecast`,
       `UnmetReason`). Verified with unit tests including freeze+lag interaction, shortage larger than supply, unknown lag,
       and budget-constrained priority allocation, plus clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
-- [ ] WPM-T566 **Scenario versions and comparison.** *(WPM-R261, WPM-D212)* Publish an immutable numbered version that records
+- [x] (2026-12-30) WPM-T566 **Scenario versions and comparison.** *(WPM-R261, WPM-D212)* Publish an immutable numbered version that records
       who and when. Compare two to four versions side by side. Adopting a scenario archives the active plan. API, screen, and
       audit. (L)
+      **Done (2026-12-30):** migration `20261230000164_scenario_versions.sql` (`plan_versions`, aggregate/hypothetical only, no
+      person columns); controller `src/controllers/planning/versions.rs` (`POST /api/workforce-plans/{pid}/copy`,
+      `GET /api/workforce-plans/{pid}/versions`, `PUT /api/workforce-plans/{pid}/levers`,
+      `POST /api/workforce-plans/{pid}/versions/publish`, `GET /api/workforce-plans/versions/compare?versions=`, and
+      `POST /api/workforce-plans/{pid}/adopt` archiving the prior active plan atomically while preserving its versions; all
+      writes audited in transaction); OpenAPI + `access::READS`; live PostgreSQL test
+      `scenario_lineage_levers_immutable_versions_comparison_and_adoption`; Svelte `ScenarioVersionsPanel.svelte` on
+      `/planning` (21 base locales, `tests/e2e/scenario-versions.spec.ts` with light/dark axe checks).
 - [ ] WPM-T567 **Impact analysis and as-is versus to-be.** *(WPM-R262, WPM-R263)* One answer per version covering workforce,
       cost (by cost centre and month, against the budget, masked), skills, training (learning economics estimates), and
       timelines (the start-check delay, and PPM's reply through R209 when linked). The as-is versus to-be view per unit.

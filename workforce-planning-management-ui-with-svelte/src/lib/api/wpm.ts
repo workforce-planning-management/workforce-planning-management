@@ -8046,6 +8046,153 @@ export function listInternalFirstDecisions(
   );
 }
 
+export interface ScenarioLeverSet {
+  budget?:
+    | { kind: "change_percent"; from_month: string; delta_bp: number }
+    | {
+        kind: "change_amount";
+        from_month: string;
+        delta_minor: number;
+        currency: string;
+      }
+    | { kind: "freeze"; from_month: string }
+    | null;
+  hiring_freezes?: Array<{
+    scope:
+      | { scope: "all" }
+      | { scope: "unit"; name: string }
+      | { scope: "role"; name: string };
+    from_month: string;
+    until_month?: string | null;
+  }>;
+  shortages?: Array<{
+    scope:
+      | { scope: "all" }
+      | { scope: "pool"; pool_pid: string }
+      | { scope: "unit"; name: string }
+      | { scope: "role"; name: string };
+    from_month: string;
+    until_month?: string | null;
+    loss_fte_centi: number;
+    label: string;
+  }>;
+  recruitment_lags?: Array<{
+    scope:
+      | { scope: "default" }
+      | { scope: "unit"; name: string }
+      | { scope: "role"; name: string };
+    lag_months: number | null;
+  }>;
+  priority_order?: string[];
+}
+
+export interface PlanVersionRow {
+  pid: string;
+  plan_pid: string;
+  organization_ref: string;
+  parent_plan_pid: string | null;
+  parent_version_number: number | null;
+  version_number: number;
+  state: "draft" | "published";
+  levers: ScenarioLeverSet;
+  forecast_snapshot: {
+    captured_on?: string;
+    total_demand_lines?: number;
+    total_target_headcount?: number;
+    unmet_line_count?: number;
+    total_unmet_centi?: number;
+    levers_applied?: string[];
+  } | null;
+  published_by: string | null;
+  published_on: string | null;
+  published_at: string | null;
+}
+
+export interface ComparedVersionRow {
+  pid: string;
+  plan_pid: string;
+  plan_name: string;
+  version_number: number;
+  parent_plan_pid: string | null;
+  parent_version_number: number | null;
+  published_by: string | null;
+  published_on: string | null;
+  levers: ScenarioLeverSet;
+  levers_applied: string[];
+  total_target_headcount: number;
+  headcount_delta_vs_first: number;
+  total_unmet_centi: number;
+  unmet_centi_delta_vs_first: number;
+}
+
+export interface VersionComparisonReport {
+  count: number;
+  versions: ComparedVersionRow[];
+}
+
+/** Copy a workforce plan into a new draft scenario recording its parent plan and version (WPM-R261). */
+export function copyPlanAsScenario(
+  pid: string,
+  body: { name: string; rationale?: string },
+): Promise<{
+  pid: string;
+  name: string;
+  parent_plan_pid: string;
+  parent_version_number: number;
+  version_pid: string;
+  version_number: number;
+  state: "draft";
+}> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/copy`, {
+    method: "POST",
+    body,
+  });
+}
+
+/** List draft and immutable published versions of a workforce plan (WPM-R261, WPM-D212). */
+export function listPlanVersions(
+  pid: string,
+  init?: FetchLike,
+): Promise<PlanVersionRow[]> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/versions`, init);
+}
+
+/** Save scenario levers on the draft version of a workforce plan (WPM-R261). */
+export function setPlanLevers(
+  pid: string,
+  levers: ScenarioLeverSet,
+): Promise<PlanVersionRow> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/levers`, {
+    method: "PUT",
+    body: levers,
+  });
+}
+
+/** Publish the current draft as an immutable numbered version (WPM-D212). */
+export function publishPlanVersion(pid: string): Promise<PlanVersionRow> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/versions/publish`, {
+    method: "POST",
+  });
+}
+
+/** Compare 2 to 4 immutable published scenario versions side by side (WPM-R261, WPM-D212). */
+export function comparePlanVersions(
+  versionPids: readonly string[],
+  init?: FetchLike,
+): Promise<VersionComparisonReport> {
+  const qs = new URLSearchParams({ versions: versionPids.join(",") });
+  return api(`/workforce-plans/versions/compare?${qs.toString()}`, init);
+}
+
+/** Adopt a draft scenario as the active plan, archiving the previous active plan (WPM-R261). */
+export function adoptScenarioPlan(
+  pid: string,
+): Promise<{ pid: string; status: "active"; archived_plan_pids: string[] }> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/adopt`, {
+    method: "POST",
+  });
+}
+
 export interface GradeDifferenceItem {
   position_pid: string;
   position_number: string | null;

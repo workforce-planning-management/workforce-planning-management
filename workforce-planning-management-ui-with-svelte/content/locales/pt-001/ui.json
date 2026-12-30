@@ -2221,7 +2221,37 @@
     "conversions": "Planos de conversão",
     "conversionsAgreed": "acordados",
     "conversionsHoped": "esperados",
-    "conversionsNote": "Nenhum altera a oferta projetada."
+    "conversionsNote": "Nenhum altera a oferta projetada.",
+    "versions": {
+      "title": "Versões de cenário e comparação",
+      "lead": "Copie um plano para um cenário rascunho, ajuste alavancas, publique versões numeradas imutáveis, compare duas a quatro lado a lado ou adote o cenário.",
+      "copyName": "Nome do novo cenário",
+      "copyButton": "Copiar como cenário",
+      "freezeFrom": "Congelamento de contratações desde",
+      "lagMonths": "Prazo predefinido de recrutamento (meses)",
+      "saveLevers": "Guardar alavancas do rascunho",
+      "publishButton": "Publicar versão",
+      "adoptButton": "Adotar cenário",
+      "none": "Ainda não existem versões registadas para este plano.",
+      "colCompare": "Comparar",
+      "colVersion": "Versão",
+      "colState": "Estado",
+      "colPublishedBy": "Publicado por",
+      "colPublishedOn": "Publicado em",
+      "colTargetHc": "Efetivo alvo",
+      "colUnmetFte": "ETI por cobrir",
+      "colPlan": "Plano",
+      "colLevers": "Alavancas aplicadas",
+      "versionNum": "vers. {n}",
+      "pickVersion": "Selecionar versão {version} para comparação",
+      "compareButton": "Comparar versões selecionadas",
+      "compareBounds": "Selecione entre duas e quatro versões publicadas para comparar.",
+      "compareTitle": "Comparação de versões lado a lado",
+      "state": {
+        "draft": "Rascunho",
+        "published": "Publicada"
+      }
+    }
   },
   "cap": {
     "title": "Capacidade",

@@ -2248,7 +2248,37 @@
     "conversions": "Cynlluniau trosi",
     "conversionsAgreed": "cytunedig",
     "conversionsHoped": "gobeithiedig",
-    "conversionsNote": "Nid yw'r naill na'r llall yn newid y cyflenwad a ragwelir."
+    "conversionsNote": "Nid yw'r naill na'r llall yn newid y cyflenwad a ragwelir.",
+    "versions": {
+      "title": "Fersiynau senario a chymhariaeth",
+      "lead": "Copïwch gynllun i senario drafft, addaswch y liferi, cyhoeddwch fersiynau wedi'u rhifo nad oes modd eu newid, cymharwch ddau i bedwar ochr yn ochr, neu fabwysiadu senario.",
+      "copyName": "Enw senario newydd",
+      "copyButton": "Copïo fel senario",
+      "freezeFrom": "Rhewi recriwtio o'r mis",
+      "lagMonths": "Oedi recriwtio diofyn (misoedd)",
+      "saveLevers": "Cadw liferi drafft",
+      "publishButton": "Cyhoeddi fersiwn",
+      "adoptButton": "Mabwysiadu senario",
+      "none": "Dim fersiynau wedi'u cofnodi ar gyfer y cynllun hwn eto.",
+      "colCompare": "Cymharu",
+      "colVersion": "Fersiwn",
+      "colState": "Cyflwr",
+      "colPublishedBy": "Cyhoeddwyd gan",
+      "colPublishedOn": "Cyhoeddwyd ar",
+      "colTargetHc": "Nifer targed",
+      "colUnmetFte": "Diffyg heb ei fodloni",
+      "colPlan": "Cynllun",
+      "colLevers": "Liferi a gymhwyswyd",
+      "versionNum": "f{n}",
+      "pickVersion": "Dewis fersiwn {version} i gymharu",
+      "compareButton": "Cymharu fersiynau dethol",
+      "compareBounds": "Dewiswch rhwng dau a phedwar fersiwn cyhoeddedig i'w cymharu.",
+      "compareTitle": "Cymhariaeth fersiynau ochr yn ochr",
+      "state": {
+        "draft": "Drafft",
+        "published": "Cyhoeddedig"
+      }
+    }
   },
   "cap": {
     "title": "Capasiti",

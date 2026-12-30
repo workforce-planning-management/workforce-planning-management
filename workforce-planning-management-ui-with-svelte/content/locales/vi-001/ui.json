@@ -2212,7 +2212,37 @@
     "conversions": "Kế hoạch chuyển đổi",
     "conversionsAgreed": "đã thống nhất",
     "conversionsHoped": "mong muốn",
-    "conversionsNote": "Cả hai đều không làm thay đổi nguồn cung dự báo."
+    "conversionsNote": "Cả hai đều không làm thay đổi nguồn cung dự báo.",
+    "versions": {
+      "title": "Phiên bản kịch bản và so sánh",
+      "lead": "Sao chép kế hoạch thành kịch bản nháp, điều chỉnh tham số, phát hành phiên bản đánh số bất biến, so sánh hai đến bốn phiên bản hoặc áp dụng kịch bản.",
+      "copyName": "Tên kịch bản mới",
+      "copyButton": "Sao chép thành kịch bản",
+      "freezeFrom": "Đóng băng tuyển dụng từ tháng",
+      "lagMonths": "Độ trễ tuyển dụng mặc định (tháng)",
+      "saveLevers": "Lưu tham số nháp",
+      "publishButton": "Phát hành phiên bản",
+      "adoptButton": "Áp dụng kịch bản",
+      "none": "Chưa có phiên bản nào được ghi nhận cho kế hoạch này.",
+      "colCompare": "So sánh",
+      "colVersion": "Phiên bản",
+      "colState": "Trạng thái",
+      "colPublishedBy": "Phát hành bởi",
+      "colPublishedOn": "Ngày phát hành",
+      "colTargetHc": "Định biên mục tiêu",
+      "colUnmetFte": "FTE chưa đáp ứng",
+      "colPlan": "Kế hoạch",
+      "colLevers": "Tham số áp dụng",
+      "versionNum": "pb {n}",
+      "pickVersion": "Chọn phiên bản {version} để so sánh",
+      "compareButton": "So sánh các phiên bản đã chọn",
+      "compareBounds": "Chọn từ hai đến bốn phiên bản đã phát hành để so sánh.",
+      "compareTitle": "So sánh phiên bản song song",
+      "state": {
+        "draft": "Nháp",
+        "published": "Đã phát hành"
+      }
+    }
   },
   "cap": {
     "title": "Năng lực",

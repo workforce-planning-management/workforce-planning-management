@@ -19872,6 +19872,22 @@
         ]
       }
     },
+    "/api/workforce-plans/versions/compare": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "VersionComparison"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Compare 2 to 4 immutable published scenario versions side by side (?versions=pid1,pid2[,pid3,pid4]), with levers and impact deltas (WPM-R261, WPM-D212)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/workforce-plans/{pid}": {
       "get": {
         "responses": {
@@ -19888,6 +19904,38 @@
         ]
       }
     },
+    "/api/workforce-plans/{pid}/adopt": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AdoptedScenario",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Adopt a draft scenario as the organization's active plan, archiving the previous active plan while preserving its versions (WPM-R261)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/workforce-plans/{pid}/alignment": {
       "get": {
         "responses": {
@@ -19899,6 +19947,38 @@
           }
         },
         "summary": "Share of planned headcount tied to objectives; unresourced objectives; unaligned lines",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/copy": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CopiedScenario",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Copy a plan's demand lines, objectives, and assumptions into a new draft scenario recording its parent plan and version (WPM-R261)",
         "tags": [
           "planning"
         ]
@@ -20087,6 +20167,38 @@
           }
         },
         "summary": "Supply projection (each basis on its own terms), headcount and FTE gap, demand by basis and by programme, and competency gaps per department and date, with assumptions",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/levers": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PlanVersion",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Set scenario levers (budget change/freeze, hiring freezes, shortages, recruitment lags, priority order) on the draft version; opens a new draft if prior versions are published (WPM-R261)",
         "tags": [
           "planning"
         ]
@@ -20312,6 +20424,54 @@
           }
         },
         "summary": "Set or change a tolerance: limit (0 or more, in calendar days, basis points or roles) and optionally amber_percent (1 to 99, default 75). Audited",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/versions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "PlanVersions"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List a plan's draft and immutable published versions in version order (WPM-R261, WPM-D212)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/versions/publish": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PlanVersion",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Publish the current draft as an immutable numbered version recording who, when, levers, and its forecast snapshot (WPM-D212)",
         "tags": [
           "planning"
         ]

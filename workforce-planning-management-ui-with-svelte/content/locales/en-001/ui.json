@@ -2212,7 +2212,37 @@
     "conversions": "Conversion plans",
     "conversionsAgreed": "agreed",
     "conversionsHoped": "hoped",
-    "conversionsNote": "Neither changes the projected supply."
+    "conversionsNote": "Neither changes the projected supply.",
+    "versions": {
+      "title": "Scenario versions and comparison",
+      "lead": "Copy a plan into a draft scenario, adjust levers, publish immutable numbered versions, compare two to four versions side by side, or adopt a scenario as the active plan.",
+      "copyName": "New scenario name",
+      "copyButton": "Copy as scenario",
+      "freezeFrom": "Hiring freeze from month",
+      "lagMonths": "Default recruitment lag (months)",
+      "saveLevers": "Save draft levers",
+      "publishButton": "Publish version",
+      "adoptButton": "Adopt scenario",
+      "none": "No versions recorded for this plan yet.",
+      "colCompare": "Compare",
+      "colVersion": "Version",
+      "colState": "State",
+      "colPublishedBy": "Published by",
+      "colPublishedOn": "Published on",
+      "colTargetHc": "Target headcount",
+      "colUnmetFte": "Unmet FTE",
+      "colPlan": "Plan",
+      "colLevers": "Levers applied",
+      "versionNum": "v{n}",
+      "pickVersion": "Select version {version} for comparison",
+      "compareButton": "Compare selected versions",
+      "compareBounds": "Select between two and four published versions to compare.",
+      "compareTitle": "Side-by-side version comparison",
+      "state": {
+        "draft": "Draft",
+        "published": "Published"
+      }
+    }
   },
   "cap": {
     "title": "Capacity",
