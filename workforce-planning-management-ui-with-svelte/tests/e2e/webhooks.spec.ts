@@ -155,3 +155,90 @@ test("shows translated refusal on 403 without leaking raw API body", async ({
     "webhooks are for administrators",
   );
 });
+
+test("handles empty state, switching subscriptions, bulk selection controls, and delivery/replay errors", async ({
+  page,
+}) => {
+  const SUB_TWO = "55555555-5555-4555-8555-555555555555";
+  const DEL_REPLAYED = "66666666-6666-4666-8666-666666666666";
+
+  await base(page);
+  await json(page, "**/api/proxy/webhook-subscriptions", {
+    kinds: ["worker_hired"],
+    subscriptions: [],
+  });
+  await page.goto("/webhooks");
+  await expect(page.getByTestId("no-subscriptions")).toBeVisible();
+
+  await page.unroute("**/api/proxy/webhook-subscriptions");
+  await json(page, "**/api/proxy/webhook-subscriptions", {
+    kinds: ["worker_hired"],
+    subscriptions: [
+      ...SUBSCRIPTIONS.subscriptions,
+      {
+        pid: SUB_TWO,
+        name: "paused-sink",
+        url: "https://hooks.example.org/paused",
+        kinds: ["worker_hired"],
+        secret_ref: "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_PAUSED",
+        secret_set: false,
+        active: false,
+        deliveries: { pending: 0, delivered: 0, rejected: 0, given_up: 0 },
+      },
+    ],
+  });
+  await json(
+    page,
+    `**/api/proxy/webhook-subscriptions/${SUB_PID}/deliveries*`,
+    [
+      {
+        ...ALL_DELIVERIES[0],
+        pid: DEL_REPLAYED,
+        replay_id: REPLAY_ID,
+        last_status: null,
+        last_error: null,
+      },
+    ],
+  );
+  await page.route(
+    `**/api/proxy/webhook-subscriptions/${SUB_PID}/deliveries/replay`,
+    (route) =>
+      route.fulfill({ status: 500, json: { error: "upstream error" } }),
+  );
+  await page.route(
+    `**/api/proxy/webhook-subscriptions/${SUB_TWO}/deliveries*`,
+    (route) => route.fulfill({ json: [] }),
+  );
+
+  await page.reload();
+  await expect(page.getByTestId(`delivery-${DEL_REPLAYED}`)).toContainText(
+    REPLAY_ID,
+  );
+
+  // Exercise select-all, uncheck, clear, and replay error path.
+  await page.getByTestId("select-all-given-up").click();
+  await expect(page.getByTestId(`select-${DEL_REPLAYED}`)).toBeChecked();
+  await page.getByTestId(`select-${DEL_REPLAYED}`).uncheck();
+  await expect(page.getByTestId(`select-${DEL_REPLAYED}`)).not.toBeChecked();
+  await page.getByTestId("select-all-given-up").click();
+  await page.getByTestId("clear-selection").click();
+  await expect(page.getByTestId("replay-selected")).toBeDisabled();
+
+  await page.getByTestId("select-all-given-up").click();
+  await page.getByTestId("replay-selected").click();
+  await expect(page.getByTestId("replay-error")).toBeVisible();
+
+  // Switch to the second subscription (empty deliveries), then force a deliveries read error.
+  await page.getByTestId(`inspect-${SUB_TWO}`).click();
+  await expect(page.getByTestId("no-deliveries")).toBeVisible();
+
+  await page.unroute(
+    `**/api/proxy/webhook-subscriptions/${SUB_TWO}/deliveries*`,
+  );
+  await page.route(
+    `**/api/proxy/webhook-subscriptions/${SUB_TWO}/deliveries*`,
+    (route) => route.fulfill({ status: 500, json: { error: "db down" } }),
+  );
+  await page.getByTestId("status-filter").selectOption("rejected");
+  await expect(page.getByTestId("deliveries-error")).toBeVisible();
+});

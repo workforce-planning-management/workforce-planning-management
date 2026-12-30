@@ -9239,6 +9239,14 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       and lint passed. The browser used a stubbed API.
       The full coverage run passed 725 Chromium tests and skipped 19. The combined
       suites covered **96.50%** (13,935 of 14,441 lines). The floor rose to **96.35%**.
+      **Part done (2026-12-30):** after adopting `axa-sveltekit-bff@0.1.0` and adding the
+      `/webhooks` (`WPM-T516`/`WPM-T517`), `PlannedVsActual` (`WPM-T564`), `PositionGradeDifferences`,
+      and `AssignmentsPanel` (`WPM-T558`) screens, added `tests/unit/auth-client.test.ts` and
+      expanded branch coverage across `webhooks.spec.ts`, `capacity-actuals.spec.ts`, and
+      `grade-differences-and-assignments.spec.ts`. **Verified locally:** 75 unit files (625 tests)
+      and 734 passed / 19 skipped Chromium tests with a stubbed API covered **96.54%** (14,394 of
+      14,910 lines; 516 lines unexecuted). The floor rose to **96.45%**. **Left:** 516 lines
+      unexecuted toward the 99% target; live API and hosted CI were not run.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four

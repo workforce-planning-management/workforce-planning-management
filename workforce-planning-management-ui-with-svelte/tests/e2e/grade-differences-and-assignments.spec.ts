@@ -90,6 +90,24 @@ test("shows HR grade differences on /positions without auto-reconciling, and hid
   );
   await page.reload();
   await expect(page.getByTestId("grade-differences")).toHaveCount(0);
+
+  // HR caller with zero differences shows empty message.
+  await page.unroute("**/api/proxy/positions/grade-differences?organization=*");
+  await json(page, "**/api/proxy/positions/grade-differences?organization=*", {
+    organization: ORG,
+    reconciled_automatically: false,
+    summary: {
+      held_positions: 1,
+      matched: 1,
+      band_differs: 0,
+      pay_point_differs: 0,
+      unknown_post_grade: 0,
+      unknown_holder_pay_position: 0,
+    },
+    differences: [],
+  });
+  await page.reload();
+  await expect(page.getByTestId("grade-differences-none")).toBeVisible();
 });
 
 test("lists worker assignments with grade and allows HR to set and clear an assignment grade", async ({
@@ -123,6 +141,16 @@ test("lists worker assignments with grade and allows HR to set and clear an assi
             grade_scale: currentGrade.scale,
             grade_band: currentGrade.band,
             grade_pay_point: currentGrade.pay_point,
+          },
+          {
+            pid: "33333333-3333-4333-8333-333333333333",
+            job_title: "Student Nurse",
+            department: "Ward 1",
+            fte_percent: 50,
+            current: false,
+            grade_scale: null,
+            grade_band: null,
+            grade_pay_point: null,
           },
         ],
       },
@@ -184,4 +212,32 @@ test("lists worker assignments with grade and allows HR to set and clear an assi
     { grade: { scale: "national-2026-27", band: "6", pay_point: 2 } },
     { clear_grade: true },
   ]);
+
+  // Refused save/clear shows action error.
+  await page.unroute(`**/api/proxy/assignments/${AS_PID}/change`);
+  await page.route(`**/api/proxy/assignments/${AS_PID}/change`, (route) =>
+    route.fulfill({ status: 422, json: { error: "invalid band" } }),
+  );
+  await page.getByTestId("assignment-grade-band").fill("99");
+  await page.getByTestId("assignment-grade-save").click();
+  await expect(page.getByTestId("assignment-grade-error")).toBeVisible();
+  await page.getByTestId("assignment-grade-clear").click();
+  await expect(page.getByTestId("assignment-grade-error")).toBeVisible();
+
+  // Empty assignments state, then 500 read error.
+  await page.unroute(`**/api/proxy/workers/${WORKER.pid}/assignments`);
+  await json(page, `**/api/proxy/workers/${WORKER.pid}/assignments`, {
+    worker_pid: WORKER.pid,
+    fte_total: 0,
+    assignments: [],
+  });
+  await page.reload();
+  await expect(page.getByTestId("assignments-none")).toBeVisible();
+
+  await page.unroute(`**/api/proxy/workers/${WORKER.pid}/assignments`);
+  await page.route(`**/api/proxy/workers/${WORKER.pid}/assignments`, (route) =>
+    route.fulfill({ status: 500, json: { error: "failed" } }),
+  );
+  await page.reload();
+  await expect(page.getByTestId("assignments-error")).toBeVisible();
 });

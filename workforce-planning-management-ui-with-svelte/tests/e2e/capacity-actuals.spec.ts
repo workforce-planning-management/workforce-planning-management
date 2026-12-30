@@ -181,3 +181,65 @@ test("shows planned basis, distinguishes unknown from recorded zero, and records
     );
   }
 });
+
+test("handles validation error, complete series, empty series, and read error", async ({
+  page,
+}) => {
+  await base(page);
+  await json(page, "**/api/proxy/role-profiles", []);
+  await json(page, "**/api/proxy/skills", []);
+  await json(page, "**/api/proxy/capacity?*", CAPACITY);
+  await json(page, "**/api/proxy/capacity/planned-vs-actual?*", {
+    ...PVA_INITIAL,
+    planned_basis: "active_claim",
+    series: [
+      {
+        ...PVA_INITIAL.series[0],
+        planned_basis: "active_claim",
+        months: [PVA_INITIAL.series[0]!.months[0]!],
+        cumulative: {
+          planned_fte_centi: 200,
+          planned_for_known_months_fte_centi: 200,
+          actual_fte_centi: 250,
+          variance_fte_centi: 50,
+          known_months: 1,
+          unknown_months: 0,
+          complete: true,
+        },
+      },
+    ],
+  });
+
+  await page.goto("/capacity");
+  await expect(page.getByTestId("pva-basis")).toContainText(
+    "Active demand claims",
+  );
+  await expect(page.getByTestId(`pva-cumulative-${POOL_PID}`)).toContainText(
+    "1 of 1 months recorded",
+  );
+
+  // Invalid negative FTE shows validation error without calling API.
+  await page.getByTestId("actual-pool").selectOption(POOL_PID);
+  await page.getByTestId("actual-source-ref").fill("programme:core-platform");
+  await page.getByTestId("actual-month").fill("2026-12-01");
+  await page.getByTestId("actual-fte").fill("-2");
+  await page.getByTestId("save-actual").click();
+  await expect(page.getByTestId("actual-validation-error")).toBeVisible();
+
+  // Empty series state.
+  await page.unroute("**/api/proxy/capacity/planned-vs-actual?*");
+  await json(page, "**/api/proxy/capacity/planned-vs-actual?*", {
+    ...PVA_INITIAL,
+    series: [],
+  });
+  await page.reload();
+  await expect(page.getByTestId("pva-none")).toBeVisible();
+
+  // 500 read error shows secondary ErrorNote.
+  await page.unroute("**/api/proxy/capacity/planned-vs-actual?*");
+  await page.route("**/api/proxy/capacity/planned-vs-actual?*", (route) =>
+    route.fulfill({ status: 500, json: { error: "failed" } }),
+  );
+  await page.reload();
+  await expect(page.getByTestId("pva-error")).toBeVisible();
+});
