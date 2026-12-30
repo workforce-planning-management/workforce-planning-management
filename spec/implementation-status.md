@@ -12,12 +12,12 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 | Tasks done in `spec/tasks.md` | 671 |
 | Tasks not done (open or proposed) | 183 |
 | Highest task number marked done | WPM-T858 |
-| Database migrations | 160 |
+| Database migrations | 161 |
 | Controllers | 100 |
-| Pure rule modules | 139 |
-| OpenAPI paths | 565 |
-| Rust unit tests (`#[test]` in `src/`) | 1656 |
-| Rust request tests (`tests/requests/`) | 375 |
+| Pure rule modules | 140 |
+| OpenAPI paths | 567 |
+| Rust unit tests (`#[test]` in `src/`) | 1659 |
+| Rust request tests (`tests/requests/`) | 376 |
 | Rust test binaries beside the request suite | 28 |
 | Front-end unit test files | 74 |
 | Front-end unit tests (`it(` / `test(`) | 487 |

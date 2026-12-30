@@ -156,6 +156,7 @@ pub mod people_impact;
 pub mod phone;
 pub mod planning;
 pub mod policy;
+pub mod pool_actuals;
 pub mod position;
 pub mod position_history;
 pub mod privacy;

@@ -2449,3 +2449,192 @@ async fn a_skill_pool_refuses_a_blank_a_long_and_a_repeated_name() {
     })
     .await;
 }
+
+/// WPM-R260, WPM-D211, WPM-T564: pool-level actuals (aggregate, never per person) and planned-vs-actual variance
+/// across active claims and confirmed allocations, keeping unrecorded months `unknown` (null) and distinct from `0`.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let pool_pid = make_pool(&request, &org, "Actuals Pool", 0).await;
+        let prog = a_programme();
+
+        // Validation refusals: non-1st-of-month, negative FTE, bad source.
+        for bad in [
+            json!({ "pool_pid": pool_pid, "source_ref": prog, "month": "2027-01-15", "actual_fte_centi": 100 }),
+            json!({ "pool_pid": pool_pid, "source_ref": prog, "month": "2027-01-01", "actual_fte_centi": -1 }),
+            json!({ "pool_pid": pool_pid, "source_ref": prog, "month": "2027-01-01", "actual_fte_centi": 100, "source": "timesheet" }),
+        ] {
+            assert_eq!(request.put("/api/capacity/actuals").json(&bad).await.status_code(), 422);
+        }
+
+        // Set proposed demand for 3 months and activate via start decision.
+        for (month, fte) in [("2027-01-01", 200), ("2027-02-01", 200), ("2027-03-01", 150)] {
+            request
+                .put("/api/programme-demands")
+                .json(&json!({ "programme_ref": prog, "pool_pid": pool_pid, "month": month, "fte_centi": fte }))
+                .await
+                .assert_status_ok();
+        }
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({
+                "programme_ref": prog,
+                "organization_ref": org,
+                "decision": "proceed",
+                "reason": "Approved for WPM-T564 verification",
+            }))
+            .await
+            .assert_status_ok();
+
+        // Record actuals for Jan (over, from ppm) and Feb (zero actual, from pool_owner); leave Mar unrecorded (unknown).
+        let jan: Value = request
+            .put("/api/capacity/actuals")
+            .json(&json!({
+                "pool_pid": pool_pid,
+                "source_ref": prog,
+                "month": "2027-01-01",
+                "actual_fte_centi": 250,
+                "source": "ppm",
+            }))
+            .await
+            .json();
+        assert_eq!(jan["source"], "ppm");
+        assert_eq!(jan["actual_fte_centi"], 250);
+
+        let feb: Value = request
+            .put("/api/capacity/actuals")
+            .json(&json!({
+                "pool_pid": pool_pid,
+                "source_ref": prog,
+                "month": "2027-02-01",
+                "actual_fte_centi": 0,
+                "source": "pool_owner",
+            }))
+            .await
+            .json();
+        assert_eq!(feb["actual_fte_centi"], 0);
+
+        // Audit trail recorded both actual writes.
+        let jan_pid = uuid::Uuid::parse_str(jan["pid"].as_str().unwrap()).unwrap();
+        let audit_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE entity = 'pool_actual' AND entity_pid = $1",
+        )
+        .bind(jan_pid)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(audit_count, 1);
+
+        // Active-claim basis (allocation_tracked = false).
+        let view: Value = request
+            .get(&format!(
+                "/api/capacity/planned-vs-actual?organization={org}&from=2027-01-01&months=3"
+            ))
+            .await
+            .json();
+        assert_eq!(view["planned_basis"], "active_claim", "{view}");
+        let s = &view["series"][0];
+        assert_eq!(s["pool_pid"], pool_pid.as_str());
+        assert_eq!(s["source_ref"], prog.as_str());
+        assert_eq!(s["months"][0]["planned_fte_centi"], 200);
+        assert_eq!(s["months"][0]["actual_fte_centi"], 250);
+        assert_eq!(s["months"][0]["variance_fte_centi"], 50);
+        assert_eq!(s["months"][0]["status"], "over");
+        assert_eq!(s["months"][0]["actual_source"], "ppm");
+
+        assert_eq!(s["months"][1]["actual_fte_centi"], 0);
+        assert_eq!(s["months"][1]["variance_fte_centi"], -200);
+        assert_eq!(s["months"][1]["status"], "under");
+
+        assert_eq!(s["months"][2]["planned_fte_centi"], 150);
+        assert_eq!(s["months"][2]["actual_fte_centi"], Value::Null);
+        assert_eq!(s["months"][2]["variance_fte_centi"], Value::Null);
+        assert_eq!(s["months"][2]["status"], "unknown");
+
+        // Cumulative variance compares only known months (Jan+Feb: actual 250 vs planned 400 = -150).
+        assert_eq!(s["cumulative"]["planned_fte_centi"], 550);
+        assert_eq!(s["cumulative"]["planned_for_known_months_fte_centi"], 400);
+        assert_eq!(s["cumulative"]["actual_fte_centi"], 250);
+        assert_eq!(s["cumulative"]["variance_fte_centi"], -150);
+        assert_eq!(s["cumulative"]["known_months"], 2);
+        assert_eq!(s["cumulative"]["unknown_months"], 1);
+        assert_eq!(s["cumulative"]["complete"], false);
+
+        // Turn on allocation tracking: planned basis switches to confirmed_allocations (tentative ignored).
+        request
+            .put("/api/capacity/settings")
+            .json(&json!({ "organization_ref": org, "allocation_tracked": true }))
+            .await
+            .assert_status_ok();
+        let worker: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": crate::requests::a_person(),
+                "organization_ref": org,
+                "worker_number": "PVA-1",
+                "display_name": "Planner One",
+                "employment_type": "permanent",
+                "department": "engineering",
+                "job_title": "Engineer",
+                "hired_on": "2024-01-01",
+                "fte_percent": 100,
+            }))
+            .await
+            .json();
+        let wpid = worker["pid"].as_str().unwrap();
+        activate!(&request, wpid).await;
+        let assignments: Value = request
+            .get(&format!("/api/workers/{wpid}/assignments"))
+            .await
+            .json();
+        let apid = assignments["assignments"][0]["pid"].as_str().unwrap();
+        // Confirmed 80% for Jan–Feb, tentative 20% for Jan–Feb (tentative must not be counted).
+        request
+            .post(&format!("/api/workers/{wpid}/allocations"))
+            .json(&json!({
+                "assignment_pid": apid,
+                "source_ref": prog,
+                "pool_pid": pool_pid,
+                "from_month": "2027-01-01",
+                "to_month": "2027-02-01",
+                "fte_centi": 80,
+                "status": "confirmed",
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{wpid}/allocations"))
+            .json(&json!({
+                "assignment_pid": apid,
+                "source_ref": prog,
+                "pool_pid": pool_pid,
+                "from_month": "2027-01-01",
+                "to_month": "2027-02-01",
+                "fte_centi": 20,
+                "status": "tentative",
+            }))
+            .await
+            .assert_status_ok();
+
+        let tracked_view: Value = request
+            .get(&format!(
+                "/api/capacity/planned-vs-actual?organization={org}&from=2027-01-01&months=2&pool={pool_pid}&source={prog}"
+            ))
+            .await
+            .json();
+        assert_eq!(tracked_view["planned_basis"], "confirmed_allocations", "{tracked_view}");
+        let ts = &tracked_view["series"][0];
+        assert_eq!(ts["months"][0]["planned_fte_centi"], 80);
+        assert_eq!(ts["months"][0]["actual_fte_centi"], 250);
+        assert_eq!(ts["months"][0]["variance_fte_centi"], 170);
+        assert_eq!(ts["cumulative"]["planned_fte_centi"], 160);
+        assert_eq!(ts["cumulative"]["actual_fte_centi"], 250);
+        assert_eq!(ts["cumulative"]["variance_fte_centi"], 90);
+        assert_eq!(ts["cumulative"]["complete"], true);
+    })
+    .await;
+}

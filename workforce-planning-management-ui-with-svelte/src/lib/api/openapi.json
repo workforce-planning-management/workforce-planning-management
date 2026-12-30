@@ -3561,6 +3561,38 @@
         ]
       }
     },
+    "/api/capacity/actuals": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PoolActual",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record or update an aggregate pool-level actual FTE for a demand source and calendar month (pool_owner or ppm; never per person; WPM-R260)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/capacity/peer-demand": {
       "post": {
         "parameters": [
@@ -3620,6 +3652,22 @@
           }
         },
         "summary": "People-impact for a programme (?programme=thing:<uuid>, ?ends_on=, ?months=), counts only: the people employed today whose post the programme funds, by pool; the fixed-term and contract engagements among them that end before ends_on (unknown without it: WPM holds no programme end date); and the pool-months it holds a counted claim in that are over or cannot be said. Each part is known or unknown with a reason, never a zero for not known; a count of people under ten is hidden and no total is given. Under the caller's own token and scope, audited",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/planned-vs-actual": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "PlannedVsActual"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Monthly and cumulative planned-versus-actual FTE per pool and demand source (?organization=&from=&months=&pool=&source=); planned uses confirmed allocations when allocation tracking is enabled, else active claims; unrecorded actuals are unknown (null), never zero (WPM-R260)",
         "tags": [
           "capacity"
         ]

@@ -93,6 +93,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("capacity/settings", Open),
     ("capacity/peer-supply", Open),
     ("capacity/people-impact", Open),
+    ("capacity/planned-vs-actual", Open),
     ("capacity/start-decisions", Open),
     ("change-initiatives", Open),
     ("change-initiatives/{}", Open),

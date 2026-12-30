@@ -151,6 +151,7 @@ fn pid_ref(pid: Uuid) -> serde_json::Value {
     json!({ "pid": pid.to_string() })
 }
 
+mod actuals;
 mod demand;
 mod peer;
 mod people_impact;
@@ -160,6 +161,7 @@ mod start_check;
 mod view;
 mod what_if;
 // The sections share this module's imports and each other's handlers.
+use self::actuals::{planned_vs_actual, set_actual};
 use self::demand::{
     delete_commitment, delete_demand, list_commitments, list_demand, set_commitment, set_demand,
 };
@@ -200,6 +202,8 @@ pub fn routes() -> Routes {
         .add("/partner-commitments", get(list_commitments))
         .add("/partner-commitments/{pid}", delete(delete_commitment))
         .add("/capacity", get(capacity_view))
+        .add("/capacity/actuals", put(set_actual))
+        .add("/capacity/planned-vs-actual", get(planned_vs_actual))
         .add("/capacity/settings", put(set_settings))
         .add("/capacity/settings", get(get_settings))
         .add("/capacity/start-check", post(start_check))

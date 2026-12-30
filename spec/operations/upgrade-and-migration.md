@@ -198,6 +198,7 @@ migrate`, and replay before the service starts.
 | `20261229000158_requisition_status_history` | Creates append-only `requisition_status_moves` and backfills one baseline row per existing requisition with `start_known = FALSE`. Re-run `roles.sql`. | Restore |
 | `20261229000159_temporary_covers` | Creates post-level `position_temporary_covers` table. Additive; re-run `roles.sql`. | Restore |
 | `20261229000160_concern_routes` | Creates `concern_routes` and `concern_route_quarterly_counts` tables. Additive; re-run `roles.sql`. | Restore |
+| `20261230000161_pool_actuals` | Creates aggregate `pool_actuals` table (no person column). Additive; re-run `roles.sql`. | Restore |
 
 New data-changing migrations add a row here in the change that introduces them.
 

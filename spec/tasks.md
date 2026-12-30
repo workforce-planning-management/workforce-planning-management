@@ -6503,10 +6503,18 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T563 **Allocation signals: API and screens.** *(WPM-R259)* Signals in the capacity view, and suggestions with their
       evidence. The internal-first panel on partner requests and contractor requisitions, where proceeding needs a recorded
       reason. Audit the decision, not the reason text. (M)
-- [ ] WPM-T564 **Planned versus actual at pool level.** *(WPM-R260, WPM-D211)* Unblocked 2026-11-20 (WPM-D211 decided);
+- [~] WPM-T564 **Planned versus actual at pool level.** *(WPM-R260, WPM-D211)* Unblocked 2026-11-20 (WPM-D211 decided);
       planned reads confirmed allocations where the pool tracks them (WPM-T597).
       Aggregate actuals per pool, source, and month, entered or received from PPM, with source and age. The variance view, per
       month and cumulative. PPM's contract is to be agreed, and the sibling is not edited from here. (M)
+      **Part done (2026-12-30):** pure core in `workforce-planning-management-domain/src/pool_actuals.rs` (`ActualSource`,
+      `PlannedBasis`, `validate_actual`, `variance_series` keeping unrecorded months `unknown`/`None` distinct from recorded `0`
+      and comparing cumulative variance strictly over known months), migration `20261230000161_pool_actuals.sql` (aggregate only,
+      no person column), `PUT /api/capacity/actuals` (audited) and `GET /api/capacity/planned-vs-actual` (reads confirmed
+      allocations when `allocation_tracked` is enabled, else active claims), OpenAPI, `access::READS`, and live PostgreSQL
+      request test `pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases`.
+      **Left:** Svelte UI variance screen (deferred while uncommitted UI TypeScript 7.1.2 changes are held) and agreeing PPM's
+      outbound push contract with the sibling repository.
 - [ ] WPM-T565 **Scenario lineage and levers, pure core.** *(WPM-R261)* Copy a plan into a scenario that records its parent
       version. Levers: budget change or freeze, hiring freeze, shortage, recruitment lag (observed time to fill, or
       `unknown`), and priority order. The forecast applies each lever and names it in its answer, and unmet lines are listed
