@@ -604,3 +604,144 @@ async fn atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash() 
     })
     .await;
 }
+
+/// WPM-T668: drop a real in-flight HTTP/1.1 connection right after a payroll run commits, then
+/// overlap two retries under the same `Idempotency-Key`: both resolve to the same committed run
+/// with `Idempotent-Replayed: true`, and exactly one run, one audit entry, and one outbox event exist.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_dropped_in_flight_http_response_after_commit_replays_to_overlapping_retries() {
+    use tokio::io::AsyncWriteExt as _;
+
+    crate::requests::request_open(|_request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let router = workforce_planning_management::app::App::router(&ctx)
+            .await
+            .expect("build app router");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback listener");
+        let addr = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+
+        let org = an_org();
+        let key = "t668-dropped-response-001";
+        let payload = json!({
+            "organization_ref": org,
+            "period_start": "2026-12-01",
+            "period_end": "2026-12-31",
+        })
+        .to_string();
+
+        // Send a real HTTP/1.1 request on a raw socket and drop the socket as soon as the DB commit is visible.
+        let mut stream = tokio::net::TcpStream::connect(addr)
+            .await
+            .expect("connect to server");
+        let raw_request = format!(
+            "POST /api/payroll-runs HTTP/1.1\r\n\
+             Host: {addr}\r\n\
+             Content-Type: application/json\r\n\
+             Idempotency-Key: {key}\r\n\
+             Content-Length: {}\r\n\
+             Connection: close\r\n\r\n\
+             {payload}",
+            payload.len()
+        );
+        stream
+            .write_all(raw_request.as_bytes())
+            .await
+            .expect("write HTTP request");
+        stream.flush().await.expect("flush HTTP request");
+
+        let mut committed_pid: Option<uuid::Uuid> = None;
+        for _ in 0..500 {
+            committed_pid = sqlx::query_scalar(
+                "SELECT pid FROM payroll_runs WHERE organization_ref = $1",
+            )
+            .bind(&org)
+            .fetch_optional(pool)
+            .await
+            .unwrap();
+            if committed_pid.is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let committed_pid = committed_pid.expect("the payroll run committed");
+        // Drop the client connection without reading any response bytes.
+        drop(stream);
+
+        // Overlap two concurrent recoveries with the same key and request body.
+        let client = reqwest::Client::new();
+        let url = format!("http://{addr}/api/payroll-runs");
+        let retry = || {
+            let client = client.clone();
+            let url = url.clone();
+            let payload = payload.clone();
+            async move {
+                let res = client
+                    .post(&url)
+                    .header("content-type", "application/json")
+                    .header("idempotency-key", key)
+                    .body(payload)
+                    .send()
+                    .await
+                    .expect("retry HTTP response");
+                let status = res.status().as_u16();
+                let replayed = res
+                    .headers()
+                    .get("idempotent-replayed")
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string);
+                let body: Value = res.json().await.expect("retry JSON");
+                (status, replayed, body)
+            }
+        };
+        let (first_retry, second_retry) = tokio::join!(retry(), retry());
+        for (status, replayed, body) in [first_retry, second_retry] {
+            assert_eq!(status, 200, "body: {body}");
+            assert_eq!(replayed.as_deref(), Some("true"), "body: {body}");
+            assert_eq!(
+                body["pid"].as_str(),
+                Some(committed_pid.to_string().as_str()),
+                "resolved to the exact committed run: {body}"
+            );
+        }
+
+        let run_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM payroll_runs WHERE organization_ref = $1",
+        )
+        .bind(&org)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(run_count, 1, "exactly one payroll run exists");
+
+        let audit_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE entity = 'payroll_run' AND entity_pid = $1",
+        )
+        .bind(committed_pid)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(audit_count, 1, "exactly one audit entry exists");
+
+        let committed_pid_str = committed_pid.to_string();
+        let event_count = workforce_planning_management::streaming::recent(200)
+            .into_iter()
+            .filter(|e| e.pid == committed_pid_str)
+            .count();
+        assert_eq!(event_count, 1, "exactly one event was emitted");
+
+        server.abort();
+        sqlx::query("DELETE FROM idempotency_keys WHERE idem_key = $1")
+            .bind(key)
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}
