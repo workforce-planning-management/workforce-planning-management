@@ -6533,9 +6533,13 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T569 **Map ITIL (Version 5) by name.** *(WPM-R258, WPM-D100, WPM-D213)* With access to the practices, record which
       terms WPM uses (product, service, value stream, AI governance) and where (R258, the deployer register R148). No licensed
       text. If access is not available, record that and map only the terms in public material. (S)
-- [ ] WPM-T570 **Say how WPM supports customer-led, agile delivery.** *(WPM-D213)* A help page covering stable team capacity,
+- [x] (2026-12-30) WPM-T570 **Say how WPM supports customer-led, agile delivery.** *(WPM-D213)* A help page covering stable team capacity,
       monthly claims, frequent scenarios, and what WPM does not measure (velocity, story points, individuals), with the four
       values cited from the public Manifesto. (S)
+      **Done (2026-12-30):** wrote [docs/agile-delivery.md](../docs/agile-delivery.md) covering the four Agile Manifesto values,
+      stable team capacity, monthly claims/allocations, frequent start-check/what-if scenarios, and what WPM deliberately does
+      not measure (velocity, story points, individual utilization/timesheets/rankings). Verified with `check-links.py`,
+      `check-days.py`, `status.py --check`, `llms.py --check`, and `rumdl`.
 - [ ] WPM-T571 **Workforce cost to and from financial planning.** *(WPM-R264)* Export cost by cost centre, financial code,
       month, and scenario version (CSV and JSON, masked, audited). Import budget envelopes, refusing an unknown or closed cost
       centre line by line. Database-backed tests. (M)
@@ -6554,9 +6558,13 @@ the entry records only the evidence it needs.
       WIGTK supplier material and DHCW's third-party accreditation, two or more health boards' supplier policies, the current
       Cyber Essentials requirements (the patch window), the records management code that applies in Wales, and NADEX with Entra.
       Record dates read and what could not be reached. (S)
-- [ ] WPM-T575 **Licence note for a hosted supplier.** *(WPM-D214)* In [LICENSE.md](../LICENSE.md): which option a
+- [x] (2026-12-30) WPM-T575 **Licence note for a hosted supplier.** *(WPM-D214)* In [LICENSE.md](../LICENSE.md): which option a
       supplier should take (MIT or Apache-2.0), why hosting under them creates no duty to disclose changes, and the GPL options'
       distribution duty. Third-party content is licensed apart (SFIA). Not legal advice. (S)
+      **Done (2026-12-30):** added "Note for hosted commercial suppliers (WPM-D214, WPM-T575)" to [LICENSE.md](../LICENSE.md)
+      covering MIT/Apache-2.0 selection, no source-disclosure duty from hosting, GPL distribution obligations, separate third-party
+      content licensing (SFIA), and the not-legal-advice caveat. Verified with `check-licenses.py`, `check-links.py`, `check-days.py`,
+      `status.py --check`, `llms.py --check`, and `rumdl`.
 - [ ] WPM-T576 **Support access grants, pure core.** *(WPM-R267)* Grant states (requested, approved, live, expired, revoked),
       requester differs from approver, and the approver is a buyer administrator. Scope matching for record kind, organization,
       department and record. Named sensitive categories. The 8-hour cap, break glass with the 1-hour cap, and review due.
