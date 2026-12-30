@@ -6544,10 +6544,15 @@ work starts. Sizes: S, M, L.
       cost (by cost centre and month, against the budget, masked), skills, training (learning economics estimates), and
       timelines (the start-check delay, and PPM's reply through R209 when linked). The as-is versus to-be view per unit.
       Finish R153's cost and skills difference using the post grade. (L)
-- [ ] WPM-T568 **Workforce analysis over combined dimensions.** *(WPM-R256, WPM-D209)* Pure core for the allowlisted query
+- [~] WPM-T568 **Workforce analysis over combined dimensions.** *(WPM-R256, WPM-D209)* Pure core for the allowlisted query
       shape (up to three dimensions), the floor, and complementary suppression. Property tests show that no withheld cell is
       derivable from shown cells and totals. Cost only for salary readers, with its basis. API with audit of dimensions and
       filters. A table and bar chart screen. (L)
+      **Part done (2026-12-30):** pure core in `workforce-planning-management-domain/src/workforce_analysis.rs` (`Dimension`,
+      `Measure`, `CostBasis`, `AnalysisQuery`, `validate_query`, `analyze`, fixed-point complementary suppression across 1D/2D/3D
+      marginals and grand total built on `crate::suppression::visible`, salary-visibility redaction for `Cost`, exhaustive 1,296-table
+      2D and 3D cube tests proving no withheld cell is derivable from shown cells and totals). **Left:** `POST /api/analysis/workforce`
+      API endpoint and Svelte table/bar-chart screen.
 - [ ] WPM-T569 **Map ITIL (Version 5) by name.** *(WPM-R258, WPM-D100, WPM-D213)* With access to the practices, record which
       terms WPM uses (product, service, value stream, AI governance) and where (R258, the deployer register R148). No licensed
       text. If access is not available, record that and map only the terms in public material. (S)
