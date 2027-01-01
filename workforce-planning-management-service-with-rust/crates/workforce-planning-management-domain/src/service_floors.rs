@@ -853,4 +853,13 @@ mod tests {
         assert_eq!(validate_service_reservations(2_000, &slices), Ok(()));
         assert!(validate_service_reservations(1_999, &slices).is_err());
     }
+
+    #[test]
+    fn a_source_is_at_most_the_stated_length_and_a_pool_may_have_no_supply() {
+        let longest = format!("thing:{}", "a".repeat(MAX_SOURCE_LEN - 6));
+        assert!(parse_demand_source(&longest).is_ok());
+        let refused = parse_demand_source(&format!("{longest}a")).unwrap_err();
+        assert!(refused.contains("characters"), "{refused}");
+        assert!(reservation_breakdown(0, 1_000, &[]).is_ok());
+    }
 }

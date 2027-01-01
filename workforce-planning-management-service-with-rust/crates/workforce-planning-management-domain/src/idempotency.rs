@@ -349,4 +349,21 @@ mod tests {
             Decision::Replay
         );
     }
+
+    #[test]
+    fn only_an_analysis_answer_is_not_kept() {
+        for (method, path) in [
+            ("POST", "/api/equality-impact/adverse-impact"),
+            ("post", "/api/analysis/workforce/"),
+        ] {
+            assert!(response_is_not_kept(method, path), "{method} {path}");
+        }
+        for (method, path) in [
+            ("GET", "/api/analysis/workforce"),
+            ("POST", "/api/analysis/workforce/x"),
+            ("POST", "/api/workers"),
+        ] {
+            assert!(!response_is_not_kept(method, path), "{method} {path}");
+        }
+    }
 }

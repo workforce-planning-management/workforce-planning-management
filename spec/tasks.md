@@ -9779,6 +9779,20 @@ and Keycloak suites, and no native speaker has reviewed the new interface string
 - [x] (2026-12-31) WPM-T911 **Access hardening:** organization scope on writes about a person, role scope and uptake
       floor, sign-in returns bound to the browser, no setting of one's own pay or status. *(WPM-D312 to WPM-D315)*
 - [x] (2026-12-31) WPM-T912 **Container delivery hardening.**
-- [~] (2027-01-01) WPM-T935 **Release service and domain 0.5.0 with matcher 0.3.4.** Crates and site published. Left:
-      the container images, which need the release signing key (WPM-T836), and moving the domain crate to matcher 0.3.4
-      once it is past the minimum publish age.
+- [~] (2027-01-01) WPM-T935 **Release service and domain 0.5.0 with matcher 0.3.4.** Versions, changelogs and publish dry runs
+      done; merged to `main`. **Nothing is published or tagged yet.** What remains is WPM-T936 to WPM-T939.
+- [ ] (2027-01-01) WPM-T936 **Publish.** After CI is green on `main`: `cargo publish --locked` for the matcher, then
+      `cargo publish --locked -p workforce-planning-management-domain -p workforce-planning-management` from the service;
+      then `make publish-github-pages` from a checkout of `origin/main`. No publish-age override is needed.
+- [ ] (2027-01-01) WPM-T937 **Release the container images.** Configure the signing key (WPM-T836), tag `v0.5.0` on a
+      commit whose CI passed on `main`, verify the signed images, and then decide on advisories and CVE ids for the
+      security fixes. Until then the `v0.4.0` images do not carry them. No deployment target is identified, so nothing
+      is deployed.
+- [ ] (2027-01-01) WPM-T938 **Follow-ups.** Require matcher 0.3.4 in the domain crate once it is past the minimum publish
+      age; fix the rustdoc link errors that fail `ci-local.sh --fast` (`service-doc`); have a reader check the
+      machine-written sign-in confirmation text; run the Keycloak, Entra, chaos and Redis transport suites and the
+      mobile apps on devices.
+- [ ] (2027-01-01) WPM-T939 **Finish confirming the mutation sweep.** The last full run on the final code stopped after 834
+      of 1,226 mutants, with none missed. Run `MUTANTS_CAP_SERVICE=100000 scripts/mutants-diff.sh 2c04b272`.
+- [ ] (2027-01-01) WPM-T940 **Not built.** The cost forecast by scenario version and coding structure (WPM-R164), and
+      sending and scheduling the audit-chain anchor (WPM-T926).

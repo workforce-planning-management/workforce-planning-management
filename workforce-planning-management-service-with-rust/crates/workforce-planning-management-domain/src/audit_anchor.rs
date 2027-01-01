@@ -286,4 +286,26 @@ mod tests {
         assert!(sign_anchor(1, &good_hash, ts(), "bad key", KEY).is_err());
         assert!(sign_anchor(1, &good_hash, ts(), "k1", b"short").is_err());
     }
+
+    #[test]
+    fn the_smallest_key_and_first_sequence_are_accepted_and_a_shorter_key_verifies_nothing() {
+        let key = [7_u8; MIN_KEY_BYTES];
+        let hash = "a".repeat(64);
+        let anchor = sign_anchor(1, &hash, ts(), "k", &key).expect("signed anchor");
+        assert!(verify_signature(&anchor, &key));
+        // A signature that is right for a key too short to be accepted.
+        let short = [7_u8; MIN_KEY_BYTES - 1];
+        let mut forged = anchor;
+        let payload = canonical_payload(1, &hash, forged.anchored_at, &forged.key_id);
+        forged.signature_hex = encode_hex(&hmac_sha256(&short, payload.as_bytes()));
+        assert!(!verify_signature(&forged, &short));
+    }
+
+    #[test]
+    fn a_hash_is_exactly_sixty_four_lowercase_hex_digits() {
+        for bad in ["a".repeat(63), "a".repeat(65), "g".repeat(64)] {
+            assert!(!is_sha256_hex(&bad), "{bad}");
+            assert!(sign_anchor(1, &bad, ts(), "k", KEY).is_err(), "{bad}");
+        }
+    }
 }

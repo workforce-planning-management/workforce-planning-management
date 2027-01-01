@@ -467,4 +467,18 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_planned_basis_and_source_length_limits_are_as_stated() {
+        assert_eq!(PlannedBasis::ActiveClaim.as_str(), "active_claim");
+        assert_eq!(
+            PlannedBasis::ConfirmedAllocations.as_str(),
+            "confirmed_allocations"
+        );
+        let longest = format!("thing:{}", "a".repeat(SOURCE_MAX - 6));
+        assert!(validate_actual(&longest, d(2026, 6, 1), 1, "ppm").is_ok());
+        // Three characters is long enough: what is wrong with it is its form.
+        let said = validate_actual("a:b", d(2026, 6, 1), 1, "ppm").unwrap_err();
+        assert!(said.starts_with("source_ref: "), "{said}");
+    }
 }

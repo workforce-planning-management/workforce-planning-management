@@ -11,6 +11,7 @@
 //!   accuracy figure from too few observations, and an unknown FTE forecast
 //!   is never treated as zero).
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use jiff::civil::Date;
@@ -141,22 +142,13 @@ fn nearest_snapshot<'a>(
     candidates: &[&'a ActualSnapshot],
     target_on: Date,
 ) -> Option<&'a ActualSnapshot> {
-    let mut best: Option<&'a ActualSnapshot> = None;
-    for cand in candidates {
-        best = match best {
-            None => Some(*cand),
-            Some(prev) => {
-                let d_cand = day_distance(cand.as_of, target_on);
-                let d_prev = day_distance(prev.as_of, target_on);
-                if d_cand < d_prev || (d_cand == d_prev && cand.as_of > prev.as_of) {
-                    Some(*cand)
-                } else {
-                    Some(prev)
-                }
-            }
-        };
-    }
-    best
+    // The first of any that tie on both counts.
+    candidates.iter().copied().min_by_key(|snapshot| {
+        (
+            day_distance(snapshot.as_of, target_on),
+            Reverse(snapshot.as_of),
+        )
+    })
 }
 
 /// Summarize a unit's matched months into [`UnitAccuracy`].
@@ -228,11 +220,11 @@ pub fn evaluate_accuracy(
     for point in forecasts {
         let ym = (point.target_on.year(), point.target_on.month());
         let unit_map = forecast_by_unit.entry(point.unit.clone()).or_default();
-        match unit_map.get(&ym) {
-            Some(prev) if prev.target_on > point.target_on => {}
-            _ => {
-                unit_map.insert(ym, point);
-            }
+        if unit_map
+            .get(&ym)
+            .is_none_or(|prev| prev.target_on <= point.target_on)
+        {
+            unit_map.insert(ym, point);
         }
     }
 
@@ -560,5 +552,56 @@ mod tests {
         .unwrap();
         assert_eq!(report.units[0].months_compared, 1);
         assert_eq!(report.units[0].comparisons[0].month, 4);
+    }
+
+    /// The (snapshot date, headcount error) compared for one unit's January.
+    fn january(forecasts: &[(i8, i64)], snapshots: &[i8]) -> Vec<(Date, Option<i64>)> {
+        let forecasts: Vec<ForecastPoint> = forecasts
+            .iter()
+            .map(|&(day, headcount)| ForecastPoint {
+                unit: "care".into(),
+                target_on: d(2027, 1, day),
+                forecast_headcount: Some(headcount),
+                forecast_fte_centi: None,
+            })
+            .collect();
+        let actuals: Vec<ActualSnapshot> = snapshots
+            .iter()
+            .map(|&day| ActualSnapshot {
+                unit: "care".into(),
+                as_of: d(2027, 1, day),
+                actual_headcount: 30,
+                actual_fte_centi: 3000,
+            })
+            .collect();
+        let report = evaluate_accuracy(&forecasts, &actuals, 1, d(2027, 1, 2)).expect("report");
+        report.units[0]
+            .comparisons
+            .iter()
+            .map(|c| (c.snapshot_as_of, c.headcount_error))
+            .collect()
+    }
+
+    #[test]
+    fn the_nearest_snapshot_is_compared_and_the_later_of_two_as_near() {
+        for order in [[14, 30], [30, 14]] {
+            assert_eq!(january(&[(15, 20)], &order), [(d(2027, 1, 14), Some(10))]);
+        }
+        for order in [[13, 17], [17, 13]] {
+            assert_eq!(january(&[(15, 20)], &order), [(d(2027, 1, 17), Some(10))]);
+        }
+    }
+
+    #[test]
+    fn the_latest_forecast_line_of_a_month_is_the_one_scored() {
+        for lines in [[(10, 20), (20, 25)], [(20, 25), (10, 20)]] {
+            assert_eq!(january(&lines, &[20]), [(d(2027, 1, 20), Some(5))]);
+        }
+    }
+
+    #[test]
+    fn a_snapshot_taken_on_the_publication_day_is_not_scored() {
+        assert_eq!(january(&[(31, 20)], &[2]), []);
+        assert_eq!(january(&[(31, 20)], &[3]).len(), 1);
     }
 }

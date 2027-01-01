@@ -726,4 +726,49 @@ mod tests {
         );
         assert!(measures.funded_unfilled_by_stage.is_empty(), "{measures:?}");
     }
+
+    #[test]
+    fn a_decision_due_today_is_neither_in_the_past_nor_overdue() {
+        let today = d(2026, 12, 1);
+        let mut to_propose = base_check("draft", "proposed");
+        to_propose.decide_by = Some(today);
+        assert!(check_move(&to_propose, today, true).is_ok());
+
+        let measures = summarize_pipeline(
+            &[PipelineRequisition {
+                status: "proposed".to_string(),
+                headcount: 1,
+                moves: vec![Move {
+                    from_state: Some("draft".into()),
+                    to_state: "proposed".into(),
+                    moved_on: today,
+                    start_known: true,
+                    reason: None,
+                    decide_by: Some(today),
+                }],
+            }],
+            today,
+        );
+        assert_eq!(measures.proposed_waiting.overdue_decide_by, 0);
+    }
+
+    #[test]
+    fn funding_stands_from_the_funded_move_until_a_return_to_before_it() {
+        let req = |status: &str, states: &[&str]| PipelineRequisition {
+            status: status.to_string(),
+            headcount: 1,
+            moves: states
+                .windows(2)
+                .map(|pair| moved(Some(pair[0]), pair[1]))
+                .collect(),
+        };
+        assert!(is_funded(&req("funded", &[])));
+        assert!(is_funded(&req("open", &["proposed", "funded", "open"])));
+        for back in ["draft", "proposed"] {
+            assert!(
+                !is_funded(&req("open", &["proposed", "funded", back, "open"])),
+                "{back}"
+            );
+        }
+    }
 }

@@ -334,4 +334,27 @@ mod tests {
             }
         );
     }
+
+    #[test]
+    fn counts_run_from_nothing_to_all_that_was_received() {
+        let check = |received, answered_in_time, led_to_change| {
+            check_counts(
+                "2026-Q4",
+                QuarterlyCounts {
+                    received,
+                    answered_in_time,
+                    led_to_change,
+                },
+            )
+            .is_ok()
+        };
+        assert!(check(0, 0, 0));
+        assert!(check(3, 3, 3));
+        assert!(check(3, 0, 0));
+        assert!(!check(-1, -1, -1));
+        assert!(!check(3, 4, 0));
+        assert!(!check(3, 0, 4));
+        assert!(!check(3, -1, 0));
+        assert!(!check(3, 0, -1));
+    }
 }

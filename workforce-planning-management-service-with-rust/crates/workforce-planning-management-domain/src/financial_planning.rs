@@ -658,4 +658,44 @@ mod tests {
             Some("excluded_other_currency,,,,,,,4,,,,,")
         );
     }
+
+    #[test]
+    fn a_budget_of_nothing_with_the_longest_source_is_accepted() {
+        let lines = [BudgetEnvelopeLine {
+            cost_centre: "CC100".into(),
+            month: d(2027, 1, 1),
+            amount_minor: 0,
+            currency: "GBP".into(),
+            source: "x".repeat(MAX_SOURCE_LEN),
+            effective_on: d(2027, 1, 1),
+        }];
+        assert_eq!(
+            validate_budget_import(&lines, &sample_register()).map(|v| v.len()),
+            Ok(1)
+        );
+    }
+
+    #[test]
+    fn a_cell_with_nobody_costed_has_no_row_and_withholds_no_budget() {
+        let cells = [CostExportCellInput {
+            cost_centre: "CC100".into(),
+            staff_group: Some("nursing".into()),
+            financial_code: None,
+            month: d(2027, 1, 1),
+            currency: "GBP".into(),
+            headcount: 0,
+            annual_cost_minor: 0,
+            excluded: 0,
+        }];
+        assert_eq!(build_cost_export_rows(&cells, 10).map(|r| r.len()), Some(0));
+        let figures = [BudgetFigure {
+            cost_centre: "CC100".into(),
+            month: d(2027, 1, 1),
+            currency: "GBP".into(),
+            amount_minor: 500,
+        }];
+        let budgets = build_cost_export_budgets(&figures, &cells, 10, false).expect("budgets");
+        assert_eq!(budgets[0].monthly_cost_minor, Some(0));
+        assert_eq!(budgets[0].variance_minor, Some(500));
+    }
 }

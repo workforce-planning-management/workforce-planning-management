@@ -236,13 +236,9 @@ pub fn post_grade_annual_minor(
     }
     let scale = crate::pay_scale::find(scale_id?.trim())?;
     let band = scale.band(band_code?.trim())?;
-    let step = match pay_point {
-        Some(n) if n >= 1_i32 => {
-            let idx = usize::try_from(n.checked_sub(1_i32)?).ok()?;
-            band.steps.get(idx)?
-        }
-        _ => return None,
-    };
+    // Points count from 1: none lower has an index.
+    let idx = usize::try_from(pay_point?.checked_sub(1_i32)?).ok()?;
+    let step = band.steps.get(idx)?;
     step.annual_minor
         .checked_mul(i64::from(fte_percent))?
         .checked_div(100_i64)
@@ -1209,6 +1205,20 @@ mod tests {
                 withheld.push(v);
             }
         }
+        // A shown grand total leaves none, or at least the floor, in the withheld cells, unless the unfiltered table says it.
+        let total = vector(None, Some(true));
+        if shown(&some.grand_total) && !determined(&public, &total) {
+            let left: usize = atoms
+                .iter()
+                .filter(|a| a.1 && some.cells.iter().any(|c| c.suppressed && c.key[0] == a.0))
+                .map(|a| a.2)
+                .try_fold(0_usize, usize::checked_add)
+                .expect("small");
+            assert!(
+                suppression::visible(left, floor),
+                "the total leaves {left} for {counts:?}: {some:?}"
+            );
+        }
         rows.extend(public.iter().cloned());
         rows.extend(mine);
         for unit in [Some("U1"), Some("U2"), Some("U3"), None] {
@@ -1502,5 +1512,188 @@ mod tests {
         query.cost_basis = Some(CostBasis::Salary);
         assert_eq!(currency(&query, false), None);
         assert_eq!(currency(&query, true), Some("GBP".to_string()));
+    }
+
+    #[test]
+    fn a_post_of_no_time_costs_nothing() {
+        assert_eq!(
+            post_grade_annual_minor(Some("national-2026-27"), Some("5"), Some(1), 0),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn each_marginal_of_three_dimensions_appears_once() {
+        let query = plain(
+            vec![
+                Dimension::OrganizationalUnit,
+                Dimension::Band,
+                Dimension::EngagementBasis,
+            ],
+            vec![Measure::Headcount],
+        );
+        let table =
+            analyze(&query, &[rec("Wards", "5", "permanent", 12, None)], false).expect("analysis");
+        let keys: BTreeSet<&Vec<Option<String>>> = table.marginals.iter().map(|m| &m.key).collect();
+        // Every choice of one or two of the three to fix.
+        assert_eq!((table.marginals.len(), keys.len()), (6, 6));
+    }
+
+    #[test]
+    fn a_vacancy_is_unplaced_only_where_a_post_cannot_say() {
+        let records = filled_and_vacant();
+        let ask = |dimensions: Vec<Dimension>, key: &[&str], records: &[WorkforceRecord]| {
+            let query = plain(dimensions, vec![Measure::Vacancy]);
+            let key: Vec<Option<&str>> = key.iter().map(|k| Some(*k)).collect();
+            unplaced(&query, &key, records)
+        };
+        assert!(ask(vec![Dimension::Role], &["Nurse"], &records));
+        assert!(!ask(vec![Dimension::Role], &["unknown"], &records));
+        assert!(!ask(vec![Dimension::CostCentre], &["CC1"], &records));
+        // Only a post can be vacant.
+        assert!(!ask(vec![Dimension::Role], &["Nurse"], &records[..1]));
+        // The post is in another cost centre, so it is none of these nurses'.
+        assert!(!ask(
+            vec![Dimension::Role, Dimension::CostCentre],
+            &["Nurse", "CC2"],
+            &records
+        ));
+    }
+
+    /// The unfiltered and the filtered answer to one question of units and bands, read together.
+    fn check_filtered_grid(people: [usize; 8], floor: usize) {
+        // Atoms: unit, band, permanent.
+        let atoms: Vec<(&str, &str, bool, usize)> = (0..8)
+            .map(|i| {
+                (
+                    if i / 4 == 0 { "U1" } else { "U2" },
+                    if i / 2 % 2 == 0 { "B1" } else { "B2" },
+                    i % 2 == 0,
+                    people[i],
+                )
+            })
+            .filter(|a| a.3 > 0)
+            .collect();
+        let records: Vec<WorkforceRecord> = atoms
+            .iter()
+            .map(|a| {
+                let basis = if a.2 { "permanent" } else { "contractor" };
+                rec(a.0, a.1, basis, a.3, None)
+            })
+            .collect();
+        let mut q = plain(
+            vec![Dimension::OrganizationalUnit, Dimension::Band],
+            vec![Measure::Headcount],
+        );
+        q.min_group = floor;
+        let all = analyze(&q, &records, false).expect("unfiltered");
+        q.filters
+            .insert(Dimension::EngagementBasis, "permanent".to_string());
+        let some = analyze(&q, &records, false).expect("filtered");
+        let inside = |key: &[Option<String>], a: &(&str, &str, bool, usize)| {
+            key[0].as_ref().is_none_or(|u| u == a.0) && key[1].as_ref().is_none_or(|b| b == a.1)
+        };
+        let vector = |key: &[Option<String>], permanent: Option<bool>| -> Vec<f64> {
+            atoms
+                .iter()
+                .map(|a| {
+                    let is_in = inside(key, a) && permanent.is_none_or(|w| w == a.2);
+                    if is_in { 1.0 } else { 0.0 }
+                })
+                .collect()
+        };
+        let shown = |f: &CellMeasures| matches!(f.headcount, Some(Figure::Shown { .. }));
+        let figures_of = |table: &AnalysisTable| -> Vec<(Vec<Option<String>>, bool, bool)> {
+            table
+                .cells
+                .iter()
+                .map(|c| {
+                    let key = c.key.iter().cloned().map(Some).collect();
+                    (key, !c.suppressed, true)
+                })
+                .chain(
+                    table
+                        .marginals
+                        .iter()
+                        .map(|m| (m.key.clone(), shown(&m.measures), false)),
+                )
+                .chain(std::iter::once((
+                    vec![None, None],
+                    shown(&table.grand_total),
+                    false,
+                )))
+                .collect()
+        };
+        let (mut public, mut withheld) = (Vec::new(), Vec::new());
+        for (key, is_shown, _) in figures_of(&all) {
+            if is_shown {
+                public.push(vector(&key, None));
+            } else {
+                withheld.push(vector(&key, None));
+            }
+            let out = vector(&key, Some(false));
+            let left: usize = out
+                .iter()
+                .zip(&atoms)
+                .filter(|(x, _)| **x > 0.0)
+                .map(|(_, a)| a.3)
+                .try_fold(0_usize, usize::checked_add)
+                .expect("small");
+            if !suppression::visible(left, floor) {
+                withheld.push(out);
+            }
+        }
+        let mine = figures_of(&some);
+        let mut rows = public.clone();
+        for (key, is_shown, _) in &mine {
+            let v = vector(key, Some(true));
+            if *is_shown {
+                rows.push(v);
+            } else if !determined(&public, &v) {
+                withheld.push(v);
+            }
+        }
+        for target in withheld {
+            if target.iter().any(|x| *x != 0.0) {
+                assert!(
+                    !determined(&rows, &target),
+                    "{target:?} is determined for {people:?}"
+                );
+            }
+        }
+        // Each shown total leaves none, or at least the floor, in the withheld cells.
+        for (key, _, _) in mine.iter().filter(|f| f.1 && !f.2) {
+            if determined(&public, &vector(key, Some(true))) {
+                continue;
+            }
+            let left: usize = atoms
+                .iter()
+                .filter(|a| a.2 && inside(key, a))
+                .filter(|a| {
+                    !mine
+                        .iter()
+                        .any(|(cell, is_shown, is_cell)| *is_cell && *is_shown && inside(cell, a))
+                })
+                .map(|a| a.3)
+                .try_fold(0_usize, usize::checked_add)
+                .expect("small");
+            assert!(
+                suppression::visible(left, floor),
+                "total {key:?} leaves {left} for {people:?}: {some:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_filtered_grid_gives_nothing_the_unfiltered_one_withholds() {
+        let vals = [0_usize, 3, 12];
+        for n in 0..3_usize.pow(8) {
+            check_filtered_grid(
+                std::array::from_fn(|i| {
+                    vals[n / 3_usize.pow(u32::try_from(i).expect("small")) % 3]
+                }),
+                10,
+            );
+        }
     }
 }

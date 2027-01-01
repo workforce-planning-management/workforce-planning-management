@@ -96,7 +96,12 @@ pub(super) fn withhold(
         }
     }
     let protected: Vec<Vec<usize>> = protected.iter().filter(|p| !is_said(p)).cloned().collect();
-    while pass(sizes, figures, &protected, floor) {}
+    // A round that finds something hides one figure more, so there are never more rounds than figures.
+    for _ in 0..figures.len() {
+        if !pass(sizes, figures, &protected, floor) {
+            break;
+        }
+    }
 }
 
 fn sum_of(atoms: &[usize]) -> BTreeMap<usize, u64> {
@@ -140,7 +145,7 @@ fn pass(sizes: &[usize], figures: &mut [Figure], protected: &[Vec<usize>], floor
     };
     let mut basis = Echelon::default();
     for (i, f) in figures.iter().enumerate() {
-        if f.shown && f.atoms.len() > 1_usize {
+        if f.shown {
             basis.insert(unknown(&f.atoms), BTreeSet::from([i]));
         }
     }
@@ -153,7 +158,7 @@ fn pass(sizes: &[usize], figures: &mut [Figure], protected: &[Vec<usize>], floor
         .filter(|f| !f.shown && f.held != Held::Given)
         .map(|f| &f.atoms);
     for target in hidden.chain(protected.iter()) {
-        if target.is_empty() || people(sizes, target) == 0_usize {
+        if people(sizes, target) == 0_usize {
             continue;
         }
         let mut row = unknown(target);
@@ -244,7 +249,7 @@ const fn minus(a: u64, b: u64) -> u64 {
 /// The inverse of a non-zero element, as `a^(p-2)`.
 fn inverse(a: u64) -> u64 {
     let (mut base, mut exponent, mut result) = (a, INVERSE_EXPONENT, 1_u64);
-    while exponent > 0_u64 {
+    while exponent != 0_u64 {
         if exponent & 1_u64 == 1_u64 {
             result = times(result, base);
         }
@@ -347,5 +352,72 @@ mod tests {
         figures[3].held = Held::Given;
         withhold(&many_atoms(), &mut figures, &[], 10);
         assert_eq!(shown(&figures), [false, false, false, true]);
+    }
+
+    /// Two hidden cells of three people, a shown one of twenty, and `cells` cells and `totals` totals in all, over `atoms`
+    /// atoms. The elimination shows the total over the three, as six people are left in hidden cells; the fallback hides it.
+    fn total_is_shown(atoms: usize, cells: usize, totals: usize) -> bool {
+        let mut sizes = vec![20_usize; atoms];
+        sizes[0] = 3;
+        sizes[1] = 3;
+        let mut figures: Vec<Figure> = (0..cells)
+            .map(|i| Figure::new(vec![i.min(2)], true))
+            .collect();
+        figures.extend((0..totals).map(|_| Figure::new(vec![0, 1, 2], false)));
+        withhold(&sizes, &mut figures, &[], 5);
+        figures.last().expect("a total").shown
+    }
+
+    #[test]
+    fn the_fallback_starts_only_above_the_limit_of_atoms_or_totals() {
+        assert!(total_is_shown(LIMIT, 3, 1));
+        assert!(!total_is_shown(LIMIT + 1, 3, 1));
+        assert!(total_is_shown(3, 3, LIMIT));
+        assert!(!total_is_shown(3, 3, LIMIT + 1));
+        // Cells are not what is counted.
+        assert!(total_is_shown(3, LIMIT + 1, 1));
+    }
+
+    #[test]
+    fn a_figure_that_says_only_what_was_given_is_left_shown() {
+        let mut figures = vec![
+            Figure::new(vec![0, 1], false),
+            Figure::new(vec![0, 1], true),
+            Figure::new(vec![2], true),
+        ];
+        figures[0].held = Held::Given;
+        withhold(&[5, 5, 20], &mut figures, &[vec![0, 1, 2]], 5);
+        assert_eq!(shown(&figures), [true, true, false]);
+    }
+
+    #[test]
+    fn what_a_given_total_leaves_hidden_is_left_to_the_answer_that_gave_it() {
+        let mut figures = vec![Figure::new(vec![0, 1], false), Figure::new(vec![2], true)];
+        figures[0].held = Held::Given;
+        withhold(&[1, 2, 20], &mut figures, &[], 5);
+        assert_eq!(shown(&figures), [true, true]);
+    }
+
+    #[test]
+    fn a_hidden_total_hides_nothing_more() {
+        let mut figures = vec![Figure::new(vec![0], false), Figure::new(vec![1], true)];
+        withhold(&[3, 20], &mut figures, &[], 5);
+        assert_eq!(shown(&figures), [false, true]);
+    }
+
+    #[test]
+    fn the_second_figure_hidden_is_a_cell_of_the_chain_with_people_in_it() {
+        // One person's cell is hidden, and the total would give it back from the cell of twenty: that one goes, not a
+        // smaller cell outside the total, nor a cell of nobody inside it.
+        for (sizes, total) in [([1, 20, 6], vec![0, 1]), ([1, 20, 0], vec![0, 1, 2])] {
+            let mut figures = vec![
+                Figure::new(vec![0], true),
+                Figure::new(vec![1], true),
+                Figure::new(vec![2], true),
+                Figure::new(total, false),
+            ];
+            withhold(&sizes, &mut figures, &[], 5);
+            assert_eq!(shown(&figures), [false, false, true, true], "{sizes:?}");
+        }
     }
 }

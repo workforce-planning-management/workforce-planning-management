@@ -601,4 +601,24 @@ mod tests {
                 .contains("only break-glass")
         );
     }
+
+    #[test]
+    fn a_request_at_the_limits_is_accepted_and_a_bare_organization_is_not() {
+        assert_eq!(MAX_GRANT_SECONDS, 28_800);
+        let longest = "x".repeat(MAX_TEXT_LEN);
+        let mut scope = base_scope();
+        scope.sensitive_categories = vec!["pay".to_string()];
+        let check = |scope: &GrantScope, text: &str| {
+            validate_request("sup-1", text, text, scope, 60, false, false)
+        };
+        assert_eq!(check(&scope, &longest), Ok(()));
+        assert!(check(&scope, &format!("{longest}x")).is_err());
+        for bad in [
+            "organization:",
+            "department:00000000-0000-4000-8000-0000000000aa",
+        ] {
+            scope.organization_ref = bad.to_string();
+            assert!(check(&scope, "triage").is_err(), "{bad}");
+        }
+    }
 }

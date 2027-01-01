@@ -792,4 +792,28 @@ mod tests {
             GradeComparison::PayPointDiffers
         );
     }
+
+    #[test]
+    fn each_grade_comparison_has_its_wire_token() {
+        use GradeComparison::{
+            BandDiffers, Match, PayPointDiffers, UnknownHolderPayPosition, UnknownPostGrade,
+        };
+        assert_eq!(
+            [
+                Match,
+                BandDiffers,
+                PayPointDiffers,
+                UnknownPostGrade,
+                UnknownHolderPayPosition
+            ]
+            .map(GradeComparison::as_str),
+            [
+                "match",
+                "band_differs",
+                "pay_point_differs",
+                "unknown_post_grade",
+                "unknown_holder_pay_position"
+            ]
+        );
+    }
 }

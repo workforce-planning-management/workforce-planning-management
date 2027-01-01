@@ -998,4 +998,35 @@ mod tests {
                 .contains("exceeds")
         );
     }
+
+    #[test]
+    fn a_version_at_every_limit_is_valid() {
+        let mut version = sample_draft();
+        version.scale_key = "k".repeat(64);
+        version.organization_ref = Some("organization:trust".to_string());
+        version.effective_to = Some(version.effective_from);
+        let point = |order: usize, last: usize| PayPoint {
+            order: u16::try_from(order).expect("small"),
+            annual_minor: 2_000_000,
+            years_to_next: (order < last).then_some(1),
+        };
+        version.bands = (1..=MAX_BANDS)
+            .map(|n| ScaleBand {
+                code: format!("b{n}"),
+                display_order: u16::try_from(n).expect("small"),
+                closed: false,
+                pay_points: (1..=MAX_POINTS_PER_BAND)
+                    .map(|o| point(o, MAX_POINTS_PER_BAND))
+                    .collect(),
+            })
+            .collect();
+        version.allowances = (1..=MAX_ALLOWANCES)
+            .map(|n| ScaleAllowance {
+                code: format!("a{n}"),
+                name: "Allowance".to_string(),
+                amount_minor: 1,
+            })
+            .collect();
+        assert_eq!(validate_version(&version), Vec::<String>::new());
+    }
 }

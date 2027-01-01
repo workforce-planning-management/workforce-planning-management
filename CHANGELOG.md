@@ -14,8 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - Access, retention, erasure, sign-in and disclosure fixes in the service, the browser client and both mobile apps;
-  see each subproject's changelog. The crates are published; no container image carries these fixes yet, and the
-  `v0.4.0` images do not. Build from `main` to have them.
+  see each subproject's changelog. The crates are not yet published and no container image carries these
+  fixes; the `v0.4.0` images do not. Build from `main` to have them (WPM-T936, WPM-T937).
 
 ### Fixed
 

@@ -1002,9 +1002,8 @@ fn share_supply<'a>(
                 share.charged = share.charged.checked_add(take)?;
                 rest = rest.checked_sub(take)?;
             }
-            if rest > 0_i64
-                && let Some(last) = covered.last()
-            {
+            // Adds nothing where the loss was absorbed.
+            if let Some(last) = covered.last() {
                 let share = shares.get_mut(*last)?.as_mut()?;
                 share.unabsorbed = share.unabsorbed.checked_add(rest)?;
             }
@@ -1135,9 +1134,7 @@ fn evaluate_line<'a>(
         },
     };
 
-    if let (Some(new), Some(lands)) = (new_hires, earliest_landing)
-        && new > 0_i64
-    {
+    if let (Some(new), Some(lands)) = (new_hires, earliest_landing) {
         hires
             .funded
             .entry(line.unit.as_str())
@@ -2200,5 +2197,244 @@ mod tests {
             "{forecast:?}"
         );
         assert_eq!(forecast.lines[0].lag_months, Some(3));
+    }
+
+    #[test]
+    fn publishing_records_who_and_when() {
+        let draft = ScenarioVersion {
+            plan_pid: Uuid::from_u128(1),
+            parent_plan_pid: None,
+            parent_version_number: None,
+            version_number: 1,
+            state: VersionState::Draft,
+            published_by: None,
+            published_on: None,
+        };
+        let published =
+            publish_version(&draft, &LeverSet::default(), " planner:a ", ym(2026, 5)).expect("pub");
+        assert_eq!(published.published_by.as_deref(), Some("planner:a"));
+        assert_eq!(published.published_on, Some(ym(2026, 5)));
+    }
+
+    #[test]
+    fn lever_values_at_their_limits_are_accepted() {
+        for delta_bp in [MIN_BUDGET_DELTA_BP, -500, MAX_BUDGET_DELTA_BP] {
+            let levers = LeverSet {
+                budget: Some(BudgetLever::ChangePercent {
+                    from_month: ym(2026, 4),
+                    delta_bp,
+                }),
+                ..LeverSet::default()
+            };
+            assert_eq!(validate_levers(&levers), Vec::<String>::new(), "{delta_bp}");
+        }
+        let levers = LeverSet {
+            hiring_freezes: vec![HiringFreeze {
+                scope: FreezeScope::Unit {
+                    name: "care".to_string(),
+                },
+                from_month: ym(2026, 4),
+                until_month: Some(ym(2026, 4)),
+            }],
+            recruitment_lags: vec![RecruitmentLag {
+                scope: LagScope::Default,
+                lag_months: Some(MAX_LAG_MONTHS),
+            }],
+            ..LeverSet::default()
+        };
+        assert_eq!(validate_levers(&levers), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_budget_amount_needs_a_three_letter_uppercase_currency() {
+        let problems = |currency: &str| {
+            validate_levers(&LeverSet {
+                budget: Some(BudgetLever::ChangeAmount {
+                    from_month: ym(2026, 4),
+                    delta_minor: 1,
+                    currency: currency.to_string(),
+                }),
+                ..LeverSet::default()
+            })
+            .len()
+        };
+        assert_eq!(problems("GBP"), 0);
+        for bad in ["XT", "GBPX", "gbp"] {
+            assert_eq!(problems(bad), 1, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_budget_change_applies_from_its_month_onwards() {
+        let percent = BudgetLever::ChangePercent {
+            from_month: ym(2026, 4),
+            delta_bp: 1_000,
+        };
+        let amount = BudgetLever::ChangeAmount {
+            from_month: ym(2026, 4),
+            delta_minor: 100,
+            currency: "GBP".to_string(),
+        };
+        for lever in [percent, amount] {
+            let at = |month| effective_budget(1_000, Some(&lever), ym(2026, month));
+            assert_eq!(
+                [at(3), at(4), at(5)],
+                [Some(1_000), Some(1_100), Some(1_100)],
+                "{lever:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_budget_freeze_later_than_the_thaw_does_not_block() {
+        let levers = LeverSet {
+            budget: Some(BudgetLever::Freeze {
+                from_month: ym(2026, 10),
+            }),
+            hiring_freezes: vec![HiringFreeze {
+                scope: FreezeScope::All,
+                from_month: ym(2026, 4),
+                until_month: Some(ym(2026, 6)),
+            }],
+            ..LeverSet::default()
+        };
+        assert_eq!(
+            earliest_unfrozen_approval(&levers, "care", "nurse", ym(2026, 4)),
+            Some(ym(2026, 7))
+        );
+    }
+
+    /// A priced line needing 200 in September, with 100 of supply.
+    fn priced(pid: u128, supply: Option<i64>) -> ScenarioDemandLine {
+        let mut l = demand("care", "nurse");
+        l.line_pid = Uuid::from_u128(pid);
+        l.supply_on = ym(2026, 9);
+        l.baseline_supply_centi = supply;
+        l
+    }
+
+    #[test]
+    fn a_budget_change_from_the_approval_month_acts() {
+        let mut levers = lags(1);
+        levers.budget = Some(BudgetLever::ChangePercent {
+            from_month: ym(2026, 4),
+            delta_bp: 0,
+        });
+        let forecast = apply_levers(
+            ym(2026, 4),
+            Some(1_000_000),
+            &levers,
+            &[priced(1, Some(100))],
+        )
+        .expect("forecast");
+        assert_eq!(forecast.levers_not_applied, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_pool_shortage_that_reaches_no_line_says_why() {
+        let (listed, unlisted) = (Uuid::from_u128(8), Uuid::from_u128(9));
+        let mut line = priced(1, Some(100));
+        line.pool_pids = vec![listed];
+        let why = |pool_pid| {
+            let mut short = shortage(ShortageScope::Pool { pool_pid }, 100);
+            short.from_month = ym(2027, 1);
+            let levers = LeverSet {
+                shortages: vec![short],
+                ..LeverSet::default()
+            };
+            apply_levers(ym(2026, 4), None, &levers, std::slice::from_ref(&line))
+                .expect("forecast")
+                .levers_not_applied
+                .into_iter()
+                .find(|l| l.starts_with("shortage:"))
+                .expect("named")
+        };
+        assert!(why(listed).contains("in its months"), "{}", why(listed));
+        assert!(
+            why(unlisted).contains("no demand line names a role"),
+            "{}",
+            why(unlisted)
+        );
+    }
+
+    #[test]
+    fn hires_behind_a_line_of_unknown_supply_are_unknown_only_against_a_budget() {
+        let lines = [priced(1, None), priced(2, Some(100))];
+        let run = |budget| {
+            apply_levers(ym(2026, 4), budget, &lags(1), &lines)
+                .expect("forecast")
+                .lines[1]
+                .clone()
+        };
+        let budgeted = run(Some(1_000_000));
+        assert_eq!(budgeted.new_hires_centi, None);
+        assert_eq!(budgeted.unmet_reason, Some(UnmetReason::SupplyUnknown));
+        let free = run(None);
+        assert_eq!(free.new_hires_centi, Some(200));
+        assert_eq!(free.unmet_reason, None);
+    }
+
+    #[test]
+    fn a_hire_landing_in_the_target_month_and_costing_the_whole_budget_meets_the_line() {
+        // Approved April, five months' lag: lands September. 200 at 1,000 a whole FTE costs 2,000.
+        let forecast = apply_levers(ym(2026, 4), Some(2_000), &lags(5), &[priced(1, Some(100))])
+            .expect("forecast");
+        let row = &forecast.lines[0];
+        assert_eq!(row.new_hires_centi, Some(200));
+        assert_eq!(row.unmet_centi, Some(0));
+        assert_eq!(row.unmet_reason, None);
+    }
+
+    #[test]
+    fn a_missing_lag_is_reported_only_when_it_left_a_line_unmet() {
+        let said = |levers: &LeverSet, supply| {
+            apply_levers(ym(2026, 4), None, levers, &[priced(1, Some(supply))])
+                .expect("forecast")
+                .levers_not_applied
+                .iter()
+                .any(|l| l.starts_with("recruitment_lag:unknown"))
+        };
+        assert!(said(&LeverSet::default(), 100));
+        // No hires needed, so no lag is missed.
+        assert!(!said(&LeverSet::default(), 300));
+        // A rule that states no lag is named as a lever of its own instead.
+        let unstated = LeverSet {
+            recruitment_lags: vec![RecruitmentLag {
+                scope: LagScope::Default,
+                lag_months: None,
+            }],
+            ..LeverSet::default()
+        };
+        assert!(!said(&unstated, 100));
+    }
+
+    #[test]
+    fn a_line_whose_supply_meets_its_demand_needs_no_unit_cost() {
+        let mut met = priced(2, Some(300));
+        met.unit = "office".to_string();
+        met.unit_cost_minor = None;
+        let forecast = apply_levers(ym(2026, 4), Some(0), &lags(1), &[priced(1, Some(100)), met])
+            .expect("forecast");
+        assert_eq!(
+            forecast.lines[0].unmet_reason,
+            Some(UnmetReason::BudgetConstrained)
+        );
+    }
+
+    #[test]
+    fn a_one_month_shortage_and_distinct_priorities_are_accepted() {
+        let mut short = shortage(ShortageScope::All, 100);
+        short.until_month = Some(short.from_month);
+        let levers = LeverSet {
+            shortages: vec![short],
+            priority_order: vec![Uuid::from_u128(1), Uuid::from_u128(2)],
+            ..LeverSet::default()
+        };
+        assert_eq!(validate_levers(&levers), Vec::<String>::new());
+        let twice = LeverSet {
+            priority_order: vec![Uuid::from_u128(1), Uuid::from_u128(1)],
+            ..LeverSet::default()
+        };
+        assert_eq!(validate_levers(&twice).len(), 1);
     }
 }

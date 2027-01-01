@@ -14,6 +14,7 @@
 //!    or contractor requisition; proceeding despite slack requires a recorded reason
 //!    but is never blocked.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jiff::civil::Date;
@@ -82,10 +83,9 @@ pub fn evaluate_slack(
     let lhs = i128::from(committed_demand_centi).checked_mul(i128::from(FULL_BP))?;
     let rhs = i128::from(supply_centi).checked_mul(i128::from(threshold_bp))?;
     if lhs < rhs {
+        // Below a share of at most the whole supply, so something is free.
         let free_fte_centi = supply_centi.checked_sub(committed_demand_centi)?;
-        if free_fte_centi > 0_i64 {
-            return Some(SlackStanding::Slack { free_fte_centi });
-        }
+        return Some(SlackStanding::Slack { free_fte_centi });
     }
     Some(SlackStanding::NoSlack)
 }
@@ -402,7 +402,7 @@ fn suggest_month(
     overs.sort_by(|a, b| (&a.pool_name, a.pool_pid).cmp(&(&b.pool_name, b.pool_pid)));
     let mut donors: Vec<&SlackPoolMonth> = slack_pools
         .iter()
-        .filter(|s| s.month == month && s.free_fte_centi > 0_i64)
+        .filter(|s| s.month == month && s.free_fte_centi.is_positive())
         .collect();
     donors.sort_by(|a, b| (&a.pool_name, a.pool_pid).cmp(&(&b.pool_name, b.pool_pid)));
 
@@ -528,10 +528,10 @@ fn push_flow(
         while let Some(node) = queue.pop_front() {
             for &to in near.get(&node).into_iter().flatten() {
                 if to != source
-                    && !came.contains_key(&to)
-                    && residual.get(&(node, to)).is_some_and(|&c| c > 0_i64)
+                    && residual.get(&(node, to)).is_some_and(|c| c.is_positive())
+                    && let Entry::Vacant(slot) = came.entry(to)
                 {
-                    came.insert(to, node);
+                    slot.insert(node);
                     queue.push_back(to);
                 }
             }
@@ -620,12 +620,13 @@ fn counted_once(caps: &[i64], people: &[(i64, Vec<usize>)]) -> Option<i64> {
     let mut total = 0_i64;
     loop {
         // Search from people with time left, to a pool with room.
-        let mut from_person: BTreeMap<usize, usize> = BTreeMap::new();
-        let mut from_pool: BTreeMap<usize, usize> = BTreeMap::new();
-        let mut queue: VecDeque<usize> = (0..people.len())
+        // Who has been reached: from no pool if the search starts with them.
+        let mut from_person: BTreeMap<usize, Option<usize>> = (0..people.len())
             .filter(|&i| left.get(i).is_some_and(|&l| l > 0_i64))
+            .map(|i| (i, None))
             .collect();
-        let starts: BTreeSet<usize> = queue.iter().copied().collect();
+        let mut from_pool: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut queue: VecDeque<usize> = from_person.keys().copied().collect();
         let mut end = None;
         'search: while let Some(person) = queue.pop_front() {
             for &pool in people.get(person).map_or(&[][..], |p| p.1.as_slice()) {
@@ -638,9 +639,10 @@ fn counted_once(caps: &[i64], people: &[(i64, Vec<usize>)]) -> Option<i64> {
                     break 'search;
                 }
                 for (&(other, _), &used) in flow.iter().filter(|((_, p), _)| *p == pool) {
-                    if used > 0_i64 && !starts.contains(&other) && !from_person.contains_key(&other)
+                    if used.is_positive()
+                        && let Entry::Vacant(slot) = from_person.entry(other)
                     {
-                        from_person.insert(other, pool);
+                        slot.insert(Some(pool));
                         queue.push_back(other);
                     }
                 }
@@ -655,7 +657,7 @@ fn counted_once(caps: &[i64], people: &[(i64, Vec<usize>)]) -> Option<i64> {
         let mut amount = pool_left.get(end).copied().unwrap_or(0_i64);
         while let Some(&person) = from_pool.get(&pool) {
             steps.push((person, pool, true));
-            let Some(&previous) = from_person.get(&person) else {
+            let Some(&Some(previous)) = from_person.get(&person) else {
                 amount = amount.min(left.get(person).copied().unwrap_or(0_i64));
                 break;
             };
@@ -712,10 +714,8 @@ pub fn check_internal_first(
     let mut caps = Vec::new();
     // Slack with no member recorded has no one to share.
     let mut apart = 0_i64;
-    let mut ordered: Vec<&SlackPoolMonth> = slack_pools
-        .iter()
-        .filter(|p| p.month == month && p.free_fte_centi > 0_i64)
-        .collect();
+    let mut ordered: Vec<&SlackPoolMonth> =
+        slack_pools.iter().filter(|p| p.month == month).collect();
     ordered.sort_by(|a, b| {
         a.pool_name
             .cmp(&b.pool_name)
@@ -1317,5 +1317,141 @@ mod tests {
                 free_fte_centi: 100
             })
         );
+    }
+
+    #[test]
+    fn a_negative_demand_is_not_slack() {
+        assert_eq!(
+            evaluate_slack(500, -1, true, true, 8_000),
+            Some(SlackStanding::NoSlack)
+        );
+    }
+
+    /// The claim ids of each conflict, with its shortfall.
+    fn breaches(minimum: i64, claims: &[NamedClaim]) -> Vec<(Vec<u128>, Option<i64>)> {
+        find_critical_conflicts("service:a", minimum, 500, 0, true, false, claims)
+            .expect("no overflow")
+            .iter()
+            .map(|c| {
+                (
+                    c.claims.iter().map(|n| n.claim_pid.as_u128()).collect(),
+                    c.shortfall_centi,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_claim_of_nothing_is_no_part_of_a_conflict() {
+        let claims = [
+            claim(1, "a", 100),
+            claim(2, "b", 100),
+            claim(3, "c", 100),
+            claim(4, "d", 0),
+        ];
+        assert_eq!(breaches(250, &claims), [(vec![1, 2, 3], Some(50))]);
+    }
+
+    #[test]
+    fn a_claim_that_leaves_exactly_the_minimum_still_pairs_with_another() {
+        // Claim 1 leaves the 300 required, wherever it sorts; with either of the others it leaves 200.
+        let first = [claim(1, "a", 200), claim(2, "b", 100), claim(3, "c", 100)];
+        assert_eq!(
+            breaches(300, &first),
+            [(vec![1, 2], Some(100)), (vec![1, 3], Some(100))]
+        );
+        let last = [claim(1, "z", 200), claim(2, "b", 100), claim(3, "c", 100)];
+        assert_eq!(
+            breaches(300, &last),
+            [(vec![2, 1], Some(100)), (vec![3, 1], Some(100))]
+        );
+    }
+
+    #[test]
+    fn pairs_that_leave_exactly_the_minimum_are_not_conflicts() {
+        let claims = [claim(1, "a", 100), claim(2, "b", 100), claim(3, "c", 100)];
+        assert_eq!(breaches(300, &claims), [(vec![1, 2, 3], Some(100))]);
+    }
+
+    #[test]
+    fn only_this_month_s_short_and_spare_pools_bear_on_a_suggestion() {
+        let skill = Uuid::from_u128(100);
+        let over = |pool: u128, month: i8, shortfall_centi, counted: &[u128]| OverPoolMonth {
+            pool_pid: Uuid::from_u128(pool),
+            pool_name: format!("over {pool}"),
+            month: ym(2026, month),
+            shortfall_centi,
+            required_skills: vec![RequiredSkill {
+                skill_pid: skill,
+                min_proficiency: 3,
+            }],
+            counted: counted.iter().map(|&id| Uuid::from_u128(id)).collect(),
+        };
+        let donor = |pool: u128, month: i8, person: u128| SlackPoolMonth {
+            pool_pid: Uuid::from_u128(pool),
+            pool_name: format!("donor {pool}"),
+            month: ym(2026, month),
+            free_fte_centi: 100,
+            members: vec![member(person, 100, vec![(skill, 4)])],
+        };
+        // Neither a pool that is not short nor another month's pool speaks for person 7.
+        let suggestions = suggest_reallocations(
+            &[
+                over(1, 7, 100, &[]),
+                over(2, 7, 0, &[7]),
+                over(3, 8, 100, &[7]),
+            ],
+            &[donor(11, 7, 7), donor(12, 9, 8)],
+        )
+        .expect("suggestions");
+        let moves: Vec<(Uuid, Uuid, i64)> = suggestions
+            .iter()
+            .map(|s| (s.from_pool_pid, s.to_pool_pid, s.movable_fte_centi))
+            .collect();
+        assert_eq!(moves, [(Uuid::from_u128(11), Uuid::from_u128(1), 100)]);
+    }
+
+    fn pool(id: u128, month: i8, members: Vec<MemberSkillProfile>) -> SlackPoolMonth {
+        SlackPoolMonth {
+            pool_pid: Uuid::from_u128(id),
+            pool_name: format!("pool {id}"),
+            month: ym(2026, month),
+            free_fte_centi: 150,
+            members,
+        }
+    }
+
+    fn check_pool_one(slack: &[SlackPoolMonth], unknown: &[SlackPoolMonth]) -> InternalFirstCheck {
+        check_internal_first(
+            ExternalRequestKind::PartnerRequest,
+            ym(2026, 7),
+            100,
+            Some(Uuid::from_u128(1)),
+            &[],
+            slack,
+            unknown,
+        )
+        .expect("check")
+    }
+
+    #[test]
+    fn a_target_pool_s_slack_counts_even_when_its_members_have_no_time() {
+        let check = check_pool_one(&[pool(1, 7, vec![member(1, 0, Vec::new())])], &[]);
+        assert_eq!(check.standing, InternalStanding::Slack);
+        assert_eq!(check.total_matching_slack_centi, Some(150));
+    }
+
+    #[test]
+    fn another_month_s_pools_answer_nothing_about_this_one() {
+        let check = check_pool_one(&[pool(1, 8, Vec::new())], &[pool(1, 8, Vec::new())]);
+        assert_eq!(check.standing, InternalStanding::NoSlack);
+        assert_eq!(check.total_matching_slack_centi, Some(0));
+    }
+
+    #[test]
+    fn a_reason_of_the_longest_length_is_accepted() {
+        let check = check_pool_one(&[pool(1, 7, Vec::new())], &[]);
+        let longest = "x".repeat(MAX_PROCEED_REASON_CHARS);
+        assert_eq!(validate_proceed_reason(&check, Some(&longest)), Ok(()));
     }
 }

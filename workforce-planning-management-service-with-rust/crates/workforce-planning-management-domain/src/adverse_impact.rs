@@ -374,4 +374,47 @@ mod tests {
         assert_eq!(problems.len(), 1, "reported once: {problems:?}");
         assert!(problems[0].contains("group label"));
     }
+
+    #[test]
+    fn the_largest_accepted_input_and_label_are_accepted() {
+        assert_eq!(
+            validate_input(&batch(Some("a"), MAX_OBSERVATIONS, 0), 10),
+            Ok(())
+        );
+        let longest = "x".repeat(MAX_GROUP_LABEL_CHARS);
+        assert_eq!(validate_input(&batch(Some(&longest), 2, 0), 10), Ok(()));
+    }
+
+    #[test]
+    fn a_blank_or_over_long_declared_group_gets_no_row() {
+        let declared = ["  ".to_string(), "x".repeat(MAX_GROUP_LABEL_CHARS + 1)];
+        let report =
+            evaluate_adverse_impact(&batch(Some("a"), 10, 5), &declared, 10).expect("report");
+        let named: Vec<&str> = report.groups.iter().map(|g| g.group.as_str()).collect();
+        assert_eq!(named, ["a"]);
+    }
+
+    #[test]
+    fn the_reference_is_the_highest_rate_and_the_first_by_name_on_a_tie() {
+        let mut obs = batch(Some("a"), 10, 4);
+        obs.extend(batch(Some("b"), 10, 8));
+        obs.extend(batch(Some("c"), 10, 8));
+        let report = evaluate_adverse_impact(&obs, &[], 10).expect("report");
+        assert_eq!(report.reference_group.as_deref(), Some("b"));
+        assert_eq!(report.reference_rate, Some(0.8));
+    }
+
+    #[test]
+    fn a_best_rate_of_nothing_gives_no_ratio() {
+        let report = evaluate_adverse_impact(&batch(Some("a"), 10, 0), &[], 10).expect("report");
+        assert_eq!(
+            report.groups[0].outcome,
+            GroupOutcome::Shown {
+                total: 10,
+                favourable: 0,
+                favourable_rate: 0.0,
+                impact_ratio: None,
+            }
+        );
+    }
 }

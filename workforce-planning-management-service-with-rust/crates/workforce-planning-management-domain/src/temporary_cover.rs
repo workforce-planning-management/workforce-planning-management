@@ -120,41 +120,40 @@ impl CoverSpan {
         true
     }
 
-    /// The days covered up to `today`, as the first and the day after the last; `None` when there are none. A planned end is the
-    /// last day of cover, an actual end is the first day without it, and today is not yet counted (as [`Self::is_active_on`] reads
-    /// both ends).
-    fn days_covered(&self, today: Date) -> Option<(Date, Date)> {
+    /// The days covered up to `today`, as the first and the day after the last, which are the same day when there are none. A
+    /// planned end is the last day of cover, an actual end is the first day without it, and today is not yet counted (as
+    /// [`Self::is_active_on`] reads both ends).
+    fn days_covered(&self, today: Date) -> (Date, Date) {
         let until = match (self.actual_ended_on, self.ends_on) {
             (Some(actual), _) => actual.min(today),
             (None, Some(planned)) => planned.tomorrow().map_or(today, |next| next.min(today)),
             (None, None) => today,
         };
-        (self.starts_on < until).then_some((self.starts_on, until))
+        (self.starts_on.min(until), until)
     }
 
     /// Calendar days covered up to `today` (0 if not yet started).
     #[must_use]
     pub fn calendar_days_as_of(&self, today: Date) -> i64 {
-        self.days_covered(today)
-            .map_or(0, |(from, until)| crate::dates::days_between(from, until))
+        let (from, until) = self.days_covered(today);
+        crate::dates::days_between(from, until)
     }
 }
 
 /// Calendar days on which at least one of `spans` covered the post: a day covered twice counts once.
 fn days_of_any<'a>(spans: impl IntoIterator<Item = &'a CoverSpan>, today: Date) -> i64 {
-    let mut ranges: Vec<(Date, Date)> = spans
-        .into_iter()
-        .filter_map(|s| s.days_covered(today))
-        .collect();
+    let mut ranges: Vec<(Date, Date)> = spans.into_iter().map(|s| s.days_covered(today)).collect();
     ranges.sort_unstable();
     let mut total = 0_i64;
     let mut counted_to: Option<Date> = None;
     for (from, until) in ranges {
         let from = counted_to.map_or(from, |seen| from.max(seen));
-        if from < until {
-            add_i64(&mut total, crate::dates::days_between(from, until));
-            counted_to = Some(until);
-        }
+        // Nothing to add where an earlier range already reached past this one.
+        add_i64(
+            &mut total,
+            crate::dates::days_between(from.min(until), until),
+        );
+        counted_to = counted_to.max(Some(until));
     }
     total
 }
@@ -534,5 +533,50 @@ mod tests {
         assert!(check_end(start, d(2025, 12, 31), "return", today).is_err());
         assert!(check_end(start, d(2026, 12, 2), "return", today).is_err());
         assert!(check_end(start, today, "someday", today).is_err());
+    }
+
+    #[test]
+    fn cover_may_end_the_day_it_starts_but_not_before() {
+        let check = |ends: u32, actual: u32| {
+            check_cover(&CoverInput {
+                category: "interim",
+                starts_on: d(2026, 5, 10),
+                ends_on: Some(d(2026, 5, ends)),
+                actual_ended_on: Some(d(2026, 5, actual)),
+                end_plan: "return",
+            })
+            .map_err(|problems| problems.len())
+        };
+        assert_eq!(check(10, 10), Ok(()));
+        assert_eq!(check(20, 20), Ok(()));
+        assert_eq!(check(9, 10), Err(1));
+        assert_eq!(check(10, 9), Err(1));
+    }
+
+    #[test]
+    fn a_span_is_over_from_the_day_it_actually_ended() {
+        let span = CoverSpan {
+            category: "interim".into(),
+            starts_on: d(2026, 5, 1),
+            ends_on: None,
+            actual_ended_on: Some(d(2026, 5, 10)),
+            end_plan: "return".into(),
+        };
+        assert!(span.is_active_on(d(2026, 5, 9)));
+        assert!(!span.is_active_on(d(2026, 5, 10)));
+    }
+
+    #[test]
+    fn a_span_is_active_from_its_first_day() {
+        let span = CoverSpan {
+            category: "interim".into(),
+            starts_on: d(2026, 5, 1),
+            ends_on: None,
+            actual_ended_on: None,
+            end_plan: "return".into(),
+        };
+        assert!(!span.is_active_on(d(2026, 4, 30)));
+        assert!(span.is_active_on(d(2026, 5, 1)));
+        assert_eq!(span.calendar_days_as_of(d(2026, 4, 1)), 0);
     }
 }

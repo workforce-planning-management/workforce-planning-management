@@ -446,4 +446,24 @@ mod tests {
         assert!(err.contains("approved"));
         assert!(check("payroll run", PAYROLL, "draft", "calculated").is_ok());
     }
+
+    #[test]
+    fn a_return_is_a_move_to_any_earlier_requisition_stage() {
+        let stages = [
+            "draft",
+            "proposed",
+            "funded",
+            "open",
+            "interviewing",
+            "evaluating",
+            "offer",
+            "accepted",
+            "filled",
+        ];
+        for (a, from) in stages.iter().enumerate() {
+            for (b, to) in stages.iter().enumerate() {
+                assert_eq!(is_requisition_return(from, to), b < a, "{from} to {to}");
+            }
+        }
+    }
 }

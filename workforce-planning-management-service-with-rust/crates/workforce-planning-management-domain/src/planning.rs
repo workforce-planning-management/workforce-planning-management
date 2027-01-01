@@ -497,10 +497,8 @@ pub fn project_by_basis_groups(
     use crate::engagement::Basis;
     let days = crate::dates::days_between(as_of, target).max(0);
     let supply_of = |basis: Basis| -> BasisSupply {
-        let matching: Vec<&WeightedPerson> = groups
-            .iter()
-            .filter(|g| g.person.basis == basis && g.count > 0)
-            .collect();
+        let matching: Vec<&WeightedPerson> =
+            groups.iter().filter(|g| g.person.basis == basis).collect();
         let Some(opening) = checked_group_count_i64(&matching) else {
             return BasisSupply {
                 headcount: None,
@@ -717,10 +715,7 @@ impl ContractFte {
 pub fn contract_fte_groups(groups: &[WeightedPerson]) -> Option<ContractFte> {
     use crate::engagement::Basis;
     let matching = |basis: Basis| -> Vec<&WeightedPerson> {
-        groups
-            .iter()
-            .filter(|g| g.person.basis == basis && g.count > 0)
-            .collect()
+        groups.iter().filter(|g| g.person.basis == basis).collect()
     };
     let contractors = matching(Basis::Contractor);
     let fixed_terms = matching(Basis::FixedTerm);
@@ -1553,5 +1548,29 @@ mod tests {
         let fte_proj = project_by_basis_groups(&fte_overflow, as_of, target, Some(0), "stated");
         assert_eq!(fte_proj.contractor.fte_centi, None);
         assert_eq!(fte_proj.total_fte_centi, None);
+    }
+
+    #[test]
+    fn a_basis_with_everyone_s_end_date_recorded_adds_no_assumption_about_one() {
+        let people = [person(
+            crate::engagement::Basis::Contractor,
+            100,
+            Some(day(2026, 12, 31)),
+        )];
+        let (as_of, target) = (day(2026, 1, 1), day(2026, 7, 1));
+        let grouped = [WeightedPerson {
+            person: people[0],
+            count: 2,
+        }];
+        for p in [
+            project_by_basis(&people, as_of, target, None, "none"),
+            project_by_basis_groups(&grouped, as_of, target, None, "none"),
+        ] {
+            assert!(
+                !p.assumptions.iter().any(|a| a.contains("no end date")),
+                "{:?}",
+                p.assumptions
+            );
+        }
     }
 }
