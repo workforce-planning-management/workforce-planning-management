@@ -17,6 +17,11 @@ exclude_re = [
     "replace routes -> Routes",
 ]
 
+# cargo-nextest runs the tests. A mutant can make a test hang, and cargo-mutants then sends SIGTERM, which a `cargo test`
+# process ignores once the scheduler's stop test has run in it (`src/scheduler.rs`). Nextest gives each test a process of
+# its own and kills one that ignores SIGTERM. It runs no doctests, which `--lib` already left out.
+test_tool = "nextest"
+
 # Only the unit tests: they need no database and run in about a second.
 additional_cargo_test_args = ["--lib"]
 

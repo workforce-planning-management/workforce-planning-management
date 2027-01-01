@@ -157,7 +157,8 @@ figure. Coverage counts lines a test ran, not what it checked: mutation testing 
 deleted, a function made to return a default), and a test suite that still passes against it has a gap. Until WPM-T526 this was
 done by hand: a task broke its code on purpose and recorded "mutation-checked". Now each Rust crate has a `.cargo/mutants.toml`.
 The **service's** examines only the pure core (`crates/workforce-planning-management-domain/src/`, and `src/security.rs`) against the lib's unit tests (`--lib`),
-because a controller is tested by the database-backed suites, which a mutant run cannot afford. The **matcher's** examines the
+because a controller is tested by the database-backed suites, which a mutant run cannot afford. It runs them with cargo-nextest, which kills
+a test that hangs and ignores SIGTERM; `cargo test` left it running. The **matcher's** examines the
 whole crate, and leaves out one equivalent mutant (a mutant no test can tell from the code), with its reason. CI's `mutants` job runs
 `scripts/mutants-diff.sh`: the mutants in the lines a push or pull request changed, failing on any that survives or hangs, and
 sampling an even slice when there are more than the crate's cap (15 for the service, 40 for the matcher). Both run in place, because

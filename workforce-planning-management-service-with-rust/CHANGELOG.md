@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Mutation tests run with cargo-nextest, so a mutant that makes a test hang no longer leaves that test running (WPM-T526).
+  Install `cargo-nextest` to run `cargo mutants` or `scripts/mutants-diff.sh`.
+
 ## [0.4.2] - 2026-12-27
 
 ### Fixed

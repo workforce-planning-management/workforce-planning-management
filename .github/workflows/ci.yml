@@ -283,7 +283,7 @@ jobs:
             workforce-planning-management-matcher-with-rust
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-mutants@27.1.0
+          tool: cargo-mutants@27.1.0,cargo-nextest@0.9.154
       - name: test the mutants in the changed lines
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
