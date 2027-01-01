@@ -401,3 +401,91 @@ async fn the_report_uses_the_deployers_tiers_and_says_whose_they_are() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn adverse_impact_check_stores_nothing_and_audits_without_grouping() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let db = workforce_planning_management::db::pool(&ctx);
+        let before_decl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM equality_declarations")
+            .fetch_one(db)
+            .await
+            .unwrap();
+
+        // Unknown score id is refused.
+        let bad = request
+            .post("/api/equality-impact/adverse-impact")
+            .json(&json!({
+                "score_id": "S999",
+                "organization_ref": org,
+                "observations": [{ "group": "cohort_alpha", "favourable": true }]
+            }))
+            .await;
+        assert_eq!(bad.status_code(), 422);
+
+        // Build observations: cohort_alpha 8/10 (0.8), cohort_beta 5/10 (0.5 -> ratio 0.625),
+        // cohort_tiny 3/3 (withheld), plus 2 missing-group observations (unknown, withheld).
+        let mut observations = Vec::new();
+        for i in 0..10 {
+            observations.push(json!({ "group": "cohort_alpha", "favourable": i < 8 }));
+            observations.push(json!({ "group": "cohort_beta", "favourable": i < 5 }));
+        }
+        for _ in 0..3 {
+            observations.push(json!({ "group": "cohort_tiny", "favourable": true }));
+        }
+        observations.push(json!({ "group": null, "favourable": true }));
+        observations.push(json!({ "group": "   ", "favourable": false }));
+
+        let res = request
+            .post("/api/equality-impact/adverse-impact")
+            .json(&json!({
+                "score_id": "S1",
+                "organization_ref": org,
+                "min_group": 10,
+                "declared_groups": ["cohort_alpha", "cohort_beta", "cohort_tiny", "cohort_empty"],
+                "observations": observations
+            }))
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+        let body: Value = res.json();
+        assert_eq!(body["stored"], false);
+        assert_eq!(body["score_id"], "S1");
+        assert_eq!(body["report"]["reference_group"], "cohort_alpha");
+        assert_eq!(body["report"]["reference_rate"], 0.8);
+
+        let groups = body["report"]["groups"].as_array().unwrap();
+        let find = |name: &str| groups.iter().find(|g| g["group"] == name).unwrap();
+        assert_eq!(find("cohort_alpha")["outcome"]["impact_ratio"], 1.0);
+        assert_eq!(find("cohort_beta")["outcome"]["impact_ratio"], 0.625);
+        assert_eq!(find("cohort_tiny")["outcome"]["status"], "withheld");
+        assert_eq!(find("cohort_empty")["outcome"]["status"], "empty");
+        assert_eq!(find("unknown")["is_unknown_group"], true);
+        assert_eq!(find("unknown")["outcome"]["status"], "withheld");
+
+        // Nothing persisted to equality_declarations.
+        let after_decl: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM equality_declarations")
+            .fetch_one(db)
+            .await
+            .unwrap();
+        assert_eq!(before_decl, after_decl);
+
+        // Audited without any group labels or rates in the snapshot.
+        let rows: Vec<Option<String>> = sqlx::query_scalar(
+            "SELECT snapshot::text FROM audit_logs WHERE action = 'adverse_impact_checked' ORDER BY id DESC LIMIT 1",
+        )
+        .fetch_all(db)
+        .await
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        let snap = rows[0].as_deref().unwrap_or("");
+        let parsed: Value = serde_json::from_str(snap).unwrap();
+        assert_eq!(parsed["score_id"], "S1");
+        assert_eq!(parsed["observation_count"], 25);
+        for forbidden in ["cohort_alpha", "cohort_beta", "cohort_tiny", "cohort_empty"] {
+            assert!(!snap.contains(forbidden), "group label leaked into audit: {snap}");
+        }
+    })
+    .await;
+}

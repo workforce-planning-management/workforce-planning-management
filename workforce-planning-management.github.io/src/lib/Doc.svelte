@@ -30,7 +30,7 @@
 
 <!-- The HTML is rendered at build time from the repository's own Markdown, with raw HTML escaped
      (#lib/server/content.ts), so nothing a reader supplies reaches it. -->
-<article class="doc" class:landing>
+<article class={["doc", { landing }]}>
   {#if hero}
     <div class="landing-hero">
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->

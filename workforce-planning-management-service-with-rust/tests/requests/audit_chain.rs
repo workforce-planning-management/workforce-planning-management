@@ -334,3 +334,120 @@ async fn a_chain_checked_in_ranges_reports_the_same() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn external_anchor_detects_tail_truncation_and_owner_rewrite_with_recomputed_hashes() {
+    use workforce_planning_management::controllers::audits::{
+        current_head, verify_chain_against_anchor,
+    };
+    use workforce_planning_management::rules::audit_anchor::{AnchorVerdict, sign_anchor};
+
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let w1 = seed_worker!(&request, &org, "ANC-1", None).await;
+        activate!(&request, &w1).await;
+
+        let (anchor_seq, anchor_hash) = current_head(&ctx).await.unwrap().expect("non-empty chain");
+        let external_key = b"external-siem-key-never-in-postgres";
+        let anchored_at = jiff::Timestamp::now();
+        let anchor = sign_anchor(anchor_seq, &anchor_hash, anchored_at, "siem-k1", external_key)
+            .expect("signed anchor");
+
+        // 1. Consistent right after anchoring, and still consistent after new entries arrive.
+        let ok_now = verify_chain_against_anchor(&ctx, &anchor, external_key)
+            .await
+            .unwrap();
+        assert!(ok_now.chain.ok);
+        assert_eq!(
+            ok_now.anchor,
+            AnchorVerdict::Consistent {
+                anchored_seq: anchor_seq,
+                head_seq: anchor_seq,
+            }
+        );
+
+        let w2 = seed_worker!(&request, &org, "ANC-2", None).await;
+        activate!(&request, &w2).await;
+        let ok_later = verify_chain_against_anchor(&ctx, &anchor, external_key)
+            .await
+            .unwrap();
+        assert!(ok_later.chain.ok);
+        assert!(matches!(
+            ok_later.anchor,
+            AnchorVerdict::Consistent { anchored_seq, head_seq }
+                if anchored_seq == anchor_seq && head_seq > anchor_seq
+        ));
+
+        // 2. DB owner disables trigger and cuts the tail past the anchor:
+        // internal verify_chain still says ok=true, but the external anchor catches `Truncated`.
+        crate::requests::ddl(
+            &ctx,
+            &format!(
+                "ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_immutable;
+                 DELETE FROM audit_logs WHERE chain_seq >= {anchor_seq};
+                 ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_immutable;"
+            ),
+        )
+        .await;
+        let truncated = verify_chain_against_anchor(&ctx, &anchor, external_key)
+            .await
+            .unwrap();
+        assert!(
+            truncated.chain.ok,
+            "without an external anchor the shorter chain still verifies internally"
+        );
+        assert_eq!(
+            truncated.anchor,
+            AnchorVerdict::Truncated {
+                anchor_seq,
+                current_head_seq: anchor_seq - 1,
+            }
+        );
+
+        // 3. DB owner writes a forged replacement entry at anchor_seq with a valid recomputed hash:
+        // internal verify_chain says ok=true, but the external anchor catches `Rewritten`.
+        let prev_hash: String = sqlx::query_scalar(
+            "SELECT entry_hash FROM audit_logs WHERE chain_seq = $1",
+        )
+        .bind(anchor_seq - 1)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        crate::requests::ddl(
+            &ctx,
+            &format!(
+                "ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_immutable;
+                 INSERT INTO audit_logs (entity, entity_pid, action, actor, snapshot, chain_seq, prev_hash, entry_hash, created_at, updated_at)
+                 VALUES (
+                     'worker',
+                     '00000000-0000-4000-8000-000000000000'::uuid,
+                     'forged_action',
+                     'owner',
+                     NULL,
+                     {anchor_seq},
+                     '{prev_hash}',
+                     audit_entry_hash('{prev_hash}', {anchor_seq}, 'worker', '00000000-0000-4000-8000-000000000000'::uuid, 'forged_action', 'owner', NULL, '2026-12-30T09:00:00Z'::timestamptz),
+                     '2026-12-30T09:00:00Z'::timestamptz,
+                     '2026-12-30T09:00:00Z'::timestamptz
+                 );
+                 ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_immutable;"
+            ),
+        )
+        .await;
+        let rewritten = verify_chain_against_anchor(&ctx, &anchor, external_key)
+            .await
+            .unwrap();
+        assert!(
+            rewritten.chain.ok,
+            "the forged chain is internally hash-consistent"
+        );
+        assert!(matches!(
+            rewritten.anchor,
+            AnchorVerdict::Rewritten { anchor_seq: s, ref expected_hash, ref actual_hash }
+                if s == anchor_seq && expected_hash == &anchor_hash && actual_hash != &anchor_hash && actual_hash.len() == 64
+        ));
+    })
+    .await;
+}

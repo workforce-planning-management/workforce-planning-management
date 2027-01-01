@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO concern_routes\n             (pid, organization_ref, name, purpose, confidentiality, received_by,\n              expected_reply_business_days, contact_channel, active, recorded_by)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Varchar",
+        "Bool",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2cbdeb1b1e790b4bcd230700e285bb99399f7c18dcbf767b7f0a35092e2f8e65"
+}

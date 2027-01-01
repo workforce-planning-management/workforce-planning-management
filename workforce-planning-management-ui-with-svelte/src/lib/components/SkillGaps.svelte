@@ -233,7 +233,7 @@
 {/snippet}
 
 {#snippet skillCell({ row }: { row: DataGridRow })}
-  {@const g = row as unknown as SkillGap}
+  {const g = $derived(row as unknown as SkillGap)}
   <strong>{g.skill ?? g.skill_pid}</strong>
   <span class="muted">· {importance(g.importance)}</span>
   {#if propose}{@render goalAction(g)}{/if}
@@ -255,7 +255,7 @@
 {/snippet}
 
 {#snippet shortCell({ row }: { row: DataGridRow })}
-  {@const g = row as unknown as SkillGap}
+  {const g = $derived(row as unknown as SkillGap)}
   {#if g.shortfall !== null}{g.shortfall}{:else}<span class="chip" title={t("skillgaps.unknownHint")}>{t("skillgaps.undeclared")}</span>{/if}
 {/snippet}
 
@@ -316,7 +316,7 @@
         {/snippet}
       </DataTable>
     {/if}
-    {@const pointed = plan.plan.filter((p) => (p.sfiaplus_pointers ?? []).length > 0)}
+    {const pointed = $derived(plan.plan.filter((p) => (p.sfiaplus_pointers ?? []).length > 0))}
     {#if pointed.length > 0}
       <h3>{t("training.pointers")}</h3>
       <ul data-testid="plan-pointers">

@@ -8,10 +8,10 @@ use std::sync::Arc;
 use reqwest::Client;
 use tracing::{info, warn};
 
-use crate::config::{LoadTestConfig, Phase};
+use crate::config::Phase;
 use crate::metrics::LoadTestMetrics;
 use crate::pacing::{JobError, JobResult, run_paced};
-use crate::scenarios::classify;
+use crate::scenarios::{Scenario, classify};
 
 /// A job future: one request, made and recorded.
 pub type JobFuture = Pin<Box<dyn Future<Output = JobResult> + Send>>;
@@ -34,7 +34,7 @@ where
     for phase in plan {
         let planned = phase.rate.starts_within(phase.duration);
         info!(
-            "Phase '{}': {} seconds at {} requests",
+            "Phase '{}' runs for {} seconds at {}",
             phase.name,
             phase.duration.as_secs_f64(),
             phase.rate
@@ -64,25 +64,26 @@ where
 /// when its status is one the request expects (WPM-T706).
 pub fn http_job(
     client: Client,
-    config: &LoadTestConfig,
+    base: &str,
+    scenario: Arc<Scenario>,
     metrics: Arc<LoadTestMetrics>,
     phase: &Phase,
 ) -> impl Fn(u64) -> JobFuture + Send + Sync + 'static + use<> {
-    let scenario = config.scenario.clone();
-    let base_url = config.base_url.clone();
+    let base_url = base.trim_end_matches('/').to_owned();
     let phase_name = phase.name;
     move |_index| {
         let client = client.clone();
         let metrics = Arc::clone(&metrics);
-        let request = scenario.generate_request(&base_url);
+        let request = scenario.next_request();
+        let base = base_url.clone();
         Box::pin(async move {
+            let request = request.map_err(|error| JobError(error.to_owned()))?;
             let begun = std::time::Instant::now();
-            let response = client
-                .request(request.method, &request.url)
-                .headers(request.headers)
-                .body(request.body)
-                .send()
-                .await;
+            let mut outgoing = client.request(request.method, format!("{base}/{}", request.path));
+            if let Some(body) = request.body {
+                outgoing = outgoing.json(&body);
+            }
+            let response = outgoing.send().await;
             // Time to the response's status and headers; the body is not read.
             let latency = begun.elapsed();
             let status = match response {
@@ -95,7 +96,7 @@ pub fn http_job(
             metrics
                 .record_request(
                     phase_name,
-                    &request.endpoint,
+                    request.endpoint,
                     classify(request.expected, status),
                     latency,
                 )
@@ -110,7 +111,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::config::phase_plan;
+    use crate::config::{LoadTestConfig, phase_plan};
     use crate::pacing::Rate;
     use crate::scenarios::Expected;
 

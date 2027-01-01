@@ -4,10 +4,14 @@
 // comment for why this bypasses Playwright entirely.
 import { describe, expect, it, vi } from "vitest";
 import { load } from "../../src/routes/verify/sso/+page.server";
+import { GET } from "../../src/routes/signin/sso/+server";
 
-const cookies = { set: vi.fn() } as unknown as Parameters<
-  typeof load
->[0]["cookies"];
+// This browser began the sign-in: its cookie is there.
+const cookies = {
+  get: vi.fn().mockReturnValue("1"),
+  set: vi.fn(),
+  delete: vi.fn(),
+} as unknown as Parameters<typeof load>[0]["cookies"];
 
 describe("verify/sso load", () => {
   it("returns missingToken when no code is present", async () => {
@@ -81,5 +85,30 @@ describe("verify/sso load", () => {
       expect.objectContaining({ httpOnly: true, secure: false }),
     );
     vi.unstubAllEnvs();
+  });
+
+  it("in a browser that began no sign-in, spends no code until the person continues", async () => {
+    const fetch = vi.fn();
+    await expect(
+      load({
+        url: new URL("https://wpm.example.org/verify/sso?code=abc"),
+        fetch,
+        cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+      } as unknown as Parameters<typeof load>[0]),
+    ).resolves.toMatchObject({ confirm: true });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("starting SSO marks this browser as the one that began", async () => {
+    const set = vi.fn();
+    await GET({
+      url: new URL("https://wpm.example.org/signin/sso"),
+      cookies: { set },
+    } as unknown as Parameters<typeof GET>[0]);
+    expect(set).toHaveBeenCalledWith(
+      "__Host-wpm_signin",
+      "1",
+      expect.objectContaining({ httpOnly: true, secure: true }),
+    );
   });
 });

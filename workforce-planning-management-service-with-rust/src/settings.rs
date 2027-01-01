@@ -129,6 +129,8 @@ pub fn validate() -> Result<(), String> {
     crate::controllers::health_requirements::floor_setting()?;
     crate::controllers::padr::first_after_setting()?;
     crate::auth::max_token_lifetime_setting()?;
+    flag(crate::controllers::concern_routes::PUBLIC_SETTING)?;
+    flag(crate::controllers::acquisition::OPTIONAL_STAGES_SETTING)?;
     refresh_secs("WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_REFRESH_SECS", 0)?;
     refresh_secs(
         "WORKFORCE_PLANNING_MANAGEMENT_KEYCLOAK_JWKS_REFRESH_SECS",

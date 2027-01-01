@@ -1,0 +1,36 @@
+{
+  "active_with_manager": {
+    "active": true,
+    "displayName": "Ada Lovelace",
+    "externalId": "worker:00000000-0000-4000-8000-000000000201",
+    "schemas": [
+      "urn:ietf:params:scim:schemas:core:2.0:User",
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
+    ],
+    "title": "Principal Engineer",
+    "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
+      "department": "Engineering",
+      "employeeNumber": "W-1001",
+      "manager": {
+        "value": "scim-mgr-42"
+      }
+    },
+    "userName": "W-1001"
+  },
+  "lookup_query": "filter=externalId%20eq%20%22worker%3A00000000-0000-4000-8000-000000000201%22",
+  "terminated_without_manager": {
+    "active": false,
+    "displayName": "Grace Hopper",
+    "externalId": "worker:00000000-0000-4000-8000-000000000202",
+    "schemas": [
+      "urn:ietf:params:scim:schemas:core:2.0:User",
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
+    ],
+    "title": "Staff Analyst",
+    "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
+      "department": "Operations",
+      "employeeNumber": "W-1002"
+    },
+    "userName": "W-1002"
+  }
+}

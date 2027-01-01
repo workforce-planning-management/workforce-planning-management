@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT opened_on, filled_on FROM requisitions WHERE deleted_at IS NULL AND filled_on BETWEEN $1 AND $2\n            AND ($3::text[] IS NULL OR organization_ref = ANY($3))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "opened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "requisitions",
+            "name": "opened_on"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "filled_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "requisitions",
+            "name": "filled_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "f7caa851ec30b3303c874f0bcd63ea91cf086e2e553c8eaff792dd0dca44528a"
+}

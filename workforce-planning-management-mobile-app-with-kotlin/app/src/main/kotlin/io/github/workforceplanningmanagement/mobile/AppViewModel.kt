@@ -58,6 +58,8 @@ data class UiState(
     val loading: Boolean = false,
     val timeOff: TimeOff? = null,
     val loadFailure: Failure? = null,
+    /** A cancellation that did not go through: the request's pid and why, shown on that request. */
+    val cancelFailure: Pair<String, Failure>? = null,
     val draft: LeaveDraft = LeaveDraft(),
     val sending: Boolean = false,
     val sendFailure: Failure? = null,
@@ -84,7 +86,11 @@ class AppViewModel(
     private var token: String? = null
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+    // The same year may be read again after a successful write (WPM-T850).
+    private var latestRead: Any? = null
     private var pending: PendingSignIn? = null
+    // The token request that is out; a sign-out, and so any change of address, forgets it.
+    private var exchange: Any? = null
     private var keys = ActionKeys(random, nowMillis)
 
     private fun initialState(): UiState {
@@ -101,7 +107,9 @@ class AppViewModel(
                     addresses.save(preset)
                 }
                 val base = preset ?: saved
-                token = tokens.load()
+                // A token found with no saved address is nobody's: it is not sent to whatever is connected next.
+                if (base == null) tokens.clear()
+                token = if (base == null) null else tokens.load()
                 UiState(baseUrl = base, signedIn = token != null, year = year, addressLocked = m.locked)
             }
         }
@@ -117,6 +125,8 @@ class AppViewModel(
         if (_state.value.addressLocked) return
         when (val r = Connection.parse(input)) {
             is AddressResult.Accepted -> {
+                // A token is kept only for the address it was asked from.
+                if (r.baseUrl != _state.value.baseUrl) signOut()
                 addresses.save(r.baseUrl)
                 _state.update { it.copy(baseUrl = r.baseUrl, addressProblem = null) }
             }
@@ -163,6 +173,8 @@ class AppViewModel(
                 })
             }
             is CallbackResult.Code -> viewModelScope.launch {
+                val asked = Any()
+                exchange = asked
                 val response = withContext(io) {
                     try {
                         transport.send(SignIn.tokenRequest(base, config, r.code, p))
@@ -170,6 +182,8 @@ class AppViewModel(
                         HttpResponse(0, "")
                     }
                 }
+                // The address was changed or cleared while this was out: the answer is for a connection that has ended.
+                if (asked !== exchange) return@launch
                 val token = SignIn.accessToken(response)
                 if (token == null) {
                     _state.update { it.copy(notice = Notice.SignInFailed) }
@@ -193,7 +207,9 @@ class AppViewModel(
     fun signOut(notice: Notice? = null) {
         tokens.clear()
         token = null
+        latestRead = null
         pending = null
+        exchange = null
         keys = ActionKeys(random, nowMillis)
         _state.update {
             UiState(baseUrl = it.baseUrl, year = today().year, notice = notice, addressLocked = it.addressLocked)
@@ -217,14 +233,19 @@ class AppViewModel(
 
     fun load() {
         val api = api() ?: return
+        val session = token
         val year = _state.value.year
-        _state.update { it.copy(loading = true, loadFailure = null) }
+        val read = Any()
+        latestRead = read
+        _state.update { it.copy(loading = true, loadFailure = null, cancelFailure = null) }
         viewModelScope.launch {
             val r = withContext(io) { api.timeOff(year) }
+            // An answer to a session that has ended is dropped: it says nothing about the one that follows it.
+            if (token != session) return@launch
             if (r is ApiResult.SignedOut) return@launch signOut(Notice.SignedOutExpired)
+            if (read !== latestRead) return@launch
             _state.update {
-                if (it.year != year) it
-                else when (r) {
+                when (r) {
                     is ApiResult.Ok -> it.copy(loading = false, timeOff = r.value)
                     else -> it.copy(loading = false, loadFailure = failure(r))
                 }
@@ -242,9 +263,11 @@ class AppViewModel(
         if (s.sending) return
         val payload = Leave.payload(s.draft) ?: return
         val api = api() ?: return
+        val session = token
         _state.update { it.copy(sending = true, sendFailure = null) }
         viewModelScope.launch {
             val r = withContext(io) { api.requestLeave(payload) }
+            if (token != session) return@launch
             when (r) {
                 is ApiResult.Ok -> {
                     // The year the leave starts in, so the request is on the screen that follows.
@@ -268,16 +291,18 @@ class AppViewModel(
     fun cancel(pid: String) {
         if (_state.value.sending) return
         val api = api() ?: return
-        _state.update { it.copy(sending = true, loadFailure = null) }
+        val session = token
+        _state.update { it.copy(sending = true, loadFailure = null, cancelFailure = null) }
         viewModelScope.launch {
             val r = withContext(io) { api.cancel(pid) }
+            if (token != session) return@launch
             when (r) {
                 is ApiResult.Ok -> {
                     _state.update { it.copy(sending = false, notice = Notice.RequestCancelled) }
                     load()
                 }
                 ApiResult.SignedOut -> signOut(Notice.SignedOutExpired)
-                else -> _state.update { it.copy(sending = false, loadFailure = failure(r)) }
+                else -> _state.update { it.copy(sending = false, cancelFailure = pid to failure(r)) }
             }
         }
     }

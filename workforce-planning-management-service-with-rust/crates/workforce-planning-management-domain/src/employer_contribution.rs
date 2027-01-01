@@ -209,6 +209,7 @@ mod tests {
         assert_eq!(known.total_minor().unwrap(), 150);
     }
 
+    // WPM-R223: employer-side statutory cost lines apply configured rates up to a wage base.
     #[test]
     fn a_line_is_a_rate_on_pay_up_to_a_wage_base() {
         let l = lines(&["unemployment:250:700000"]);

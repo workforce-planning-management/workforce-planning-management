@@ -187,7 +187,7 @@
           <li class="org-row">
             <code class="org-ref">{membership.organization_ref}</code>
             <span class="chip">{tv(membership.role)}</span>
-            <span class="chip" class:ok={membership.employed}>
+            <span class={["chip", { ok: membership.employed }]}>
               {membership.employed ? t("org.employed") : t("org.staffOnly")}
             </span>
           </li>

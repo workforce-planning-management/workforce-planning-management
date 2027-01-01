@@ -466,6 +466,7 @@ mod tests {
         assert!(validate_contractor_details(None, Some(1), Some("GBP"), Some("week")).is_err());
     }
 
+    /// WPM-R81. The last day still belongs to the reminder window.
     #[test]
     fn a_reminder_is_due_inside_the_window_and_again_once_it_has_ended() {
         let today = d(2026, 6, 1);
@@ -663,6 +664,7 @@ mod tests {
         assert_eq!(c.ending_61_to_90, Some(2), "day 91 is outside");
     }
 
+    /// WPM-R81, WPM-R86. The worker record and HR's list agree on which decision is missing.
     #[test]
     fn past_end_counts_only_the_undecided_and_no_end_is_counted_nowhere() {
         let today = d(2026, 6, 1);
@@ -672,6 +674,20 @@ mod tests {
             row(Some(today), false, 0),
             row(None, false, 0),
         ];
+        for (engagement, overdue) in rows.iter().zip([true, false, false, false]) {
+            let state = standing(
+                Basis::Contractor,
+                engagement.ends_on,
+                today,
+                60,
+                engagement.decided,
+            );
+            assert_eq!(state == Standing::PastEndUndecided, overdue);
+            assert_eq!(
+                on_list("past_end_undecided", engagement, today),
+                Some(overdue)
+            );
+        }
         let c = contingent_counts(&rows, today, 0);
         assert_eq!(
             c.past_end_undecided,

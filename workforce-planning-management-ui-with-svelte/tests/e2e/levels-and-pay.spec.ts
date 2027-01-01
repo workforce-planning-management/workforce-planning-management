@@ -8,6 +8,7 @@ test.describe("Job levels, pay bands and pay scales", () => {
     await stubSignedIn(page);
   });
 
+  // WPM-R53 covers a worker's own level and the grade an editor sets for a role.
   test("a person records their job level; it is cleared on request, and hidden when not theirs", async ({
     page,
   }) => {
@@ -162,6 +163,7 @@ test.describe("Job levels, pay bands and pay scales", () => {
     await expect(panel.getByTestId("pay-position-held")).toContainText(
       "£40,559",
     );
+    // WPM-R54 gives the eligibility date and the salary on the next step.
     await expect(panel.getByTestId("pay-position-progression")).toContainText(
       "Eligible to move up on 1 Dec 2026 (in 56 calendar days), to £42,805",
     );
@@ -366,6 +368,7 @@ test.describe("Job levels, pay bands and pay scales", () => {
     await expect(panel.getByTestId("role-grade-none")).toBeVisible();
   });
 
+  // WPM-R52 leaves unstated fields unknown on the reference ladder.
   test("job levels show Google's ladder, with unstated fields as a dash and no pay", async ({
     page,
   }) => {
@@ -423,6 +426,7 @@ test.describe("Job levels, pay bands and pay scales", () => {
     await expect(page.getByTestId("levels-table")).not.toContainText("$");
   });
 
+  // WPM-R51 gives the source of the scale and the position within a band.
   test("pay scales show the circular and place a salary on a band", async ({
     page,
   }) => {

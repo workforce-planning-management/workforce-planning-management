@@ -341,6 +341,69 @@ pub fn establishment(seats: &[Seat], floor: Option<usize>) -> Vec<CostCentre> {
         .collect()
 }
 
+/// How a held position's recorded grade compares with its holder's own pay position (WPM-R255, WPM-D208).
+///
+/// Shown to HR as evidence only — never reconciled automatically (protected pay, acting up, and trainees
+/// are all legitimate reasons a holder's own band/step may differ from their post's grade).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GradeComparison {
+    /// Post grade and holder pay position agree (scale and band match, and if the post specifies a pay point, the step matches).
+    Match,
+    /// Post scale or band differs from the holder's own pay position scale or band.
+    BandDiffers,
+    /// Same scale and band, post specifies a pay point, and the holder's step differs.
+    PayPointDiffers,
+    /// The post has no recorded grade (`unknown`).
+    UnknownPostGrade,
+    /// The holder has no recorded pay position (`unknown`).
+    UnknownHolderPayPosition,
+}
+
+impl GradeComparison {
+    /// Wire token.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Match => "match",
+            Self::BandDiffers => "band_differs",
+            Self::PayPointDiffers => "pay_point_differs",
+            Self::UnknownPostGrade => "unknown_post_grade",
+            Self::UnknownHolderPayPosition => "unknown_holder_pay_position",
+        }
+    }
+}
+
+/// Compare a post's grade with its holder's own pay position (WPM-R255, WPM-D208).
+#[must_use]
+pub fn compare_post_and_holder_grade(
+    post_scale: Option<&str>,
+    post_band: Option<&str>,
+    post_pay_point: Option<i32>,
+    holder_scale: Option<&str>,
+    holder_band: Option<&str>,
+    holder_step: Option<i32>,
+) -> GradeComparison {
+    let (Some(p_scale), Some(p_band)) = (post_scale, post_band) else {
+        return GradeComparison::UnknownPostGrade;
+    };
+    let (Some(h_scale), Some(h_band), Some(h_step)) = (holder_scale, holder_band, holder_step)
+    else {
+        return GradeComparison::UnknownHolderPayPosition;
+    };
+    if !p_scale.trim().eq_ignore_ascii_case(h_scale.trim())
+        || !p_band.trim().eq_ignore_ascii_case(h_band.trim())
+    {
+        return GradeComparison::BandDiffers;
+    }
+    if let Some(p_point) = post_pay_point
+        && p_point != h_step
+    {
+        return GradeComparison::PayPointDiffers;
+    }
+    GradeComparison::Match
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -627,6 +690,7 @@ mod tests {
         assert_eq!(add(one, one), Fte::Known { percent: 2 });
     }
 
+    // WPM-R255: a post carries its grade as a scale, band, and optional 1-based pay point.
     #[test]
     fn a_grade_names_a_published_band_and_a_pay_point_of_it() {
         let scale = crate::pay_scale::find("national-2026-27").expect("the reference scale");
@@ -668,5 +732,88 @@ mod tests {
         assert_eq!(band_label(None, None), None);
         assert_eq!(band_label(Some("s"), None), None);
         assert_eq!(band_label(None, Some("5")), None);
+    }
+
+    #[test]
+    fn post_grade_and_holder_pay_position_comparison_keeps_unknowns_distinct() {
+        assert_eq!(
+            compare_post_and_holder_grade(
+                None,
+                None,
+                None,
+                Some("national-2026-27"),
+                Some("5"),
+                Some(1)
+            ),
+            GradeComparison::UnknownPostGrade
+        );
+        assert_eq!(
+            compare_post_and_holder_grade(
+                Some("national-2026-27"),
+                Some("5"),
+                Some(1),
+                None,
+                None,
+                None
+            ),
+            GradeComparison::UnknownHolderPayPosition
+        );
+        assert_eq!(
+            compare_post_and_holder_grade(
+                Some("national-2026-27"),
+                Some("8a"),
+                None,
+                Some("national-2026-27"),
+                Some("8A"),
+                Some(2)
+            ),
+            GradeComparison::Match
+        );
+        assert_eq!(
+            compare_post_and_holder_grade(
+                Some("national-2026-27"),
+                Some("6"),
+                Some(2),
+                Some("national-2026-27"),
+                Some("5"),
+                Some(2)
+            ),
+            GradeComparison::BandDiffers
+        );
+        assert_eq!(
+            compare_post_and_holder_grade(
+                Some("national-2026-27"),
+                Some("6"),
+                Some(3),
+                Some("national-2026-27"),
+                Some("6"),
+                Some(1)
+            ),
+            GradeComparison::PayPointDiffers
+        );
+    }
+
+    #[test]
+    fn each_grade_comparison_has_its_wire_token() {
+        use GradeComparison::{
+            BandDiffers, Match, PayPointDiffers, UnknownHolderPayPosition, UnknownPostGrade,
+        };
+        assert_eq!(
+            [
+                Match,
+                BandDiffers,
+                PayPointDiffers,
+                UnknownPostGrade,
+                UnknownHolderPayPosition
+            ]
+            .map(GradeComparison::as_str),
+            [
+                "match",
+                "band_differs",
+                "pay_point_differs",
+                "unknown_post_grade",
+                "unknown_holder_pay_position"
+            ]
+        );
     }
 }

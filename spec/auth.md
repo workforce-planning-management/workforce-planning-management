@@ -86,7 +86,7 @@ applied to HR.
 | the count of in-place adjustments in a change's impact (WPM-R192) | HR only, from the floor, no name, no words (WPM-D127) |
 | succession plans and evidence (WPM-R197–R199) | high — HR, as now; the successor reads their own entry (role, readiness, emergency cover, dates, linked development) through `/api/me/succession` and their export, and is notified of it, never the rank, other candidates or the incumbent's risk (WPM-D129); slate equality aggregate with the floor |
 | deputyships (WPM-R201) | low — anyone who can see the position's holder; a deputy's decisions are scoped (WPM-R202) and never reach confidences or pay (WPM-D130); deciding flexible working is the ABAC operation `flexible_working:decide`, permitted to a deputy only when `resource.deputy_may_decide_flexible_working` is `true`, which the holder sets, or HR on the holder's behalf while the holder is unavailable, lapsing on their return (default `null`, denied; WPM-D133) |
-| per-person allocations (WPM-R275, WPM-D211; built WPM-T598) | high — named to the person (their own, through `/api/workers/{pid}/allocations`), their line managers, HR and resource managers (WPM-R276); a source's owner is never established, because WPM records no owner of a programme. Written by HR and by a resource manager holding the **token role** `wpm-resource-manager` (a membership role alone reads, and the policy refuses its writes), never by a resource manager for themselves. Payroll is not a reader. Everyone else sees counts with the floor (10) in the summary. Every read of another person's allocations is audited. No utilization rate exists to read |
+| per-person allocations (WPM-R275, WPM-D211; built WPM-T598) | high — named to the person (their own, through `/api/workers/{pid}/allocations`), their line managers, HR and resource managers (WPM-R276); a source's owner is never established, because WPM records no owner of a programme. Written by HR and by a resource manager holding the **token role** `wpm-resource-manager` (a membership role alone reads, and the policy refuses its writes), never by a resource manager for themselves. Payroll is not a reader. Everyone else sees counts with the floor (10) in the summary, and in planned-versus-actual (R260). Every read of another person's allocations is audited. No utilization rate exists to read |
 | acting assignments (WPM-R203–R205) | medium — as assignments; the pay treatment is salary-tier; fairness counts with the floor |
 
 Every read of a highest/high-tier record that names a person is **audited** when someone else reads it (see
@@ -105,13 +105,13 @@ the sign-in guard and decides each `GET` under `/api` from a table in code
 | --- | --- |
 | **Open** | Any signed-in caller: reference data and aggregates (pay scales, job levels, role profiles, the directory, capacity views, workforce plans, …) |
 | **Controller decides** | The controller loads the record and applies its own rule (expense claims, appraisals, emergency contacts, pay position, subject access, …) |
-| **Privileged** | HR, payroll, service and administrator callers only: applicants, requisitions, payroll runs, the audit trail and event feed, succession and pipelines, the retention report, … |
+| **Privileged** | HR, payroll, service and administrator callers only: applicants, requisitions, payroll runs, the audit trail and event feed, succession and pipelines, the retention report, the mentorship overview (which names people; then narrowed to the caller's organizations, WPM-D292), … |
 | **Worker, in scope** | The worker, their line managers, privileged callers, and anyone in an organization the worker is in (reports, cover, on-call, groups, the worker's employment record) |
 | **Worker, with managers** | The worker, their line managers **up the chain**, and privileged callers (leave, time, skills, training, development plans, reviews, onboarding, …) |
 | **Worker, self only** | The worker and privileged callers; not the manager (adjustment requests, benefit enrolments, payslips, wellbeing prompts, notifications, assessment profile, mobility interests, ergonomic assessments, contractor details) |
 
 **Organization scope on payroll runs (WPM-R13, WPM-R302, WPM-D242, WPM-T666):** callers holding a deployment-wide attribute (`hr`, `payroll`,
-`svc`, or `access=admin`, checked by `is_org_unscoped`) list, read, check, and act on payroll runs across organizations (subject to ABAC actions
+`svc`, or `access=admin`, checked by `has_privileged_attrs`) list, read, check, and act on payroll runs across organizations (subject to ABAC actions
 and payslip masking: a masked payslip says `withheld` and its amounts and lines are `null`, never `0`, WPM-D260). Callers authorized by organization membership alone (`payroll_admin` or `hr_admin` in their organization or a confederation
 parent) see only those organizations in `GET /api/payroll-runs` and get `404` on any out-of-scope run read, check, create, or transition.
 The privileged exception list follows the same run scope (WPM-R329). Worker
@@ -119,8 +119,12 @@ self-service payslips (`/api/me/payslips`, `/api/workers/{pid}/payslips`) remain
 
 **Privileged** means an attribute (`hr`, `payroll` or `svc` is `true`, or `access` is `admin`) **or** an
 `hr_admin` / `payroll_admin` membership: in the worker's organization (or one that contains it) for a route
-about a worker; in any organization for a route that is not about one (applicants have no organization). A
+about a worker; in any organization for a route that is not about one, which the role opens and the
+organizations it is held in then bound ([WPM-D312](organization-scope-and-concurrent-writes.md)). A
 test fails when a `GET` route is added without a classification, and when a table entry matches no route.
+
+**The guard reads an id as the handler does.** The worker's or review's id in the address is percent-decoded before it is looked
+up, so every way of writing it gets the same answer. A segment that is not an id names nothing: `404`.
 
 Writes are unchanged: they need `hr`, `svc` or `admin` at the policy. The guard is a no-op while sign-in is
 off, which production refuses. **Limits:** the line-manager rule follows `manager_pid`, so it is only as good as
@@ -139,6 +143,17 @@ A second short list, `rules::self_service::ATTRIBUTE_WRITES`, names routes whose
 a token carrying a stated attribute, where the policy cannot name the role; today only `PUT` and `DELETE
 /api/workers/{pid}/health-requirements/{req_pid}` for `occupational_health=true`. The handler checks the attribute again,
 so HR, the service and an administrator cannot record a health status (WPM-D75).
+
+### Nobody sets their own pay or employment status (WPM-D315)
+
+A caller who may write worker records is still refused (`403`) a change of salary or salary currency on a record that is
+their own (`person_ref` is `person:{sub}`), and any change of its employment status. Someone else with the same power makes
+the change. Figures already on record, sent back with another change, are no change. The check is the service's, since
+the policy cannot name the record's person. **Tests:** `tests/enforcement/self_decision.rs`.
+
+**Decision (2026-12-31).** Refuse, as for one's own time entry, leave, adjustment and expense claim: it is the usual
+separation of duties. An organization with only one person who may write pay has the service account or another
+administrator make their change. The owner may change this, for example to allow it with a second approver.
 
 Everything else a plain worker tries to write is still `403`. A person with several worker records gets the earliest
 one still employed, or the one of their own that `?worker={pid}` names (WPM-D269).
@@ -171,8 +186,28 @@ until 30 seconds before its `exp`, in server memory only, with at most 1,000 ses
 so does a `401` from the API. It does not shorten the bound above, since the API checks every token itself; it means a session ended
 at the authentication service keeps working here for up to one token lifetime, as it already could with a token in hand.
 
+**The session's CSRF value.** The authentication service gives each session a second value (`__Host-mxi_csrf`) and wants it
+back in `X-CSRF-Token` on every call made with the session cookie. The UI keeps it in an httpOnly cookie on its own address
+(`mxi_csrf` on plain http on a developer's machine), sends it on each token exchange, the one before sign-out included, so
+sign-out ends the session at the authentication service, and clears it with the session cookie.
+
 **Not done.** No revocation list or introspection call (they would make the provider a dependency of every request); no check of the
 `sid` against the provider; no refresh handling (that belongs to the UI's session, not the API).
+
+## The UI's session exchange (WPM-T880, 2026-12-31)
+
+The authentication service issues two values at sign-in: the session id (`__Host-mxi_session`) and the session's CSRF token
+(`__Host-mxi_csrf`), and it answers `403` to a session exchange that does not send the token back in `x-csrf-token`.
+
+- Both verify routes (`/verify` and `/verify/sso`) keep both values, each in an **httpOnly** cookie on the UI's own origin: the
+  browser's scripts never send the token, so they cannot read it. On plain `http` on a developer's own computer the cookies are
+  `mxi_session` and `mxi_csrf`, as for the session alone (WPM-T688).
+- The hook reads both into `locals`; the proxy's exchange and sign-out send the token. Sign-out clears both cookies. A new
+  session that comes without a token drops the one kept from an earlier session.
+- A session kept by an earlier build has no token cookie. It has to be opened again.
+
+`tests/unit/auth-csrf.test.ts` runs sign-in, a proxied call and sign-out against a stand-in that refuses an exchange without the
+token. **Not verified:** against the running authentication service.
 
 ## Native mobile clients (proposed 2026-11-23, WPM-D224)
 
@@ -336,3 +371,22 @@ amended quietly.
 require proof of it in the token (built 2026-12-11 for the OIDC build, WPM-T579:
 `WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH_CONTEXT`, [supplier-assurance.md](supplier-assurance.md)). The tokens WPM accepts stay as they are (PASETO from the authentication service).
 
+## WPM-D290 — The UI takes its BFF plumbing from `axa-sveltekit-bff` (recorded 2026-12-31; adopted 2026-12-30)
+
+**Context.** The server half of the UI holds sessions, exchanges them for tokens and forwards requests. The same plumbing is
+needed by the sibling applications' UIs, and each copy was maintained separately.
+
+**Decision.** The UI depends on the published npm package `axa-sveltekit-bff`, pinned to an exact version (`0.1.0`). It uses it
+for the authentication client and its time limits (`src/lib/server/auth.ts`), the session and CSRF cookie names and parsing
+(`src/lib/server/session.ts`), the bounded read of a proxied request body, and the security header set. The proxy's origin,
+path and body-type guards, the token cache and the plain-http cookie rule stay in this repository.
+
+**Consequences.**
+
+- The package runs on the server and handles the session and its tokens, so an update is reviewed like a change to this
+  repository's own authentication code. It is never picked up by a version range.
+- `0.1.0` was taken inside the minimum publish age, by an exception the owner approved on 2026-12-30
+  (`pnpm-workspace.yaml`). The exception names that one version.
+- What the application promises is pinned by this repository's own tests (sign-in, proxy, cookies, headers), not by the
+  package's.
+- The alternative, keeping the code here, is what to return to if the package's behaviour and this specification part.

@@ -82,8 +82,8 @@
   {:else}
     <ul data-testid="credential-list">
       {#each entries as e (e.pid)}
-        {@const live = liveFor(e.pid)}
-        {@const past = issued.find((c) => c.source_pid === e.pid && c.revoked_at)}
+        {const live = $derived(liveFor(e.pid))}
+        {const past = $derived(issued.find((c) => c.source_pid === e.pid && c.revoked_at))}
         <li data-testid="credential-row">
           <strong>{e.activity}</strong> <span class="muted">— {formatDate(e.entry_date)}</span>
           {#if live}

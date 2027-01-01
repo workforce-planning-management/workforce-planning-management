@@ -196,7 +196,7 @@ async fn create_plan(
     Path(pid): Path<String>,
     Json(payload): Json<PlanPayload>,
 ) -> Result<Response> {
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = super::worker_to_write(&ctx, &caller, records::parse_pid(&pid)?).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,
@@ -406,7 +406,8 @@ fn plan_view(
         "target_on": plan.target_on,
         "declared_progress": { "numerator": achieved, "denominator": total },
         "verified_progress": { "numerator": verified, "denominator": total },
-        "items": items,
+        // A plain row always serializes, so the default is never used (WPM-T252).
+        "items": crate::controllers::rows_json(items).unwrap_or_default(),
     })
 }
 
@@ -693,7 +694,7 @@ async fn add_member(
 
     // The subject must exist.
     if payload.subject_kind == "worker" {
-        records::worker_by_pid(&ctx, payload.subject_pid).await?;
+        super::worker_to_write(&ctx, &caller, payload.subject_pid).await?;
     } else {
         sqlx::query_scalar!(
             r#"SELECT 1 AS "one!" FROM candidates WHERE pid = $1 AND deleted_at IS NULL LIMIT 1"#,
@@ -887,7 +888,7 @@ async fn get_pipeline(
         .collect();
     let stages: Vec<String> = members.iter().map(|m| m.stage.clone()).collect();
     format::json(serde_json::json!({
-        "pipeline": pipeline,
+        "pipeline": crate::controllers::row_json(&pipeline)?,
         "health": rules::pipeline_health(&stages),
         "members": view,
     }))
@@ -1107,7 +1108,7 @@ async fn create_placement(
     Json(payload): Json<PlacementPayload>,
 ) -> Result<Response> {
     let program = find_early_career_program(&ctx, records::parse_pid(&pid)?).await?;
-    let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
+    let worker = super::worker_to_write(&ctx, &caller, payload.worker_pid).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,
@@ -1128,7 +1129,7 @@ async fn create_placement(
     }
     ensure_valid(&problems.into_vec())?;
     if let Some(supervisor_pid) = payload.supervisor_pid {
-        records::worker_by_pid(&ctx, supervisor_pid).await?;
+        super::worker_to_write(&ctx, &caller, supervisor_pid).await?;
     }
 
     let placement_pid = Uuid::new_v4();
@@ -1188,6 +1189,7 @@ async fn log_hours(
     Json(payload): Json<HoursPayload>,
 ) -> Result<Response> {
     let placement = find_program_placement(&ctx, records::parse_pid(&pid)?).await?;
+    super::worker_to_write(&ctx, &caller, placement.worker_pid).await?;
     if payload.hours <= 0_i32 {
         return Err(unprocessable("hours must be positive"));
     }
@@ -1253,6 +1255,7 @@ async fn placement_status(
     Json(payload): Json<PlacementStatusPayload>,
 ) -> Result<Response> {
     let placement = find_program_placement(&ctx, records::parse_pid(&pid)?).await?;
+    super::worker_to_write(&ctx, &caller, placement.worker_pid).await?;
     let program = find_early_career_program(&ctx, placement.program_pid).await?;
     let mut problems = Problems::new();
     problems.token_opt(

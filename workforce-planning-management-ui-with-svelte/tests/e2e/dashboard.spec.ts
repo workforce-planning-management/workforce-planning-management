@@ -32,7 +32,7 @@ test.describe("Dashboard (home page)", () => {
     await expect(section).toContainText("Staff access");
   });
 
-  // The CEO dashboard must fit an iPad (9th gen): 2160 × 1620 device pixels,
+  // The CEO dashboard (WPM-R48) must fit an iPad (9th gen), 2160 × 1620 device pixels,
   // i.e. 1080 × 810 CSS pixels at 2×, with no scrolling — and a literal
   // 2160 × 1620 viewport too. Worst-case text is used so a tile that would
   // overflow actually does; tiles clip silently (`overflow: hidden`), so the
@@ -122,16 +122,27 @@ test.describe("Dashboard (home page)", () => {
             },
           }),
       );
-      await page.route("**/api/proxy/succession-plans/gaps", (route) =>
-        route.fulfill({ json: { gaps: [{}, {}, {}] } }),
-      );
+      // One organization: the figures are asked for by its name (WPM-D301).
+      const gapsAsked: string[] = [];
+      await page.route("**/api/proxy/succession-plans/gaps**", (route) => {
+        gapsAsked.push(
+          new URL(route.request().url()).searchParams.get("organization") ?? "",
+        );
+        return route.fulfill({ json: { gaps: [{}, {}, {}] } });
+      });
       await page.route("**/api/proxy/requisitions?status=open**", (route) =>
         route.fulfill({ json: [{}, {}, {}, {}, {}, {}] }),
       );
       await page.goto("/ceo");
       await expect(page.getByTestId("kpi-headcount")).toContainText("12,345");
+      await expect
+        .poll(() => gapsAsked)
+        .toContain("organization:00000000-0000-4000-8000-0000000000aa");
+      await expect(page.getByTestId("ceo-scope")).toHaveCount(0);
       await expect(page.getByTestId("trend-chart")).toBeVisible();
       await expect(page.getByTestId("ceo-insights")).toContainText("Attention");
+      // WPM-R49 keeps the service's observation for a code the catalogue lacks.
+      await expect(page.getByTestId("ceo-insights")).toContainText(long);
       await expect(page.getByTestId("kpi-escalations")).toContainText("3");
       await expect(page.getByTestId("kpi-escalations")).toContainText(
         "oldest 41 calendar days",

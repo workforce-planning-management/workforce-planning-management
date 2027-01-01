@@ -1,0 +1,61 @@
+{
+  "minimum_wage": {
+    "adult_hourly_below": {
+      "outcome": "below"
+    },
+    "adult_hourly_ok": {
+      "outcome": "ok"
+    },
+    "monthly_14_payments_near": {
+      "outcome": "near"
+    },
+    "none_by_law": {
+      "outcome": "none_by_law"
+    }
+  },
+  "payslip_full_time_gbp_stub": {
+    "deductions": [
+      {
+        "amount_minor": 61034,
+        "label": "tax"
+      },
+      {
+        "amount_minor": 20000,
+        "label": "pension"
+      }
+    ],
+    "gross_minor": 409923,
+    "net_minor": 328889
+  },
+  "payslip_part_time_gbp_stub": {
+    "deductions": [
+      {
+        "amount_minor": 20034,
+        "label": "tax"
+      }
+    ],
+    "gross_minor": 204923,
+    "net_minor": 184889
+  },
+  "statutory_overtime": {
+    "daily_and_weekly_without_daily_counts": {
+      "outcome": "not_derived",
+      "reason": "daily_counts_not_stated"
+    },
+    "exempt": {
+      "outcome": "exempt"
+    },
+    "unknown": {
+      "outcome": "unknown"
+    },
+    "weekly_42h_at_1_5x": {
+      "minutes_at": {
+        "10000": 2400,
+        "15000": 120
+      },
+      "outcome": "derived",
+      "overtime_minutes": 120,
+      "premium_minor_at_2000_per_hour": 2000
+    }
+  }
+}

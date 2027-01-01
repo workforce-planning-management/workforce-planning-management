@@ -190,3 +190,158 @@ async fn the_last_day_is_the_one_stated_then_the_leaver_records_then_none() {
     })
     .await;
 }
+
+/// A notice withdrawn takes its leaver record with it, a recorded day is not believed over time worked after it, and somebody who never
+/// started has no day of employment.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn an_old_record_never_dates_a_later_ending_and_a_never_starter_has_no_days() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let day = |n: i64| today() - days(n);
+        let status = |worker: String, body: Value| {
+            let request = &request;
+            async move {
+                request
+                    .post(&format!("/api/workers/{worker}/status"))
+                    .json(&body)
+                    .await
+            }
+        };
+        let leaver_record = |worker: String, on: jiff::civil::Date| {
+            let request = &request;
+            async move {
+                let body = json!({ "kind": "leaver", "effective_on": on, "reason": "resignation" });
+                let made = request.post(&format!("/api/workers/{worker}/movements")).json(&body).await;
+                assert_eq!(made.status_code(), 200, "{}", made.text());
+            }
+        };
+
+        // Notice given months ago and withdrawn; they leave today.
+        let back = seed_worker!(&request, &org, "END-BACK", None).await;
+        activate!(&request, &back).await;
+        leaver_record(back.clone(), day(90)).await;
+        status(back.clone(), json!({ "to": "offboarding" })).await.assert_status_ok();
+        status(back.clone(), json!({ "to": "active" })).await.assert_status_ok();
+        assert_eq!(one(&ctx, format!("SELECT status FROM movements WHERE worker_pid = '{back}'")).await, "cancelled");
+        status(back.clone(), json!({ "to": "offboarding" })).await.assert_status_ok();
+        let ended = status(back.clone(), json!({ "to": "terminated" })).await;
+        assert_eq!(ended.status_code(), 200, "{}", ended.text());
+        assert_eq!(ended.json::<Value>()["terminated_on"], today().to_string());
+
+        // A record from before the change, with work after it: the day is asked for, and nothing is settled.
+        let worked = seed_worker!(&request, &org, "END-WORKED", None).await;
+        activate!(&request, &worked).await;
+        leaver_record(worked.clone(), day(9)).await;
+        set(&ctx, format!("INSERT INTO time_entries (pid, worker_pid, worked_on, minutes, kind, status) VALUES (gen_random_uuid(), '{worked}', '{}', 450, 'regular', 'approved')", day(2))).await;
+        status(worked.clone(), json!({ "to": "offboarding" })).await.assert_status_ok();
+        let refused = status(worked.clone(), json!({ "to": "terminated" })).await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(refused.text().contains("state last_day"), "{}", refused.text());
+        let stated = status(worked.clone(), json!({ "to": "terminated", "last_day": day(2) })).await;
+        assert_eq!(stated.status_code(), 200, "{}", stated.text());
+
+        // Ended before starting: out from the hire date, whether that is past or still to come.
+        for number in ["END-NOSTART", "END-NOSTART-LATER"] {
+            let never = seed_worker!(&request, &org, number, None).await;
+            let hired = if number == "END-NOSTART" { day(20) } else { today() + days(20) };
+            set(&ctx, format!("UPDATE workers SET hired_on = '{hired}' WHERE pid = '{never}'")).await;
+            let ended = status(never.clone(), json!({ "to": "terminated" })).await;
+            assert_eq!(ended.status_code(), 200, "{}", ended.text());
+            assert_eq!(ended.json::<Value>()["terminated_on"], hired.to_string(), "{number}");
+        }
+    })
+    .await;
+}
+
+/// An ending entered after the snapshot of its period was taken is counted by the next snapshot, once.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_leaver_recorded_late_is_counted_by_the_next_snapshot_once() {
+    use workforce_planning_management::tasks::snapshot::run_snapshot;
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let day = |n: i64| today() - days(n);
+        let worker = seed_worker!(&request, &org, "END-LATE", None).await;
+        activate!(&request, &worker).await;
+        set(&ctx, format!("UPDATE workers SET hired_on = '{}' WHERE pid = '{worker}'", day(400))).await;
+        let pool = workforce_planning_management::db::pool(&ctx);
+        run_snapshot(pool, day(10)).await.unwrap();
+        for body in [
+            json!({ "to": "offboarding" }),
+            json!({ "to": "terminated", "last_day": day(20) }),
+        ] {
+            request
+                .post(&format!("/api/workers/{worker}/status"))
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        run_snapshot(pool, day(2)).await.unwrap();
+        run_snapshot(pool, day(1)).await.unwrap();
+        let leavers = |on: jiff::civil::Date| {
+            one(&ctx, format!("SELECT sum(leavers) FROM headcount_snapshots WHERE organization_ref = '{org}' AND as_of = '{on}'"))
+        };
+        assert_eq!(leavers(day(2)).await, "1");
+        assert_eq!(leavers(day(1)).await, "", "no row for a department with nobody left and nothing new");
+    })
+    .await;
+}
+
+/// An ending takes its row locks before it writes an audit entry, so a change that holds a post while it writes its own entry is
+/// waited for and not deadlocked with.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn ending_waits_for_a_post_being_changed_without_deadlock() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let leaver = seed_worker!(&request, &org, "END-LOCK", None).await;
+        activate!(&request, &leaver).await;
+        let shift: Value = request
+            .post("/api/shifts")
+            .json(&json!({ "department": "engineering", "starts_at": format!("{}T08:00:00Z", today() + days(9)), "ends_at": format!("{}T16:00:00Z", today() + days(9)) }))
+            .await
+            .json();
+        request
+            .post(&format!("/api/shifts/{}/assignments", shift["pid"].as_str().unwrap()))
+            .json(&json!({ "worker_pid": leaver }))
+            .await
+            .assert_status_ok();
+        let seat: Value = request
+            .post("/api/positions")
+            .json(&json!({ "organization_ref": org, "cost_centre": "CC-LOCK", "title": "Engineer", "budget_fte_percent": 100, "funding_kind": "core" }))
+            .await
+            .json();
+        let seat = seat["pid"].as_str().unwrap().to_string();
+        request
+            .post(&format!("/api/positions/{seat}/status"))
+            .json(&json!({ "to": "approved" }))
+            .await
+            .assert_status_ok();
+        request
+            .put(&format!("/api/positions/{seat}/holder"))
+            .json(&json!({ "worker_pid": leaver }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{leaver}/status"))
+            .json(&json!({ "to": "offboarding" }))
+            .await
+            .assert_status_ok();
+        let ended = crate::while_locked::while_locked(
+            &ctx,
+            &seat,
+            "SELECT 1 FROM positions WHERE pid = $1 FOR UPDATE",
+            "INSERT INTO audit_logs (entity, entity_pid, action) VALUES ('position', $1, 'position_updated')",
+            request
+                .post(&format!("/api/workers/{leaver}/status"))
+                .json(&json!({ "to": "terminated" })),
+        )
+        .await;
+        assert_eq!(ended.status_code(), 200, "{}", ended.text());
+    })
+    .await;
+}

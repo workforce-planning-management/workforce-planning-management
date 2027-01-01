@@ -1,0 +1,113 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pid, name, purpose, confidentiality, received_by, expected_reply_business_days,\n                contact_channel, active\n           FROM concern_routes\n          WHERE organization_ref = $1 AND ($2 OR active)\n          ORDER BY name, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "purpose",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "purpose"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "confidentiality",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "confidentiality"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "received_by",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "received_by"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "expected_reply_business_days",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "expected_reply_business_days"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "contact_channel",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "contact_channel"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "active",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "concern_routes",
+            "name": "active"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "779842c7d24a2690ebcf2982808f82e16293a0745476a3da2ae9f2c8e8a3e9b0"
+}

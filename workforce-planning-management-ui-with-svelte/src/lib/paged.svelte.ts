@@ -57,10 +57,17 @@ export function createPagedLoader<T>(reader: () => PageReader<T>) {
     },
     /** Start over from page one (a different filter is a different list). */
     reset() {
+      guard.begin();
       pages = 1;
+      items = null;
+      next = null;
+      more = false;
+      loadingMore = false;
+      error = null;
+      moreError = null;
     },
     async showMore() {
-      if (items === null) return;
+      if (items === null || !more || loadingMore) return;
       const current = guard.begin();
       loadingMore = true;
       moreError = null;

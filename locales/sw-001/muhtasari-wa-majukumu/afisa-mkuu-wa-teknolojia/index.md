@@ -14,7 +14,7 @@
 | Mnyororo wa ugavi | `cargo deny` kwa leseni na makatazo, kreti za pamoja zilizobandikwa kwa toleo, orodha ya vipengele vya programu wakati wa toleo | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Mkataba wa API | OpenAPI, na jaribio linaloshindwa ikiwa njia iliyosajiliwa haijaandikwa | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Udhibiti wa ufikiaji | Sera huamua kwa kitendo pekee; vidhibiti na jedwali la njia lililoainishwa huamua haja ya kujua, na uchanganuzi wa chanzo hushindwa kwenye njia ya usomaji isiyoainishwa | [auth.md](../../../../spec/auth.md) |
-| Utendaji | [BENCHMARKS.md](../../../../BENCHMARKS.md) inarekodi kilichopimwa; mfumo wa kupima mzigo uliosambazwa umeundwa | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Utendaji | [BENCHMARKS.md](../../../../BENCHMARKS.md) inarekodi kilichopimwa | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Jinsi ya kuchangia
 

@@ -14,7 +14,7 @@
 | Cadwyn gyflenwi | `cargo deny` ar gyfer trwyddedau a gwaharddiadau, crates a rennir wedi'u pinio i fersiwn, bil defnyddiau meddalwedd wrth ryddhau | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Contract API | OpenAPI, a phrawf sy'n methu os nad oes dogfen ar gyfer llwybr cofrestredig | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Rheoli mynediad | Mae'r polisi'n penderfynu yn ôl gweithred yn unig; mae trinwyr a thabl llwybrau wedi'i ddosbarthu yn penderfynu'r angen i wybod, ac mae sgan o'r ffynhonnell yn methu ar lwybr darllen heb ei ddosbarthu | [auth.md](../../../../spec/auth.md) |
-| Perfformiad | Mae [BENCHMARKS.md](../../../../BENCHMARKS.md) yn cofnodi'r hyn a fesurwyd; crëwyd fframwaith profi llwyth dosbarthedig | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Perfformiad | Mae [BENCHMARKS.md](../../../../BENCHMARKS.md) yn cofnodi'r hyn a fesurwyd | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Sut i gyfrannu
 

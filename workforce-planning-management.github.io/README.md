@@ -19,11 +19,16 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 
 ## What it shows
 
+As of 2026-12-29, the site covers 53 locales. The addresses below use the same
+section names in every language. The source directories have translated names
+and are matched by `.locale-peer-id` (WPM-R311).
+
 | Route | Document |
 | --- | --- |
 | `/` | the landing page, [`locales/en-001/index.md`](../locales/en-001/index.md) |
 | `/<locale>/` | a locale's landing page, `locales/<locale>/index.md` (53 locales) |
-| `/<locale>/start/` | the guided tutorial, `locales/<locale>/start/index.md` |
+| `/<locale>/start/` | the guided tutorial |
+| `/<locale>/path-to-production/` | readiness estimates and what remains to be done |
 | `/compare/`, `/compare/<slug>/` | [`docs/compare/`](../docs/compare/index.md) (11 products, English) |
 | `/docs/` | [`index.md`](../index.md) |
 | `/readme/` | [`README.md`](../README.md) |
@@ -34,9 +39,9 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
 | `/family-bridges/` | [`docs/tutorials/family-bridges.md`](../docs/tutorials/family-bridges.md) |
 | `/spec/` | [`spec/index.md`](../spec/index.md) |
 | `/worldwide/` | [`spec/worldwide.md`](../spec/worldwide.md) |
-| `/<locale>/privacy/` | the privacy notice, `locales/<locale>/privacy/index.md` (53 locales), linked from every page's footer and from the application's |
+| `/<locale>/privacy/` | the privacy notice, linked from every page's footer and from the application's |
 | `/<locale>/for/` | a locale's list of role briefs (53 locales) |
-| `/<locale>/for/<role>/` | a role brief (11 roles in each locale; the directory name is translated) |
+| `/<locale>/for/<role>/` | a role brief (13 roles per locale, 689 briefs in total) |
 | `/search/`, `/<locale>/search/` | search, in the browser, over the static `/search-index/<language>.json` files (see "Search index" below) |
 | `/sitemap.xml`, `/sitemap-site.xml`, `/<locale>/sitemap.xml` | the index, the site's own documents, and one locale; canonical addresses only, so not `/` or `/search/` (WPM-T728) |
 | `/404.html` | the not-found page, in each catalogue's language |
@@ -49,10 +54,11 @@ does, and why, is [`../spec/github-pages-site.md`](../spec/github-pages-site.md)
   text size (all 7) and share. Choosing a language opens the same page in that
   locale, matched by its `.locale-peer-id`; a page with no translation of itself opens
   the locale's landing page, or its list of briefs.
-- The site's own words are in `src/content/locales/` (`en-001`, `cy-001`, `zh-001`, `ar-001`, `hi-001`) and
-  read through `ui(locale)` in `src/lib/i18n.ts`; a test checks that every catalogue has
-  every key. Other locales read English. The translations were written by an AI
-  assistant and have not been reviewed by a native speaker.
+- The site's own words are in `src/content/locales/`. The `ui(locale)` function in
+  `src/lib/i18n.ts` looks for an exact match (`pt-br` or `zh-tw`), then the language
+  (`cy-gb` uses `cy-001`). English is the fallback for an unknown language.
+  A test checks that every catalogue has every key. AI assistants wrote the translations,
+  which await native-speaker review.
 - A landing page is plain Markdown: a section's list becomes cards, a numbered list
   steps, and a paragraph of only links a row of buttons.
 - `<html lang dir>` are the page's locale from the first paint; the CSS uses logical

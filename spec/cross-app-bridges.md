@@ -39,8 +39,14 @@ copying a record and without carrying a personal field outward**.
 The three apps (WPM, PPM, CRM) are being harmonized together. The product owner fixed these points for all three; WPM records them
 here and builds its half. They sit inside WPM-D134 to D141: references and counts only, the caller's own token, one owner per fact.
 
-1. **Programme identity.** A PPM plan's `pid` (a UUID) is named in WPM as `programme_ref = "thing:<ppm plan pid>"`. WPM keeps no copy
-   of the plan; it holds the reference where it already held a programme's `thing:` URN (demand claims, post funding, positions).
+1. **Programme identity (extended for WPM-R258, 2026-12-30).** A PPM plan's `pid` (a UUID) is named in WPM as
+   `programme_ref = "thing:<ppm plan pid>"`. WPM keeps no copy of the plan; it holds the reference where it already held a
+   programme's `thing:` URN (demand claims, post funding, positions). Under WPM-R258 (`WPM-T561`), WPM's demand endpoints
+   (`PUT /api/programme-demands`, `POST /api/capacity/peer-demand`, `POST /api/capacity/start-check`, `POST /api/capacity/start-decisions`,
+   and `POST /api/capacity/what-if`) also accept `programme:<id>`, `product:<id>`, and `service:<id>` URNs alongside legacy
+   `thing:<uuid>`, inferring `demand_source_kind` (`programme`, `product`, or `service`) strictly from the URN prefix.
+   **PPM contract note (unverified, WPM-D136):** PPM currently sends `thing:<ppm plan pid>` only; agreeing when PPM sends
+   `product:` or `service:` references (or an explicit `demand_source_kind` field) belongs to PPM and is not changed from here.
 2. **The pool link.** WPM's `skill_pools.peer_pool_ref` holds the **PPM pool's pid**; PPM holds the **WPM pool's pid** in its own
    `peer_pool_ref`. Each side sets its half by hand (WPM-D139).
 3. **PPM → WPM demand and supply.** PPM calls the existing `POST /api/capacity/peer-demand` with `{pool_pid: <WPM pool pid>,

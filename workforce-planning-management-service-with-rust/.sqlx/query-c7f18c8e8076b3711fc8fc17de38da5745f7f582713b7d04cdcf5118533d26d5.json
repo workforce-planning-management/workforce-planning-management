@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT position_pid, category,\n                  starts_on AS \"starts_on: SqlDate\",\n                  ends_on AS \"ends_on: SqlDate\",\n                  actual_ended_on AS \"actual_ended_on: SqlDate\",\n                  end_plan\n             FROM position_temporary_covers\n            WHERE organization_ref = $1\n            ORDER BY position_pid, starts_on, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "position_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "category",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "starts_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "ends_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "ends_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "actual_ended_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "actual_ended_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "end_plan",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "end_plan"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "c7f18c8e8076b3711fc8fc17de38da5745f7f582713b7d04cdcf5118533d26d5"
+}

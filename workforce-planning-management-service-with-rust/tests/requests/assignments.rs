@@ -585,7 +585,6 @@ async fn the_tables_found_by_the_inventory_are_exported_and_erased() {
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 async fn the_hire_and_termination_events_carry_the_person_ref_and_the_overlap_check_says_only_yes_or_no()
  {
-    use workforce_planning_management::rules::bridge::HANDOFF_KEYS;
     use workforce_planning_management::streaming::recent_envelopes;
     crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
@@ -603,16 +602,16 @@ async fn the_hire_and_termination_events_carry_the_person_ref_and_the_overlap_ch
         let w = made["pid"].as_str().unwrap().to_string();
         activate!(&request, &w).await;
 
-        // A worker made directly tells the other apps who became an employee, where and when, and nothing else.
+        // Pin the three fields of WPM-R207 independently of the service's own list.
         let hired = recent_envelopes(200).into_iter().find(|e| e.kind == "worker_hired" && e.pid == w).expect("a worker_hired event");
         let data = hired.data.expect("the event carries data");
         let mut keys: Vec<_> = data.as_object().unwrap().keys().cloned().collect();
         keys.sort();
-        assert_eq!(keys, HANDOFF_KEYS);
+        assert_eq!(keys, ["effective_on", "organization_ref", "person_ref"]);
         assert_eq!((data["person_ref"].as_str(), data["organization_ref"].as_str(), data["effective_on"].as_str()), (Some(person.as_str()), Some(org.as_str()), Some("2026-01-05")));
         assert!(!data.to_string().contains("Bridge Person") && !data.to_string().contains("care"), "no name, no department");
 
-        // The overlap check: yes for the worker, no for a stranger, nothing for a person not named.
+        // WPM-R208 answers only for distinct supplied references.
         let stranger = crate::requests::a_person();
         let check = |refs: Vec<String>| {
             let request = &request;
@@ -628,10 +627,14 @@ async fn the_hire_and_termination_events_carry_the_person_ref_and_the_overlap_ch
             assert_eq!(check(bad).await.status_code(), 422);
         }
 
-        // The audit entry carries counts, not references.
-        let leaked = scalar(&ctx, format!("SELECT count(*) AS n FROM audit_logs WHERE entity = 'bridge' AND snapshot::text LIKE '%{person}%'")).await;
-        let logged = scalar(&ctx, "SELECT count(*) AS n FROM audit_logs WHERE entity = 'bridge' AND action = 'bridge_overlap_checked'".to_string()).await;
-        assert_eq!((leaked, logged >= 1), (0, true));
+        // One entry for the accepted request, counting each person once. No references or other fields.
+        let logged: Vec<Value> = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE entity = 'bridge' AND action = 'bridge_overlap_checked'",
+        ).fetch_all(&ctx.db).await.unwrap();
+        assert_eq!(logged, [json!({ "asked": 2, "workers": 1 })]);
+        let full: Vec<_> = (0..500).map(|_| crate::requests::a_person()).collect();
+        let boundary: Value = check(full).await.json();
+        assert_eq!(boundary["results"].as_array().unwrap().len(), 500);
 
         // Termination tells the other apps the same three things (plus the status change the event always had).
         for to in ["offboarding", "terminated"] {
@@ -863,6 +866,48 @@ async fn raising_a_workers_fte_counts_their_other_assignments() {
         );
         set(50).await.assert_status_ok();
         set(60).await.assert_status_ok();
+    })
+    .await;
+}
+
+// WPM-R323, WPM-T877: a notice that was withdrawn says nothing about when the person later leaves.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_withdrawn_notice_does_not_date_a_later_ending() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let w = seed_worker!(
+            &request,
+            &org,
+            format!("WN-{}", uuid::Uuid::new_v4().simple()),
+            None
+        )
+        .await;
+        activate!(&request, &w).await;
+        let to = |status: &'static str| {
+            let (request, w) = (&request, &w);
+            async move {
+                request
+                    .post(&format!("/api/workers/{w}/status"))
+                    .json(&json!({ "to": status }))
+                    .await
+            }
+        };
+        request
+            .post(&format!("/api/workers/{w}/movements"))
+            .json(
+                &json!({ "kind": "leaver", "effective_on": "2026-06-01", "reason": "resignation" }),
+            )
+            .await
+            .assert_status_ok();
+        to("offboarding").await.assert_status_ok();
+        to("active").await.assert_status_ok();
+        to("offboarding").await.assert_status_ok();
+        to("terminated").await.assert_status_ok();
+        let worker: serde_json::Value = request.get(&format!("/api/workers/{w}")).await.json();
+        let today = workforce_planning_management::dates::today().to_string();
+        assert_eq!(worker["terminated_on"], json!(today), "{worker}");
     })
     .await;
 }

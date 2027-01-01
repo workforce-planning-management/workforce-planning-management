@@ -1,11 +1,11 @@
 # Personal-data inventory
 
 Every table that is keyed to a person, and what happens to it on a subject-access request and on erasure. **Generated** by
-`workforce-planning-management-service-with-rust/tests/personal_data_inventory.rs` from the migrations and `src/controllers/privacy.rs`;
-do not edit by hand. Rewrite it with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`; the test fails when it is out of date.
+`workforce-planning-management-service-with-rust/tests/checks/personal_data_inventory.rs` from the migrations and the export and erasure code.
+Do not edit by hand. Regenerate with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`. The test fails on a stale copy.
 
 - **Export**: the table is in `GET /api/workers/{pid}/subject-access` (or, for applicants, `GET /api/candidates/{pid}/subject-access`).
-- **Erasure**: a statement in `erasure_statements` deletes or scrubs it when a worker is erased (WPM-D22).
+- **Erasure**: the erasure transaction deletes or scrubs it when a worker is erased (WPM-D22).
 - **Retention**: the table is on the retention schedule ([retention-schedule.md](retention-schedule.md)); a soft-deleted row is removed for good after its horizon.
 - A table with neither erasure nor retention, or no export, carries the reason in the last column.
 - A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) is not listed: the same test
@@ -13,14 +13,14 @@ do not edit by hand. Rewrite it with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENT
 
 **What this does not cover.** A table is listed because it has a column that names a person (`worker_pid`, `person_ref` and the others in the test). Personal data in a
 free-text column of a table that is not keyed to a person, a table linked by some other name, and whether an export or erasure statement is *right* are for a reviewer.
-Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant before consent expires is not built.
+Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant who was never hired, before consent expires, is not built. Erasing a worker erases their own applicant record (WPM-D296).
 
 | Table | Linked by | Export | Erasure | Retention | Reason, where something is missing |
 | --- | --- | --- | --- | --- | --- |
 | `adjustment_requests` | `worker_pid` | yes | yes | wellbeing |  |
 | `allocations` | `worker_pid` | yes | yes | timeandleave |  |
 | `announcement_reads` | `worker_pid` | yes | yes | none |  |
-| `applications` | `candidate_pid` | yes | no | recruitment | Kept on erasure: An applicant's record, on the recruitment schedule with its candidate; erasing an applicant is a separate route. |
+| `applications` | `candidate_pid` | yes | yes | recruitment |  |
 | `appraisal_nominations` | `rater_pid` | yes | no | performance | Kept on erasure: Who was asked for a 360 view: two pids that identify no one once the person is erased. The comment is scrubbed. |
 | `appraisals` | `worker_pid` | yes | yes | performance |  |
 | `assessments` | `subject_pid` | yes | yes | learning |  |
@@ -64,7 +64,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `movements` | `worker_pid` | yes | yes | none |  |
 | `notifications` | `worker_pid` | yes | yes | none |  |
 | `onboarding_items` | `worker_pid` | yes | yes | recruitment |  |
-| `organization_memberships` | `worker_pid`, `person_ref` | yes | yes | none |  |
+| `organization_memberships` | `worker_pid`, `person_ref` | yes | yes | employment |  |
 | `padr_versions` | `worker_pid` | yes | yes | performance |  |
 | `path_enrollments` | `worker_pid` | yes | yes | learning |  |
 | `pay_information_requests` | `worker_pid` | yes | yes | pay |  |

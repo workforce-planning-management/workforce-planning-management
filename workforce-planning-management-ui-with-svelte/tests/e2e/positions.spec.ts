@@ -2,6 +2,7 @@
 // an unknown FTE says unknown, a withheld figure says withheld, a reader who is not HR sees whether a seat is held and not by whom,
 // and a refused move shows the service's words. The API is stubbed per test.
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { WORKER, stubSignedIn } from "./support";
 
@@ -447,11 +448,95 @@ test.describe("Positions", () => {
     await page.route(`**/api/proxy/positions/${SEAT.pid}/holders`, (route) =>
       route.fulfill({ status: 403, json: { code: "forbidden" } }),
     );
+    await page.route(
+      `**/api/proxy/positions/${SEAT.pid}/temporary-covers`,
+      (route) => route.fulfill({ status: 403, json: { code: "forbidden" } }),
+    );
     await page.goto("/positions");
     await page.getByTestId(`holders-${SEAT.pid}`).click();
     await expect(page.getByTestId("position-list")).toContainText(
       "Support Engineer",
     );
     await expect(page.getByTestId("position-holders")).toHaveCount(0);
+    await expect(page.getByTestId("position-covers")).toHaveCount(0);
+  });
+
+  test("records the end of a temporary cover, once asked (WPM-R291)", async ({
+    page,
+  }) => {
+    const cover = {
+      pid: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      category: "acting_up",
+      substantive_position_pid: null,
+      starts_on: "2026-01-05",
+      ends_on: null,
+      actual_ended_on: null as string | null,
+      end_plan: "not_decided",
+    };
+    const ended: unknown[] = [];
+    await page.route(
+      "**/api/proxy/positions/establishment?organization=*",
+      (route) =>
+        route.fulfill({
+          json: { small_group_floor: null, cost_centres: [], derivation: "" },
+        }),
+    );
+    await page.route("**/api/proxy/positions?organization=*", (route) =>
+      route.fulfill({
+        json: { states: [], positions: [{ ...SEAT, held: true }] },
+      }),
+    );
+    await page.route(`**/api/proxy/positions/${SEAT.pid}/holders`, (route) =>
+      route.fulfill({ status: 403, json: { code: "forbidden" } }),
+    );
+    await page.route(
+      `**/api/proxy/positions/${SEAT.pid}/temporary-covers`,
+      (route) =>
+        route.fulfill({
+          json: { position_pid: SEAT.pid, covers: [cover], summary: {} },
+        }),
+    );
+    await page.route(
+      `**/api/proxy/temporary-covers/${cover.pid}/end`,
+      (route) => {
+        const body = route.request().postDataJSON();
+        ended.push(body);
+        cover.actual_ended_on = body.actual_ended_on;
+        cover.end_plan = body.end_plan;
+        return route.fulfill({ json: { pid: cover.pid } });
+      },
+    );
+    await page.goto("/positions");
+    await page.getByTestId(`holders-${SEAT.pid}`).click();
+    const row = page.getByTestId(`cover-${cover.pid}`);
+    await expect(row).toContainText("Not recorded as ended");
+
+    await page.getByTestId(`cover-end-${cover.pid}`).click();
+    await page.getByTestId("cover-ended-on").fill("2026-06-01");
+    await page.getByTestId("cover-end-plan").selectOption("return");
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByTestId("cover-end-form").getByRole("button").click();
+
+    await expect
+      .poll(() => ended)
+      .toEqual([{ actual_ended_on: "2026-06-01", end_plan: "return" }]);
+    await expect(row).toContainText("Holder returns");
+    await expect(page.getByTestId(`cover-end-${cover.pid}`)).toHaveText(
+      "Correct the end",
+    );
+
+    // WCAG 2 A/AA with the table and its form open, in light and dark.
+    await page.getByTestId(`cover-end-${cover.pid}`).click();
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.evaluate((chosen) => {
+        document.documentElement.dataset.theme = chosen;
+      }, theme);
+      const axe = await new AxeBuilder({ page })
+        .include('[data-testid="position-covers"]')
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(axe.violations, `temporary cover axe (${theme})`).toEqual([]);
+    }
   });
 });

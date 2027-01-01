@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, from_state, to_state, moved_on AS \"moved_on: SqlDate\", start_known,\n                  decided_by_role, reason, decide_by AS \"decide_by: SqlDate\", funding_confirmed_by\n             FROM requisition_status_moves\n            WHERE requisition_pid = $1\n            ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "from_state",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "from_state"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "to_state",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "to_state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "moved_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "moved_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "start_known",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "start_known"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "decided_by_role",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "decided_by_role"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "reason",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "decide_by: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "decide_by"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "funding_confirmed_by",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "funding_confirmed_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b18527b2c7762c8eadde98cf8713c797495bc771cd31e7d16d1d54b6f9f62fa6"
+}

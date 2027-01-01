@@ -258,6 +258,17 @@ async fn the_information_pack_gives_floored_counts_hides_what_could_be_subtracte
             assert_eq!(status.status_code(), 200, "{}", status.text());
         }
 
+        // An offer accepted is not yet a filled post (WPM-R324).
+        let made: Value = request
+            .post("/api/requisitions")
+            .json(&json!({ "organization_ref": org, "department": dept, "job_title": "Carer accepted", "headcount": 2, "salary_min_minor": 2_000_000, "salary_max_minor": 3_000_000, "salary_currency": "GBP" }))
+            .await
+            .json();
+        for to in ["open", "interviewing", "offer", "accepted"] {
+            let status = request.post(&format!("/api/requisitions/{}/status", made["pid"].as_str().unwrap())).json(&json!({ "to": to })).await;
+            assert_eq!(status.status_code(), 200, "{to}: {}", status.text());
+        }
+
         let body: Value = request
             .post("/api/recognised-bodies")
             .json(&json!({ "organization_ref": org, "name": format!("Pack Union {tag}"), "kind": "union", "basis": "statutory", "recognised_on": "2019-03-01", "contact_role": "Head of Employee Relations" }))
@@ -280,7 +291,7 @@ async fn the_information_pack_gives_floored_counts_hides_what_could_be_subtracte
         // Twelve in band 5 and thirteen with none recorded: both shown, and none is called zero.
         assert_eq!(by("by_pay_band", "B5")["headcount"], json!({ "kind": "shown", "count": 12 }));
         assert_eq!(by("by_pay_band", "not_recorded")["headcount"], json!({ "kind": "shown", "count": 13 }));
-        assert_eq!(full["vacancies"], json!({ "kind": "shown", "open_posts": 4 }));
+        assert_eq!(full["vacancies"], json!({ "kind": "shown", "open_posts": 6 }));
         assert_eq!(full["pack"]["starters_last_year"], json!({ "kind": "withheld" }), "nobody started in the last year, which is under the floor, not a nought");
 
         // A unit of four people gives nothing; a unit defined by location cannot be matched to vacancies and says so.

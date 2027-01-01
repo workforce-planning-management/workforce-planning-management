@@ -87,6 +87,7 @@
     ["/positions", "nav.positions"],
     ["/allocations", "nav.allocations"],
     ["/workforce", "nav.workforce"],
+    ["/analysis", "nav.analysis"],
     ["/contingent", "nav.contingent"],
     ["/capacity", "nav.capacity"],
     ["/resilience", "nav.resilience"],
@@ -103,10 +104,12 @@
     ["/skill-gaps", "nav.skillGaps"],
     ["/cpd", "nav.cpd"],
     ["/planning", "nav.planning"],
+    ["/planning-overview", "nav.planningOverview"],
     ["/change", "nav.change"],
     ["/mentorship", "nav.mentorship"],
     ["/wellbeing", "nav.wellbeing"],
     ["/privacy", "nav.privacy"],
+    ["/webhooks", "nav.webhooks"],
     ["/payroll", "nav.payroll"],
     ["/payroll-compliance", "nav.payrollCompliance"],
     ["/benchmarks", "nav.benchmarks"],
@@ -337,7 +340,7 @@
 </nav>
 
 {#if page.data.demo && !page.url.pathname.includes("/signin")}
-  {@const here = stepAt(splitLocale(page.url.pathname).rest)}
+  {const here = $derived(stepAt(splitLocale(page.url.pathname).rest))}
   <aside
     class="demo-banner"
     aria-label={t("demo.label")}
@@ -407,7 +410,7 @@
   </nav>
 </Drawer>
 
-<div class="saving" class:shown={slow} aria-live="polite" data-testid="saving">{slow ? t("common.saving") : ""}</div>
+<div class={["saving", { shown: slow }]} aria-live="polite" data-testid="saving">{slow ? t("common.saving") : ""}</div>
 
 <main id="main" tabindex="-1" bind:this={mainElement}>
   {#if page.data.organizationsUnread}

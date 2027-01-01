@@ -60,19 +60,6 @@ impl Task for PolicyReminders {
 /// A database error.
 pub async fn send_reminders(ctx: &AppContext, as_of: Date, days_ahead: i64) -> Result<usize> {
     let mut sent = 0;
-    // Versions already reminded, per worker: (worker, version).
-    let told: BTreeSet<(Uuid, String)> =
-        sqlx::query!("SELECT worker_pid, data FROM notifications WHERE kind = 'policy_due'")
-            .fetch_all(crate::db::pool(ctx))
-            .await?
-            .into_iter()
-            .filter_map(|n| {
-                Some((
-                    n.worker_pid,
-                    n.data.get("version_pid")?.as_str()?.to_string(),
-                ))
-            })
-            .collect();
     for policy in sqlx::query!("SELECT pid, organization_ref, name FROM policies ORDER BY id")
         .fetch_all(crate::db::pool(ctx))
         .await?
@@ -102,10 +89,17 @@ pub async fn send_reminders(ctx: &AppContext, as_of: Date, days_ahead: i64) -> R
         .await?
         .into_iter()
         .collect();
+        // Skip earlier reminders in the staff query. Only the insert can settle a race (WPM-T851).
         let staff = sqlx::query!(
             "SELECT pid, department, job_title, hired_on, terminated_on
-               FROM workers WHERE organization_ref = $1 AND deleted_at IS NULL",
+               FROM workers w WHERE organization_ref = $1 AND deleted_at IS NULL
+                AND NOT EXISTS (
+                    SELECT 1 FROM notifications n
+                     WHERE n.worker_pid = w.pid AND n.kind = 'policy_due' AND NOT n.repeats_reminder
+                       AND n.data->>'version_pid' = $2
+                )",
             policy.organization_ref,
+            version.pid.to_string(),
         )
         .fetch_all(crate::db::pool(ctx))
         .await?;
@@ -119,8 +113,7 @@ pub async fn send_reminders(ctx: &AppContext, as_of: Date, days_ahead: i64) -> R
                 version.audience_value.as_deref(),
                 &worker.department,
                 &worker.job_title,
-            ) || told.contains(&(worker.pid, version.pid.to_string()))
-            {
+            ) {
                 continue;
             }
             // Days that are out of range leave the day due unknown: no reminder is invented (RCA-IN-6).
@@ -142,18 +135,24 @@ pub async fn send_reminders(ctx: &AppContext, as_of: Date, days_ahead: i64) -> R
                 }
                 rules::Standing::Done { .. } => continue,
             };
-            crate::db::notify(
-                &mut *crate::db::pool(ctx).acquire().await?,
+            let inserted = sqlx::query!(
+                "INSERT INTO notifications (pid, worker_pid, kind, body, data)
+                 VALUES ($1, $2, 'policy_due', $3, $4)
+                 ON CONFLICT (worker_pid, (data->>'version_pid'))
+                 WHERE kind = 'policy_due' AND NOT repeats_reminder DO NOTHING",
+                Uuid::new_v4(),
                 worker.pid,
-                "policy_due",
-                &format!(
+                format!(
                     "Please acknowledge the policy \"{}\" by {due}.",
                     policy.name
                 ),
                 serde_json::json!({ "version_pid": version.pid, "due_on": due }),
             )
+            .execute(crate::db::pool(ctx))
             .await?;
-            crate::controllers::tally::bump(&mut sent);
+            if inserted.rows_affected() == 1 {
+                crate::controllers::tally::bump(&mut sent);
+            }
         }
     }
     Ok(sent)

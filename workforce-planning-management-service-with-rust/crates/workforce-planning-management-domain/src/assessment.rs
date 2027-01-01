@@ -319,7 +319,7 @@ mod tests {
         assert!(!category_permits("aptitude", "vibes"));
     }
 
-    /// The lifecycle: forward moves only, cancel from any open state,
+    /// WPM-R20: The lifecycle: forward moves only, cancel from any open state,
     /// terminal states stuck, no self-transition.
     #[test]
     fn assessment_lifecycle() {

@@ -162,4 +162,34 @@ describe("the proxy route", () => {
     expect(response.status).toBe(400);
     expect(fetchStub).not.toHaveBeenCalled();
   });
+
+  it("answers 413 for an oversized body before calling upstream", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/lib/server/config", () => ({
+      WORKFORCE_PLANNING_MANAGEMENT_API_URL: "http://real.test",
+      WORKFORCE_PLANNING_MANAGEMENT_DEMO_API_URL: "",
+      AUTH_API_URL: "http://auth.test",
+      WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL: "",
+    }));
+    const { POST } =
+      await import("../../src/routes/api/proxy/[...path]/+server");
+    const fetchStub = vi.fn();
+    const response = await POST({
+      request: new Request("http://ui.test/api/proxy/workers", {
+        method: "POST",
+        headers: {
+          "sec-fetch-site": "same-origin",
+          "content-type": "application/json",
+          "content-length": String(3 * 1024 * 1024),
+        },
+        body: "{}",
+      }),
+      params: { path: "workers" },
+      url: new URL("http://ui.test/api/proxy/workers"),
+      locals: { sessionId: null },
+      fetch: fetchStub as unknown as typeof fetch,
+    } as unknown as Parameters<typeof POST>[0]);
+    expect(response.status).toBe(413);
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
 });

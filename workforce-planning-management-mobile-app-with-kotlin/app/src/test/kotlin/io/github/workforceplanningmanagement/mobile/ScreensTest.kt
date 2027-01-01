@@ -107,6 +107,26 @@ class ScreensTest {
         assertEquals("future-requested", cancelled)
     }
 
+    @Test fun aFailedCancelIsShownOnTheRequestItIsAbout() {
+        timeOff(s = state.copy(cancelFailure = "future-requested" to Failure.Refused(422, "it has started")))
+        rule.onNodeWithTag("time-off").performScrollToNode(androidx.compose.ui.test.hasTestTag("request-future-requested"))
+        rule.onNode(
+            hasText("it has started", substring = true) and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("request-future-requested")),
+            useUnmergedTree = true,
+        ).assertExists()
+    }
+
+    @Test fun aChosenDateIsSaidByItsButton() {
+        requestLeave(LeaveDraft("annual", LocalDate.of(2026, 12, 21), null))
+        fun said(part: String) = androidx.compose.ui.test.SemanticsMatcher("state says $part") {
+            it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.StateDescription) { null }
+                ?.contains(part) == true
+        }
+        rule.onNodeWithTag("date-start").assert(said("2026"))
+        rule.onNodeWithTag("date-end").assert(said("Choose"))
+    }
+
     @Test fun theYearButtonsSayTheYear() {
         timeOff()
         rule.onNodeWithContentDescription("Previous year, 2025").assertExists()

@@ -30,6 +30,10 @@ enum Words {
         return text.isEmpty || text == key ? nil : text
     }
 
+    /// A year is passed as text: as a number it would be grouped, and spoken as "2,025".
+    static func previousYear(_ year: Int) -> String { L("year.previous", String(year)) }
+    static func nextYear(_ year: Int) -> String { L("year.next", String(year)) }
+
     /// "N calendar days" (WPM-R282: every figure says calendar days).
     static func days(_ n: Int) -> String { L("days.count", n) }
 

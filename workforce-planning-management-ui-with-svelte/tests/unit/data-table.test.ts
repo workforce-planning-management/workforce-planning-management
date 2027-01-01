@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The data tables: every locale supplies every string the grid needs, and only the tables
-// named here offer an export (WPM-R133, WPM-D84).
+// The data tables: every locale supplies every string the grid needs, falling back to the
+// Lily label pack (WPM-R135), and only the tables named here offer an export (WPM-R133, WPM-D84).
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

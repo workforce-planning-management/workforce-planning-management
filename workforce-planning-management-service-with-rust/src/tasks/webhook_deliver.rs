@@ -17,7 +17,7 @@ use tokio::task::JoinSet;
 
 use crate::controllers::tally::bump;
 use crate::models::_entities::{webhook_deliveries, webhook_subscriptions};
-use crate::rules::webhook::{self as rules, Next};
+use crate::rules::webhook::{self as rules, Disposition};
 use crate::sql_time::SqlTimestamp;
 
 /// Limit memory and the number of outstanding requests independently of subscriber count.
@@ -34,15 +34,17 @@ const CLAIM_LEASE: Duration = Duration::from_secs(300);
 // The lease outlasts the run, or a second run would send what the first still holds (WPM-T788).
 const _: () = assert!(CLAIM_LEASE.as_secs() > SENDING.as_secs() + ONE_SEND.as_secs());
 
-/// What one run did.
+/// What one run did (WPM-R249, WPM-D197).
 #[derive(Debug, Default, Clone, Serialize, PartialEq, Eq)]
 pub struct Summary {
-    /// Delivered.
+    /// Accepted by the subscriber.
     pub delivered: usize,
-    /// Will be tried again.
+    /// Deferred with retries remaining; will be tried again.
     pub retrying: usize,
-    /// Given up on.
-    pub failed: usize,
+    /// Rejected permanently by the subscriber (or subscription off); not retried.
+    pub rejected: usize,
+    /// Deferred delivery that ran out of retries; given up and eligible for replay.
+    pub given_up: usize,
     /// Due, and left for the next run: the subscriber failed just before, or the run was out of time.
     pub waiting: usize,
 }
@@ -90,9 +92,10 @@ pub async fn run(ctx: &AppContext, now: Timestamp) -> Result<Summary> {
             Ok(Ok(outcomes)) => {
                 for outcome in outcomes {
                     bump(match outcome {
-                        Some(Next::Delivered) => &mut summary.delivered,
-                        Some(Next::Retry(_)) => &mut summary.retrying,
-                        Some(Next::GiveUp) => &mut summary.failed,
+                        Some(Disposition::Accepted) => &mut summary.delivered,
+                        Some(Disposition::Retry(_)) => &mut summary.retrying,
+                        Some(Disposition::Rejected) => &mut summary.rejected,
+                        Some(Disposition::GivenUp) => &mut summary.given_up,
                         None => &mut summary.waiting,
                     });
                 }
@@ -126,7 +129,8 @@ async fn claim(
            SELECT d.created_at AS "created_at: _", d.updated_at AS "updated_at: _",
                   d.id, d.pid, d.subscription_pid, d.event_id, d.kind, d.subject, d.data,
                   d.occurred_at AS "occurred_at: _", d.status, d.attempts, d.last_status, d.last_error,
-                  d.next_attempt_at AS "next_attempt_at: _", d.delivered_at AS "delivered_at: _"
+                  d.next_attempt_at AS "next_attempt_at: _", d.delivered_at AS "delivered_at: _",
+                  d.replay_id
              FROM ranked JOIN webhook_deliveries d USING (id)
             WHERE ranked.turn <= $2 AND d.status = 'pending' AND d.next_attempt_at <= $1
             ORDER BY ranked.turn, d.next_attempt_at, d.id
@@ -169,7 +173,7 @@ async fn send_in_turn(
     ctx: AppContext,
     clock: Clock,
     due: Vec<webhook_deliveries::Model>,
-) -> Result<Vec<Option<Next>>> {
+) -> Result<Vec<Option<Disposition>>> {
     let mut outcomes = Vec::with_capacity(due.len());
     let mut waiting = Vec::new();
     let mut stopped = false;
@@ -183,7 +187,7 @@ async fn send_in_turn(
         if next.is_none() {
             waiting.push(delivery.id);
         }
-        stopped = matches!(next, None | Some(Next::Retry(_)));
+        stopped = matches!(next, None | Some(Disposition::Retry(_)));
         outcomes.push(next);
     }
     if !waiting.is_empty() {
@@ -210,7 +214,7 @@ async fn attempt(
     ctx: &AppContext,
     clock: Clock,
     delivery: &webhook_deliveries::Model,
-) -> Result<Option<Next>> {
+) -> Result<Option<Disposition>> {
     let allow_local =
         !ctx.environment.is_production_like() || ctx.environment.to_string() == "demo";
     let lookup = sqlx::query_as!(
@@ -238,19 +242,20 @@ async fn attempt(
         }
     };
     let next = if reason.as_deref() == Some("subscription off") {
-        Next::GiveUp
+        Disposition::Rejected
     } else {
-        rules::after_attempt(status, attempts)
+        rules::classify_attempt(status, attempts)
     };
     let last_error = match next {
-        Next::Delivered => None,
+        Disposition::Accepted => None,
         _ => reason.or_else(|| status.map(|s| format!("HTTP {s}"))),
     };
     let ended = clock.now()?;
     let (state, delivered_at, next_attempt_at) = match next {
-        Next::Delivered => ("delivered", Some(ended), None),
-        Next::Retry(wait) => ("pending", None, Some(retry_time(ended, wait)?)),
-        Next::GiveUp => ("failed", None, None),
+        Disposition::Accepted => ("delivered", Some(ended), None),
+        Disposition::Retry(wait) => ("pending", None, Some(retry_time(ended, wait)?)),
+        Disposition::Rejected => ("rejected", None, None),
+        Disposition::GivenUp => ("given_up", None, None),
     };
     sqlx::query!(
         "UPDATE webhook_deliveries
@@ -356,13 +361,16 @@ async fn send(
         return SendOutcome::Failed("invalid signing time");
     };
     let header = rules::signature(secret.as_bytes(), now.as_second(), body.as_bytes());
-    let request = http
+    let mut request = http
         .post(&subscription.url)
         .header("content-type", "application/json")
         .header("x-wpm-event", &delivery.kind)
         .header("x-wpm-delivery", delivery.pid.to_string())
-        .header("x-wpm-signature", header)
-        .body(body);
+        .header("x-wpm-signature", header);
+    if let Some(replay_id) = delivery.replay_id {
+        request = request.header(rules::REPLAY_HEADER, replay_id.to_string());
+    }
+    let request = request.body(body);
     // DNS, signing and client construction can also take us past the deadline.
     if clock.started.elapsed() >= SENDING {
         return SendOutcome::Deferred;

@@ -115,8 +115,8 @@ pub(super) async fn set_target(
 }
 
 /// `GET /api/workforce-plans/{pid}/organization-diff` — the live structure of the plan's organization against its target:
-/// layers, span of control, and each role added, removed, moved or resized. Counts of people under the floor are withheld; no
-/// person is named.
+/// layers, span of control, and each role added, removed, moved or resized. Counts of people under the floor are withheld, with whatever
+/// would give them back; no person is named.
 #[debug_handler]
 pub(super) async fn organization_diff(
     State(ctx): State<AppContext>,
@@ -159,7 +159,7 @@ pub(super) async fn organization_diff(
         "diff": diff,
         "derivation": "The live side is the workers employed today in the plan's organization, reduced to a manager link, a department and a title before anything is \
                        compared. The target side is the plan's roles and their headcounts. Roles match on title, ignoring case. A count of people under the floor \
-                       is withheld, and so is the change that would give it back. Span of control is reports per manager seat, rounded up for the widest. No person is \
+                       is withheld, and so is whatever would give it back: the change, another role's count, or the current headcount and span. Span of control is reports per manager seat, rounded up for the widest. No person is \
                        named, and cost and skills are not compared here.",
     }))
 }

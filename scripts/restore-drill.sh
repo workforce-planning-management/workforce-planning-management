@@ -11,7 +11,7 @@
 #
 # What it does:
 #   1. migrate and seed a source database;
-#   2. back it up, and fingerprint every table at that moment;
+#   2. back it up, check that what was written is encrypted, and fingerprint every table at that moment;
 #   3. start the service on the source, terminate and ERASE a worker (an erasure
 #      made AFTER the backup), and export the erasure ledger as the cron job would;
 #   4. check restore.sh refuses a missing ledger and each kind of non-empty target (a table in
@@ -138,6 +138,14 @@ plain="$(DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" WORKFORCE_PLANNING_MANAGEMENT
 ( umask 077; openssl rand -base64 48 > "$work/backup.key" )
 export WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE="$work/backup.key"
 dump="$(DB_URL="$SRC_URL" DATABASE_URL="$SRC_URL" BACKUP_RETENTION_DAYS=35 "$here/backup.sh" "$work/backups")"
+# That the path is encrypted is checked, not assumed (WPM-R117): the archive is not one pg_restore can read without the key,
+# and no file the backup left behind is.
+[ "$(head -c 8 "$dump")" = "Salted__" ] || fail "the backup made with a key is not encrypted: $dump"
+if pg_restore --list "$dump" >/dev/null 2>&1; then fail "pg_restore reads the encrypted backup without the key"; fi
+for left in "$work/backups"/* "$work/backups"/.[!.]*; do
+  [ -f "$left" ] || continue
+  [ "$(head -c 5 "$left")" != "PGDMP" ] || fail "a plaintext archive was left beside the encrypted one: $left"
+done
 checksums "$SRC_URL" > "$work/before.sums"
 # The audit trail's hash chain (WPM-R115): record its head hash now, as an operator would
 # keep it elsewhere, and check the restored copy has the same chain.

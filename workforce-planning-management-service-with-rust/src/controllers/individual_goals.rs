@@ -272,15 +272,15 @@ pub(crate) async fn views(
     .into_iter()
     .map(|row| ((row.worker_pid, row.skill_pid), row.proficiency))
     .collect();
-    Ok(goals
+    goals
         .iter()
         .map(|goal| {
             let measures = measures.get(&goal.pid).cloned().or_empty();
-            serde_json::json!({
-                "goal": goal,
+            Ok(serde_json::json!({
+                "goal": crate::controllers::row_json(goal)?,
                 "revision": revision_of(goal, &measures),
-                "measures": measures,
-                "check_ins": check_ins.get(&goal.pid).cloned().or_empty(),
+                "measures": crate::controllers::rows_json(&measures)?,
+                "check_ins": crate::controllers::rows_json(&check_ins.get(&goal.pid).cloned().or_empty())?,
                 "skill_name": goal.skill_pid.and_then(|pid| skill_names.get(&pid)),
                 "plan_step": goal.plan_item_pid.and_then(|pid| plan_steps.get(&pid)),
                 "skill_evidence": goal.skill_pid.zip(goal.skill_target_level).map(|(skill, target)| {
@@ -291,9 +291,9 @@ pub(crate) async fn views(
                         "state": rules::skill_evidence(level, target),
                     })
                 }),
-            })
+            }))
         })
-        .collect())
+        .collect()
 }
 
 /// The names a goal's links show: a skill's, and a plan step's, which is the skill it builds. A link whose target has gone shows
@@ -982,7 +982,7 @@ async fn review_goals(
         return format::json(serde_json::json!({
             "review_pid": review.pid,
             "frozen": true,
-            "goals": outcomes,
+            "goals": crate::controllers::rows_json(&outcomes)?,
         }));
     }
     let goals = in_period(goals_of(&ctx, review.worker_pid).await?, &cycle);

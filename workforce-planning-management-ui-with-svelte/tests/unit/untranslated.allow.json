@@ -162,7 +162,8 @@
       "min",
       "valid",
       "web",
-      "· FTE {fte_percent}%"
+      "· FTE {fte_percent}%",
+      "unit {name}"
     ],
     "zh-001": [
       "· FTE {fte_percent}%"

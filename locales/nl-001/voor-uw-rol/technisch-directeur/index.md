@@ -14,7 +14,7 @@
 | Toeleveringsketen | `cargo deny` voor licenties en verboden, op versie vastgezette gedeelde crates, een software bill of materials bij elke release | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API-contract | OpenAPI, en een test die faalt als een geregistreerde route niet is gedocumenteerd | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Toegangsbeheer | Het beleid beslist uitsluitend op actie; handlers en een geclassificeerde routetabel beslissen over need-to-know, en een bronscan faalt bij een niet-geclassificeerde leesroute | [auth.md](../../../../spec/auth.md) |
-| Prestaties | [BENCHMARKS.md](../../../../BENCHMARKS.md) legt vast wat is gemeten; een raamwerk voor gedistribueerde belastingtests is gemaakt | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Prestaties | [BENCHMARKS.md](../../../../BENCHMARKS.md) legt vast wat is gemeten | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Hoe u kunt bijdragen
 

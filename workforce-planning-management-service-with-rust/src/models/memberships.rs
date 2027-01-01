@@ -53,6 +53,12 @@ pub async fn caller_memberships(
     Ok(rows.into_iter().filter(|r| is_live(r, today)).collect())
 }
 
+tokio::task_local! {
+    /// Set by the need-to-know guard around a read that a role in an organization alone opened: only the memberships that
+    /// hold one of these roles make up the caller's scope while the request runs (WPM-R302).
+    pub(crate) static SCOPE_ROLES: &'static [&'static str];
+}
+
 /// This caller's live memberships' organizations, **expanded through
 /// confederation**: each membership's own `organization_ref` plus
 /// every transitive descendant org
@@ -68,7 +74,10 @@ pub async fn caller_memberships(
 ///
 /// Any query error.
 pub async fn caller_scope_refs(ctx: &AppContext, claims: Option<&Claims>) -> Result<Vec<String>> {
-    let memberships = caller_memberships(ctx, claims).await?;
+    let mut memberships = caller_memberships(ctx, claims).await?;
+    if let Ok(roles) = SCOPE_ROLES.try_with(|roles| *roles) {
+        memberships.retain(|m| roles.contains(&m.role.as_str()));
+    }
     if memberships.is_empty() {
         return Ok(Vec::new());
     }

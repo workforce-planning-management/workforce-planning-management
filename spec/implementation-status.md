@@ -9,23 +9,23 @@ fails if the committed copy is stale (`python3 scripts/status.py --check`).
 
 | Measure | Count |
 | --- | ---: |
-| Tasks done in `spec/tasks.md` | 653 |
-| Tasks not done (open or proposed) | 199 |
-| Highest task number marked done | WPM-T847 |
-| Database migrations | 155 |
-| Controllers | 99 |
-| Pure rule modules | 136 |
-| OpenAPI paths | 558 |
-| Rust unit tests (`#[test]` in `src/`) | 1636 |
-| Rust request tests (`tests/requests/`) | 366 |
-| Rust test binaries beside the request suite | 26 |
-| Front-end unit test files | 73 |
-| Front-end unit tests (`it(` / `test(`) | 481 |
-| Playwright tests (`test(`) | 457 |
-| Front-end pages (`+page.svelte`) | 72 |
+| Tasks done in `spec/tasks.md` | 747 |
+| Tasks not done (open or proposed) | 169 |
+| Highest task number marked done | WPM-T934 |
+| Database migrations | 170 |
+| Controllers | 102 |
+| Pure rule modules | 150 |
+| OpenAPI paths | 589 |
+| Rust unit tests (`#[test]` in `src/`) | 1831 |
+| Rust request tests (`tests/requests/`) | 437 |
+| Rust test binaries beside the request suite | 29 |
+| Front-end unit test files | 86 |
+| Front-end unit tests (`it(` / `test(`) | 561 |
+| Playwright tests (`test(`) | 551 |
+| Front-end pages (`+page.svelte`) | 75 |
 | Content locales | 25 |
 | Topic files in `spec/` (not counting this one) | 77 |
 | Assessment checklist answers: met | 17 |
-| Assessment checklist answers: partly met | 16 |
+| Assessment checklist answers: partly met | 18 |
 | Assessment checklist answers: not met | 5 |
-| Assessment checklist answers: deployer to answer | 9 |
+| Assessment checklist answers: deployer to answer | 7 |

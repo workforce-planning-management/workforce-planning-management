@@ -45,7 +45,7 @@ async fn create_request(
     Path(pid): Path<String>,
     Json(payload): Json<RequestPayload>,
 ) -> Result<Response> {
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = super::worker_to_write(&ctx, &caller, records::parse_pid(&pid)?).await?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,

@@ -580,6 +580,10 @@ async fn acknowledge_for(
 /// stored; WPM-D18). No worker appears in the payload, and there is
 /// deliberately no per-manager or per-worker variant of this view.
 #[debug_handler]
+#[expect(
+    clippy::too_many_lines,
+    reason = "authorizes, scopes, reads and shapes the one uptake view"
+)]
 async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
     if auth::require_auth() {
         let permitted = match caller.claims() {
@@ -595,10 +599,22 @@ async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<
             ));
         }
     }
+    // Counted over the organizations where the reader holds an HR or payroll role (WPM-R302, WPM-D312).
+    let scope = crate::models::memberships::SCOPE_ROLES
+        .scope(
+            crate::need_to_know::PRIVILEGED_ROLES,
+            super::list_scope(&ctx, &caller),
+        )
+        .await?;
     let entitlements = live_entitlements(&ctx, None).await?;
-    let acks = sqlx::query!(
-        "SELECT entitlement_pid, worker_pid, response FROM entitlement_acknowledgements ORDER BY id"
+    let acks: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+        "SELECT a.entitlement_pid, a.worker_pid, a.response
+           FROM entitlement_acknowledgements a
+          WHERE $1::text[] IS NULL
+             OR EXISTS (SELECT 1 FROM workers w WHERE w.pid = a.worker_pid AND w.organization_ref = ANY($1))
+          ORDER BY a.id",
     )
+    .bind(&scope)
     .fetch_all(db::pool(&ctx))
     .await?;
     let today = crate::dates::today();
@@ -625,11 +641,22 @@ async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<
             let mut responses: Vec<&str> = Vec::new();
             let mut acknowledgers: std::collections::HashSet<Uuid> =
                 std::collections::HashSet::new();
-            for ack in acks.iter().filter(|a| a.entitlement_pid == entitlement.pid) {
-                if let Some(known) = rules::RESPONSES.iter().find(|r| **r == ack.response) {
+            for (_, worker_pid, response) in acks.iter().filter(|a| a.0 == entitlement.pid) {
+                if let Some(known) = rules::RESPONSES.iter().find(|r| **r == *response) {
                     responses.push(known);
                 }
-                acknowledgers.insert(ack.worker_pid);
+                acknowledgers.insert(*worker_pid);
+            }
+            if rules::uptake_withheld(acknowledgers.len()) {
+                return serde_json::json!({
+                    "entitlement_pid": entitlement.pid,
+                    "name": entitlement.name,
+                    "kind": entitlement.kind,
+                    "suppressed": true,
+                    "by_response": null,
+                    "uptake_rate": null,
+                    "enrolment_conversion": null,
+                });
             }
             let conversion = entitlement.benefit_plan_pid.map(|plan| {
                 let enrolled = acknowledgers
@@ -657,6 +684,7 @@ async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<
                 "entitlement_pid": entitlement.pid,
                 "name": entitlement.name,
                 "kind": entitlement.kind,
+                "suppressed": false,
                 "by_response": by_response,
                 "uptake_rate": {
                     "numerator": uptaken, "denominator": responded, "value": value,
@@ -671,7 +699,9 @@ async fn uptake(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<
                        conversion (plan-linked rules) = acknowledgers now live-enrolled \
                        in the linked plan / distinct acknowledgers; counts only — \
                        responses are self-reported workflow facts, not clinical records, \
-                       and no individual appears in this view",
+                       and no individual appears in this view; a rule that fewer than five people answered \
+                       is withheld",
+        "floor": rules::UPTAKE_FLOOR,
         "entitlements": view,
     }))
 }

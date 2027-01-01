@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatDateRange, formatNumber } from "#lib/locale-format.js";
+  import { formatDate, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import WellbeingPrompts from "#lib/components/worker/WellbeingPrompts.svelte";
   import Appraisals from "#lib/components/worker/Appraisals.svelte";
   import AdjustmentRequests from "#lib/components/worker/AdjustmentRequests.svelte";
@@ -16,6 +16,7 @@
   import ExpenseClaims from "#lib/components/ExpenseClaims.svelte";
   import EquipmentPanel from "#lib/components/EquipmentPanel.svelte";
   import PayPosition from "#lib/components/PayPosition.svelte";
+  import AssignmentsPanel from "#lib/components/AssignmentsPanel.svelte";
   import MyAllocations from "#lib/components/MyAllocations.svelte";
   import EngagementPanel from "#lib/components/EngagementPanel.svelte";
   import ConversionPanel from "#lib/components/ConversionPanel.svelte";
@@ -78,11 +79,11 @@
 
   let worker = $state<Worker | null>(null);
   let onboarding = $state<OnboardingItem[]>([]);
-  let balances = $state<LeaveEntitlement[]>([]);
-  let leave = $state<LeaveRequest[]>([]);
-  let payslips = $state<Payslip[]>([]);
-  let reviews = $state<Review[]>([]);
-  let training = $state<TrainingEnrollment[]>([]);
+  let balances = $state<LeaveEntitlement[] | null>(null);
+  let leave = $state<LeaveRequest[] | null>(null);
+  let payslips = $state<Payslip[] | null>(null);
+  let reviews = $state<Review[] | null>(null);
+  let training = $state<TrainingEnrollment[] | null>(null);
   let wellbeing = $state<WellbeingPrompt[]>([]);
   let pulseSurveys = $state<PulseSurvey[]>([]);
   let appraisals = $state<AppraisalSummary[]>([]);
@@ -109,11 +110,11 @@
   const panels = createSections(
     {
       onboarding: section(() => listOnboarding(pid), (v) => (onboarding = v), () => []),
-      balances: section(() => listEntitlements(pid), (v) => (balances = v), () => []),
-      leave: section(() => listLeaveRequests(pid), (v) => (leave = v), () => []),
-      payslips: section(() => workerPayslips(pid), (v) => (payslips = v), () => []),
-      reviews: section(() => listReviews(pid), (v) => (reviews = v), () => []),
-      training: section(() => listTraining(pid), (v) => (training = v), () => []),
+      balances: section(() => listEntitlements(pid), (v) => (balances = v), () => null),
+      leave: section(() => listLeaveRequests(pid), (v) => (leave = v), () => null),
+      payslips: section(() => workerPayslips(pid), (v) => (payslips = v), () => null),
+      reviews: section(() => listReviews(pid), (v) => (reviews = v), () => null),
+      training: section(() => listTraining(pid), (v) => (training = v), () => null),
       wellbeing: section(async () => (await workerWellbeingPrompts(pid)).prompts, (v) => (wellbeing = v), () => []),
       pulse: section(async () => (await listPulseSurveys()).filter((s) => s.open), (v) => (pulseSurveys = v), () => []),
       appraisals: section(() => listAppraisals(pid), (v) => (appraisals = v), () => []),
@@ -131,9 +132,9 @@
 
   // The whole record: when the page opens, and after a change of status, which can change any of it. Every other action reads
   // again only the sections it can change (WPM-R328).
-  async function load() {
+  async function load(refreshPanels = true) {
     const current = guard.begin();
-    panels.drop();
+    if (refreshPanels) panels.drop();
     try {
       const found = await getWorker(pid);
       if (!current()) return;
@@ -143,7 +144,16 @@
       if (current()) error = messageOf(cause);
       return;
     }
-    await panels.refresh();
+    if (refreshPanels) await panels.refresh();
+  }
+
+  // Approval can record the decision on the engagement. Completion changes the
+  // worker too, including the department when the permanent post specifies it.
+  let engagementVersion = $state(0);
+  async function conversionChanged(workerPid: string, move: "approve" | "abandon" | "done") {
+    if (workerPid !== pid || move === "abandon") return;
+    engagementVersion += 1;
+    if (move === "done") await load(false);
   }
 
   // Another person: nothing of the one before is left on the page, not their name over buttons that act on this one, and not
@@ -191,7 +201,7 @@
       id: "kind",
       header: t("columns.typeYear"),
       sortable: true,
-      accessor: (r) => `${tv(balanceRow(r).kind)} ${balanceRow(r).year}`,
+      accessor: (r) => `${tv(balanceRow(r).kind)} ${formatNumber(balanceRow(r).year, { useGrouping: false })}`,
     },
     {
       id: "remaining",
@@ -199,7 +209,7 @@
       sortable: true,
       accessor: (r) => balanceRow(r).entitled_days - balanceRow(r).used_days,
       format: (_v, r) =>
-        `${balanceRow(r).entitled_days - balanceRow(r).used_days} / ${balanceRow(r).entitled_days} ${t("common.days")}`,
+        `${formatNumber(balanceRow(r).entitled_days - balanceRow(r).used_days)} / ${formatNumber(balanceRow(r).entitled_days)} ${t("common.days")}`,
     },
   ]);
   const leaveColumns = $derived<DataGridColumn[]>([
@@ -251,7 +261,7 @@
       id: "certificate_expires_on",
       header: t("columns.certificateExpires"),
       sortable: true,
-      format: (v) => (v == null ? "" : String(v)),
+      format: (v) => (v == null ? "" : formatDate(String(v))),
     },
   ]);
 </script>
@@ -259,8 +269,8 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet courseCell({ row, value }: { row: DataGridRow; value: unknown })}
-  {#if row.lms_url}
-    <a href={String(row.lms_url)} target="_blank" rel="noopener noreferrer" title={t("pages.cpd.lms_open")}>{String(value)} ↗</a>
+  {#if typeof row.lms_url === "string" && row.lms_url.startsWith("https://")}
+    <a href={row.lms_url} target="_blank" rel="noopener noreferrer" title={t("pages.cpd.lms_open")}>{String(value)} ↗</a>
   {:else}
     {String(value)}
   {/if}
@@ -276,6 +286,7 @@
 
 {#if error}
   <ErrorNote testid="error" prefixed message={error} />
+  <button type="button" data-testid="worker-retry" onclick={() => void load()}>{t("common.retry")}</button>
 {:else if worker === null}
   <p>{t("common.loading")}</p>
 {:else}
@@ -354,36 +365,42 @@
 
   <h2>{t("emp.balances")}</h2>
   {@render panelError("balances")}
-  <DataTable
-    label={t("emp.balances")}
-    columns={balanceColumns}
-    rows={balances as unknown as DataGridRow[]}
-    rowId={(row) => String(row.pid)}
-  />
+  {#if balances}
+    <DataTable
+      label={t("emp.balances")}
+      columns={balanceColumns}
+      rows={balances as unknown as DataGridRow[]}
+      rowId={(row) => String(row.pid)}
+    />
+  {/if}
 
   <h2>{t("wf.leaveRequests")}</h2>
   {@render panelError("leave")}
-  <DataTable
-    label={t("wf.leaveRequests")}
-    columns={leaveColumns}
-    rows={leave as unknown as DataGridRow[]}
-    rowId={(row) => String(row.pid)}
-  />
-  <CalendarPanel
-    testid="leave-calendar"
-    label={t("calendar.leave")}
-    events={leave.map((r) => ({ id: r.pid, start: r.start_on, end: r.end_on, title: tv(r.kind), values: { status: tv(r.status) } }))}
-    fields={[{ id: "status", header: t("common.status") }]}
-  />
+  {#if leave}
+    <DataTable
+      label={t("wf.leaveRequests")}
+      columns={leaveColumns}
+      rows={leave as unknown as DataGridRow[]}
+      rowId={(row) => String(row.pid)}
+    />
+    <CalendarPanel
+      testid="leave-calendar"
+      label={t("calendar.leave")}
+      events={leave.map((r) => ({ id: r.pid, start: r.start_on, end: r.end_on, title: tv(r.kind), values: { status: tv(r.status) } }))}
+      fields={[{ id: "status", header: t("common.status") }]}
+    />
+  {/if}
 
   <h2>{t("emp.payslips")}</h2>
   {@render panelError("payslips")}
-  <DataTable
-    label={t("emp.payslips")}
-    columns={payslipColumns}
-    rows={payslips as unknown as DataGridRow[]}
-    rowId={(row) => String(row.pid)}
-  />
+  {#if payslips}
+    <DataTable
+      label={t("emp.payslips")}
+      columns={payslipColumns}
+      rows={payslips as unknown as DataGridRow[]}
+      rowId={(row) => String(row.pid)}
+    />
+  {/if}
 
   {#if panelErrors["notifications"]}
     <h2>{t("emp.notifications")}</h2>
@@ -429,7 +446,7 @@
     requests={adjustments}
     error={panelErrors["adjustments"] ?? null}
     onchange={() => panels.refresh("adjustments", "notifications")}
-    onfail={(message) => (actionError = message)}
+    onretry={() => panels.refresh("adjustments")}
   />
 
   <ErgonomicAssessments
@@ -442,22 +459,26 @@
 
   <h2>{t("emp.reviews")}</h2>
   {@render panelError("reviews")}
-  <DataTable
-    label={t("emp.reviews")}
-    columns={reviewColumns}
-    rows={reviews as unknown as DataGridRow[]}
-    rowId={(row) => String(row.pid)}
-  />
-  <ReviewGoals {reviews} />
+  {#if reviews}
+    <DataTable
+      label={t("emp.reviews")}
+      columns={reviewColumns}
+      rows={reviews as unknown as DataGridRow[]}
+      rowId={(row) => String(row.pid)}
+    />
+    <ReviewGoals {reviews} />
+  {/if}
 
   <h2 id="training">{t("emp.training")}</h2>
   {@render panelError("training")}
-  <DataTable
-    label={t("emp.training")}
-    columns={trainingColumns}
-    rows={training as unknown as DataGridRow[]}
-    rowId={(row) => String(row.pid)}
-  />
+  {#if training}
+    <DataTable
+      label={t("emp.training")}
+      columns={trainingColumns}
+      rows={training as unknown as DataGridRow[]}
+      rowId={(row) => String(row.pid)}
+    />
+  {/if}
   <RoleGap workerPid={worker.pid} />
   <Mobility workerPid={worker.pid} {mine} />
   <FrameworkRolePanel
@@ -477,8 +498,12 @@
   <CareerHistory workerPid={worker.pid} {mine} />
   <Aspirations workerPid={worker.pid} {mine} />
   <SkillGaps workerPid={worker.pid} />
-  <EngagementPanel workerPid={worker.pid} />
+  {#key engagementVersion}
+    <EngagementPanel workerPid={worker.pid} />
+  {/key}
   <ConversionPanel
+    workerNumber={worker.worker_number}
+    ondecision={conversionChanged}
     workerPid={worker.pid}
     employmentType={worker.employment_type}
     terminated={worker.terminated_on !== null}
@@ -487,6 +512,7 @@
   <DeclaredSkills workerPid={worker.pid} {mine} />
   <JobLevel workerPid={worker.pid} />
   <PayPosition workerPid={worker.pid} />
+  <AssignmentsPanel workerPid={worker.pid} canWrite={access.write} />
   <MyAllocations workerPid={worker.pid} />
   <EquipmentPanel workerPid={worker.pid} organizationRef={worker.organization_ref} />
   <ExpenseClaims workerPid={worker.pid} {mine} />

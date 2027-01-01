@@ -105,6 +105,58 @@ pub async fn verify_chain_by(ctx: &AppContext, size: i64) -> Result<ChainReport>
     Ok(report)
 }
 
+/// Read the current audit chain head (`chain_seq`, `entry_hash`), or `None` if empty (WPM-R271).
+///
+/// # Errors
+/// Propagates a database failure.
+pub async fn current_head(ctx: &AppContext) -> Result<Option<(i64, String)>> {
+    let row: Option<(i64, String)> = sqlx::query_as(
+        "SELECT chain_seq, entry_hash FROM audit_logs ORDER BY chain_seq DESC LIMIT 1",
+    )
+    .fetch_optional(db::pool(ctx))
+    .await?;
+    Ok(row)
+}
+
+/// Combined internal chain check and external anchor verdict (WPM-R271).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AnchorVerification {
+    /// Internal hash-chain report (`verify_chain`).
+    pub chain: ChainReport,
+    /// Comparison against the signed external anchor.
+    pub anchor: crate::rules::audit_anchor::AnchorVerdict,
+}
+
+/// Verify both the internal hash chain and its consistency with an external signed [`ChainAnchor`] (WPM-R271).
+///
+/// # Errors
+/// Propagates a database failure.
+pub async fn verify_chain_against_anchor(
+    ctx: &AppContext,
+    anchor: &crate::rules::audit_anchor::ChainAnchor,
+    key: &[u8],
+) -> Result<AnchorVerification> {
+    let chain = verify_chain(ctx).await?;
+    let head_seq: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(chain_seq), 0) FROM audit_logs")
+        .fetch_one(db::pool(ctx))
+        .await?;
+    let hash_at_seq: Option<String> =
+        sqlx::query_scalar("SELECT entry_hash FROM audit_logs WHERE chain_seq = $1")
+            .bind(anchor.chain_seq)
+            .fetch_optional(db::pool(ctx))
+            .await?;
+    let verdict = crate::rules::audit_anchor::verify_against_anchor(
+        anchor,
+        key,
+        head_seq,
+        hash_at_seq.as_deref(),
+    );
+    Ok(AnchorVerification {
+        chain,
+        anchor: verdict,
+    })
+}
+
 /// `GET /api/audits/verify` — check the whole audit chain (WPM-R115). Reports the first break,
 /// the number of entries and the head hash. Privileged callers only.
 #[debug_handler]

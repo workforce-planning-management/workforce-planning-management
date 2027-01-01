@@ -33,7 +33,7 @@
   <section class="criterion" data-testid="criterion">
     <h3>
       {c.criterion}
-      <span class="chip" class:ok={c.status === "met"} class:danger={c.status === "not_met"}>
+      <span class={["chip", { ok: c.status === "met", danger: c.status === "not_met" }]}>
         {stateLabel(c.status)}
       </span>
     </h3>
@@ -45,7 +45,7 @@
           <li data-testid="measure">
             <strong>{m.name}</strong>
             <span class="chip">{tv(m.origin)}</span>
-            <span class="chip" class:ok={m.status === "met"} class:danger={m.status === "not_met"}>
+            <span class={["chip", { ok: m.status === "met", danger: m.status === "not_met" }]}>
               {stateLabel(m.status)}
             </span>
             <span class="muted">

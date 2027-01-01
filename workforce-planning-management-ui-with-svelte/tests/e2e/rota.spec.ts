@@ -130,7 +130,7 @@ test.describe("On-call rota", () => {
     const runs = page.getByTestId("rota-runs");
     await expect(runs).toContainText("Rotation");
     await expect(runs).toContainText("Covering for someone away");
-    // A stretch nobody can take is shown plainly, not guessed.
+    // WPM-R42 shows a gap when nobody is available.
     await expect(runs).toContainText("Nobody is available");
 
     await page.getByTestId("swap-worker").selectOption(MASKED_WORKER.pid);

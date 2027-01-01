@@ -2,7 +2,7 @@
 //! `spec/governance/cryptography-inventory.md`. The lists below are the names we know of; a package they do not know passes unseen.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Rust packages that do cryptography or choose how it is done.
 const RUST: &[&str] = &[
@@ -121,4 +121,108 @@ fn every_known_cryptographic_package_is_in_the_inventory() {
         missing.is_empty(),
         "name these in spec/governance/cryptography-inventory.md, with their use: {missing:?}"
     );
+}
+
+/// The experimental post-quantum packages in a lock file.
+fn experimental_post_quantum<'a>(names: &BTreeSet<&'a str>) -> Vec<&'a str> {
+    // A name that starts with one of these is a binding to, or an implementation of, a post-quantum scheme.
+    const FORBIDDEN_PREFIXES: &[&str] = &[
+        "crystals-",
+        "dilithium",
+        "fips203",
+        "fips204",
+        "fips205",
+        "kyber",
+        "libcrux-kem",
+        "libcrux-ml-",
+        "liboqs",
+        "ml-dsa",
+        "ml-kem",
+        "mldsa",
+        "mlkem",
+        "oqs",
+        "pqc-",
+        "pqc_",
+        "pqcrypto",
+        "slh-dsa",
+        "sphincs",
+        "@noble/post-quantum",
+        "@openquantumsafe/",
+    ];
+    names
+        .iter()
+        .copied()
+        .filter(|name| FORBIDDEN_PREFIXES.iter().any(|p| name.starts_with(p)))
+        .collect()
+}
+
+#[test]
+fn a_post_quantum_package_is_seen_whatever_its_exact_name() {
+    let rust = "name = \"pqcrypto\"\nname = \"pqcrypto-kyber\"\nname = \"pqc_dilithium\"\nname = \"kyber-kem\"\n\
+                name = \"fips203\"\nname = \"fips204\"\nname = \"slh-dsa\"\nname = \"liboqs\"\nname = \"oqs-sys\"\n\
+                name = \"ml-kem\"\nname = \"libcrux-kem\"\nname = \"sphincsplus\"\n";
+    let names = rust_packages(rust);
+    assert_eq!(
+        experimental_post_quantum(&names).len(),
+        names.len(),
+        "{names:?}"
+    );
+    let js = "  '@noble/post-quantum@0.2.0':\n  crystals-kyber@5.0.0:\n  mlkem@2.0.0:\n  '@openquantumsafe/oqs@1.0.0':\n";
+    let names = javascript_packages(js);
+    assert_eq!(
+        experimental_post_quantum(&names).len(),
+        names.len(),
+        "{names:?}"
+    );
+    // The audited provider the service uses (WPM-D251) and ordinary neighbours are not.
+    let plain = "name = \"aws-lc-rs\"\nname = \"aws-lc-sys\"\nname = \"rustls\"\nname = \"libcrux-intrinsics\"\nname = \"sha3\"\n";
+    assert!(experimental_post_quantum(&rust_packages(plain)).is_empty());
+}
+
+/// Every `Cargo.lock` and `pnpm-lock.yaml` in the repository, outside build and dependency directories.
+fn lock_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("directory") {
+        let entry = entry.expect("entry");
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if entry.file_type().expect("type").is_dir() {
+            if !(name.starts_with('.') || name == "target" || name == "node_modules") {
+                lock_files(&entry.path(), out);
+            }
+        } else if name == "Cargo.lock" || name == "pnpm-lock.yaml" {
+            out.push(entry.path());
+        }
+    }
+}
+
+// WPM-R314: do not adopt unaudited or experimental post-quantum packages in lockfiles.
+#[test]
+fn no_unaudited_post_quantum_package_is_in_a_lockfile() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut locks = Vec::new();
+    lock_files(&root, &mut locks);
+    for expected in [
+        "workforce-planning-management-service-with-rust/Cargo.lock",
+        "workforce-planning-management-service-with-rust/tests/load/Cargo.lock",
+        "workforce-planning-management-matcher-with-rust/Cargo.lock",
+        "workforce-planning-management-ui-with-svelte/pnpm-lock.yaml",
+        "workforce-planning-management.github.io/pnpm-lock.yaml",
+    ] {
+        assert!(locks.contains(&root.join(expected)), "{expected} not read");
+    }
+    for lock in locks {
+        let text = std::fs::read_to_string(&lock).expect("lock file");
+        let packages = if lock.ends_with("Cargo.lock") {
+            rust_packages(&text)
+        } else {
+            javascript_packages(&text)
+        };
+        assert!(packages.len() > 5, "{} was not understood", lock.display());
+        let found = experimental_post_quantum(&packages);
+        assert!(
+            found.is_empty(),
+            "{} carries experimental PQ packages: {found:?}",
+            lock.display()
+        );
+    }
 }

@@ -14,7 +14,7 @@
 | Cadeia de fornecimento | `cargo deny` para licenças e proibições, crates partilhados com versão fixada, uma lista de materiais de software em cada publicação | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Contrato da API | OpenAPI e um teste que falha se uma rota registada não estiver documentada | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Controlo de acesso | A política decide apenas por ação; os tratadores e uma tabela de rotas classificada decidem a necessidade de conhecer, e uma análise do código-fonte falha perante uma rota de leitura não classificada | [auth.md](../../../../spec/auth.md) |
-| Desempenho | [BENCHMARKS.md](../../../../BENCHMARKS.md) regista o que foi medido; foi criado um framework de teste de carga distribuída | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Desempenho | [BENCHMARKS.md](../../../../BENCHMARKS.md) regista o que foi medido | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Como contribuir
 

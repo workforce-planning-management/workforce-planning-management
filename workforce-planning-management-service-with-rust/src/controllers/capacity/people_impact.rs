@@ -8,6 +8,7 @@ use super::{
     json, load_org_capacity, programme_demands, rules, scope, today, unprocessable,
 };
 use crate::absent::AbsentIsEmpty as _;
+use crate::rules::service_floors::canonical_demand_source;
 use jiff::civil::Date;
 
 use std::collections::BTreeSet;
@@ -33,8 +34,9 @@ pub(super) struct PeopleImpactQuery {
 pub(super) async fn people_impact(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
-    axa::extract::Query(query): axa::extract::Query<PeopleImpactQuery>,
+    axa::extract::Query(mut query): axa::extract::Query<PeopleImpactQuery>,
 ) -> Result<Response> {
+    query.programme = canonical_demand_source(&query.programme);
     let mut problems = Problems::new();
     problems.require_ref("programme", entity_ref::EntityType::Thing, &query.programme);
     ensure_valid(&problems.into_vec())?;

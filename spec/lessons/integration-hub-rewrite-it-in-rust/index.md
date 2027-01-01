@@ -73,6 +73,10 @@ which starts with no configuration as WPM's demo mode already does.
   original event id and a new replay id, the replay is audited, re-running it is safe, and a payload is never written to
   a log.
 - **WPM-R251** every WPM-R that is marked built is cited by at least one test, and a check in CI lists any that are not.
+  The report (WPM-T512, WPM-T727) counts a requirement as built when a completed task cites it.
+  It reads test citations in the service, matcher, web interface, documentation site, both mobile
+  apps, and repository test scripts. The CI documentation job lists gaps. A missing citation alone
+  does not fail the job. Enforcing completeness remains proposed (WPM-T513).
 - **WPM-R252** every metric and log event the service emits is listed by name and label in the specification; a name is
   never renamed once published, and no label value is taken from personal data or free text.
 

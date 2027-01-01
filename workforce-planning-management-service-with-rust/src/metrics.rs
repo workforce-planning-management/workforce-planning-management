@@ -35,20 +35,29 @@ pub struct Metrics {
     pub requisitions_open: IntGauge,
     /// Live gauge: leave requests awaiting decision.
     pub leave_pending: IntGauge,
+    /// Live gauge: seconds the oldest expired idempotency replay row has waited past its keep period (WPM-T669, WPM-R132).
+    pub idempotency_cleanup_lag_seconds: IntGauge,
 }
 
 /// The names of the gauges counted when they are read.
-const GAUGES: [&str; 3] = ["workers_active", "requisitions_open", "leave_pending"];
+const GAUGES: [&str; 4] = [
+    "workers_active",
+    "requisitions_open",
+    "leave_pending",
+    "idempotency_cleanup_lag_seconds",
+];
 
 /// The workforce as the database counts it at one moment, for the gauges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Live {
     /// Workers whose status is `active`.
     pub workers_active: i64,
-    /// Requisitions that are hiring (`open`, `interviewing` or `offer`).
+    /// Requisitions that are hiring (`open`, `interviewing`, `evaluating`, `offer`, or `accepted`).
     pub requisitions_open: i64,
     /// Leave requests awaiting a decision.
     pub leave_pending: i64,
+    /// Seconds the oldest expired idempotency replay row has waited past its keep period (0 when none is expired).
+    pub idempotency_cleanup_lag_seconds: i64,
 }
 
 /// One series for each scheduled job that has ever succeeded: when it last did. Built for each scrape, so a job no longer recorded
@@ -106,6 +115,10 @@ impl Metrics {
             "Requisitions open, interviewing or at offer.",
         );
         let leave_pending = gauge("leave_pending", "Leave requests awaiting decision.");
+        let idempotency_cleanup_lag_seconds = gauge(
+            "idempotency_cleanup_lag_seconds",
+            "Seconds the oldest expired idempotency replay copy has waited past its keep period (0 when none is expired).",
+        );
         for collector in [
             boxed(worker_hired_total.clone()),
             boxed(worker_activated_total.clone()),
@@ -115,6 +128,7 @@ impl Metrics {
             boxed(workers_active.clone()),
             boxed(requisitions_open.clone()),
             boxed(leave_pending.clone()),
+            boxed(idempotency_cleanup_lag_seconds.clone()),
         ] {
             registry
                 .register(collector)
@@ -130,6 +144,7 @@ impl Metrics {
             workers_active,
             requisitions_open,
             leave_pending,
+            idempotency_cleanup_lag_seconds,
         }
     }
 
@@ -151,6 +166,8 @@ impl Metrics {
             self.workers_active.set(live.workers_active);
             self.requisitions_open.set(live.requisitions_open);
             self.leave_pending.set(live.leave_pending);
+            self.idempotency_cleanup_lag_seconds
+                .set(live.idempotency_cleanup_lag_seconds);
         }
         let mut families = self.registry.gather();
         if live.is_none() {
@@ -184,6 +201,7 @@ mod tests {
             workers_active: 42,
             requisitions_open: 7,
             leave_pending: 0,
+            idempotency_cleanup_lag_seconds: 120,
         };
         let body = m.render(Some(live), &jobs);
         assert!(body.contains(
@@ -194,6 +212,7 @@ mod tests {
         assert!(body.contains("workers_active 42"));
         assert!(body.contains("requisitions_open 7"));
         assert!(body.contains("leave_pending 0"));
+        assert!(body.contains("idempotency_cleanup_lag_seconds 120"));
         // Not counted: absent, neither 0 nor the last figure. The counters stay.
         let body = m.render(None, &BTreeMap::new());
         assert!(!body.contains("scheduled_job"));

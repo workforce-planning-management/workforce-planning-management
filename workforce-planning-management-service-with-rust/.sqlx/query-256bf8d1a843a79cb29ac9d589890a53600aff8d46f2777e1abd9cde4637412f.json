@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scim_pushes s\n            SET status = 'pending', attempts = 0, next_attempt_at = NULL, failed_hash = NULL, updated_at = now()\n           FROM workers w\n          WHERE w.pid = s.worker_pid AND s.status IN ('rejected', 'given_up') AND ($1::text IS NULL OR w.organization_ref = $1)\n          RETURNING s.worker_pid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "worker_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "scim_pushes",
+            "name": "worker_pid"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "256bf8d1a843a79cb29ac9d589890a53600aff8d46f2777e1abd9cde4637412f"
+}

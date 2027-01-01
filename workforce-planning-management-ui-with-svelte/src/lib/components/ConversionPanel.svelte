@@ -8,8 +8,10 @@
   plan back. The worker themselves, and a permanent worker with no plan, see nothing.
 -->
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { formatDate } from "#lib/locale-format.js";
-  import { errorText } from "#lib/write.js";
+  import { createLoader } from "#lib/loader.svelte.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     CONVERSION_FUNDING_KINDS,
@@ -23,20 +25,29 @@
   import { ApiError } from "#lib/api/client.js";
   import { t, tv } from "#lib/i18n.svelte.js";
 
+  type Move = Parameters<typeof moveConversionPlan>[1];
+
   let {
     workerPid,
+    workerNumber,
     employmentType,
     terminated = false,
     own = false,
-  }: { workerPid: string; employmentType: string; terminated?: boolean; own?: boolean } =
-    $props();
+    ondecision,
+  }: {
+    workerPid: string;
+    workerNumber: string;
+    employmentType: string;
+    terminated?: boolean;
+    own?: boolean;
+    ondecision: (workerPid: string, move: Move) => Promise<void>;
+  } = $props();
 
-  let plans = $state<ConversionPlan[] | null>(null);
-  let error = $state<string | null>(null);
   let actionError = $state<string | null>(null);
-  let version = $state(0);
-  /** The read was refused: this caller may propose (if the service allows) but not read plans. */
-  let proposeOnly = $state(false);
+  let pending = $state(false);
+  // Do not start another audited read when a response arrives after leaving this record.
+  let disposed = false;
+  onDestroy(() => { disposed = true; });
   let sent = $state(false);
 
   let intent = $state<ConversionIntent>("convert");
@@ -46,48 +57,61 @@
   let reviewOn = $state("");
   let reason = $state("");
 
-  const notTheirs = (cause: unknown) =>
-    cause instanceof ApiError && [401, 403, 404].includes(cause.status);
-
-  $effect(() => {
-    const pid = workerPid;
-    void version;
-    let current = true;
-    void (async () => {
-      try {
-        const found = await workerConversionPlans(pid);
-        if (!current) return;
-        plans = found;
-        proposeOnly = false;
-        error = null;
-      } catch (cause) {
-        if (!current) return;
-        plans = null;
-        proposeOnly = cause instanceof ApiError && cause.status === 403;
-        error = notTheirs(cause) ? null : errorText(cause);
+  // A manager can propose without seeing HR's record. Neither a failed read nor a
+  // missing worker is permission to start a new plan.
+  const record = createLoader(async () => {
+    try {
+      return await workerConversionPlans(workerPid);
+    } catch (cause) {
+      if (cause instanceof ApiError) {
+        if (cause.status === 403) return "proposeOnly" as const;
+        if (cause.status === 401 || cause.status === 404) return null;
       }
-    })();
-    return () => {
-      current = false;
-    };
+      throw cause;
+    }
   });
 
+  $effect(() => {
+    void workerPid;
+    void record.load();
+  });
+
+  const answer = $derived(record.error || record.loading ? null : record.data);
+  const plans = $derived(Array.isArray(answer) ? answer : null);
   const open = $derived(plans?.find((p) => p.status === "proposed" || p.status === "approved"));
   const past = $derived((plans ?? []).filter((p) => p !== open));
-  const canPropose = $derived(!open && !terminated && employmentType !== "permanent");
+  const canPropose = $derived(!own && !open && !terminated && employmentType !== "permanent");
   const shown = $derived(plans !== null && (plans.length > 0 || canPropose));
-  const showProposeOnly = $derived(proposeOnly && !own && !terminated && employmentType !== "permanent");
+  const showProposeOnly = $derived(answer === "proposeOnly" && canPropose);
 
-  async function act(run: () => Promise<unknown>) {
+  async function act(run: () => Promise<void>) {
+    if (pending || record.loading) return;
+    pending = true;
     actionError = null;
     sent = false;
     try {
       await run();
-      version += 1;
-      sent = proposeOnly;
+      // A proposal-only response is never used to display a plan or trigger another audited read.
+      if (disposed) return;
+      if (showProposeOnly) sent = true;
+      else await record.load();
     } catch (cause) {
       actionError = errorText(cause);
+    } finally {
+      pending = false;
     }
+  }
+
+  function move(plan: ConversionPlan, verb: Move) {
+    const about = [workerNumber, tv(plan.intent), formatDate(plan.target_on)].join(" · ");
+    const confirmed = verb === "done"
+      ? window.confirm([t("conversion.doneConfirm"), about].join("\n"))
+      : sure(verb === "approve" ? t("conversion.approve") : t("conversion.abandon"), about);
+    if (!confirmed) return;
+    void act(async () => {
+      await moveConversionPlan(plan.pid, verb);
+      if (!disposed) await ondecision(plan.worker_pid, verb);
+    });
   }
 
   async function propose(event: SubmitEvent) {
@@ -104,6 +128,7 @@
       });
       targetOn = fundingEndsOn = reviewOn = reason = "";
       fundingKind = "";
+      intent = "convert";
     });
   }
 </script>
@@ -133,10 +158,6 @@
       <dt>{t("conversion.approvedBy")}</dt>
       <dd>{plan.approved_by}</dd>
     {/if}
-    {#if plan.settled_on}
-      <dt>{t("conversion.settledOn")}</dt>
-      <dd>{formatDate(plan.settled_on)}</dd>
-    {/if}
     {#if plan.reason}
       <dt>{t("conversion.reason")}</dt>
       <dd>{plan.reason}</dd>
@@ -152,21 +173,21 @@
 {/snippet}
 
 {#snippet proposeForm()}
-  <form onsubmit={propose} data-testid="conversion-form">
+  <form onsubmit={propose} oninput={() => (sent = false)} aria-busy={pending} data-testid="conversion-form">
     <h3>{t("conversion.propose")}</h3>
     <label>
       {t("conversion.intent")}
-      <select data-testid="conversion-intent-input" bind:value={intent}>
+      <select disabled={pending} data-testid="conversion-intent-input" bind:value={intent}>
         {#each CONVERSION_INTENTS as i (i)}<option value={i}>{tv(i)}</option>{/each}
       </select>
     </label>
     <label>
       {t("conversion.target")}
-      <input data-testid="conversion-target-input" type="date" bind:value={targetOn} required />
+      <input disabled={pending} data-testid="conversion-target-input" type="date" bind:value={targetOn} required />
     </label>
     <label>
       {t("conversion.funding")}
-      <select data-testid="conversion-funding-input" bind:value={fundingKind}>
+      <select disabled={pending} data-testid="conversion-funding-input" bind:value={fundingKind}>
         <option value="">—</option>
         {#each CONVERSION_FUNDING_KINDS as k (k)}<option value={k}>{tv(k)}</option>{/each}
       </select>
@@ -174,18 +195,18 @@
     {#if fundingKind && fundingKind !== "core"}
       <label>
         {t("engagement.fundingEnds")}
-        <input type="date" bind:value={fundingEndsOn} />
+        <input disabled={pending} type="date" bind:value={fundingEndsOn} />
       </label>
     {/if}
     <label>
       {t("conversion.review")}
-      <input type="date" bind:value={reviewOn} />
+      <input disabled={pending} type="date" bind:value={reviewOn} />
     </label>
     <label>
       {t("conversion.reasonInput")}
-      <textarea maxlength="500" rows="3" bind:value={reason}></textarea>
+      <textarea disabled={pending} maxlength="500" rows="3" bind:value={reason}></textarea>
     </label>
-    <button type="submit" data-testid="conversion-propose">{t("conversion.propose")}</button>
+    <button disabled={pending} type="submit" data-testid="conversion-propose">{t("conversion.propose")}</button>
   </form>
 {/snippet}
 
@@ -201,8 +222,9 @@
     {/if}
     {@render proposeForm()}
   </section>
-{:else if error}
-  <ErrorNote testid="conversion-error" prefixed message={error} />
+{:else if record.error}
+  <ErrorNote testid="conversion-error" prefixed message={record.error} />
+  <button type="button" data-testid="conversion-retry" disabled={record.loading || pending} onclick={record.load}>{t("common.retry")}</button>
 {:else if shown && plans}
   <section class="panel" data-testid="conversion">
     <h2>{t("conversion.title")}</h2>
@@ -215,19 +237,17 @@
       <div data-testid="conversion-open">
         {@render planView(open)}
         <p>
-          {#if open.status === "proposed"}
-            <button type="button" data-testid="conversion-approve" onclick={() => void act(() => moveConversionPlan(open.pid, "approve"))}>
+          {#if open.status === "proposed" && open.intent !== "undecided"}
+            <button type="button" disabled={pending} data-testid="conversion-approve" onclick={() => move(open, "approve")}>
               {t("conversion.approve")}
             </button>
           {/if}
-          {#if open.status === "approved" && open.intent === "convert"}
-            <button type="button" data-testid="conversion-done" onclick={() => {
-              if (window.confirm(t("conversion.doneConfirm"))) void act(() => moveConversionPlan(open.pid, "done"));
-            }}>
+          {#if open.status === "approved" && open.intent === "convert" && !terminated}
+            <button type="button" disabled={pending} data-testid="conversion-done" onclick={() => move(open, "done")}>
               {t("conversion.done")}
             </button>
           {/if}
-          <button type="button" data-testid="conversion-abandon" onclick={() => void act(() => moveConversionPlan(open.pid, "abandon"))}>
+          <button type="button" disabled={pending} data-testid="conversion-abandon" onclick={() => move(open, "abandon")}>
             {t("conversion.abandon")}
           </button>
         </p>
@@ -261,6 +281,7 @@
   }
   form textarea {
     display: block;
+    box-sizing: border-box;
     width: 100%;
     max-width: 40rem;
   }

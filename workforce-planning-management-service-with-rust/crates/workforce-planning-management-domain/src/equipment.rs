@@ -216,6 +216,7 @@ mod tests {
         }
     }
 
+    // WPM-R160: a manager sees only a headcount of direct reports holding equipment from the floor.
     #[test]
     fn a_manager_sees_a_count_only_from_the_floor() {
         assert_eq!(team_holding(0, 0, 10), TeamHolding::NoOne);

@@ -98,13 +98,13 @@
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 {#snippet personCell({ row }: { row: DataGridRow })}
-  {@const m = row as unknown as Movement}
+  {const m = $derived(row as unknown as Movement)}
   <a href={l(`/movements/${m.pid}`)}>{m.worker_name}</a>
   <span class="muted">· {m.job_title}, {m.department}</span>
 {/snippet}
 
 {#snippet progressCell({ row }: { row: DataGridRow })}
-  {@const m = row as unknown as Movement}
+  {const m = $derived(row as unknown as Movement)}
   {formatNumber(m.progress.closed)}/{formatNumber(m.progress.total)}
   {#if m.progress.overdue > 0}
     <span class="chip" data-testid="overdue-chip">▲ {m.progress.overdue} {t("movements.overdue")}</span>

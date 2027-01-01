@@ -46,6 +46,15 @@ async fn require_auth_mw(mut req: Request, next: Next) -> Response {
             Err((status, msg)) => (status, msg).into_response(),
         };
     }
+    // The directory of concern routes, when the deployer has made it public (WPM-R298): no token, nothing but active routes.
+    if controllers::concern_routes::is_public_read(
+        &method,
+        &path,
+        req.headers()
+            .contains_key(axum::http::header::AUTHORIZATION),
+    ) {
+        return next.run(req).await;
+    }
     if !auth::require_auth() || auth::is_public_path(&path) {
         return next.run(req).await;
     }
@@ -165,6 +174,10 @@ const TRUNCATED: &[&str] = &[
 pub struct App;
 /// Every route group the service serves. Needs no database, so a test can read the list (`tests/checks/route_coverage.rs`).
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "central route registration table, one line per controller"
+)]
 pub fn route_groups() -> Vec<Routes> {
     vec![
         axa::health::routes(),
@@ -219,6 +232,7 @@ pub fn route_groups() -> Vec<Routes> {
         controllers::bridges::routes(),
         controllers::category_vocabulary::routes(),
         controllers::cost_centres::routes(),
+        controllers::financial_planning::routes(),
         controllers::holidays::routes(),
         controllers::policies::routes(),
         controllers::credentials::routes(),
@@ -226,6 +240,7 @@ pub fn route_groups() -> Vec<Routes> {
         controllers::ai_register::routes(),
         controllers::webhooks::routes(),
         controllers::positions::routes(),
+        controllers::concern_routes::routes(),
         controllers::health_requirements::routes(),
         controllers::esco::routes(),
         controllers::sfia::routes(),
@@ -251,6 +266,7 @@ pub fn route_groups() -> Vec<Routes> {
         controllers::transfers::routes(),
         controllers::talent::routes(),
         controllers::intelligence::routes(),
+        controllers::workforce_analysis::routes(),
         controllers::payroll::routes(),
         controllers::wellbeing::routes(),
         controllers::appraisals::routes(),
@@ -877,6 +893,7 @@ impl App {
         tasks.register(tasks::import_sfiaplus::ImportSfiaplus);
         tasks.register(tasks::verify_audit_chain::VerifyAuditChain);
         tasks.register(tasks::idempotency_purge::IdempotencyPurge);
+        tasks.register(tasks::link_token_purge::LinkTokenPurge);
         tasks.register(tasks::webhook_log_purge::WebhookLogPurge);
         tasks.register(tasks::deployment_rename::DeploymentRename);
         // tasks-inject (do not remove)

@@ -52,6 +52,23 @@ pub fn author_is_not_kept(method: &str, path: &str) -> bool {
         .any(|pattern| crate::access::matches(pattern, rest))
 }
 
+/// Whether this request's answer is one the service does not keep, so a key on it is ignored: it changes nothing but the audit
+/// log, and the answer holds figures that are not to be stored (an adverse-impact check, WPM-R100; a workforce analysis,
+/// WPM-R256).
+#[must_use]
+pub fn response_is_not_kept(method: &str, path: &str) -> bool {
+    method.eq_ignore_ascii_case("POST")
+        && path
+            .trim_end_matches('/')
+            .strip_prefix("/api/")
+            .is_some_and(|rest| {
+                matches!(
+                    rest,
+                    "equality-impact/adverse-impact" | "analysis/workforce"
+                )
+            })
+}
+
 /// Check a key's shape: letters, digits, hyphen and underscore, 16 to 64 characters.
 ///
 /// # Errors
@@ -331,5 +348,22 @@ mod tests {
             decide(Some(&held(true, 99_999, "x")), "x"),
             Decision::Replay
         );
+    }
+
+    #[test]
+    fn only_an_analysis_answer_is_not_kept() {
+        for (method, path) in [
+            ("POST", "/api/equality-impact/adverse-impact"),
+            ("post", "/api/analysis/workforce/"),
+        ] {
+            assert!(response_is_not_kept(method, path), "{method} {path}");
+        }
+        for (method, path) in [
+            ("GET", "/api/analysis/workforce"),
+            ("POST", "/api/analysis/workforce/x"),
+            ("POST", "/api/workers"),
+        ] {
+            assert!(!response_is_not_kept(method, path), "{method} {path}");
+        }
     }
 }

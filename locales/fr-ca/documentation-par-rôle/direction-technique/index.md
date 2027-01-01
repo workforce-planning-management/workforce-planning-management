@@ -14,7 +14,7 @@
 | Chaîne d’approvisionnement | `cargo deny` pour les licences et les interdictions, crates partagés à version figée, une nomenclature logicielle à chaque publication | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Contrat d’API | OpenAPI, et un test qui échoue si une route enregistrée n’est pas documentée | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Contrôle d’accès | La politique décide par action seulement ; les gestionnaires et une table de routes classée décident du besoin d’en connaître, et une analyse du code source échoue devant une route de lecture non classée | [auth.md](../../../../spec/auth.md) |
-| Performance | [BENCHMARKS.md](../../../../BENCHMARKS.md) consigne ce qui a été mesuré ; un cadre de tests de charge distribués a été créé | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Performance | [BENCHMARKS.md](../../../../BENCHMARKS.md) consigne ce qui a été mesuré | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Comment contribuer
 

@@ -7,11 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- A token that arrives after the server address changed is dropped; a change of address, or a token with no saved
+  address, deletes it.
+- An answer that arrives after its session ended is dropped.
+
 ### Changed
 
 - Pinned the Android build to Lily `8173b0d0b0` (WPM-T846).
 
 ### Fixed
+
+- TalkBack reads the chosen date on the leave form; a failed cancellation is shown on the request (WPM-T910).
+
+- A delayed refresh can no longer replace the latest time-off view or show an old error after a year change,
+  submission, or cancellation (WPM-T850).
 
 - A failed retry of the same leave request or cancellation restarts its ten-minute retry window (WPM-T831).
 

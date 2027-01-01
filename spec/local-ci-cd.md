@@ -43,7 +43,10 @@ Make **the local machine the place CI runs first and the place its result is rec
 ### Implemented local smoke-first runner and pre-push gate (WPM-T763, 2026-12-18)
 
 - **Change classifier (`scripts/ci-changes.sh`)**: classifies changed paths into CI flags (`rust`, `service`, `ui`, `site`, `swift`, `kotlin`), local projects (`--local-projects`: `matcher service ui site swift kotlin docs`), and script/hook doc-test needs (`--needs-script-docs`). `scripts/test-ci-changes.sh` pins the mapping and scans cross-project file reads so shared spec/domain/UI/site inputs stay routed to every reader.
-- **Local gate runner (`scripts/ci-local.sh`, `make smoke`, `make test-changed`)**: runs `--smoke` (cheap-first, fail-fast by default; `--keep-going` overrides), `--changed [base]` (dirty working tree, else `HEAD~1..HEAD`, else `<base>..HEAD` plus working tree; defaults to `--smoke`), `--fast` (adds `--all-targets` clippy, `cargo test --locked`, Criterion `--bench` compile checks, `cargo doc`, UI `pnpm run build`, site unit tests and sitemaps, and `test-ci-*`), and `--list`, with `WPM_CI_ONLY`, `WPM_CI_KEEP_CACHE`, `WPM_CI_ALLOW_SKIP`, and `WPM_SMOKE_SCRIPT_TESTS`. Strips `kache/shims` from `PATH` and unsets `RUSTC_WRAPPER`, `CARGO_BUILD_RUSTC_WRAPPER`, `CC_KNOWN_WRAPPER_CUSTOM`, and `*kache*` compiler vars without setting `CC`. Integration binaries, PostgreSQL/Redis/Keycloak/Entra suites, MSRV, mutants, coverage, Playwright, load-smoke, and ZAP stay in CI.
+- **Local gate runner (`scripts/ci-local.sh`, `make smoke`, `make test-changed`)**: runs `--smoke` (cheap-first, fail-fast by default; `--keep-going` overrides), `--changed [base]` (dirty working tree, else `HEAD~1..HEAD`, else `<base>..HEAD` plus working tree; defaults to `--smoke`), `--fast` (adds `--all-targets` clippy, `cargo test --locked`, Criterion `--bench` compile checks, `cargo doc`, UI `pnpm run build`, site unit tests and a fresh build chained to the sitemap check, and `test-ci-*`), and `--list`, with `WPM_CI_ONLY`, `WPM_CI_KEEP_CACHE`, `WPM_CI_ALLOW_SKIP`, and `WPM_SMOKE_SCRIPT_TESTS`. Strips `kache/shims` from `PATH` and unsets `RUSTC_WRAPPER`, `CARGO_BUILD_RUSTC_WRAPPER`, `CC_KNOWN_WRAPPER_CUSTOM`, and `*kache*` compiler vars without setting `CC`. Integration binaries, PostgreSQL/Redis/Keycloak/Entra suites, MSRV, mutants, coverage, Playwright, load-smoke, and ZAP stay in CI.
+- **Site checks (WPM-T854)**: the sitemap comparison runs only after a successful build in the same gate. Tests
+  that render the whole site have a 30-second limit and reuse the expected search documents within the test file.
+  The packed search index is generated independently.
 - **Deduplicated pre-push hook (`.githooks/pre-push`, `scripts/install-hooks.sh`)**: `sh scripts/install-hooks.sh` points `core.hooksPath` at `.githooks` (covering both `.githooks/pre-commit` and `.githooks/pre-push`). `pre-push` classifies pushed commits and runs `scripts/ci-local.sh --smoke` (`WPM_PRE_PUSH_MODE=smoke|fast|off`), caching a SHA-256 fingerprint of mode, script-test flag, `HEAD`, `git status --porcelain`, and `git diff HEAD` in `target/ci-local/pre-push.stamp` so pushing to all mirrored `pushurl` remotes checks the commit once and only runs missing deltas for older mirrors. Tested with `scripts/test-ci-local.sh`.
 
 ## Risks
@@ -73,6 +76,9 @@ Read on 2026-11-04 (Codefloe on 2026-12-23). These are search results and vendor
 - Dagger: [the engine](https://dagger.io/dagger-engine) (the same pipeline code locally and in CI; a shared layer cache).
 - Woodpecker: [local execution](https://woodpecker-ci.org/docs/usage/local-execution) (`woodpecker-cli exec`; pick the Docker backend explicitly; secrets by flag).
 
-## Decision
+## WPM-D171 — Run CI locally first (proposed 2026-11-04, built in part)
 
-WPM-D171 (proposed, 2026-11-04). Run CI locally first and record the result as an attestation and a commit status; narrow hosted CI to a weekly clean room, tags and manual dispatch. Not decided: whether a second maintainer will accept a local attestation for merges, and whether to add an always-on machine.
+The local runner and pre-push hook are in place (WPM-T763). Recording an attestation and a commit status,
+and narrowing hosted CI to a weekly clean room, tags, and manual dispatch remain proposals. The owner
+has yet to decide whether a second maintainer will accept a local attestation for merges and whether
+to add an always-on machine.

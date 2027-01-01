@@ -2,20 +2,20 @@
 // worker. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly. Screenshots go to
 // test-results/ (light and dark, desktop and phone) and should be looked at.
 
+import { checkPhonePanel, signIn, useTheme } from "./support";
 import { expect, test, type Page } from "@playwright/test";
 
-async function signIn(page: Page) {
-  await page.context().addCookies([
-    {
-      name: "__Host-mxi_session",
-      value: "contingent-spec-session",
-      domain: "localhost",
-      path: "/",
-      httpOnly: true,
-      secure: true,
-      sameSite: "Lax",
-    },
-  ]);
+async function stubSession(page: Page) {
+  await signIn(page);
+  await page.route("**/api/proxy/**", (route) =>
+    route.fulfill({ status: 404, body: "unstubbed: " + route.request().url() }),
+  );
+  await page.route("**/api/proxy/me/organizations", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/proxy/me/organizations/scope", (route) =>
+    route.fulfill({ json: [] }),
+  );
 }
 
 const WORKER = {
@@ -105,13 +105,7 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("contingent workforce", () => {
   test.beforeEach(async ({ page }) => {
-    await signIn(page);
-    await page.route("**/api/proxy/**", (route) =>
-      route.fulfill({
-        status: 404,
-        body: "unstubbed: " + route.request().url(),
-      }),
-    );
+    await stubSession(page);
   });
 
   async function stubView(page: Page) {
@@ -187,6 +181,227 @@ test.describe("contingent workforce", () => {
     const programme = page.getByTestId("contingent-programmes");
     await expect(programme).toContainText("withheld");
     await expect(programme).toContainText("14.00");
+    await expect(programme).toContainText("Oct 2026");
+    await expect(page.getByTestId("contingent-funding")).toContainText(
+      "Nov 2026",
+    );
+  });
+
+  test("withholding all small programmes is different from having none (WPM-R83)", async ({
+    page,
+  }) => {
+    await stubView(page);
+    await page.route(
+      "**/api/proxy/workforce-intelligence/programmes",
+      (route) => route.fulfill({ json: { ...ROLLUP, programmes: [] } }),
+    );
+    await page.goto("/en-001/contingent");
+    await expect(page.getByTestId("programmes-withheld")).toContainText(
+      "2 smaller programmes",
+    );
+    await expect(page.getByTestId("programmes-none")).toHaveCount(0);
+  });
+
+  test("a failed programme report leaves funding visible and retries only that report (WPM-R86)", async ({
+    page,
+  }) => {
+    let funding = 0;
+    let programmes = 0;
+    await page.route(
+      "**/api/proxy/workforce-intelligence/contingent",
+      (route) => {
+        funding++;
+        return route.fulfill({ json: VIEW });
+      },
+    );
+    await page.route(
+      "**/api/proxy/workforce-intelligence/programmes",
+      (route) =>
+        route.fulfill(
+          ++programmes === 1 ? { status: 503, json: {} } : { json: ROLLUP },
+        ),
+    );
+    await page.goto("/en-001/contingent");
+    await expect(page.getByTestId("contingent-funding")).toContainText("12.50");
+    await expect(page.getByTestId("programmes-none")).toHaveCount(0);
+    await page.getByTestId("programmes-retry").click();
+    await expect(page.getByTestId("contingent-programmes")).toContainText(
+      "14.00",
+    );
+    expect([funding, programmes]).toEqual([1, 2]);
+  });
+
+  test("late answers cannot replace a reopened audited list or another list (WPM-R86)", async ({
+    page,
+  }) => {
+    await stubView(page);
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    await page.route(
+      "**/api/proxy/engagements/contingent-list**",
+      async (route) => {
+        const generation = ++reads;
+        if (generation === 1) await pending;
+        return route.fulfill({
+          json: {
+            people: [
+              {
+                worker_pid: WORKER.pid,
+                worker_number: generation === 1 ? "C-OLD" : "C-NEW",
+                department: "Ward",
+                employment_type: "contractor",
+                engagement_ends_on: null,
+              },
+            ],
+          },
+        });
+      },
+    );
+    await page.goto("/en-001/contingent");
+    const show = page.getByTestId("show-ending_within_30");
+    await show.click();
+    await expect.poll(() => reads).toBe(1);
+    await show.click();
+    await show.click();
+    const list = page.getByTestId("contingent-who-table");
+    await expect(list).toContainText("C-NEW");
+    const old = page.waitForResponse(
+      "**/api/proxy/engagements/contingent-list**",
+    );
+    release();
+    await (await old).finished();
+    await page.getByTestId("show-conversions").click();
+    await expect(
+      page.getByTestId("contingent-conversions").getByRole("alert"),
+    ).toBeVisible();
+    await expect(list).toContainText("C-NEW");
+    await expect(list).not.toContainText("C-OLD");
+    expect(reads).toBe(2);
+  });
+
+  test("the programme report survives a failed or retried workforce read (WPM-R86)", async ({
+    page,
+  }) => {
+    let reads = 0;
+    let programmes = 0;
+    await page.route(
+      "**/api/proxy/workforce-intelligence/contingent",
+      (route) =>
+        route.fulfill(
+          ++reads === 1 ? { status: 503, json: {} } : { json: VIEW },
+        ),
+    );
+    await page.route(
+      "**/api/proxy/workforce-intelligence/programmes",
+      (route) => {
+        programmes++;
+        return route.fulfill({ json: ROLLUP });
+      },
+    );
+    await page.goto("/en-001/contingent");
+    await expect(page.getByTestId("contingent-programmes")).toContainText(
+      "14.00",
+    );
+    await expect(page.getByTestId("error")).toBeVisible();
+    await expect(page.getByTestId("contingent-share")).toHaveCount(0);
+    await page.getByTestId("contingent-retry").click();
+    await expect(page.getByTestId("contingent-share")).toBeVisible();
+    expect([reads, programmes]).toEqual([2, 1]);
+  });
+
+  test("a failed or hidden conversion list never claims there are no plans (WPM-R86)", async ({
+    page,
+  }) => {
+    await stubView(page);
+    let reads = 0;
+    await page.route("**/api/proxy/conversion-plans?limit=500", (route) => {
+      reads++;
+      if (reads === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({
+        json:
+          reads === 2
+            ? [{ ...WORKER, worker_pid: WORKER.pid, flags: [], plan: null }]
+            : [],
+      });
+    });
+    await page.goto("/en-001/contingent");
+    const show = page.getByTestId("show-conversions");
+    const none = page.getByTestId("conversions-none");
+    await show.click();
+    await expect(page.getByTestId("conversions-retry")).toBeVisible();
+    await expect(none).toHaveCount(0);
+    await page.getByTestId("conversions-retry").click();
+    await expect(page.getByTestId("conversion-table")).toContainText(
+      WORKER.worker_number,
+    );
+    await show.click();
+    await expect(page.getByTestId("contingent-conversions")).not.toContainText(
+      WORKER.worker_number,
+    );
+    await show.click();
+    await expect(none).toBeVisible();
+    expect(reads).toBe(3);
+  });
+
+  test("a late refusal from a closed list cannot hide a different result (WPM-R86)", async ({
+    page,
+  }) => {
+    await stubView(page);
+    let finish!: () => void;
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let asked = false;
+    await page.route(
+      "**/api/proxy/engagements/contingent-list**",
+      async (route) => {
+        if (route.request().url().includes("ending_within_30")) {
+          asked = true;
+          await held;
+          return route.fulfill({ status: 503, json: {} });
+        }
+        return route.fulfill({ json: { people: [] } });
+      },
+    );
+    await page.goto("/en-001/contingent");
+    await page.getByTestId("show-ending_within_30").click();
+    await expect.poll(() => asked).toBe(true);
+    await page.getByTestId("show-ending_61_to_90").click();
+    const result = page.getByTestId("contingent-who");
+    await expect(result).toContainText("Nobody.");
+    const old = page.waitForResponse(
+      "**/api/proxy/engagements/contingent-list**",
+    );
+    finish();
+    await (await old).finished();
+    await page.getByTestId("show-conversions").click();
+    await expect(page.getByTestId("conversions-retry")).toBeVisible();
+    await expect(result).toContainText("Nobody.");
+    await expect(result.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a failed list needs an explicit retry before it can say nobody (WPM-R86)", async ({
+    page,
+  }) => {
+    await stubView(page);
+    let reads = 0;
+    await page.route("**/api/proxy/engagements/contingent-list**", (route) =>
+      route.fulfill(
+        ++reads === 1 ? { status: 503, json: {} } : { json: { people: [] } },
+      ),
+    );
+    await page.goto("/en-001/contingent");
+    await page.getByTestId("show-ending_61_to_90").click();
+    const list = page.getByTestId("contingent-who");
+    await expect(list.getByRole("alert")).toBeVisible();
+    await expect(list).not.toContainText("Nobody.");
+    expect(reads).toBe(1);
+    await page.getByTestId("people-retry").click();
+    await expect(list).toContainText("Nobody.");
+    expect(reads).toBe(2);
   });
 
   test("a trend is drawn from the points when there is enough history", async ({
@@ -447,13 +662,7 @@ for (const [scheme, size, label] of [
     test("the view and the engagement panel fit without the page scrolling sideways", async ({
       page,
     }) => {
-      await signIn(page);
-      await page.route("**/api/proxy/**", (route) =>
-        route.fulfill({
-          status: 404,
-          body: "unstubbed: " + route.request().url(),
-        }),
-      );
+      await stubSession(page);
       await page.route(
         "**/api/proxy/workforce-intelligence/contingent",
         (route) => route.fulfill({ json: VIEW }),
@@ -517,16 +726,10 @@ test.describe("planning by basis and programme", () => {
     objective_pids: [],
   };
 
-  test("a demand line carries basis, FTE and programme to the API, and the forecast shows them", async ({
+  test("a demand line carries basis, FTE and programme and the forecast explains conversion (WPM-R63)", async ({
     page,
   }) => {
-    await signIn(page);
-    await page.route("**/api/proxy/**", (route) =>
-      route.fulfill({
-        status: 404,
-        body: "unstubbed: " + route.request().url(),
-      }),
-    );
+    await stubSession(page);
     const plan = {
       pid: PLAN,
       name: "Basis plan",
@@ -675,6 +878,10 @@ test.describe("planning by basis and programme", () => {
                 "fixed_term_hire",
                 "engage_contractor",
               ],
+              contract_fte_now: {
+                contractor: { headcount: 1, fte: 1 },
+                fixed_term: { headcount: 1, fte: 0.75 },
+              },
               conversions: {
                 agreed: { headcount: 1, fte: 1 },
                 hoped: { headcount: 2, fte: null },
@@ -693,6 +900,11 @@ test.describe("planning by basis and programme", () => {
         return route.fulfill({ json: { pid: LINE.pid } });
       },
     );
+    const fundingReads: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/api/proxy/workforce-intelligence/contingent"))
+        fundingReads.push(req.url());
+    });
     await page.goto("/planning");
     // The forecast: by basis (planned → projected), the shortfall levers in words, and demand by programme.
     await expect(page.getByTestId("forecast-basis")).toContainText(
@@ -707,6 +919,15 @@ test.describe("planning by basis and programme", () => {
     await expect(page.getByTestId("plan-forecast")).toContainText(
       "convert contingent to permanent",
     );
+    // The contract FTE held now differs from supply at the target date.
+    const evidence = page.getByTestId("forecast-contract");
+    await expect(evidence).toContainText("Contractors: 1 FTE");
+    await expect(evidence).toContainText("Fixed-term: 0.75 FTE");
+    await expect(
+      evidence.getByRole("link", { name: "Funding ending, by month" }),
+    ).toHaveAttribute("href", "/en-001/contingent");
+    await evidence.screenshot({ path: "test-results/contract-evidence.png" });
+    expect(fundingReads).toEqual([]);
     // Conversion plans (WPM-T164): agreed and hoped apart, and a hoped FTE that is unknown is not shown as 0.
     await expect(page.getByTestId("conversions-agreed")).toContainText(
       "agreed: 1 (1 FTE)",
@@ -760,6 +981,13 @@ test.describe("planning by basis and programme", () => {
     expect(sent[1]).not.toHaveProperty("expected_ends_on");
     expect(sent[1]).not.toHaveProperty("target_fte_percent");
     expect(sent[1]).not.toHaveProperty("programme_ref");
+    await page.goto("/de-001/planning");
+    await expect(evidence).toContainText("0,75");
+    await expect(evidence.getByRole("link")).toHaveAttribute(
+      "href",
+      "/de-001/contingent",
+    );
+    expect(fundingReads).toEqual([]);
   });
 });
 
@@ -770,13 +998,7 @@ test.describe("requisitions by basis and programme", () => {
   test("a fixed-term requisition needs a duration, and the board shows basis, duration and programme", async ({
     page,
   }) => {
-    await signIn(page);
-    await page.route("**/api/proxy/**", (route) =>
-      route.fulfill({
-        status: 404,
-        body: "unstubbed: " + route.request().url(),
-      }),
-    );
+    await stubSession(page);
     await page.route("**/api/proxy/me/organizations", (route) =>
       route.fulfill({ json: [] }),
     );
@@ -886,13 +1108,7 @@ test.describe("conversion plans (WPM-T164)", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await signIn(page);
-    await page.route("**/api/proxy/**", (route) =>
-      route.fulfill({
-        status: 404,
-        body: "unstubbed: " + route.request().url(),
-      }),
-    );
+    await stubSession(page);
   });
 
   async function stubWorkerPage(page: Page) {
@@ -925,6 +1141,229 @@ test.describe("conversion plans (WPM-T164)", () => {
     );
   }
 
+  test("a completed conversion refreshes the contract and department and stops offering a new plan (WPM-R98)", async ({
+    page,
+  }) => {
+    await stubWorkerPage(page);
+    let done = false;
+    const worker = `**/api/proxy/workers/${WORKER.pid}`;
+    const current = () =>
+      done
+        ? {
+            ...WORKER,
+            employment_type: "permanent",
+            engagement_ends_on: null,
+            department: "Design",
+          }
+        : WORKER;
+    await page.route(worker, (route) => route.fulfill({ json: current() }));
+    await page.route(worker + "/engagement", (route) =>
+      route.fulfill({ json: { ...current(), extensions: [] } }),
+    );
+    await page.route(worker + "/conversion-plans", (route) =>
+      route.fulfill({
+        json: [
+          PLAN({
+            status: done ? "done" : "approved",
+            department: "Design",
+            settled_on: done ? "2026-11-30" : null,
+          }),
+        ],
+      }),
+    );
+    await page.route("**/api/proxy/conversion-plans/*/done", (route) => {
+      done = true;
+      return route.fulfill({
+        json: PLAN({ status: "done", department: "Design" }),
+      });
+    });
+    await page.goto(`/en-001/workers/${WORKER.pid}`);
+    await expect(page.getByTestId("engagement-ends")).toContainText("2026");
+    page.once("dialog", (d) => d.accept());
+    await page.getByTestId("conversion-done").click();
+    await expect(page.getByTestId("conversion-history")).toContainText(
+      "convert to permanent",
+    );
+    await expect(page.getByTestId("conversion-form")).toHaveCount(0);
+    await expect(page.getByTestId("engagement-ends")).toHaveCount(0);
+    await expect(page.getByTestId("facts")).toContainText("Design");
+  });
+
+  test("one proposal at a time and a failed refresh retries only the read (WPM-R326)", async ({
+    page,
+  }) => {
+    await stubWorkerPage(page);
+    const writes: unknown[] = [];
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let fail = true;
+    await page.route(
+      `**/api/proxy/workers/${WORKER.pid}/conversion-plans`,
+      async (route) => {
+        if (route.request().method() === "POST") {
+          writes.push(route.request().postDataJSON());
+          await pending;
+          return route.fulfill({ json: PLAN() });
+        }
+        if (writes.length && fail)
+          return route.fulfill({ status: 503, json: {} });
+        return route.fulfill({ json: writes.length ? [PLAN()] : [] });
+      },
+    );
+    await page.goto(`/en-001/workers/${WORKER.pid}`);
+    const target = page.getByTestId("conversion-target-input");
+    await target.fill("2026-12-01");
+    const propose = page.getByTestId("conversion-propose");
+    await propose.click();
+    await expect.poll(() => writes.length).toBe(1);
+    const waiting = await propose.isDisabled();
+    finish();
+    await expect(page.getByTestId("conversion-error")).toBeVisible();
+    expect(waiting).toBe(true);
+    await expect(page.getByTestId("conversion-form")).toHaveCount(0);
+    fail = false;
+    await page.getByTestId("conversion-retry").click();
+    await expect(page.getByTestId("conversion-status")).toHaveText("proposed");
+    expect(writes).toHaveLength(1);
+  });
+
+  test("an undecided plan cannot be approved and abandonment asks without repeating the reason (WPM-R98)", async ({
+    page,
+  }) => {
+    await stubWorkerPage(page);
+    let changes = 0;
+    await page.route(
+      `**/api/proxy/workers/${WORKER.pid}/conversion-plans`,
+      (route) =>
+        route.fulfill({
+          json: [
+            PLAN({
+              intent: "undecided",
+              status: changes ? "abandoned" : "proposed",
+              settled_on: changes ? "2026-11-21" : null,
+              review_on: "2026-10-15",
+              flags: ["review_due"],
+              post_funding_kind: "external",
+              post_funding_ends_on: "2027-04-30",
+            }),
+          ],
+        }),
+    );
+    await page.route("**/api/proxy/conversion-plans/*/abandon", (route) => {
+      changes++;
+      return route.fulfill({ json: {} });
+    });
+    await page.goto(`/en-001/workers/${WORKER.pid}`);
+    const panel = page.getByTestId("conversion");
+    await expect(panel).toContainText("15 Oct 2026");
+    await expect(panel).toContainText("30 Apr 2027");
+    await expect(panel).toContainText("Review due");
+    await expect(page.getByTestId("conversion-approve")).toHaveCount(0);
+    const prompts: string[] = [];
+    page.on("dialog", (dialog) => {
+      prompts.push(dialog.message());
+      return prompts.length === 1 ? dialog.dismiss() : dialog.accept();
+    });
+    const abandon = page.getByTestId("conversion-abandon");
+    await abandon.click();
+    expect(prompts[0]).toContain("C-0042 · undecided · 1 Dec 2026");
+    expect(prompts[0]).not.toContain("Funded from April");
+    expect(changes).toBe(0);
+    await abandon.click();
+    await expect(page.getByTestId("conversion-history")).toContainText(
+      "21 Nov 2026",
+    );
+    expect(changes).toBe(1);
+  });
+
+  for (const theme of ["light", "dark"] as const)
+    test(`the funding proposal fits a phone and keeps its fields after refusal in ${theme} (WPM-R98, WPM-R247)`, async ({
+      page,
+    }) => {
+      await stubWorkerPage(page);
+      const writes: unknown[] = [];
+      await page.route(
+        `**/api/proxy/workers/${WORKER.pid}/conversion-plans`,
+        (route) => {
+          if (route.request().method() === "GET")
+            return route.fulfill({ json: [] });
+          writes.push(route.request().postDataJSON());
+          return route.fulfill({ status: 422, json: {} });
+        },
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/en-001/workers/${WORKER.pid}`);
+      await useTheme(page, theme);
+      const form = page.getByTestId("conversion-form");
+      await page.getByTestId("conversion-target-input").fill("2026-12-01");
+      const funding = page.getByTestId("conversion-funding-input");
+      await funding.selectOption("time_limited");
+      const end = form.getByLabel("funding ends");
+      await end.fill("2027-06-01");
+      await form.getByLabel("Review on").fill("2026-11-01");
+      await form.getByLabel(/Reason \(optional/).fill("Budget confirmed");
+      const propose = page.getByTestId("conversion-propose");
+      await propose.click();
+      await expect(page.getByTestId("conversion-action-error")).toBeVisible();
+      await expect(end).toHaveValue("2027-06-01");
+      await expect(form.getByLabel(/Reason \(optional/)).toHaveValue(
+        "Budget confirmed",
+      );
+      await checkPhonePanel(page, "conversion", theme);
+      await funding.selectOption("core");
+      await expect(end).toHaveCount(0);
+      await propose.click();
+      await expect.poll(() => writes.length).toBe(2);
+      expect(writes[0]).toMatchObject({
+        post_funding_kind: "time_limited",
+        post_funding_ends_on: "2027-06-01",
+        review_on: "2026-11-01",
+        reason: "Budget confirmed",
+      });
+      expect(writes[1]).not.toHaveProperty("post_funding_ends_on");
+    });
+
+  test("a failed worker refresh after conversion retries without converting twice (WPM-R98)", async ({
+    page,
+  }) => {
+    await stubWorkerPage(page);
+    let writes = 0;
+    let failed = true;
+    const worker = `**/api/proxy/workers/${WORKER.pid}`;
+    await page.route(worker, (route) => {
+      if (!writes) return route.fulfill({ json: WORKER });
+      if (failed) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({
+        json: {
+          ...WORKER,
+          employment_type: "permanent",
+          engagement_ends_on: null,
+          department: "Design",
+        },
+      });
+    });
+    await page.route(worker + "/conversion-plans", (route) =>
+      route.fulfill({ json: [PLAN({ status: writes ? "done" : "approved" })] }),
+    );
+    await page.route("**/api/proxy/conversion-plans/*/done", (route) => {
+      writes++;
+      return route.fulfill({ json: PLAN({ status: "done" }) });
+    });
+    await page.goto(`/en-001/workers/${WORKER.pid}`);
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByTestId("conversion-done").click();
+    await expect(page.getByTestId("worker-retry")).toBeVisible();
+    await expect(page.getByTestId("facts")).toHaveCount(0);
+    await expect(page.getByTestId("conversion-done")).toHaveCount(0);
+    failed = false;
+    await page.getByTestId("worker-retry").click();
+    await expect(page.getByTestId("facts")).toContainText("Design");
+    await expect(page.getByTestId("conversion-history")).toBeVisible();
+    expect(writes).toBe(1);
+  });
+
   test("HR proposes a plan, approves it, and carries it out; the buttons follow its status", async ({
     page,
   }) => {
@@ -932,6 +1371,15 @@ test.describe("conversion plans (WPM-T164)", () => {
     let plans: ReturnType<typeof PLAN>[] = [];
     const sent: unknown[] = [];
     const moves: string[] = [];
+    await page.route(`**/api/proxy/workers/${WORKER.pid}/engagement`, (route) =>
+      route.fulfill({
+        json: {
+          ...WORKER,
+          extensions: [],
+          decision: moves.includes("approve") ? "convert" : null,
+        },
+      }),
+    );
     await page.route(
       `**/api/proxy/workers/${WORKER.pid}/conversion-plans`,
       (route) => {
@@ -973,8 +1421,15 @@ test.describe("conversion plans (WPM-T164)", () => {
     await expect(page.getByTestId("conversion-form")).toHaveCount(0);
     await expect(page.getByTestId("conversion-done")).toHaveCount(0);
 
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.getByTestId("conversion-approve").click();
+    expect(moves).toEqual([]);
+    page.once("dialog", (dialog) => dialog.accept());
     await page.getByTestId("conversion-approve").click();
     await expect(page.getByTestId("conversion-status")).toHaveText("approved");
+    await expect(page.getByTestId("engagement-decision")).toHaveText(
+      "convert to permanent",
+    );
     await expect(page.getByTestId("conversion-approve")).toHaveCount(0);
     await panel.screenshot({
       path: "test-results/conversion-panel-approved.png",

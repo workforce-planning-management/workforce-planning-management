@@ -30,7 +30,9 @@
   import PositionVacancyAge from "#lib/components/PositionVacancyAge.svelte";
   import CriticalContinuity from "#lib/components/CriticalContinuity.svelte";
   import PositionHolders from "#lib/components/PositionHolders.svelte";
+  import PositionTemporaryCovers from "#lib/components/PositionTemporaryCovers.svelte";
   import PositionGrade from "#lib/components/PositionGrade.svelte";
+  import PositionGradeDifferences from "#lib/components/PositionGradeDifferences.svelte";
   import type { DataGridColumn, DataGridRow } from "@lilydesignsystem/svelte-data-grid";
 
   const organizations = $derived((page.data.scope ?? []) as string[]);
@@ -256,11 +258,17 @@
       pageSize={25}
     />
   {/if}
-  {#if holdersOf}{#key holdersOf.pid}<PositionHolders pid={holdersOf.pid} title={holdersOf.number ?? holdersOf.title} />{/key}{/if}
+  {#if holdersOf}
+    {#key holdersOf.pid}
+      <PositionHolders pid={holdersOf.pid} title={holdersOf.number ?? holdersOf.title} />
+      <PositionTemporaryCovers pid={holdersOf.pid} title={holdersOf.number ?? holdersOf.title} />
+    {/key}
+  {/if}
 
   {#if organization}
     <PositionVacancyAge {organization} {revision} />
     <CriticalContinuity {organization} {revision} />
+    <PositionGradeDifferences {organization} {revision} />
   {/if}
   <PositionGrade {positions} onchange={() => void load()} />
 

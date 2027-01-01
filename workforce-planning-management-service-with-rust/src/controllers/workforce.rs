@@ -976,9 +976,38 @@ struct RotaParams {
     to: Option<Date>,
 }
 
+/// The assigned people a rota may not name to this caller (WPM-R302): another organization's, unless it is the caller.
+async fn assignees_outside_scope<'a>(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    assignments: impl Iterator<Item = &'a shift_assignments::Model>,
+) -> Result<std::collections::HashSet<Uuid>> {
+    let Some(scope) = super::list_scope(ctx, caller).await? else {
+        return Ok(std::collections::HashSet::new());
+    };
+    let assigned: Vec<Uuid> = assignments.map(|a| a.worker_pid).collect();
+    let others: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT pid, person_ref FROM workers WHERE pid = ANY($1) AND NOT organization_ref = ANY($2)",
+    )
+    .bind(&assigned)
+    .bind(&scope)
+    .fetch_all(db::pool(ctx))
+    .await?;
+    Ok(others
+        .into_iter()
+        .filter(|(_, person_ref)| crate::auth::acting_for_other(caller, person_ref))
+        .map(|(pid, _)| pid)
+        .collect())
+}
+
 #[debug_handler]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one filtered page of shifts, with the seats the reader may see named"
+)]
 async fn list_shifts(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Query(params): Query<RotaParams>,
     page: Page,
 ) -> Result<Response> {
@@ -1031,6 +1060,9 @@ async fn list_shifts(
             .or_default()
             .push(assignment);
     }
+    // A shift belongs to no organization; the people on it do. The cover counts every seat, and the list names the
+    // assignees of the caller's scope and the caller themself (WPM-R302).
+    let unnamed = assignees_outside_scope(&ctx, &caller, by_shift.values().flatten()).await?;
     // Approved leave of the people assigned, read once: leave approved after the assignment does not remove it, so the
     // seat would still read as filled. Each assignment says whether its person is available, and each shift how many
     // seats are still to fill (WPM-T711). Only "not available" is said, never the kind of leave or its dates (WPM-D29).
@@ -1075,6 +1107,9 @@ async fn list_shifts(
                     })
                 });
             available.push(!on_leave);
+            if unnamed.contains(&assignment.worker_pid) {
+                continue;
+            }
             let mut seat = super::row_json(assignment)?;
             if let Some(fields) = seat.as_object_mut() {
                 fields.insert("available".to_string(), serde_json::Value::Bool(!on_leave));
@@ -1224,13 +1259,14 @@ async fn unassign_shift(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let pid = records::parse_pid(&pid)?;
-    let id = sqlx::query_scalar!(
-        "SELECT id FROM shift_assignments WHERE pid = $1 AND deleted_at IS NULL",
-        pid,
+    let (id, worker_pid): (i32, Uuid) = sqlx::query_as(
+        "SELECT id, worker_pid FROM shift_assignments WHERE pid = $1 AND deleted_at IS NULL",
     )
+    .bind(pid)
     .fetch_optional(db::pool(&ctx))
     .await?
     .ok_or(Error::NotFound)?;
+    super::worker_to_write(&ctx, &caller, worker_pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
         "UPDATE shift_assignments SET deleted_at = now() WHERE id = $1",

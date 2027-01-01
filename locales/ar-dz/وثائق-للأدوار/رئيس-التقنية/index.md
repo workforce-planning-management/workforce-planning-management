@@ -14,7 +14,7 @@
 | سلسلة التوريد | `cargo deny` للتراخيص والمحظورات، وحزم مشتركة مثبَّتة الإصدارات، وقائمة مكوّنات البرمجيات عند كل إصدار | [production-readiness.md](../../../../spec/production-readiness.md) |
 | عقد واجهة API | OpenAPI، واختبار يفشل إذا كان مسار مسجَّل غير موثَّق | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | التحكم في الوصول | تقرّر السياسة حسب الإجراء فقط؛ وتقرّر المعالجات وجدول مسارات مصنَّف الحاجة إلى المعرفة، وفحص للمصدر يفشل عند مسار قراءة غير مصنَّف | [auth.md](../../../../spec/auth.md) |
-| الأداء | يسجّل [BENCHMARKS.md](../../../../BENCHMARKS.md) ما قيس؛ وأُنشئ إطار لاختبار الحمل الموزَّع | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| الأداء | يسجّل [BENCHMARKS.md](../../../../BENCHMARKS.md) ما قيس | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## كيف تساهم
 

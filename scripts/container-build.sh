@@ -7,7 +7,7 @@
 #   CONTAINER_ENGINE  default: podman
 #   IMAGE_TAG         default: local
 #   VERSION           default: crate version from service Cargo.toml
-#   REVISION          default: git rev-parse HEAD (or "unknown")
+#   REVISION          default: git rev-parse HEAD (or "unknown"), with "-dirty" when the checkout has uncommitted changes
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,7 +18,11 @@ shift || true
 
 extra_args=("$@")
 version="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "${root}/workforce-planning-management-service-with-rust/Cargo.toml" | head -n 1)}"
-revision="${REVISION:-$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)}"
+revision="${REVISION:-}"
+if [ -z "$revision" ]; then
+  revision="$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
+  [ -z "$(git -C "$root" status --porcelain 2>/dev/null)" ] || revision="${revision}-dirty"
+fi
 
 verify_image() {
   local image="$1"
@@ -31,6 +35,10 @@ verify_image() {
   fi
   actual_ver="$("$engine" inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')"
   actual_rev="$("$engine" inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+  if [ "$actual_ver" != "$version" ] || [ "$actual_rev" != "$revision" ]; then
+    echo "ERROR: ${image} is labelled version=${actual_ver} revision=${actual_rev}, not ${version} ${revision}" >&2
+    exit 1
+  fi
   echo "ok: built ${image} (user=${actual_user}, version=${actual_ver}, revision=${actual_rev})"
 }
 

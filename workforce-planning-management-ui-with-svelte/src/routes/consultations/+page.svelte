@@ -8,7 +8,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import NoOrganization from "#lib/components/NoOrganization.svelte";
   import {
@@ -65,6 +65,7 @@
     shown = null;
     timeline = null;
     error = null;
+    clearDrafts();
     void load();
   });
 
@@ -110,7 +111,11 @@
   let rowError = $state<string | null>(null);
   async function showTimeline(pid: string) {
     // One consultation's dates are never shown under another, however slow the answer (WPM-T822).
-    if (shown !== pid) timeline = null;
+    if (shown !== pid) {
+      timeline = null;
+      // What was typed for one consultation is never sent for another.
+      clearDrafts();
+    }
     shown = pid;
     rowError = null;
     try {
@@ -124,8 +129,19 @@
   }
 
   let startedOn = $state("");
-  let outcome = $state<string>(CONSULTATION_OUTCOMES[0]);
+  // No outcome is chosen for the person: a closed consultation cannot be reopened.
+  let outcome = $state("");
   let endedOn = $state("");
+  function clearDrafts() {
+    startedOn = outcome = endedOn = "";
+  }
+  function close(c: Consultation) {
+    if (!sure(t("consultations.record_close"), `${c.establishment} · ${tv(outcome)}`)) return;
+    void act(c.pid, async () => {
+      await closeConsultation(c.pid, { outcome, ended_on: endedOn });
+      clearDrafts();
+    });
+  }
   async function act(pid: string, run: () => Promise<unknown>) {
     rowError = null;
     try {
@@ -190,7 +206,7 @@
                     <p>{tf("consultations.latest_start", { day: formatDate(timeline.assessment.latest_consultation_start) })}</p>
                   {/if}
                   {#if timeline.assessment.latest_authority_notice}
-                    <p>{tf("consultations.latest_notice", { day: timeline.assessment.latest_authority_notice })}</p>
+                    <p>{tf("consultations.latest_notice", { day: formatDate(timeline.assessment.latest_authority_notice) })}</p>
                   {/if}
                   <p data-testid="cs-timeliness">{timelinessText(timeline.timeliness)}</p>
                   <ul>{#each timeline.assessment.checklist as item (item)}<li>{checkText(item)}</li>{/each}</ul>
@@ -205,9 +221,9 @@
                     <button type="submit" data-testid="cs-begin">{t("consultations.record_begin")}</button>
                   </form>
                 {/if}
-                <form data-testid="cs-close-form" onsubmit={(e) => { e.preventDefault(); void act(c.pid, () => closeConsultation(c.pid, { outcome, ended_on: endedOn })); }}>
+                <form data-testid="cs-close-form" onsubmit={(e) => { e.preventDefault(); close(c); }}>
                   <label>{t("consultations.outcome")}
-                    <select bind:value={outcome} data-testid="cs-outcome-select">{#each CONSULTATION_OUTCOMES as o (o)}<option value={o}>{tv(o)}</option>{/each}</select>
+                    <select bind:value={outcome} required data-testid="cs-outcome-select"><option value="" disabled>{t("consultations.outcome")}…</option>{#each CONSULTATION_OUTCOMES as o (o)}<option value={o}>{tv(o)}</option>{/each}</select>
                   </label>
                   <label>{t("consultations.ended_on")} <input type="date" bind:value={endedOn} required data-testid="cs-ended" /></label>
                   <button type="submit" data-testid="cs-close">{t("consultations.record_close")}</button>

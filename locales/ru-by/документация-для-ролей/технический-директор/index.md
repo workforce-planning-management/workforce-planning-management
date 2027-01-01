@@ -14,7 +14,7 @@
 | Цепочка поставок | `cargo deny` для лицензий и запретов, общие крейты с зафиксированными версиями, перечень компонентов ПО при выпуске | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Контракт API | OpenAPI и тест, который падает, если зарегистрированный маршрут не описан | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Управление доступом | Политика решает только по действию; обработчики и классифицированная таблица маршрутов решают, кому нужно знать, а сканирование исходников падает на неклассифицированном маршруте чтения | [auth.md](../../../../spec/auth.md) |
-| Производительность | [BENCHMARKS.md](../../../../BENCHMARKS.md) фиксирует измеренное; создан фреймворк распределённого нагрузочного тестирования | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Производительность | [BENCHMARKS.md](../../../../BENCHMARKS.md) фиксирует измеренное | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Как внести вклад
 

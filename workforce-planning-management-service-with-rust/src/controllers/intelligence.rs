@@ -59,21 +59,26 @@ struct AsOfQuery {
 async fn overview(
     axa::extract::Query(query): axa::extract::Query<AsOfQuery>,
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
 ) -> Result<Response> {
     let as_of = query.as_of.unwrap_or_else(crate::dates::today);
+    let scope = super::list_scope(&ctx, &caller).await?;
+    let orgs = scope.as_deref();
     // Counts are worked out by the database, one small grouped query each: the dashboard asks for this
     // on every load, and reading every worker into memory made it fail at 50,000 (WPM-D90).
     let db = crate::db::pool(&ctx);
-    let headcount = employed_count(&ctx, as_of).await?;
+    let headcount = employed_count(&ctx, as_of, orgs).await?;
     let (mut by_department, mut by_status, mut by_employment_type) =
         (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
     for row in sqlx::query!(
         r#"WITH e AS (SELECT department, status, employment_type FROM workers
-                       WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1))
+                       WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)
+                         AND ($2::text[] IS NULL OR organization_ref = ANY($2)))
            SELECT 'department' AS "dimension!", department AS "key!", count(*) AS "n!" FROM e GROUP BY department
            UNION ALL SELECT 'status', status, count(*) FROM e GROUP BY status
            UNION ALL SELECT 'employment_type', employment_type, count(*) FROM e GROUP BY employment_type"#,
         SqlDate(as_of),
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -88,8 +93,10 @@ async fn overview(
     let hire_dates = sqlx::query!(
         r#"SELECT hired_on, count(*) AS "n!" FROM workers
             WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)
+              AND ($2::text[] IS NULL OR organization_ref = ANY($2))
             GROUP BY hired_on"#,
         SqlDate(as_of),
+        orgs,
     )
     .fetch_all(db)
     .await?;
@@ -104,8 +111,10 @@ async fn overview(
     }
     let fte_percent_total = sqlx::query_scalar!(
         r#"SELECT COALESCE(SUM(fte_percent), 0)::bigint AS "total!" FROM workers
-            WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)"#,
+            WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)
+              AND ($2::text[] IS NULL OR organization_ref = ANY($2))"#,
         SqlDate(as_of),
+        orgs,
     )
     .fetch_one(db)
     .await?;
@@ -114,12 +123,14 @@ async fn overview(
         r#"SELECT r.manager_pid AS "manager_pid!", count(*) AS "n!",
                   (SELECT m.display_name FROM workers m
                     WHERE m.pid = r.manager_pid AND m.deleted_at IS NULL AND m.hired_on <= $1
-                      AND (m.terminated_on IS NULL OR m.terminated_on > $1)) AS "name?"
+                      AND (m.terminated_on IS NULL OR m.terminated_on > $1)
+                      AND ($2::text[] IS NULL OR m.organization_ref = ANY($2))) AS "name?"
              FROM workers r
             WHERE r.deleted_at IS NULL AND r.hired_on <= $1 AND (r.terminated_on IS NULL OR r.terminated_on > $1)
-              AND r.manager_pid IS NOT NULL
+              AND r.manager_pid IS NOT NULL AND ($2::text[] IS NULL OR r.organization_ref = ANY($2))
             GROUP BY r.manager_pid"#,
         SqlDate(as_of),
+        orgs,
     )
     .fetch_all(db)
     .await?;
@@ -165,9 +176,11 @@ async fn overview(
     clippy::too_many_lines,
     reason = "one pass over skills, plans, and sittings"
 )]
-async fn capability(State(ctx): State<AppContext>) -> Result<Response> {
+async fn capability(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
     let today = crate::dates::today();
-    let headcount = employed_count(&ctx, today).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
+    let orgs = scope.as_deref();
+    let headcount = employed_count(&ctx, today, orgs).await?;
 
     let skill_rows = live_skills(&ctx).await?;
     let skill_name: BTreeMap<Uuid, &str> = skill_rows
@@ -186,8 +199,10 @@ async fn capability(State(ctx): State<AppContext>) -> Result<Response> {
              FROM worker_skills ws JOIN workers e ON e.pid = ws.worker_pid
             WHERE ws.deleted_at IS NULL AND e.deleted_at IS NULL AND e.hired_on <= $1
               AND (e.terminated_on IS NULL OR e.terminated_on > $1)
+              AND ($2::text[] IS NULL OR e.organization_ref = ANY($2))
             GROUP BY ws.skill_pid"#,
         SqlDate(today),
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -207,8 +222,10 @@ async fn capability(State(ctx): State<AppContext>) -> Result<Response> {
                          AND dp.status = 'active')) AS "covered!"
              FROM worker_skills ws JOIN workers e ON e.pid = ws.worker_pid
             WHERE ws.deleted_at IS NULL AND ws.target IS NOT NULL AND ws.proficiency < ws.target
-              AND e.deleted_at IS NULL AND e.hired_on <= $1 AND (e.terminated_on IS NULL OR e.terminated_on > $1)"#,
+              AND e.deleted_at IS NULL AND e.hired_on <= $1 AND (e.terminated_on IS NULL OR e.terminated_on > $1)
+              AND ($2::text[] IS NULL OR e.organization_ref = ANY($2))"#,
         SqlDate(today),
+        orgs,
     )
     .fetch_one(db)
     .await?;
@@ -237,8 +254,12 @@ async fn capability(State(ctx): State<AppContext>) -> Result<Response> {
     // Development plans in flight, by kind and status.
     let mut plans_by_kind: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for row in sqlx::query!(
-        r#"SELECT kind, status, COUNT(*) AS "total!" FROM development_plans
-            WHERE deleted_at IS NULL GROUP BY kind, status"#
+        r#"SELECT kind, status, COUNT(*) AS "total!" FROM development_plans p
+            WHERE deleted_at IS NULL
+              AND ($1::text[] IS NULL OR EXISTS (
+                    SELECT 1 FROM workers w WHERE w.pid = p.worker_pid AND w.organization_ref = ANY($1)))
+            GROUP BY kind, status"#,
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -255,7 +276,10 @@ async fn capability(State(ctx): State<AppContext>) -> Result<Response> {
         r#"SELECT i.category, COUNT(DISTINCT a.subject_pid) AS "assessed!"
              FROM assessments a JOIN assessment_instruments i ON i.pid = a.instrument_pid
             WHERE a.deleted_at IS NULL AND a.subject_kind = 'worker' AND a.status = 'completed'
-            GROUP BY i.category"#
+              AND ($1::text[] IS NULL OR EXISTS (
+                    SELECT 1 FROM workers w WHERE w.pid = a.subject_pid AND w.organization_ref = ANY($1)))
+            GROUP BY i.category"#,
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -313,6 +337,7 @@ struct CapabilityAnalysisQuery {
 async fn capability_analysis(
     axa::extract::Query(query): axa::extract::Query<CapabilityAnalysisQuery>,
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
 ) -> Result<Response> {
     let min_proficiency = query
         .min_proficiency
@@ -330,7 +355,9 @@ async fn capability_analysis(
     })?;
 
     let today = crate::dates::today();
-    let headcount = employed_count(&ctx, today).await?;
+    let scope = super::list_scope(&ctx, &caller).await?;
+    let orgs = scope.as_deref();
+    let headcount = employed_count(&ctx, today, orgs).await?;
     let skill_rows = live_skills(&ctx).await?;
 
     // skill → (declared, proficient, departments of the proficient), counted by the database over employed people
@@ -343,9 +370,11 @@ async fn capability_analysis(
              FROM worker_skills ws JOIN workers e ON e.pid = ws.worker_pid
             WHERE ws.deleted_at IS NULL AND e.deleted_at IS NULL AND e.hired_on <= $1
               AND (e.terminated_on IS NULL OR e.terminated_on > $1)
+              AND ($3::text[] IS NULL OR e.organization_ref = ANY($3))
             GROUP BY ws.skill_pid"#,
         SqlDate(today),
         min_proficiency,
+        orgs,
     )
     .fetch_all(crate::db::pool(&ctx))
     .await?
@@ -411,6 +440,8 @@ struct MetricsQuery {
     from: Option<Date>,
     /// Period end, inclusive (default today).
     to: Option<Date>,
+    /// Count one organization URN only (must be within the caller's scope).
+    organization: Option<String>,
 }
 
 /// The shared metrics for one period, computed once for both the
@@ -430,7 +461,13 @@ struct PeriodMetrics {
 
 /// Resolve the period (default: the year ending today) and compute the
 /// shared metrics over it.
-async fn period_metrics(query: MetricsQuery, ctx: &AppContext) -> Result<PeriodMetrics> {
+async fn period_metrics(
+    query: MetricsQuery,
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+) -> Result<PeriodMetrics> {
+    let scope = super::list_scope_of(ctx, caller, query.organization.as_deref()).await?;
+    let orgs = scope.as_deref();
     let to = query.to.unwrap_or_else(crate::dates::today);
     let from = query.from.unwrap_or_else(|| {
         to.checked_sub(jiff::Span::new().months(12_i32))
@@ -449,10 +486,11 @@ async fn period_metrics(query: MetricsQuery, ctx: &AppContext) -> Result<PeriodM
                   count(*) FILTER (WHERE hired_on <= $2 AND (terminated_on IS NULL OR terminated_on > $2)) AS "closing!",
                   count(*) FILTER (WHERE hired_on >= $3 AND hired_on <= $2) AS "starters!",
                   count(*) FILTER (WHERE terminated_on >= $3 AND terminated_on <= $2) AS "leavers!"
-             FROM workers WHERE deleted_at IS NULL"#,
+             FROM workers WHERE deleted_at IS NULL AND ($4::text[] IS NULL OR organization_ref = ANY($4))"#,
         SqlDate(opening_date),
         SqlDate(to),
         SqlDate(from),
+        orgs,
     )
     .fetch_one(db)
     .await?;
@@ -468,9 +506,10 @@ async fn period_metrics(query: MetricsQuery, ctx: &AppContext) -> Result<PeriodM
     let counts: Vec<usize> = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM workers
             WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)
-              AND manager_pid IS NOT NULL
+              AND manager_pid IS NOT NULL AND ($2::text[] IS NULL OR organization_ref = ANY($2))
             GROUP BY manager_pid"#,
         SqlDate(to),
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -480,9 +519,11 @@ async fn period_metrics(query: MetricsQuery, ctx: &AppContext) -> Result<PeriodM
 
     // Time-to-fill over requisitions filled within the period.
     let filled_days: Vec<i64> = sqlx::query!(
-        "SELECT opened_on, filled_on FROM requisitions WHERE deleted_at IS NULL AND filled_on BETWEEN $1 AND $2",
+        "SELECT opened_on, filled_on FROM requisitions WHERE deleted_at IS NULL AND filled_on BETWEEN $1 AND $2
+            AND ($3::text[] IS NULL OR organization_ref = ANY($3))",
         SqlDate(from),
         SqlDate(to),
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -504,7 +545,7 @@ async fn period_metrics(query: MetricsQuery, ctx: &AppContext) -> Result<PeriodM
     })
 }
 
-/// `GET /api/workforce-intelligence/metrics?from=&to=` — the shared
+/// `GET /api/workforce-intelligence/metrics?organization=&from=&to=` — the shared
 /// metric vocabulary: headcount (opening and closing), starters,
 /// leavers, turnover rate, and span of control, each defined once in
 /// [`metric_rules::DEFINITIONS`] and returned beside the numbers.
@@ -516,8 +557,9 @@ async fn period_metrics(query: MetricsQuery, ctx: &AppContext) -> Result<PeriodM
 async fn metrics(
     axa::extract::Query(query): axa::extract::Query<MetricsQuery>,
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
 ) -> Result<Response> {
-    let m = period_metrics(query, &ctx).await?;
+    let m = period_metrics(query, &ctx, &caller).await?;
     let definitions: BTreeMap<&str, &str> = metric_rules::DEFINITIONS.iter().copied().collect();
     format::json(serde_json::json!({
         "period": { "from": m.from, "to": m.to },
@@ -545,8 +587,9 @@ async fn metrics(
 async fn insights(
     axa::extract::Query(query): axa::extract::Query<MetricsQuery>,
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
 ) -> Result<Response> {
-    let m = period_metrics(query, &ctx).await?;
+    let m = period_metrics(query, &ctx, &caller).await?;
     let found = insight_rules::derive(&insight_rules::Inputs {
         opening: m.opening,
         closing: m.closing,
@@ -629,11 +672,19 @@ async fn headcount_history(
 /// roles with nobody ready now (a high risk of loss lowers the
 /// criticality threshold, since exposure is criticality × risk).
 #[debug_handler]
-async fn succession(State(ctx): State<AppContext>) -> Result<Response> {
+async fn succession(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
     let db = crate::db::pool(&ctx);
+    let scope = super::list_scope(&ctx, &caller).await?;
+    // A plan belongs to its incumbent's organization, as in the list of plans and the gaps.
     let plans = sqlx::query!(
         "SELECT pid, role_title, department, criticality, risk_of_loss, incumbent_pid, vacancy_expected_on
-           FROM succession_plans WHERE deleted_at IS NULL ORDER BY id"
+           FROM succession_plans p
+          WHERE deleted_at IS NULL
+            AND ($1::text[] IS NULL OR EXISTS (
+                  SELECT 1 FROM workers w
+                   WHERE w.pid = p.incumbent_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($1)))
+          ORDER BY id",
+        scope.as_deref(),
     )
     .fetch_all(db)
     .await?;
@@ -697,6 +748,17 @@ async fn succession(State(ctx): State<AppContext>) -> Result<Response> {
         }));
     }
 
+    if let Some(actor) = caller.actor() {
+        crate::db::audit(
+            &mut *db.acquire().await?,
+            "succession_plan",
+            Uuid::nil(),
+            "succession_read",
+            Some(actor),
+            None,
+        )
+        .await?;
+    }
     format::json(serde_json::json!({
         "derivation": "coverage is conservative — `covered_now` requires a ready_now successor; \
                        a single point of failure is an uncovered role with criticality ≥ 4, or \
@@ -713,8 +775,14 @@ async fn succession(State(ctx): State<AppContext>) -> Result<Response> {
 /// each pipeline's health, plus the early-career programmes' placement
 /// counts and conversion rates.
 #[debug_handler]
-async fn pipelines(State(ctx): State<AppContext>) -> Result<Response> {
+#[expect(
+    clippy::too_many_lines,
+    reason = "one pass over pipelines and programmes"
+)]
+async fn pipelines(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
     let db = crate::db::pool(&ctx);
+    let scope = super::list_scope(&ctx, &caller).await?;
+    let orgs = scope.as_deref();
     let pipelines = sqlx::query!(
         "SELECT pid, name, purpose, target_job_title, target_department FROM talent_pipelines
           WHERE deleted_at IS NULL ORDER BY id"
@@ -723,7 +791,18 @@ async fn pipelines(State(ctx): State<AppContext>) -> Result<Response> {
     .await?;
     let mut stages_of: BTreeMap<Uuid, Vec<String>> = BTreeMap::new();
     for row in sqlx::query!(
-        "SELECT pipeline_pid, stage FROM pipeline_members WHERE deleted_at IS NULL ORDER BY id"
+        "SELECT pipeline_pid, stage FROM pipeline_members m
+          WHERE deleted_at IS NULL
+            AND ($1::text[] IS NULL
+                 OR (m.subject_kind = 'worker' AND EXISTS (
+                       SELECT 1 FROM workers w
+                        WHERE w.pid = m.subject_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($1)))
+                 OR (m.subject_kind = 'candidate' AND EXISTS (
+                       SELECT 1 FROM applications a
+                         JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL
+                        WHERE a.candidate_pid = m.subject_pid AND a.deleted_at IS NULL AND r.organization_ref = ANY($1))))
+          ORDER BY id",
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -761,7 +840,12 @@ async fn pipelines(State(ctx): State<AppContext>) -> Result<Response> {
     .await?;
     let mut placements_of: BTreeMap<Uuid, Vec<(String, String)>> = BTreeMap::new();
     for row in sqlx::query!(
-        "SELECT program_pid, status, outcome FROM program_placements WHERE deleted_at IS NULL ORDER BY id"
+        "SELECT program_pid, status, outcome FROM program_placements p
+          WHERE deleted_at IS NULL
+            AND ($1::text[] IS NULL OR EXISTS (
+                  SELECT 1 FROM workers w WHERE w.pid = p.worker_pid AND w.organization_ref = ANY($1)))
+          ORDER BY id",
+        orgs,
     )
     .fetch_all(db)
     .await?
@@ -830,12 +914,14 @@ async fn live_skills(ctx: &AppContext) -> Result<Vec<Skill>> {
 }
 
 /// How many people are employed on `date` ([`metric_rules::is_employed_on`], in SQL): the one population every
-/// headcount-style view counts.
-async fn employed_count(ctx: &AppContext, date: Date) -> Result<usize> {
+/// headcount-style view counts. `orgs` are the organizations counted (`None`: every one).
+async fn employed_count(ctx: &AppContext, date: Date, orgs: Option<&[String]>) -> Result<usize> {
     let total = sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "total!" FROM workers
-            WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)"#,
+            WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)
+              AND ($2::text[] IS NULL OR organization_ref = ANY($2))"#,
         SqlDate(date),
+        orgs,
     )
     .fetch_one(crate::db::pool(ctx))
     .await?;

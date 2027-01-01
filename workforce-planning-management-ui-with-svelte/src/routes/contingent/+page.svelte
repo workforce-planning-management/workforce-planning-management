@@ -7,7 +7,8 @@
   "Show who" opens the list behind a figure by worker number — a read the service audits.
 -->
 <script lang="ts">
-  import { formatDecimal, formatPercentValue } from "#lib/locale-format.js";
+  import { createSections, latestOnly, section } from "#lib/loader.svelte.js";
+  import { formatDecimal, formatList, formatMonth, formatNumber, formatPercentValue } from "#lib/locale-format.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import LoadMore from "#lib/components/LoadMore.svelte";
@@ -32,6 +33,7 @@
   let rollup = $state<ProgrammeRollup | null>(null);
   let forbidden = $state(false);
   let error = $state<string | null>(null);
+  let programmeError = $state<string | null>(null);
   let open = $state<ContingentList | null>(null);
   let people = $state<Awaited<ReturnType<typeof contingentList>>["people"] | null>(null);
   let listError = $state<string | null>(null);
@@ -40,42 +42,39 @@
   );
   const conversions = $derived(plans.items);
   let conversionsOpen = $state(false);
-  let asked = false;
 
   /** Open plans and engagements past their end with none: names workers by number, and the service audits each page read. */
   async function showConversions() {
     conversionsOpen = !conversionsOpen;
-    if (!conversionsOpen || asked) return;
-    asked = true;
-    await plans.load();
-    if (plans.error !== null) asked = false;
+    if (conversionsOpen) await plans.load();
+    else plans.reset();
   }
 
-  $effect(() => {
-    let current = true;
-    void (async () => {
-      try {
-        const [loaded, programmes] = await Promise.all([contingentWorkforce(), programmeRollup()]);
-        if (!current) return;
-        view = loaded;
-        rollup = programmes;
-        error = null;
-      } catch (cause) {
-        if (!current) return;
-        if (cause instanceof ApiError && (cause.status === 403 || cause.status === 401)) {
-          forbidden = true;
-        } else {
-          error = errorText(cause);
-        }
-      }
-    })();
-    return () => {
-      current = false;
-    };
+  // Programme figures can fail independently of the funding and engagement report.
+  const reports = createSections({
+    workforce: section(() => contingentWorkforce(), (v) => (view = v), () => null),
+    programmes: section(() => programmeRollup(), (v) => (rollup = v), () => null),
+  }, (part, message, cause) => {
+    const denied = cause instanceof ApiError && (cause.status === 401 || cause.status === 403);
+    if (part === "workforce") {
+      forbidden = denied;
+      error = denied ? null : message;
+    } else {
+      programmeError = denied ? null : message;
+    }
   });
 
-  async function show(list: ContingentList) {
-    if (open === list) {
+  $effect(() => {
+    void reports.refresh();
+    return () => reports.drop();
+  });
+
+  // Closing and reopening the same list starts another audited read. Only that
+  // request may show worker numbers or an error, even if the list name matches.
+  const listGuard = latestOnly();
+  async function show(list: ContingentList | null) {
+    const current = listGuard.begin();
+    if (list === null) {
       open = null;
       people = null;
       return;
@@ -85,14 +84,12 @@
     listError = null;
     try {
       const result = await contingentList(list);
-      if (open === list) people = result.people;
+      if (current()) people = result.people;
     } catch (cause) {
-      listError = errorText(cause);
+      if (current()) listError = errorText(cause);
     }
   }
 
-  /** A count: a number, or "withheld" for one to nine people. Never 0 for a withheld one. */
-  const count = (n: Withheld) => (n === null ? null : String(n));
   const pct = (n: number | null) => formatPercentValue(n, 1);
   const fte = (n: number | null) => formatDecimal(n, 2);
 
@@ -130,7 +127,7 @@
     {
       id: "flags",
       header: t("conversion.flags"),
-      accessor: (r) => (r.flags as string[]).map((f) => tv(f)).join(", ") || null,
+      accessor: (r) => formatList((r.flags as string[]).map(tv)) || null,
     },
   ]);
 
@@ -138,7 +135,7 @@
     {
       id: "month",
       header: t("contingent.month"),
-      accessor: (r) => (r.month === "already_ended" ? t("contingent.alreadyEnded") : r.month),
+      format: (v) => (v === "already_ended" ? t("contingent.alreadyEnded") : formatMonth(String(v))),
     },
     { id: "people", header: t("contingent.people"), align: "end", cell: withheldCell },
     { id: "fte", header: t("contingent.fte"), align: "end", format: fteFmt },
@@ -151,7 +148,7 @@
   ]);
 
   const programmeColumns = $derived<DataGridColumn[]>([
-    { id: "month", header: t("contingent.month"), sortable: true },
+    { id: "month", header: t("contingent.month"), sortable: true, format: (v) => formatMonth(String(v)) },
     { id: "funded_fte", header: t("contingent.fundedFte"), sortable: true, align: "end", format: fteFmt },
     { id: "contractor_percent_of_fte", header: t("contingent.contractors"), sortable: true, align: "end", format: pctFmt },
     { id: "fixed_term_percent_of_fte", header: t("contingent.fixedTerm"), sortable: true, align: "end", format: pctFmt },
@@ -190,7 +187,7 @@
 {/snippet}
 
 {#snippet withheldCell({ value }: { value: unknown })}
-  {#if value === null || value === undefined}<span class="muted">{t("contingent.withheld")}</span>{:else}{value}{/if}
+  {#if value === null || value === undefined}<span class="muted">{t("contingent.withheld")}</span>{:else}{formatNumber(Number(value))}{/if}
 {/snippet}
 
 <h1>{t("contingent.title")}</h1>
@@ -200,6 +197,7 @@
   <p class="muted" data-testid="contingent-forbidden">{t("contingent.forbidden")}</p>
 {:else if error}
   <ErrorNote testid="error" prefixed message={error} />
+  <button type="button" data-testid="contingent-retry" onclick={() => void reports.refresh("workforce")}>{t("common.retry")}</button>
 {:else if view === null}
   <p>{t("common.loading")}</p>
 {:else}
@@ -234,10 +232,10 @@
             <tr data-testid={`figure-${list}`}>
               <td>{label}</td>
               <td data-testid={`figure-${list}-count`}>
-                {#if count(n) === null}<span class="muted">{t("contingent.withheld")}</span>{:else}<strong>{count(n)}</strong>{/if}
+                {#if n === null}<span class="muted">{t("contingent.withheld")}</span>{:else}<strong>{formatNumber(n)}</strong>{/if}
               </td>
               <td>
-                <button type="button" data-testid={`show-${list}`} aria-expanded={open === list} onclick={() => void show(list)}>
+                <button type="button" data-testid={`show-${list}`} aria-expanded={open === list} onclick={() => void show(open === list ? null : list)}>
                   {open === list ? t("contingent.hideWho") : t("contingent.showWho")}
                 </button>
               </td>
@@ -251,6 +249,7 @@
         <h3>{t("contingent.whoTitle")} — {tv(open)}</h3>
         {#if listError}
           <ErrorNote prefixed message={listError} />
+          <button type="button" data-testid="people-retry" onclick={() => void show(open)}>{t("common.retry")}</button>
         {:else if people === null}
           <p>{t("common.loading")}</p>
         {:else if people.length === 0}
@@ -279,6 +278,7 @@
     {#if conversionsOpen}
       {#if plans.error}
         <ErrorNote prefixed message={plans.error} />
+        <button type="button" data-testid="conversions-retry" onclick={plans.load}>{t("common.retry")}</button>
       {:else if conversions === null}
         <p>{t("common.loading")}</p>
       {:else if conversions.length === 0}
@@ -322,8 +322,14 @@
       />
     {/if}
   </section>
+{/if}
 
-  {#if rollup}
+{#if !forbidden}
+  {#if programmeError}
+    <h2>{t("contingent.programmes")}</h2>
+    <ErrorNote testid="programmes-error" prefixed message={programmeError} />
+    <button type="button" data-testid="programmes-retry" onclick={() => void reports.refresh("programmes")}>{t("common.retry")}</button>
+  {:else if rollup}
     <section class="panel" data-testid="contingent-programmes">
       <h2>{t("contingent.programmes")}</h2>
       <p class="muted">{t("contingent.programmesHint")}</p>
@@ -332,7 +338,7 @@
           {tn("contingent.programmesWithheld", rollup.withheld_programmes, { count: rollup.withheld_programmes })}
         </p>
       {/if}
-      {#if rollup.programmes.length === 0}
+      {#if rollup.programmes.length === 0 && rollup.withheld_programmes === 0}
         <p class="muted" data-testid="programmes-none">{t("contingent.noProgrammes")}</p>
       {/if}
       {#each rollup.programmes as p (p.programme)}

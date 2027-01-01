@@ -1,13 +1,16 @@
 <script lang="ts">
   import { createPagedLoader } from "#lib/paged.svelte.js";
   import { errorText } from "#lib/write.js";
+  import { unreadText } from "#lib/loader.svelte.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import InternalFirstPanel from "#lib/components/InternalFirstPanel.svelte";
   import LilyKanban from "#lib/components/LilyKanban.svelte";
   import LoadMore from "#lib/components/LoadMore.svelte";
   import { page } from "$app/state";
   import {
     createRequisition,
     listRequisitionsPage,
+    listRoleProfiles,
     money,
     requisitionStatus,
   } from "#lib/api/wpm.js";
@@ -32,9 +35,30 @@
   let basis = $state<(typeof BASES)[number]>("permanent");
   let months = $state<number | null>(null);
   let programme = $state("");
+  let roleProfiles = $state<Array<{ pid: string; job_title: string }>>([]);
+  let profilesError = $state<string | null>(null);
+  let profilesRetry = $state(0);
 
   $effect(() => {
     if (!org && organizationRefs.length > 0) org = organizationRefs[0] ?? "";
+  });
+
+  $effect(() => {
+    void profilesRetry;
+    if (basis !== "contractor" || roleProfiles.length > 0) return;
+    let current = true;
+    profilesError = null;
+    void listRoleProfiles()
+      .then((profiles) => {
+        if (current) roleProfiles = profiles;
+      })
+      .catch((cause) => {
+        // A refused caller is offered no list; any other failure is said, not shown as no profiles (WPM-T885).
+        if (current) profilesError = unreadText(cause);
+      });
+    return () => {
+      current = false;
+    };
   });
 
   async function create(event: SubmitEvent) {
@@ -152,6 +176,19 @@
   </label>
   <button type="submit" data-testid="req-create">{t("req.create")}</button>
 </form>
+
+{#if basis === "contractor" && profilesError}
+  <ErrorNote testid="req-profiles-error" message={profilesError} />
+  <button type="button" data-testid="req-profiles-retry" onclick={() => (profilesRetry += 1)}>{t("common.retry")}</button>
+{/if}
+
+{#if basis === "contractor" && org}
+  <InternalFirstPanel
+    {org}
+    defaultKind="contractor_requisition"
+    {roleProfiles}
+  />
+{/if}
 
 <style>
   form[data-testid="requisition-form"] label {

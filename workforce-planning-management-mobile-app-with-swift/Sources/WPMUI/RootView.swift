@@ -52,15 +52,12 @@ struct PrivacyShield: ViewModifier {
         content
             .overlay {
                 if Self.hides(sceneActive: scenePhase == .active, captured: captured) {
-                    ZStack {
-                        Rectangle().fill(.background)
-                        Text(L("app.name")).font(.title2)
-                    }
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
+                    PrivacyCover()
                 }
             }
             #if canImport(UIKit) && !os(watchOS)
+            // The overlay is under anything presented: a sheet or a dialog needs a window above it.
+            .background(CoverWindow(covering: Self.hides(sceneActive: scenePhase == .active, captured: captured)))
             .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
                 captured = Self.screenIsCaptured()
             }
@@ -71,3 +68,57 @@ struct PrivacyShield: ViewModifier {
 extension View {
     func privacyShield() -> some View { modifier(PrivacyShield()) }
 }
+
+/// What is shown in place of the screen while it is hidden.
+struct PrivacyCover: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.background)
+            Text(L("app.name")).font(.title2)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+#if canImport(UIKit) && !os(watchOS)
+/// Holds the cover in a window of its own, above the alert level of the scene this view is in, so that it covers the sheets,
+/// dialogs and alerts presented over the root view. The keyboard is put away with it: its suggestions show typed words.
+struct CoverWindow: UIViewRepresentable {
+    let covering: Bool
+
+    func makeUIView(context: Context) -> CoverHost { CoverHost() }
+
+    func updateUIView(_ host: CoverHost, context: Context) { host.covering = covering }
+
+    static func dismantleUIView(_ host: CoverHost, coordinator: ()) { host.covering = false }
+
+    final class CoverHost: UIView {
+        private var cover: UIWindow?
+        var covering = false {
+            didSet { update() }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            update()
+        }
+
+        private func update() {
+            guard covering, let scene = window?.windowScene else {
+                cover?.isHidden = true
+                cover = nil
+                return
+            }
+            guard cover == nil else { return }
+            scene.windows.forEach { $0.endEditing(true) }
+            let top = UIWindow(windowScene: scene)
+            top.windowLevel = .alert + 1
+            top.overrideUserInterfaceStyle = window?.traitCollection.userInterfaceStyle ?? .unspecified
+            top.rootViewController = UIHostingController(rootView: PrivacyCover())
+            top.isHidden = false
+            cover = top
+        }
+    }
+}
+#endif

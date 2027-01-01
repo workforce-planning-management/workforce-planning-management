@@ -29,7 +29,9 @@ the request was made by one of its own pages.
   refused with `415` before it is forwarded.
 - **Every `GET` and `HEAD` the interface serves changes nothing**, and a test walks the route table to say so. The single-use
   sign-in return is the one `GET` that sets a session; it is bound by its own single-use code, and T673 records where that
-  binding is checked.
+  binding is checked. Starting single sign-on also leaves a mark that a sign-in was begun, which is no session.
+- **A sign-in return is taken at once only in the browser that asked for it (WPM-D314).** In any other browser the interface
+  spends nothing and asks first; only its own button, a form that another origin cannot post, goes on.
 - A demo session obeys the same rule.
 - A refusal writes one log line with the request id and the method and path, and no header values.
 
@@ -82,6 +84,16 @@ source repository records the same reasoning in its ADR-020. **Rejected:** a per
 state to get a result Fetch Metadata and `Origin` already give. The framework's own origin check (SvelteKit 3.4.1, read 2026-11-29) applies only to a form content type or a missing content
 type, and not in development; an `application/json` request passes it, so it covers `/signout` and the sign-in form and does not
 cover the proxy.
+
+### WPM-D314 — A sign-in return in another browser asks first (2026-12-31)
+
+A link or code is single-use, but it did not say who asked for it, so somebody could send another person a link to the
+sender's own account and have them sign in to it without noticing. Asking for a link, or starting single sign-on, now leaves a
+cookie for an hour (`__Host-`, httpOnly, naming nobody); the return is taken at once where it is present, and otherwise the
+page asks before anything is spent, because a mail link is often opened on another device. **Not done:** a value tied to the
+one link, which needs the authentication service to carry it back; the mark proves only that some sign-in was begun here
+within the hour. The owner may change this, for example to refuse the other browser outright. **Rejected:** refusing it (it
+would break reading mail on a phone).
 
 ### WPM-D239 — A key refetch is bounded, shared and fails closed
 

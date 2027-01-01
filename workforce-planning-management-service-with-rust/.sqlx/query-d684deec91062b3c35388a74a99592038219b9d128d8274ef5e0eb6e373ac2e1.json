@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pipeline_pid, stage FROM pipeline_members m\n          WHERE deleted_at IS NULL\n            AND ($1::text[] IS NULL\n                 OR (m.subject_kind = 'worker' AND EXISTS (\n                       SELECT 1 FROM workers w\n                        WHERE w.pid = m.subject_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($1)))\n                 OR (m.subject_kind = 'candidate' AND EXISTS (\n                       SELECT 1 FROM applications a\n                         JOIN requisitions r ON r.pid = a.requisition_pid AND r.deleted_at IS NULL\n                        WHERE a.candidate_pid = m.subject_pid AND a.deleted_at IS NULL AND r.organization_ref = ANY($1))))\n          ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pipeline_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "pipeline_members",
+            "name": "pipeline_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "stage",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "pipeline_members",
+            "name": "stage"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d684deec91062b3c35388a74a99592038219b9d128d8274ef5e0eb6e373ac2e1"
+}

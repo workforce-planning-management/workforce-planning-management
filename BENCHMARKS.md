@@ -4,6 +4,85 @@ Two kinds of measurement live here: the load test (`scripts/load-test.sh`, from 
 service and its database, and the Criterion benchmarks of the pure rules (`benches/`, from WPM-T495, 2026-11-15), which show how
 a rule grows with the organization without a database in the number (WPM-D195). The latest of each is first; the history follows.
 
+## Planning memory and weighted group projection (WPM-T672, 2026-12-30)
+
+Before WPM-T672 (commit `643c930c`), `controllers/planning/staff.rs` read SQL-grouped worker counts and expanded every group
+with `std::iter::repeat_n` into one `Person` per worker (up to 200,000 entries per request). After WPM-T672 (commit `23d327c8`),
+the planning forecast and cost views pass `WeightedPerson` counts straight into `planning::project_by_basis_groups` and
+`planning::contract_fte_groups` without expansion.
+
+**End-to-end HTTP measurement (same seed and hardware):** Apple M-series laptop (`Darwin arm64`, 16 CPUs), Rust 1.100.1,
+release binaries of `643c930c` ("before") and `23d327c8` ("after"), local PostgreSQL (`shared_buffers=256MB`, `max_connections=100`),
+20 service database connections, `APP_ENV=demo`, sign-in enforcement and rate limits off. Seed: 200,000 active permanent workers
+in one organization across 20 departments (`dept-0`..`dept-19`, 10,000 workers each, the `scripts/load-test.sh` shape) and one
+workforce plan with a demand line in all 20 departments. Driven by `oha` for 10 seconds per stream while sampling the service
+process's resident memory (`ps -o rss=`) every 50 ms. Idle resident memory was 23.1 MiB (before) and 23.4 MiB (after); response
+JSON bodies for both `/forecast` and `/cost` were byte-for-byte identical between versions.
+
+| Version | Endpoint | Concurrency | requests/s | p50 ms | p95 ms | p99 ms | Peak RSS MiB | Errors |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| before (`643c930c`) | `/api/workforce-plans/{pid}/forecast` | 8 | 24.5 | 350.9 | 542.8 | 610.2 | 62.5 | 0 |
+| after (`23d327c8`) | `/api/workforce-plans/{pid}/forecast` | 8 | 33.3 | 215.3 | 506.4 | 816.6 | 30.0 | 0 |
+| before (`643c930c`) | `/api/workforce-plans/{pid}/cost` | 8 | 16.4 | 453.2 | 736.5 | 779.6 | 70.8 | 0 |
+| after (`23d327c8`) | `/api/workforce-plans/{pid}/cost` | 8 | 31.3 | 268.3 | 338.2 | 380.0 | 30.6 | 0 |
+| before (`643c930c`) | `/api/workforce-plans/{pid}/forecast` | 32 | 26.5 | 1,217.9 | 1,848.4 | 2,633.1 | 108.5 | 0 |
+| after (`23d327c8`) | `/api/workforce-plans/{pid}/forecast` | 32 | 41.6 | 784.1 | 1,021.2 | 1,180.1 | 34.6 | 0 |
+
+**Pure-core Criterion benchmarks** (`cargo bench --locked -p workforce-planning-management-domain --bench rules -- planning/ --warm-up-time 1 --measurement-time 2`,
+same laptop, Rust 1.100.1, bench profile, 100 samples, middle of Criterion's estimate):
+
+| Benchmark | 1,000 | 10,000 | 50,000 | 200,000 | Grows |
+|---|---:|---:|---:|---:|---|
+| `planning/project_by_basis` (expanded `Person` slice) | 3.92 µs | 31.5 µs | 169 µs | 668 µs | linearly in worker count |
+| `planning/project_by_basis_groups` (weighted `WeightedPerson` slice) | 1.47 µs | 1.51 µs | 1.92 µs | 1.73 µs | with distinct groups, not headcount |
+| `planning/contract_fte` (expanded `Person` slice) | 1.97 µs | 22.0 µs | 90.6 µs | 360 µs | linearly in worker count |
+| `planning/contract_fte_groups` (weighted `WeightedPerson` slice) | 0.56 µs | 0.60 µs | 0.60 µs | 0.64 µs | with distinct groups, not headcount |
+
+What it shows: removing the `repeat_n` expansion cuts peak resident memory above idle by 83%–87% at 200,000 workers
+(108.5 MiB down to 34.6 MiB at 32 concurrent forecast requests), raises cost throughput by 91% and forecast throughput at 32
+connections by 57%, and keeps pure projection time flat as headcount grows. What it does **not** show: sign-in enforcement,
+rate limits, a remote or managed database, workforces with hundreds of thousands of distinct `(employment_type, fte_percent,
+engagement_end)` combinations (where the SQL group count approaches headcount), or run-to-run variance across repeated trials.
+
+## Full Criterion run through 200,000 workers (WPM-T546, 2026-12-30)
+
+`cargo bench --locked -p workforce-planning-management-domain --bench rules -- --warm-up-time 1 --measurement-time 2` and
+`cargo bench --locked --bench requests -- --warm-up-time 1 --measurement-time 2`, Criterion 0.8.2, Rust 1.100.1, bench profile,
+Apple M-series laptop (16 cores). **Not a quiet machine:** host load averages were 30.35 / 17.07 / 27.02 at start and
+35.03 / 42.71 / 38.23 at end, so treat these as upper-bound orders of magnitude until rerun on an idle host (WPM-T546 stays
+part-done). Middle of Criterion's estimate; synthetic deterministic inputs.
+
+**Pure rules (`--bench rules`):**
+
+| Benchmark | 1,000 | 10,000 | 50,000 | 200,000 |
+|---|---:|---:|---:|---:|
+| `capacity/pool_supply_centi` | 21.7 µs | 223 µs | 1.04 ms | 4.09 ms |
+| `pay_gap/report` | 43.0 µs | 446 µs | 3.15 ms | 15.7 ms |
+| `planning/project_by_basis` (expanded) | 4.08 µs | 31.2 µs | 232 µs | 857 µs |
+| `planning/project_by_basis_groups` (weighted) | 2.22 µs | 2.48 µs | 3.08 µs | 1.86 µs |
+| `planning/contract_fte` (expanded) | 1.88 µs | 18.7 µs | 98.9 µs | 408 µs |
+| `planning/contract_fte_groups` (weighted) | 0.62 µs | 0.95 µs | 0.71 µs | 0.59 µs |
+| `working_time/breaches_by_worker` (20 shifts/worker) | 669 µs | 7.99 ms | 43.5 ms | 251 ms |
+| `duplicates/possible_duplicates` | 1.74 ms | 17.5 ms | 93.5 ms | 358 ms |
+
+**Request-layer rules (`--bench requests`):**
+
+| Benchmark | 1,000 | 10,000 | 50,000 | 200,000 |
+|---|---:|---:|---:|---:|
+| `directory/search/two_terms_one_department` | 132 µs | 1.43 ms | 6.85 ms | 29.0 ms |
+| `directory/search/empty_query` | 243 µs | 2.42 ms | 11.7 ms | 47.5 ms |
+| `directory/json` | 178 µs | 1.79 ms | 9.92 ms | 60.3 ms |
+| `csv/parse` | 518 µs | 4.26 ms | 22.7 ms | 91.8 ms |
+| `csv/write` | 53.8 µs | 522 µs | 2.78 ms | 11.7 ms |
+
+Single-item request operations: `access/classify_read/first` **13.6 ns**, `access/classify_read/near_the_end` **5.05 µs**,
+`access/classify_read/no_match` **4.38 µs**, `link_token/hash` **336 ns**.
+
+What it shows: at the supported 200,000-worker size every pure rule and request helper completes in under 360 ms even on a
+busy laptop (`duplicates/possible_duplicates` is 358 ms, `working_time/breaches_by_worker` over 4,000,000 shifts is 251 ms,
+and `csv/parse` holds ~208 MiB/s across 200,000 rows). What it does **not** show: figures from an idle machine, database I/O,
+or network/TLS overhead.
+
 ## What a request pays apart from the database (WPM-T527, 2026-11-17)
 
 `cargo bench --bench requests` (the service), Criterion 0.8.2 with its defaults, Rust 1.100.0, the bench profile, one Apple

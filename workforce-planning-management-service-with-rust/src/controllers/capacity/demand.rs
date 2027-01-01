@@ -6,6 +6,7 @@ use super::{
     debug_handler, ensure_valid, format, json, live_pool, pid_ref, records, rules, scope,
     skill_pools, unprocessable,
 };
+use crate::rules::service_floors::canonical_demand_source;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 use axa::extract::{Json, Path};
 use jiff::{Timestamp, civil::Date};
@@ -39,12 +40,13 @@ pub(super) async fn set_demand(
     Json(payload): Json<DemandPayload>,
 ) -> Result<Response> {
     let mut problems = Problems::new();
-    problems.require_ref(
-        "programme_ref",
-        entity_ref::EntityType::Thing,
-        &payload.programme_ref,
-    );
+    // The reference is kept without the spaces around it, so it meets the floor and the claim of the same source.
+    let source = crate::rules::service_floors::parse_demand_source(&payload.programme_ref);
+    if let Err(err) = &source {
+        problems.push(format!("programme_ref: {err}"));
+    }
     ensure_valid(&problems.into_vec())?;
+    let programme_ref = source.map_err(|e| unprocessable(&e))?.urn;
     rules::validate_month(payload.month).map_err(|e| unprocessable(&e))?;
     rules::validate_fte_centi(payload.fte_centi).map_err(|e| unprocessable(&e))?;
     if let Some(status) = &payload.status
@@ -65,7 +67,7 @@ pub(super) async fn set_demand(
          DO UPDATE SET fte_centi = EXCLUDED.fte_centi, status = COALESCE($6, programme_demands.status)
          RETURNING pid",
         Uuid::new_v4(),
-        payload.programme_ref,
+        programme_ref,
         pool.pid,
         SqlDate(payload.month),
         payload.fte_centi,
@@ -125,7 +127,7 @@ pub(super) async fn list_demand(
           ORDER BY month, id",
         &visible,
         query.pool,
-        query.programme,
+        query.programme.as_deref().map(canonical_demand_source),
     )
     .fetch_all(crate::db::pool(&ctx))
     .await?;

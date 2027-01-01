@@ -4,6 +4,9 @@
 #
 #   WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/key DATABASE_URL=postgres://… scripts/backup.sh [OUTPUT_DIR]
 #
+# The database is chosen as the service chooses it: DB_URL, else DATABASE_URL. Both set to different values is refused (exit 2).
+# Or DB_URL_FILE names a file holding the address, and then neither of the two is set.
+#
 # The key file's first line is the passphrase. Make one with
 #   umask 077; openssl rand -base64 48 > backup.key
 # and keep it APART from the backups (a secrets manager, a hardware module, a second person's
@@ -27,7 +30,23 @@
 set -euo pipefail
 umask 077
 
-: "${DATABASE_URL:?set DATABASE_URL to the database to back up}"
+# The database the service would use: DB_URL, else DATABASE_URL (WPM-R335). When both are set and differ, neither is guessed at.
+if [ -n "${DB_URL:-}" ] && [ -n "${DATABASE_URL:-}" ] && [ "$DB_URL" != "$DATABASE_URL" ]; then
+  echo "refusing: DB_URL and DATABASE_URL differ; unset the one you do not mean, or give both the same value" >&2
+  exit 2
+fi
+url="${DB_URL:-${DATABASE_URL:-}}"
+# Or the file DB_URL_FILE names, as the service reads it: not beside an address, its line ending dropped, a blank one unset.
+if [ -n "${DB_URL_FILE:-}" ]; then
+  if [ -n "$url" ]; then
+    echo "refusing: DB_URL_FILE is set beside DB_URL or DATABASE_URL; set one, as the service requires" >&2
+    exit 2
+  fi
+  url="$(cat -- "$DB_URL_FILE" 2>/dev/null)" || { echo "DB_URL_FILE $DB_URL_FILE cannot be read" >&2; exit 2; }
+  url="${url%$'\r'}"
+  [ -n "${url//[[:space:]]/}" ] || { echo "DB_URL_FILE $DB_URL_FILE holds no address" >&2; exit 2; }
+fi
+: "${url:?set DATABASE_URL to the database to back up}"
 out="${1:-./backups}"
 keep="${BACKUP_RETENTION_DAYS:-35}"
 case "$keep" in '' | *[!0-9]*) echo "BACKUP_RETENTION_DAYS must be a whole number of calendar days" >&2; exit 2 ;; esac
@@ -51,7 +70,7 @@ fi
 
 mkdir -p "$out"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-name="$(psql "$DATABASE_URL" -Atc 'select current_database()')"
+name="$(psql "$url" -Atc 'select current_database()')"
 file="$out/wpm-${name}-${stamp}.dump"
 
 tmp_file=""
@@ -66,7 +85,7 @@ if [ -n "$key" ]; then
   file="$file.enc"
   tmp_file="$(mktemp "$out/.wpm-backup.XXXXXX")"
   tmp_hmac="$(mktemp "$out/.wpm-hmac.XXXXXX")"
-  pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+  pg_dump --format=custom --no-owner --no-privileges "$url" \
     | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$key" -out "$tmp_file"
   python3 - "$key" "$tmp_file" <<'PY' > "$tmp_hmac"
 import hashlib, hmac, sys
@@ -97,7 +116,7 @@ PY
   tmp_file=""
 else
   tmp_file="$(mktemp "$out/.wpm-backup.XXXXXX")"
-  pg_dump --format=custom --no-owner --no-privileges --file "$tmp_file" "$DATABASE_URL"
+  pg_dump --format=custom --no-owner --no-privileges --file "$tmp_file" "$url"
   chmod 600 "$tmp_file"
   mv "$tmp_file" "$file"
   tmp_file=""

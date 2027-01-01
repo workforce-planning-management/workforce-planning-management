@@ -1,6 +1,6 @@
 //! Pacing: a request rate as a schedule of start times, and the runner that keeps to it (WPM-T708).
 //!
-//! A rate is a count of request starts in a span of whole seconds. Request number k (from zero) of a phase is due
+//! A rate is a count of request starts in a span of whole seconds. Request number k (from zero) of a steady phase is due
 //! at k * span / count after the phase starts, whatever the number of workers. The workers share one counter, so the
 //! rate is a property of the phase, not of each worker. A phase ends at its deadline: a worker waiting for its next
 //! start never waits past it, and a request still in flight at the deadline is dropped and counted as unfinished.
@@ -29,6 +29,7 @@ pub fn duration_from_nanos(nanos: u128) -> Option<Duration> {
 pub struct Rate {
     requests: NonZeroU32,
     per_secs: NonZeroU32,
+    ramp: Option<Duration>,
 }
 
 impl Rate {
@@ -37,6 +38,7 @@ impl Rate {
         Self {
             requests,
             per_secs: NonZeroU32::MIN,
+            ramp: None,
         }
     }
 
@@ -44,15 +46,34 @@ impl Rate {
     /// and never zero. None when the span no longer fits.
     pub fn halved(self) -> Option<Self> {
         let per_secs = self.per_secs.checked_mul(NonZeroU32::new(2)?)?;
-        Some(Self {
-            requests: self.requests,
-            per_secs,
-        })
+        Some(Self { per_secs, ..self })
+    }
+
+    /// Increase from half to full rate over this phase (WPM-T749).
+    pub fn ramping(self, duration: Duration) -> Self {
+        Self {
+            ramp: Some(duration),
+            ..self
+        }
     }
 
     /// When request number index (from zero) is due, measured from the start of the phase, rounded down to a
     /// nanosecond. None when the figure does not fit.
     pub fn start_offset(self, index: u64) -> Option<Duration> {
+        if let Some(end) = self.ramp {
+            // Find the last nanosecond with at most index starts strictly before it.
+            // Returning the deadline for an out-of-window index stops the worker.
+            let (mut low, mut high) = (0u128, end.as_nanos());
+            while low < high {
+                let middle = low.midpoint(high).max(low.checked_add(1)?);
+                if self.starts_within(duration_from_nanos(middle)?)? <= index {
+                    low = middle;
+                } else {
+                    high = middle.checked_sub(1)?;
+                }
+            }
+            return duration_from_nanos(low);
+        }
         let nanos = u128::from(index)
             .checked_mul(u128::from(self.per_secs.get()))?
             .checked_mul(NANOS_PER_SEC)?
@@ -63,19 +84,30 @@ impl Rate {
     /// How many requests are due strictly before window has passed: the smallest count that is at least
     /// window * requests / per_secs. None when the figure does not fit.
     pub fn starts_within(self, window: Duration) -> Option<u64> {
-        let numerator = window
+        let mut numerator = window
             .as_nanos()
             .checked_mul(u128::from(self.requests.get()))?;
-        let denominator = u128::from(self.per_secs.get()).checked_mul(NANOS_PER_SEC)?;
+        let mut denominator = u128::from(self.per_secs.get()).checked_mul(NANOS_PER_SEC)?;
+        if let Some(end) = self.ramp {
+            // Integrate rate * (1/2 + t/(2D)) from zero to t. Round only once,
+            // so even a ramp at one request per second has a shared schedule.
+            let duration = end.as_nanos();
+            numerator =
+                numerator.checked_mul(duration.checked_mul(2)?.checked_add(window.as_nanos())?)?;
+            denominator = denominator.checked_mul(duration.checked_mul(4)?)?;
+        }
         let rounded_up = numerator
-            .checked_add(denominator.checked_sub(1)?)?
-            .checked_div(denominator)?;
+            .checked_div(denominator)?
+            .checked_add(u128::from(numerator.checked_rem(denominator)? != 0))?;
         u64::try_from(rounded_up).ok()
     }
 }
 
 impl fmt::Display for Rate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.ramp.is_some() {
+            write!(f, "half to full rate of ")?;
+        }
         if self.per_secs == NonZeroU32::MIN {
             write!(f, "{} per second", self.requests)
         } else {
@@ -393,6 +425,29 @@ mod tests {
         let mut starts = starts.lock().expect("the start list").clone();
         starts.sort();
         (run, starts)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn four_workers_share_one_accelerating_schedule() {
+        let window = Duration::from_secs(4);
+        let (run, starts) = observed(
+            per_second(16).ramping(window),
+            window,
+            4,
+            None,
+            Duration::from_millis(5),
+        )
+        .await;
+        assert_eq!((run.started, run.unfinished), (48, 0));
+        for (second, expected) in [9, 11, 13, 15].into_iter().enumerate() {
+            assert_eq!(
+                starts
+                    .iter()
+                    .filter(|t| t.as_secs() == second as u64)
+                    .count(),
+                expected
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]

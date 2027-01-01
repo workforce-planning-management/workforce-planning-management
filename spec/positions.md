@@ -39,6 +39,10 @@ screen are WPM-T279.
 
 **Built, state history and vacancy age (WPM-T648, part, 2026-11-26).** Table `position_state_moves`: one row for every move of a position (from, to, date, actor), added and never changed (a trigger refuses an update or a delete), backfilled once with `start_known` false. Unlinking the holder of a post that stays approved, open or frozen adds a row too (`holder_left`, from and to the same state), and the vacancy starts there: a post held in a vacant state was not vacant. A move to `frozen` is made with a reason (`reorganization`, `funding`, `demand_review`, `other`), the role that decided and a review date in the future, or it is refused (WPM-R289). `GET /api/positions/vacancy-age` counts open vacancies by cost centre and age, with the unknown starts, the frozen and the overdue reviews apart and the abolished posts beside them (WPM-D234, WPM-D235); it names no holder and withholds a small cost centre from a caller who may not see holders. Pure core: `rules::position_history`.
 
+Erasure also releases any post still held by the worker, including on a restored database.
+The vacancy starts on the erasure date recorded in the ledger (WPM-R288, WPM-R290,
+[WPM-D236](leadership-continuity-and-reorganization.md)).
+
 **Built, the reports by band and for critical posts, and the screens (WPM-T649, WPM-T558, 2026-11-27).** The establishment adds `bands` and `pay_points` beside its cost centres (an ungraded post is `unknown`). `GET /api/positions/critical-continuity` adds up the continuity of the critical posts by cost centre and by band, withholding a group under the floor for every caller, with its complement. `/positions` shows the establishment grouped by cost centre, band or pay point, the vacancy age, the critical-post continuity, one seat's holders (HR only; hidden on a 403), a critical box when planning a seat, and "Grade a seat".
 
 **Built, the critical marker and the grade (WPM-T660, 2026-11-26).** `positions.critical` is HR's statement that the post is critical (WPM-D237), set on create and update and audited when it changes. `PUT|DELETE /api/positions/{pid}/grade` records the band and pay point the post is graded at, against a published scale (WPM-R255): a reference, never an amount. The vacancy-age report gives its figures by band (an ungraded post is `unknown`) and for the critical posts together.
@@ -73,7 +77,9 @@ person. The live side is the workers employed today in the plan's organization, 
 before comparing. Compared: **layers**; **span of control** (manager seats, mean and widest; in the target a node's headcount is
 its seats and its children's headcounts are its reports, so the widest is rounded up); and **roles by title** (case-insensitive):
 added, removed, larger, smaller or the same, and **moved** when the departments it is in now and in the plan differ. A count of people
-in a role under the floor (10) is withheld, and so is the change that would give it back, though its direction is not. **Not built:**
+in a role under the floor (10) is withheld, and so is what would give it back: the change (`withheld`, or `removed` where the plan
+drops the role), the next smallest roles' counts until those withheld hold at least the floor between them (so that neither the
+headcount nor two small roles together give one back, WPM-D298), and the current headcount and span where no other role can cover it. A plan's own numbers are not about people and are always shown. **Not built:**
 the cost and skills difference of the roles added and removed (it needs a unit cost per role the plan cost view takes from other
 data); a way to draw or edit the target on the screen (it is set through the API); a target per scenario within one plan.
 

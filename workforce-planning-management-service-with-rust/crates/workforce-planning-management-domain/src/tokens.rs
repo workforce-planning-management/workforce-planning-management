@@ -17,12 +17,16 @@ pub const WORKER_STATUSES: &[&str] = &[
 /// Employment types.
 pub const EMPLOYMENT_TYPES: &[&str] = &["permanent", "fixed_term", "contractor", "intern"];
 
-/// Requisition statuses.
+/// Requisition statuses (WPM-R1, WPM-R292).
 pub const REQUISITION_STATUSES: &[&str] = &[
     "draft",
+    "proposed",
+    "funded",
     "open",
     "interviewing",
+    "evaluating",
     "offer",
+    "accepted",
     "filled",
     "cancelled",
 ];

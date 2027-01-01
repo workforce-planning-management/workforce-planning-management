@@ -169,7 +169,7 @@ pub(super) async fn goal_snapshot(
         "status": goal.status,
         "period_start": goal.period_start,
         "period_end": goal.period_end,
-        "measures": measures,
+        "measures": crate::controllers::rows_json(&measures)?,
     }))
 }
 
@@ -498,17 +498,17 @@ pub(crate) async fn detail(
     .await?;
     audit_reads(&ctx, &caller, &live).await?;
     let offs: Vec<SignOffs> = versions.iter().map(sign_offs).collect();
-    let rows: Vec<serde_json::Value> = versions
+    let rows = versions
         .iter()
         .map(|version| {
             let state = sign_offs(version);
-            serde_json::json!({
-                "version": version,
+            Ok(serde_json::json!({
+                "version": crate::controllers::row_json(version)?,
                 "frozen": state.frozen(),
                 "complete": state.complete(),
-            })
+            }))
         })
-        .collect();
+        .collect::<Result<Vec<serde_json::Value>>>()?;
     format::json(serde_json::json!({
         "pid": review.pid,
         "worker_pid": worker.pid,

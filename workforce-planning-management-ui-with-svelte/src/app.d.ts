@@ -12,6 +12,8 @@ declare global {
     // browser never reads it.
     interface Locals {
       sessionId: string | null;
+      // The session's CSRF token (WPM-T880), sent back with each session exchange.
+      csrfToken: string | null;
     }
     // `page.data.title` convention (see `routes/+layout.svelte`): every
     // route's load function returns a `title` mirroring its own

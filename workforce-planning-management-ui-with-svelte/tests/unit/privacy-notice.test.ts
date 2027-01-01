@@ -88,17 +88,21 @@ describe("the privacy notice link", () => {
       ].map((m) => m[1]),
       ...[...hooks.matchAll(/LOCALE_COOKIE\s*=\s*"([^"]+)"/g)].map((m) => m[1]),
       ...[
-        ...session.matchAll(/SESSION_COOKIE(?:_LOCAL)?\s*=\s*"([^"]+)"/g),
+        ...session.matchAll(
+          /(?:SESSION|CSRF)_COOKIE(?:_LOCAL)?\s*=\s*"([^"]+)"/g,
+        ),
       ].map((m) => m[1]),
       ...[...admin.matchAll(/const key = "([^"]+)"/g)].map((m) => m[1]),
     ];
     expect(keys.sort()).toEqual([
+      "__Host-mxi_csrf",
       "__Host-mxi_session",
       "mxi.hcm.locale",
       "mxi.hcm.theme",
       "mxi.wpm.locale",
       "mxi.wpm.text-size",
       "mxi.wpm.theme",
+      "mxi_csrf",
       "mxi_session",
       "sveltia-cms.prefs",
       "wpm-locale",

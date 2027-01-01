@@ -14,7 +14,7 @@
 | سپلائی چین | لائسنسوں اور پابندیوں کے لیے `cargo deny`، ورژن مقرر کردہ مشترکہ کریٹ، ہر ریلیز پر سافٹ ویئر اجزا کی فہرست | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API معاہدہ | OpenAPI، اور ایک ٹیسٹ جو ناکام ہوتا ہے اگر کوئی رجسٹر شدہ روٹ دستاویزی نہ ہو | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | رسائی پر قابو | پالیسی صرف عمل کی بنیاد پر فیصلہ کرتی ہے؛ ہینڈلر اور ایک درجہ بند روٹ ٹیبل جاننے کی ضرورت طے کرتے ہیں، اور غیر درجہ بند پڑھنے کے روٹ پر سورس اسکین ناکام ہوتا ہے | [auth.md](../../../../spec/auth.md) |
-| کارکردگی | [BENCHMARKS.md](../../../../BENCHMARKS.md) درج کرتا ہے کہ کیا ناپا گیا؛ تقسیم شدہ لوڈ ٹیسٹنگ فریم ورک بنایا گیا ہے | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| کارکردگی | [BENCHMARKS.md](../../../../BENCHMARKS.md) درج کرتا ہے کہ کیا ناپا گیا | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## تعاون کیسے کریں
 

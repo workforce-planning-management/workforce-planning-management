@@ -7,6 +7,159 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Security
+
+- A worker's or review's id in an address is read as the handler reads it, however it is written; a segment that is no
+  id is 404.
+- The workforce-intelligence views, the succession gaps, an application's sittings and payroll reads follow the caller's
+  organizations; metrics, insights and gaps take `organization`.
+- A write about a person of another organization is answered 404, and the shift list no longer names their assignments.
+- The membership list is limited to organizations the reader administers, and a read allowed by a membership role shows
+  that role's organizations only.
+- An unmasked read of an application's assessment results is audited.
+- **Breaking:** the mentorship overview is for privileged callers and their organizations.
+- Assessment analytics covers the caller's organizations and withholds a scale's distribution under five people; the
+  wellbeing uptake view is scoped and withholds small groups.
+- Workforce analysis, planned-versus-actual and concern-route counts withhold more, so that no withheld figure follows
+  from the shown ones; public concern-route access returns only active routes.
+- **Breaking:** the compliance summary, the equality summary and the organization diff no longer give a withheld count
+  back. The diff's current `headcount` and `span` may be null, and `change` may be `withheld`.
+- A deleted worker record can still be erased and exported, and the retention sweep erases a worker before removing the
+  row.
+- Erasure removes messages that name the person and their own applicant record; hiring records the person reference.
+- The retention sweep clears what was written about swept applicants, and sweeps applicants with no consent date.
+- Nobody may set their own pay or change their own employment status.
+- Answers no longer carry internal row ids or deletion marks; the API documentation page loads pinned,
+  integrity-checked assets.
+- A change after a refused or given-up SCIM push, including deactivating a leaver, is sent.
+- **Before upgrading, take a backup.** Migration 169 links earlier messages and applicant records and removes those of
+  people already erased, so some old message text is shortened or deleted.
+
+### Changed
+
+- Requisitions with no record of funding are reported as funding unknown; a history that starts part way has no
+  total (WPM-T878, WPM-T879).
+
+- **Breaking:** the cost export is the current salary run rate; it refuses a scenario version, gives each budget
+  once per cost centre and month, counts people left out, and has no financial code (WPM-T863).
+
+- A refusal for a value outside a closed set names the allowed values and no longer repeats the value sent
+  (WPM-T892).
+
+- The scoring, logging, audit-route and post-quantum checks cover more forms (WPM-T893).
+
+### Added
+
+- `POST /api/temporary-covers/{pid}/end` ends or corrects a temporary cover (WPM-T876).
+
+- Workforce planning: a grade per post and pay scales, combined workforce analysis, capacity signals and an
+  internal-first check, scenario copies with levers, published versions and their comparison, adoption, a
+  financial-planning budget import and cost export, and forecast accuracy (WPM-R254–R266, WPM-T553–T573;
+  migrations 139 to 165).
+
+- Daily `link_token_purge` scheduled task removing expired `link_tokens` hashes (threat model T32,
+  WPM-T858).
+
+- Concern-route directory and owner-entered quarterly counts (`concern_routes`,
+  `concern_route_quarterly_counts`, migration 160; `GET`/`POST /api/concern-routes`,
+  `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`) with small-group floor suppression
+  and `unknown` for unentered quarters; holds no concerns (WPM-R298, WPM-D232, WPM-T658).
+
+- Temporary cover tracking on positions (`position_temporary_covers`, migration 159) with three
+  distinct categories (`acting_up`, `secondment`, `interim`), whole-length renewal totals, end plans,
+  `POST`/`GET /api/positions/{pid}/temporary-covers`, and `GET /api/positions/temporary-cover-summary`
+  (WPM-R291, WPM-D131, WPM-T651).
+
+- Append-only requisition status history (`requisition_status_moves`, migration 158), optional
+  `proposed`/`funded`/`evaluating` stages (`WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
+  off by default), `accepted` stage, `GET /api/requisitions/{pid}/history`, and
+  `GET /api/requisitions/pipeline-metrics?organization=` (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650).
+
+- Three-outcome delivery classification (`accepted`, `rejected`, `deferred` → `given_up`) for
+  webhooks and SCIM, `?status=` filtering on `GET /api/webhook-subscriptions/{pid}/deliveries`,
+  and audited idempotent batch replay via `POST /api/webhook-subscriptions/{pid}/deliveries/replay`
+  carrying `X-WPM-Replay` while keeping the original `event_id` (migration 157; WPM-R249, WPM-R250,
+  WPM-D197, WPM-D198, WPM-T516, WPM-T517).
+
+- Domain tests follow a part-time worker through conversion and compare overdue
+  decisions on the worker record with the contingent workforce list (WPM-T727).
+
+- PostgreSQL request tests check rota gaps and cancellation when sickness approval overlaps a
+  shift assignment, on either side of the availability check (WPM-T711).
+
+### Fixed
+
+- A payroll run and the overtime check keep the overtime premium of somebody who has left or moved since the period
+  (WPM-D310, WPM-T910).
+
+- Returning somebody to active closes their earlier leaver record; a hire ended before starting is not paid for the
+  month; a leaver recorded late is counted in the headcount history (WPM-T910).
+
+- Pay of exactly the monthly minimum is no longer reported as below it (WPM-T910).
+
+- Ending employment no longer deadlocks with an edit to the same post or enrolment; an engagement reminder nobody can
+  receive is tried again (WPM-T910).
+
+- The child rows of shifts and reviews are indexed (migration 170); the retention sweep covers the soft-deleting
+  tables it missed; a US New Year's Day observed on 31 December is in that year's calendar (WPM-T910).
+
+- With the public concern directory setting on, active routes can be read without signing in (WPM-T875).
+
+- Overtime worked before leaving keeps its premium when the seat has been released, and a withdrawn notice no
+  longer dates a later ending, for notices withdrawn from now on (WPM-T877).
+
+- Temporary cover days include the planned end day and count overlapping days once (WPM-T876).
+
+- Requisitions already in an optional stage can move on after the stages are turned off; seeded requisitions have a
+  history row (WPM-T879).
+
+- A webhook replay to a subscription that is off is refused; the bargaining information pack counts evaluating and
+  accepted requisitions as open posts (WPM-T878).
+
+- The webhook flow check expects the current status words; the SCIM flow check covers a refused token (WPM-T878).
+
+- Two settings are documented, and an unreadable value of either stops the start (WPM-T878).
+
+- Scenario versions share a unit's supply between its demand lines, take a shortage once, measure FTE demand
+  against FTE, and keep unknown supply unknown (WPM-T859).
+
+- Levers that cannot act are listed as not applied; a budget amount in another currency is refused (WPM-T860).
+
+- Published scenario versions cannot be changed, including by a concurrent save (migration 166); adoption
+  re-checks status; copies keep the target organization; unreadable levers are an error (WPM-T861).
+
+- Forecast accuracy compares only what came after publication, and says it measures the baseline (WPM-T862).
+
+- A budget import refuses a figure older than the one in force and records replaced figures (WPM-T864).
+
+- Workforce analysis names its cost currency and is unknown across more than one; vacancy is unknown where a post
+  cannot be placed or the date is not today; post-grade cost needs a recorded pay point; leavers are not counted on
+  their first day out; payroll may run it (WPM-T866).
+
+- The slack threshold is an organization setting recorded with each internal-first decision (migration 167); slack
+  keeps critical floors and needs a claim that month; suggestions skip people already counted; internal-first
+  matches by role, counts a person once and says when it cannot tell; floor conflicts can be unknown (WPM-T868).
+
+- A pool's reservation cannot drop below its service slices; demand references are trimmed; typed actuals name a
+  demand source, corrections are audited, and only the service records `ppm` (WPM-T869, WPM-T870).
+
+- Adverse-impact answers are not kept for an Idempotency-Key (WPM-T870).
+
+- Erasing a worker still linked to a post in an older record now starts the vacancy and closes the
+  tenure together. Replaying a restore uses the original erasure date and keeps freeze reviews (WPM-T649).
+
+- The load generator uses the seeded worker and real request bodies for five writes, including
+  in mixed runs. Ramp-up increases the shared rate gradually. The CLI documents local workers
+  and stress warnings and drops the unused `--prometheus` and `--check-memory` options (WPM-T749).
+
+- Redis password and TLS tests require real fixtures. CI runs them separately and starts a fresh
+  process for each trust store so cached roots cannot mask a refusal (WPM-T852).
+
+- Overlapping rota and policy reminder jobs now send and count each reminder once. Migration 156
+  keeps existing copies and their read states. Pause the scheduler during the upgrade (WPM-T851).
+
 ## [0.4.2] - 2026-12-27
 
 ### Fixed

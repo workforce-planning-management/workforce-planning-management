@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT route_pid, received, answered_in_time, led_to_change\n               FROM concern_route_quarterly_counts\n              WHERE route_pid = ANY($1) AND quarter = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "route_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "concern_route_quarterly_counts",
+            "name": "route_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "received",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "concern_route_quarterly_counts",
+            "name": "received"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "answered_in_time",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "concern_route_quarterly_counts",
+            "name": "answered_in_time"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "led_to_change",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "concern_route_quarterly_counts",
+            "name": "led_to_change"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a05be0a7f4c54d1dc5bb7c396f25d6e70e421d8f04571f131c040ad4a6d18532"
+}

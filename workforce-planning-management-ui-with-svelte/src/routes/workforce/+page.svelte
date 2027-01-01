@@ -157,7 +157,7 @@
 {/snippet}
 
 {#snippet decideCell({ row }: { row: DataGridRow })}
-  {@const request = row as unknown as PendingLeave}
+  {const request = $derived(row as unknown as PendingLeave)}
   <button onclick={() => void decide(request, "approve")}>{t("wf.approve")}</button>
   <button onclick={() => void decide(request, "reject")}>{t("wf.reject")}</button>
 {/snippet}
@@ -171,8 +171,8 @@
 {/snippet}
 
 {#snippet averageCell({ row }: { row: DataGridRow })}
-  {@const flag = row as unknown as NonNullable<typeof signals>["flagged"][number]}
-  {@const ceiling = flag.limits.max_average_weekly_minutes}
+  {const flag = $derived(row as unknown as NonNullable<typeof signals>["flagged"][number])}
+  {const ceiling = $derived(flag.limits.max_average_weekly_minutes)}
   {#if flag.over_average && flag.average_weekly && ceiling.state === "resolved" && typeof ceiling.value === "number"}
     <span class="chip">{tf("wf.overAverage", { limit: Math.round(ceiling.value / 60), from: ceiling.from[0]?.code ?? "" })}</span>
     {#if flag.average_weekly.value_minutes_per_week != null}
@@ -182,8 +182,8 @@
 {/snippet}
 
 {#snippet restCell({ row }: { row: DataGridRow })}
-  {@const flag = row as unknown as NonNullable<typeof signals>["flagged"][number]}
-  {@const floor = flag.limits.min_daily_rest_minutes}
+  {const flag = $derived(row as unknown as NonNullable<typeof signals>["flagged"][number])}
+  {const floor = $derived(flag.limits.min_daily_rest_minutes)}
   {#each flag.rest_breaches as breach (breach.prev_end)}
     <span class="chip">{tf("wf.restUnder", { limit: floor.state === "resolved" && typeof floor.value === "number" ? Math.round(floor.value / 60) : "?" })}: {breach.gap_minutes % 60
         ? tf("wf.gapHoursMinutes", { hours: Math.floor(breach.gap_minutes / 60), minutes: breach.gap_minutes % 60 })

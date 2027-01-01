@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Signing out now ends the session at the authentication service; before, only the browser's cookie was cleared.
+- The session's CSRF value is kept in an httpOnly cookie and sent with the token exchange. The privacy notice names it.
+- The planning overview no longer shows figures from outside the chosen organization.
+- A sign-in link opened in another browser asks for confirmation before it signs in.
+- The organization shape screen shows "withheld" for a headcount, span or change the service withholds.
+
 ### Changed
+
+- The CEO dashboard asks for one organization by name, or says that it covers all the reader can see (WPM-T933).
+
+- Raised the combined line coverage minimum from 95% to 96.35%. New tests exercise delayed and
+  failed writes for contacts, leave, adjustments, expenses, planning, conversions and yearly reviews, partial backup
+  reads, and the server's locale handling (WPM-T803).
+
+- `pnpm check` now fails on warnings. Replaced deprecated template declarations, class directives
+  and the sign-in form action with their Svelte 5 and SvelteKit 3 equivalents (WPM-T855).
 
 - Aligned CI, the UI container and Pages on pnpm 12.31.0 (WPM-T846).
 
@@ -26,12 +43,95 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A leaver's record page shows and acts on only the person in the address; closing a consultation starts empty and
+  asks first (WPM-T910).
+
+- A failing sign-in service is reported as unavailable, not as signed out (WPM-T910).
+
+- A downloaded CSV keeps its file name, and two dates are shown in the reader's format (WPM-T910).
+
+- Unknown and withheld figures on the planning and capacity screens are worded as such, never shown as zero or
+  none (WPM-T930, WPM-T931).
+
+- Levers that were not applied are explained in the reader's language instead of as codes (WPM-T930).
+
+- A paused webhook subscription no longer offers a replay (WPM-T934).
+
+- Sign-in keeps the authentication service's CSRF token and sends it when the session is exchanged; sign in again
+  after upgrading (WPM-T880).
+
+- The planning overview reads workforce figures and succession gaps for the chosen organization (WPM-T883).
+
+- Workforce analysis shows no cost when the currency is unknown or mixed (WPM-T884).
+
+- Saving scenario levers keeps the levers the form does not edit; versions can be compared across plans;
+  publishing asks first (WPM-T881).
+
+- Planned versus actual covers a chosen period; a new actual starts blank; month fields take a month (WPM-T882,
+  WPM-T885).
+
+- Unknown spare capacity and unknown service floors are said, not shown as none or met (WPM-T883).
+
+- A change of organization or subscription takes the previous records down; a failed read says so and can be
+  retried (WPM-T885).
+
+- The webhook delivery list asks for the newest 500 and says when it is full (WPM-T885).
+
+- The worker page refreshes the engagement after a conversion decision and the
+  department and employment type after completion. Proposals wait for the
+  current write. Confirmation names the worker number, intent and target date
+  and leaves out the reason. A failed refresh can be retried without repeating
+  a change (WPM-R98, WPM-T803).
+- A failed programme report leaves the contingent workforce figures available,
+  and vice versa. A list that was closed cannot replace a newer list of worker
+  numbers. The page distinguishes withheld programmes from an empty report
+  and formats funding months for the reader (WPM-R83, WPM-R86).
+
+- On the planning page, a refused change leaves the saved objective links on screen.
+  A slow save preserves newer edits to an objective or tolerance. A forecast, cost,
+  alignment, tolerance or history that fails to load can be retried independently.
+  Switching plans clears the previous plan's draft fields. Archiving, deleting demand
+  and raising or deciding an escalation now ask first. Wide tables scroll by keyboard
+  on phones, and the page formats FTE figures for the reader (WPM-T803).
+- When a forecast suggests converting a contract to a permanent post, it now shows
+  current contractor and fixed-term FTE separately and links to the HR funding
+  view in the same language (WPM-R63).
+
+- Leave and adjustment requests keep later edits when a save finishes. A refused agreement keeps
+  the practical note. Cancelling leave, declining an adjustment, and marking one in place ask first.
+  Retrying a failed refresh only reads. Sick leave never displays a reason (WPM-T803).
+- The leave balance table scrolls by keyboard on narrow screens. Adjustment questions have visible
+  labels. Worker tables and the leave calendar wait for their data, training links require HTTPS,
+  and certificate dates follow the page locale (WPM-T803).
+
+- Expense forms keep draft titles and items when an earlier save finishes. Irreversible decisions
+  ask for confirmation by claim title. Failed reads can be retried without repeating a write (WPM-T803).
+- Yearly reviews wait for a fresh read before signing. Later comments and objective titles survive
+  earlier saves. A person can drop a comment edit or an objective draft separately. An objective
+  drafted while the other person signs stays available to copy (WPM-T803).
+
+- Saving contact details, an emergency contact, or a backup keeps any text entered while the reply
+  was pending. The forms prevent overlapping writes. A failed refresh drops obsolete records and
+  offers a read-only retry. The backup list, today's cover, and the colleague picker can each load
+  independently (WPM-T803).
+
+- Changing an expense filter or directory search immediately clears the old list and its next-page cursor (WPM-T849).
+
 - Payroll shows the organization, asks before approval and payment, and approves only the calculation reviewed, after all
   pages of exceptions have loaded. Changing runs or recalculating clears the wage check. Each offer keeps its own worker
   number (WPM-T830).
 - Coverage rejects empty unit and browser measurements (WPM-T831).
 
 ### Added
+
+- Scenario comparison shows how each version differs from the first chosen (WPM-T930).
+
+- The positions screen lists a post's temporary cover and records when it ended (WPM-T932).
+
+- The slack threshold can be set from the capacity signals view (WPM-T931).
+
+- Workforce planning screens: scenarios, levers, versions and comparison, workforce analysis, capacity signals,
+  planned versus actual, and a planning overview (WPM-R254–R266, WPM-T553–T573).
 
 - The overtime check says when nobody has set whether daily overtime counts towards the week, in every language (WPM-T826). The translations other than English are the AI assistant's and were not
   read by a speaker.

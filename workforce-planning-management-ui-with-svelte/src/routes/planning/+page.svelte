@@ -7,14 +7,16 @@
   aggregate and levers are suggestions, never decisions.
 -->
 <script lang="ts">
+  import TableScroll from "#lib/components/planning/TableScroll.svelte";
   import { todayIso } from "#lib/reader-calendar.js";
   import { arrow, formatDate, formatDateRange, formatList, numberToInput, parseScaled, formatNumber } from "#lib/locale-format.js";
-  import { guardedLoad } from "#lib/loader.svelte.js";
+  import { createSections, guardedLoad, section, unreadText } from "#lib/loader.svelte.js";
   import { readEach } from "#lib/bounded.js";
   import { listCarriesLines, overviewFromList, overviewFromReads, type PlanOverview } from "#lib/plan-overview.js";
   import PlanForecast from "#lib/components/planning/PlanForecast.svelte";
   import PlanTolerances from "#lib/components/planning/PlanTolerances.svelte";
-  import { errorText } from "#lib/write.js";
+  import ScenarioVersionsPanel from "#lib/components/planning/ScenarioVersionsPanel.svelte";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { page } from "$app/state";
   import {
@@ -59,6 +61,7 @@
 
   let plans = $state<Plans>([]);
   let selected = $state("");
+  let comparePicks = $state<Array<{ pid: string; planName: string; version: number }>>([]);
   let plan = $state<Plan | null>(null);
   let forecast = $state<Forecast | null>(null);
   let alignment = $state<Alignment | null>(null);
@@ -76,6 +79,10 @@
   /** Names of the plans in the list whose lines could not be read: not on the timeline, their headcount not known. */
   const unread = $derived(overview.unread);
   let error = $state<string | null>(null);
+
+  let busy = $state(false);
+  let listError = $state<string | null>(null);
+  let roleError = $state<string | null>(null);
 
   let name = $state("");
   let org = $state("");
@@ -106,7 +113,7 @@
       { id: p.pid, label: p.name, start: p.horizon_start, end: p.horizon_end },
       ...p.lines.map((l) => ({
         id: l.pid,
-        label: `${l.department}${l.job_title ? ` (${l.job_title})` : ""} · ${l.target_headcount}`,
+        label: `${l.department}${l.job_title ? ` (${l.job_title})` : ""} · ${formatNumber(l.target_headcount)}`,
         start: l.target_on,
         end: l.target_on,
         parentId: p.pid,
@@ -126,47 +133,54 @@
     plans.map((p) => ({ id: p.pid, columnId: p.status, title: tf("pages.planning.card_title", { name: p.name, lines: p.demand_lines }) })),
   );
 
-  async function movePlan(pid: string, to: string) {
-    if (plans.find((p) => p.pid === pid)?.status === to) return;
-    selected = pid;
-    await run(() => setPlanStatus(pid, to));
+  function movePlan(pid: string, to: string) {
+    const item = plan?.pid === pid ? plan : plans.find((p) => p.pid === pid);
+    if (busy || item?.pid !== pid || !NEXT[item.status]?.includes(to)) return;
+    if (to === "archived" && !sure(tf("pages.planning.mark", { next: tv(to) }), item.name)) return;
+    void run(() => setPlanStatus(pid, to));
   }
 
-  const message = (cause: unknown) => (errorText(cause));
   const editable = (p: Plan) => p.status !== "archived";
 
-  const readDetail = guardedLoad(
-    () =>
-      Promise.all([
-        // The open plan is read once: here, for its objectives. Only where an older service made the list read every
-        // plan is that copy, a moment old, used instead (WPM-T722).
-        details.find((d) => d.pid === selected) ?? getWorkforcePlan(selected),
-        planForecast(selected),
-        planAlignment(selected),
-        planCost(selected),
-        planTolerances(selected),
-        planEscalations(selected),
-      ]),
-    (answer) => {
-      [plan, forecast, alignment, cost, tolerances, escalations] = answer;
-    },
-    (cause) => {
-      error = message(cause);
-    },
-  );
-  async function loadDetail() {
-    // Another plan clears the last one's figures at once. The same plan, read again after a save, stays on show until the new
-    // reading is here, so what is typed in it stays too (WPM-T777).
-    if (plan?.pid !== selected) {
-      plan = null;
-      forecast = null;
-      alignment = null;
-      cost = null;
-      tolerances = null;
-      escalations = [];
-    }
-    if (!selected) return;
-    await readDetail();
+  // The older list already read each plan. Only use that copy for the list it came with (WPM-T722).
+  const reads = {
+    plan: section(async () => details.find((d) => d.pid === selected) ?? getWorkforcePlan(selected), (v) => (plan = v), () => null),
+    forecast: section(() => planForecast(selected), (v) => (forecast = v), () => null),
+    alignment: section(() => planAlignment(selected), (v) => (alignment = v), () => null),
+    cost: section(() => planCost(selected), (v) => (cost = v), () => null),
+    tolerances: section(() => planTolerances(selected), (v) => (tolerances = v), () => null),
+    escalations: section(() => planEscalations(selected), (v) => (escalations = v), () => []),
+  };
+  type Part = keyof typeof reads;
+  const labels = $derived({
+    plan: t("pages.planning.plan"),
+    forecast: t("pages.planning.projected_supply"),
+    cost: t("pages.planning.cost_of_closing_the_gaps_by_hiring"),
+    alignment: t("pages.planning.alignment_with_strategy"),
+    tolerances: t("pages.planning.tolerances"),
+    escalations: t("pages.planning.escalation_history"),
+  });
+  let failures = $state<Partial<Record<Part, string>>>({});
+  const failedParts = $derived(Object.keys(failures) as Part[]);
+  const panels = createSections(reads, (part, message, cause) => {
+    const failure = message && part !== "plan" ? unreadText(cause) : message;
+    if (failure) failures[part] = failure;
+    else delete failures[part];
+  });
+
+  function selectPlan(pid: string) {
+    if (pid === selected) return;
+    panels.reset();
+    selected = pid;
+    department = lineRole = targetOn = lineEnds = lineProgramme = lineFte = objectiveTitle = "";
+    headcount = 1;
+    lineBasis = "permanent";
+  }
+
+  function openPlan(pid: string) {
+    error = null;
+    selectPlan(pid);
+    void panels.refresh();
   }
 
   const readPlans = guardedLoad(
@@ -182,51 +196,64 @@
       };
     },
     ({ found, full, seen }) => {
+      listError = null;
       plans = found;
       listRead = true;
-      if (!selected && found.length > 0) selected = found[0]?.pid ?? "";
+      if (!found.some((p) => p.pid === selected)) selectPlan(found[0]?.pid ?? "");
       details = full;
       overview = seen;
     },
     (cause) => {
-      error = message(cause);
+      listError = errorText(cause);
+      listRead = false;
+      plans = [];
+      details = [];
+      overview = { totals: {}, timeline: [], unread: [] };
     },
   );
   async function loadAll() {
     await readPlans();
-    await loadDetail();
+    if (selected) await panels.refresh();
+  }
+
+  async function loadRoles() {
+    try {
+      roles = await listRoleProfiles();
+      roleError = null;
+    } catch (cause) {
+      roleError = unreadText(cause);
+    }
   }
 
   $effect(() => {
-    void (async () => {
-      try {
-        roles = await listRoleProfiles();
-      } catch (cause) {
-        error = message(cause);
-      }
-      await loadAll();
-    })();
+    void loadRoles();
+    void loadAll();
   });
 
   $effect(() => {
     if (!org && organizationRefs.length > 0) org = organizationRefs[0] ?? "";
   });
 
-  /** Do a write, then read the plans again. `false` when the write was refused, so a form keeps what was typed (WPM-T777). */
-  async function run(action: () => Promise<unknown>): Promise<boolean> {
+  /** Wait for the write and the reads it affects. A refused write leaves the form filled in (WPM-T777). */
+  async function run(action: () => Promise<unknown>, refresh = loadAll): Promise<boolean> {
+    if (busy) return false;
+    busy = true;
     error = null;
     try {
       await action();
+      await refresh();
+      return true;
     } catch (cause) {
-      error = message(cause);
+      error = errorText(cause);
       return false;
+    } finally {
+      busy = false;
     }
-    try {
-      await loadAll();
-    } catch (cause) {
-      error = message(cause);
-    }
-    return true;
+  }
+
+  function removeLine(p: Plan, line: Plan["demand_lines"][number]) {
+    const about = [p.name, line.department, line.job_title, formatDate(line.target_on)].filter(Boolean).join(" · ");
+    if (sure(t("pages.planning.remove"), about)) void run(() => removeDemandLine(p.pid, line.pid));
   }
 
   async function toggleObjective(lineId: string, current: string[], objective: string) {
@@ -258,7 +285,7 @@
 </script>
 
 {#snippet planCell({ row }: { row: DataGridRow })}
-  <button type="button" onclick={() => { selected = String(row.pid); void loadDetail(); }}>{row.name}</button>
+  <button type="button" disabled={busy} onclick={() => openPlan(String(row.pid))}>{row.name}</button>
 {/snippet}
 
 <svelte:head><title>{tf("pages.planning.page_title", { planning: t("nav.planning") })}</title></svelte:head>
@@ -274,7 +301,7 @@
   label={t("pages.planning.workforce_plans_by_status")}
   columns={PLAN_COLUMNS}
   cards={planCards}
-  onMove={(pid, to) => void movePlan(pid, to)}
+  onMove={movePlan}
 />
 {#if timeline}
   <LilyGantt
@@ -292,7 +319,10 @@
     message={tf("pages.planning.plans_unread", { count: unread.length, names: formatList(unread) })}
   />
 {/if}
-{#if !listRead}
+{#if listError}
+  <ErrorNote testid="error" message={listError} />
+  <button type="button" disabled={busy} onclick={loadAll}>{t("common.retry")}</button>
+{:else if !listRead}
   <!-- Not read yet, or the read failed (the error is above): an empty list is not claimed. -->
 {:else if plans.length === 0}
   <p class="muted" data-testid="plan-compare">{t("pages.planning.no_plans_yet")}</p>
@@ -337,6 +367,7 @@
       }
     }
     void run(async () => {
+      const submitted = name;
       const created = await createWorkforcePlan({
         name,
         organization_ref: org,
@@ -346,8 +377,8 @@
         ...budgetPart,
         ...(typeof onCostBp === "number" ? { on_cost_bp: onCostBp } : {}),
       });
-      name = "";
-      selected = created.pid;
+      if (name === submitted) name = "";
+      selectPlan(created.pid);
     });
   }}
 >
@@ -369,29 +400,41 @@
   <label>{t("pages.planning.annual_hiring_budget")} <input inputmode="decimal" data-testid="plan-budget" bind:value={budget} /></label>
   <label>{t("pages.planning.currency")} <input maxlength="3" size="4" data-testid="plan-currency" bind:value={budgetCurrency} /></label>
   <label>{t("pages.planning.employer_on_cost")} <input inputmode="decimal" data-testid="plan-on-cost" bind:value={onCostPct} /></label>
-  <button type="submit" data-testid="plan-create">{t("pages.planning.create_plan")}</button>
+  <button type="submit" disabled={busy} data-testid="plan-create">{t("pages.planning.create_plan")}</button>
 </form>
 
-{#if plan}
-  <h2>{plan.name} <span class="chip">{tv(plan.status)}</span></h2>
-  {#each NEXT[plan.status] ?? [] as next (next)}
-    <button type="button" onclick={() => void run(() => setPlanStatus(plan!.pid, next))}>{tf("pages.planning.mark", { next: tv(next) })}</button>
+{#if selected}
+  <h2>{plan?.name ?? plans.find((p) => p.pid === selected)?.name}
+    {#if plan}<span class="chip">{tv(plan.status)}</span>{/if}
+  </h2>
+  {#each NEXT[plan?.status ?? ""] ?? [] as next (next)}
+    <button type="button" disabled={busy} onclick={() => movePlan(selected, next)}>{tf("pages.planning.mark", { next: tv(next) })}</button>
   {/each}
 
+  {#each failedParts as part (part)}
+    <h3>{labels[part]}</h3>
+    <ErrorNote testid="plan-{part}-error" message={failures[part]!} />
+    <button type="button" disabled={busy} onclick={() => void panels.refresh(part)}>{t("common.retry")}</button>
+  {/each}
   <PlanForecast {forecast} {cost} {alignment} />
 
-  {#if tolerances}
+  {#key selected}
     <PlanTolerances
-      planPid={plan.pid}
+      planPid={selected}
+      planName={plan?.name ?? ""}
       {tolerances}
       {escalations}
-      editable={editable(plan)}
-      {run}
+      editable={!!plan && editable(plan)}
+      busy={busy || !plan}
+      run={(action) => run(action, () => panels.refresh("tolerances", "escalations"))}
     />
-  {/if}
+  {/key}
+{/if}
 
+{#if plan}
   <h3>{t("pages.planning.demand_lines")}</h3>
   <!-- Plain table: one checkbox column per strategic objective (dynamic columns) whose inputs keep focus across re-renders. -->
+  <TableScroll label={t("pages.planning.demand_lines")}>
   <table>
     <thead>
       <tr><th>{t("pages.planning.department")}</th><th>{t("pages.planning.role")}</th><th>{t("pages.planning.date")}</th><th>{t("pages.planning.headcount")}</th><th>{t("contingent.fte")}</th><th>{t("engagement.basis")}</th><th>{t("plan.programme")}</th>{#each plan.objectives as o (o.pid)}<th>{o.title}</th>{/each}<th></th></tr>
@@ -400,7 +443,7 @@
       {#each plan.demand_lines as line (line.pid)}
         <tr>
           <td>{line.department}</td><td>{line.job_title ?? t("pages.planning.any")}</td><td>{formatDate(line.target_on)}</td><td>{formatNumber(line.target_headcount)}</td>
-          <td>{line.target_fte ?? "—"}</td>
+          <td>{formatNumber(line.target_fte)}</td>
           <td>{tv(line.basis)}{#if line.expected_ends_on} <span class="muted">{arrow()} {formatDate(line.expected_ends_on)}</span>{/if}</td>
           <td>{line.programme_ref ?? "—"}</td>
           {#each plan.objectives as o (o.pid)}
@@ -409,21 +452,30 @@
                 type="checkbox"
                 aria-label={tf("pages.planning.line_serves", { department: line.department, objective: o.title })}
                 checked={line.objective_pids.includes(o.pid)}
-                disabled={!editable(plan)}
-                onchange={() => void toggleObjective(line.pid, line.objective_pids, o.pid)}
+                disabled={busy || !editable(plan)}
+                onchange={(event) => {
+                  // The browser toggles before the request. Keep the saved state until the new set is read.
+                  event.currentTarget.checked = line.objective_pids.includes(o.pid);
+                  void toggleObjective(line.pid, line.objective_pids, o.pid);
+                }}
               />
             </td>
           {/each}
           <td>
-            {#if editable(plan)}<button type="button" onclick={() => void run(() => removeDemandLine(plan!.pid, line.pid))}>{t("pages.planning.remove")}</button>{/if}
+            {#if editable(plan)}<button type="button" disabled={busy} onclick={() => removeLine(plan!, line)}>{t("pages.planning.remove")}</button>{/if}
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
+  </TableScroll>
 
   {#if editable(plan)}
     <h3>{t("pages.planning.add_demand")}</h3>
+    {#if roleError}
+      <ErrorNote testid="roles-error" message={roleError} />
+      <button type="button" onclick={loadRoles}>{t("common.retry")}</button>
+    {/if}
     <form
       onsubmit={(event) => {
         event.preventDefault();
@@ -469,20 +521,37 @@
         <label>{t("plan.expectedEnd")} <input data-testid="line-ends" type="date" min={targetOn || plan.horizon_start} bind:value={lineEnds} required={lineBasis !== "intern"} /></label>
       {/if}
       <label>{t("plan.programmeOptional")} <input data-testid="line-programme" bind:value={lineProgramme} /></label>
-      <button type="submit" data-testid="line-add">{t("pages.planning.add")}</button>
+      <button type="submit" disabled={busy} data-testid="line-add">{t("pages.planning.add")}</button>
     </form>
     <h3>{t("pages.planning.add_an_objective")}</h3>
     <form
       onsubmit={(event) => {
         event.preventDefault();
         void run(async () => {
-          await addPlanObjective(plan!.pid, { title: objectiveTitle });
-          objectiveTitle = "";
+          const title = objectiveTitle;
+          await addPlanObjective(plan!.pid, { title });
+          if (objectiveTitle === title) objectiveTitle = "";
         });
       }}
     >
       <label>{t("pages.planning.objective")} <input data-testid="objective-title" bind:value={objectiveTitle} required /></label>
-      <button type="submit">{t("pages.planning.add")}</button>
+      <button type="submit" disabled={busy}>{t("pages.planning.add")}</button>
     </form>
   {/if}
+  <!-- Keyed by plan: a lever typed for one plan is never offered to the next (WPM-T881). -->
+  {#key plan.pid}
+    <ScenarioVersionsPanel
+      planPid={plan.pid}
+      planName={plan.name}
+      planStatus={plan.status}
+      bind:picked={comparePicks}
+      onCopied={(newPid) => {
+        selectPlan(newPid);
+        void loadAll();
+      }}
+      onAdopted={() => {
+        void loadAll();
+      }}
+    />
+  {/key}
 {/if}

@@ -71,7 +71,7 @@
 </script>
 
 {#snippet gradeCell({ row }: { row: DataGridRow })}
-  {@const r = row as unknown as Requirement}
+  {const r = $derived(row as unknown as Requirement)}
   {tv(r.grade)}{#if r.shortfall !== null} (−{r.shortfall}){/if}
 {/snippet}
 

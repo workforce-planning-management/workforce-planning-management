@@ -34,6 +34,29 @@ step with this list, and checks that each option has its
 `LICENSES/<id>/index.md` and that no license text sits anywhere else
 (WPM-T125).
 
+## Note for hosted commercial suppliers (WPM-D214, WPM-T575)
+
+> ⚠️ Not legal advice. A supplier's own legal counsel must confirm license
+> compliance for any commercial or hosted deployment.
+
+- **Which option to choose:** a supplier hosting WPM for customers as a managed
+  service should select **`MIT`** or **`Apache-2.0`** (both appear on every
+  subproject; `Apache-2.0` additionally includes an express patent grant).
+- **No source-disclosure duty from hosting:** under `MIT` or `Apache-2.0`,
+  operating a hosted service — including private modifications or deployment
+  integrations — creates no obligation to publish source code, provided the
+  copyright and license notices (and, under `Apache-2.0`, any `NOTICE` file
+  and change notices on distributed copies) are preserved. No subproject or
+  checked dependency uses AGPL (`scripts/check-licenses.py`).
+- **Copyleft options (`GPL-2.0-only`, `GPL-3.0-only`):** if a supplier elects a
+  GPL option on the Rust crates instead of `MIT`/`Apache-2.0`, distributing
+  binaries carries the GPL's corresponding-source disclosure obligations.
+- **Third-party content is licensed separately:** capability frameworks and
+  external classifications imported by a deployer — notably **SFIA / SFIAplus**
+  ([spec/sfia.md](spec/sfia.md), `WPM-D69`) — are **not** covered by WPM's
+  license and remain subject to their respective owners' terms (SFIA's free
+  corporate license permits internal use only and forbids redistribution).
+
 ## Copyright
 
 Copyright © Joel Parker Henderson (<joel@joelparkerhenderson.com>).

@@ -5,6 +5,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Security
+
+- The withholding, access and erasure rules behind the service 0.5.0 security fixes.
+
+### Fixed
+
+- Pay scale resolution is per organization, and a retired correction stays superseding (WPM-T865).
+
+### Changed
+
+- **Breaking:** `ScenarioDemandLine` (`supply_on`, optional supply), `LineForecast`, `ScenarioForecast`,
+  `evaluate_accuracy` (`published_on`), `resolve_in_force` (`organization_ref`) and the cost export types
+  (WPM-T859–T865).
+
+- Raise `rust-version` to `1.99` (N-2 MSRV for stable Rust 1.101.0; WPM-T857).
+
+### Added
+
+- `planning::{WeightedPerson, group_headcount, project_by_basis_groups, contract_fte_groups}`
+  projecting workforce supply and contract FTE directly from SQL-grouped counts without per-worker
+  expansion (WPM-R142, WPM-D95, WPM-T672).
+
+- `concern_routes` module (`CONFIDENTIALITY_KINDS`, `check_route`, `check_quarter`, `check_counts`,
+  `publish_counts`) for concern-route directory validation and floored quarterly counts (WPM-R298,
+  WPM-D232, WPM-T658).
+
+- `temporary_cover` module (`CATEGORIES`, `END_PLANS`, `check_cover`, `summarize_post`,
+  `summarize_organization`) keeping `acting_up`, `secondment`, and `interim` separate beside total
+  calendar days and enforcing `fills_vacancy = false` (WPM-R291, WPM-D131, WPM-T651).
+
+- `requisition_history` module (`check_move`, `stage_durations`, `summarize_pipeline`, `MOVE_REASONS`),
+  `lifecycle::REQUISITION_EXTENDED`, `lifecycle::requisition_transitions`, `lifecycle::is_requisition_return`,
+  and expanded `tokens::REQUISITION_STATUSES` / `lifecycle::HIRING` (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650).
+
+- `webhook::{DeliveryOutcome, Disposition, classify_http_status, classify_attempt, ReplayDecision, replay_decision, check_replay_batch, MAX_REPLAY_BATCH, REPLAY_HEADER}`
+  and `scim::{classify_http_status, classify_attempt}` for three-outcome delivery classification
+  and administrator-chosen batch replay (WPM-R249, WPM-R250, WPM-D197, WPM-D198, WPM-T516, WPM-T517).
+
+- Tests compare overdue engagements with HR's list and check how becoming permanent
+  affects snapshots and forecasts (WPM-R81, WPM-R84, WPM-R85, WPM-T727).
+
 ## [0.4.1] - 2026-12-26
 
 ### Changed

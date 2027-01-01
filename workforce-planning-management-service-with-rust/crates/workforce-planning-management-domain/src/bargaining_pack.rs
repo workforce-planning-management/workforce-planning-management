@@ -210,6 +210,7 @@ mod tests {
             .collect()
     }
 
+    // WPM-R106: bargaining information pack enforces primary and secondary suppression.
     #[test]
     fn a_group_under_the_floor_is_withheld_and_so_is_the_next_smallest_so_it_cannot_be_subtracted()
     {

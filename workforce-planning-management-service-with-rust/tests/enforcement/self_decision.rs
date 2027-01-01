@@ -1,5 +1,5 @@
 //! Nobody decides their own request: a caller who may decide for others is still refused on their own time entry, leave and
-//! adjustment request, and someone else may then decide it.
+//! adjustment request, and someone else may then decide it. Nor do they set their own pay or employment status (WPM-D315).
 
 use axa_test::prelude::*;
 use base64::Engine;
@@ -158,6 +158,24 @@ async fn nobody_decides_their_own_request() {
         let r = post(url.clone(), own.clone(), json!({ "to": "in_place" })).await;
         assert_eq!(r.status_code(), 403, "own in_place: {}", r.text());
         post(url, other.clone(), json!({ "to": "in_place" })).await.assert_status_ok();
+
+        // Nobody sets their own pay or moves their own employment status; a colleague may, and other details stay theirs to write.
+        let record = format!("/api/workers/{worker}");
+        let put = |token: String, body: Value| {
+            let (request, record) = (&request, record.clone());
+            async move { request.put(&record).add_header("authorization", token).json(&body).await }
+        };
+        let pay = json!({ "salary_minor": 9_000_000, "salary_currency": "GBP" });
+        let r = put(own.clone(), pay.clone()).await;
+        assert_eq!(r.status_code(), 403, "own pay: {}", r.text());
+        let r = post(format!("{record}/status"), own.clone(), json!({ "to": "on_leave" })).await;
+        assert_eq!(r.status_code(), 403, "own status: {}", r.text());
+        put(other.clone(), pay.clone()).await.assert_status_ok();
+        post(format!("{record}/status"), other.clone(), json!({ "to": "on_leave" })).await.assert_status_ok();
+        // The same figures sent back with another change are no change of pay.
+        let mut unchanged = pay;
+        unchanged["job_title"] = json!("Senior Engineer");
+        put(own.clone(), unchanged).await.assert_status_ok();
     })
     .await;
 }
