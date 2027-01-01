@@ -1561,6 +1561,7 @@ mod tests {
     }
 
     /// The unfiltered and the filtered answer to one question of units and bands, read together.
+    #[allow(clippy::too_many_lines)] // one grid, asked both ways and compared
     fn check_filtered_grid(people: [usize; 8], floor: usize) {
         // Atoms: unit, band, permanent.
         let atoms: Vec<(&str, &str, bool, usize)> = (0..8)
