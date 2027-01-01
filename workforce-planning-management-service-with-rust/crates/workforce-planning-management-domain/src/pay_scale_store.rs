@@ -931,4 +931,71 @@ mod tests {
             .is_err()
         );
     }
+
+    fn has(problems: &[String], wanted: &str) -> bool {
+        problems.iter().any(|p| p.contains(wanted))
+    }
+
+    #[test]
+    fn counts_lengths_and_ranges_beyond_the_limits_are_each_named() {
+        let mut bad = sample_draft();
+        bad.scale_key = "x".repeat(65);
+        let point = bad.bands[1].pay_points[0].clone();
+        bad.bands[1].pay_points = (1..=u16::try_from(MAX_POINTS_PER_BAND).expect("small") + 1)
+            .map(|order| PayPoint {
+                order,
+                ..point.clone()
+            })
+            .collect();
+        bad.bands[1].pay_points[0].years_to_next = Some(0);
+        bad.bands[1].pay_points[1].annual_minor = -1;
+        bad.bands[0].code = "x".repeat(25);
+        let repeated = bad.bands[0].clone();
+        bad.bands.extend((0..MAX_BANDS).map(|_| repeated.clone()));
+        let allowance = bad.allowances[0].clone();
+        bad.allowances = (0..=MAX_ALLOWANCES).map(|_| allowance.clone()).collect();
+        bad.allowances[0].code = "Not A Slug".to_string();
+        let problems = validate_version(&bad);
+        for wanted in [
+            "scale_key",
+            "bands are allowed",
+            "band code must be 1 to 24",
+            "exceeds the limit of",
+            "years_to_next must be between",
+            "annual_minor must be between",
+            "allowances are allowed",
+            "valid lowercase slug",
+        ] {
+            assert!(has(&problems, wanted), "{wanted}: {problems:?}");
+        }
+    }
+
+    #[test]
+    fn retiring_correcting_and_uplifting_refuse_with_the_reason() {
+        let draft = sample_draft();
+        assert!(check_retire(&draft).unwrap_err().contains("draft"));
+
+        let mut prior = sample_draft();
+        prior.state = ScaleState::Published;
+        let mut correction = sample_draft();
+        correction.pid = Uuid::from_u128(11);
+        correction.version_number = 2;
+        correction.corrects_version = Some(prior.pid);
+        correction.organization_ref =
+            Some("organization:00000000-0000-4000-8000-000000000001".to_string());
+        let problems = check_correction(&prior, &correction).unwrap_err();
+        assert!(has(&problems, "same organization scope"), "{problems:?}");
+
+        let uplift = |base: &ScaleVersion, bp, maker| {
+            offer_uplift_draft(base, Uuid::from_u128(12), 2, ymd(2027, 4, 1), bp, maker)
+        };
+        assert_eq!(uplift(&draft, 0, " "), Err("maker is required".to_string()));
+        let mut huge = sample_draft();
+        huge.bands[0].pay_points[0].annual_minor = i64::MAX;
+        assert!(
+            uplift(&huge, MAX_UPLIFT_BP, "hr:maker")
+                .unwrap_err()
+                .contains("exceeds")
+        );
+    }
 }

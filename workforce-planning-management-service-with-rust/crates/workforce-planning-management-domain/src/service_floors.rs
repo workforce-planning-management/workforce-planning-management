@@ -787,4 +787,60 @@ mod tests {
         assert!(errs.iter().any(|e| e.contains("duplicate")));
         assert!(errs.iter().any(|e| e.contains("service: URN")));
     }
+
+    #[test]
+    fn wire_tokens_match_the_serialized_form() {
+        for kind in [
+            DemandSourceKind::Programme,
+            DemandSourceKind::Product,
+            DemandSourceKind::Service,
+        ] {
+            assert_eq!(
+                serde_json::to_value(kind).expect("token"),
+                serde_json::Value::from(kind.as_str())
+            );
+        }
+        for standing in [
+            FloorStanding::Met,
+            FloorStanding::BelowFloor,
+            FloorStanding::Unknown,
+        ] {
+            assert_eq!(
+                serde_json::to_value(standing).expect("token"),
+                serde_json::Value::from(standing.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn bad_references_shares_and_supply_are_refused_with_what_is_wrong() {
+        let floor = ServiceFloor {
+            service_ref: "no-prefix".to_string(),
+            ..critical_service(100)
+        };
+        let problems = validate_service_floor(&floor).unwrap_err();
+        assert!(problems[0].contains("URN"), "{problems:?}");
+
+        let slices = [ServiceReservation {
+            service_ref: "no-prefix".to_string(),
+            reservation_bp: 0,
+        }];
+        let problems = validate_service_reservations(-1, &slices).unwrap_err();
+        assert!(
+            problems
+                .iter()
+                .any(|p| p.contains("pool operations_reservation_bp"))
+        );
+        assert!(problems.iter().any(|p| p.contains("URN")));
+        assert!(
+            problems
+                .iter()
+                .any(|p| p.contains("reservation_bp for no-prefix"))
+        );
+
+        assert_eq!(
+            reservation_breakdown(-1, 1_000, &[]),
+            Err(vec!["gross_supply_centi must not be negative".to_string()])
+        );
+    }
 }

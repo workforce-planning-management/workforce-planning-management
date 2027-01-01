@@ -18,7 +18,9 @@ payroll & compensation — in **25 locales**. See
 
 **Status (2026-12-31):** the demonstration's employment lifecycle, production readiness, operations and information governance,
 delivery capacity, self-service, regulatory reporting and the [cross-app bridges](spec/cross-app-bridges.md) to the sibling
-project-portfolio-management and contact-relationship-management apps are built, with releases tagged in this repository. Workforce
+project-portfolio-management and contact-relationship-management apps are built, with releases tagged in this repository. The
+first demonstration was built from 2026-07-18 to
+2026-10-07. Workforce
 planning depth, the mobile apps, supplier assurance and much [worldwide](spec/worldwide.md) work are proposed or part done: see
 [spec/tasks.md](spec/tasks.md) and the generated counts in
 [spec/implementation-status.md](spec/implementation-status.md). This file does not report test results: CI runs the suites on

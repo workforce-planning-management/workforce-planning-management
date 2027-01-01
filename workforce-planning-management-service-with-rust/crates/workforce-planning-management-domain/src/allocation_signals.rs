@@ -1236,4 +1236,76 @@ mod tests {
         assert_eq!(cannot.total_matching_slack_centi, None);
         assert!(validate_proceed_reason(&no_slack, None).is_ok());
     }
+
+    fn claim(id: u128, source: &str, fte_centi: i64) -> NamedClaim {
+        NamedClaim {
+            claim_pid: Uuid::from_u128(id),
+            source_ref: source.to_string(),
+            fte_centi,
+        }
+    }
+
+    #[test]
+    fn a_threshold_outside_its_range_gives_no_slack_answer() {
+        for bad in [0, FULL_BP + 1] {
+            assert!(validate_slack_threshold_bp(bad).is_err());
+            assert_eq!(evaluate_slack(100, 0, true, true, bad), None);
+        }
+    }
+
+    #[test]
+    fn a_claim_that_breaches_alone_is_named_alone_and_not_again_in_a_pair() {
+        let claims = [
+            claim(2, "thing:big", 300),
+            claim(1, "thing:big", 100),
+            claim(3, "thing:small", 100),
+        ];
+        let find = |minimum, claims: &[NamedClaim]| {
+            find_critical_conflicts("service:a", minimum, 500, 0, true, false, claims)
+                .expect("no overflow")
+        };
+        assert_eq!(find(0, &claims), Vec::<CriticalConflict>::new());
+        let conflicts = find(250, &claims);
+        let named: Vec<(Vec<u128>, Option<i64>)> = conflicts
+            .iter()
+            .map(|c| {
+                (
+                    c.claims.iter().map(|n| n.claim_pid.as_u128()).collect(),
+                    c.shortfall_centi,
+                )
+            })
+            .collect();
+        // Claim 2 leaves 200 of 250 on its own; 1 and 3 together leave 300, which is enough.
+        assert_eq!(named, [(vec![2], Some(50))]);
+    }
+
+    #[test]
+    fn a_target_pool_with_no_recorded_member_counts_its_slack_and_a_long_reason_is_refused() {
+        let pool = |id, name: &str| SlackPoolMonth {
+            pool_pid: Uuid::from_u128(id),
+            pool_name: name.to_string(),
+            month: ym(2026, 7),
+            free_fte_centi: 150,
+            members: Vec::new(),
+        };
+        let check = check_internal_first(
+            ExternalRequestKind::PartnerRequest,
+            ym(2026, 7),
+            100,
+            Some(Uuid::from_u128(1)),
+            &[],
+            &[pool(2, "b"), pool(1, "a")],
+            &[],
+        )
+        .expect("check");
+        assert_eq!(check.total_matching_slack_centi, Some(150));
+        assert_eq!(check.matching_pools.len(), 1);
+        assert!(check.reason_required);
+        assert!(validate_proceed_reason(&check, None).is_err());
+        let long = "x".repeat(MAX_PROCEED_REASON_CHARS + 1);
+        assert_eq!(
+            validate_proceed_reason(&check, Some(&long)),
+            Err("proceed reason must be at most 500 characters")
+        );
+    }
 }

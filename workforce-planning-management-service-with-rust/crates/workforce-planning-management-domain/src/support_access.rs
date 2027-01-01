@@ -554,4 +554,51 @@ mod tests {
         assert!(!review_due(&g));
         assert!(check_break_glass_review(&g, "buyer:admin-2", true, false).is_err());
     }
+
+    #[test]
+    fn each_blank_or_overlong_request_field_is_refused_by_name() {
+        let scope = base_scope();
+        let long = "x".repeat(MAX_TEXT_LEN + 1);
+        let refused = |requester: &str, reason: &str, ticket: &str, scope: &GrantScope| {
+            validate_request(requester, reason, ticket, scope, 60, false, false).unwrap_err()
+        };
+        assert!(refused(" ", "r", "t", &scope).contains("requester"));
+        assert!(refused("s", " ", "t", &scope).contains("reason"));
+        assert!(refused("s", &long, "t", &scope).contains("reason"));
+        assert!(refused("s", "r", " ", &scope).contains("ticket_ref"));
+        assert!(refused("s", "r", &long, &scope).contains("ticket_ref"));
+        let mut no_kinds = base_scope();
+        no_kinds.record_kinds = vec![" ".to_string()];
+        assert!(refused("s", "r", "t", &no_kinds).contains("record_kinds"));
+    }
+
+    #[test]
+    fn approval_and_review_are_refused_where_they_do_not_apply() {
+        let mut requested = live_grant();
+        requested.approver = None;
+        // Dates without an approver do not make a grant live.
+        assert_eq!(state_of(&requested, ts(10, 0)), GrantState::Requested);
+        assert!(
+            check_approval(&requested, " ", true, false, ts(10, 0))
+                .unwrap_err()
+                .contains("approver")
+        );
+        assert!(
+            check_approval(&live_grant(), "buyer:admin-2", true, false, ts(10, 0))
+                .unwrap_err()
+                .contains("only a requested grant")
+        );
+        let mut urgent = live_grant();
+        urgent.break_glass = true;
+        assert!(
+            check_approval(&urgent, "buyer:admin-2", true, false, ts(10, 0))
+                .unwrap_err()
+                .contains("break-glass")
+        );
+        assert!(
+            check_break_glass_review(&live_grant(), "buyer:admin-2", true, false)
+                .unwrap_err()
+                .contains("only break-glass")
+        );
+    }
 }

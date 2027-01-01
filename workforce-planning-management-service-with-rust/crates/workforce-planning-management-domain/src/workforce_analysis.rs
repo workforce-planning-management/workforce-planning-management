@@ -1323,4 +1323,163 @@ mod tests {
             "{table:?}"
         );
     }
+
+    const ALL_DIMENSIONS: [Dimension; 8] = [
+        Dimension::Role,
+        Dimension::JobTitle,
+        Dimension::Band,
+        Dimension::PayPoint,
+        Dimension::FteBand,
+        Dimension::OrganizationalUnit,
+        Dimension::CostCentre,
+        Dimension::EngagementBasis,
+    ];
+
+    fn plain(dimensions: Vec<Dimension>, measures: Vec<Measure>) -> AnalysisQuery {
+        AnalysisQuery {
+            dimensions,
+            measures,
+            cost_basis: Some(CostBasis::PostGrade),
+            min_group: 1,
+            filters: BTreeMap::new(),
+            posts_undated: false,
+        }
+    }
+
+    #[test]
+    fn each_dimension_has_its_wire_token_and_reads_its_own_field() {
+        let record = WorkforceRecord {
+            role: Some("role".to_string()),
+            job_title: Some("job_title".to_string()),
+            pay_band: Some("band".to_string()),
+            pay_point: Some("pay_point".to_string()),
+            fte_group: Some("fte_band".to_string()),
+            organizational_unit: Some("organizational_unit".to_string()),
+            cost_centre: Some("cost_centre".to_string()),
+            engagement_basis: Some("engagement_basis".to_string()),
+            ..rec("x", "x", "x", 1, None)
+        };
+        for dim in ALL_DIMENSIONS {
+            assert_eq!(record.value_of(dim), dim.as_str());
+            assert_eq!(
+                serde_json::to_value(dim).expect("token"),
+                serde_json::Value::from(dim.as_str())
+            );
+        }
+        let blank = WorkforceRecord {
+            job_title: Some("  ".to_string()),
+            ..record
+        };
+        assert_eq!(blank.value_of(Dimension::JobTitle), "unknown");
+        let not_on_a_post: Vec<Dimension> = ALL_DIMENSIONS
+            .into_iter()
+            .filter(|d| !d.carried_by_post())
+            .collect();
+        assert_eq!(
+            not_on_a_post,
+            [
+                Dimension::Role,
+                Dimension::OrganizationalUnit,
+                Dimension::EngagementBasis
+            ]
+        );
+    }
+
+    #[test]
+    fn a_query_with_no_measure_or_a_repeated_one_is_refused_by_analyze() {
+        let none = plain(vec![Dimension::Band], Vec::new());
+        assert_eq!(
+            analyze(&none, &[], false),
+            Err(vec!["at least one measure is required".to_string()])
+        );
+        let twice = plain(vec![Dimension::Band], vec![Measure::Fte, Measure::Fte]);
+        assert_eq!(
+            analyze(&twice, &[], false),
+            Err(vec!["duplicate measure requested".to_string()])
+        );
+    }
+
+    /// Two filled posts of nurses in cost centre `CC1` and one vacant post there, which records no role.
+    fn filled_and_vacant() -> Vec<WorkforceRecord> {
+        let filled = WorkforceRecord {
+            role: Some("Nurse".to_string()),
+            cost_centre: Some("CC1".to_string()),
+            ..rec("Wards", "5", "permanent", 12, Some(0))
+        };
+        let vacant = WorkforceRecord {
+            role: None,
+            cost_centre: Some("CC1".to_string()),
+            organizational_unit: None,
+            engagement_basis: None,
+            headcount: 0,
+            fte_centi: 0,
+            vacancy_centi: Some(100),
+            ..filled.clone()
+        };
+        vec![filled, vacant]
+    }
+
+    #[test]
+    fn vacancy_and_post_grade_cost_are_unknown_where_a_post_cannot_be_placed() {
+        let records = filled_and_vacant();
+        let by_role = plain(vec![Dimension::Role], vec![Measure::Vacancy, Measure::Cost]);
+        let table = analyze(&by_role, &records, true).expect("by role");
+        let nurses = table
+            .cells
+            .iter()
+            .find(|c| c.key == ["Nurse"])
+            .expect("nurses");
+        assert_eq!(nurses.measures.vacancy_centi, Some(Figure::Unknown));
+        assert_eq!(nurses.measures.cost_minor, Some(Figure::Unknown));
+
+        let by_cost_centre = plain(vec![Dimension::CostCentre], vec![Measure::Vacancy]);
+        let table = analyze(&by_cost_centre, &records, true).expect("by cost centre");
+        assert_eq!(
+            table.grand_total.vacancy_centi,
+            Some(Figure::Shown { value: 100 })
+        );
+
+        let mut filtered = by_cost_centre.clone();
+        filtered
+            .filters
+            .insert(Dimension::Role, " Nurse ".to_string());
+        let table = analyze(&filtered, &records, true).expect("filtered");
+        assert_eq!(table.cells[0].measures.vacancy_centi, Some(Figure::Unknown));
+
+        let undated = AnalysisQuery {
+            posts_undated: true,
+            ..by_cost_centre
+        };
+        let table = analyze(&undated, &records, true).expect("undated");
+        assert_eq!(table.grand_total.vacancy_centi, Some(Figure::Unknown));
+    }
+
+    #[test]
+    fn unrecorded_values_are_unknown_and_small_cells_withhold_vacancy() {
+        let mut record = rec("Wards", "5", "permanent", 12, None);
+        record.vacancy_centi = None;
+        let query = plain(vec![Dimension::Band], vec![Measure::Vacancy, Measure::Cost]);
+        let table = analyze(&query, std::slice::from_ref(&record), true).expect("table");
+        assert_eq!(table.grand_total.vacancy_centi, Some(Figure::Unknown));
+        assert_eq!(table.grand_total.cost_minor, Some(Figure::Unknown));
+
+        let small = AnalysisQuery {
+            min_group: 20,
+            ..query.clone()
+        };
+        let table = analyze(&small, std::slice::from_ref(&record), true).expect("small");
+        assert_eq!(
+            table.cells[0].measures.vacancy_centi,
+            Some(Figure::Withheld)
+        );
+
+        // Nothing but zero costs: no currency is claimed.
+        record.cost_minor = Some(0);
+        let table = analyze(&query, std::slice::from_ref(&record), true).expect("zero");
+        assert_eq!(table.currency, None);
+        assert_eq!(
+            table.grand_total.cost_minor,
+            Some(Figure::Shown { value: 0 })
+        );
+    }
 }

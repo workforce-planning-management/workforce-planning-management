@@ -580,4 +580,82 @@ mod tests {
         cells[0].excluded = 1;
         assert_eq!(budgets(&cells, true)[0].monthly_cost_minor, None);
     }
+
+    #[test]
+    fn every_kind_of_bad_budget_line_is_refused_with_its_line_and_reason() {
+        let good = BudgetEnvelopeLine {
+            cost_centre: "CC100".into(),
+            month: d(2027, 1, 1),
+            amount_minor: 1,
+            currency: "GBP".into(),
+            source: "Finance".into(),
+            effective_on: d(2027, 1, 1),
+        };
+        let lines = vec![
+            BudgetEnvelopeLine {
+                month: d(2027, 1, 2),
+                ..good.clone()
+            },
+            BudgetEnvelopeLine {
+                amount_minor: -1,
+                ..good.clone()
+            },
+            BudgetEnvelopeLine {
+                currency: "POUNDS".into(),
+                ..good.clone()
+            },
+            BudgetEnvelopeLine {
+                source: "  ".into(),
+                ..good.clone()
+            },
+            BudgetEnvelopeLine {
+                source: "x".repeat(MAX_SOURCE_LEN + 1),
+                ..good.clone()
+            },
+            good.clone(),
+            good,
+        ];
+        let errors = validate_budget_import(&lines, &sample_register()).unwrap_err();
+        let found: Vec<(usize, &str)> = errors
+            .iter()
+            .map(|e| {
+                (
+                    e.line,
+                    e.reason.split(' ').next().unwrap_or(e.reason.as_str()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (1, "month"),
+                (2, "amount_minor"),
+                (3, "currency"),
+                (4, "source"),
+                (5, "source"),
+                (7, "duplicate"),
+            ]
+        );
+        let empty = validate_budget_import(&[], &sample_register()).unwrap_err();
+        assert!(empty[0].reason.contains("at least one"));
+    }
+
+    #[test]
+    fn a_negative_cost_rounds_away_from_zero_and_other_currency_people_are_counted() {
+        let rows = build_cost_export_rows(&[cell("CC1", None, 10, -18)], MIN_EXPORT_GROUP).unwrap();
+        assert_eq!(rows[0].monthly_cost_minor, Some(-2));
+        let csv_text = render_cost_export_csv(
+            &[],
+            &[],
+            CostExclusions {
+                no_salary: 0,
+                other_currency: 4,
+            },
+            None,
+        );
+        assert_eq!(
+            csv_text.lines().nth(1),
+            Some("excluded_other_currency,,,,,,,4,,,,,")
+        );
+    }
 }

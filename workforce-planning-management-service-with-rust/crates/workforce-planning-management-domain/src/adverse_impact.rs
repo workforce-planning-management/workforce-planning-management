@@ -356,4 +356,22 @@ mod tests {
         let errs = evaluate_adverse_impact(&[], &[], 0).unwrap_err();
         assert_eq!(errs.len(), 2);
     }
+
+    #[test]
+    fn every_input_problem_is_reported_together() {
+        assert_eq!(
+            validate_input(&[], 0),
+            Err(vec![
+                "at least one observation is required".to_string(),
+                "min_group must be at least 1".to_string(),
+            ])
+        );
+        let too_many = batch(Some("a"), MAX_OBSERVATIONS + 1, 0);
+        let problems = validate_input(&too_many, 10).unwrap_err();
+        assert!(problems[0].contains("observations are allowed"));
+        let long = "x".repeat(MAX_GROUP_LABEL_CHARS + 1);
+        let problems = validate_input(&batch(Some(&long), 2, 0), 10).unwrap_err();
+        assert_eq!(problems.len(), 1, "reported once: {problems:?}");
+        assert!(problems[0].contains("group label"));
+    }
 }

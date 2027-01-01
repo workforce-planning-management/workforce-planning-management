@@ -1951,4 +1951,254 @@ mod tests {
             apply_levers(ym(2026, 4), None, &levers, &[welder, other]).expect("forecast");
         assert_eq!(unmet(&forecast), vec![Some(300), Some(0)]);
     }
+
+    fn demand(unit: &str, role: &str) -> ScenarioDemandLine {
+        ScenarioDemandLine {
+            line_pid: Uuid::from_u128(30),
+            unit: unit.to_string(),
+            role: role.to_string(),
+            pool_pids: Vec::new(),
+            objective_pid: None,
+            target_month: ym(2026, 9),
+            supply_on: ym(2026, 9),
+            baseline_supply_centi: Some(100),
+            target_demand_centi: 300,
+            unit_cost_minor: Some(1_000),
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
+        }
+    }
+
+    #[test]
+    fn levers_that_start_mid_month_or_run_backwards_are_each_named() {
+        let mid = Date::constant(2026, 4, 2);
+        let amount = LeverSet {
+            budget: Some(BudgetLever::ChangeAmount {
+                from_month: mid,
+                delta_minor: 1,
+                currency: "pounds".to_string(),
+            }),
+            hiring_freezes: vec![HiringFreeze {
+                scope: FreezeScope::All,
+                from_month: mid,
+                until_month: Some(Date::constant(2026, 3, 2)),
+            }],
+            shortages: vec![ShortageLever {
+                scope: ShortageScope::All,
+                from_month: mid,
+                until_month: Some(Date::constant(2026, 3, 2)),
+                loss_fte_centi: 0,
+                label: " ".to_string(),
+            }],
+            ..LeverSet::default()
+        };
+        let problems = validate_levers(&amount);
+        for wanted in [
+            "budget from_month",
+            "currency",
+            "hiring freeze from_month",
+            "hiring freeze until_month must be the first day",
+            "hiring freeze until_month must not be before",
+            "shortage from_month",
+            "shortage until_month must be the first day",
+            "shortage until_month must not be before",
+            "loss_fte_centi",
+            "label",
+        ] {
+            assert!(
+                problems.iter().any(|p| p.contains(wanted)),
+                "{wanted}: {problems:?}"
+            );
+        }
+        for budget in [
+            BudgetLever::Freeze { from_month: mid },
+            BudgetLever::ChangePercent {
+                from_month: mid,
+                delta_bp: MAX_BUDGET_DELTA_BP + 1,
+            },
+        ] {
+            let levers = LeverSet {
+                budget: Some(budget),
+                ..LeverSet::default()
+            };
+            assert_ne!(validate_levers(&levers), Vec::<String>::new());
+        }
+    }
+
+    #[test]
+    fn a_plan_numbered_zero_is_neither_copied_nor_published() {
+        let zero = ScenarioVersion {
+            plan_pid: Uuid::from_u128(1),
+            parent_plan_pid: None,
+            parent_version_number: None,
+            version_number: 0,
+            state: VersionState::Draft,
+            published_by: None,
+            published_on: None,
+        };
+        assert!(copy_from_parent(&zero, Uuid::from_u128(2)).is_err());
+        let problems = publish_version(&zero, &LeverSet::default(), " ", ym(2026, 5)).unwrap_err();
+        assert_eq!(problems.len(), 2, "{problems:?}");
+    }
+
+    #[test]
+    fn levers_that_cannot_act_say_why_and_scoped_levers_name_their_scope() {
+        let levers = LeverSet {
+            budget: Some(BudgetLever::ChangeAmount {
+                from_month: ym(2027, 1),
+                delta_minor: -10,
+                currency: "GBP".to_string(),
+            }),
+            hiring_freezes: vec![
+                HiringFreeze {
+                    scope: FreezeScope::All,
+                    from_month: ym(2026, 4),
+                    until_month: Some(ym(2026, 4)),
+                },
+                HiringFreeze {
+                    scope: FreezeScope::Role {
+                        name: "porter".to_string(),
+                    },
+                    from_month: ym(2026, 4),
+                    until_month: None,
+                },
+            ],
+            shortages: vec![ShortageLever {
+                scope: ShortageScope::Role {
+                    name: "nurse".to_string(),
+                },
+                from_month: ym(2030, 1),
+                until_month: None,
+                loss_fte_centi: 10,
+                label: "later".to_string(),
+            }],
+            recruitment_lags: vec![
+                RecruitmentLag {
+                    scope: LagScope::Unit {
+                        name: "Wards".to_string(),
+                    },
+                    lag_months: Some(1),
+                },
+                RecruitmentLag {
+                    scope: LagScope::Role {
+                        name: "Porter".to_string(),
+                    },
+                    lag_months: Some(2),
+                },
+            ],
+            ..LeverSet::default()
+        };
+        let forecast = apply_levers(
+            ym(2026, 4),
+            Some(1_000_000),
+            &levers,
+            &[demand("Wards", "Nurse")],
+        )
+        .expect("forecast");
+        let not_applied = forecast.levers_not_applied.join("\n");
+        for wanted in [
+            "budget_change_minor:-10:GBP:from:2027-01-01 (not applied: it starts after",
+            "hiring_freeze:role:porter:from:2026-04-01:until:open (not applied: it matches no demand line)",
+            "(not applied: it matches no demand line in its months)",
+            "recruitment_lag:role:Porter:months:2 (not applied: no demand line takes it)",
+        ] {
+            assert!(not_applied.contains(wanted), "{wanted}: {not_applied}");
+        }
+        let applied = forecast.levers_applied.join("\n");
+        assert!(applied.contains("hiring_freeze:all:"), "{applied}");
+        assert!(
+            applied.contains("recruitment_lag:unit:Wards:months:1"),
+            "{applied}"
+        );
+        // Frozen in April, approved in May, landed a month later.
+        assert_eq!(forecast.lines[0].earliest_landing_month, Some(ym(2026, 6)));
+    }
+
+    #[test]
+    fn a_budget_freeze_after_a_hiring_freeze_and_no_budget_are_both_said() {
+        let frozen = LeverSet {
+            budget: Some(BudgetLever::Freeze {
+                from_month: ym(2026, 6),
+            }),
+            hiring_freezes: vec![HiringFreeze {
+                scope: FreezeScope::All,
+                from_month: ym(2026, 4),
+                until_month: Some(ym(2026, 6)),
+            }],
+            ..LeverSet::default()
+        };
+        let forecast =
+            apply_levers(ym(2026, 4), None, &frozen, &[demand("Wards", "Nurse")]).expect("frozen");
+        assert_eq!(forecast.lines[0].earliest_landing_month, None);
+
+        let percent = LeverSet {
+            budget: Some(BudgetLever::ChangePercent {
+                from_month: ym(2026, 4),
+                delta_bp: 10,
+            }),
+            ..LeverSet::default()
+        };
+        let forecast =
+            apply_levers(ym(2026, 4), None, &percent, &[demand("Wards", "Nurse")]).expect("none");
+        assert!(
+            forecast
+                .levers_not_applied
+                .iter()
+                .any(|s| s.contains("the plan has no budget")),
+            "{forecast:?}"
+        );
+    }
+
+    #[test]
+    fn observed_lags_are_named_by_what_they_rest_on_and_stand_in_for_an_unstated_one() {
+        let line = |id, unit: &str, from: FillsFrom| ScenarioDemandLine {
+            line_pid: Uuid::from_u128(id),
+            observed_lag: Some(ObservedLag {
+                months: 3,
+                from,
+                requisitions: 7,
+            }),
+            ..demand(unit, "Nurse")
+        };
+        let lines = [
+            line(
+                1,
+                "A",
+                FillsFrom::Role {
+                    name: "Nurse".to_string(),
+                },
+            ),
+            line(
+                2,
+                "B",
+                FillsFrom::Unit {
+                    name: "B".to_string(),
+                },
+            ),
+        ];
+        let levers = LeverSet {
+            recruitment_lags: vec![RecruitmentLag {
+                scope: LagScope::Default,
+                lag_months: None,
+            }],
+            ..LeverSet::default()
+        };
+        let forecast = apply_levers(ym(2026, 4), None, &levers, &lines).expect("forecast");
+        let applied = forecast.levers_applied.join("\n");
+        for wanted in [
+            "from:role:Nurse:requisitions:7",
+            "from:unit:B:requisitions:7",
+        ] {
+            assert!(applied.contains(wanted), "{wanted}: {applied}");
+        }
+        assert!(
+            forecast
+                .levers_not_applied
+                .iter()
+                .any(|s| s.contains("the observed time to fill is used in its place")),
+            "{forecast:?}"
+        );
+        assert_eq!(forecast.lines[0].lag_months, Some(3));
+    }
 }

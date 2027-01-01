@@ -309,3 +309,43 @@ impl Echelon {
         self.rows.insert(pivot, (row, sources));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// More atoms than the elimination is run over, the first of them a single person.
+    fn many_atoms() -> Vec<usize> {
+        let mut sizes = vec![20_usize; LIMIT.checked_add(1).expect("small")];
+        sizes[0] = 1;
+        sizes
+    }
+
+    fn table() -> Vec<Figure> {
+        vec![
+            Figure::new(vec![0], true),
+            Figure::new(vec![1], true),
+            Figure::new(vec![0, 1], false),
+            Figure::new(vec![1], false),
+        ]
+    }
+
+    fn shown(figures: &[Figure]) -> Vec<bool> {
+        figures.iter().map(|f| f.shown).collect()
+    }
+
+    #[test]
+    fn a_table_too_large_to_eliminate_hides_every_total_that_covers_a_hidden_cell() {
+        let mut figures = table();
+        withhold(&many_atoms(), &mut figures, &[], 10);
+        assert_eq!(shown(&figures), [false, true, false, true]);
+    }
+
+    #[test]
+    fn a_table_too_large_to_eliminate_adds_nothing_beside_a_given_figure() {
+        let mut figures = table();
+        figures[3].held = Held::Given;
+        withhold(&many_atoms(), &mut figures, &[], 10);
+        assert_eq!(shown(&figures), [false, false, false, true]);
+    }
+}
