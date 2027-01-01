@@ -211,7 +211,7 @@
   {#if reportError}<ErrorNote testid="error" prefixed message={reportError} />{/if}
 
   {#if answer}
-    {@const r = answer.report}
+    {const r = $derived(answer.report)}
     <section class="panel" data-testid="pay-gap-basis">
       <p>{answer.basis.pay}</p>
       <p class="muted">{answer.basis.variable}</p>

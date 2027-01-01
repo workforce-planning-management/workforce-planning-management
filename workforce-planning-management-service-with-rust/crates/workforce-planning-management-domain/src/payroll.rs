@@ -162,6 +162,29 @@ pub fn compliance_counts(
     crate::suppression::with_total(&cells, floor)
 }
 
+/// The reasons behind some of a compliance summary's outcomes (`carriers`), shown as [`compliance_counts`] shows them. While one
+/// of those outcomes is withheld, every reason and their total are withheld too: the reasons add up to those outcomes, so they
+/// would give the hidden figure back (WPM-R316).
+#[must_use]
+pub fn compliance_reasons(
+    outcomes: &crate::suppression::Suppressed<&'static str>,
+    carriers: &[&str],
+    reasons: &[(&'static str, u64)],
+    floor: usize,
+) -> crate::suppression::Suppressed<&'static str> {
+    let withheld = outcomes
+        .cells
+        .iter()
+        .any(|(name, n)| n.is_none() && carriers.contains(name));
+    if withheld {
+        return crate::suppression::Suppressed {
+            cells: reasons.iter().map(|(name, _)| (*name, None)).collect(),
+            total: None,
+        };
+    }
+    compliance_counts(reasons, floor)
+}
+
 /// The example stub's flat tax rate (percent) above the allowance: the
 /// UK's 20% basic rate, 2025-26 (WPM-T383).
 pub const TAX_RATE_PERCENT: i64 = 20;
@@ -737,6 +760,47 @@ mod tests {
         let tiny = compliance_counts(&[("below", 1), ("ok", 2)], 10);
         assert!(tiny.cells.iter().all(|(_, n)| n.is_none()));
         assert_eq!(tiny.total, None);
+    }
+
+    #[test]
+    fn a_withheld_outcome_cannot_be_read_from_the_total_of_its_reasons() {
+        // 115 payslips: 3 below, 100 ok, 12 unknown, all for want of hours. `below` and `unknown` are withheld; the reasons'
+        // total of 12 would give both back.
+        let outcomes = compliance_counts(
+            &[
+                ("below", 3),
+                ("near", 0),
+                ("none_by_law", 0),
+                ("ok", 100),
+                ("unknown", 12),
+            ],
+            10,
+        );
+        let reasons = compliance_reasons(&outcomes, &["unknown"], &[("no_hours", 12)], 10);
+        assert_eq!(reasons.total, None, "{reasons:?}");
+        assert!(
+            reasons.cells.iter().all(|(_, n)| n.is_none()),
+            "{reasons:?}"
+        );
+        // Overtime has two outcomes with a reason: either one withheld withholds them all.
+        let outcomes =
+            compliance_counts(&[("derived", 40), ("not_derived", 3), ("unknown", 30)], 10);
+        let reasons = compliance_reasons(
+            &outcomes,
+            &["unknown", "not_derived"],
+            &[("no_position", 30), ("daily_counts_not_stated", 3)],
+            10,
+        );
+        assert_eq!(reasons.total, None, "{reasons:?}");
+        assert!(
+            reasons.cells.iter().all(|(_, n)| n.is_none()),
+            "{reasons:?}"
+        );
+        // Every outcome with a reason shown: the reasons show under their own floor.
+        let outcomes = compliance_counts(&[("ok", 100), ("unknown", 30)], 10);
+        let reasons = compliance_reasons(&outcomes, &["unknown"], &[("no_hours", 30)], 10);
+        assert_eq!(reasons.total, Some(30));
+        assert_eq!(reasons.cells, vec![("no_hours", Some(30))]);
     }
 
     /// WPM-T670: only the first to the last day of one month is a period the monthly calculation pays correctly.

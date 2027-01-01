@@ -89,7 +89,7 @@ async fn create_appraisal(
         problems.push("competencies must be unique");
     }
     ensure_valid(&problems.into_vec())?;
-    let subject = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let subject = super::worker_to_write(&ctx, &caller, records::parse_pid(&pid)?).await?;
     let appraisal_pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
     sqlx::query!(
@@ -191,10 +191,11 @@ async fn nominate(
     }
     ensure_valid(&problems.into_vec())?;
     let appraisal = find_appraisal(&ctx, &pid).await?;
+    super::worker_to_write(&ctx, &caller, appraisal.worker_pid).await?;
     if appraisal.status != "draft" {
         return Err(unprocessable("nominations are frozen once collecting"));
     }
-    let rater = records::worker_by_pid(&ctx, payload.rater_pid).await?;
+    let rater = super::worker_to_write(&ctx, &caller, payload.rater_pid).await?;
     if rater.pid == appraisal.worker_pid {
         return Err(unprocessable("the subject rates only as `self`"));
     }
@@ -253,6 +254,7 @@ async fn appraisal_status(
     Json(payload): Json<StatusPayload>,
 ) -> Result<Response> {
     let appraisal = find_appraisal(&ctx, &pid).await?;
+    super::worker_to_write(&ctx, &caller, appraisal.worker_pid).await?;
     rules::transition(&appraisal.status, &payload.to).map_err(|reason| unprocessable(&reason))?;
     if payload.to == "collecting" {
         let non_self = sqlx::query_scalar!(
@@ -314,7 +316,8 @@ async fn appraisal_status(
             recipient,
             kind,
             &body,
-            serde_json::json!({ "appraisal_pid": row_pid }),
+            // The subject, whose name a request carries (WPM-D295).
+            serde_json::json!({ "appraisal_pid": row_pid, "worker_pid": updated.worker_pid }),
         )
         .await?;
     }

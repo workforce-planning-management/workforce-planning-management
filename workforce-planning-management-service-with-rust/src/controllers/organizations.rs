@@ -236,28 +236,31 @@ async fn list_memberships(
             return Err(forbidden("not permitted to read organization memberships"));
         };
         let is_self = format!("person:{}", claims.sub) == person_ref;
-        if !is_self {
-            let is_privileged = crate::need_to_know::has_privileged_attrs(claims)
-                || crate::need_to_know::privileged_by_membership(&ctx, claims, None).await?
-                || memberships::caller_memberships(&ctx, Some(claims))
-                    .await?
-                    .iter()
-                    .any(|m| m.role == "org_admin");
-            if !is_privileged {
+        if !is_self && !crate::need_to_know::has_privileged_attrs(claims) {
+            // Only the organizations where the caller holds a role that reads another person's memberships, and what
+            // those contain: a plain membership elsewhere adds nothing (WPM-R302).
+            let held: Vec<_> = memberships::caller_memberships(&ctx, Some(claims))
+                .await?
+                .into_iter()
+                .filter(|m| matches!(m.role.as_str(), "org_admin" | "hr_admin" | "payroll_admin"))
+                .collect();
+            if held.is_empty() {
                 return Err(forbidden(
                     "not permitted to read another person's organization memberships",
                 ));
             }
-            if !crate::need_to_know::has_privileged_attrs(claims)
-                && let Some(scope) =
-                    memberships::scope_organization_refs(&ctx, Some(claims)).await?
-            {
-                let filtered: Vec<_> = rows
-                    .into_iter()
-                    .filter(|m| scope.iter().any(|org| org == &m.organization_ref))
-                    .collect();
-                return format::json(filtered);
-            }
+            let edges = confederations::live_edges(&ctx).await?;
+            let filtered: Vec<_> = rows
+                .into_iter()
+                .filter(|row| {
+                    held.iter().any(|m| {
+                        m.organization_ref == row.organization_ref
+                            || org_access::descendants_of(&edges, &m.organization_ref)
+                                .contains(&row.organization_ref)
+                    })
+                })
+                .collect();
+            return format::json(filtered);
         }
     }
     format::json(rows)

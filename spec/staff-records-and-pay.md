@@ -49,6 +49,10 @@ adds what is missing and says how the pieces assemble.
 - **Not done:** a costing split of one assignment across several cost centres; assignments in an organization the worker has no
   row in (that is a second worker row: R167).
 
+- **On screen** (WPM-T885, 2026-12-31): a change ends the old assignment the day before it takes effect, so the grade of one
+  that started today (or has not started) can be changed or cleared from the day after it starts, and the panel says so. A read
+  that fails is said, with a way to try again; the panel is left out only for a caller the service refuses.
+
 ### WPM-R162 — Assignment categories
 
 - **Where you work** (site, and area of work), **what you do** (job role and staff group) and an optional **occupation code** are
@@ -179,6 +183,11 @@ adds what is missing and says how the pieces assemble.
   wellbeing conversation was **offered** (yes or no; never what was said, WPM-D73 spirit), and two sign-offs.
 - **Complete means both signed.** The reviewer and the reviewee each sign with a date; the reviewee may add a comment. Signed
   content is frozen; a correction is a new version with the previous kept.
+- **Writing a review (WPM-R326, WPM-T803).** Signatures and corrections wait for the latest save and
+  refresh. A failed refresh offers a read-only retry. Keep newer comments and objective drafts while
+  earlier writes finish. Allow a comment or a new objective to be saved or dropped independently of
+  the review text. Each draft must be resolved before signing or starting a correction. If the other
+  person signs first, keep the proposed objective available to copy.
 - **When one is due.** Twelve months after the last completed PADR, or a configured number of months after the start of the
   primary assignment for someone who has never had one. The pure core takes the as-of date.
 - **Views.** The person and their managers up the chain see the PADR (review content stays high sensitivity, ABAC-scoped and

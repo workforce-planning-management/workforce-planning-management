@@ -123,7 +123,7 @@
 
     <h2>{t("payRange.overall")}</h2>
     {#if stat(answer.report.overall)}
-      {@const o = stat(answer.report.overall)!}
+      {const o = $derived(stat(answer.report.overall)!)}
       <p data-testid="pay-range-overall">
         {tf("payRange.overall_line", { workers: o.workers, compa: basisPoints(o.compa_mean_bp) })}
       </p>

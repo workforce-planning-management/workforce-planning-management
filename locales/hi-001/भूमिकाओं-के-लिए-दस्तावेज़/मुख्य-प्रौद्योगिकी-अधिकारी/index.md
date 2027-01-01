@@ -14,7 +14,7 @@
 | आपूर्ति शृंखला | लाइसेंस और प्रतिबंधों के लिए `cargo deny`, संस्करण-निर्धारित साझा क्रेट, रिलीज़ पर सॉफ़्टवेयर बिल ऑफ़ मटीरियल्स | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API अनुबंध | OpenAPI, और एक परीक्षण जो विफल होता है यदि कोई पंजीकृत रूट दस्तावेज़ित न हो | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | पहुँच नियंत्रण | नीति केवल क्रिया के आधार पर तय करती है; हैंडलर और एक वर्गीकृत रूट तालिका जानने की आवश्यकता तय करते हैं, और बिना वर्गीकरण वाले पठन रूट पर स्रोत स्कैन विफल होता है | [auth.md](../../../../spec/auth.md) |
-| प्रदर्शन | [BENCHMARKS.md](../../../../BENCHMARKS.md) में दर्ज है कि क्या मापा गया; वितरित लोड परीक्षण ढाँचा बनाया गया है | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| प्रदर्शन | [BENCHMARKS.md](../../../../BENCHMARKS.md) में दर्ज है कि क्या मापा गया | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## योगदान कैसे करें
 

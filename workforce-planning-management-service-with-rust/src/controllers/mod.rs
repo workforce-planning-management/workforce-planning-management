@@ -21,6 +21,7 @@ pub mod capacity;
 pub mod career;
 pub mod category_vocabulary;
 pub mod change;
+pub mod concern_routes;
 pub mod consultations;
 pub mod contacts;
 pub mod conversion_plans;
@@ -43,6 +44,7 @@ pub mod equipment;
 pub mod ergonomics;
 pub mod esco;
 pub mod expenses;
+pub mod financial_planning;
 pub mod flexible_working;
 pub mod framework_roles;
 pub mod funding;
@@ -107,6 +109,7 @@ pub mod transfers;
 pub mod webhooks;
 pub mod wellbeing;
 pub mod workforce;
+pub mod workforce_analysis;
 
 /// Map a non-empty problem list to the family's `422 Unprocessable
 /// Entity` validation error (every problem in one response).
@@ -316,6 +319,26 @@ pub(crate) async fn list_scope(
     crate::models::memberships::scope_organization_refs(ctx, caller.claims()).await
 }
 
+/// [`list_scope`], narrowed to the one organization a request names. A blank name names none.
+///
+/// # Errors
+///
+/// `404` for an organization outside the caller's scope; a database error.
+pub(crate) async fn list_scope_of(
+    ctx: &AppContext,
+    caller: &crate::auth::MaybeAuthUser,
+    organization: Option<&str>,
+) -> Result<Option<Vec<String>>> {
+    let scope = list_scope(ctx, caller).await?;
+    let Some(organization) = organization.filter(|o| !o.is_empty()) else {
+        return Ok(scope);
+    };
+    if scope.is_some_and(|refs| !refs.iter().any(|r| r == organization)) {
+        return Err(Error::NotFound);
+    }
+    Ok(Some(vec![organization.to_string()]))
+}
+
 /// A write into an organization needs it in the caller's scope; a persona by attribute is outside
 /// organization scope (WPM-R302, WPM-D242). `404` when out of scope, as for every scoped read.
 ///
@@ -348,6 +371,22 @@ pub(crate) async fn ensure_worker_in_scope(
         ensure_org_writable(ctx, caller, &worker.organization_ref).await?;
     }
     Ok(())
+}
+
+/// The worker a write is about, in the caller's scope (WPM-R302): for a handler that is given a pid in its body, or
+/// reaches the person through another record.
+///
+/// # Errors
+///
+/// `404` for an unknown pid or a worker out of scope; a database error.
+pub(crate) async fn worker_to_write(
+    ctx: &AppContext,
+    caller: &crate::auth::MaybeAuthUser,
+    pid: uuid::Uuid,
+) -> Result<crate::models::_entities::workers::Model> {
+    let worker = crate::models::records::worker_by_pid(ctx, pid).await?;
+    ensure_worker_in_scope(ctx, caller, &worker).await?;
+    Ok(worker)
 }
 
 /// `404` for an organization outside the caller's scope, as for every scoped read.

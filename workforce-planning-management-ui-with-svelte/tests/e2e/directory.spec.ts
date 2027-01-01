@@ -25,14 +25,17 @@ test.describe("Directory", () => {
         on_call: ["Platform on-call"],
       },
     ];
+    // WPM-R39 distinguishes a known cover from nobody available.
     const seen: string[] = [];
     await page.route(
       (url) => url.pathname === "/api/proxy/directory",
       (route) => {
         seen.push(new URL(route.request().url()).searchParams.get("q") ?? "");
-        return route.fulfill({
-          json: seen.at(-1) === "nobody" ? [] : rows,
-        });
+        const query = seen.at(-1);
+        if (query === "nobody") return route.fulfill({ json: [] });
+        if (query === "Leeds")
+          return route.fulfill({ json: [{ ...rows[0], covered_by: null }] });
+        return route.fulfill({ json: rows });
       },
     );
     await page.goto("/directory");
@@ -47,6 +50,9 @@ test.describe("Directory", () => {
     await expect(page.getByTestId("covered-by")).toContainText(
       "Covered by Kim Lee",
     );
+    await page.getByTestId("directory-search").fill("Leeds");
+    await expect(page.getByTestId("covered-by")).toHaveText("Nobody covering");
+    await expect(table).not.toContainText("Kim Lee");
     await page.getByTestId("directory-search").fill("nobody");
     await expect(page.getByTestId("directory-none")).toBeVisible();
     expect(seen).toContain("nobody");

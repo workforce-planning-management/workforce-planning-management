@@ -7,7 +7,7 @@
 <script lang="ts">
   import { formatDate } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     addExpenseItem,
@@ -29,12 +29,14 @@
   let {
     claimPid,
     mine = false,
+    pending = $bindable(false),
     onchange,
   }: {
     claimPid: string;
     /** The signed-in person's own claim, written by `/me` (WPM-T761). */
     mine?: boolean;
-    onchange?: () => void;
+    pending?: boolean;
+    onchange?: () => Promise<void>;
   } = $props();
 
   const move = (verb: "submit" | "withdraw" | "cancel") =>
@@ -59,6 +61,8 @@
   };
 
   let claim = $state<ExpenseClaim | null>(null);
+  let revision = 0;
+  let readError = $state<string | null>(null);
   let error = $state<string | null>(null);
   let date = $state("");
   let category = $state("travel");
@@ -67,8 +71,6 @@
   let receipt = $state("");
   let note = $state("");
   let paidOn = $state("");
-
-  const message = (cause: unknown) => (errorText(cause));
 
   type Item = ExpenseClaim["items"][number];
   const item = (row: DataGridRow) => row as unknown as Item;
@@ -94,10 +96,12 @@
   const load = guardedLoad(
     () => getExpenseClaim(claimPid),
     (found) => {
+      readError = null;
       claim = found;
     },
     (cause) => {
-      error = message(cause);
+      claim = null;
+      readError = errorText(cause);
     },
   );
 
@@ -106,20 +110,26 @@
     void load();
   });
 
-  async function run(action: () => Promise<unknown>) {
+  // Hold the claim and its parent controls until both reads finish. Each read
+  // handles its own failure, so retrying it never repeats a completed write.
+  async function run(action: () => Promise<unknown>, confirmLabel?: string) {
+    if (!claim || pending) return;
+    if (confirmLabel && !sure(confirmLabel, claim.title)) return;
+    pending = true;
     error = null;
     try {
       await action();
-      await load();
-      onchange?.();
+      await Promise.all([load(), onchange?.()]);
     } catch (cause) {
-      error = message(cause);
+      error = errorText(cause);
+    } finally {
+      pending = false;
     }
   }
 
   function addItem(event: SubmitEvent) {
     event.preventDefault();
-    if (!claim) return;
+    if (!claim || pending) return;
     // Read in the page's own number format ("12,50" in German) and the claim's own minor unit.
     const minor = toMinor(amount, claim.currency, i18n.locale);
     if (!date || minor === null || minor <= 0) {
@@ -133,18 +143,13 @@
       ...(description.trim() && { description: description.trim() }),
       ...(receipt.trim() && { receipt_ref: receipt.trim() }),
     };
-    // Clear at submit time, not when the request returns: whatever is typed for the
-    // next item meanwhile must survive. Put the values back if the request fails.
-    const kept = { amount, description, receipt };
-    amount = "";
-    description = "";
-    receipt = "";
+    const sent = revision;
     void run(async () => {
-      try {
-        await addExpenseItem(claimPid, body, mine);
-      } catch (cause) {
-        ({ amount, description, receipt } = kept);
-        throw cause;
+      await addExpenseItem(claimPid, body, mine);
+      if (revision === sent) {
+        amount = "";
+        description = "";
+        receipt = "";
       }
     });
   }
@@ -154,7 +159,7 @@
       error = t("expenses.rejectNeedsNote");
       return;
     }
-    void run(() => moveExpenseClaim(claimPid, "reject", { note: note.trim() }));
+    void run(() => moveExpenseClaim(claimPid, "reject", { note: note.trim() }), t("expenses.reject"));
   }
 </script>
 
@@ -168,14 +173,17 @@
 
 {#snippet removeCell({ row }: { row: DataGridRow })}
   {#if claim?.can.edit}
-    <button type="button" data-testid="expense-remove" onclick={() => run(() => removeExpenseItem(item(row).pid, mine))}>
+    <button type="button" data-testid="expense-remove" disabled={pending} onclick={() => run(() => removeExpenseItem(item(row).pid, mine))}>
       {t("expenses.remove")}
     </button>
   {/if}
 {/snippet}
 
 {#if error}<ErrorNote testid="expense-error" message={error} />{/if}
-{#if claim}
+{#if readError}
+  <ErrorNote testid="expense-read-error" message={readError} />
+  <button type="button" data-testid="expense-detail-retry" disabled={pending} onclick={load}>{t("common.retry")}</button>
+{:else if claim}
   <div class="cx-claim" data-testid="expense-claim">
     <p>
       <strong>{claim.title}</strong>
@@ -215,7 +223,7 @@
     </DataTable>
 
     {#if claim.can.edit}
-      <form class="cx-form" onsubmit={addItem} data-testid="expense-item-form">
+      <form class="cx-form" onsubmit={addItem} oninput={() => revision++} data-testid="expense-item-form">
         <label>{t("expenses.date")}<input type="date" data-testid="expense-date" bind:value={date} /></label>
         <label>
           {t("expenses.category")}
@@ -235,23 +243,23 @@
           {t("expenses.receipt")}
           <input data-testid="expense-receipt" bind:value={receipt} />
         </label>
-        <button type="submit" data-testid="expense-add">{t("expenses.add")}</button>
+        <button type="submit" data-testid="expense-add" disabled={pending}>{t("expenses.add")}</button>
       </form>
     {/if}
 
     <p class="cx-actions">
       {#if claim.can.submit}
-        <button data-testid="expense-submit" onclick={() => run(() => move("submit"))}>
+        <button data-testid="expense-submit" disabled={pending} onclick={() => run(() => move("submit"))}>
           {t("expenses.submit")}
         </button>
       {/if}
       {#if claim.can.withdraw}
-        <button data-testid="expense-withdraw" onclick={() => run(() => move("withdraw"))}>
+        <button data-testid="expense-withdraw" disabled={pending} onclick={() => run(() => move("withdraw"))}>
           {t("expenses.withdraw")}
         </button>
       {/if}
       {#if claim.can.cancel}
-        <button data-testid="expense-cancel" onclick={() => run(() => move("cancel"))}>
+        <button data-testid="expense-cancel" disabled={pending} onclick={() => run(() => move("cancel"), t("expenses.cancel"))}>
           {t("expenses.cancel")}
         </button>
       {/if}
@@ -261,23 +269,23 @@
       <div class="cx-form" data-testid="expense-decide">
         <label>
           {t("expenses.note")}
-          <input data-testid="expense-note" bind:value={note} />
+          <input data-testid="expense-note" disabled={pending} bind:value={note} />
         </label>
-        <button data-testid="expense-approve" onclick={() => run(() => moveExpenseClaim(claimPid, "approve", note.trim() ? { note: note.trim() } : {}))}>
+        <button data-testid="expense-approve" disabled={pending} onclick={() => run(() => moveExpenseClaim(claimPid, "approve", note.trim() ? { note: note.trim() } : {}), t("expenses.approve"))}>
           {t("expenses.approve")}
         </button>
-        <button data-testid="expense-reject" onclick={reject}>{t("expenses.reject")}</button>
+        <button data-testid="expense-reject" disabled={pending} onclick={reject}>{t("expenses.reject")}</button>
       </div>
     {/if}
     {#if claim.can.reimburse}
       <div class="cx-form" data-testid="expense-pay">
         <label>
           {t("expenses.reimbursedOn")}
-          <input type="date" data-testid="expense-paid-on" bind:value={paidOn} />
+          <input type="date" data-testid="expense-paid-on" disabled={pending} bind:value={paidOn} />
         </label>
         <button
-          data-testid="expense-reimburse"
-          onclick={() => run(() => moveExpenseClaim(claimPid, "reimburse", paidOn ? { reimbursed_on: paidOn } : {}))}
+          data-testid="expense-reimburse" disabled={pending}
+          onclick={() => run(() => moveExpenseClaim(claimPid, "reimburse", paidOn ? { reimbursed_on: paidOn } : {}), t("expenses.reimburse"))}
         >
           {t("expenses.reimburse")}
         </button>

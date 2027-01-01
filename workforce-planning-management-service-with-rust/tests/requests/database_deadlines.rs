@@ -104,3 +104,70 @@ async fn a_server_connection_ends_a_long_statement_and_a_lock_wait_and_a_task_co
         .await
         .expect("a task is not cut off");
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-R307, WPM-D246, WPM-T686: a real HTTP request that hits a row lock held by another
+/// transaction ends promptly at the configured lock deadline instead of hanging.
+async fn a_real_http_request_ends_at_the_lock_timeout_when_a_row_is_locked() {
+    unsafe {
+        std::env::set_var("DB_LOCK_TIMEOUT_MS", "250");
+    }
+    crate::requests::request_open(|request, ctx| async move {
+        let org = super::an_org();
+        let created: serde_json::Value = request
+            .post("/api/requisitions")
+            .json(&serde_json::json!({
+                "organization_ref": org,
+                "department": "engineering",
+                "job_title": "Lock Timeout Probe",
+                "headcount": 1,
+                "salary_min_minor": 4_000_000,
+                "salary_max_minor": 5_000_000,
+                "salary_currency": "GBP",
+            }))
+            .await
+            .json();
+        let pid = created["pid"].as_str().unwrap().to_string();
+        let parsed_pid = uuid::Uuid::parse_str(&pid).unwrap();
+
+        // Hold a row lock on the requisition in a separate transaction.
+        let mut holder = workforce_planning_management::db::pool(&ctx)
+            .begin()
+            .await
+            .unwrap();
+        sqlx::query("SELECT 1 FROM requisitions WHERE pid = $1 FOR UPDATE")
+            .bind(parsed_pid)
+            .execute(&mut *holder)
+            .await
+            .unwrap();
+
+        let started = std::time::Instant::now();
+        let res = request
+            .post(&format!("/api/requisitions/{pid}/status"))
+            .json(&serde_json::json!({ "to": "open" }))
+            .await;
+        let elapsed = started.elapsed();
+        holder.rollback().await.unwrap();
+
+        assert!(
+            res.status_code().is_server_error(),
+            "expected 5xx on lock timeout, got {}: {}",
+            res.status_code(),
+            res.text()
+        );
+        assert!(elapsed.as_secs() < 3, "request hung for {elapsed:?}");
+
+        // The requisition remained in draft.
+        let after: serde_json::Value = request
+            .get(&format!("/api/requisitions/{pid}"))
+            .await
+            .json();
+        assert_eq!(after["status"], "draft");
+    })
+    .await;
+    unsafe {
+        std::env::remove_var("DB_LOCK_TIMEOUT_MS");
+    }
+}

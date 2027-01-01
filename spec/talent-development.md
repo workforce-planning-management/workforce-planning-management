@@ -105,9 +105,17 @@ assumption.
 treated like salary and payslips: every read path honours the ABAC
 `mask` obligation (the scale and band survive; raw scores,
 percentiles, and narratives do not), and unmasked reads of scored
-results are audited. The aggregate analytics
+results are audited, on the sitting's own route and on an application's
+alike. The aggregate analytics
 (`GET /api/assessments/analytics`) report counts and band
-distributions only — no individual's score appears.
+distributions only — no individual's score appears — over the sittings of
+the caller's organizations (a worker's by their organization, a
+candidate's by the vacancy applied for). A scale's distribution is given
+only when at least five people have a banded result on it; otherwise the
+scale is named in `withheld_scales` and none of its counts is shown
+(WPM-D293). This floor does not stop a reader who already knows the other
+results from learning one by comparing two readings: nothing is stored to
+prevent it.
 
 ## 360° multi-rater appraisals
 
@@ -132,7 +140,9 @@ optional targets) feed the skills matrix and gap views; **learning
 paths** are ordered course sequences whose per-member progress counts
 only completed training enrolments; **mentorships** pair employees
 (`proposed → active → completed`) with a session log, surfaced in the
-mentorship overview (load, unmatched, stale pairings).
+mentorship overview (load, unmatched, stale pairings). The overview names
+people, so it is a privileged read of the caller's organizations: a pairing
+shows when both its people are in them (WPM-D292).
 
 ## Upskilling and reskilling plans
 
@@ -214,6 +224,9 @@ The read-only analytical layer over everything above
 | `capability` | declared skill coverage and gaps, development plans in flight against those gaps, assessment coverage per category |
 | `succession` | bench strength per plan, coverage distribution, and the single-points-of-failure list |
 | `pipelines` | pipeline funnel health and early-career conversion rates |
+
+Each counts the organizations the caller may see
+([organization scope](organization-scope-and-concurrent-writes.md)), never another's.
 
 Four rules hold across all of them, because an analytics surface is
 where numbers stop being checkable:

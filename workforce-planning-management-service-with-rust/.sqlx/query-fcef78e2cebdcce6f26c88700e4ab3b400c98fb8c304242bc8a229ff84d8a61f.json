@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO concern_route_quarterly_counts\n             (route_pid, quarter, received, answered_in_time, led_to_change, recorded_by)\n         VALUES ($1, $2, $3, $4, $5, $6)\n         ON CONFLICT (route_pid, quarter) DO UPDATE\n            SET received = EXCLUDED.received,\n                answered_in_time = EXCLUDED.answered_in_time,\n                led_to_change = EXCLUDED.led_to_change,\n                recorded_by = EXCLUDED.recorded_by,\n                updated_at = CURRENT_TIMESTAMP",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fcef78e2cebdcce6f26c88700e4ab3b400c98fb8c304242bc8a229ff84d8a61f"
+}

@@ -51,7 +51,7 @@ while IFS= read -r path; do
     # Per-project changelogs and pure doc/lint scripts: docs checks only.
     workforce-planning-management-*/CHANGELOG.md | workforce-planning-management.github.io/CHANGELOG.md)
       l_docs=true ;;
-    .rumdl.toml | scripts/status.py | scripts/llms.py | scripts/check-links.py | scripts/check-days.py | \
+    .rumdl.toml | scripts/trace.py | scripts/test-trace.py | scripts/status.py | scripts/llms.py | scripts/check-links.py | scripts/check-days.py | \
     scripts/check-licenses.py | scripts/check-actions-pinned.py | scripts/check-job-timeouts.py | \
     scripts/check-private-identifiers.py | scripts/check-container-policy.py | scripts/check-image-digests.py | \
     scripts/evaluate-image-scan.py | scripts/lint-markdown.sh)
@@ -105,7 +105,7 @@ while IFS= read -r path; do
       l_docs=true ;;
     # Spec files read by service tests (non-ignored checks & unit tests, or include_str!).
     spec/operations/deployment.md | spec/governance/personal-data-inventory.md | spec/governance/cryptography-inventory.md | \
-    spec/equality-impact/register.md)
+    spec/equality-impact/register.md | spec/governance/processor-inputs.md | spec/rust-tracing-stack.md)
       rust=true
       l_service=true
       l_docs=true ;;

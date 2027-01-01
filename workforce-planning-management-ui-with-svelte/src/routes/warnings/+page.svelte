@@ -101,7 +101,7 @@
       <ul class="warnings">
         {#each view.warnings as w (w.pid)}
           <li data-testid="warning" data-open={w.cleared_on === null}>
-            <span class="chip" class:danger={w.cleared_on === null}>{tv(w.kind)}</span>
+            <span class={["chip", { danger: w.cleared_on === null }]}>{tv(w.kind)}</span>
             {#if w.subject_name}<strong>{w.subject_name}</strong>{/if}
             <span class="muted">
               · {tf("ew.firstSeen", { date: formatDate(w.first_true_on) })} · {tf("ew.daysOpen", { days: w.days_open })}

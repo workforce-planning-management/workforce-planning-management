@@ -247,9 +247,16 @@ pub(super) async fn training_analytics(
 /// `GET /api/learning/mentorship-overview?days=` — active pairings,
 /// mentor load (active mentees per mentor), unmatched workers (no
 /// active mentorship as mentor or mentee), and stale actives (no
-/// session in the window).
+/// session in the window). It names people, so it is a privileged read of
+/// the caller's organizations: a pairing is shown when both its people
+/// are in them (WPM-D292).
 #[debug_handler]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one view: the pairings, their load and staleness, and who has none, all under one scope"
+)]
 pub(super) async fn mentorship_overview(
+    caller: MaybeAuthUser,
     axa::extract::Query(query): axa::extract::Query<MentorshipOverviewQuery>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
@@ -262,7 +269,9 @@ pub(super) async fn mentorship_overview(
         1000,
         "unmatched_limit",
     )?;
-    let active = sqlx::query!(
+    // `None` is every organization; a named list is bound to each query below.
+    let scope = crate::controllers::list_scope(&ctx, &caller).await?;
+    let mut active: Vec<(Uuid, Uuid, Uuid)> = sqlx::query_as(
         "SELECT pid, mentor_pid, mentee_pid FROM mentorships
          WHERE deleted_at IS NULL AND status = 'active'",
     )
@@ -271,20 +280,25 @@ pub(super) async fn mentorship_overview(
     // Names only for the people in an active pairing.
     let paired: Vec<Uuid> = active
         .iter()
-        .flat_map(|m| [m.mentor_pid, m.mentee_pid])
+        .flat_map(|(_, mentor, mentee)| [*mentor, *mentee])
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
-    let worker_rows = sqlx::query!(
-        "SELECT pid, display_name FROM workers WHERE deleted_at IS NULL AND pid = ANY($1)",
-        &paired,
+    let name_of: std::collections::BTreeMap<Uuid, String> = sqlx::query_as(
+        "SELECT pid, display_name FROM workers
+         WHERE deleted_at IS NULL AND pid = ANY($1) AND ($2::text[] IS NULL OR organization_ref = ANY($2))",
     )
+    .bind(&paired)
+    .bind(scope.as_deref())
     .fetch_all(pool(&ctx))
-    .await?;
-    let name_of: std::collections::BTreeMap<Uuid, &str> = worker_rows
-        .iter()
-        .map(|e| (e.pid, e.display_name.as_str()))
-        .collect();
+    .await?
+    .into_iter()
+    .collect();
+    if scope.is_some() {
+        active.retain(|(_, mentor, mentee)| {
+            name_of.contains_key(mentor) && name_of.contains_key(mentee)
+        });
+    }
     let last_session: std::collections::BTreeMap<Uuid, Date> = sqlx::query!(
         r#"SELECT mentorship_pid, MAX(held_on) AS "last!"
            FROM mentorship_sessions GROUP BY mentorship_pid"#,
@@ -297,14 +311,14 @@ pub(super) async fn mentorship_overview(
     let mut mentor_load: std::collections::BTreeMap<Uuid, usize> =
         std::collections::BTreeMap::new();
     let mut stale = Vec::new();
-    for mentorship in &active {
-        crate::controllers::tally::bump(mentor_load.entry(mentorship.mentor_pid).or_default());
-        let last = last_session.get(&mentorship.pid).copied();
+    for (pid, mentor, mentee) in &active {
+        crate::controllers::tally::bump(mentor_load.entry(*mentor).or_default());
+        let last = last_session.get(pid).copied();
         if last.is_none_or(|d| d < stale_before) {
             stale.push(serde_json::json!({
-                "pid": mentorship.pid,
-                "mentor": name_of.get(&mentorship.mentor_pid),
-                "mentee": name_of.get(&mentorship.mentee_pid),
+                "pid": pid,
+                "mentor": name_of.get(mentor),
+                "mentee": name_of.get(mentee),
                 "last_session": last,
             }));
         }
@@ -316,31 +330,34 @@ pub(super) async fn mentorship_overview(
         })
         .collect();
     // Active workers in no active pairing, as mentor or mentee: the count, and the newest few.
-    let unmatched_total = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "total!" FROM workers
-           WHERE deleted_at IS NULL AND status = 'active'
+    let unmatched_total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM workers
+           WHERE deleted_at IS NULL AND status = 'active' AND ($1::text[] IS NULL OR organization_ref = ANY($1))
              AND pid NOT IN (SELECT mentor_pid FROM mentorships WHERE deleted_at IS NULL AND status = 'active')
-             AND pid NOT IN (SELECT mentee_pid FROM mentorships WHERE deleted_at IS NULL AND status = 'active')"#,
+             AND pid NOT IN (SELECT mentee_pid FROM mentorships WHERE deleted_at IS NULL AND status = 'active')",
     )
+    .bind(scope.as_deref())
     .fetch_one(pool(&ctx))
     .await?;
-    let unmatched: Vec<serde_json::Value> = sqlx::query!(
+    let newest: Vec<(Uuid, String, String)> = sqlx::query_as(
         "SELECT pid, display_name, department FROM workers
-         WHERE deleted_at IS NULL AND status = 'active'
+         WHERE deleted_at IS NULL AND status = 'active' AND ($1::text[] IS NULL OR organization_ref = ANY($1))
            AND pid NOT IN (SELECT mentor_pid FROM mentorships WHERE deleted_at IS NULL AND status = 'active')
            AND pid NOT IN (SELECT mentee_pid FROM mentorships WHERE deleted_at IS NULL AND status = 'active')
-         ORDER BY id DESC LIMIT $1",
-        unmatched_limit,
+         ORDER BY id DESC LIMIT $2",
     )
+    .bind(scope.as_deref())
+    .bind(unmatched_limit)
     .fetch_all(pool(&ctx))
-    .await?
-    .into_iter()
-    .map(|row| {
-        serde_json::json!({
-            "pid": row.pid, "display_name": row.display_name, "department": row.department,
+    .await?;
+    let unmatched: Vec<serde_json::Value> = newest
+        .into_iter()
+        .map(|(pid, display_name, department)| {
+            serde_json::json!({
+                "pid": pid, "display_name": display_name, "department": department,
+            })
         })
-    })
-    .collect();
+        .collect();
     format::json(serde_json::json!({
         "as_of": today,
         "active_pairings": active.len(),

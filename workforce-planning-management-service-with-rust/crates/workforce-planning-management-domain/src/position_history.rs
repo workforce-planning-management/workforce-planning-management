@@ -85,6 +85,12 @@ pub fn is_vacant_state(state: &str) -> bool {
     matches!(state, "approved" | "open" | "frozen")
 }
 
+/// When employment ends or erasure releases an older link, only a filled post needs a state change.
+#[must_use]
+pub fn after_release(state: &str) -> &str {
+    if state == "filled" { "approved" } else { state }
+}
+
 /// Since when a post has been vacant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -467,6 +473,14 @@ fn figures(group: &str, posts: &[&CriticalPost], withheld: bool) -> CriticalGrou
 mod tests {
     use super::*;
     use jiff::civil::date;
+
+    #[test]
+    fn releasing_the_holder_keeps_the_freeze_and_returns_a_filled_post_to_approved() {
+        assert_eq!(after_release("filled"), "approved");
+        for state in ["approved", "open", "frozen", "planned", "abolished"] {
+            assert_eq!(after_release(state), state);
+        }
+    }
 
     fn mv(to: &str, on: Date, known: bool) -> Move {
         Move {

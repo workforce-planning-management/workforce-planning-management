@@ -28,7 +28,7 @@ use axa::extract::{Json, Path};
 use axa::prelude::*;
 use jiff::{Timestamp, civil::Date};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
 use super::{ensure_valid, record_rejection, unprocessable};
@@ -737,16 +737,13 @@ async fn get_assessment(
     let masked = obligations.iter().any(|o| o == "mask");
 
     let rows = results_of(&ctx, assessment.pid).await?;
-    if !masked && !rows.is_empty() {
-        // A read, audited on its own connection: nothing changed, so there is no transaction to join.
-        let mut connection = db::pool(&ctx).acquire().await?;
-        db::audit(
-            &mut connection,
-            "assessment",
+    if !masked {
+        audit_results_read(
+            &ctx,
+            &caller,
             assessment.pid,
-            "results_read",
-            caller.actor(),
-            Some(serde_json::json!({ "category": instrument.category, "scales": rows.len() })),
+            &instrument.category,
+            rows.len(),
         )
         .await?;
     }
@@ -756,13 +753,13 @@ async fn get_assessment(
         rows
     };
     format::json(serde_json::json!({
-        "assessment": assessment,
+        "assessment": crate::controllers::row_json(&assessment)?,
         "instrument": {
             "pid": instrument.pid, "name": instrument.name,
             "category": instrument.category, "provider": instrument.provider,
         },
         "masked": masked,
-        "results": results,
+        "results": crate::controllers::rows_json(&results)?,
     }))
 }
 
@@ -1020,6 +1017,15 @@ async fn application_assessments(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let application = find_application(&ctx, records::parse_pid(&pid)?).await?;
+    // Read within the vacancy's organization (WPM-R302).
+    let organization = sqlx::query_scalar!(
+        "SELECT r.organization_ref FROM applications a JOIN requisitions r ON r.pid = a.requisition_pid
+          WHERE a.pid = $1",
+        application.pid,
+    )
+    .fetch_one(db::pool(&ctx))
+    .await?;
+    super::list_scope_of(&ctx, &caller, Some(&organization)).await?;
     let obligations = auth::authorize_record(
         &caller,
         authentication_verifier::Action::Read,
@@ -1042,6 +1048,10 @@ async fn application_assessments(
     for sitting in &sittings {
         let instrument = find_instrument(&ctx, sitting.instrument_pid).await?;
         let rows = results_of(&ctx, sitting.pid).await?;
+        if !masked {
+            audit_results_read(&ctx, &caller, sitting.pid, &instrument.category, rows.len())
+                .await?;
+        }
         let results: Vec<assessment_results::Model> = if masked {
             rows.into_iter().map(mask_result).collect()
         } else {
@@ -1054,7 +1064,7 @@ async fn application_assessments(
             "status": sitting.status,
             "scheduled_on": sitting.scheduled_on,
             "completed_on": sitting.completed_on,
-            "results": results,
+            "results": crate::controllers::rows_json(&results)?,
         }));
     }
     let outstanding = sittings
@@ -1070,18 +1080,34 @@ async fn application_assessments(
     }))
 }
 
-/// `GET /api/assessments/analytics` — programme-level rollups: sittings
-/// by category and status, completion counts, and the band distribution
-/// per scale.
+/// The fewest people whose results on a scale may be shown as a band distribution (WPM-D293).
+const BAND_FLOOR: usize = crate::rules::equality_monitoring::MIN_FLOOR;
+
+/// `GET /api/assessments/analytics` — programme-level rollups over the sittings of the caller's organizations: sittings
+/// by category and status, completion counts, and the band distribution per scale.
 ///
-/// Aggregate counts only — no individual's score appears here, so it is
-/// safe to serve without the per-record mask (a band distribution over
-/// the whole population identifies no one).
+/// A worker's sitting belongs to the worker's organization and a candidate's to the vacancy applied for. A scale's
+/// distribution is given only when at least [`BAND_FLOOR`] people have a banded result on it; otherwise the scale is named
+/// in `withheld_scales` and nothing is said of its counts.
 #[debug_handler]
-async fn analytics(State(ctx): State<AppContext>) -> Result<Response> {
-    let sittings = sqlx::query!(
-        "SELECT instrument_pid, status FROM assessments WHERE deleted_at IS NULL ORDER BY id"
+async fn analytics(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+    let scope = super::list_scope(&ctx, &caller).await?;
+    let sittings: Vec<(Uuid, Uuid, String, String, Uuid)> = sqlx::query_as(
+        "SELECT a.pid, a.instrument_pid, a.status, a.subject_kind, a.subject_pid FROM assessments a
+          WHERE a.deleted_at IS NULL
+            AND ($1::text[] IS NULL
+                 OR (a.subject_kind = 'worker' AND EXISTS (
+                         SELECT 1 FROM workers w
+                          WHERE w.pid = a.subject_pid AND w.deleted_at IS NULL AND w.organization_ref = ANY($1)))
+                 OR (a.subject_kind <> 'worker' AND EXISTS (
+                         SELECT 1 FROM applications ap
+                           JOIN requisitions r ON r.pid = ap.requisition_pid AND r.deleted_at IS NULL
+                          WHERE ap.deleted_at IS NULL AND r.organization_ref = ANY($1)
+                            AND CASE WHEN a.application_pid IS NULL THEN ap.candidate_pid = a.subject_pid
+                                     ELSE ap.pid = a.application_pid END)))
+          ORDER BY a.id",
     )
+    .bind(scope)
     .fetch_all(db::pool(&ctx))
     .await?;
     let instruments = all_instruments(&ctx).await?;
@@ -1092,34 +1118,45 @@ async fn analytics(State(ctx): State<AppContext>) -> Result<Response> {
 
     // category → status → count
     let mut by_category: BTreeMap<&str, BTreeMap<String, usize>> = BTreeMap::new();
-    for sitting in &sittings {
-        let Some(category) = category_of.get(&sitting.instrument_pid) else {
+    let mut subject_of: BTreeMap<Uuid, (&str, Uuid)> = BTreeMap::new();
+    for (pid, instrument, status, subject_kind, subject_pid) in &sittings {
+        subject_of.insert(*pid, (subject_kind.as_str(), *subject_pid));
+        let Some(category) = category_of.get(instrument) else {
             continue;
         };
         crate::controllers::tally::bump(
             by_category
                 .entry(category)
                 .or_default()
-                .entry(sitting.status.clone())
+                .entry(status.clone())
                 .or_default(),
         );
     }
 
-    // scale → band → count, over every recorded result.
-    let results = sqlx::query!(
-        r#"SELECT scale, band AS "band!" FROM assessment_results WHERE band IS NOT NULL ORDER BY id"#
+    // scale → band → count, over the recorded results of those sittings, and whose they are.
+    let in_scope: Vec<Uuid> = subject_of.keys().copied().collect();
+    let results: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT assessment_pid, scale, band FROM assessment_results
+          WHERE band IS NOT NULL AND assessment_pid = ANY($1) ORDER BY id",
     )
+    .bind(&in_scope)
     .fetch_all(db::pool(&ctx))
     .await?;
     let mut bands: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
-    for row in results {
-        crate::controllers::tally::bump(
-            bands
-                .entry(row.scale)
-                .or_default()
-                .entry(row.band)
-                .or_default(),
-        );
+    let mut people: BTreeMap<String, BTreeSet<(&str, Uuid)>> = BTreeMap::new();
+    for (assessment, scale, band) in results {
+        if let Some(subject) = subject_of.get(&assessment) {
+            people.entry(scale.clone()).or_default().insert(*subject);
+        }
+        crate::controllers::tally::bump(bands.entry(scale).or_default().entry(band).or_default());
+    }
+    let withheld: Vec<String> = people
+        .iter()
+        .filter(|(_, who)| !crate::rules::suppression::visible(who.len(), BAND_FLOOR))
+        .map(|(scale, _)| scale.clone())
+        .collect();
+    for scale in &withheld {
+        bands.remove(scale);
     }
 
     let categories: Vec<serde_json::Value> = by_category
@@ -1140,14 +1177,41 @@ async fn analytics(State(ctx): State<AppContext>) -> Result<Response> {
         .collect::<Result<_>>()?;
     format::json(serde_json::json!({
         "as_of": Timestamp::now(),
-        "note": "counts over live sittings; the band distribution is aggregate only — \
-                 no individual score is reported here",
+        "note": "counts over the live sittings of your organizations; no individual score is reported here, and a scale's \
+                 band distribution is withheld until enough people have a result on it",
         "categories": categories,
         "band_distribution": bands,
+        "withheld_scales": withheld,
+        "small_group_floor": BAND_FLOOR,
     }))
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+/// An unmasked read of a sitting's results, audited whichever route read them (WPM-R29). On its own connection: nothing
+/// changed, so there is no transaction to join.
+async fn audit_results_read(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    assessment: Uuid,
+    category: &str,
+    scales: usize,
+) -> Result<()> {
+    if scales == 0 {
+        return Ok(());
+    }
+    let mut connection = db::pool(ctx).acquire().await?;
+    db::audit(
+        &mut connection,
+        "assessment",
+        assessment,
+        "results_read",
+        caller.actor(),
+        Some(serde_json::json!({ "category": category, "scales": scales })),
+    )
+    .await?;
+    Ok(())
+}
 
 /// Apply the `mask` obligation to a result: the scale and the
 /// interpreted band survive; the raw score, its maximum, the

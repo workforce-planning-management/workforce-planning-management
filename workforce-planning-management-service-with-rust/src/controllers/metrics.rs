@@ -16,21 +16,31 @@ use axum::response::{IntoResponse, Response};
 
 use crate::metrics::{self, Live, Metrics};
 
-/// Count the workforce for the gauges, or `None` when the database does not answer: a scrape then still carries the counters.
+/// Count the workforce and idempotency cleanup lag for the gauges, or `None` when the database does not answer:
+/// a scrape then still carries the counters.
 async fn count_live(ctx: &AppContext) -> Option<Live> {
-    let counted = sqlx::query_as!(
-        Live,
+    let counts = sqlx::query!(
         r#"SELECT (SELECT count(*) FROM workers WHERE deleted_at IS NULL AND status = 'active') AS "workers_active!",
                   (SELECT count(*) FROM requisitions
-                    WHERE deleted_at IS NULL AND status IN ('open', 'interviewing', 'offer')) AS "requisitions_open!",
+                    WHERE deleted_at IS NULL AND status IN ('open', 'interviewing', 'evaluating', 'offer', 'accepted')) AS "requisitions_open!",
                   (SELECT count(*) FROM leave_requests WHERE deleted_at IS NULL AND status = 'requested') AS "leave_pending!""#,
     )
     .fetch_one(crate::db::pool(ctx))
     .await;
-    match counted {
-        Ok(live) => Some(live),
-        Err(error) => {
+    let lag = crate::idempotency::cleanup_lag_seconds(ctx).await;
+    match (counts, lag) {
+        (Ok(c), Ok(lag_seconds)) => Some(Live {
+            workers_active: c.workers_active,
+            requisitions_open: c.requisitions_open,
+            leave_pending: c.leave_pending,
+            idempotency_cleanup_lag_seconds: lag_seconds,
+        }),
+        (Err(error), _) => {
             tracing::warn!(%error, "the workforce gauges could not be counted and are left out of this scrape");
+            None
+        }
+        (_, Err(error)) => {
+            tracing::warn!(%error, "the idempotency cleanup lag could not be read and the live gauges are left out of this scrape");
             None
         }
     }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A failed cancellation is shown on the request and announced; a late 401 from an ended session is ignored; year
+  buttons are read as years (WPM-T910).
+
+- A delayed refresh can no longer replace the latest time-off view or show an old error after a year change,
+  submission, or cancellation (WPM-T850).
+
 - 2026-12-27 (WPM-T846). Pinned the iOS build to Lily `8173b0d0b0`.
 
 - 2026-12-25 (WPM-T831). A failed retry of the same leave request or cancellation restarts its ten-minute retry window.

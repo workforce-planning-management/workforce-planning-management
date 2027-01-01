@@ -635,9 +635,13 @@ export function listSuccessionPage(
 
 /** The succession gap report. */
 export function successionGaps(
+  opts: { organization?: string } = {},
   init?: FetchLike,
 ): Promise<{ gaps: SuccessionEntry["plan"][] }> {
-  return api("/succession-plans/gaps", init);
+  const qs = opts.organization
+    ? `?${new URLSearchParams({ organization: opts.organization })}`
+    : "";
+  return api(`/succession-plans/gaps${qs}`, init);
 }
 
 /** One page of payroll runs; `cursor` is the last page's `next`. */
@@ -3240,8 +3244,13 @@ export function getWorkforcePlan(
 /** One side of the organization comparison. */
 export type ShapeSide = {
   layers: number;
-  headcount: number;
-  span: { managers: number; mean_hundredths: number | null; max: number };
+  /** Null on the current side while the total would give a withheld role count back. */
+  headcount: number | null;
+  span: {
+    managers: number;
+    mean_hundredths: number | null;
+    max: number;
+  } | null;
 };
 
 /** A role across the live structure and a plan's target. */
@@ -3249,7 +3258,7 @@ export type ShapeRole = {
   title: string;
   current: { status: "shown"; value: number } | { status: "withheld" };
   target: number;
-  change: "added" | "removed" | "larger" | "smaller" | "same";
+  change: "added" | "removed" | "larger" | "smaller" | "same" | "withheld";
   delta: number | null;
   moved: boolean;
   current_departments: string[];
@@ -3408,12 +3417,12 @@ export function planForecast(
     contract_fte_now?: Record<
       "contractor" | "fixed_term",
       { headcount: number; fte: number }
-    >;
+    > | null;
     /** Open plans to convert, agreed (approved) and hoped (proposed) apart; neither changes the supply (WPM-T164). */
     conversions?: Record<
       "agreed" | "hoped",
       { headcount: number; fte: number | null }
-    >;
+    > | null;
     competency_gaps: Array<{
       job_title: string | null;
       skill: string | null;
@@ -3672,7 +3681,7 @@ export function roleGap(
 
 /** The shared workforce metrics (headcount, turnover, time-to-fill, …). */
 export function workforceMetrics(
-  period?: { from?: string; to?: string },
+  period?: { from?: string; to?: string; organization?: string },
   init?: FetchLike,
 ): Promise<{
   period: { from: string; to: string };
@@ -3691,13 +3700,14 @@ export function workforceMetrics(
   const query = new URLSearchParams();
   if (period?.from) query.set("from", period.from);
   if (period?.to) query.set("to", period.to);
+  if (period?.organization) query.set("organization", period.organization);
   const qs = query.toString();
   return api(`/workforce-intelligence/metrics${qs ? `?${qs}` : ""}`, init);
 }
 
 /** Findings derived from the shared metrics, with the thresholds used. */
 export function workforceInsights(
-  period?: { from?: string; to?: string },
+  period?: { from?: string; to?: string; organization?: string },
   init?: FetchLike,
 ): Promise<{
   period: { from: string; to: string };
@@ -3714,6 +3724,7 @@ export function workforceInsights(
   const query = new URLSearchParams();
   if (period?.from) query.set("from", period.from);
   if (period?.to) query.set("to", period.to);
+  if (period?.organization) query.set("organization", period.organization);
   const qs = query.toString();
   return api(`/workforce-intelligence/insights${qs ? `?${qs}` : ""}`, init);
 }
@@ -4308,12 +4319,15 @@ export function allPulseResults(
 export function wellbeingUptake(init?: FetchLike): Promise<{
   as_of: string;
   derivation: string;
+  /** A rule that fewer than this many people answered is withheld. */
+  floor?: number;
   entitlements: Array<{
     entitlement_pid: string;
     name: string;
     kind: "health" | "benefit";
-    by_response: Record<string, number>;
-    uptake_rate: Ratio;
+    suppressed?: boolean;
+    by_response: Record<string, number> | null;
+    uptake_rate: Ratio | null;
     enrolment_conversion: Ratio | null;
   }>;
 }> {
@@ -4642,6 +4656,16 @@ export interface CapacityCell {
   firm_partner_centi: number;
   remaining_shortfall_centi: number;
   status: CellStatus;
+  below_floor?: boolean;
+  floor_unknown?: boolean;
+  service_floors?: Array<{
+    service_ref: string;
+    minimum_fte_centi: number;
+    other_demand_centi: number | null;
+    remaining_for_service_centi: number | null;
+    shortfall_centi: number | null;
+    standing: "met" | "below_floor" | "unknown";
+  }>;
   partners: Array<{
     partner: string;
     status: string | null;
@@ -4658,9 +4682,15 @@ export interface CapacityView {
     pid: string;
     name: string;
     operations_reservation_bp: number;
+    service_reservations?: Array<{
+      service_ref: string;
+      reservation_bp: number;
+    }>;
     members: number;
     over_months: number;
     unknown_months: number;
+    below_floor_months?: number;
+    demand_known?: boolean;
     over_total_centi: number;
     cells: CapacityCell[];
   }>;
@@ -7550,13 +7580,19 @@ export function deleteAllocation(
   return api(`/allocations/${pid}`, { method: "DELETE" });
 }
 
-/** One assignment as the allocation form needs it: what it is and whether it is in force. */
+/** One assignment as the allocation and grade panels need it: what it is, whether it is in force, and its grade. */
 export interface AssignmentSummary {
   pid: string;
   job_title: string;
   department: string;
   fte_percent: number;
   current: boolean;
+  is_primary?: boolean;
+  starts_on?: string;
+  ends_on?: string | null;
+  grade_scale?: string | null;
+  grade_band?: string | null;
+  grade_pay_point?: number | null;
 }
 
 /** The jobs a worker holds and has held (the worker and HR). */
@@ -7566,6 +7602,21 @@ export function getWorkerAssignments(workerPid: string): Promise<{
   assignments: AssignmentSummary[];
 }> {
   return api(`/workers/${workerPid}/assignments`);
+}
+
+/** Change an assignment from `effective_on` (defaults to today), including setting or clearing its grade (WPM-R255). */
+export function changeAssignment(
+  assignmentPid: string,
+  body: {
+    effective_on?: string;
+    grade?: { scale: string; band: string; pay_point?: number };
+    clear_grade?: boolean;
+  },
+): Promise<AssignmentSummary> {
+  return api(`/assignments/${assignmentPid}/change`, {
+    method: "POST",
+    body,
+  });
 }
 
 /** Allocate a share of one of a worker's assignments (HR and resource managers, not for themselves). */
@@ -7583,4 +7634,766 @@ export function createAllocation(
   },
 ): Promise<{ pid: string }> {
   return api(`/workers/${workerPid}/allocations`, { method: "POST", body });
+}
+
+export type WebhookDeliveryStatus =
+  "pending" | "delivered" | "rejected" | "given_up";
+
+export interface WebhookDeliveryCounts {
+  pending: number;
+  delivered: number;
+  rejected: number;
+  given_up: number;
+}
+
+export interface WebhookSubscription {
+  pid: string;
+  name: string;
+  url: string;
+  kinds: string[];
+  secret_ref: string;
+  secret_set: boolean;
+  active: boolean;
+  created_by?: string | null;
+  deliveries: WebhookDeliveryCounts;
+}
+
+export interface WebhookDelivery {
+  pid: string;
+  subscription_pid: string;
+  event_id: string;
+  kind: string;
+  subject: string;
+  occurred_at: string;
+  status: WebhookDeliveryStatus;
+  attempts: number;
+  last_status: number | null;
+  last_error: string | null;
+  next_attempt_at: string | null;
+  delivered_at: string | null;
+  replay_id: string | null;
+}
+
+export interface WebhookReplayResult {
+  replay_id: string;
+  queued: string[];
+  already_delivered: string[];
+  already_pending: string[];
+  not_eligible: string[];
+}
+
+/** Outbound webhook subscriptions with delivery counts (administrators only; WPM-R151, WPM-R249). */
+export function listWebhookSubscriptions(
+  init?: FetchLike,
+): Promise<{ kinds: string[]; subscriptions: WebhookSubscription[] }> {
+  return api("/webhook-subscriptions", init);
+}
+
+/** Delivery outcomes for one subscription, newest first — never payloads (WPM-R249). */
+export function listWebhookDeliveries(
+  subscriptionPid: string,
+  opts: { status?: WebhookDeliveryStatus; limit?: number } = {},
+  init?: FetchLike,
+): Promise<WebhookDelivery[]> {
+  const params = new URLSearchParams();
+  if (opts.status) params.set("status", opts.status);
+  if (opts.limit !== undefined) params.set("limit", String(opts.limit));
+  const qs = params.toString();
+  return api(
+    `/webhook-subscriptions/${subscriptionPid}/deliveries${qs ? `?${qs}` : ""}`,
+    init,
+  );
+}
+
+/** Replay an administrator-chosen batch of given-up deliveries (WPM-R250, WPM-D198). */
+export function replayWebhookDeliveries(
+  subscriptionPid: string,
+  deliveryPids: string[],
+): Promise<WebhookReplayResult> {
+  return api(`/webhook-subscriptions/${subscriptionPid}/deliveries/replay`, {
+    method: "POST",
+    body: { delivery_pids: deliveryPids },
+  });
+}
+
+export type PoolActualSource = "pool_owner" | "ppm";
+export type PoolPlannedBasis = "active_claim" | "confirmed_allocations";
+export type PoolVarianceStatus =
+  "unknown" | "over" | "under" | "on_plan" | "withheld";
+
+export interface PoolMonthVariance {
+  month: string;
+  /** `null` when withheld from this reader (too few people), which is not none. */
+  planned_fte_centi: number | null;
+  actual_fte_centi: number | null;
+  variance_fte_centi: number | null;
+  status: PoolVarianceStatus;
+  actual_source: PoolActualSource | null;
+  recorded_at: string | null;
+  age_days: number | null;
+}
+
+export interface PoolCumulativeVariance {
+  planned_fte_centi: number | null;
+  planned_for_known_months_fte_centi: number | null;
+  actual_fte_centi: number | null;
+  variance_fte_centi: number | null;
+  known_months: number;
+  unknown_months: number;
+  complete: boolean;
+}
+
+export interface PoolVarianceSeries {
+  pool_pid: string;
+  pool_name: string;
+  source_ref: string;
+  planned_basis: PoolPlannedBasis;
+  months: PoolMonthVariance[];
+  cumulative: PoolCumulativeVariance;
+}
+
+export interface PlannedVsActualReport {
+  organization_ref: string;
+  as_of: string;
+  from: string;
+  months: number;
+  planned_basis: PoolPlannedBasis;
+  series: PoolVarianceSeries[];
+}
+
+export interface RecordedPoolActual {
+  pid: string;
+  pool_pid: string;
+  source_ref: string;
+  month: string;
+  actual_fte_centi: number;
+  source: PoolActualSource;
+  recorded_at: string;
+}
+
+/** Monthly and cumulative planned-versus-actual variance per `(pool, source)` (WPM-R260, WPM-D211). */
+export function plannedVsActual(
+  organization: string,
+  opts: { from?: string; months?: number; pool?: string; source?: string } = {},
+  init?: FetchLike,
+): Promise<PlannedVsActualReport> {
+  const params = new URLSearchParams({ organization });
+  if (opts.from) params.set("from", opts.from);
+  if (opts.months !== undefined) params.set("months", String(opts.months));
+  if (opts.pool) params.set("pool", opts.pool);
+  if (opts.source) params.set("source", opts.source);
+  return api(`/capacity/planned-vs-actual?${params.toString()}`, init);
+}
+
+/** Record or update an aggregate pool-level actual FTE for `(pool, source_ref, month)` (WPM-R260). */
+export function recordPoolActual(body: {
+  pool_pid: string;
+  source_ref: string;
+  month: string;
+  actual_fte_centi: number;
+  source?: PoolActualSource;
+}): Promise<RecordedPoolActual> {
+  return api("/capacity/actuals", { method: "PUT", body });
+}
+
+export interface ServiceFloorRow {
+  pid: string;
+  organization_ref: string;
+  service_ref: string;
+  pool_pid: string;
+  pool_name?: string;
+  critical: boolean;
+  minimum_fte_centi: number;
+}
+
+/** List configured critical-service minimum FTE floors for an organization (WPM-R258). */
+export function listServiceFloors(
+  organization: string,
+  pool?: string,
+  init?: FetchLike,
+): Promise<ServiceFloorRow[]> {
+  const params = new URLSearchParams({ organization });
+  if (pool) params.set("pool", pool);
+  return api(`/service-floors?${params.toString()}`, init);
+}
+
+/** Define or update a service's minimum FTE floor on a skill pool (WPM-R258). */
+export function setServiceFloor(body: {
+  service_ref: string;
+  pool_pid: string;
+  critical: boolean;
+  minimum_fte_centi: number;
+}): Promise<ServiceFloorRow> {
+  return api("/service-floors", { method: "PUT", body });
+}
+
+/** Soft-delete a service floor (WPM-R258). */
+export function deleteServiceFloor(pid: string): Promise<{ pid: string }> {
+  return api(`/service-floors/${encodeURIComponent(pid)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface ServiceDeliveryRow {
+  pid: string;
+  organization_ref: string;
+  unit_ref: string;
+  service_ref: string;
+  pool_pid: string;
+  pool_name: string;
+}
+
+/** List service delivery mappings (unit, service, skill pool) for an organization (WPM-R258). */
+export function listServiceDelivery(
+  organization: string,
+  opts: { service?: string; pool?: string } = {},
+  init?: FetchLike,
+): Promise<ServiceDeliveryRow[]> {
+  const params = new URLSearchParams({ organization });
+  if (opts.service) params.set("service", opts.service);
+  if (opts.pool) params.set("pool", opts.pool);
+  return api(`/service-delivery?${params.toString()}`, init);
+}
+
+/** Record which organizational unit delivers a service using which skill pool (WPM-R258). */
+export function setServiceDelivery(body: {
+  organization_ref: string;
+  unit_ref: string;
+  service_ref: string;
+  pool_pid: string;
+}): Promise<ServiceDeliveryRow> {
+  return api("/service-delivery", { method: "PUT", body });
+}
+
+/** Soft-delete a service delivery mapping (WPM-R258). */
+export function deleteServiceDelivery(pid: string): Promise<{ pid: string }> {
+  return api(`/service-delivery/${encodeURIComponent(pid)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface ServiceReservationSlice {
+  service_ref: string;
+  reservation_bp: number;
+}
+
+export interface ServiceReservationsView {
+  pool_pid: string;
+  pool_name: string;
+  operations_reservation_bp: number;
+  slices: ServiceReservationSlice[];
+  unassigned_bp: number;
+}
+
+/** Per-service breakdown of a skill pool's operations reservation (WPM-R258). */
+export function getServiceReservations(
+  poolPid: string,
+  init?: FetchLike,
+): Promise<ServiceReservationsView> {
+  return api(
+    `/skill-pools/${encodeURIComponent(poolPid)}/service-reservations`,
+    init,
+  );
+}
+
+/** Replace per-service basis-point slices of a skill pool's operations reservation (WPM-R258). */
+export function setServiceReservations(
+  poolPid: string,
+  slices: ServiceReservationSlice[],
+): Promise<ServiceReservationsView> {
+  return api(
+    `/skill-pools/${encodeURIComponent(poolPid)}/service-reservations`,
+    { method: "PUT", body: { slices } },
+  );
+}
+
+export interface PoolSlackCell {
+  month: string;
+  status: "slack" | "no_slack" | "unknown";
+  free_fte_centi: number | null;
+}
+
+export interface CriticalConflictRow {
+  pool_pid: string;
+  pool_name: string;
+  month: string;
+  service_ref: string;
+  minimum_fte_centi: number;
+  claims: Array<{ claim_pid: string; source_ref: string; fte_centi: number }>;
+  combined_fte_centi: number;
+  /** `unknown` while a partner who has not answered for the month could still cover the gap. */
+  standing: "below_floor" | "unknown";
+  /** `null` when the standing is unknown. */
+  shortfall_centi: number | null;
+}
+
+export interface ReallocationSuggestionRow {
+  month: string;
+  from_pool_pid: string;
+  from_pool_name: string;
+  to_pool_pid: string;
+  to_pool_name: string;
+  from_free_fte_centi: number;
+  qualified_member_count: number;
+  qualified_fte_centi: number;
+  to_shortfall_centi: number;
+  movable_fte_centi: number;
+  matched_skills: Array<{ skill_pid: string; min_proficiency: number }>;
+}
+
+export interface CapacitySignalsReport {
+  organization_ref: string;
+  from: string | null;
+  months: string[];
+  slack_threshold_bp: number;
+  pools: Array<{
+    pool_pid: string;
+    pool_name: string;
+    cells: PoolSlackCell[];
+  }>;
+  critical_conflicts: CriticalConflictRow[];
+  reallocation_suggestions: ReallocationSuggestionRow[];
+  advisory: string;
+}
+
+/** Under-use (slack), critical-service claim conflicts, and advisory reallocation suggestions (WPM-R259). */
+export function capacitySignals(
+  organization: string,
+  opts: { from?: string; months?: number; slack_threshold_bp?: number } = {},
+  init?: FetchLike,
+): Promise<CapacitySignalsReport> {
+  const params = new URLSearchParams({ organization });
+  if (opts.from) params.set("from", opts.from);
+  if (opts.months !== undefined) params.set("months", String(opts.months));
+  if (opts.slack_threshold_bp !== undefined) {
+    params.set("slack_threshold_bp", String(opts.slack_threshold_bp));
+  }
+  return api(`/capacity/signals?${params.toString()}`, init);
+}
+
+export interface CapacitySettings {
+  organization_ref: string;
+  wip_limit: number | null;
+  allocation_tracked: boolean;
+  slack_threshold_bp: number;
+}
+
+/** The organization's capacity settings. */
+export function capacitySettings(
+  organization: string,
+  init?: FetchLike,
+): Promise<CapacitySettings> {
+  return api(
+    `/capacity/settings?organization=${encodeURIComponent(organization)}`,
+    init,
+  );
+}
+
+/** Set the capacity settings. An absent `wip_limit` clears it, so a change of anything else sends the one in force. */
+export function setCapacitySettings(body: {
+  organization_ref: string;
+  wip_limit?: number;
+  slack_threshold_bp?: number;
+}): Promise<CapacitySettings> {
+  return api("/capacity/settings", { method: "PUT", body });
+}
+
+export type ExternalRequestKind = "partner_request" | "contractor_requisition";
+
+export interface InternalFirstCheckBody {
+  kind: ExternalRequestKind;
+  requested_fte_centi: number;
+  /** `unknown`: none was found, and a pool that could matter has no known standing for the month. */
+  standing: "slack" | "no_slack" | "unknown";
+  /** Each person counted once, so it can be less than the sum of the pools; `null` when unknown. */
+  total_matching_slack_centi: number | null;
+  matching_pools: Array<{
+    pool_pid: string;
+    pool_name: string;
+    month: string;
+    matching_fte_centi: number;
+  }>;
+  reason_required: boolean;
+}
+
+export interface InternalFirstReport {
+  organization_ref: string;
+  month: string;
+  slack_threshold_bp: number;
+  check: InternalFirstCheckBody;
+  advisory: string;
+}
+
+/** Internal-first evidence check before a partner request or contractor requisition (WPM-R259, WPM-D210). */
+export function checkInternalFirst(
+  params: {
+    organization: string;
+    kind: ExternalRequestKind;
+    month: string;
+    requested_fte_centi: number;
+    pool_pid?: string;
+    role_profile_pid?: string;
+    slack_threshold_bp?: number;
+  },
+  init?: FetchLike,
+): Promise<InternalFirstReport> {
+  const qs = new URLSearchParams({
+    organization: params.organization,
+    kind: params.kind,
+    month: params.month,
+    requested_fte_centi: String(params.requested_fte_centi),
+  });
+  if (params.pool_pid) qs.set("pool_pid", params.pool_pid);
+  if (params.role_profile_pid) {
+    qs.set("role_profile_pid", params.role_profile_pid);
+  }
+  if (params.slack_threshold_bp !== undefined) {
+    qs.set("slack_threshold_bp", String(params.slack_threshold_bp));
+  }
+  return api(`/capacity/internal-first?${qs.toString()}`, init);
+}
+
+export interface InternalFirstDecisionRow {
+  pid: string;
+  organization_ref: string;
+  request_kind: ExternalRequestKind;
+  request_ref: string | null;
+  pool_pid: string | null;
+  role_profile_pid: string | null;
+  month: string;
+  requested_fte_centi: number;
+  matched_slack_centi: number | null;
+  /** The share in force when it was decided; `null` on rows recorded before it was kept. */
+  slack_threshold_bp: number | null;
+  decision: "proceed" | "use_internal";
+  reason: string | null;
+  decided_at: string;
+}
+
+/** Record an internal-first decision; proceeding despite matching slack needs a recorded reason (WPM-R259, WPM-D210). */
+export function recordInternalFirstDecision(body: {
+  organization_ref: string;
+  kind: ExternalRequestKind;
+  request_ref?: string;
+  pool_pid?: string;
+  role_profile_pid?: string;
+  month: string;
+  requested_fte_centi: number;
+  decision: "proceed" | "use_internal";
+  reason?: string;
+}): Promise<InternalFirstDecisionRow> {
+  return api("/capacity/internal-first/decisions", { method: "POST", body });
+}
+
+/** Recorded internal-first decisions for an organization, newest first (WPM-R259). */
+export function listInternalFirstDecisions(
+  organization: string,
+  init?: FetchLike,
+): Promise<InternalFirstDecisionRow[]> {
+  return api(
+    `/capacity/internal-first/decisions?organization=${encodeURIComponent(organization)}`,
+    init,
+  );
+}
+
+export interface ScenarioLeverSet {
+  budget?:
+    | { kind: "change_percent"; from_month: string; delta_bp: number }
+    | {
+        kind: "change_amount";
+        from_month: string;
+        delta_minor: number;
+        currency: string;
+      }
+    | { kind: "freeze"; from_month: string }
+    | null;
+  hiring_freezes?: Array<{
+    scope:
+      | { scope: "all" }
+      | { scope: "unit"; name: string }
+      | { scope: "role"; name: string };
+    from_month: string;
+    until_month?: string | null;
+  }>;
+  shortages?: Array<{
+    scope:
+      | { scope: "all" }
+      | { scope: "pool"; pool_pid: string }
+      | { scope: "unit"; name: string }
+      | { scope: "role"; name: string };
+    from_month: string;
+    until_month?: string | null;
+    loss_fte_centi: number;
+    label: string;
+  }>;
+  recruitment_lags?: Array<{
+    scope:
+      | { scope: "default" }
+      | { scope: "unit"; name: string }
+      | { scope: "role"; name: string };
+    lag_months: number | null;
+  }>;
+  priority_order?: string[];
+}
+
+export interface PlanVersionRow {
+  pid: string;
+  plan_pid: string;
+  organization_ref: string;
+  parent_plan_pid: string | null;
+  parent_version_number: number | null;
+  version_number: number;
+  state: "draft" | "published";
+  levers: ScenarioLeverSet;
+  forecast_snapshot: {
+    captured_on?: string;
+    total_demand_lines?: number;
+    total_target_headcount?: number | null;
+    /** `null`: the forecast could not work it out, which is not none (as for the total below). */
+    unmet_line_count?: number | null;
+    unknown_line_count?: number;
+    total_unmet_centi?: number | null;
+    levers_applied?: string[];
+    levers_not_applied?: string[];
+  } | null;
+  published_by: string | null;
+  published_on: string | null;
+  published_at: string | null;
+}
+
+export interface ComparedVersionRow {
+  pid: string;
+  plan_pid: string;
+  plan_name: string;
+  version_number: number;
+  parent_plan_pid: string | null;
+  parent_version_number: number | null;
+  published_by: string | null;
+  published_on: string | null;
+  levers: ScenarioLeverSet;
+  levers_applied: string[];
+  levers_not_applied?: string[];
+  total_target_headcount: number | null;
+  headcount_delta_vs_first: number | null;
+  total_unmet_centi: number | null;
+  unmet_centi_delta_vs_first: number | null;
+}
+
+export interface VersionComparisonReport {
+  count: number;
+  versions: ComparedVersionRow[];
+}
+
+/** Copy a workforce plan into a new draft scenario recording its parent plan and version (WPM-R261). */
+export function copyPlanAsScenario(
+  pid: string,
+  body: { name: string; rationale?: string },
+): Promise<{
+  pid: string;
+  name: string;
+  parent_plan_pid: string;
+  parent_version_number: number;
+  version_pid: string;
+  version_number: number;
+  state: "draft";
+}> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/copy`, {
+    method: "POST",
+    body,
+  });
+}
+
+/** List draft and immutable published versions of a workforce plan (WPM-R261, WPM-D212). */
+export function listPlanVersions(
+  pid: string,
+  init?: FetchLike,
+): Promise<PlanVersionRow[]> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/versions`, init);
+}
+
+/** Save scenario levers on the draft version of a workforce plan (WPM-R261). */
+export function setPlanLevers(
+  pid: string,
+  levers: ScenarioLeverSet,
+): Promise<PlanVersionRow> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/levers`, {
+    method: "PUT",
+    body: levers,
+  });
+}
+
+/** Publish the current draft as an immutable numbered version (WPM-D212). */
+export function publishPlanVersion(pid: string): Promise<PlanVersionRow> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/versions/publish`, {
+    method: "POST",
+  });
+}
+
+/** Compare 2 to 4 immutable published scenario versions side by side (WPM-R261, WPM-D212). */
+export function comparePlanVersions(
+  versionPids: readonly string[],
+  init?: FetchLike,
+): Promise<VersionComparisonReport> {
+  const qs = new URLSearchParams({ versions: versionPids.join(",") });
+  return api(`/workforce-plans/versions/compare?${qs.toString()}`, init);
+}
+
+/** Adopt a draft scenario as the active plan, archiving the previous active plan (WPM-R261). */
+export function adoptScenarioPlan(
+  pid: string,
+): Promise<{ pid: string; status: "active"; archived_plan_pids: string[] }> {
+  return api(`/workforce-plans/${encodeURIComponent(pid)}/adopt`, {
+    method: "POST",
+  });
+}
+
+export interface TemporaryCover {
+  pid: string;
+  category: "acting_up" | "secondment" | "interim";
+  substantive_position_pid: string | null;
+  starts_on: string;
+  /** The planned last day, when one was set. */
+  ends_on: string | null;
+  /** The first day without the cover; `null` while no end is recorded. */
+  actual_ended_on: string | null;
+  end_plan: "return" | "recruit" | "abolish" | "not_decided";
+}
+
+/** The temporary cover recorded for one post. Names no person (WPM-R291). */
+export function temporaryCovers(
+  positionPid: string,
+  init?: FetchLike,
+): Promise<{ position_pid: string; covers: TemporaryCover[] }> {
+  return api(
+    `/positions/${encodeURIComponent(positionPid)}/temporary-covers`,
+    init,
+  );
+}
+
+/** Record when a cover ended and by which plan, or correct that; the arrangement is never deleted (WPM-D131). */
+export function endTemporaryCover(
+  coverPid: string,
+  body: { actual_ended_on: string; end_plan: TemporaryCover["end_plan"] },
+): Promise<{
+  pid: string;
+  position_pid: string;
+  actual_ended_on: string;
+  end_plan: string;
+}> {
+  return api(`/temporary-covers/${encodeURIComponent(coverPid)}/end`, {
+    method: "POST",
+    body,
+  });
+}
+
+export interface GradeDifferenceItem {
+  position_pid: string;
+  position_number: string | null;
+  cost_centre: string;
+  title: string;
+  worker_pid: string;
+  worker_number: string;
+  difference: "band_differs" | "pay_point_differs";
+  post_grade: {
+    scale: string | null;
+    band: string | null;
+    pay_point: number | null;
+  };
+  holder_pay_position: {
+    scale: string | null;
+    band: string | null;
+    step: number | null;
+  };
+}
+
+export interface GradeDifferencesSummary {
+  held_positions: number;
+  matched: number;
+  band_differs: number;
+  pay_point_differs: number;
+  unknown_post_grade: number;
+  unknown_holder_pay_position: number;
+}
+
+export interface PositionGradeDifferencesReport {
+  organization: string;
+  reconciled_automatically: boolean;
+  summary: GradeDifferencesSummary;
+  differences: GradeDifferenceItem[];
+}
+
+/** HR-only comparison of each held position's grade against its holder's own pay position (WPM-R255, WPM-D208). */
+export function positionGradeDifferences(
+  organization: string,
+  init?: FetchLike,
+): Promise<PositionGradeDifferencesReport> {
+  return api(
+    `/positions/grade-differences?organization=${encodeURIComponent(organization)}`,
+    init,
+  );
+}
+
+export const ANALYSIS_DIMENSIONS = [
+  "organizational_unit",
+  "engagement_basis",
+  "role",
+  "job_title",
+  "band",
+  "pay_point",
+  "fte_band",
+  "cost_centre",
+] as const;
+
+export type AnalysisDimension = (typeof ANALYSIS_DIMENSIONS)[number];
+export type AnalysisMeasure = "headcount" | "fte" | "vacancy" | "cost";
+export type AnalysisCostBasis = "salary" | "post_grade";
+
+export type AnalysisFigure<T> =
+  | { status: "shown"; value: T }
+  | { status: "withheld" }
+  | { status: "unknown" };
+
+export interface AnalysisCellMeasures {
+  headcount: AnalysisFigure<number> | null;
+  fte_centi: AnalysisFigure<number> | null;
+  vacancy_centi: AnalysisFigure<number> | null;
+  cost_minor: AnalysisFigure<number> | null;
+}
+
+export interface AnalysisCell {
+  key: string[];
+  suppressed: boolean;
+  measures: AnalysisCellMeasures;
+}
+
+export interface AnalysisMarginal {
+  key: Array<string | null>;
+  measures: AnalysisCellMeasures;
+}
+
+export interface AnalysisTable {
+  organization: string;
+  as_of: string;
+  dimensions: AnalysisDimension[];
+  cost_basis: AnalysisCostBasis | null;
+  salary_visible: boolean;
+  /** The one currency every cost figure is in; `null` when there is none to give: mixed currencies, or no cost. */
+  currency?: string | null;
+  min_group: number;
+  cells: AnalysisCell[];
+  marginals: AnalysisMarginal[];
+  grand_total: AnalysisCellMeasures;
+}
+
+/** Combined-dimension workforce analysis with small-cell and complementary suppression (WPM-R256, WPM-D209). */
+export function analyzeWorkforce(body: {
+  organization: string;
+  dimensions: AnalysisDimension[];
+  measures: AnalysisMeasure[];
+  cost_basis?: AnalysisCostBasis;
+  as_of?: string;
+  min_group?: number;
+  filters?: Partial<Record<AnalysisDimension, string>>;
+}): Promise<AnalysisTable> {
+  return api("/analysis/workforce", { method: "POST", body });
 }

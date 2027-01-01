@@ -17,7 +17,11 @@
     setProgrammeDemand,
     type CapacityView,
   } from "#lib/api/wpm.js";
+  import AllocationSignalsPanel from "#lib/components/AllocationSignalsPanel.svelte";
   import CapacityHeatmap from "#lib/components/CapacityHeatmap.svelte";
+  import InternalFirstPanel from "#lib/components/InternalFirstPanel.svelte";
+  import PlannedVsActual from "#lib/components/PlannedVsActual.svelte";
+  import ServiceFloorsPanel from "#lib/components/ServiceFloorsPanel.svelte";
   import OrgPicker from "#lib/components/OrgPicker.svelte";
   import WriteResult from "#lib/components/WriteResult.svelte";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -242,7 +246,7 @@
           setProgrammeDemand({
             programme_ref: programme,
             pool_pid: claimPool,
-            month: claimMonth,
+            month: `${claimMonth.slice(0, 7)}-01`,
             fte_centi: fteCenti,
           }),
         );
@@ -256,13 +260,31 @@
           {#each view?.pools ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
         </select>
       </label>
-      <label>{t("common.month")} <input type="date" bind:value={claimMonth} required data-testid="claim-month" /></label>
+      <label>{t("common.month")} <input type="month" pattern="[0-9]{4}-[0-9]{2}" bind:value={claimMonth} required data-testid="claim-month" /></label>
       <label>{t("cap.fte")} <input inputmode="decimal" bind:value={claimFte} required data-testid="claim-fte" /></label>
       <button type="submit" data-testid="save-claim">{t("cap.saveClaim")}</button>
     </form>
     {#if choicesError}<ErrorNote testid="choices-error" message={choicesError} />{/if}
     <WriteResult {failed} />
   </section>
+
+  <AllocationSignalsPanel {org} {reload} />
+  <InternalFirstPanel
+    {org}
+    defaultKind="partner_request"
+    pools={view?.pools ?? []}
+    {roleProfiles}
+    {reload}
+  />
+  <PlannedVsActual {org} pools={view?.pools ?? []} {reload} />
+  <ServiceFloorsPanel
+    {org}
+    pools={view?.pools ?? []}
+    {reload}
+    onChanged={() => {
+      reload += 1;
+    }}
+  />
 {/if}
 
 <style>

@@ -1,0 +1,32 @@
+{
+  "worker_activated": {
+    "id": "00000000-0000-4000-8000-000000000103",
+    "kind": "worker_activated",
+    "occurred_at": "2026-06-15T09:30:00Z",
+    "subject": "worker:00000000-0000-4000-8000-000000000201"
+  },
+  "worker_hired": {
+    "data": {
+      "effective_on": "2026-07-01",
+      "organization_ref": "organization:00000000-0000-4000-8000-000000000401",
+      "person_ref": "person:00000000-0000-4000-8000-000000000301"
+    },
+    "id": "00000000-0000-4000-8000-000000000101",
+    "kind": "worker_hired",
+    "occurred_at": "2026-06-15T09:30:00Z",
+    "subject": "worker:00000000-0000-4000-8000-000000000201"
+  },
+  "worker_terminated": {
+    "data": {
+      "effective_on": "2026-09-30",
+      "from": "active",
+      "organization_ref": "organization:00000000-0000-4000-8000-000000000401",
+      "person_ref": "person:00000000-0000-4000-8000-000000000301",
+      "to": "terminated"
+    },
+    "id": "00000000-0000-4000-8000-000000000102",
+    "kind": "worker_terminated",
+    "occurred_at": "2026-06-15T09:30:00Z",
+    "subject": "worker:00000000-0000-4000-8000-000000000201"
+  }
+}

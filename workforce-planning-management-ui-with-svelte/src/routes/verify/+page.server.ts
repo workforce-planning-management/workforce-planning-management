@@ -5,27 +5,31 @@
 // as an httpOnly cookie on THIS origin, then redirects home. No access
 // token is ever exposed to client JS, localStorage, or a URL fragment.
 
-import type { PageServerLoad } from "./$types";
-import { redirect } from "@sveltejs/kit";
+import type { Actions, PageServerLoad } from "./$types";
+import { redirect, type Cookies } from "@sveltejs/kit";
 import {
   setSessionCookie,
   sessionIdFromResponse,
+  csrfTokenFromResponse,
 } from "#lib/server/session.js";
 import { verifyMagicLink } from "#lib/server/auth.js";
 import { endpointTitle } from "#lib/title.js";
+import {
+  forgetSigninBegun,
+  signinBegunHere,
+} from "#lib/server/signin-state.js";
 
 // `page.data.title` convention (see `../+layout.svelte`): mirrors this
 // route's own <svelte:head><title> so SharePicker gets the right title
 // without reading the DOM.
 
-export const load: PageServerLoad = async ({ url, fetch, cookies }) => {
-  const token = url.searchParams.get("token");
-  if (!token) {
-    return {
-      error: "missingToken" as const,
-      title: await endpointTitle("titles.verify", url),
-    };
-  }
+/** Spend the single-use token and take up the session it opens. */
+async function finish(
+  url: URL,
+  fetch: typeof globalThis.fetch,
+  cookies: Cookies,
+  token: string,
+) {
   // A network-level failure (the authentication service unreachable,
   // timed out, DNS failure, connection reset, …) is a different failure
   // mode from a token the service actively rejected: `fetch` throws
@@ -56,6 +60,34 @@ export const load: PageServerLoad = async ({ url, fetch, cookies }) => {
       title: await endpointTitle("titles.verify", url),
     };
   }
-  setSessionCookie(cookies, url, sid);
+  setSessionCookie(cookies, url, sid, csrfTokenFromResponse(upstream));
+  forgetSigninBegun(cookies, url);
   redirect(303, "/");
+}
+
+export const load: PageServerLoad = async ({ url, fetch, cookies }) => {
+  const token = url.searchParams.get("token");
+  if (!token) {
+    return {
+      error: "missingToken" as const,
+      title: await endpointTitle("titles.verify", url),
+    };
+  }
+  // A browser that did not ask to sign in is asked first, and nothing is spent until it says so (WPM-R299, WPM-D314).
+  if (!signinBegunHere(cookies, url)) {
+    return {
+      confirm: true as const,
+      title: await endpointTitle("titles.verify", url),
+    };
+  }
+  return finish(url, fetch, cookies, token);
+};
+
+// The form on that question. SvelteKit refuses a form posted from another origin, so only this page's button reaches it.
+export const actions: Actions = {
+  default: async ({ url, fetch, cookies }) => {
+    const token = url.searchParams.get("token");
+    if (!token) return { error: "missingToken" as const };
+    return finish(url, fetch, cookies, token);
+  },
 };

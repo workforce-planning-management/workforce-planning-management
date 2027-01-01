@@ -110,7 +110,7 @@ def main():
     deliver()
     calls = len(SEEN)
     deliver()
-    check(len(SEEN) == calls and log(sub)[2]["status"] == "failed", "it is not repeated, and the log says failed")
+    check(len(SEEN) == calls and log(sub)[2]["status"] == "rejected", "it is not repeated, and the log says rejected")
 
     if RETRY:
         print("The retry, after the one-minute back-off:")

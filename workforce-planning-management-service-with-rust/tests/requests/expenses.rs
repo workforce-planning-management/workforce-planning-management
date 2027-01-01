@@ -253,6 +253,7 @@ async fn a_claim_goes_from_draft_to_reimbursed() {
                 .json::<Value>(),
         )
         .unwrap();
+        assert!(audit.contains("expense_item_added"), "{audit}");
         assert!(audit.contains("expense_claim_reimbursed"), "{audit}");
         assert!(
             !names_figure(&audit, "5500") && !audit.contains("Leeds"),

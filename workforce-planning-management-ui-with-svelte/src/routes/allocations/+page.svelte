@@ -214,7 +214,7 @@
           <tr data-testid="allocations-row">
             <th scope="row">{person.display_name}</th>
             {#each months as month (month)}
-              {@const m = person.months.find((x) => x.month === month)}
+              {const m = $derived(person.months.find((x) => x.month === month))}
               <td>
                 {cell(m)}
                 {#if m && m.standing === "known"}

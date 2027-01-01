@@ -166,6 +166,59 @@ test.describe("Consultations", () => {
     await expect(page.getByTestId("cs-timeliness")).toContainText("7 days");
   });
 
+  test("closing is asked about, and nothing typed for one record reaches another", async ({
+    page,
+  }) => {
+    const rows = [record(), record({ pid: "c2", establishment: "York site" })];
+    const closed: unknown[] = [];
+    await page.route("**/api/proxy/recognised-bodies?*", (route) =>
+      route.fulfill({ json: { bodies: [body] } }),
+    );
+    await page.route("**/api/proxy/consultations?*", (route) =>
+      route.fulfill({ json: { consultations: rows } }),
+    );
+    await page.route("**/api/proxy/consultations/*/timeline", (route) =>
+      route.fulfill({
+        json: timeline(rows[0], { kind: "not_begun", days_left: 100 }),
+      }),
+    );
+    await page.route("**/api/proxy/consultations/*/close", (route) => {
+      closed.push([
+        route.request().url().split("/").at(-2),
+        route.request().postDataJSON(),
+      ]);
+      return route.fulfill({ json: { pid: "c2" } });
+    });
+    await page.goto("/consultations");
+    await page.getByTestId("cs-timeline").nth(0).click();
+    // Dates are written in the person's own form, and no outcome is chosen for them.
+    await expect(page.getByTestId("cs-assessment")).not.toContainText(
+      "2027-01-30",
+    );
+    await expect(page.getByTestId("cs-outcome-select")).toHaveValue("");
+    await page.getByTestId("cs-outcome-select").selectOption("agreed");
+    await page.getByTestId("cs-ended").fill("2027-02-01");
+    await page.getByTestId("cs-timeline").nth(1).click();
+    await expect(page.getByTestId("cs-outcome-select")).toHaveValue("");
+    await expect(page.getByTestId("cs-ended")).toHaveValue("");
+
+    await page.getByTestId("cs-outcome-select").selectOption("withdrawn");
+    await page.getByTestId("cs-ended").fill("2027-02-02");
+    let asked = "";
+    page.once("dialog", (dialog) => {
+      asked = dialog.message();
+      void dialog.dismiss();
+    });
+    await page.getByTestId("cs-close").click();
+    expect(asked).toContain("York site");
+    expect(closed).toEqual([]);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByTestId("cs-close").click();
+    await expect
+      .poll(() => closed)
+      .toEqual([["c2", { outcome: "withdrawn", ended_on: "2027-02-02" }]]);
+  });
+
   test("a refusal is shown in the service's words", async ({ page }) => {
     await page.route("**/api/proxy/recognised-bodies?*", (route) =>
       route.fulfill({ json: { bodies: [body] } }),

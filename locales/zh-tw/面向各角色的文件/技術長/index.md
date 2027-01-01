@@ -14,7 +14,7 @@
 | 供應鏈 | 用 `cargo deny` 檢查許可證和禁用項、固定版本的共享 crate、釋出時附軟體物料清單 | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API 契約 | OpenAPI，以及一項測試：若有已註冊的路由未被記錄則失敗 | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | 訪問控制 | 策略只按操作作決定；處理程式和一張分類的路由表決定“需要知道”，原始碼掃描會在出現未分類的讀取路由時失敗 | [auth.md](../../../../spec/auth.md) |
-| 效能 | [BENCHMARKS.md](../../../../BENCHMARKS.md) 記錄了已測量的內容；已建立分散式負載測試框架 | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| 效能 | [BENCHMARKS.md](../../../../BENCHMARKS.md) 記錄了已測量的內容 | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## 如何參與貢獻
 

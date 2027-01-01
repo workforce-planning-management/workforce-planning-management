@@ -39,6 +39,8 @@ pub(super) struct Held {
     /// The thing's own id (a row pid, or the rota's pid for a seat).
     subject: Uuid,
     label: String,
+    /// The other person the label names, when it names one (WPM-D295).
+    about: Option<Uuid>,
 }
 
 /// Everything `leaver` still holds, as of the movement's last day. A name comes from the live record it points at, or is
@@ -74,12 +76,13 @@ pub(super) async fn inventory(
                 kind: HandoverKind::DirectReport,
                 subject: w.pid,
                 label: w.display_name,
+                about: Some(w.pid),
             });
         }
     }
     // Dotted-line reports.
     for d in sqlx::query!(
-        r#"SELECT d.pid, COALESCE(w.display_name, '') AS "name!"
+        r#"SELECT d.pid, d.report_pid, COALESCE(w.display_name, '') AS "name!"
              FROM dotted_line_reports d
              LEFT JOIN workers w ON w.pid = d.report_pid AND w.deleted_at IS NULL
             WHERE d.manager_pid = $1 AND d.ended_at IS NULL
@@ -93,6 +96,7 @@ pub(super) async fn inventory(
             kind: HandoverKind::DottedLine,
             subject: d.pid,
             label: d.name,
+            about: Some(d.report_pid),
         });
     }
     // Groups they lead.
@@ -111,6 +115,7 @@ pub(super) async fn inventory(
             kind: HandoverKind::GroupLead,
             subject: g.pid,
             label: g.name,
+            about: None,
         });
     }
     // Their seat in on-call rotas.
@@ -129,6 +134,7 @@ pub(super) async fn inventory(
             kind: HandoverKind::RotaMembership,
             subject: r.pid,
             label: r.name,
+            about: None,
         });
     }
     // On-call swaps still ahead.
@@ -148,11 +154,12 @@ pub(super) async fn inventory(
             kind: HandoverKind::RotaSwap,
             subject: o.pid,
             label: format!("{} {}–{}", o.name, o.starts_on, o.ends_on),
+            about: None,
         });
     }
     // Named as someone's backup.
     for b in sqlx::query!(
-        r#"SELECT b.pid, COALESCE(w.display_name, '') AS "name!"
+        r#"SELECT b.pid, b.worker_pid, COALESCE(w.display_name, '') AS "name!"
              FROM worker_backups b
              LEFT JOIN workers w ON w.pid = b.worker_pid AND w.deleted_at IS NULL
             WHERE b.backup_pid = $1 AND b.deleted_at IS NULL
@@ -166,11 +173,12 @@ pub(super) async fn inventory(
             kind: HandoverKind::Backup,
             subject: b.pid,
             label: b.name,
+            about: Some(b.worker_pid),
         });
     }
     // Mentorships they give.
     for m in sqlx::query!(
-        r#"SELECT m.pid, COALESCE(w.display_name, '') AS "name!"
+        r#"SELECT m.pid, m.mentee_pid, COALESCE(w.display_name, '') AS "name!"
              FROM mentorships m
              LEFT JOIN workers w ON w.pid = m.mentee_pid AND w.deleted_at IS NULL
             WHERE m.mentor_pid = $1 AND m.deleted_at IS NULL AND m.status IN ('proposed', 'active')
@@ -184,6 +192,7 @@ pub(super) async fn inventory(
             kind: HandoverKind::Mentorship,
             subject: m.pid,
             label: m.name,
+            about: Some(m.mentee_pid),
         });
     }
     // Future shifts.
@@ -207,6 +216,7 @@ pub(super) async fn inventory(
                     a.department,
                     a.starts_at.get().strftime("%Y-%m-%d %H:%M")
                 ),
+                about: None,
             });
         }
     }
@@ -227,6 +237,7 @@ pub(super) async fn inventory(
             kind: HandoverKind::Task,
             subject: i.pid,
             label: i.title,
+            about: None,
         });
     }
     // Access: organization roles that run past the last day.
@@ -243,6 +254,7 @@ pub(super) async fn inventory(
                 kind: HandoverKind::Access,
                 subject: m.pid,
                 label: format!("{} — {}", m.organization_ref, m.role),
+                about: None,
             });
         }
     }
@@ -831,7 +843,11 @@ async fn perform(
                 "{} has handed over to you: {}.",
                 leaver.display_name, held.label
             ),
-            serde_json::json!({ "movement_pid": movement.pid, "kind": held.kind.as_str() }),
+            // Whose names are in the message, so that erasing either removes it (WPM-D295).
+            serde_json::json!({
+                "movement_pid": movement.pid, "kind": held.kind.as_str(),
+                "worker_pid": leaver.pid, "also_worker_pid": held.about,
+            }),
         )
         .await?;
     }

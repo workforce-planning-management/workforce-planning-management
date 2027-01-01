@@ -48,6 +48,10 @@ WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key WORKFORCE_PLAN
 psql "$ADMIN_DATABASE_URL" -v migrator_password=… -v runtime_password=… -f postgres-roles/roles.sql    # again
 ```
 
+- `backup.sh` and `export-erasure-ledger.sh` choose the database as the service does: `DB_URL`, else `DATABASE_URL`
+  (WPM-R335). When both are set and their values differ, the script refuses (exit code 2) and reads neither.
+  Instead of either, `DB_URL_FILE` may name a file that holds the address (WPM-T920), read as the service reads it: it is
+  refused (exit code 2) beside `DB_URL` or `DATABASE_URL`, and when the file cannot be read or holds nothing.
 - `backup.sh`: **encrypted by default** (WPM-R117). It refuses to run without `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE` unless
   `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_ALLOW_PLAINTEXT=1` accepts an unencrypted backup (and then warns). The dump is piped straight into
   AES-256-CBC with a PBKDF2 key from the key file's first line (at least 32 characters), so **the plaintext
@@ -61,8 +65,8 @@ psql "$ADMIN_DATABASE_URL" -v migrator_password=… -v runtime_password=… -f p
   `BACKUP_RETENTION_DAYS` (default 35 calendar days) are deleted**, so that a person's
   erased data does not live on in old backups indefinitely.
 - `restore.sh` checks the checksum when supplied. For an encrypted archive it also checks the `.hmac` tag
-  with `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE` before decrypting into a private temporary directory
-  that is removed on exit. A tag mismatch reports a wrong key or a damaged or altered file and exits with code 4.
+  with `WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE` before decrypting straight into `pg_restore`: the plaintext
+  is written to no file, as `backup.sh` writes none. A tag mismatch reports a wrong key or a damaged or altered file and exits with code 4.
   **A backup made before 2026-11-30** (by the `backup.sh` of release v0.1.5 or earlier) has a tag in an older
   format. `restore.sh` refuses it with code 4 and, when the key is the right one, says that this is the cause;
   restore it with that release's `restore.sh` and take a new backup, as the
@@ -76,6 +80,10 @@ psql "$ADMIN_DATABASE_URL" -v migrator_password=… -v runtime_password=… -f p
 - With `APP_ENV` unset or `production`, `restore.sh` refuses with exit code 2, before the import, when the replay is to run and
   `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` is not set: the replay starts the service, which does not start unnamed in
   production (WPM-R277). Set it to the name the deployment already has.
+- **A backup from an older release is not replayed into.** After the import, `restore.sh` asks the binary for its migrations
+  (`db status`). If any is pending it says so, replays nothing and exits with code 5: run `db migrate` and then
+  `task replay_erasures` as below, or, to go back to the release that made the backup, restore with that release's binary.
+  It never migrates by itself.
 - Erasure replay follows a successful import and requires `WORKFORCE_PLANNING_MANAGEMENT_BIN`. A supplied ledger
   must be a readable file before the import starts. The replay uses the import target even if the shell already
   sets a database address or points to a file containing one (WPM-R335). An explicit `--skip-replay` prints a warning.
@@ -115,6 +123,20 @@ So:
 
 Backups are deleted after 35 calendar days by default; keep the exported ledger for at
 least as long as the longest-kept backup.
+
+## Idempotency replay cleanup after downtime or restore (WPM-R132, WPM-T669)
+
+Idempotency replay copies (`idempotency_keys`) can hold response bodies containing personal data and have a
+keep period of **1 calendar day**. An hourly scheduled `idempotency_purge` task deletes expired rows when
+nobody is calling, and `GET /metrics.prom` exposes `idempotency_cleanup_lag_seconds` (seconds the oldest
+expired row has waited past its deadline, carrying no caller, key or response data).
+
+- **Downtime and restore deadline:** after a database restore or an outage longer than **1 calendar day**,
+  run `cargo run -- task idempotency_purge` after `task replay_erasures` and **before reopening traffic**,
+  so stale replay copies restored from the backup are removed immediately rather than waiting for the next
+  hourly tick.
+- **Monitoring target:** alert if `idempotency_cleanup_lag_seconds` exceeds **7,200 seconds (2 hours)** on a
+  running deployment (two missed hourly purges).
 
 ## The restore drill
 

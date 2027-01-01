@@ -1,4 +1,4 @@
-//! `/api/me` under enforcement (WPM-R124, WPM-R129, WPM-R130, WPM-D76).
+//! `/api/me` under enforcement (WPM-R8, WPM-R124, WPM-R129, WPM-R130, WPM-D76).
 //!
 //! Its own test binary (the auth flag and policy are cached in process-wide `OnceLock`s), against
 //! the shipped reference policy, which lets only HR, service and administrator callers write. A
@@ -1072,6 +1072,82 @@ async fn a_person_keeps_their_own_skills_career_cover_groups_and_swaps() {
         let third = pid_of(&ok(post(format!("/api/me/rotas/{rota}/swap-requests"), me.clone(), ask(0, 6)).await, "ask a third time"));
         let taken = ok(post(format!("/api/me/swap-requests/{third}/accept"), neighbour.clone(), json!({})).await, "accept");
         assert_eq!(taken["status"], "accepted");
+    })
+    .await;
+}
+
+/// Threat model T34 / WPM-R208: `POST /api/bridges/overlap` is restricted to HR; an ordinary
+/// signed-in employee is refused with 403 while HR succeeds.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement -- --ignored`"]
+async fn a_caller_who_is_not_hr_is_refused_on_the_bridge_overlap_check() {
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS",
+            keys.to_string(),
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE",
+            REFERENCE_POLICY_FILE,
+        );
+    }
+    let emp_person = uuid::Uuid::new_v4();
+    let hr_person = uuid::Uuid::new_v4();
+    let employee = format!("Bearer {}", sign_as(&kid, &emp_person.to_string(), &[]));
+    let hr = format!(
+        "Bearer {}",
+        sign_as(&kid, &hr_person.to_string(), &[("hr", &["true"])])
+    );
+    let svc = format!(
+        "Bearer {}",
+        sign_as(&kid, "svc-user", &[("svc", &["true"])])
+    );
+    let org = format!("organization:{}", uuid::Uuid::new_v4());
+    let person = format!("person:{}", uuid::Uuid::new_v4());
+
+    request::<App, _, _>(|request, _ctx| async move {
+        // Put both callers in the organization: employee as member (non-HR), hr as hr_admin.
+        for (p, role) in [(emp_person, "member"), (hr_person, "hr_admin")] {
+            let r = request
+                .post("/api/organization-memberships")
+                .add_header("authorization", svc.clone())
+                .json(&json!({
+                    "organization_ref": org,
+                    "person_ref": format!("person:{p}"),
+                    "role": role,
+                    "starts_on": "2026-01-01",
+                }))
+                .await;
+            assert_eq!(r.status_code(), 200, "{role}: {}", r.text());
+        }
+
+        let body = json!({ "organization_ref": org, "person_refs": [person] });
+        let refused = request
+            .post("/api/bridges/overlap")
+            .add_header("authorization", employee)
+            .json(&body)
+            .await;
+        assert_eq!(
+            refused.status_code(),
+            403,
+            "non-HR must be refused: {}",
+            refused.text()
+        );
+
+        let allowed = request
+            .post("/api/bridges/overlap")
+            .add_header("authorization", hr)
+            .json(&body)
+            .await;
+        assert_eq!(
+            allowed.status_code(),
+            200,
+            "HR must be allowed: {}",
+            allowed.text()
+        );
     })
     .await;
 }

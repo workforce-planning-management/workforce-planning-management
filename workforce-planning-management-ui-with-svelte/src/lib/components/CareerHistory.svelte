@@ -154,22 +154,22 @@
 </script>
 
 {#snippet roleCell({ row, formatted }: DataGridCellContext)}
-  {@const r = row as unknown as RoleHistoryRow}
+  {const r = $derived(row as unknown as RoleHistoryRow)}
   {formatted} {#if r.current}<span class="chip ok">{t("comp.careerHistory.current")}</span>{/if}
 {/snippet}
 
 {#snippet roleByCell({ row }: DataGridCellContext)}
-  {@const r = row as unknown as RoleHistoryRow}
+  {const r = $derived(row as unknown as RoleHistoryRow)}
   {r.recorded_by ?? "—"}{#if r.on_behalf} <span class="chip">{t("comp.careerHistory.on_their_behalf")}</span>{/if}
 {/snippet}
 
 {#snippet levelCell({ row, formatted }: DataGridCellContext)}
-  {@const h = row as unknown as SkillHistoryRow}
+  {const h = $derived(row as unknown as SkillHistoryRow)}
   {formatted} {#if h.current}<span class="chip ok">{t("comp.careerHistory.current")}</span>{/if}
 {/snippet}
 
 {#snippet skillByCell({ row }: DataGridCellContext)}
-  {@const h = row as unknown as SkillHistoryRow}
+  {const h = $derived(row as unknown as SkillHistoryRow)}
   {tv(h.source)}{#if h.on_behalf} <span class="chip">{t("comp.careerHistory.on_their_behalf")}</span>{/if}
 {/snippet}
 

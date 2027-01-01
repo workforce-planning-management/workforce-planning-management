@@ -1,5 +1,5 @@
 <!--
-  Reasonable adjustments (WPM-R79): the worker asks for a change in their own words; whoever decides agrees,
+  Reasonable adjustments (WPM-R33): the worker asks for a change in their own words; whoever decides agrees,
   declines or marks it in place. When the words are withheld from the viewer, only the category and status show.
 -->
 <script lang="ts">
@@ -12,7 +12,7 @@
   } from "#lib/api/wpm.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import { t, tv } from "#lib/i18n.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { errorText, sure } from "#lib/write.js";
 
   let {
     pid,
@@ -21,7 +21,7 @@
     requests,
     error = null,
     onchange,
-    onfail,
+    onretry,
   }: {
     pid: string;
     /** The signed-in person's own record, written by `/me` (WPM-T783). */
@@ -32,8 +32,7 @@
     error?: string | null;
     /** Called after a change that the page should read again. */
     onchange: () => Promise<void>;
-    /** Called with the words for a failure, or `null` when an action starts. */
-    onfail: (message: string | null) => void;
+    onretry: () => Promise<void>;
   } = $props();
 
   let adjCategory = $state("quieter_workspace");
@@ -44,41 +43,72 @@
   let agreeing = $state<string | null>(null);
   let agreeNote = $state("");
 
+  let pending = $state(false);
+  let writeError = $state<string | null>(null);
+  let revision = 0;
+  // An unrelated reload may have removed the request or changed who can decide it.
+  const busy = $derived(pending || (canDecide && requests.some((r) => r.pid === agreeing && r.status === "requested")));
+
   async function act(action: () => Promise<unknown>) {
-    onfail(null);
+    if (pending) return;
+    pending = true;
+    writeError = null;
     try {
       await action();
       await onchange();
     } catch (cause) {
-      onfail(errorText(cause));
+      writeError = errorText(cause);
+    } finally {
+      pending = false;
     }
+  }
+
+  async function ask() {
+    const sent = revision;
+    await createAdjustmentRequest(pid, {
+      category: adjCategory,
+      barrier: adjBarrier.trim(),
+      impact: adjImpact.trim(),
+      adjustment: adjChange.trim(),
+    }, mine);
+    if (sent === revision) adjBarrier = adjImpact = adjChange = "";
+  }
+
+  function finish(request: AdjustmentRequest, status: "declined" | "in_place") {
+    const action = status === "declined" ? t("adj.decline") : t("adj.inPlace");
+    if (sure(action, tv(request.category))) void act(() => decideAdjustment(request.pid, status));
   }
 </script>
 
 <h2>{t("adj.title")}</h2>
-{#if error}<ErrorNote testid="panel-error-adjustments" prefixed message={error} />{/if}
 <div class="panel" data-testid="adjustments">
   <p class="muted">{t("adj.hint")}</p>
-  <select aria-label={t("labels.adjustmentCategory")} bind:value={adjCategory}>
-    {#each ADJUSTMENT_CATEGORIES as category (category)}
-      <option value={category}>{tv(category)}</option>
-    {/each}
-  </select>
-  <input placeholder={t("adj.barrier")} aria-label={t("adj.barrier")} bind:value={adjBarrier} />
-  <input placeholder={t("adj.impact")} aria-label={t("adj.impact")} bind:value={adjImpact} />
-  <input placeholder={t("adj.change")} aria-label={t("adj.change")} bind:value={adjChange} />
-  <button
-    disabled={!adjBarrier.trim() || !adjImpact.trim() || !adjChange.trim()}
-    onclick={() => void act(async () => {
-      await createAdjustmentRequest(pid, {
-        category: adjCategory,
-        barrier: adjBarrier.trim(),
-        impact: adjImpact.trim(),
-        adjustment: adjChange.trim(),
-      }, mine);
-      adjBarrier = adjImpact = adjChange = "";
-    })}
-  >{t("adj.new")}</button>
+  {#if writeError}<ErrorNote testid="adjustment-error" message={writeError} />{/if}
+  <form
+    class="answers"
+    oninput={() => revision++}
+    onsubmit={(event) => {
+      event.preventDefault();
+      if (!busy) void act(ask);
+    }}
+  >
+    <label>
+      {t("labels.adjustmentCategory")}
+      <select bind:value={adjCategory}>
+        {#each ADJUSTMENT_CATEGORIES as category (category)}
+          <option value={category}>{tv(category)}</option>
+        {/each}
+      </select>
+    </label>
+    <label>{t("adj.barrier")} <input bind:value={adjBarrier} /></label>
+    <label>{t("adj.impact")} <input bind:value={adjImpact} /></label>
+    <label>{t("adj.change")} <input bind:value={adjChange} /></label>
+    <button type="submit" disabled={busy || !adjBarrier.trim() || !adjImpact.trim() || !adjChange.trim()}>{t("adj.new")}</button>
+  </form>
+  {#if error}
+    <ErrorNote testid="panel-error-adjustments" prefixed message={error} />
+    <button type="button" data-testid="adjustment-retry" disabled={pending} onclick={onretry}>{t("common.retry")}</button>
+  {/if}
   <ul>
     {#each requests as request (request.pid)}
       <li>
@@ -94,29 +124,58 @@
               data-testid="adjustment-agree"
               onsubmit={(event) => {
                 event.preventDefault();
-                const note = agreeNote.trim() || undefined;
-                agreeing = null;
-                void act(() => decideAdjustment(request.pid, "agreed", note));
+                void act(async () => {
+                  await decideAdjustment(request.pid, "agreed", agreeNote.trim() || undefined);
+                  agreeing = null;
+                });
               }}
             >
-              <label>{t("adj.note")} <input bind:value={agreeNote} /></label>
-              <button type="submit">{t("adj.agree")}</button>
-              <button type="button" onclick={() => (agreeing = null)}>{t("comp.frameworkRolePanel.cancel")}</button>
+              <label>{t("adj.note")} <input disabled={pending} bind:value={agreeNote} /></label>
+              <button type="submit" disabled={pending}>{t("adj.agree")}</button>
+              <button type="button" disabled={pending} onclick={() => { agreeing = null; writeError = null; }}>{t("comp.frameworkRolePanel.cancel")}</button>
             </form>
           {:else}
             <button
+              disabled={busy}
               onclick={() => {
                 agreeNote = "";
                 agreeing = request.pid;
               }}
             >{t("adj.agree")}</button>
-            <button onclick={() => void act(() => decideAdjustment(request.pid, "declined"))}>{t("adj.decline")}</button>
+            <button disabled={busy} onclick={() => finish(request, "declined")}>{t("adj.decline")}</button>
           {/if}
         {:else if canDecide && request.status === "agreed"}
-          <button onclick={() => void act(() => decideAdjustment(request.pid, "in_place"))}>{t("adj.inPlace")}</button>
+          <button disabled={busy} onclick={() => finish(request, "in_place")}>{t("adj.inPlace")}</button>
         {/if}
       </li>
     {/each}
   </ul>
 </div>
 
+
+<style>
+  .answers {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    align-items: end;
+  }
+  label {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+  }
+  input, select {
+    min-inline-size: 0;
+  }
+  button {
+    justify-self: start;
+  }
+  li form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+    margin-block: 0.5rem;
+  }
+</style>

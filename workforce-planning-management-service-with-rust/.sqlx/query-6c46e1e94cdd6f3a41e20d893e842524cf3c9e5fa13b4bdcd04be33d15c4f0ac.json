@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT requisition_pid, from_state, to_state, moved_on AS \"moved_on: SqlDate\",\n                  start_known, reason, decide_by AS \"decide_by: SqlDate\"\n             FROM requisition_status_moves\n            WHERE organization_ref = $1\n            ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "requisition_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "requisition_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "from_state",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "from_state"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "to_state",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "to_state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "moved_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "moved_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "start_known",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "start_known"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "reason",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "decide_by: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "requisition_status_moves",
+            "name": "decide_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "6c46e1e94cdd6f3a41e20d893e842524cf3c9e5fa13b4bdcd04be33d15c4f0ac"
+}

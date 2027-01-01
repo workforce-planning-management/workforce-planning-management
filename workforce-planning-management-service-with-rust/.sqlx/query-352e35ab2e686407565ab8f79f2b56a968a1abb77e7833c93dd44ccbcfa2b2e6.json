@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(DISTINCT ws.worker_pid) AS \"with_gap!\",\n                  COUNT(DISTINCT ws.worker_pid) FILTER (WHERE EXISTS (\n                      SELECT 1 FROM development_plans dp\n                       WHERE dp.worker_pid = ws.worker_pid AND dp.deleted_at IS NULL\n                         AND dp.status = 'active')) AS \"covered!\"\n             FROM worker_skills ws JOIN workers e ON e.pid = ws.worker_pid\n            WHERE ws.deleted_at IS NULL AND ws.target IS NOT NULL AND ws.proficiency < ws.target\n              AND e.deleted_at IS NULL AND e.hired_on <= $1 AND (e.terminated_on IS NULL OR e.terminated_on > $1)\n              AND ($2::text[] IS NULL OR e.organization_ref = ANY($2))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "with_gap!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "covered!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "352e35ab2e686407565ab8f79f2b56a968a1abb77e7833c93dd44ccbcfa2b2e6"
+}

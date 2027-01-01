@@ -10,7 +10,7 @@
 # - Verifies DUMP.sha256 when it is there.
 # - A DUMP ending .enc is an encrypted backup (WPM-R117): set WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE to its key file.
 #   The .hmac tag is checked first (a wrong key or a damaged or altered file is named as such),
-#   then it is decrypted into a private temporary directory that is removed on exit.
+#   then it is decrypted straight into pg_restore: the plaintext is written to no file.
 #   A backup made by the backup.sh of release v0.1.5 or earlier (before 2026-11-30) carries a tag
 #   in an older format. This script REFUSES it (exit code 4) and says so: restore it with the
 #   restore.sh of that release, as spec/operations/upgrade-and-migration.md describes (WPM-T718).
@@ -101,11 +101,8 @@ if [ -n "$found" ]; then
   exit 3
 fi
 
-# An encrypted backup: check the tag, then decrypt to a private temporary file.
-work=""
-cleanup() { if [ -n "$work" ]; then rm -rf "$work"; fi; return 0; }
-trap cleanup EXIT
-restore_from="$dump"
+# An encrypted backup: check the tag first; it is then decrypted into pg_restore, never to a file.
+encrypted=0
 case "$dump" in
   *.enc)
     : "${WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE:?this backup is encrypted: set WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE to its key file}"
@@ -160,16 +157,18 @@ PY
       echo "(A backup made before 2026-11-30, by release v0.1.5 or earlier, has an older tag format that this script also refuses: see spec/operations/upgrade-and-migration.md.)" >&2
       exit 4
     fi
-    umask 077
-    work="$(mktemp -d)"
-    restore_from="$work/restore.dump"
-    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE" -in "$dump" -out "$restore_from"
+    encrypted=1
     ;;
   *) echo "warning: restoring an unencrypted backup" >&2 ;;
 esac
 
 start="$(date +%s)"
-pg_restore --no-owner --no-privileges --single-transaction --dbname "$target" "$restore_from"
+restore=(pg_restore --no-owner --no-privileges --single-transaction --dbname "$target")
+if [ "$encrypted" = "1" ]; then
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE" -in "$dump" | "${restore[@]}"
+else
+  "${restore[@]}" "$dump"
+fi
 echo "restored in $(( $(date +%s) - start )) seconds" >&2
 
 # The service's own user, when the server has one: it needs its grants, and must not be able to rewrite the audit trail (WPM-T800).
@@ -198,6 +197,20 @@ if [ "$skip" = "1" ]; then
 fi
 args=()
 [ -n "$ledger" ] && args+=("file:$ledger")
+# A backup from an older release holds an older schema, which this binary's replay cannot work on (WPM-R89). Say so and stop:
+# whether to migrate or to run the release that made the backup (a rollback) is the operator's to decide.
+migrations="$(DB_URL="$target" DATABASE_URL="$target" APP_ENV="${APP_ENV:-production}" "$WORKFORCE_PLANNING_MANAGEMENT_BIN" db status)" || {
+  status=$?
+  echo "Archive restored. Keep the service offline. Its migrations could not be read: correct the error, then run db status, db migrate if any is pending, and task replay_erasures with the original replay arguments." >&2
+  exit "$status"
+}
+pending="$(awk -F '\t' '$2 == "pending"' <<< "$migrations" | grep -c . || true)"
+if [ "$pending" != "0" ]; then
+  echo "Archive restored, but $pending migration(s) are pending: the backup is from an older release. Erasures were NOT replayed. Keep the service offline." >&2
+  echo "To go on with this release: run db migrate, then task replay_erasures with the original replay arguments${ledger:+ (file:$ledger)}, both with DB_URL and DATABASE_URL set to the restored database. To go back to the release that made the backup, restore with its binary." >&2
+  check_roles
+  exit 5
+fi
 DB_URL="$target" DATABASE_URL="$target" APP_ENV="${APP_ENV:-production}" \
   "$WORKFORCE_PLANNING_MANAGEMENT_BIN" task replay_erasures ${args[@]+"${args[@]}"} || {
   status=$?

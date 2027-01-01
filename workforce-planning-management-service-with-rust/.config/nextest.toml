@@ -2,7 +2,7 @@
 # settings are read once per process, so a binary that sets one cannot share a process with another that sets a different one.
 #
 #   cargo nextest run --workspace --lib                                   unit tests, no database
-#   cargo nextest run --run-ignored all -E 'kind(test) & !binary(chaos)'  the database suites (need DATABASE_URL)
+#   cargo nextest run --run-ignored all -E 'kind(test) & !binary(chaos) & !binary(redis_transport)'  the database suites (need DATABASE_URL)
 #
 # Every integration-test binary shares the one database, so the `database` group below runs them one test at a time, across
 # binaries, which is what `--test-threads=1` did per binary. Raise `max-threads` only after the suites are isolated from each other.

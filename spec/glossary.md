@@ -89,5 +89,8 @@
 | **Stress risk assessment** | An assessment of the work (demands, control, support, relationships, role, change), not of the person |
 | **Adjustments passport** | The person's own record of the adjustments that help them, which follows them and which they share ([disability-and-adjustments.md](disability-and-adjustments.md)) |
 | **Deputy** | Someone named to hold a role's authority, within closed scopes, while its holder is away; a backup covers the work, a deputy the decisions ([succession-deputies-and-acting-up.md](succession-deputies-and-acting-up.md)) |
-| **Acting up** | Temporarily doing a higher-graded role, as an acting assignment, with the substantive one kept on hold; acting cover does not fill a vacancy |
+| **Acting up** | Temporarily taking on the duties of a higher-graded post while keeping one's own substantive post; temporary cover does not fill a vacancy (WPM-R291, WPM-D131) |
+| **Secondment** | Temporarily lending a person to another unit or organization for a fixed period while their substantive post stays theirs; never merged with acting up or interim in reports (WPM-R291, WPM-D131) |
+| **Interim** | A stopgap holding a post while the permanent holder is being found, with no substantive claim to it; temporary cover does not fill a vacancy (WPM-R291, WPM-D131) |
+| **Concern route** | A directory entry saying where to raise a workplace concern, its confidentiality, who receives it, and the expected reply in business days; WPM holds no concerns (WPM-R298, WPM-D232) |
 | **Emergency cover** | A successor who could step into a role tomorrow, even if not ready to take it on for good |

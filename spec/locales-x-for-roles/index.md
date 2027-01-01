@@ -35,7 +35,8 @@ For each `index.md`, `README.md` is a symlink to it (the same convention as the 
   [the path to production](../../locales/en-001/path-to-production/index.md) lists what remains.
 - A page states only what the specification or the code shows. A thing planned or not built is said to be so.
 - No organization is named. No legal advice is given.
-- A further locale is a translation of these pages under its own `locales/<locale>/for/`, with the same folder names.
+- A further locale translates the same roles under its own role-briefs directory. The peer ids stay
+  the same across locales. Section and role folder names follow the locale (WPM-R311).
 
 ## Locales
 

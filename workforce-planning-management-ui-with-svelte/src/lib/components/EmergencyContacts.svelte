@@ -54,6 +54,9 @@
 
   let contacts = $state<EmergencyContact[]>([]);
   let allowed = $state(true);
+  let pending = $state(false);
+  let revision = 0;
+  let readError = $state<string | null>(null);
   let error = $state<string | null>(null);
   /** The list has been read: until then, and when it could not be, nothing is said about there being none. */
   let read = $state(false);
@@ -69,16 +72,19 @@
   const load = guardedLoad(
     () => contactsApi.list(),
     (rows) => {
+      readError = null;
       read = true;
       contacts = rows;
       allowed = true;
     },
     (cause) => {
+      read = false;
+      contacts = [];
       // Not the worker or HR: not an error, just not theirs to see.
       if (cause instanceof ApiError && (cause.status === 403 || cause.status === 401)) {
         allowed = false;
       } else {
-        error = message(cause);
+        readError = message(cause);
       }
     },
   );
@@ -89,12 +95,18 @@
   });
 
   async function run(action: () => Promise<unknown>) {
+    if (pending || saving) return;
+    pending = true;
     error = null;
     try {
       await action();
+      contacts = [];
+      read = false;
       await load();
     } catch (cause) {
       error = message(cause);
+    } finally {
+      pending = false;
     }
   }
 
@@ -126,7 +138,9 @@
       editing = null;
       return;
     }
+    if (saving || pending) return;
     saving = true;
+    error = null;
     editError = null;
     try {
       await contactsApi.update(pid, patch);
@@ -146,6 +160,10 @@
     <h2>{t("contacts.title")}</h2>
     <p class="muted">{t("contacts.hint")}</p>
     {#if error}<ErrorNote testid="error" message={error} />{/if}
+    {#if readError}
+      <ErrorNote testid="error" message={readError} />
+      <button type="button" onclick={() => void load()}>{t("common.retry")}</button>
+    {/if}
     <ol data-testid="contact-list">
       {#each contacts as c (c.pid)}
         <li>
@@ -157,13 +175,14 @@
           {#if c.note}<span class="muted">— {c.note}</span>{/if}
           <button
             type="button"
+            disabled={pending}
             data-testid="contact-edit"
             aria-label={tf("contacts.editNamed", { name: c.name })}
             onclick={() => edit(c)}
           >
             {t("contacts.edit")}
           </button>
-          <button type="button" onclick={() => void run(() => contactsApi.remove(c.pid))}>
+          <button type="button" disabled={pending || saving} onclick={() => void run(() => contactsApi.remove(c.pid))}>
             {t("contacts.remove")}
           </button>
         </li>
@@ -172,9 +191,11 @@
       {/each}
     </ol>
     <form
+      oninput={() => revision++}
       onsubmit={(event) => {
         event.preventDefault();
         void run(async () => {
+          const submitted = revision;
           await contactsApi.add({
             name: name.trim(),
             relationship: relationship.trim(),
@@ -183,7 +204,7 @@
             ...(email.trim() ? { email: email.trim() } : {}),
             ...(note.trim() ? { note: note.trim() } : {}),
           });
-          name = relationship = phone = altPhone = email = note = "";
+          if (revision === submitted) name = relationship = phone = altPhone = email = note = "";
         });
       }}
     >
@@ -193,10 +214,10 @@
       <label>{t("contacts.altPhone")} <input type="tel" bind:value={altPhone} /></label>
       <label>{t("contacts.email")} <input type="email" bind:value={email} /></label>
       <label>{t("contacts.note")} <input bind:value={note} maxlength="500" /></label>
-      <button type="submit" data-testid="contact-add">{t("contacts.add")}</button>
+      <button type="submit" disabled={!read || pending || saving} data-testid="contact-add">{t("contacts.add")}</button>
     </form>
     {#if editing}
-      {@const { pid, draft } = editing}
+      {const { pid, draft } = $derived(editing)}
       <RecordEditorDialog
         open
         heading={t("contacts.editTitle")}

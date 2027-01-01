@@ -380,7 +380,7 @@ async fn create_review(
     if cycle.status != "open" {
         return Err(unprocessable("review cycle is closed"));
     }
-    let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
+    let worker = super::worker_to_write(&ctx, &caller, payload.worker_pid).await?;
     let mut problems = Problems::new();
     problems.require_ref(
         "reviewer_ref",
@@ -742,7 +742,7 @@ async fn review_detail(
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     if review.status != "shared" && !reads_unshared(&ctx, &caller, &review, &worker).await? {
         return format::json(serde_json::json!({
-            "review": without_content(review), "goals": [], "feedback": [], "withheld": true,
+            "review": crate::controllers::row_json(&without_content(review))?, "goals": [], "feedback": [], "withheld": true,
         }));
     }
     let goal_rows = sqlx::query_as!(
@@ -782,7 +782,8 @@ async fn review_detail(
         .await?;
     }
     format::json(serde_json::json!({
-        "review": review, "goals": goal_rows, "feedback": feedback, "withheld": false,
+        "review": crate::controllers::row_json(&review)?, "goals": crate::controllers::rows_json(&goal_rows)?,
+        "feedback": crate::controllers::rows_json(&feedback)?, "withheld": false,
     }))
 }
 
@@ -795,6 +796,7 @@ async fn create_feedback(
     Json(payload): Json<FeedbackPayload>,
 ) -> Result<Response> {
     let review = find_review(&ctx, records::parse_pid(&pid)?).await?;
+    super::worker_to_write(&ctx, &caller, review.worker_pid).await?;
     let mut problems = Problems::new();
     problems.require_ref(
         "author_ref",
@@ -839,7 +841,7 @@ async fn create_training(
     Path(pid): Path<String>,
     Json(payload): Json<TrainingPayload>,
 ) -> Result<Response> {
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = super::worker_to_write(&ctx, &caller, records::parse_pid(&pid)?).await?;
     // Accept either course-family entity type.
     let parsed: std::result::Result<entity_ref::EntityRef, _> = payload.course_ref.parse();
     match parsed {
@@ -918,6 +920,7 @@ async fn update_training(
     problems.require_token("status", tokens::TRAINING_STATUSES, &payload.status);
     ensure_valid(&problems.into_vec())?;
     let enrollment = find_training_enrollment(&ctx, records::parse_pid(&pid)?).await?;
+    super::worker_to_write(&ctx, &caller, enrollment.worker_pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let row = sqlx::query_as!(
         training_enrollments::Model,
@@ -1060,7 +1063,7 @@ async fn create_succession(
     );
     ensure_valid(&problems.into_vec())?;
     if let Some(incumbent) = payload.incumbent_pid {
-        records::worker_by_pid(&ctx, incumbent).await?;
+        super::worker_to_write(&ctx, &caller, incumbent).await?;
     }
     let plan_pid = Uuid::new_v4();
     let mut tx = db::pool(&ctx).begin().await?;
@@ -1164,6 +1167,31 @@ async fn list_succession(
     Ok(super::with_next(format::json(out)?, &window, more))
 }
 
+/// A succession plan is about its incumbent, so changing who could follow them needs the incumbent's organization in the
+/// caller's scope (WPM-R302). The incumbent may already have left: a removed record still names its organization.
+async fn ensure_incumbent_in_scope(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    incumbent: Option<Uuid>,
+) -> Result<()> {
+    let Some(incumbent) = incumbent else {
+        return Ok(());
+    };
+    let held: Option<(String, String)> =
+        sqlx::query_as("SELECT person_ref, organization_ref FROM workers WHERE pid = $1")
+            .bind(incumbent)
+            .fetch_optional(db::pool(ctx))
+            .await?;
+    match held {
+        Some((person_ref, organization_ref))
+            if crate::auth::acting_for_other(caller, &person_ref) =>
+        {
+            super::ensure_org_writable(ctx, caller, &organization_ref).await
+        }
+        _ => Ok(()),
+    }
+}
+
 /// `POST /api/succession-plans/{pid}/candidates`.
 #[debug_handler]
 async fn add_succession_candidate(
@@ -1173,8 +1201,8 @@ async fn add_succession_candidate(
     Json(payload): Json<SuccessionCandidatePayload>,
 ) -> Result<Response> {
     let plan = find_succession_plan(&ctx, records::parse_pid(&pid)?).await?;
-    let worker = records::worker_by_pid(&ctx, payload.worker_pid).await?;
-    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+    ensure_incumbent_in_scope(&ctx, &caller, plan.incumbent_pid).await?;
+    let worker = super::worker_to_write(&ctx, &caller, payload.worker_pid).await?;
     let mut problems = Problems::new();
     problems.require_token("readiness", tokens::READINESS, &payload.readiness);
     if payload.rank < 1_i32 {
@@ -1208,12 +1236,24 @@ async fn add_succession_candidate(
     })
 }
 
-/// `GET /api/succession-plans/gaps` — critical roles (criticality ≥ 4)
+/// Query for the succession gaps.
+#[derive(Debug, serde::Deserialize)]
+struct GapsQuery {
+    /// Count one organization URN only (must be within the caller's scope).
+    organization: Option<String>,
+}
+
+/// `GET /api/succession-plans/gaps?organization=` — critical roles (criticality ≥ 4)
 /// with no `ready_now` candidate (WPM-R12).
 #[debug_handler]
-async fn succession_gaps(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
+async fn succession_gaps(
+    axa::extract::Query(query): axa::extract::Query<GapsQuery>,
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    let asked = query.organization.as_deref();
     let scoped_workers: Option<std::collections::HashSet<Uuid>> =
-        if let Some(orgs) = super::list_scope(&ctx, &caller).await? {
+        if let Some(orgs) = super::list_scope_of(&ctx, &caller, asked).await? {
             let pids: Vec<Uuid> = sqlx::query_scalar(
                 "SELECT pid FROM workers WHERE deleted_at IS NULL AND organization_ref = ANY($1)",
             )
@@ -1244,7 +1284,7 @@ async fn succession_gaps(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
                 .is_none_or(|allowed| p.incumbent_pid.is_some_and(|inc| allowed.contains(&inc)))
         })
         .collect();
-    format::json(serde_json::json!({ "gaps": gaps }))
+    format::json(serde_json::json!({ "gaps": crate::controllers::rows_json(&gaps)? }))
 }
 
 /// `PUT /api/succession-plans/{pid}` — restate a plan's criticality,
@@ -1336,16 +1376,18 @@ async fn update_succession_candidate(
     }
     ensure_valid(&problems.into_vec())?;
 
-    let (row_id, candidate_pid, worker_pid, from): (i32, Uuid, Uuid, String) = sqlx::query_as(
-        "SELECT id, pid, worker_pid, readiness
+    let (row_id, candidate_pid, worker_pid, from, plan_pid): (i32, Uuid, Uuid, String, Uuid) =
+        sqlx::query_as(
+            "SELECT id, pid, worker_pid, readiness, plan_pid
            FROM succession_candidates WHERE pid = $1 AND deleted_at IS NULL",
-    )
-    .bind(records::parse_pid(&pid)?)
-    .fetch_optional(db::pool(&ctx))
-    .await?
-    .ok_or(Error::NotFound)?;
-    let worker = records::worker_by_pid(&ctx, worker_pid).await?;
-    super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
+        )
+        .bind(records::parse_pid(&pid)?)
+        .fetch_optional(db::pool(&ctx))
+        .await?
+        .ok_or(Error::NotFound)?;
+    let plan = find_succession_plan(&ctx, plan_pid).await?;
+    ensure_incumbent_in_scope(&ctx, &caller, plan.incumbent_pid).await?;
+    super::worker_to_write(&ctx, &caller, worker_pid).await?;
     let mut tx = db::pool(&ctx).begin().await?;
     let updated = sqlx::query_as!(
         succession_candidates::Model,

@@ -28,7 +28,8 @@ pub async fn purge(ctx: &AppContext, now: Timestamp) -> Result<u64> {
     };
     let deleted = sqlx::query(
         "DELETE FROM webhook_deliveries
-          WHERE (status = 'delivered' AND delivered_at < $1) OR (status = 'failed' AND updated_at < $2)",
+          WHERE (status = 'delivered' AND delivered_at < $1)
+             OR (status IN ('given_up', 'rejected') AND updated_at < $2)",
     )
     .bind(before(DELIVERED)?)
     .bind(before(GIVEN_UP)?)

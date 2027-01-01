@@ -34,6 +34,9 @@ struct TimeOffView: View {
             .onChange(of: model.notice) { _, notice in
                 if let notice { AccessibilityNotification.Announcement(notice).post() }
             }
+            .onChange(of: model.cancelProblem) { _, problem in
+                if let problem { AccessibilityNotification.Announcement(problem.message).post() }
+            }
             .sheet(isPresented: $requesting) { LeaveRequestForm(model: model) }
             .confirmationDialog(
                 L("cancel.confirm.title"), isPresented: Binding(get: { confirming != nil },
@@ -95,14 +98,14 @@ struct TimeOffContent: View {
         GeometryReader { window in
             if WideWindow.isWide(width: window.size.width) {
                 HStack(alignment: .top, spacing: 0) {
-                    List { yearSection; NoticeSection(model: model); problemSection; balancesSection; historySection; derivationSection }
+                    List { yearSection; NoticeSection(model: model); balancesSection; historySection; derivationSection }
                         .accessibilityIdentifier("time-off-summary")
                     List { requestsSection }
                         .accessibilityIdentifier("time-off-requests")
                 }
             } else {
                 List {
-                    yearSection; NoticeSection(model: model); problemSection; balancesSection; requestsSection; historySection; derivationSection
+                    yearSection; NoticeSection(model: model); balancesSection; requestsSection; historySection; derivationSection
                 }
                 .accessibilityIdentifier("time-off")
             }
@@ -115,23 +118,17 @@ struct TimeOffContent: View {
                     Button { Task { await model.show(year: timeOff.year - 1) } } label: {
                         Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44)
                     }
-                    .accessibilityLabel(L("year.previous", timeOff.year - 1))
+                    .accessibilityLabel(Words.previousYear(timeOff.year - 1))
                     Spacer()
                     Text(String(timeOff.year)).font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button { Task { await model.show(year: timeOff.year + 1) } } label: {
                         Image(systemName: "chevron.forward").frame(minWidth: 44, minHeight: 44)
                     }
-                    .accessibilityLabel(L("year.next", timeOff.year + 1))
+                    .accessibilityLabel(Words.nextYear(timeOff.year + 1))
                 }
                 .buttonStyle(.borderless)
                 Text(L("timeOff.unit")).font(.footnote)
-            }
-    }
-
-    @ViewBuilder var problemSection: some View {
-            if let problem = model.actionProblem {
-                Section { ErrorSummary(title: L("error.title"), problems: [.init(problem) {}]) }
             }
     }
 
@@ -157,8 +154,9 @@ struct TimeOffContent: View {
             Section(L("timeOff.requests")) {
                 if timeOff.requests.isEmpty { Text(L("timeOff.noRequests")) }
                 ForEach(timeOff.requests) { request in
-                    RequestRow(request: request, cancellable: model.canCancel(request),
-                               disabled: model.sending) { askCancel(request) }
+                    RequestRow(request: request, cancellable: model.canCancel(request), disabled: model.sending,
+                               problem: model.cancelProblem?.pid == request.pid ? model.cancelProblem?.message : nil
+                    ) { askCancel(request) }
                 }
             }
     }
@@ -202,6 +200,7 @@ struct RequestRow: View {
     let request: LeaveRequest
     let cancellable: Bool
     let disabled: Bool
+    var problem: String? = nil
     let cancel: () -> Void
 
     var body: some View {
@@ -223,6 +222,8 @@ struct RequestRow: View {
                     .frame(minHeight: 44)
                     .buttonStyle(.borderless)
             }
+            // Said here, where the person is; the top of the list may be far away.
+            if let problem { WarningText(prefix: L("error.title"), text: problem) }
         }
         .padding(.vertical, 4)
     }

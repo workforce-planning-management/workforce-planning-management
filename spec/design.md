@@ -2,6 +2,10 @@
 
 Numbered, stable; tasks ([tasks.md](tasks.md)) trace to them.
 
+The [topic index](index.md) also lists decisions held beside their requirements, including
+[WPM-D107 on refusing an unaudited write](audit.md) and [WPM-D171 on local CI](local-ci-cd.md).
+Find individual ids in the [decision index](#decision-index).
+
 ## WPM-D1 — Consumer application, identities by URN
 
 WPM is the operational employment layer over the family registries:
@@ -269,6 +273,13 @@ subject-access export includes them. Outbound channels (email, push,
 chat) are a deployment integration over the upstream person service's
 contact details, deliberately out of WPM.
 
+**Concurrent reminders (WPM-T851).** PostgreSQL enforces one notification per
+worker and event for on-call turns (WPM-R42) and policy versions (WPM-R156).
+Each job counts only rows it inserts. Reading notification history before
+writing cannot settle which of two schedulers sends the reminder. The first
+existing row by id holds the key. Migration 156 marks any later copies as
+historical repeats so their ids, contents and read states survive the upgrade.
+
 ## WPM-D24 — Ergonomic assessments assess the workstation, not the body
 
 A DSE assessment sits one step from health data: "wrist pain" is a
@@ -497,11 +508,11 @@ holds no IP address (WPM-D218); a backup is erased when it expires (WPM-D219); a
 
 ## WPM-D238–D241 — Browser session and signing-key hardening (proposed 2026-11-29)
 
-The same-origin proof is the control and the cookie's `SameSite` is the second layer (WPM-D238); an unknown `kid` is attacker-controlled, so a key refetch is bounded, shared and fails closed (WPM-D239); a test waits on a state and never on a time, with named exceptions (WPM-D240). See [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md). Each decision is the owner's.
+The same-origin proof is the control and the cookie's `SameSite` is the second layer (WPM-D238); an unknown `kid` is attacker-controlled, so a key refetch is bounded, shared and fails closed (WPM-D239); a test waits on a state and never on a time, with named exceptions (WPM-D240); a sign-in return in another browser asks first (WPM-D314). See [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md). Each decision is the owner's.
 
 ## WPM-D242–D244 — Organization scope on writes, subject access and locks (2026-12-01)
 
-A write uses the scoped read's `404`, with the personas by attribute exempt (WPM-D242); an export's audience is the narrowest of its tables (WPM-D243); a lock is taken and the state re-read inside the transaction (WPM-D244); two people writing one record name the revision they read, and an old one is refused `409` (WPM-D271). See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
+A write uses the scoped read's `404`, with the personas by attribute exempt (WPM-D242); an export's audience is the narrowest of its tables (WPM-D243); a lock is taken and the state re-read inside the transaction (WPM-D244); two people writing one record name the revision they read, and an old one is refused `409` (WPM-D271); a role held by membership bounds what a role-opened read shows (WPM-D312). See [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md).
 
 ## WPM-D245 — One list call that joins the name, not a fan-out (2026-12-02)
 
@@ -629,8 +640,9 @@ more rounding. See [payroll-compensation.md](payroll-compensation.md).
 
 WPM-R218. The floor for a period is a share of the year by calendar days, but a run is always one calendar month (WPM-D261) paid one twelfth of the
 year. So the same pay passed in February and failed in January. **Decided:** for a whole calendar month, compare with one twelfth of the yearly
-floor, scaled by FTE; keep the share by calendar days for any other period, which only a run opened before WPM-D261 can have. This changes what
-WPM-T414 described. **Rejected:** the share by calendar days for a month as well, whose answer depends on the month's length. See
+floor, scaled by FTE, **rounded down to a whole minor unit** (a payslip cannot hold the fraction of a floor that does not divide, so pay of
+exactly the floor is never `below` for want of it); keep the share by calendar days for any other period, which only a run opened before
+WPM-D261 can have. This changes what WPM-T414 described. **Rejected:** the share by calendar days for a month as well, whose answer depends on the month's length. See
 [statutory-pay-protections.md](statutory-pay-protections.md).
 
 ## WPM-D268 — Coverage floors only rise, and the interface is measured with all its tests (proposed 2026-12-22, part built 2026-12-24)
@@ -643,6 +655,10 @@ which would block every change until 872 lines are covered; counting unit tests 
 service (WPM-T802):** floors of 98% for the service and 99% for the domain crate and the matcher. **Built for the interface (WPM-T803):** the browser's own (V8) coverage is read after every page of the Playwright suite, over a production build that keeps its source
 maps, and is joined by line with Vitest's; a line counts when either ran it. The server's files (`hooks.server.ts`, `+server.ts`) run in Node, where the
 browser tests cannot see them, so only unit tests count for those. See [testing.md](testing.md).
+
+**Rust tool version (WPM-T725, WPM-R119).** Pinning the installer alone leaves the coverage tool free
+to change between runs. Use the same exact version for the install request and the check of the
+installed command in the coverage job. An upgrade then has one value to review.
 
 ## WPM-D277 — Give each payroll calculation a new revision
 
@@ -658,8 +674,9 @@ Static MUSL `FROM scratch` API image with `cargo-auditable` and `mmdebstrap` + `
 WPM-R336. A matrix job builds each architecture on a runner of that architecture, starts both images with
 `scripts/container-smoke.sh`, scans them and writes an unsigned bundle whose files are named for the architecture
 (`scripts/container-release.sh --arch ARCH --unsigned`). One job downloads both, signs each
-(`scripts/container-sign.sh`), verifies each offline, pushes `vX.Y.Z-ARCH`, and then publishes `vX.Y.Z` and the commit
-tag as lists holding both (`scripts/container-publish.sh --arch amd64 --arch arm64`). The signatures cover each
+(`scripts/container-sign.sh`), verifies both offline and compares their release identifiers before it pushes `vX.Y.Z-ARCH`, and then publishes `vX.Y.Z` and the commit
+tag as lists holding both (`scripts/container-publish.sh --arch amd64 --arch arm64`; the revision first and the version tags
+last, since WPM-D311). The signatures cover each
 architecture's image digest; the list itself is not signed. Running the workflow by hand does everything up to the first
 push with a throwaway key.
 
@@ -670,3 +687,128 @@ WPM-R335. A restored database and its source can share a deployment name. Pass t
 Keep the service's normal configuration precedence elsewhere. Use the container ID returned by Podman.
 Give scratch databases and role checks unique names and record ownership only after creation succeeds.
 The restore drill exercises the standard role names, so reserve both together or refuse the run.
+
+## WPM-D292 — The mentorship overview is a privileged, scoped read (2026-12-31)
+
+The overview names people and who mentors whom, so it is not one of the open aggregates. It is read by privileged callers, for
+the organizations they may list (WPM-D242), and a pairing shows only when both its people are in them. The owner may change
+this to an open read of counts alone.
+
+## WPM-D293 — A band distribution needs five people (2026-12-31)
+
+`GET /api/assessments/analytics` counts the sittings of the caller's organizations and gives a scale's band distribution only
+when at least five people have a banded result on it, naming the scales it withholds. Five is the floor of pulse results. The
+route stays open. Comparing two readings can still tell a reader who knows the other results what a newly added one was; nothing
+is kept to prevent that. The owner may raise the floor or make the route privileged.
+
+## WPM-D294 — Deleting a worker record does not end what can be asked of it (2026-12-31)
+
+A soft-deleted worker can still be read by subject access and erased, whatever status the record was deleted in: nothing is
+employed through a deleted record. The retention sweep erases a worker whose record is past its horizon, with a ledger entry,
+before it removes the row. The owner may instead have deletion refused while employment is open.
+
+## WPM-D295 — A message says whose names it holds (2026-12-31)
+
+A notification that names somebody records their id in its data (`worker_pid`, and `also_worker_pid` for a second), and
+erasing that person removes it, whoever it was sent to. Messages written earlier were linked from the records they came from;
+where a name could not be linked it was taken out of the text, or the message removed. Notifications still have no retention
+horizon. The owner may give them one.
+
+## WPM-D296 — Erasing a worker erases their own applicant record (2026-12-31)
+
+A hire records the person reference on the applicant record. Erasing a worker scrubs the applicant record with that reference,
+the notes on its applications and interviews, and its assessments, unless another live worker record of the same person still
+needs them. The application rows stay as the history of the vacancy. Erasing an applicant who was never hired is still a
+separate route that is not built. The owner may change what stays.
+
+## WPM-D297 — What was written about a swept applicant goes too (2026-12-31)
+
+When the retention sweep has scrubbed or removed an applicant record, it clears the notes on their applications and interviews
+and deletes their assessments. A record with no consent date is swept once the recruitment horizon has passed since the last
+change to it or to an application of theirs, while no application is open. This is a starting point, not legal advice; the owner
+may choose another horizon or require a consent date.
+
+## WPM-D298 — Withheld counts of people hide at least the floor between them (2026-12-31)
+
+In the organization diff and the equality summary, hiding one more cell is not enough: two groups of one show as a total of two,
+which is one each. Cells are withheld until those hidden hold at least the floor together, or the total goes. It costs some
+figures that could have been shown in a small organization. The owner may return to the one extra cell.
+
+## WPM-D310 — Overtime reads the post held in the period (2026-12-31)
+
+A payroll run and the overtime check take each worker's grade and seat from the post tenures (`position_holders`), not only
+from the post held today: a leaver whose post was freed, and a mover, keep the premium of the post they worked in. A tenure
+touching the period wins, the latest-reaching one first; where none does, the earliest recorded after it. *Rejected:* the
+post held today (a freed or changed post silently drops or changes the premium). The owner may change this, for example to
+split a period between two posts by time entry.
+
+## WPM-D315 — Nobody sets their own pay or employment status (2026-12-31)
+
+A caller with the power to write worker records is refused on their own pay and employment status; see
+[auth.md](auth.md). The owner may change this.
+
+## WPM-D313 — Wellbeing uptake withholds a small group (2026-12-31)
+
+The uptake view names nobody, but a count over one or two people can still be read as theirs, the more so once it covers one
+organization. A rule that somebody, but fewer than five, answered is withheld whole; a rule nobody answered still shows its
+zeroes. Five is the floor the pulse uses. *Rejected:* withholding single cells (the rate and the other cells give them back).
+The owner may change the floor, or remove it.
+
+## Decision index
+
+<!-- begin topic index -->
+
+| File | IDs |
+| --- | --- |
+| [absence-and-line-managers.md](absence-and-line-managers.md) | WPM-D121, WPM-D122, WPM-D123, WPM-D124 |
+| [audit.md](audit.md) | WPM-D107 |
+| [auth.md](auth.md) | WPM-D222, WPM-D290 |
+| [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md) | WPM-D246, WPM-D247, WPM-D248 |
+| [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) | WPM-D238, WPM-D239, WPM-D240, WPM-D241, WPM-D314 |
+| [communication-and-leadership.md](communication-and-leadership.md) | WPM-D35, WPM-D36, WPM-D105, WPM-D301 |
+| [containerization-in-wpm.md](containerization-in-wpm.md) | WPM-D278, WPM-D279, WPM-D280, WPM-D281, WPM-D311 |
+| [cross-app-bridges.md](cross-app-bridges.md) | WPM-D134, WPM-D135, WPM-D136, WPM-D138, WPM-D139, WPM-D140, WPM-D141, WPM-D146, WPM-D147, WPM-D148 |
+| [disability-and-adjustments.md](disability-and-adjustments.md) | WPM-D125, WPM-D126, WPM-D127 |
+| [expense-claims.md](expense-claims.md) | WPM-D42 |
+| [github-pages-site.md](github-pages-site.md) | WPM-D150, WPM-D175, WPM-D194, WPM-D201, WPM-D249, WPM-D250, WPM-D265 |
+| [help-and-learning.md](help-and-learning.md) | WPM-D191, WPM-D192 |
+| [human-capital-reporting.md](human-capital-reporting.md) | WPM-D100 |
+| [individual-goals.md](individual-goals.md) | WPM-D163, WPM-D164, WPM-D165, WPM-D166, WPM-D177, WPM-D180, WPM-D181, WPM-D182 |
+| [integrations.md](integrations.md) | WPM-D101, WPM-D102, WPM-D106, WPM-D145, WPM-D270, WPM-D288 |
+| [job-levels.md](job-levels.md) | WPM-D39, WPM-D40 |
+| [joiners-and-leavers.md](joiners-and-leavers.md) | WPM-D34 |
+| [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md) | WPM-D231, WPM-D232, WPM-D233, WPM-D234, WPM-D235, WPM-D236, WPM-D237, WPM-D289, WPM-D302 |
+| [learning-economics.md](learning-economics.md) | WPM-D172, WPM-D173, WPM-D174 |
+| [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md) | WPM-D197, WPM-D198, WPM-D199, WPM-D200 |
+| [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md) | WPM-D245 |
+| [local-ci-cd.md](local-ci-cd.md) | WPM-D171 |
+| [locales-x-for-roles/index.md](locales-x-for-roles/index.md) | WPM-D79 |
+| [mhra.md](mhra.md) | WPM-D137 |
+| [mobile-apps.md](mobile-apps.md) | WPM-D224, WPM-D225, WPM-D226, WPM-D227, WPM-D228, WPM-D229, WPM-D275 |
+| [operations-and-governance.md](operations-and-governance.md) | WPM-D60, WPM-D61, WPM-D62, WPM-D63, WPM-D64, WPM-D84, WPM-D86 |
+| [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md) | WPM-D242, WPM-D243, WPM-D244, WPM-D259, WPM-D271, WPM-D312 |
+| [pay-scales.md](pay-scales.md) | WPM-D38, WPM-D41 |
+| [pay-transparency.md](pay-transparency.md) | WPM-D99 |
+| [payroll-compensation.md](payroll-compensation.md) | WPM-D108, WPM-D256, WPM-D257, WPM-D277 |
+| [people-directory-and-cover.md](people-directory-and-cover.md) | WPM-D29, WPM-D30, WPM-D31 |
+| [plan.md](plan.md) | WPM-D45, WPM-D46, WPM-D47, WPM-D48, WPM-D49, WPM-D50, WPM-D51, WPM-D53, WPM-D56, WPM-D57, WPM-D58, WPM-D59, WPM-D66, WPM-D67, WPM-D68, WPM-D71, WPM-D72, WPM-D73, WPM-D103, WPM-D110, WPM-D111 |
+| [positions.md](positions.md) | WPM-D104 |
+| [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md) | WPM-D251, WPM-D252, WPM-D253, WPM-D254 |
+| [ppm-issues-and-changes.md](ppm-issues-and-changes.md) | WPM-D65, WPM-D142 |
+| [production-readiness.md](production-readiness.md) | WPM-D52, WPM-D54, WPM-D78, WPM-D80, WPM-D81, WPM-D82, WPM-D83, WPM-D88, WPM-D89, WPM-D90, WPM-D95, WPM-D96, WPM-D97, WPM-D98, WPM-D195, WPM-D221, WPM-D272, WPM-D273 |
+| [rust-axum-stack.md](rust-axum-stack.md) | WPM-D183, WPM-D184, WPM-D185, WPM-D186, WPM-D187, WPM-D188, WPM-D189, WPM-D190, WPM-D193, WPM-D202, WPM-D203 |
+| [self-service-and-worker-requests.md](self-service-and-worker-requests.md) | WPM-D74, WPM-D75, WPM-D76, WPM-D77, WPM-D264, WPM-D269 |
+| [sfia.md](sfia.md) | WPM-D69, WPM-D70 |
+| [skills-and-training.md](skills-and-training.md) | WPM-D32, WPM-D33, WPM-D91, WPM-D92, WPM-D109 |
+| [staff-records-and-pay.md](staff-records-and-pay.md) | WPM-D112, WPM-D113, WPM-D114, WPM-D115, WPM-D116, WPM-D117, WPM-D118, WPM-D119, WPM-D120, WPM-D167, WPM-D168, WPM-D176 |
+| [statutory-pay-protections.md](statutory-pay-protections.md) | WPM-D154, WPM-D155, WPM-D156, WPM-D157, WPM-D158, WPM-D159, WPM-D160, WPM-D161, WPM-D162, WPM-D169, WPM-D170, WPM-D179, WPM-D276 |
+| [strategic-workforce-planning.md](strategic-workforce-planning.md) | WPM-D26, WPM-D27, WPM-D28 |
+| [succession-deputies-and-acting-up.md](succession-deputies-and-acting-up.md) | WPM-D128, WPM-D129, WPM-D130, WPM-D131, WPM-D132, WPM-D133 |
+| [supplier-assurance.md](supplier-assurance.md) | WPM-D214, WPM-D215, WPM-D216, WPM-D217, WPM-D218, WPM-D219, WPM-D220 |
+| [themes-and-contrast.md](themes-and-contrast.md) | WPM-D196 |
+| [tolerances.md](tolerances.md) | WPM-D93, WPM-D94 |
+| [worker-matching.md](worker-matching.md) | WPM-D85, WPM-D87 |
+| [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) | WPM-D207, WPM-D208, WPM-D209, WPM-D210, WPM-D211, WPM-D212, WPM-D213, WPM-D284, WPM-D285, WPM-D286, WPM-D287, WPM-D300, WPM-D303, WPM-D304, WPM-D305, WPM-D306, WPM-D307, WPM-D308, WPM-D309 |
+| [worldwide.md](worldwide.md) | WPM-D143, WPM-D144, WPM-D149, WPM-D151, WPM-D152, WPM-D153, WPM-D204, WPM-D205, WPM-D206, WPM-D255 |
+
+<!-- end topic index -->

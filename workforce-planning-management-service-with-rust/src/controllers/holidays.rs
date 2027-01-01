@@ -67,7 +67,8 @@ async fn list(
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, organization_ref, region, year, name,
                   natural_on, observed_on, source, recorded_by
            FROM holidays
-           WHERE organization_ref = $1 AND ($2::text IS NULL OR region = $2) AND ($3::int IS NULL OR year = $3)
+           WHERE organization_ref = $1 AND ($2::text IS NULL OR region = $2)
+             AND ($3::int IS NULL OR year = $3 OR EXTRACT(YEAR FROM observed_on) = $3)
            ORDER BY observed_on, name"#,
         q.organization,
         q.region,

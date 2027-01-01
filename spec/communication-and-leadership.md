@@ -44,6 +44,10 @@ scrolling, on an iPad.*
   1620 device pixels = 1080 × 810 CSS pixels at 2×**. Sizes are in `em` off
   the viewport's short side with a grid that shares the height, so the same
   layout fits that screen and a literal 2160 × 1620 one.
+- **Which organizations** (WPM-D301): for a reader of one organization the
+  succession gaps, metrics and insights are asked for by that organization;
+  for a reader of several, the screen says that the figures cover every
+  organization they can see.
 - No new numbers: the figures are the existing views. A figure that cannot be
   loaded shows "—", never 0. The trend is month-end headcount computed from
   hire and termination dates, so it needs no snapshot job.
@@ -77,6 +81,8 @@ next.*
   It adds no figures of its own; it is tested at its target viewport(s) for
   page scroll **and** for any tile clipping its own content (tiles hide
   overflow, so a page-level check alone would miss it).
+- **WPM-D301 The CEO dashboard has no organization picker.** The open-requisitions read takes no organization, so a picker
+  would mix scopes. With one organization the other reads name it; with several the screen says it covers them all.
 
 ## Policies and acknowledgements (WPM-R156; spec round WPM-T268, built WPM-T283)
 
@@ -118,9 +124,9 @@ policy text**), `rules::policy` (pure), `controllers/policies.rs`.
   audited (`policy_renamed`) in the same transaction, and refused if the audit cannot be written.
 - **The reminder (WPM-T291).** The task `policy_reminders [days_ahead:0-30] [as_of:YYYY-MM-DD]` (default 3 calendar days) tells a
   worker, by an in-app notification of kind `policy_due`, that the newest version in force aimed at them is waiting, once its day due
-  is within the window or has passed (`rules::policy::remind_now`). Once per worker and version: a re-run sends nothing twice. Nobody
+  is within the window or has passed (`rules::policy::remind_now`). Even overlapping runs send and count only one reminder per worker and version (WPM-T851). Nobody
   who has acknowledged, was not employed that day or has been erased is told. The message names the policy and the day due and holds
-  no policy text; it forces nothing. The task is **not scheduled**: the operator runs it daily (`spec/operations/deployment.md`).
+  no policy text; it forces nothing. The service scheduler runs it daily when enabled ([deployment](operations/deployment.md)).
 - **Not built:** role-profile audiences; an acknowledgement requirement on joiners' checklists; the document reached through WPM (only
   the reference is held); a second reminder for a version that stays unacknowledged; a manager's reminder about their team.
 

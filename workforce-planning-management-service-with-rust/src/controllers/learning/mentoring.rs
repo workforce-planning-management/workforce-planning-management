@@ -215,5 +215,8 @@ pub(super) async fn get_mentorship(
     )
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    format::json(serde_json::json!({ "mentorship": mentorship, "sessions": sessions }))
+    format::json(serde_json::json!({
+        "mentorship": crate::controllers::row_json(&mentorship)?,
+        "sessions": crate::controllers::rows_json(&sessions)?,
+    }))
 }

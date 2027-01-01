@@ -455,6 +455,263 @@ async fn payroll_runs_share_one_organization_boundary() {
     .await;
 }
 
+/// One organization's people and the records about them that a write names.
+struct Records {
+    worker: uuid::Uuid,
+    colleague: uuid::Uuid,
+    review: uuid::Uuid,
+    training: uuid::Uuid,
+    succession: uuid::Uuid,
+    successor: uuid::Uuid,
+    placement: uuid::Uuid,
+    appraisal: uuid::Uuid,
+    assignment: uuid::Uuid,
+}
+
+async fn records_of(
+    ctx: &axa::AppContext,
+    org: &str,
+    cycle: uuid::Uuid,
+    programme: uuid::Uuid,
+) -> Records {
+    let pool = workforce_planning_management::db::pool(ctx);
+    let run = |query: String| async move {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(query.clone()))
+            .execute(pool)
+            .await
+            .unwrap_or_else(|e| panic!("{query}: {e}"));
+    };
+    let [
+        worker,
+        colleague,
+        review,
+        training,
+        succession,
+        successor,
+        placement,
+        appraisal,
+        shift,
+        assignment,
+    ] = std::array::from_fn(|_| uuid::Uuid::new_v4());
+    for pid in [worker, colleague] {
+        run(format!(
+            "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on) VALUES ('{pid}', 'person:{pid}', '{org}', '{pid}', 'Scoped', 'active', 'permanent', 'engineering', 'Engineer', 100, '2020-01-05')"
+        ))
+        .await;
+    }
+    run(format!(
+        "INSERT INTO reviews (pid, cycle_pid, kind, worker_pid, reviewer_ref, status) VALUES ('{review}', '{cycle}', 'performance', '{worker}', 'worker:{colleague}', 'draft');
+         INSERT INTO training_enrollments (pid, worker_pid, course_ref, status) VALUES ('{training}', '{worker}', 'course:{training}', 'enrolled');
+         INSERT INTO succession_plans (pid, role_title, department, criticality, incumbent_pid) VALUES ('{succession}', 'Lead', 'engineering', 3, '{worker}');
+         INSERT INTO succession_candidates (pid, plan_pid, worker_pid, readiness, rank) VALUES ('{successor}', '{succession}', '{colleague}', 'ready_now', 1);
+         INSERT INTO program_placements (pid, program_pid, worker_pid, started_on, status, off_the_job_hours, outcome) VALUES ('{placement}', '{programme}', '{worker}', '2026-01-05', 'active', 0, 'pending');
+         INSERT INTO appraisals (pid, worker_pid, competencies, status) VALUES ('{appraisal}', '{worker}', '[\"teamwork\"]', 'draft');
+         INSERT INTO shifts (pid, department, starts_at, ends_at, required_headcount) VALUES ('{shift}', 'scope-{org}', '2027-03-01T09:00:00Z', '2027-03-01T17:00:00Z', 1);
+         INSERT INTO shift_assignments (pid, shift_pid, worker_pid) VALUES ('{assignment}', '{shift}', '{worker}')"
+    ))
+    .await;
+    Records {
+        worker,
+        colleague,
+        review,
+        training,
+        succession,
+        successor,
+        placement,
+        appraisal,
+        assignment,
+    }
+}
+
+/// Every write of development, talent, adjustment, appraisal and rota records about a named person needs that person's
+/// organization in the caller's scope (WPM-R302), and the rota names no assignee outside it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one table of writes, tried in one organization and then in the caller's own
+async fn a_write_about_a_person_of_another_organization_is_not_found() {
+    let (_keys, kid) = init_scope_env();
+    let member_p = uuid::Uuid::new_v4();
+    let as_member = bearer(sign_as(&kid, &member_p.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-writes", &[("svc", &["true"])]));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &member_p.to_string(), &mine, "member").await;
+        let made = |path: &'static str, body: Value| {
+            let request = &request;
+            let svc = svc.clone();
+            async move {
+                let answer = request.post(path).add_header("authorization", svc).json(&body).await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                uuid::Uuid::parse_str(answer.json::<Value>()["pid"].as_str().unwrap()).unwrap()
+            }
+        };
+        let cycle = made(
+            "/api/review-cycles",
+            json!({ "name": uuid::Uuid::new_v4(), "period_start": "2026-01-01", "period_end": "2026-12-31" }),
+        )
+        .await;
+        let programme = made(
+            "/api/early-career-programs",
+            json!({ "name": uuid::Uuid::new_v4(), "kind": "internship", "duration_months": 6 }),
+        )
+        .await;
+        let pipeline = made(
+            "/api/talent-pipelines",
+            json!({ "name": uuid::Uuid::new_v4(), "purpose": "succession", "target_job_title": "Lead", "target_department": "engineering" }),
+        )
+        .await;
+        let own = records_of(&ctx, &mine, cycle, programme).await;
+        let other = records_of(&ctx, &theirs, cycle, programme).await;
+
+        let writes = |r: &Records| -> Vec<(&'static str, String, Value)> {
+            let worker = r.worker;
+            vec![
+                ("POST", format!("/api/review-cycles/{cycle}/reviews"), json!({ "worker_pid": worker, "reviewer_ref": format!("worker:{}", r.colleague) })),
+                ("POST", format!("/api/reviews/{}/feedback", r.review), json!({ "author_ref": format!("worker:{}", r.colleague), "content": "Clear notes." })),
+                ("POST", format!("/api/workers/{worker}/training-enrollments"), json!({ "course_ref": format!("course:{}", uuid::Uuid::new_v4()) })),
+                ("PUT", format!("/api/training-enrollments/{}", r.training), json!({ "status": "in_progress" })),
+                ("POST", "/api/succession-plans".to_string(), json!({ "role_title": "Deputy", "department": "engineering", "criticality": 2, "incumbent_pid": worker })),
+                ("POST", format!("/api/succession-plans/{}/candidates", r.succession), json!({ "worker_pid": own.worker, "readiness": "ready_now" })),
+                ("PUT", format!("/api/succession-candidates/{}", r.successor), json!({ "rank": 2 })),
+                ("POST", format!("/api/workers/{worker}/development-plans"), json!({ "kind": "upskill", "items": [] })),
+                ("POST", format!("/api/talent-pipelines/{pipeline}/members"), json!({ "subject_kind": "worker", "subject_pid": worker })),
+                ("POST", format!("/api/early-career-programs/{programme}/placements"), json!({ "worker_pid": worker, "started_on": "2027-01-04" })),
+                ("POST", format!("/api/early-career-programs/{programme}/placements"), json!({ "worker_pid": own.colleague, "supervisor_pid": worker, "started_on": "2027-02-01" })),
+                ("POST", format!("/api/program-placements/{}/hours", r.placement), json!({ "hours": 2 })),
+                ("POST", format!("/api/program-placements/{}/status", r.placement), json!({ "to": "completed" })),
+                ("POST", format!("/api/workers/{worker}/adjustment-requests"), json!({ "category": "equipment", "barrier": "Glare", "impact": "Slow reading", "adjustment": "A screen filter" })),
+                ("POST", format!("/api/workers/{worker}/appraisals"), json!({ "competencies": ["teamwork"] })),
+                ("POST", format!("/api/appraisals/{}/nominations", r.appraisal), json!({ "rater_pid": r.colleague, "group": "peer" })),
+                ("POST", format!("/api/appraisals/{}/status", r.appraisal), json!({ "to": "cancelled" })),
+                ("DELETE", format!("/api/shift-assignments/{}", r.assignment), Value::Null),
+            ]
+        };
+        let send = |method: &'static str, path: String, body: Value| {
+            let request = &request;
+            let token = as_member.clone();
+            async move {
+                let call = match method {
+                    "PUT" => request.put(&path),
+                    "DELETE" => request.delete(&path),
+                    _ => request.post(&path),
+                }
+                .add_header("authorization", token);
+                if body.is_null() { call.await } else { call.json(&body).await }
+            }
+        };
+
+        let rota = |token: String, org: String| {
+            let request = &request;
+            async move {
+                let answer = request
+                    .get(&format!("/api/shifts?department=scope-{org}"))
+                    .add_header("authorization", token)
+                    .await;
+                assert_eq!(answer.status_code(), 200, "{}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+        let seen = rota(as_member.clone(), theirs.clone()).await;
+        assert_eq!(seen[0]["assignments"], json!([]), "{seen}");
+        assert_eq!(seen[0]["cover"], rota(svc.clone(), theirs.clone()).await[0]["cover"], "the count stays: {seen}");
+        let seen = rota(as_member.clone(), mine.clone()).await;
+        assert_eq!(seen[0]["assignments"].as_array().unwrap().len(), 1, "{seen}");
+
+        for (method, path, body) in writes(&other) {
+            let answer = send(method, path.clone(), body).await;
+            assert_eq!(answer.status_code(), 404, "{method} {path}: {}", answer.text());
+        }
+        // The same writes about the caller's own organization are not refused for scope, so the table is a true one.
+        for (method, path, body) in writes(&own) {
+            let answer = send(method, path.clone(), body).await;
+            // An appraisal with no raters yet has no next step: the domain's refusal, which follows the scope check.
+            let expected = if path.starts_with("/api/appraisals/") && path.ends_with("/status") { 422 } else { 200 };
+            assert_eq!(answer.status_code(), expected, "{method} {path}: {}", answer.text());
+        }
+    })
+    .await;
+}
+
+/// Wellbeing uptake counts the reader's own organizations, and says nothing about fewer than five people (WPM-R25, WPM-R302).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn uptake_counts_the_readers_organizations_and_withholds_a_small_group() {
+    let (_keys, kid) = init_scope_env();
+    let reader = uuid::Uuid::new_v4();
+    let as_reader = bearer(sign_as(&kid, &reader.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-uptake", &[("svc", &["true"])]));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &reader.to_string(), &mine, "hr_admin").await;
+        member(&ctx, &reader.to_string(), &theirs, "member").await;
+        let rule = || {
+            let request = &request;
+            let svc = svc.clone();
+            async move {
+                let answer = request
+                    .post("/api/wellbeing-entitlements")
+                    .add_header("authorization", svc)
+                    .json(&json!({ "name": uuid::Uuid::new_v4(), "description": "Signpost" }))
+                    .await;
+                assert_eq!(answer.status_code(), 200, "{}", answer.text());
+                answer.json::<Value>()["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let (wide, narrow) = (rule().await, rule().await);
+        for (rule, org, response, people) in [
+            (&wide, &mine, "booked", 5),
+            (&wide, &theirs, "declined", 2),
+            (&narrow, &mine, "done", 2),
+        ] {
+            for _ in 0..people {
+                let pid = uuid::Uuid::new_v4();
+                sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                    "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on) VALUES ('{pid}', 'person:{pid}', '{org}', '{pid}', 'Uptake', 'active', 'permanent', 'engineering', 'Engineer', 100, '2020-01-05');
+                     INSERT INTO entitlement_acknowledgements (pid, entitlement_pid, worker_pid, response, responded_on) VALUES (gen_random_uuid(), '{rule}', '{pid}', '{response}', '2026-12-01')"
+                )))
+                .execute(workforce_planning_management::db::pool(&ctx))
+                .await
+                .unwrap();
+            }
+        }
+        let read = |token: String| {
+            let request = &request;
+            async move {
+                let answer = request.get("/api/wellbeing/uptake").add_header("authorization", token).await;
+                assert_eq!(answer.status_code(), 200, "{}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+        let row = |view: &Value, rule: &str| {
+            view["entitlements"].as_array().unwrap().iter().find(|r| r["entitlement_pid"] == rule).cloned().unwrap()
+        };
+        let view = read(as_reader.clone()).await;
+        let seen = row(&view, &wide);
+        assert_eq!(seen["by_response"]["booked"], 5, "{seen}");
+        assert_eq!(seen["by_response"]["declined"], 0, "{seen}");
+        assert_eq!(seen["uptake_rate"]["denominator"], 5, "{seen}");
+        assert_eq!(seen["suppressed"], false, "{seen}");
+        let seen = row(&view, &narrow);
+        assert_eq!(seen["suppressed"], true, "{seen}");
+        for field in ["by_response", "uptake_rate", "enrolment_conversion"] {
+            assert!(seen[field].is_null(), "{field}: {seen}");
+        }
+        assert_eq!(view["floor"], 5);
+        let seen = row(&read(svc.clone()).await, &wide);
+        assert_eq!(seen["by_response"]["declined"], 2, "{seen}");
+        assert_eq!(seen["uptake_rate"]["denominator"], 7, "{seen}");
+    })
+    .await;
+}
+
 /// A manager change by a caller scoped to one organization needs one database connection at a time (WPM-R304): with every
 /// other connection taken it still answers, in scope and out.
 #[tokio::test]
@@ -668,6 +925,34 @@ async fn a_list_across_organizations_shows_a_reader_their_own() {
             pids(&memberships.json(), "organization_ref"),
             std::collections::BTreeSet::from([mine.clone()])
         );
+
+        // A plain membership elsewhere shows nothing more of the person there (WPM-R302).
+        let both = uuid::Uuid::new_v4();
+        member(&ctx, &both.to_string(), &mine, "hr_admin").await;
+        member(&ctx, &both.to_string(), &theirs, "member").await;
+        let seen = request
+            .get(&format!("/api/organization-memberships?person_ref=person:{shared}"))
+            .add_header("authorization", bearer(sign_as(&kid, &both.to_string(), &[])))
+            .await;
+        assert_eq!(seen.status_code(), 200, "{}", seen.text());
+        assert_eq!(
+            pids(&seen.json(), "organization_ref"),
+            std::collections::BTreeSet::from([mine.clone()])
+        );
+
+        // Nor on a read that the HR role alone opens: the plain membership is not a duty in that organization.
+        for (side, expected) in [(&inside, 200), (&outside, 403)] {
+            for path in [
+                format!("/api/audits/{}", side.worker),
+                format!("/api/candidates/{}/subject-access", side.candidate),
+            ] {
+                let answer = request
+                    .get(&path)
+                    .add_header("authorization", bearer(sign_as(&kid, &both.to_string(), &[])))
+                    .await;
+                assert_eq!(answer.status_code(), expected, "HR of one, member of the other, {path}: {}", answer.text());
+            }
+        }
 
         // A count that names nobody is still of the reader's own people.
         let answer = body("/api/mobility/interest-summary").await;
@@ -909,6 +1194,335 @@ async fn a_list_shows_every_organization_to_a_persona_who_may_open_each_record()
             let text = get("/api/health-requirements/compliance", token).await;
             assert!(text.contains("finance"), "{who}: {text}");
         }
+    })
+    .await;
+}
+
+/// What the workforce-intelligence views count, and what a sitting list and the payroll runs show, stop at the caller's
+/// organizations (WPM-R302): a member sees the figures of their own, may name one of them, and is answered `404` for another;
+/// a service token names either.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one pair of organizations read by every view
+async fn a_view_counts_the_organizations_the_caller_sees() {
+    let (_keys, kid) = init_scope_env();
+    let reader = uuid::Uuid::new_v4();
+    let token = bearer(sign_as(&kid, &reader.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-views", &[("svc", &["true"])]));
+    let health = bearer(sign_as(
+        &kid,
+        &uuid::Uuid::new_v4().to_string(),
+        &[("occupational_health", &["true"])],
+    ));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &reader.to_string(), &mine, "hr_admin").await;
+        let (shared, pipeline) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let run = |query: String| async move {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(query.clone()))
+                .execute(pool)
+                .await
+                .unwrap_or_else(|e| panic!("{query}: {e}"));
+        };
+        for query in [
+            format!("INSERT INTO skills (pid, name, category) VALUES ('{shared}', '{shared}', 'technical')"),
+            format!("INSERT INTO assessment_instruments (pid, name, category) VALUES ('{shared}', '{shared}', 'cognitive')"),
+            format!("INSERT INTO talent_pipelines (pid, name, purpose) VALUES ('{pipeline}', '{shared}', 'leadership')"),
+        ] {
+            run(query).await;
+        }
+        let inside = side(&ctx, &mine, &shared.to_string(), pipeline).await;
+        let outside = side(&ctx, &theirs, &shared.to_string(), pipeline).await;
+        // The other organization is larger: two people report to its one, it has filled a vacancy, and it has a plan and a sitting.
+        let other = outside.worker;
+        for n in 0..2 {
+            run(format!(
+                "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on, manager_pid) VALUES (gen_random_uuid(), 'person:' || gen_random_uuid(), '{theirs}', '{}-{n}', 'Report', 'active', 'permanent', 'finance', 'Clerk', 100, CURRENT_DATE - 10, '{other}')",
+                other.simple()
+            ))
+            .await;
+        }
+        for query in [
+            format!("INSERT INTO requisitions (pid, organization_ref, job_title, department, status, basis, opened_on, filled_on, headcount) VALUES (gen_random_uuid(), '{theirs}', 'Clerk', 'finance', 'filled', 'permanent', CURRENT_DATE - 40, CURRENT_DATE - 10, 1)"),
+            format!("INSERT INTO development_plans (pid, worker_pid, kind, status) VALUES (gen_random_uuid(), '{other}', 'growth', 'active')"),
+            format!("INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid, status) VALUES (gen_random_uuid(), '{shared}', 'worker', '{other}', 'completed')"),
+        ] {
+            run(query).await;
+        }
+
+        let ask = |path: String, token: String| {
+            let request = &request;
+            async move { request.get(&path).add_header("authorization", token).await }
+        };
+        let body = |path: String, token: String| {
+            let answer = ask(path.clone(), token);
+            async move {
+                let answer = answer.await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+        let view = |name: &str| format!("/api/workforce-intelligence/{name}");
+        let incumbents = |gaps: &Value| -> Vec<String> {
+            gaps.as_array().unwrap().iter().map(|g| g["incumbent_pid"].as_str().unwrap().to_string()).collect()
+        };
+
+        // The member sees their own organization's figures, asked for by name or not.
+        for path in [view("metrics"), view(&format!("metrics?organization={mine}"))] {
+            let metrics = body(path, token.clone()).await;
+            assert_eq!(metrics["headcount"]["closing"], 1, "{metrics}");
+            assert_eq!(metrics["starters"], 0, "{metrics}");
+            assert!(metrics["span_of_control"].is_null(), "{metrics}");
+            assert!(metrics["time_to_fill"].is_null(), "{metrics}");
+        }
+        let overview = body(view("overview"), token.clone()).await;
+        assert_eq!(overview["headcount"], 1, "{overview}");
+        assert_eq!(overview["fte_percent_total"], 100, "{overview}");
+        assert_eq!(overview["by_department"], json!({ "engineering": 1 }), "{overview}");
+        assert_eq!(overview["spans_of_control"], json!([]), "{overview}");
+        let capability = body(view("capability"), token.clone()).await;
+        assert_eq!(capability["headcount"], 1, "{capability}");
+        assert_eq!(capability["people_with_a_declared_gap"], 1, "{capability}");
+        assert_eq!(capability["development_plans_by_kind"], json!({}), "{capability}");
+        assert!(
+            capability["assessment_coverage"].as_array().unwrap().iter().all(|c| c["workers_assessed"] == 0),
+            "{capability}"
+        );
+        let analysis = body(view("capability-analysis"), token.clone()).await;
+        assert_eq!(analysis["headcount"], 1, "{analysis}");
+        let succession = body(view("succession"), token.clone()).await;
+        assert_eq!(succession["plans"], 1, "{succession}");
+        assert!(!succession.to_string().contains(&other.to_string()), "{succession}");
+        let pipelines = body(view("pipelines"), token.clone()).await;
+        assert_eq!(pipelines["live_across_pipelines"], 2, "{pipelines}");
+        for path in ["/api/succession-plans/gaps".to_string(), format!("/api/succession-plans/gaps?organization={mine}")] {
+            let answer = body(path, token.clone()).await;
+            assert_eq!(incumbents(&answer["gaps"]), vec![inside.worker.to_string()], "{answer}");
+        }
+
+        // Another organization is not found, for a member and for occupational health.
+        for path in [
+            view(&format!("metrics?organization={theirs}")),
+            view(&format!("insights?organization={theirs}")),
+        ] {
+            assert_eq!(ask(path.clone(), token.clone()).await.status_code(), 404, "{path}");
+            assert_eq!(ask(path.clone(), health.clone()).await.status_code(), 404, "{path}");
+        }
+        let gaps = format!("/api/succession-plans/gaps?organization={theirs}");
+        assert_eq!(ask(gaps, token.clone()).await.status_code(), 404);
+
+        // A service token names either organization and is given that one alone.
+        let metrics = body(view(&format!("metrics?organization={theirs}")), svc.clone()).await;
+        assert_eq!(metrics["headcount"]["closing"], 3, "{metrics}");
+        assert_eq!(metrics["starters"], 2, "{metrics}");
+        assert_eq!(metrics["span_of_control"]["max"], 2, "{metrics}");
+        assert_eq!(metrics["time_to_fill"]["requisitions"], 1, "{metrics}");
+        let answer = body(format!("/api/succession-plans/gaps?organization={theirs}"), svc.clone()).await;
+        assert_eq!(incumbents(&answer["gaps"]), vec![other.to_string()], "{answer}");
+    })
+    .await;
+}
+
+/// The sittings of an application are read within its vacancy's organization, and payroll runs across organizations by the
+/// four personas only: occupational health sees those of its memberships (WPM-R302).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+async fn an_applications_sittings_and_a_payroll_run_stay_in_their_organization() {
+    let (_keys, kid) = init_scope_env();
+    let reader = uuid::Uuid::new_v4();
+    let token = bearer(sign_as(&kid, &reader.to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-sittings", &[("svc", &["true"])]));
+    // Occupational health who is also HR of one organization.
+    let health_p = uuid::Uuid::new_v4();
+    let health = bearer(sign_as(
+        &kid,
+        &health_p.to_string(),
+        &[("occupational_health", &["true"])],
+    ));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &reader.to_string(), &mine, "hr_admin").await;
+        member(&ctx, &health_p.to_string(), &mine, "hr_admin").await;
+        let (shared, pipeline) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        let pool = workforce_planning_management::db::pool(&ctx);
+        for query in [
+            format!("INSERT INTO skills (pid, name, category) VALUES ('{shared}', '{shared}', 'technical')"),
+            format!("INSERT INTO assessment_instruments (pid, name, category) VALUES ('{shared}', '{shared}', 'cognitive')"),
+            format!("INSERT INTO talent_pipelines (pid, name, purpose) VALUES ('{pipeline}', '{shared}', 'leadership')"),
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(query)).execute(pool).await.unwrap();
+        }
+        let inside = side(&ctx, &mine, &shared.to_string(), pipeline).await;
+        let outside = side(&ctx, &theirs, &shared.to_string(), pipeline).await;
+        let ask = |path: String, token: String| {
+            let request = &request;
+            async move { request.get(&path).add_header("authorization", token).await }
+        };
+        let body = |path: String, token: String| {
+            let answer = ask(path.clone(), token);
+            async move {
+                let answer = answer.await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+
+        // The sittings of an application are read within its vacancy's organization.
+        let application = |candidate: uuid::Uuid| async move {
+            sqlx::query_scalar::<_, uuid::Uuid>("SELECT pid FROM applications WHERE candidate_pid = $1")
+                .bind(candidate)
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        };
+        let own = format!("/api/applications/{}/assessments", application(inside.candidate).await);
+        let others = format!("/api/applications/{}/assessments", application(outside.candidate).await);
+        body(own, token.clone()).await;
+        assert_eq!(ask(others.clone(), token.clone()).await.status_code(), 404);
+        body(others, svc.clone()).await;
+
+        // Payroll runs: occupational health is not one of the personas who act across organizations.
+        let created = request
+            .post("/api/payroll-runs")
+            .add_header("authorization", svc.clone())
+            .json(&json!({ "organization_ref": theirs, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await;
+        assert_eq!(created.status_code(), 200, "{}", created.text());
+        let run_pid = created.json::<Value>()["pid"].as_str().expect("a run").to_string();
+        let listed = body("/api/payroll-runs".to_string(), health.clone()).await;
+        assert!(!listed.to_string().contains(&theirs), "{listed}");
+        assert_eq!(ask(format!("/api/payroll-runs/{run_pid}"), health.clone()).await.status_code(), 404);
+        body(format!("/api/payroll-runs/{run_pid}"), svc.clone()).await;
+    })
+    .await;
+}
+
+/// The mentorship overview is for HR and stops at the caller's organizations (WPM-R302), and the assessment analytics count
+/// the sittings of those organizations only, with a scale's bands shown from five people on it (WPM-D293).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test --test enforcement_org_scope -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one pair of organizations read by both views
+async fn the_mentorship_overview_and_the_band_distribution_stay_in_the_callers_organizations() {
+    let (_keys, kid) = init_scope_env();
+    let (hr, plain) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+    let as_hr = bearer(sign_as(&kid, &hr.to_string(), &[]));
+    let as_plain = bearer(sign_as(&kid, &plain.to_string(), &[]));
+    let as_stranger = bearer(sign_as(&kid, &uuid::Uuid::new_v4().to_string(), &[]));
+    let svc = bearer(sign_as(&kid, "svc-overview", &[("svc", &["true"])]));
+    request::<App, _, _>(|request, ctx| async move {
+        let (mine, theirs) = (
+            format!("organization:{}", uuid::Uuid::new_v4()),
+            format!("organization:{}", uuid::Uuid::new_v4()),
+        );
+        member(&ctx, &hr.to_string(), &mine, "hr_admin").await;
+        member(&ctx, &plain.to_string(), &mine, "member").await;
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let run = |query: String| async move {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(query.clone()))
+                .execute(pool)
+                .await
+                .unwrap_or_else(|e| panic!("{query}: {e}"));
+        };
+        let person = |org: String, name: String| async move {
+            let pid = uuid::Uuid::new_v4();
+            run(format!(
+                "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on) VALUES ('{pid}', 'person:{pid}', '{org}', '{pid}', '{name}', 'active', 'permanent', 'engineering', 'Engineer', 100, '2020-01-01')"
+            ))
+            .await;
+            pid
+        };
+        for (org, tag) in [(&mine, "Near"), (&theirs, "Far")] {
+            let mentor = person(org.clone(), format!("{tag} Mentor {org}")).await;
+            let mentee = person(org.clone(), format!("{tag} Mentee {org}")).await;
+            person(org.clone(), format!("{tag} Unpaired {org}")).await;
+            run(format!(
+                "INSERT INTO mentorships (pid, mentor_pid, mentee_pid, focus, status) VALUES (gen_random_uuid(), '{mentor}', '{mentee}', 'growth', 'active')"
+            ))
+            .await;
+        }
+        let ask = |path: &'static str, token: String| {
+            let request = &request;
+            async move { request.get(path).add_header("authorization", token).await }
+        };
+
+        let overview = "/api/learning/mentorship-overview?unmatched_limit=1000";
+        for refused in [&as_plain, &as_stranger] {
+            assert_eq!(ask(overview, refused.clone()).await.status_code(), 403);
+        }
+        let seen: Value = ask(overview, as_hr.clone()).await.json();
+        assert_eq!(seen["active_pairings"], 1, "{seen}");
+        assert_eq!(seen["unmatched_total"], 1, "{seen}");
+        assert!(seen.to_string().contains("Near Mentor"), "{seen}");
+        assert!(!seen.to_string().contains("Far "), "{seen}");
+        let all: Value = ask(overview, svc.clone()).await.json();
+        assert!(all.to_string().contains(&format!("Near Mentor {mine}")), "{all}");
+        assert!(all.to_string().contains(&format!("Far Mentor {theirs}")), "{all}");
+
+        // Four people of mine and five of theirs have a band on one scale.
+        let instrument = uuid::Uuid::new_v4();
+        let scale = format!("scale_{}", instrument.simple());
+        run(format!(
+            "INSERT INTO assessment_instruments (pid, name, category) VALUES ('{instrument}', '{instrument}', 'cognitive')"
+        ))
+        .await;
+        let sit = |subject: uuid::Uuid, kind: &'static str, application: String, band: &'static str| {
+            let scale = scale.clone();
+            async move {
+                let sitting = uuid::Uuid::new_v4();
+                run(format!(
+                    "INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid, application_pid, status) VALUES ('{sitting}', '{instrument}', '{kind}', '{subject}', {application}, 'completed');
+                     INSERT INTO assessment_results (pid, assessment_pid, scale, band) VALUES (gen_random_uuid(), '{sitting}', '{scale}', '{band}')"
+                ))
+                .await;
+            }
+        };
+        for n in 0..4 {
+            let pid = person(mine.clone(), format!("Near Sitter {n}")).await;
+            sit(pid, "worker", "NULL".to_string(), "high").await;
+        }
+        for n in 0..5 {
+            let pid = person(theirs.clone(), format!("Far Sitter {n}")).await;
+            sit(pid, "worker", "NULL".to_string(), "low").await;
+        }
+        let analytics = "/api/assessments/analytics";
+        for token in [&as_hr, &as_plain] {
+            let seen: Value = ask(analytics, token.clone()).await.json();
+            assert!(seen["band_distribution"].get(&scale).is_none(), "four people: {seen}");
+            assert!(
+                seen["withheld_scales"].as_array().unwrap().iter().any(|s| s == scale.as_str()),
+                "{seen}"
+            );
+            assert_eq!(seen["categories"][0]["total"], 4, "their sittings are not counted: {seen}");
+        }
+        let none: Value = ask(analytics, as_stranger.clone()).await.json();
+        assert_eq!(none["categories"], json!([]), "{none}");
+        assert_eq!(none["withheld_scales"], json!([]), "{none}");
+
+        // The fifth is an applicant to a vacancy of mine.
+        let (requisition, application, candidate) =
+            (uuid::Uuid::new_v4(), uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        run(format!(
+            "INSERT INTO requisitions (pid, organization_ref, job_title, department, status, basis, opened_on, headcount) VALUES ('{requisition}', '{mine}', 'Engineer', 'engineering', 'open', 'permanent', '2026-01-01', 1);
+             INSERT INTO candidates (pid, display_name, email, source) VALUES ('{candidate}', 'Applicant', '{candidate}@example.com', 'referral');
+             INSERT INTO applications (pid, requisition_pid, candidate_pid, stage) VALUES ('{application}', '{requisition}', '{candidate}', 'screened')"
+        ))
+        .await;
+        sit(candidate, "candidate", format!("'{application}'"), "high").await;
+        let seen: Value = ask(analytics, as_hr.clone()).await.json();
+        assert_eq!(seen["band_distribution"][&scale], json!({ "high": 5 }), "{seen}");
+        assert_eq!(seen["small_group_floor"], 5, "{seen}");
+        let all: Value = ask(analytics, svc.clone()).await.json();
+        assert_eq!(all["band_distribution"][&scale], json!({ "high": 5, "low": 5 }), "{all}");
     })
     .await;
 }

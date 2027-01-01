@@ -143,10 +143,11 @@ test.describe("Skill gaps", () => {
       },
     );
     await page.goto("/me");
-    // The training plan: hours by what they rest on, scheduled, and honest about unknowns.
+    // WPM-R44 keeps undeclared skills outside the scheduled hours.
     const planTable = page.getByTestId("training-plan");
     await expect(planTable).toContainText("Catalogue courses");
     await expect(planTable).toContainText("Deep dive (60)");
+    await expect(planTable).not.toContainText("Stakeholder management");
     await expect(
       planTable.getByText("Estimate", { exact: true }),
     ).toBeVisible();
@@ -173,6 +174,7 @@ test.describe("Skill gaps", () => {
     );
     await page.getByTestId("plan-weekly").fill("6");
     await expect.poll(() => paces.includes("6")).toBe(true);
+    // WPM-R43 shows sources even when the person's level is unknown.
     const mine = page.getByTestId("skill-gaps-table");
     await expect(mine).toContainText("Data modelling");
     await expect(mine).toContainText("Role, Your target");
@@ -291,6 +293,8 @@ test.describe("Skill gaps", () => {
     const table = page.getByTestId("workforce-gaps");
     await expect(table).toContainText("Data modelling");
     await expect(table).toContainText("engineering (4), finance (2)");
+    await expect(table).not.toContainText(WORKER.display_name);
+    await expect(table.locator('a[href*="/workers/"]')).toHaveCount(0);
     await expect(page.locator("body")).toContainText("nobody is named");
   });
 });

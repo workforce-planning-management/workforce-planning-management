@@ -1,4 +1,4 @@
-//! Cursor paging (WPM-T478, WPM-D189; `agents/share/restful.md`): a list takes `?limit=` and a signed `?cursor=`, and
+//! Cursor paging (WPM-R241, WPM-T478, WPM-D189; `agents/share/restful.md`): a list takes `?limit=` and a signed `?cursor=`, and
 //! answers a bare array with `Link: <...>; rel="next"` while more rows follow. There is no total. A bad `limit`, a cursor
 //! this service did not sign for this list and these filters, and an `offset` are each a `422`.
 //!

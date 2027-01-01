@@ -14,7 +14,7 @@
 | Supply chain | `cargo deny` for licenses and bans, version-pinned shared crates, a software bill of materials on release | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API contract | OpenAPI, and a test that fails if a registered route is undocumented | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Access control | The policy decides by action only; handlers and a classified route table decide need to know, and a source scan fails on an unclassified read route | [auth.md](../../../../spec/auth.md) |
-| Performance | [BENCHMARKS.md](../../../../BENCHMARKS.md) records what was measured; distributed load testing framework created | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Performance | [BENCHMARKS.md](../../../../BENCHMARKS.md) records what was measured | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## How to contribute
 

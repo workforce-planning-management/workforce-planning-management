@@ -14,7 +14,7 @@
 | Rantai pasok | `cargo deny` untuk lisensi dan larangan, crate bersama dengan versi terkunci, daftar bahan perangkat lunak pada setiap rilis | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Kontrak API | OpenAPI, dan pengujian yang gagal jika rute terdaftar tidak terdokumentasi | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Kendali akses | Kebijakan memutuskan hanya berdasarkan tindakan; penangan dan tabel rute yang diklasifikasi memutuskan perlu-tahu, dan pemindaian sumber gagal pada rute baca yang tidak diklasifikasi | [auth.md](../../../../spec/auth.md) |
-| Kinerja | [BENCHMARKS.md](../../../../BENCHMARKS.md) mencatat apa yang diukur; kerangka uji beban terdistribusi telah dibuat | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Kinerja | [BENCHMARKS.md](../../../../BENCHMARKS.md) mencatat apa yang diukur | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Cara berkontribusi
 

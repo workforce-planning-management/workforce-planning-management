@@ -190,6 +190,9 @@ describe("the guided tour order", () => {
   });
 });
 
+/** The only cookie an ordinary request for a link leaves: that this browser asked. */
+const PENDING = "__Host-wpm_signin";
+
 describe("signing in as the example address", () => {
   afterEach(() => {
     vi.resetModules();
@@ -224,6 +227,7 @@ describe("signing in as the example address", () => {
         url: new URL("http://ui.test/en-001/signin"),
         cookies: {
           set: (name: string, value: string) => set.push([name, value]),
+          delete: () => {},
         },
       } as unknown as Parameters<NonNullable<typeof actions.default>>[0]);
     } catch (thrown) {
@@ -244,9 +248,9 @@ describe("signing in as the example address", () => {
     expect(asked).toEqual([]);
   });
 
-  it("is an ordinary sign-in where no demo is offered: a magic link is asked for, and no cookie is set", async () => {
+  it("is an ordinary sign-in where no demo is offered: a magic link is asked for, and no session is set", async () => {
     const { set, asked } = await signIn("", "example@example.com");
-    expect(set).toEqual([]);
+    expect(set.map(([name]) => name)).toEqual([PENDING]);
     expect(asked.length).toBe(1);
     expect(asked[0]).toContain("http://auth.test");
   });
@@ -254,7 +258,7 @@ describe("signing in as the example address", () => {
   it("says the request failed when the authentication service cannot be reached", async () => {
     const { outcome, set } = await signIn("", "someone@example.org", true);
     expect(outcome).toEqual({ sent: false, error: "failed" });
-    expect(set).toEqual([]);
+    expect(set.map(([name]) => name)).toEqual([PENDING]);
   });
 
   it("is an ordinary sign-in for any other address, demo or not", async () => {
@@ -262,7 +266,7 @@ describe("signing in as the example address", () => {
       "http://demo.test",
       "someone@example.org",
     );
-    expect(set).toEqual([]);
+    expect(set.map(([name]) => name)).toEqual([PENDING]);
     expect(asked.length).toBe(1);
   });
 });

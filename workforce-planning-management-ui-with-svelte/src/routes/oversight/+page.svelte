@@ -216,7 +216,7 @@
       </ul>
     {/if}
     {#if open}
-      {@const pack = open.pack}
+      {const pack = $derived(open.pack)}
       <article class="frozen" data-testid="pack-detail">
         {#if open.withdrawn}
           <p class="chip danger">

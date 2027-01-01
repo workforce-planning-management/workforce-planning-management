@@ -2233,6 +2233,38 @@
         ]
       }
     },
+    "/api/analysis/workforce": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AnalysisTable",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Combined-dimension workforce analysis over 1–3 allowlisted dimensions with small-cell and complementary suppression; cost withheld from non-salary readers; audited with dimensions and filter keys only (WPM-R256, WPM-D209)",
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
     "/api/announcements": {
       "get": {
         "responses": {
@@ -2794,7 +2826,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Aggregate sittings by category/status + band distribution (no individual scores)",
+        "summary": "Sittings of the caller's organizations by category and status, and the band distribution per scale (no individual scores). A scale with results for fewer than 5 people is named in withheld_scales and has no distribution (WPM-D293)",
         "tags": [
           "assessments"
         ]
@@ -3062,7 +3094,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "End this assignment the day before effective_on (today or earlier) and start another from it, with the fields given changed. A grade given replaces the one recorded; left out, it is kept. A primary change is written through to the worker row. HR",
+        "summary": "End this assignment the day before effective_on (today or earlier) and start another from it, with the fields given changed. A grade given replaces the one recorded; clear_grade: true clears it (refused if grade is also given); left out, it is kept. A primary change is written through to the worker row. HR",
         "tags": [
           "assignments"
         ]
@@ -3555,7 +3587,101 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Pool x month supply against demand (?organization=&from=&months=, default 12, at most 36): supply is employed FTE by available days less approved leave and the operations reservation; flags over-commitment, names the constraint pool, shows each partner (unknown where silent) and the derivation",
+        "summary": "Pool x month supply against demand (?organization=&from=&months=, default 12, at most 36): supply is employed FTE by available days less approved leave and the operations reservation; flags over-commitment and critical-service below_floor warnings (advisory, never blocking), names the constraint pool, shows each partner (unknown where silent) and the derivation",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/actuals": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PoolActual",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record or update an aggregate pool-level actual FTE for a demand source and calendar month (pool_owner or ppm; never per person; WPM-R260)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/internal-first": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "InternalFirstCheck"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Internal-first evidence check (?organization=&kind=&month=&requested_fte_centi=&pool_pid=&role_profile_pid=): matching internal slack for a partner request or contractor requisition; never blocks proceeding (WPM-R259, WPM-D210)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/internal-first/decisions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "InternalFirstDecisions"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Recorded internal-first decisions (?organization=), newest first (WPM-R259)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "InternalFirstDecision",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record an internal-first decision (proceed or use_internal); proceeding while matching internal slack exists requires a recorded reason; audits the decision and matched slack only, never the reason text (WPM-R259, WPM-D210)",
         "tags": [
           "capacity"
         ]
@@ -3625,6 +3751,22 @@
         ]
       }
     },
+    "/api/capacity/planned-vs-actual": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "PlannedVsActual"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Monthly and cumulative planned-versus-actual FTE per pool and demand source (?organization=&from=&months=&pool=&source=); planned uses confirmed allocations when allocation tracking is enabled, else active claims; unrecorded actuals are unknown (null), never zero (WPM-R260)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/capacity/settings": {
       "get": {
         "responses": {
@@ -3666,6 +3808,22 @@
           }
         },
         "summary": "Set or clear the work-in-progress limit, and optionally switch per-person allocation tracking on or off (allocation_tracked; absent keeps it)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/capacity/signals": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "CapacitySignals"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Advisory allocation signals (?organization=&from=&months=&slack_threshold_bp=): under-use (slack, never from unrecorded demand), critical-service claim conflicts (naming claims, never people), and skill-matched reallocation suggestions with evidence (never auto-applied; WPM-R259)",
         "tags": [
           "capacity"
         ]
@@ -4083,6 +4241,84 @@
         "summary": "draft -> active -> completed | cancelled",
         "tags": [
           "change"
+        ]
+      }
+    },
+    "/api/concern-routes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Concern routes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Directory of routes for raising a concern (?organization=&quarter=, WPM-R298, WPM-D232): purpose, confidentiality, receiver, expected reply in business days, and optional owner-entered quarterly counts (withheld below floor, unknown when unentered). WPM holds no concerns",
+        "tags": [
+          "governance"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The route pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Add a concern route directory entry (WPM-R298, WPM-D232). Audited in the same transaction",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/concern-routes/{pid}/quarterly-counts/{quarter}": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published quarterly counts",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record owner-entered quarterly counts (received, answered_in_time, led_to_change) for a concern route (WPM-R298, WPM-D232). Audited in the same transaction",
+        "tags": [
+          "governance"
         ]
       }
     },
@@ -5439,6 +5675,38 @@
         ]
       }
     },
+    "/api/equality-impact/adverse-impact": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AdverseImpactReport",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Stateless adverse-impact check over a deployer-supplied grouping for a registered score (WPM-R100): favourable-outcome rates, ratio to the best-treated shown group, small groups withheld, missing groups kept as unknown. HR-only; stores nothing; audited without the grouping",
+        "tags": [
+          "equality-monitoring"
+        ]
+      }
+    },
     "/api/equality-monitoring/summary": {
       "get": {
         "responses": {
@@ -5449,7 +5717,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "One category across the caller's organizations (?category=): completeness (names no value), the organization's counts with cells below the floor withheld, and a department breakdown only when every department and cell reaches the floor; privileged callers only; the read is audited; 404 while monitoring is off",
+        "summary": "One category across the caller's organizations (?category=): completeness (names no value), the organization's counts with cells below the floor, and whatever would reveal them, withheld, and a department breakdown only when every department and cell reaches the floor; privileged callers only; the read is audited; 404 while monitoring is off",
         "tags": [
           "equality-monitoring"
         ]
@@ -5964,6 +6232,70 @@
         "summary": "Remove an item from a draft claim",
         "tags": [
           "payroll"
+        ]
+      }
+    },
+    "/api/financial-planning/budget-envelopes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "BudgetEnvelopes"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List recorded monthly budget envelopes for an organization (?organization=&cost_centre=&from=&to=) (WPM-R264)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/financial-planning/budget-envelopes/import": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BudgetImportResult",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Import dated, sourced monthly budget envelopes per cost centre and currency; refuses unknown or closed cost centres, and a figure dated before the one in force, line by line with 422 (WPM-R264)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/financial-planning/cost-export": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "FinancialCostExport"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Export the current salary run rate (not a forecast; with on_cost_bp added when given) by cost centre, staff group and month as JSON or CSV, and each cost centre's budget and variance once a month; a scenario_version_pid is refused (422) and there is no financial code until a coding structure exists; groups under ten are withheld and people left out are counted. Restricted to callers who may read salaries and audited on every export (WPM-R264)",
+        "tags": [
+          "planning"
         ]
       }
     },
@@ -7300,7 +7632,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Mentorships in aggregate",
+        "summary": "Active pairings, mentor load, unmatched workers and stale pairings of the caller's organizations, with names; privileged callers only (WPM-D292)",
         "tags": [
           "learning"
         ]
@@ -11967,7 +12299,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "One finalised run's anonymous compliance summary (WPM-R316, WPM-D259): payslips by minimum-wage and statutory-overtime outcome, and the reasons an outcome is unknown; a count under the small-group floor, or one that would reveal it, is null. No person, pay or identifier. Audited with the counts. A draft or calculated run is 404",
+        "summary": "One finalised run's anonymous compliance summary (WPM-R316, WPM-D259): payslips by minimum-wage and statutory-overtime outcome, and the reasons an outcome is unknown; a count under the small-group floor, or one that would reveal it, is null, and so are all the reasons behind a withheld outcome. No person, pay or identifier. Audited with the counts. A draft or calculated run is 404",
         "tags": [
           "payroll"
         ]
@@ -12698,6 +13030,38 @@
         ]
       }
     },
+    "/api/positions/grade-differences": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Post grade vs holder pay-position differences"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "HR-only comparison of each held position's recorded grade against its holder's own pay position (?organization=, WPM-R255, WPM-D208). Shows band and pay-point differences beside counts of matched and unknown records, never reconciles automatically, and audits counts only",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
+    "/api/positions/temporary-cover-summary": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Temporary cover summary"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Temporary cover summary across an organization (?organization=, WPM-R291, WPM-D131): acting_up, secondment and interim shown separately beside the total calendar days and active end plans. Temporary cover does not fill a vacancy; no person is named or ranked",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
     "/api/positions/vacancy-age": {
       "get": {
         "responses": {
@@ -12920,6 +13284,52 @@
         ]
       }
     },
+    "/api/positions/{pid}/temporary-covers": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Position temporary covers"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Temporary cover spans for one position with whole-length totals across renewals and each category separate (WPM-R291, WPM-D131)",
+        "tags": [
+          "positions"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record a temporary cover arrangement (acting_up, secondment or interim) with its end plan (return, recruit, abolish or not_decided); does not fill the vacancy (WPM-R291, WPM-D131). Audited in the same transaction",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
     "/api/positions/{pid}/train-or-hire": {
       "get": {
         "summary": "Training an internal candidate (?candidate=) for a seat against an external hire: train, hire, similar or unknown, with both totals and every input. A side with a missing input answers unknown. Advisory; an estimate. A masked reader gets no totals. An unmasked read is audited.",
@@ -13002,7 +13412,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Programme claims on pools (?pool=&programme=): FTE in hundredths per month",
+        "summary": "Demand claims on pools (?pool=&programme=): FTE in hundredths per month for programmes, products, or services",
         "tags": [
           "capacity"
         ]
@@ -13039,7 +13449,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Set a programme's claim on a pool for a month (programme_ref is a thing: URN owned by project-portfolio-management, month is a first-of-month, fte_centi 1-1000000); status may be proposed or closed, never active: a claim becomes active through a recorded start decision",
+        "summary": "Set a demand claim on a pool for a month (programme_ref accepts programme:, product:, service:, or legacy thing: URNs; month is a first-of-month, fte_centi 1-1000000); status may be proposed or closed, never active: a claim becomes active through a recorded start decision (WPM-R258)",
         "tags": [
           "capacity"
         ]
@@ -13499,6 +13909,22 @@
         ]
       }
     },
+    "/api/requisitions/pipeline-metrics": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Pipeline measures"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Requisition pipeline measures for an organization (?organization=, WPM-R292): funded and unfilled waiting by stage, proposed waiting with overdue decide_by counts, backward returns by stage and reason, and cancelled counts beside funded time (WPM-D235). All durations in calendar days; unknown starts are never zero (WPM-D234); no person names (WPM-D231)",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
     "/api/requisitions/{pid}": {
       "get": {
         "responses": {
@@ -13561,6 +13987,22 @@
         ]
       }
     },
+    "/api/requisitions/{pid}/history": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Requisition status history"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Append-only requisition status history and calendar days per stage and total (WPM-R292, WPM-D234)",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
     "/api/requisitions/{pid}/status": {
       "post": {
         "parameters": [
@@ -13587,7 +14029,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Requisition transition (filled requires hired ≥ headcount)",
+        "summary": "Requisition transition (WPM-R1, WPM-R292; filled requires hired ≥ headcount; optional stages proposed/funded/evaluating controlled by deployment setting; funded requires linked post funding or funding_confirmed_by; appends to requisition_status_moves)",
         "tags": [
           "acquisition"
         ]
@@ -14705,6 +15147,162 @@
         ]
       }
     },
+    "/api/service-delivery": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ServiceDeliveryList"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Service delivery model mapping organizational units, services, and skill pools (?organization=&service=&pool=, WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServiceDelivery",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record which organizational unit delivers a service using which skill pool (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/service-delivery/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Soft-delete a service delivery mapping (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/service-floors": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ServiceFloors"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Configured critical-service minimum FTE floors per skill pool (?organization=&pool=, WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServiceFloor",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Define or update a service's minimum FTE floor on a skill pool (service: URN, critical flag, minimum_fte_centi; advisory warning, never blocks claims; WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/api/service-floors/{pid}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pid",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Soft-delete a service floor (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/sfia/skills": {
       "get": {
         "responses": {
@@ -15210,6 +15808,52 @@
         ]
       }
     },
+    "/api/skill-pools/{pid}/service-reservations": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ServiceReservations"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Per-service breakdown of a skill pool's operations reservation (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServiceReservations",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Replace per-service basis-point slices of a skill pool's operations reservation; must fit within the pool's operations_reservation_bp (WPM-R258)",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
     "/api/skills": {
       "get": {
         "responses": {
@@ -15681,7 +16325,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Criticality ≥ 4 roles with no ready_now candidate",
+        "summary": "Criticality ≥ 4 roles with no ready_now candidate (?organization=; outside the caller's scope is 404)",
         "tags": [
           "development"
         ]
@@ -15845,6 +16489,38 @@
         ]
       }
     },
+    "/api/temporary-covers/{pid}/end": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover's end",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record when a temporary cover arrangement ended (actual_ended_on, the first day without it) and by which end plan, or correct that; the arrangement is never deleted (WPM-R291, WPM-D131). Audited in the same transaction with what it replaced",
+        "tags": [
+          "positions"
+        ]
+      }
+    },
     "/api/time-entries/{pid}/approve": {
       "post": {
         "parameters": [
@@ -15935,7 +16611,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days or gave up in the last 90, and the kinds on offer",
+        "summary": "Administrators only. The webhook subscriptions (endpoint, event kinds, the name of the environment variable holding the signing secret, whether that variable is set, whether on) with how many deliveries wait, were delivered in the last 30 calendar days, were rejected or gave up in the last 90, and the kinds on offer",
         "tags": [
           "webhooks"
         ]
@@ -16043,7 +16719,39 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Administrators only. The delivery log, newest first (?limit=): event id, kind, the URN of the record, status, attempts, last HTTP status and a short reason. No payload body is kept, so none is shown",
+        "summary": "Administrators only. The delivery log, newest first (?limit=&status=pending|delivered|rejected|given_up): event id, replay id, kind, the URN of the record, status, attempts, last HTTP status and a short reason. No payload body is kept, so none is shown",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/webhook-subscriptions/{pid}/deliveries/replay": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The replay id and per-delivery disposition",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Administrators only. Replay a chosen batch of given-up deliveries (WPM-R250, WPM-D198): each keeps its original event id and gains a new replay id (sent in X-WPM-Replay); re-running is safe; rejected deliveries are not replayed; audited in the same transaction; no payload is logged",
         "tags": [
           "webhooks"
         ]
@@ -19057,7 +19765,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Findings derived from the shared metrics, with suggested next steps and the thresholds used (?from=&to=)",
+        "summary": "Findings derived from the shared metrics, with suggested next steps and the thresholds used (?organization=&from=&to=)",
         "tags": [
           "intelligence"
         ]
@@ -19105,7 +19813,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Shared metric vocabulary: headcount, starters, leavers, turnover, span of control (?from=&to=)",
+        "summary": "Shared metric vocabulary: headcount, starters, leavers, turnover, span of control (?organization=&from=&to=; an organization outside the caller's scope is 404)",
         "tags": [
           "intelligence"
         ]
@@ -19260,6 +19968,38 @@
         ]
       }
     },
+    "/api/workforce-plans/versions/compare": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "VersionComparison"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Compare 2 to 4 immutable published scenario versions side by side (?versions=pid1,pid2[,pid3,pid4]), with levers and impact deltas (WPM-R261, WPM-D212)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/versions/{pid}/accuracy": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "VersionForecastAccuracy"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Compare a published scenario version's preserved forecast against later headcount snapshots per unit, reporting MAE and months compared or insufficient_history (WPM-R265, WPM-D27)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/workforce-plans/{pid}": {
       "get": {
         "responses": {
@@ -19276,6 +20016,38 @@
         ]
       }
     },
+    "/api/workforce-plans/{pid}/adopt": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AdoptedScenario",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Adopt a draft scenario as the organization's active plan, archiving the previous active plan while preserving its versions (WPM-R261)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/workforce-plans/{pid}/alignment": {
       "get": {
         "responses": {
@@ -19287,6 +20059,38 @@
           }
         },
         "summary": "Share of planned headcount tied to objectives; unresourced objectives; unaligned lines",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/copy": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CopiedScenario",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Copy a plan's demand lines, objectives, and assumptions into a new draft scenario recording its parent plan and version (WPM-R261)",
         "tags": [
           "planning"
         ]
@@ -19480,6 +20284,38 @@
         ]
       }
     },
+    "/api/workforce-plans/{pid}/levers": {
+      "put": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PlanVersion",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Set scenario levers (budget change/freeze, hiring freezes, shortages, recruitment lags, priority order) on the draft version; opens a new draft if prior versions are published (WPM-R261)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/workforce-plans/{pid}/objectives": {
       "post": {
         "parameters": [
@@ -19522,7 +20358,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The live structure of the plan's organization against its target: layers, span of control and each role added, removed, moved or resized. Counts of people under the floor are withheld with the change that would give them back; no person is named; cost and skills are not compared",
+        "summary": "The live structure of the plan's organization against its target: layers, span of control and each role added, removed, moved or resized. Counts of people under the floor are withheld with whatever would give them back (the change, another role's count, or the current headcount and span, which are then null); no person is named; cost and skills are not compared",
         "tags": [
           "planning"
         ]
@@ -19700,6 +20536,54 @@
           }
         },
         "summary": "Set or change a tolerance: limit (0 or more, in calendar days, basis points or roles) and optionally amber_percent (1 to 99, default 75). Audited",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/versions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "PlanVersions"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List a plan's draft and immutable published versions in version order (WPM-R261, WPM-D212)",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/workforce-plans/{pid}/versions/publish": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PlanVersion",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyInProgress"
+          },
+          "422": {
+            "$ref": "#/components/responses/IdempotencyRefused"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Publish the current draft as an immutable numbered version recording who, when, levers, and its forecast snapshot (WPM-D212)",
         "tags": [
           "planning"
         ]

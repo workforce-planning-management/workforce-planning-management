@@ -5,8 +5,8 @@
 -->
 <script lang="ts">
   import { formatDateRange, formatNumber } from "#lib/locale-format.js";
-  import { guardedLoad } from "#lib/loader.svelte.js";
-  import { errorText } from "#lib/write.js";
+  import { createLoader } from "#lib/loader.svelte.js";
+  import { errorText, sure } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
   import {
     cancelMyLeave,
@@ -21,80 +21,106 @@
 
   const KINDS = ["annual", "public_holiday", "sick", "parental", "unpaid", "other"];
 
-  let view = $state<MyTimeOff | null>(null);
+  const time = createLoader(() => getMyTimeOff(workerPid));
+  const view = $derived(time.error || time.loading ? null : time.data);
+  let pending = $state(false);
+  let revision = 0;
+  let tableWidth = $state(0);
+  let panelWidth = $state(0);
   let error = $state<string | null>(null);
   let kind = $state("annual");
   let startOn = $state("");
   let endOn = $state("");
   let reason = $state("");
 
-  const message = (cause: unknown) => (errorText(cause));
   // Cancellable by the worker: awaiting a decision, or approved and not yet started (the service checks too).
   const cancellable = (r: MyTimeOff["requests"][number]) =>
     r.status === "requested" || (r.status === "approved" && view !== null && r.start_on > view.as_of);
 
-  const load = guardedLoad(
-    () => getMyTimeOff(workerPid),
-    (answer) => {
-      view = answer;
-    },
-    (cause) => {
-      error = message(cause);
-    },
-  );
-  $effect(() => void load());
+  $effect(() => void time.load());
 
   async function run(action: () => Promise<unknown>) {
+    if (pending || time.loading) return;
+    pending = true;
     error = null;
     try {
       await action();
-      await load();
+      await time.load();
     } catch (cause) {
-      error = message(cause);
+      error = errorText(cause);
+    } finally {
+      pending = false;
     }
+  }
+
+  async function request() {
+    const sent = revision;
+    await requestMyLeave(workerPid, {
+      kind,
+      start_on: startOn,
+      end_on: endOn,
+      ...(kind !== "sick" && reason.trim() ? { reason: reason.trim() } : {}),
+    });
+    if (sent === revision) startOn = endOn = reason = "";
+  }
+
+  function cancel(r: MyTimeOff["requests"][number]) {
+    const about = `${tv(r.kind)} ${formatDateRange(r.start_on, r.end_on)}`;
+    if (sure(t("details.time.cancel"), about)) void run(() => cancelMyLeave(workerPid, r.pid));
   }
 </script>
 
 <section class="panel" data-testid="my-time-off">
   <h2>{t("details.time.title")}</h2>
   {#if error}<ErrorNote testid="time-error" message={error} />{/if}
-  {#if view}
-    <div class="scroll">
-    <table data-testid="time-balances">
-      <thead>
-        <tr>
-          <th>{t("details.time.kind")}</th>
-          <th>{t("details.time.entitled")}</th>
-          <th>{t("details.time.taken")}</th>
-          <th>{t("details.time.booked")}</th>
-          <th>{t("details.time.requested")}</th>
-          <th>{t("details.time.remaining")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each view.balances as b (b.kind)}
+  {#if time.error}
+    <ErrorNote testid="time-read-error" message={time.error} />
+    <button type="button" data-testid="time-retry" disabled={pending || time.loading} onclick={time.load}>{t("common.retry")}</button>
+  {:else if view}
+    <!-- The scroll area needs keyboard focus only when some columns are out of view. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (WCAG 2.1.1, tested with the arrow keys) -->
+    <div
+      class="scroll"
+      role="region"
+      aria-label={t("emp.balances")}
+      bind:clientWidth={panelWidth}
+      tabindex={tableWidth > panelWidth ? 0 : undefined}
+    >
+      <table data-testid="time-balances" bind:offsetWidth={tableWidth}>
+        <thead>
           <tr>
-            <td>{tv(b.kind)}</td>
-            <td>{b.entitled ?? t("common.unknown")}</td>
-            <td>{b.taken}</td>
-            <td>{b.booked}</td>
-            <td>{b.requested}</td>
-            <td>{b.remaining ?? t("common.unknown")}</td>
+            <th>{t("details.time.kind")}</th>
+            <th>{t("details.time.entitled")}</th>
+            <th>{t("details.time.taken")}</th>
+            <th>{t("details.time.booked")}</th>
+            <th>{t("details.time.requested")}</th>
+            <th>{t("details.time.remaining")}</th>
           </tr>
-        {:else}
-          <tr><td colspan="6" class="muted">{t("details.time.no_allowance")}</td></tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each view.balances as b (b.kind)}
+            <tr>
+              <td>{tv(b.kind)}</td>
+              <td>{b.entitled == null ? t("common.unknown") : formatNumber(b.entitled)}</td>
+              <td>{formatNumber(b.taken)}</td>
+              <td>{formatNumber(b.booked)}</td>
+              <td>{formatNumber(b.requested)}</td>
+              <td>{b.remaining == null ? t("common.unknown") : formatNumber(b.remaining)}</td>
+            </tr>
+          {:else}
+            <tr><td colspan="6" class="muted">{t("details.time.no_allowance")}</td></tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
     <p class="muted">{tf("details.time.unit", { year: formatNumber(view.year, { useGrouping: false }) })}</p>
     <ul data-testid="time-requests">
       {#each view.requests as r (r.pid)}
         <li>
           {tv(r.kind)}: {formatDateRange(r.start_on, r.end_on)} ({formatNumber(r.days)}) <span class="muted">— {tv(r.status)}</span>
-          {#if r.reason}<span class="muted">— {r.reason}</span>{/if}
+          {#if r.kind !== "sick" && r.reason}<span class="muted">— {r.reason}</span>{/if}
           {#if cancellable(r)}
-            <button type="button" data-testid="leave-cancel" onclick={() => void run(() => cancelMyLeave(workerPid, r.pid))}>
+            <button type="button" data-testid="leave-cancel" disabled={pending} onclick={() => cancel(r)}>
               {t("details.time.cancel")}
             </button>
           {/if}
@@ -108,7 +134,7 @@
       <ul data-testid="time-history">
         {#each view.history as h (h.year)}
           <li>
-            {h.year}:
+            {formatNumber(h.year, { useGrouping: false })}:
             {#each h.absences as a, i (a.kind)}{i > 0 ? ", " : ""}{tv(a.kind)} {formatNumber(a.days)}{/each}
           </li>
         {/each}
@@ -117,17 +143,11 @@
   {/if}
   <h3>{t("details.time.request")}</h3>
   <form
+    class="row"
+    oninput={() => revision++}
     onsubmit={(event) => {
       event.preventDefault();
-      void run(async () => {
-        await requestMyLeave(workerPid, {
-          kind,
-          start_on: startOn,
-          end_on: endOn,
-          ...(kind !== "sick" && reason.trim() ? { reason: reason.trim() } : {}),
-        });
-        startOn = endOn = reason = "";
-      });
+      void run(request);
     }}
   >
     <label>
@@ -141,12 +161,23 @@
     {:else}
       <p class="muted">{t("details.time.sick_no_reason")}</p>
     {/if}
-    <button type="submit" data-testid="leave-submit">{t("details.time.send")}</button>
+    <button type="submit" data-testid="leave-submit" disabled={pending || time.loading}>{t("details.time.send")}</button>
   </form>
 </section>
 
 <style>
   /* A phone is too narrow for six columns: the table scrolls sideways and a heading never breaks mid-word. */
+  form.row {
+    align-items: end;
+  }
+  label {
+    display: grid;
+    gap: 0.25rem;
+    max-inline-size: 100%;
+  }
+  input, select {
+    min-inline-size: 0;
+  }
   .scroll {
     overflow-x: auto;
   }

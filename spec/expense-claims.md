@@ -53,6 +53,11 @@ it; nobody decides their own.*
 - UI: an **Expense claims** panel on `/me` and the worker's page (hidden for anyone who
   may not see it) and an **Expense decisions** page at `/expenses`. Migration
   `m20261006_000049_expense_claims`.
+- **Saving and deciding (WPM-R326, WPM-T803).** While a change is pending,
+  block competing actions on the open claim. Keep later edits to the next
+  title or item on success and refusal. Confirm cancellation, approval,
+  rejection, and reimbursement by claim title. A failed refresh replaces the
+  affected list, decision queue, or detail with an error and a read-only retry.
 
 ## WPM-D42 — A claim is financial and personal; no one is their own approver
 
@@ -61,6 +66,10 @@ it; nobody decides their own.*
   core control of any expense process, so it is a pure, exhaustively tested rule
   (`rules/expenses.rs`) and a separate enforcement test
   (`tests/enforcement_expenses.rs`) that fails if it is removed.
+- **Refresh after a change (WPM-T803).** The service supplies the total,
+  duplicate flags, and available actions. Read the summary and detail
+  independently after a write so that one failed read leaves the other
+  usable. A client cannot infer those values from a single item.
 - **Audience:** a claim reveals where someone has been and what they spent, so it is
   the claimant's, their manager's and HR's — others get a 404, not a 403, so they
   cannot even learn it exists.

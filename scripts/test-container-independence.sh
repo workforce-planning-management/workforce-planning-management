@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Four-step independence verification for spec/containerization-with-podman/index.md (WPM-R334).
+# Four-step independence verification for spec/containerization-with-podman/index.md (WPM-R331, WPM-R332, WPM-R334).
 #
 #   1. Policy check (no Docker/Google dependencies) and rootless Podman build.
 #   2. Cached offline rebuild with `--network=none` (using cached layers/deps).
@@ -59,6 +59,7 @@ WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="${work}/release_key" \
   --tag "$tag" \
   --skip-build \
   --skip-scan \
+  --allow-dirty \
   --signer-identity "ephemeral-indep@example.org"
 
 cp -a "${work}/bundle/." "${work}/transfer/"

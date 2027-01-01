@@ -164,7 +164,7 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet ruleCell({ row }: { row: DataGridRow })}
-  {@const rule = row as unknown as WellbeingEntitlement}
+  {const rule = $derived(row as unknown as WellbeingEntitlement)}
   <strong>{rule.name}</strong> <span class="chip">{kindLabel(rule.kind)}</span><br /><span class="muted">{rule.description}</span>
 {/snippet}
 
@@ -173,9 +173,13 @@
 {/snippet}
 
 {#snippet responsesCell({ row }: { row: DataGridRow })}
-  {#each Object.entries(row.by_response as Record<string, number>) as [response, count] (response)}
-    <span class="chip">{tv(response)}: {formatInteger(count)}</span>
-  {/each}
+  {#if row.suppressed}
+    <span class="muted">{tf("payGap.under_floor", { floor: uptake?.floor ?? 5 })}</span>
+  {:else}
+    {#each Object.entries(row.by_response as Record<string, number>) as [response, count] (response)}
+      <span class="chip">{tv(response)}: {formatInteger(count)}</span>
+    {/each}
+  {/if}
 {/snippet}
 
 {#snippet conversionCell({ row }: { row: DataGridRow })}

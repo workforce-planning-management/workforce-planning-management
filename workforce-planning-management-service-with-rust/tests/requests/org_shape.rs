@@ -50,6 +50,11 @@ async fn the_plan_is_compared_with_the_live_structure_by_role_and_names_no_one()
             hire(&request, &org, &format!("S-A{i}"), "Engineer", "eng", Some(&m1)).await;
             hire(&request, &org, &format!("S-B{i}"), "Engineer", "eng", Some(&m2)).await;
         }
+        // Seven analysts with no manager: with the head and the managers, the roles under the floor hold ten people together,
+        // so the total does not give any of them back (WPM-D298).
+        for i in 0..7 {
+            hire(&request, &org, &format!("S-C{i}"), "Analyst", "ops", None).await;
+        }
         let plan: Value = request
             .post("/api/workforce-plans")
             .json(&json!({ "name": "Flatten", "organization_ref": org, "horizon_start": "2026-01-01", "horizon_end": "2027-12-31" }))
@@ -93,7 +98,7 @@ async fn the_plan_is_compared_with_the_live_structure_by_role_and_names_no_one()
         assert_eq!(d["target_set"], true);
         assert_eq!(d["diff"]["current"]["layers"], 3);
         assert_eq!(d["diff"]["target"]["layers"], 3);
-        assert_eq!(d["diff"]["current"]["headcount"], 13);
+        assert_eq!(d["diff"]["current"]["headcount"], 20);
         assert_eq!(d["diff"]["target"]["headcount"], 15);
         // Now: the head has 2 reports, each manager 5 (12 reports over 3 managers = 4.00). Target: the head 2, the manager seat 12 (14 over 2).
         assert_eq!(d["diff"]["current"]["span"], json!({ "managers": 3, "mean_hundredths": 400, "max": 5 }));
@@ -104,7 +109,9 @@ async fn the_plan_is_compared_with_the_live_structure_by_role_and_names_no_one()
         assert_eq!(role(&d, "Engineer")["delta"], 2);
         assert_eq!(role(&d, "Manager")["current"], json!({ "status": "withheld" }));
         assert_eq!(role(&d, "Manager")["delta"], Value::Null);
-        assert_eq!(role(&d, "Manager")["change"], "smaller", "the direction is not withheld");
+        assert_eq!(role(&d, "Manager")["change"], "withheld", "nor how the plan compares with it");
+        assert_eq!(role(&d, "Analyst")["current"], json!({ "status": "withheld" }));
+        assert_eq!(role(&d, "Analyst")["change"], "removed");
         assert_eq!(role(&d, "Head")["moved"], true, "exec now, leadership in the plan");
         assert_eq!(role(&d, "Product Lead")["change"], "added");
         assert_eq!(role(&d, "Product Lead")["current"], json!({ "status": "shown", "value": 0 }));

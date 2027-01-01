@@ -7,6 +7,7 @@
 
 mod announcements;
 mod aspirations;
+mod capacity_reads;
 mod confidential_records;
 mod course_requests;
 mod duplicates;

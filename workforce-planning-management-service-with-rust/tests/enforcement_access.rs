@@ -120,6 +120,8 @@ async fn join(ctx: &axa::AppContext, person: uuid::Uuid, org: &str, worker: &str
 enum Reader {
     /// HR of the person's organization.
     Hr,
+    /// Payroll, seated in the person's organization.
+    Payroll,
     /// The person.
     Own,
     /// Their line manager.
@@ -129,7 +131,7 @@ enum Reader {
     /// An administrator.
     Admin,
 }
-use Reader::{Admin, Boss, Health, Hr, Own};
+use Reader::{Admin, Boss, Health, Hr, Own, Payroll};
 
 /// What one route answers.
 struct Row {
@@ -174,6 +176,15 @@ const TABLE: &[Row] = &[
     row("development-plans/{}/cost", Hr, true, 403, 403, ""),
     row("development-plans/{}/viability", Hr, false, 403, 403, ""),
     row("expense-claims", Hr, true, 200, 200, ""),
+    // Groups and totals only; salaries are read, so a colleague and a stranger are refused (WPM-R264).
+    row(
+        "financial-planning/cost-export",
+        Payroll,
+        false,
+        403,
+        404,
+        "",
+    ),
     row("expense-claims/{}", Hr, true, 404, 404, ""),
     row("flexible-working", Hr, true, 200, 200, ""),
     row(
@@ -241,7 +252,10 @@ const TABLE: &[Row] = &[
     row("positions", Hr, true, 200, 404, ""),
     row("positions/critical-continuity", Hr, false, 200, 404, ""),
     row("positions/establishment", Hr, false, 200, 404, ""),
+    row("positions/temporary-cover-summary", Hr, false, 200, 404, ""),
     row("positions/vacancy-age", Hr, false, 200, 404, ""),
+    row("positions/{}/temporary-covers", Hr, false, 200, 404, ""),
+    row("concern-routes", Hr, false, 200, 404, ""),
     row("pulse-surveys/results", Hr, false, 200, 200, ""),
     row("pulse-surveys/{}/results", Hr, false, 200, 200, ""),
     row("me/credentials", Own, false, 200, 200, ""),
@@ -303,6 +317,14 @@ const TABLE: &[Row] = &[
         "As the list of movements (WPM-D178)",
     ),
     row("workers/{}/pay-position", Hr, false, 403, 404, ""),
+    row(
+        "financial-planning/cost-export",
+        Payroll,
+        false,
+        403,
+        404,
+        "",
+    ),
     row("webhook-subscriptions", Admin, false, 403, 403, ""),
     row(
         "webhook-subscriptions/{}/deliveries",
@@ -350,6 +372,8 @@ async fn every_route_left_to_its_controller_answers_as_the_table_says() {
         &[("occupational_health", &["true"])],
     );
     let hr = bearer(&hr_person.to_string(), &[("hr", &["true"])]);
+    // The same seat as HR, with the attribute that reads salaries.
+    let payroll = bearer(&hr_person.to_string(), &[("payroll", &["true"])]);
     let (org, elsewhere) = (
         format!("organization:{}", uuid::Uuid::new_v4()),
         format!("organization:{}", uuid::Uuid::new_v4()),
@@ -445,6 +469,7 @@ async fn every_route_left_to_its_controller_answers_as_the_table_says() {
                 "announcements" => pid(&announcement), "appraisals" => pid(&appraisal), "assessments" => pid(&assessment),
                 "development-plans" => pid(&plan), "expense-claims" => pid(&claim), "groups" => pid(&group), "movements" => pid(&movement),
                 "pulse-surveys" => pid(&survey), "reviews" => pid(&review), "me" => pid(&padr), "webhook-subscriptions" => pid(&hook),
+                "positions" => pid(&post_),
                 _ if *route == "workers/{}/downline-aspirations" => w_boss.clone(),
                 _ => w.clone(),
             };
@@ -462,10 +487,15 @@ async fn every_route_left_to_its_controller_answers_as_the_table_says() {
                     let answer = request.get(url).add_header("authorization", token).await;
                     let text = answer.text();
                     let shown = text.to_lowercase().contains(&mark.to_lowercase()) || text.contains(w.as_str()) || text.contains(&person);
+                    // A row's surrogate `id` and `deleted_at` are never in an answer (WPM-T252). Not held to it: the audit log, whose `id`
+                    // is its position, and a subject access export, which is every row as stored.
+                    let stored = url.contains("/audits") || url.contains("/subject-access");
+                    let bare = text.contains("\"deleted_at\":") || text.split("\"id\":").skip(1).any(|v| v.starts_with(|c: char| c.is_ascii_digit()));
+                    assert!(stored || !bare, "{url} answers with a bare stored row: {text}");
                     (answer.status_code().as_u16(), shown)
                 }
             };
-            let reader = match row.reader { Hr => hr.clone(), Own => me.clone(), Boss => as_(boss), Health => health.clone(), Admin => admin.clone() };
+            let reader = match row.reader { Hr => hr.clone(), Payroll => payroll.clone(), Own => me.clone(), Boss => as_(boss), Health => health.clone(), Admin => admin.clone() };
             let got = [ask(reader).await, ask(as_(colleague)).await, ask(as_(stranger)).await];
             let expected = [(200, row.shows), (row.colleague, !row.why.is_empty()), (row.stranger, false)];
             println!("GOT {route} {got:?}");

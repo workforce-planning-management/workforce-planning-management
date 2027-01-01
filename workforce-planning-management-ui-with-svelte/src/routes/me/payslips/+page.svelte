@@ -106,8 +106,7 @@
   {/if}
   {#each data.payslips as slip (slip.pid)}
     <section
-      class="panel slip"
-      class:elsewhere={printing !== null && printing !== slip.pid}
+      class={["panel slip", { elsewhere: printing !== null && printing !== slip.pid }]}
       data-testid="payslip"
     >
       <h2>{formatDateRange(slip.period_start, slip.period_end)}</h2>

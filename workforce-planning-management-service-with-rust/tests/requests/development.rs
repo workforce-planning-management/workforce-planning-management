@@ -122,7 +122,7 @@ async fn succession_plans_are_restated_and_critical_ones_without_a_ready_now_can
         let plan = plan["pid"].as_str().unwrap().to_string();
         let gaps = |gaps: Value| -> bool { gaps["gaps"].as_array().unwrap().iter().any(|g| g["pid"] == plan.as_str()) };
 
-        // A critical plan with nobody ready now is a gap.
+        // WPM-R12: a critical succession plan with nobody ready now is a gap.
         assert!(gaps(request.get("/api/succession-plans/gaps").await.json()));
 
         // Restating it: out-of-range and unknown values are refused, a stranger is not an incumbent.

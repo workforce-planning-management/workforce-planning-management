@@ -411,12 +411,22 @@ fn evaluate(floor: &Floor, inputs: &Inputs) -> Outcome {
             reason = "RCA-EXC-2: pay is an i64 and the denominator is 12 or 365, so the product (at most 2^79) fits an i128"
         )]
         let pay_scaled = pay * i128::from(of) * 100;
+        // For a calendar month the floor is an amount of pay, so it is rounded down to a whole minor unit (WPM-D267): a payslip
+        // cannot hold the fraction, and the floor divided over the year (or by FTE) must not read as below for want of it.
+        #[expect(
+            clippy::arithmetic_side_effects,
+            clippy::integer_division,
+            reason = "RCA-EXC-2: the divisor is 12 or 365 times 100, never zero; rounding down is the rule"
+        )]
+        let against = |required: i128| match inputs.period {
+            Period::CalendarMonth => {
+                let divisor = i128::from(of) * 100;
+                compare(pay, required / divisor, inputs.near_margin_bp)
+            }
+            Period::Days(_) => compare(pay_scaled, required, inputs.near_margin_bp),
+        };
         // A floor that does not fit is unknown; the worse of the two results still wins, so an hourly `below` is not lost.
-        results.push(
-            required_scaled.map_or(Outcome::Unknown(ARITHMETIC_OVERFLOW), |required| {
-                compare(pay_scaled, required, inputs.near_margin_bp)
-            }),
-        );
+        results.push(required_scaled.map_or(Outcome::Unknown(ARITHMETIC_OVERFLOW), against));
     }
     results
         .into_iter()
@@ -640,6 +650,27 @@ mod tests {
             run(&monthly_only(), Band::Adult, &year(1_709_400)),
             Outcome::Ok
         );
+    }
+
+    /// WPM-D267: the month's floor is a whole amount of pay. A floor of 1,000.00 in 14 payments is 1,166.66⅔ a month, which no payslip
+    /// can hold, so 1,166.66 meets it and a unit less does not.
+    #[test]
+    fn a_months_floor_with_a_fraction_of_a_unit_is_rounded_down() {
+        let floors = Floors {
+            adult: Floor {
+                hourly_minor: None,
+                monthly_minor: Some(100_000),
+            },
+            ..Floors::default()
+        };
+        let month = |pay| Inputs {
+            period: Period::CalendarMonth,
+            payments_per_year: 14,
+            near_margin_bp: 0,
+            ..inputs(pay, 0)
+        };
+        assert_ne!(run(&floors, Band::Adult, &month(116_666)), Outcome::Below);
+        assert_eq!(run(&floors, Band::Adult, &month(116_665)), Outcome::Below);
     }
 
     /// WPM-D267: by calendar days, the exact monthly minimum was `below` in a month of 31 and pay 7.5% under it was `ok` in February.

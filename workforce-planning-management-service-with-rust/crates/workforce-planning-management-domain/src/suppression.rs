@@ -289,7 +289,6 @@ mod tests {
         "funding.rs",
         "health_requirements.rs",
         "human_capital.rs",
-        "org_shape.rs",
         "pay_gap.rs",
         "pay_information.rs",
         "pay_range.rs",

@@ -5,6 +5,7 @@ import Testing
 /// WPM-R286: record text is never copied onto the device. The rule is held two ways: the one decision about hiding the
 /// window is a function, and the sources contain no call that copies, shares, drags, prints or hands off text.
 @Suite struct RecordTextTests {
+    @MainActor
     @Test func theWindowIsHiddenUnlessTheSceneIsActiveAndNotCaptured() {
         #expect(PrivacyShield.hides(sceneActive: true, captured: false) == false)
         #expect(PrivacyShield.hides(sceneActive: false, captured: false))
@@ -37,6 +38,14 @@ import Testing
     @Test func theRootViewSwitchesTextSelectionOffForEveryScreen() throws {
         let root = try #require(Self.sources().first { $0.name == "RootView.swift" })
         #expect(root.text.contains(".textSelection(.disabled)"))
+    }
+
+    /// A sheet and a confirmation dialog are presented above the root view and its overlays, so the cover has to be a window of
+    /// its own above them (WPM-D227). This holds the source to it; that it covers them is checked on a device.
+    @Test func theCoverIsAWindowAboveSheetsAndDialogs() throws {
+        let root = try #require(Self.sources().first { $0.name == "RootView.swift" })
+        #expect(root.text.contains("windowLevel = .alert + 1"))
+        #expect(root.text.contains("CoverWindow(covering:"))
     }
 
     @Test func theReasonFieldIsANoLearningField() throws {

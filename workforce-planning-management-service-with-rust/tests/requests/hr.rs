@@ -321,7 +321,7 @@ async fn worker_list_returns_the_fields_asked_for_and_audits_salary_it_carries()
             }
         };
 
-        // The lean list: three fields per row and nothing else; no salary, so no salary read is recorded. Paging is unchanged: one page, so no `Link`.
+        // WPM-R216 returns exactly the three requested fields and keeps paging unchanged.
         let lean = request.get(&format!("/api/workers?department={department}&fields=pid,department,person_ref")).await;
         assert_eq!(lean.status_code(), 200);
         assert!(lean.headers().get("link").is_none());
@@ -358,6 +358,13 @@ async fn worker_list_returns_the_fields_asked_for_and_audits_salary_it_carries()
             assert_eq!(response.status_code(), 422, "{bad:?}");
         }
         assert_eq!(salary_reads(pids[0].clone()).await.len(), 2);
+
+        // Currency alone is also a salary read. The amount and worker identifiers stay out of this projection.
+        let currency: Value = request.get(&format!("/api/workers?department={department}&fields=salary_currency")).await.json();
+        assert_eq!(currency, json!([{"salary_currency": "GBP"}, {"salary_currency": "GBP"}]));
+        for pid in &pids {
+            assert_eq!(salary_reads(pid.clone()).await.len(), 3);
+        }
     })
     .await;
 }
@@ -710,6 +717,222 @@ async fn the_worker_record_refuses_what_cannot_be() {
         let first = request.post(&enroll).json(&good).await;
         assert_eq!(first.status_code(), 200, "{}", first.text());
         assert_eq!(request.post(&enroll).json(&good).await.status_code(), 422, "already enrolled");
+    })
+    .await;
+}
+
+/// WPM-R292, WPM-D234, WPM-D235, WPM-T650: append-only requisition status history, optional stages
+/// (`proposed`, `funded`, `evaluating`), `funded` post-funding requirement, stage durations, and
+/// pipeline measures with the cancelled opposite beside funded time.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn requisition_status_history_tracks_moves_and_pipeline_measures() {
+    unsafe {
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES",
+            "true",
+        );
+    }
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let make_req = |title: &str| {
+            let request = &request;
+            let org = org.clone();
+            let title = title.to_string();
+            async move {
+                let res: Value = request
+                    .post("/api/requisitions")
+                    .json(&json!({
+                        "organization_ref": org,
+                        "department": "engineering",
+                        "job_title": title,
+                        "headcount": 2,
+                        "salary_min_minor": 4_000_000,
+                        "salary_max_minor": 5_000_000,
+                        "salary_currency": "GBP",
+                    }))
+                    .await
+                    .json();
+                res["pid"].as_str().unwrap().to_string()
+            }
+        };
+
+        let r1 = make_req("Lead Engineer").await;
+        // With optional stages on, jumping draft -> open is refused naming the current stage.
+        let jump = request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "open" }))
+            .await;
+        assert_eq!(jump.status_code(), 422);
+        assert!(jump.text().contains("draft"));
+
+        // draft -> proposed -> draft (return needs a reason) -> proposed -> funded (needs confirmer with no post) -> open.
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "proposed", "role": "hiring_manager", "decide_by": "2027-01-15" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            request
+                .post(&format!("/api/requisitions/{r1}/status"))
+                .json(&json!({ "to": "draft" }))
+                .await
+                .status_code(),
+            422,
+            "return requires a closed-list reason when optional stages are on"
+        );
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "draft", "role": "finance_panel", "reason": "scope_change" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "proposed", "role": "hiring_manager" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            request
+                .post(&format!("/api/requisitions/{r1}/status"))
+                .json(&json!({ "to": "funded" }))
+                .await
+                .status_code(),
+            422,
+            "unlinked requisition needs funding_confirmed_by"
+        );
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "funded", "role": "finance", "funding_confirmed_by": "Finance Director" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r1}/status"))
+            .json(&json!({ "to": "open", "role": "recruiter" }))
+            .await
+            .assert_status_ok();
+
+        // Append-only trigger refuses updates and deletes on requisition_status_moves.
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let update_refused = sqlx::query("UPDATE requisition_status_moves SET to_state = 'open' WHERE requisition_pid = $1")
+            .bind(uuid::Uuid::parse_str(&r1).unwrap())
+            .execute(pool)
+            .await;
+        assert!(update_refused.is_err(), "history table must be append-only");
+
+        let history: Value = request.get(&format!("/api/requisitions/{r1}/history")).await.json();
+        assert_eq!(history["moves"].as_array().unwrap().len(), 6);
+        assert_eq!(history["timing"]["unit"], "calendar_days");
+        assert!(history["timing"]["total_calendar_days"].is_number());
+
+        // Second requisition: proposed -> funded -> cancelled (opposite beside funded time, WPM-D235).
+        let r2 = make_req("Staff Analyst").await;
+        request
+            .post(&format!("/api/requisitions/{r2}/status"))
+            .json(&json!({ "to": "proposed" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r2}/status"))
+            .json(&json!({ "to": "funded", "funding_confirmed_by": "CFO" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/requisitions/{r2}/status"))
+            .json(&json!({ "to": "cancelled", "reason": "budget_change" }))
+            .await
+            .assert_status_ok();
+
+        let metrics: Value = request
+            .get(&format!("/api/requisitions/pipeline-metrics?organization={org}"))
+            .await
+            .json();
+        assert_eq!(metrics["unit"], "calendar_days");
+        assert_eq!(metrics["funded_unfilled_by_stage"]["open"]["requisitions"], 1);
+        assert_eq!(metrics["funded_unfilled_by_stage"]["open"]["headcount"], 2);
+        assert_eq!(metrics["returns_by_stage"]["proposed"]["scope_change"], 1);
+        assert_eq!(metrics["cancelled"], 1);
+        assert_eq!(metrics["cancelled_from_funded"], 1);
+    })
+    .await;
+    unsafe {
+        std::env::remove_var("WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES");
+    }
+}
+
+/// A stored row's surrogate `id` and its `deleted_at` are the database's own business: no answer carries either (WPM-T252).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one seeded record of each kind, then every read of them
+async fn no_answer_carries_a_rows_internal_id_or_deletion_mark() {
+    fn internal_keys(value: &Value, at: &str, found: &mut Vec<String>) {
+        match value {
+            Value::Object(fields) => {
+                for (key, inner) in fields {
+                    if key == "deleted_at" || (key == "id" && inner.is_i64()) {
+                        found.push(format!("{at}.{key}"));
+                    }
+                    internal_keys(inner, &format!("{at}.{key}"), found);
+                }
+            }
+            Value::Array(items) => items
+                .iter()
+                .for_each(|inner| internal_keys(inner, at, found)),
+            _ => {}
+        }
+    }
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "ID-1", None).await;
+        activate!(&request, &worker).await;
+        let other = seed_worker!(&request, &org, "ID-2", None).await;
+        activate!(&request, &other).await;
+        let made = |path: String, body: Value| {
+            let request = &request;
+            async move {
+                let answer = request.post(&path).json(&body).await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+        let cycle = made("/api/review-cycles".into(), json!({ "name": "Ids", "period_start": "2026-01-01", "period_end": "2026-12-31" })).await;
+        let review = made(format!("/api/review-cycles/{}/reviews", cycle["pid"].as_str().unwrap()), json!({ "worker_pid": worker, "reviewer_ref": format!("worker:{other}") })).await;
+        let review = review["pid"].as_str().unwrap().to_string();
+        made(format!("/api/reviews/{review}/feedback"), json!({ "author_ref": format!("worker:{other}"), "content": "Clear notes." })).await;
+        made(format!("/api/reviews/{review}/goals"), json!({ "title": "Ship", "weight_percent": 100 })).await;
+        made("/api/benefit-plans".into(), json!({ "name": format!("Ids {worker}"), "kind": "health", "provider": "Insurer", "worker_cost_minor": 1, "employer_cost_minor": 1, "currency": "GBP" })).await;
+        made("/api/succession-plans".into(), json!({ "role_title": "Lead", "department": "engineering", "criticality": 5, "incumbent_pid": worker })).await;
+        made(format!("/api/workers/{worker}/onboarding"), json!({ "items": [{ "name": "Badge" }] })).await;
+        let mentorship = made("/api/mentorships".into(), json!({ "mentor_pid": other, "mentee_pid": worker, "focus": "Ids" })).await;
+        let instrument = made("/api/assessment-instruments".into(), json!({ "name": format!("Ids {worker}"), "category": "cognitive", "scales": [] })).await;
+        let sitting = made("/api/assessments".into(), json!({ "instrument_pid": instrument["pid"], "subject_kind": "worker", "subject_pid": worker })).await;
+
+        let mut found = Vec::new();
+        for path in [
+            "/api/workers".to_string(),
+            format!("/api/workers/{worker}"),
+            format!("/api/workers/{worker}/reviews"),
+            format!("/api/reviews/{review}"),
+            "/api/benefit-plans".to_string(),
+            "/api/succession-plans/gaps".to_string(),
+            format!("/api/workers/{worker}/onboarding"),
+            format!("/api/mentorships/{}", mentorship["pid"].as_str().unwrap()),
+            format!("/api/assessments/{}", sitting["pid"].as_str().unwrap()),
+            format!("/api/workers/{worker}/assessment-profile"),
+        ] {
+            let answer = request.get(&path).await;
+            assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+            internal_keys(&answer.json::<Value>(), &path, &mut found);
+        }
+        let updated = request.put(&format!("/api/workers/{worker}")).json(&json!({ "job_title": "Engineer II" })).await;
+        internal_keys(&updated.json::<Value>(), "PUT worker", &mut found);
+        let moved = made(format!("/api/workers/{worker}/status"), json!({ "to": "on_leave" })).await;
+        internal_keys(&moved, "status", &mut found);
+        found.sort();
+        found.dedup();
+        assert!(found.is_empty(), "{found:#?}");
     })
     .await;
 }

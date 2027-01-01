@@ -25,7 +25,7 @@ use crate::rules::access::{self, Audience, Facts, MAX_MANAGER_DEPTH, Relation};
 use crate::rules::org_access;
 
 /// Roles within an organization that carry HR or payroll duties.
-const PRIVILEGED_ROLES: &[&str] = &["hr_admin", "payroll_admin"];
+pub(crate) const PRIVILEGED_ROLES: &[&str] = &["hr_admin", "payroll_admin"];
 
 /// Whether the verified token itself carries HR, payroll, service or administrator rights.
 #[must_use]
@@ -169,6 +169,14 @@ async fn live_worker(ctx: &AppContext, pid: Uuid) -> Result<Option<workers::Mode
     }
 }
 
+/// The id a path segment holds. A segment that is no id names nothing, and is `404` here: nothing is let through on an
+/// address this guard cannot read.
+fn named_id(segment: Option<String>) -> Result<Uuid> {
+    segment
+        .and_then(|s| Uuid::parse_str(&s).ok())
+        .ok_or(Error::NotFound)
+}
+
 /// The decision for one request: `Ok(true)` to let it through.
 async fn allowed(
     ctx: &AppContext,
@@ -189,11 +197,7 @@ async fn allowed(
             if has_privileged_attrs(claims) {
                 return Ok(true);
             }
-            let Some(pid) = access::worker_pid_of(path).and_then(|p| Uuid::parse_str(p).ok())
-            else {
-                // Not a worker the controller can find either: it answers the error.
-                return Ok(true);
-            };
+            let pid = named_id(access::worker_pid_of(path))?;
             let Some(worker) = live_worker(ctx, pid).await? else {
                 return Ok(true);
             };
@@ -206,14 +210,7 @@ async fn allowed(
             if has_privileged_attrs(claims) {
                 return Ok(true);
             }
-            let Some(pid) = path
-                .trim_end_matches('/')
-                .rsplit('/')
-                .next()
-                .and_then(|p| Uuid::parse_str(p).ok())
-            else {
-                return Ok(true);
-            };
+            let pid = named_id(access::review_pid_of(path))?;
             let Some(review) = sqlx::query!("SELECT worker_pid FROM reviews WHERE pid = $1", pid)
                 .fetch_optional(crate::db::pool(ctx))
                 .await?
@@ -282,8 +279,15 @@ pub async fn need_to_know_mw(
         return next.run(req).await;
     };
     match allowed(&ctx, claims, audience, &path).await {
+        // Opened by an HR or payroll role alone: a plain membership elsewhere adds no organization to what it reads.
+        Ok(true) if audience == Audience::Privileged && !has_privileged_attrs(claims) => {
+            memberships::SCOPE_ROLES
+                .scope(PRIVILEGED_ROLES, next.run(req))
+                .await
+        }
         Ok(true) => next.run(req).await,
         Ok(false) => denied(&format!("{audience:?}")),
+        Err(error @ Error::NotFound) => error.into_response(),
         Err(error) => {
             tracing::error!(%error, "need-to-know: decision failed, refusing");
             (StatusCode::INTERNAL_SERVER_ERROR, "could not check access").into_response()

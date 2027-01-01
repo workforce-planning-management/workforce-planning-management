@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO requisition_status_moves\n                 (requisition_pid, organization_ref, from_state, to_state, moved_on, start_known, recorded_by)\n             SELECT r.pid, r.organization_ref, NULL, r.status, r.created_at::date, FALSE, 'seed'\n               FROM requisitions r\n              WHERE NOT EXISTS (SELECT 1 FROM requisition_status_moves m WHERE m.requisition_pid = r.pid)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c9740fa4850ee8ad6bea35a969d07fa169f8d7992aa189a79579a577670b3bef"
+}

@@ -225,6 +225,7 @@ mod tests {
         assert!(redis_check(true, "rediss://cache.internal:6379", false).is_ok());
     }
 
+    // WPM-R116: production refuses plaintext remote database connections unless explicitly overridden.
     #[test]
     fn production_refuses_plaintext_across_a_network_unless_told_otherwise() {
         let plain = "postgres://u:p@db.internal/wpm";

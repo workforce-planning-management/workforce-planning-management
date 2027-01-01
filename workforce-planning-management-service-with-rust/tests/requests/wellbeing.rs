@@ -7,6 +7,19 @@ use serial_test::serial;
 
 use super::{activate, an_org, seed_worker};
 
+/// More answers to a rule, so that enough people have answered for its counts to be shown (WPM-D313).
+async fn also_answered(ctx: &axa::AppContext, rule: &str, response: &str, people: usize) {
+    for _ in 0..people {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO entitlement_acknowledgements (pid, entitlement_pid, worker_pid, response, responded_on) \
+             VALUES (gen_random_uuid(), '{rule}', gen_random_uuid(), '{response}', '2026-12-01')"
+        )))
+        .execute(workforce_planning_management::db::pool(ctx))
+        .await
+        .unwrap();
+    }
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
@@ -210,20 +223,22 @@ async fn wellbeing_round_trip() {
         );
 
         // ── Uptake: aggregate counts only — no individual appears.
+        also_answered(&ctx, &flu_pid, "booked", 4).await;
+        also_answered(&ctx, &shingles_pid, "declined", 4).await;
         let uptake: Value = request.get("/api/wellbeing/uptake").await.json();
         let rows = uptake["entitlements"].as_array().unwrap();
         let flu_row = rows
             .iter()
             .find(|r| r["name"] == "Seasonal flu vaccination")
             .unwrap();
-        assert_eq!(flu_row["by_response"]["booked"], 1);
-        assert_eq!(flu_row["uptake_rate"]["numerator"], 1);
-        assert_eq!(flu_row["uptake_rate"]["denominator"], 1);
+        assert_eq!(flu_row["by_response"]["booked"], 5);
+        assert_eq!(flu_row["uptake_rate"]["numerator"], 5);
+        assert_eq!(flu_row["uptake_rate"]["denominator"], 5);
         let shingles_row = rows
             .iter()
             .find(|r| r["name"] == "Shingles vaccination")
             .unwrap();
-        assert_eq!(shingles_row["by_response"]["declined"], 1);
+        assert_eq!(shingles_row["by_response"]["declined"], 5);
         assert_eq!(shingles_row["uptake_rate"]["value"], 0.0);
         let raw = serde_json::to_string(&uptake).unwrap();
         assert!(
@@ -264,7 +279,7 @@ async fn wellbeing_round_trip() {
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 async fn benefits_awareness_round_trip() {
-    crate::requests::request_open(|request, _ctx| async move {
+    crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
         let worker = seed_worker!(&request, &org, "B-1", None).await;
         activate!(&request, &worker).await;
@@ -417,6 +432,7 @@ async fn benefits_awareness_round_trip() {
             .json(&json!({ "name": "Flu", "description": "x" }))
             .await
             .json();
+        also_answered(&ctx, &rule_pid, "dismissed", 3).await;
         let uptake: Value = request.get("/api/wellbeing/uptake").await.json();
         let rows = uptake["entitlements"].as_array().unwrap();
         let row = rows
@@ -424,8 +440,8 @@ async fn benefits_awareness_round_trip() {
             .find(|r| r["entitlement_pid"] == rule_pid.as_str())
             .expect("uptake row");
         assert_eq!(row["enrolment_conversion"]["numerator"], 1);
-        assert_eq!(row["enrolment_conversion"]["denominator"], 2);
-        assert_eq!(row["enrolment_conversion"]["value"], 0.5);
+        assert_eq!(row["enrolment_conversion"]["denominator"], 5);
+        assert_eq!(row["enrolment_conversion"]["value"], 0.2);
         let health_row = rows
             .iter()
             .find(|r| r["entitlement_pid"] == health["pid"])
@@ -626,7 +642,7 @@ async fn pulse_round_trip() {
 #[serial]
 #[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
 async fn future_and_ended_benefit_enrollments_do_not_silence_prompts_or_count_as_converted() {
-    crate::requests::request_open(|request, _ctx| async move {
+    crate::requests::request_open(|request, ctx| async move {
         let org = an_org();
         let worker = seed_worker!(&request, &org, "WB-735", None).await;
         activate!(&request, &worker).await;
@@ -724,6 +740,7 @@ async fn future_and_ended_benefit_enrollments_do_not_silence_prompts_or_count_as
                 .json(&json!({ "entitlement_pid": rule, "response": "done" }))
                 .await
                 .assert_status_ok();
+            also_answered(&ctx, rule, "dismissed", 4).await;
         }
         let uptake: Value = request.get("/api/wellbeing/uptake").await.json();
         let rows = uptake["entitlements"].as_array().unwrap();

@@ -56,6 +56,11 @@ trend and history cannot be reconstructed later.*
   headcount, FTE (hundredths), starters and leavers since the previous
   snapshot — all via the one `is_employed_on` definition (WPM-T44).
 - Idempotent per (organization, department, date). Append-only; no edits.
+- An ending is recorded when somebody enters it, which may be after the snapshot
+  of its period was taken. It is counted in the **next** snapshot after it becomes
+  known, so no leaver is dropped and none is counted twice; a recorded snapshot is
+  not rewritten. Somebody ended before they started was employed on no day, and is
+  neither a starter nor a leaver.
 - Aggregates only: no worker identity, salary, or sensitive attribute.
 
 ### WPM-R36 — Workforce plans (scenarios) and demand lines
@@ -71,6 +76,11 @@ without touching live records.*
   creates, changes, or reads individual worker rows (WPM-D26).
 - Several plans can coexist for comparison (scenario modeling); at most
   one is `active` per organization.
+- Confirm an archive by plan name, whether from the board or the open plan.
+  Removing demand also removes its objective links. Confirm it by plan,
+  department, role where present, and date before sending the deletion.
+  Changing plans must never attach the previous plan's draft demand or
+  objective to the new one (WPM-R326, WPM-T803).
 
 ### WPM-R37 — Forecast and gap analysis
 
@@ -106,6 +116,9 @@ strategy, and what does not.*
 
 - A plan carries **objectives** (title, optional owner). Demand lines
   link to one or more objectives.
+- The checkboxes show saved links. After a refusal they still show the
+  previous links. A failed forecast, cost or alignment read leaves the
+  others available and can be retried without repeating a write (WPM-T803).
 - Alignment view: share of planned headcount tied to an objective;
   objectives with no demand (unresourced); demand lines with no
   objective (unaligned); critical roles (succession, WPM-T22) with no
@@ -121,6 +134,12 @@ hypothetical headcount** and never references worker rows, so a scenario
 cannot leak into the live org chart, payroll, or audit trail, and a
 discarded scenario leaves no residue. The live org chart's derivation is
 reused for *comparison* (current vs target shape), not for storage.
+
+The planning page keeps the selected plan separate from the comparison
+and reads each projection independently. The service replaces a line's
+whole set of links in one write. Wait for the updated plan before sending
+another change so a second click cannot replace the first set from an
+outdated copy (WPM-R326, WPM-T803).
 
 ### WPM-D27 — Forecasting is transparent rules, not a model
 
@@ -139,6 +158,11 @@ who is on the bench) under the audit and masking rules those lists
 already have. The tool never ranks or selects individuals for an outcome
 — that remains a human decision, which also keeps it clear of automated
 decision-making obligations ([regulatory.md](regulatory.md)).
+
+For a suggested conversion (WPM-R63), use the current contract FTE the
+forecast returns. The projected supply can exclude contracts ending
+before the target date. Neither figure says when the funding ends, so
+the planner follows a link to the audited contingent workforce view.
 
 ## Delivery order
 

@@ -134,7 +134,7 @@ async fn subject_access(
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = records::worker_by_pid_with_deleted(&ctx, records::parse_pid(&pid)?).await?;
     // A person reads their own record whatever their memberships (WPM-R302).
     if auth::acting_for_other(&caller, &worker.person_ref) {
         ensure_worker_in_scope(&ctx, &caller, &worker).await?;
@@ -505,6 +505,12 @@ async fn candidate_subject_access(
     reason = "one explicit list pairing every erasure statement with its audit key"
 )]
 fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
+    // The applicant records of this person, unless another live record of theirs still needs them.
+    let applicant = format!(
+        "SELECT c.pid FROM candidates c JOIN workers w ON w.person_ref = c.person_ref \
+          WHERE w.pid = '{epid}' AND w.person_ref <> '{TOMBSTONE_PERSON}' \
+            AND NOT EXISTS (SELECT 1 FROM workers o WHERE o.person_ref = w.person_ref AND o.pid <> w.pid AND o.deleted_at IS NULL)"
+    );
     vec![
         (
             "notes_scrubbed",
@@ -732,20 +738,6 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
                 "UPDATE credential_issuances SET worker_pid = '00000000-0000-0000-0000-000000000000', source_pid = '00000000-0000-0000-0000-000000000000', revoked_at = COALESCE(revoked_at, now()), revoked_by = COALESCE(revoked_by, 'erasure') WHERE worker_pid = '{epid}'"
             ),
         ),
-        // A seat outlives the person who held it (WPM-D104): only the link is cut.
-        (
-            "position_holders_cleared",
-            format!(
-                "UPDATE positions SET holder_worker_pid = NULL WHERE holder_worker_pid = '{epid}'"
-            ),
-        ),
-        // The tenures keep their dates and lose the person (WPM-D236); an open one ends today, as the link above does.
-        (
-            "position_tenures_anonymised",
-            format!(
-                "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, CURRENT_DATE) WHERE worker_pid = '{epid}'"
-            ),
-        ),
         (
             "webhook_deliveries_deleted",
             format!("DELETE FROM webhook_deliveries WHERE subject = 'worker:{epid}'"),
@@ -967,6 +959,46 @@ fn erasure_statements(epid: Uuid) -> Vec<(&'static str, String)> {
             "payroll_exceptions_deleted",
             format!("DELETE FROM payroll_exceptions WHERE worker_pid = '{epid}'"),
         ),
+        // A message that names them, whoever it was sent to (WPM-D295).
+        (
+            "notifications_naming_deleted",
+            format!(
+                "DELETE FROM notifications WHERE data->>'worker_pid' = '{epid}' OR data->>'also_worker_pid' = '{epid}'"
+            ),
+        ),
+        // Their own applicant record (WPM-D296). The record is scrubbed last: the statements before it find it by the
+        // person reference.
+        (
+            "applicant_assessment_results_deleted",
+            format!(
+                "DELETE FROM assessment_results WHERE assessment_pid IN \
+                 (SELECT pid FROM assessments WHERE subject_kind = 'candidate' AND subject_pid IN ({applicant}))"
+            ),
+        ),
+        (
+            "applicant_assessments_deleted",
+            format!(
+                "DELETE FROM assessments WHERE subject_kind = 'candidate' AND subject_pid IN ({applicant})"
+            ),
+        ),
+        (
+            "applicant_interview_notes_scrubbed",
+            format!(
+                "UPDATE interviews SET notes = NULL WHERE application_pid IN \
+                 (SELECT pid FROM applications WHERE candidate_pid IN ({applicant}))"
+            ),
+        ),
+        (
+            "applicant_application_notes_scrubbed",
+            format!("UPDATE applications SET notes = NULL WHERE candidate_pid IN ({applicant})"),
+        ),
+        (
+            "applicant_records_scrubbed",
+            format!(
+                "UPDATE candidates SET display_name = '{ERASED}', email = '{ERASED}', person_ref = NULL, \
+                 deleted_at = COALESCE(deleted_at, now()) WHERE pid IN ({applicant})"
+            ),
+        ),
     ]
 }
 
@@ -1003,6 +1035,51 @@ async fn run_statement(tx: &mut sqlx::PgConnection, statement: String) -> Result
         .execute(tx)
         .await?
         .rows_affected())
+}
+
+const POSTS_CLEARED: &str = "position_holders_cleared";
+const TENURES_ANONYMISED: &str = "position_tenures_anonymised";
+
+/// Live erasure and replay share the ledger's UTC day, even when the restore happens much later.
+/// Release any remaining links before anonymising the history (WPM-D236). A normally terminated
+/// worker has no posts left to release, and closed tenures keep their original end dates.
+async fn erase_data(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    epid: Uuid,
+    actor: Option<&str>,
+) -> Result<serde_json::Map<String, serde_json::Value>> {
+    let erased_at = sqlx::query_scalar!(
+        "SELECT erased_at FROM erasure_ledger WHERE worker_pid = $1",
+        epid
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+    let on = crate::dates::date_of(erased_at);
+    let cleared = super::positions::release_all_held_by(
+        tx,
+        epid,
+        super::positions::Release::Erasure(on),
+        actor,
+    )
+    .await?;
+    let tenures = sqlx::query!(
+        "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, GREATEST(started_on, $2)) WHERE worker_pid = $1",
+        epid,
+        SqlDate(on),
+    )
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    let mut counts = serde_json::Map::new();
+    counts.insert(POSTS_CLEARED.into(), serde_json::json!(cleared));
+    counts.insert(TENURES_ANONYMISED.into(), serde_json::json!(tenures));
+    // Some statements need the identity to find their rows.
+    for (key, statement) in erasure_statements(epid) {
+        let touched = run_statement(tx, statement).await?;
+        counts.insert(key.to_string(), serde_json::json!(touched));
+    }
+    scrub_identity(tx, epid).await?;
+    Ok(counts)
 }
 
 /// What a replay did.
@@ -1045,20 +1122,9 @@ pub async fn replay_erasures(pool: &sqlx::PgPool, since: Option<Date>) -> Result
             tx.commit().await?;
             continue;
         }
-        // Before the identity goes: some statements find rows by it.
-        for (_, statement) in erasure_statements(epid) {
-            run_statement(&mut tx, statement).await?;
-        }
-        scrub_identity(&mut tx, epid).await?;
-        crate::db::audit(
-            &mut tx,
-            "worker",
-            epid,
-            "erasure_replayed",
-            Some("task:replay_erasures"),
-            None,
-        )
-        .await?;
+        let actor = Some("task:replay_erasures");
+        erase_data(&mut tx, epid, actor).await?;
+        crate::db::audit(&mut tx, "worker", epid, "erasure_replayed", actor, None).await?;
         tx.commit().await?;
         crate::controllers::tally::bump(&mut report.reapplied);
     }
@@ -1071,14 +1137,15 @@ pub async fn replay_erasures(pool: &sqlx::PgPool, since: Option<Date>) -> Result
 /// notes), close their appraisals-as-subject, and delete their
 /// wellbeing acknowledgements. Payroll/financial rows remain, keyed to
 /// a pid that no longer identifies anyone. Refused while employment is
-/// open. Destructive-classified; audited with counts.
+/// open, unless the record has been deleted (WPM-D294). Destructive-classified;
+/// audited with counts.
 #[debug_handler]
 async fn erase(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
+    let worker = records::worker_by_pid_with_deleted(&ctx, records::parse_pid(&pid)?).await?;
     ensure_worker_in_scope(&ctx, &caller, &worker).await?;
     auth::authorize_record(
         &caller,
@@ -1088,27 +1155,22 @@ async fn erase(
     .map_err(record_rejection)?;
     let epid = worker.pid;
     let mut tx = crate::db::pool(&ctx).begin().await?;
-    let current_status: String = sqlx::query_scalar(
-        "SELECT status FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    let (current_status, deleted): (String, bool) = sqlx::query_as(
+        "SELECT status, deleted_at IS NOT NULL FROM workers WHERE id = $1 FOR UPDATE",
     )
     .bind(worker.id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(Error::NotFound)?;
-    if !rules::erasable(&current_status) {
+    // A record already deleted has no employment left to keep the data for, whatever status it was deleted in (WPM-D294).
+    if !deleted && !rules::erasable(&current_status) {
         return Err(unprocessable(
             "erasure requires a terminated or retired employment (the active \
              relationship is the lawful basis for the data)",
         ));
     }
-    // Free text they authored, and rows that are about them only. Before the identity goes: some statements find rows by it.
-    let mut counts = serde_json::Map::new();
-    for (key, statement) in erasure_statements(epid) {
-        let touched = run_statement(&mut tx, statement).await?;
-        counts.insert(key.to_string(), serde_json::json!(touched));
-    }
-    scrub_identity(&mut tx, epid).await?;
     record_erasure(&mut tx, epid).await?;
+    let counts = erase_data(&mut tx, epid, caller.actor()).await?;
     crate::db::audit(
         &mut tx,
         "worker",
@@ -1335,16 +1397,113 @@ async fn retention_report(
         "soft_deleted_past_horizon": tables,
         "expired_consent_candidates": expired_candidates,
         "derivation": "soft-deleted rows older than their kind's horizon are hard-deleted \
-                       by the sweep; candidates whose consent expired before the \
-                       recruitment horizon are scrubbed; every horizon floors at 30 \
+                       by the sweep, a worker being erased before the record goes; candidates whose consent \
+                       expired before the recruitment horizon, and those with no consent date and no change for as long, are \
+                       scrubbed, with the notes and assessments about them; every horizon floors at 30 \
                        calendar days (WPM-D22, WPM-D60); see /api/retention/schedule",
     }))
 }
 
+/// A worker record past its horizon is erased before the sweep removes it: most of what is held about a person has no horizon
+/// of its own, and nothing could reach it once the row is gone (WPM-D294). Returns each worker's pid and number.
+async fn erase_departed(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    days: i64,
+    actor: Option<&str>,
+) -> Result<Vec<(Uuid, String)>> {
+    let departed: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT pid, worker_number FROM workers WHERE deleted_at < now() - interval '{days} days' ORDER BY id FOR UPDATE"
+    )))
+    .fetch_all(&mut **tx)
+    .await?;
+    for (epid, _) in &departed {
+        record_erasure(tx, *epid).await?;
+        let counts = erase_data(tx, *epid, actor).await?;
+        crate::db::audit(
+            tx,
+            "worker",
+            *epid,
+            "erased",
+            actor,
+            Some(serde_json::Value::Object(counts)),
+        )
+        .await?;
+    }
+    Ok(departed)
+}
+
+/// Scrub the applicant records whose time is up and clear what was written about every scrubbed applicant. Returns the
+/// records scrubbed and the rows cleared.
+async fn sweep_applicants(tx: &mut sqlx::PgConnection, days: i64) -> Result<(u64, u64)> {
+    let expired = run_statement(
+        tx,
+        format!(
+            "UPDATE candidates SET display_name = '{ERASED}', email = '{ERASED}', \
+             person_ref = NULL, deleted_at = now() \
+             WHERE deleted_at IS NULL \
+             AND consent_until < CURRENT_DATE - interval '{days} days'"
+        ),
+    )
+    .await?;
+    // One with no consent date has no expiry of their own: the recruitment horizon runs from the last change to their record
+    // or to an application of theirs, and never while an application is open (WPM-D297).
+    let undated = run_statement(
+        tx,
+        format!(
+            "UPDATE candidates c SET display_name = '{ERASED}', email = '{ERASED}', \
+             person_ref = NULL, deleted_at = now() \
+             WHERE c.deleted_at IS NULL AND c.consent_until IS NULL \
+             AND GREATEST(c.updated_at, \
+                     (SELECT MAX(a.updated_at) FROM applications a WHERE a.candidate_pid = c.pid), \
+                     (SELECT MAX(l.created_at) FROM applications a JOIN audit_logs l ON l.entity_pid = a.pid \
+                       WHERE a.candidate_pid = c.pid)) < now() - interval '{days} days' \
+             AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.candidate_pid = c.pid AND a.deleted_at IS NULL \
+                               AND a.stage IN ('received', 'screened', 'interviewing', 'offer'))"
+        ),
+    )
+    .await?;
+    let scrubbed = expired
+        .checked_add(undated)
+        .ok_or_else(|| super::internal("a count of applicants overflowed"))?;
+    Ok((scrubbed, clear_swept_applicants(tx).await?))
+}
+
+/// What is written about an applicant whose record has been scrubbed or removed: the notes on their applications and
+/// interviews, and their assessments. The application rows stay, as the history of the vacancy (WPM-D297). Returns how many rows
+/// it changed, those of records swept before this was done among them.
+async fn clear_swept_applicants(tx: &mut sqlx::PgConnection) -> Result<u64> {
+    let gone = |column: &str| {
+        format!(
+            "NOT EXISTS (SELECT 1 FROM candidates c WHERE c.pid = {column} AND c.display_name <> '{ERASED}')"
+        )
+    };
+    let application = gone("a.candidate_pid");
+    let sitting = gone("s.subject_pid");
+    let mut changed = 0_u64;
+    for statement in [
+        format!(
+            "UPDATE interviews SET notes = NULL WHERE notes IS NOT NULL \
+             AND application_pid IN (SELECT a.pid FROM applications a WHERE {application})"
+        ),
+        format!(
+            "UPDATE applications a SET notes = NULL WHERE a.notes IS NOT NULL AND {application}"
+        ),
+        format!(
+            "DELETE FROM assessment_results WHERE assessment_pid IN \
+             (SELECT s.pid FROM assessments s WHERE s.subject_kind = 'candidate' AND {sitting})"
+        ),
+        format!("DELETE FROM assessments s WHERE s.subject_kind = 'candidate' AND {sitting}"),
+    ] {
+        let rows = run_statement(tx, statement).await?;
+        crate::controllers::tally::add(&mut changed, rows)?;
+    }
+    Ok(changed)
+}
+
 /// `POST /api/retention/sweep` — hard-delete soft-deleted rows past
-/// the horizon across every soft-deleting table, and scrub expired-
-/// consent candidates (name/email erased, `person_ref` dropped, row
-/// soft-deleted so the next sweep removes it). Destructive-classified;
+/// the horizon across every soft-deleting table, erasing a worker before their record is removed, and scrub expired-
+/// consent candidates and those with no consent date and no change for as long (name/email erased, `person_ref` dropped, row
+/// soft-deleted so the next sweep removes it), with what was written about them. Destructive-classified;
 /// audited with counts.
 #[debug_handler]
 async fn retention_sweep(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
@@ -1376,6 +1535,7 @@ async fn retention_sweep(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
             crate::controllers::tally::add(&mut total, affected)?;
         }
     }
+    let departed = erase_departed(&mut tx, days_for("workers", &all), caller.actor()).await?;
     for table in rules::SOFT_DELETED_TABLES {
         let days = days_for(table, &all);
         let affected = run_statement(
@@ -1388,16 +1548,7 @@ async fn retention_sweep(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
             crate::controllers::tally::add(&mut total, affected)?;
         }
     }
-    let scrubbed = run_statement(
-        &mut tx,
-        format!(
-            "UPDATE candidates SET display_name = '{ERASED}', email = '{ERASED}', \
-             person_ref = NULL, deleted_at = now() \
-             WHERE deleted_at IS NULL \
-             AND consent_until < CURRENT_DATE - interval '{recruitment_days} days'"
-        ),
-    )
-    .await?;
+    let (scrubbed, applicant_words) = sweep_applicants(&mut tx, recruitment_days).await?;
     crate::db::audit(
         &mut tx,
         "retention",
@@ -1408,15 +1559,22 @@ async fn retention_sweep(State(ctx): State<AppContext>, caller: MaybeAuthUser) -
             "horizons": horizon_map(&all),
             "rows_deleted": total,
             "candidates_scrubbed": scrubbed,
+            "workers_erased": departed.len(),
+            "applicant_records_cleared": applicant_words,
         })),
     )
     .await?;
     tx.commit().await?;
+    for (epid, worker_number) in &departed {
+        crate::streaming::forget(*epid, worker_number);
+    }
     format::json(serde_json::json!({
         "horizons": horizon_map(&all),
         "deleted": deleted,
         "rows_deleted": total,
         "candidates_scrubbed": scrubbed,
+        "workers_erased": departed.len(),
+        "applicant_records_cleared": applicant_words,
     }))
 }
 
@@ -1444,6 +1602,9 @@ mod erasure_count_tests {
         let statements = erasure_statements(Uuid::nil());
         assert_ne!(statements.len(), 0);
         let mut seen = std::collections::HashSet::new();
+        for key in [POSTS_CLEARED, TENURES_ANONYMISED] {
+            assert!(!key.is_empty() && seen.insert(key));
+        }
         for (key, sql) in &statements {
             assert!(!key.is_empty(), "empty audit key for {sql}");
             assert!(seen.insert(*key), "duplicate erasure audit key: {key}");

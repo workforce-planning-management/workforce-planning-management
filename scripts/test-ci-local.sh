@@ -23,6 +23,11 @@ echo '<report name="core"><counter type="LINE" covered="1" missed="0"/></report>
 echo '<report name="debug"/>' > "$work/app.xml"
 rc=0
 python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" "$work/app.xml" >/dev/null 2>&1 || rc=$?
+
+# Public repository holds no private identifiers of a real deployment (WPM-R309).
+rc_priv=0
+python3 "$root/scripts/check-private-identifiers.py" --self-test >/dev/null 2>&1 || rc_priv=$?
+check "check-private-identifiers self-test passes (WPM-R309)" "0" "$rc_priv"
 check "empty mobile coverage report fails" 1 "$rc"
 rc=0
 python3 "$root/scripts/mobile-coverage.py" "$work/core.xml" >/dev/null 2>&1 || rc=$?
@@ -60,12 +65,14 @@ check_contains "--smoke --list includes service-clippy" "service-clippy" "$smoke
 check_contains "--smoke --list includes service-test" "service-test" "$smoke_list"
 check_contains "--smoke --list includes ui-unit" "ui-unit" "$smoke_list"
 check_contains "--smoke --list includes site-sync" "site-sync" "$smoke_list"
+check_contains "--smoke --list includes docs-trace" "docs-trace" "$smoke_list"
 check_contains "--smoke --list includes docs-status" "docs-status" "$smoke_list"
 check_not_contains "--smoke --list defers service-bench" "service-bench" "$smoke_list"
 check_not_contains "--smoke --list defers ui-build" "ui-build" "$smoke_list"
 check_not_contains "--smoke --list defers site-sitemaps" "site-sitemaps" "$smoke_list"
 
 fast_list="$(sh scripts/ci-local.sh --fast --list | paste -sd' ' -)"
+check_contains "--fast --list includes docs-trace" "docs-trace" "$fast_list"
 check_contains "--fast --list includes service-bench" "service-bench" "$fast_list"
 check_contains "--fast --list includes ui-build" "ui-build" "$fast_list"
 check_contains "--fast --list includes site-sitemaps" "site-sitemaps" "$fast_list"
@@ -233,6 +240,34 @@ rc=0
 PATH="$work/bin:$PATH" WORK_MARKER="$work/clippy_ran" WPM_CI_ONLY=matcher sh scripts/ci-local.sh --smoke --keep-going >/dev/null 2>&1 || rc=$?
 check "--smoke --keep-going exits 1" "1" "$rc"
 check "--smoke --keep-going runs subsequent gate" "yes" "$([ -e "$work/clippy_ran" ] && echo yes || echo no)"
+
+# WPM-T854. The fast gate needs a new build even when the old output looks usable.
+site=workforce-planning-management.github.io
+mkdir -p "$site/node_modules/.bin" "$site/scripts" "$site/build" locales/en-001
+cp "$root/$site/scripts/sync-sitemaps.mjs" "$site/scripts/"
+touch "$site/scripts/sync-content.mjs"
+echo current >locales/en-001/sitemap.xml
+cat >"$work/bin/pnpm" <<'EOF'
+#!/bin/sh
+if [ "$*" = "run build" ]; then
+  [ -z "${FAIL_BUILD:-}" ] || exit 1
+  mkdir -p build/en-001
+  echo current >build/en-001/sitemap.xml
+fi
+EOF
+chmod +x "$work/bin/pnpm"
+for state in missing stale failed; do
+  if [ "$state" = stale ]; then
+    mkdir -p "$site/build/en-001"
+    echo stale >"$site/build/en-001/sitemap.xml"
+  fi
+  expected=0
+  fail_build=""
+  if [ "$state" = failed ]; then expected=1; fail_build=yes; fi
+  rc=0
+  PATH="$work/bin:$PATH" FAIL_BUILD="$fail_build" WPM_CI_ONLY=site sh scripts/ci-local.sh --fast >/dev/null 2>&1 || rc=$?
+  check "--fast sitemap gate with $state build" "$expected" "$rc"
+done
 
 # 8. A path that is not ASCII reaches every check (WPM-T798). git quotes such a path unless asked not to, and half the Markdown was skipped.
 names="$work/names-repo"

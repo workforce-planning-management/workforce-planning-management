@@ -480,7 +480,7 @@ async fn every_holder_is_a_tenure_that_survives_their_erasure_without_naming_the
         let export: Value = request.get(&format!("/api/workers/{first}/subject-access")).await.json();
         assert_eq!(export["position_holder_history"].as_array().unwrap().len(), 2, "{export}");
 
-        // Erasure cuts the person and keeps the dates: the count of tenures stays and the open one ends.
+        // WPM-R290 keeps the dates of past tenures even after the person leaves and is erased.
         assert_eq!(link(Value::Null).await, 200);
         for to in ["active", "offboarding", "terminated"] {
             request.post(&format!("/api/workers/{first}/status")).json(&json!({ "to": to })).await.assert_status_ok();
@@ -496,6 +496,113 @@ async fn every_holder_is_a_tenure_that_survives_their_erasure_without_naming_the
         assert_eq!(body["continuity"]["tenures"], 3);
     })
     .await;
+}
+
+// A backup can predate automatic release on termination. Give each old post a dated tenure
+// and a backfilled move with an unknown start. The departure must override that unknown.
+async fn legacy_post(ctx: &axa::AppContext, org: &str, who: &str, state: &str) {
+    sqlx::query(
+        "WITH post AS (
+            INSERT INTO positions (pid, organization_ref, cost_centre, title, budget_fte_percent, funding_kind, state, holder_worker_pid)
+            VALUES (gen_random_uuid(), $1, 'Legacy', 'Old post', 100, 'core', $3, $2::uuid)
+            RETURNING pid, state
+        ), history AS (
+            INSERT INTO position_state_moves (position_pid, organization_ref, to_state, moved_on, start_known, review_on)
+            SELECT pid, $1, state, CURRENT_DATE - 100, FALSE,
+                CASE WHEN state = 'frozen' THEN CURRENT_DATE + 10 END FROM post
+        )
+        INSERT INTO position_holders (position_pid, organization_ref, worker_pid, started_on)
+        SELECT pid, $1, $2::uuid, CURRENT_DATE - 100 FROM post",
+    )
+    .bind(org)
+    .bind(who)
+    .bind(state)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn erasure_releases_legacy_posts_and_counts_each_link_once() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let who = worker(&request, &org, "Legacy", 100).await;
+        for to in ["active", "offboarding", "terminated"] {
+            request
+                .post(&format!("/api/workers/{who}/status"))
+                .json(&json!({ "to": to }))
+                .await
+                .assert_status_ok();
+        }
+        for state in ["filled", "approved", "open", "frozen"] {
+            legacy_post(&ctx, &org, &who, state).await;
+        }
+        request
+            .post(&format!("/api/workers/{who}/erase"))
+            .await
+            .assert_status_ok();
+        // WPM-R288 and WPM-R289: the vacancy starts now, including for the frozen post with its existing review.
+        let report: Value = request
+            .get(&format!("/api/positions/vacancy-age?organization={org}"))
+            .await
+            .json();
+        let unit = group(&report, "cost_centres", "Legacy");
+        assert_eq!(unit["by_age"]["0-30"], 4, "{report}");
+        assert_eq!(unit["start_unknown"], 0);
+        assert_eq!(unit["frozen"], 1);
+        assert_eq!(unit["frozen_without_review_date"], 0);
+        assert!(!report.to_string().contains(&who));
+        let counts: Value = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE action = 'erased' AND entity_pid = $1::uuid",
+        )
+        .bind(&who)
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+        assert_eq!(counts["position_holders_cleared"], 4);
+        assert_eq!(counts["position_tenures_anonymised"], 4);
+        let reasons: Vec<Value> = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE action = 'position_holder_set'",
+        )
+        .fetch_all(&ctx.db)
+        .await
+        .unwrap();
+        assert_eq!(
+            reasons,
+            vec![json!({"linked": false, "reason": "erasure"}); 4]
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn erasure_replay_dates_the_vacancy_and_tenure_from_the_ledger_once() {
+    use workforce_planning_management::controllers::privacy::replay_erasures;
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let who = worker(&request, &org, "Restored", 100).await;
+        legacy_post(&ctx, &org, &who, "approved").await;
+        sqlx::query("INSERT INTO erasure_ledger (worker_pid, erased_at) VALUES ($1::uuid, now() - interval '40 days')")
+            .bind(&who).execute(&ctx.db).await.unwrap();
+        for _ in 0..2 {
+            replay_erasures(&ctx.db, None).await.unwrap();
+            let report: Value = request.get(&format!("/api/positions/vacancy-age?organization={org}")).await.json();
+            assert_eq!(group(&report, "cost_centres", "Legacy")["by_age"]["31-90"], 1, "{report}");
+            let correct: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM position_holders h
+                 JOIN position_state_moves m ON m.position_pid = h.position_pid AND m.holder_left
+                 JOIN erasure_ledger e ON e.worker_pid = $1::uuid
+                 WHERE h.organization_ref = $2 AND h.worker_pid IS NULL AND h.ended_on = m.moved_on
+                   AND m.moved_on = (e.erased_at AT TIME ZONE 'UTC')::date
+                   AND m.from_state = 'approved' AND m.to_state = 'approved'",
+            ).bind(&who).bind(&org).fetch_one(&ctx.db).await.unwrap();
+            assert_eq!(correct, 1);
+        }
+    }).await;
 }
 
 #[tokio::test]
@@ -647,6 +754,314 @@ async fn a_frozen_post_keeps_its_review_date_when_its_holder_leaves() {
         let report: Value = request.get(&format!("/api/positions/vacancy-age?organization={org}")).await.json();
         let c = group(&report, "cost_centres", "CC-FZ");
         assert_eq!(c["frozen_without_review_date"], 0, "{c}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// WPM-R291, WPM-D131, WPM-T651: three renewals of three months read as nine months for the post;
+/// acting_up, secondment and interim stay separate beside the total; temporary cover does not fill
+/// the vacancy in the establishment; no person is named or ranked.
+async fn temporary_covers_sum_renewals_keep_categories_separate_and_leave_vacancy_open() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let post = seat(&request, &org, "CC-TC", 100).await;
+        assert_eq!(go(&request, &post, "approved").await.0, 200);
+
+        // Invalid category or end_plan is refused with 422.
+        assert_eq!(
+            request
+                .post(&format!("/api/positions/{post}/temporary-covers"))
+                .json(&json!({
+                    "category": "merged",
+                    "starts_on": "2025-01-01",
+                    "ends_on": "2025-04-01",
+                    "end_plan": "recruit",
+                }))
+                .await
+                .status_code(),
+            422
+        );
+
+        // Three consecutive 3-month acting_up renewals on the same post.
+        for (start, end) in [
+            ("2025-01-01", "2025-04-01"),
+            ("2025-04-01", "2025-07-01"),
+            ("2025-07-01", "2025-10-01"),
+        ] {
+            let res = request
+                .post(&format!("/api/positions/{post}/temporary-covers"))
+                .json(&json!({
+                    "category": "acting_up",
+                    "starts_on": start,
+                    "ends_on": end,
+                    "actual_ended_on": end,
+                    "end_plan": "recruit",
+                }))
+                .await;
+            assert_eq!(res.status_code(), 200, "{}", res.text());
+        }
+
+        // A second post with an interim cover.
+        let post2 = seat(&request, &org, "CC-TC", 100).await;
+        assert_eq!(go(&request, &post2, "approved").await.0, 200);
+        let today = workforce_planning_management::dates::today();
+        let start2 = (today - workforce_planning_management::dates::days(30)).to_string();
+        let end2 = (today + workforce_planning_management::dates::days(60)).to_string();
+        request
+            .post(&format!("/api/positions/{post2}/temporary-covers"))
+            .json(&json!({
+                "category": "interim",
+                "starts_on": start2,
+                "ends_on": end2,
+                "end_plan": "recruit",
+            }))
+            .await
+            .assert_status_ok();
+
+        // Post 1 summary: 3 renewals = 273 calendar days, acting_up separate from secondment/interim, fills_vacancy false.
+        let list: Value = request
+            .get(&format!("/api/positions/{post}/temporary-covers"))
+            .await
+            .json();
+        assert_eq!(list["covers"].as_array().unwrap().len(), 3);
+        assert_eq!(list["summary"]["fills_vacancy"], false);
+        assert_eq!(list["summary"]["total_calendar_days"], 273);
+        assert_eq!(
+            list["summary"]["by_category"]["acting_up"]["calendar_days"],
+            273
+        );
+        assert_eq!(
+            list["summary"]["by_category"]["secondment"]["arrangements"],
+            0
+        );
+        assert_eq!(list["summary"]["by_category"]["interim"]["arrangements"], 0);
+
+        // Organization summary keeps acting_up, secondment, and interim separate beside the total.
+        let org_summary: Value = request
+            .get(&format!(
+                "/api/positions/temporary-cover-summary?organization={org}"
+            ))
+            .await
+            .json();
+        assert_eq!(org_summary["report"]["fills_vacancy"], false);
+        assert_eq!(org_summary["report"]["posts_with_cover"], 2);
+        assert_eq!(
+            org_summary["report"]["by_category"]["acting_up"]["calendar_days"],
+            273
+        );
+        assert_eq!(
+            org_summary["report"]["by_category"]["interim"]["calendar_days"],
+            30
+        );
+        assert_eq!(org_summary["report"]["total_calendar_days"], 303);
+        assert_eq!(org_summary["report"]["active_by_end_plan"]["recruit"], 1);
+
+        // WPM-D131: establishment still shows both posts as vacant (200 FTE percent vacant, 0 held).
+        let est: Value = request
+            .get(&format!("/api/positions/establishment?organization={org}"))
+            .await
+            .json();
+        let cc = est["cost_centres"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["cost_centre"] == "CC-TC")
+            .unwrap();
+        assert_eq!(cc["held"], json!({ "status": "known", "percent": 0 }));
+        assert_eq!(cc["vacant"], json!({ "status": "known", "percent": 200 }));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn grade_differences_and_clearing_an_assignment_grade() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+
+        // 1. Clearing an assignment's grade on change (WPM-R255, WPM-T558).
+        let w1 = worker(&request, &org, "GD-1", 100).await;
+        let added = request
+            .post(&format!("/api/workers/{w1}/assignments"))
+            .json(&json!({
+                "job_title": "Senior Engineer",
+                "department": "engineering",
+                "fte_percent": 50,
+                "starts_on": "2026-01-01",
+                "grade": { "scale": "national-2026-27", "band": "6", "pay_point": 2 }
+            }))
+            .await;
+        // Primary assignment is 100%, so lower primary or add at 0? Wait: worker starts with 100% primary;
+        // let's use a 50% worker for a second 50% assignment, or change the primary assignment itself!
+        assert_eq!(added.status_code(), 422);
+
+        let w_part = worker(&request, &org, "GD-PART", 50).await;
+        let added = request
+            .post(&format!("/api/workers/{w_part}/assignments"))
+            .json(&json!({
+                "job_title": "Secondary Role",
+                "department": "engineering",
+                "fte_percent": 50,
+                "starts_on": "2026-01-01",
+                "grade": { "scale": "national-2026-27", "band": "6", "pay_point": 2 }
+            }))
+            .await;
+        assert_eq!(added.status_code(), 200, "{}", added.text());
+        let a_pid = added.json::<Value>()["pid"].as_str().unwrap().to_string();
+
+        // Refuses both grade and clear_grade: true.
+        let both = request
+            .post(&format!("/api/assignments/{a_pid}/change"))
+            .json(&json!({
+                "effective_on": "2026-02-01",
+                "grade": { "scale": "national-2026-27", "band": "5" },
+                "clear_grade": true
+            }))
+            .await;
+        assert_eq!(both.status_code(), 422);
+
+        // Clearing the grade produces a replacement assignment with null grade fields.
+        let cleared = request
+            .post(&format!("/api/assignments/{a_pid}/change"))
+            .json(&json!({
+                "effective_on": "2026-02-01",
+                "clear_grade": true
+            }))
+            .await;
+        assert_eq!(cleared.status_code(), 200, "{}", cleared.text());
+        let new_pid = cleared.json::<Value>()["pid"].as_str().unwrap().to_string();
+        let list: Value = request
+            .get(&format!("/api/workers/{w_part}/assignments"))
+            .await
+            .json();
+        let replacement = list["assignments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["pid"] == new_pid)
+            .unwrap();
+        assert!(replacement["grade_scale"].is_null());
+        assert!(replacement["grade_band"].is_null());
+        assert!(replacement["grade_pay_point"].is_null());
+
+        // 2. Post-grade vs holder pay-position differences (WPM-R255, WPM-D208).
+        let w_match = worker(&request, &org, "GD-M", 100).await;
+        let w_band = worker(&request, &org, "GD-B", 100).await;
+        let w_step = worker(&request, &org, "GD-S", 100).await;
+        let w_no_pp = worker(&request, &org, "GD-N", 100).await;
+
+        let set_pp = |wpid: &str, band: &str, step: i32| {
+            let req = &request;
+            let url = format!("/api/workers/{wpid}/pay-position");
+            let body = json!({ "scale": "national-2026-27", "band": band, "step": step, "step_since": "2026-01-01" });
+            async move {
+                let r = req.put(&url).json(&body).await;
+                assert_eq!(r.status_code(), 200, "{}", r.text());
+            }
+        };
+        set_pp(&w_match, "5", 2).await;
+        set_pp(&w_band, "5", 1).await; // holds Band 6 post -> band_differs
+        set_pp(&w_step, "6", 1).await; // holds Band 6 point 3 post -> pay_point_differs
+
+        async fn make_held(
+            req: &axa_test::TestServer,
+            org_ref: &str,
+            cc: &str,
+            wpid: &str,
+            grade: Option<Value>,
+        ) -> String {
+            let p = seat(req, org_ref, cc, 100).await;
+            assert_eq!(go(req, &p, "approved").await.0, 200);
+            let hold = req
+                .put(&format!("/api/positions/{p}/holder"))
+                .json(&json!({ "worker_pid": wpid }))
+                .await;
+            assert_eq!(hold.status_code(), 200, "{}", hold.text());
+            if let Some(g) = grade {
+                let gr = req.put(&format!("/api/positions/{p}/grade")).json(&g).await;
+                assert_eq!(gr.status_code(), 200, "{}", gr.text());
+            }
+            p
+        }
+        make_held(&request, &org, "CC-G", &w_match, Some(json!({ "scale": "national-2026-27", "band": "5", "pay_point": 2 }))).await;
+        let p_band = make_held(&request, &org, "CC-G", &w_band, Some(json!({ "scale": "national-2026-27", "band": "6", "pay_point": 1 }))).await;
+        let p_step = make_held(&request, &org, "CC-G", &w_step, Some(json!({ "scale": "national-2026-27", "band": "6", "pay_point": 3 }))).await;
+        make_held(&request, &org, "CC-G", &w_no_pp, Some(json!({ "scale": "national-2026-27", "band": "5" }))).await;
+        make_held(&request, &org, "CC-G", &w1, None).await; // ungraded post -> unknown_post_grade
+
+        let diff: Value = request
+            .get(&format!("/api/positions/grade-differences?organization={org}"))
+            .await
+            .json();
+        assert_eq!(diff["reconciled_automatically"], false);
+        assert_eq!(diff["summary"]["held_positions"], 5);
+        assert_eq!(diff["summary"]["matched"], 1);
+        assert_eq!(diff["summary"]["band_differs"], 1);
+        assert_eq!(diff["summary"]["pay_point_differs"], 1);
+        assert_eq!(diff["summary"]["unknown_post_grade"], 1);
+        assert_eq!(diff["summary"]["unknown_holder_pay_position"], 1);
+        let list = diff["differences"].as_array().unwrap();
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().any(|d| d["position_pid"] == p_band && d["difference"] == "band_differs"));
+        assert!(list.iter().any(|d| d["position_pid"] == p_step && d["difference"] == "pay_point_differs"));
+    })
+    .await;
+}
+
+// WPM-R291, WPM-T876: an arrangement can be ended, and the end corrected, without deleting it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_temporary_cover_can_be_ended_and_its_end_corrected() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let post = seat(&request, &org, "CC-TE", 100).await;
+        assert_eq!(go(&request, &post, "approved").await.0, 200);
+        let made: Value = request
+            .post(&format!("/api/positions/{post}/temporary-covers"))
+            .json(&json!({ "category": "interim", "starts_on": "2025-01-01", "end_plan": "not_decided" }))
+            .await
+            .json();
+        let cover = made["pid"].as_str().unwrap().to_string();
+        let url = format!("/api/temporary-covers/{cover}/end");
+        for bad in [
+            json!({ "actual_ended_on": "2024-12-31", "end_plan": "return" }),
+            json!({ "actual_ended_on": "2999-01-01", "end_plan": "return" }),
+            json!({ "actual_ended_on": "2025-04-01", "end_plan": "someday" }),
+        ] {
+            assert_eq!(request.post(&url).json(&bad).await.status_code(), 422, "{bad}");
+        }
+        for (ended_on, days) in [("2025-05-01", 120), ("2025-04-01", 90)] {
+            request
+                .post(&url)
+                .json(&json!({ "actual_ended_on": ended_on, "end_plan": "recruit" }))
+                .await
+                .assert_status_ok();
+            let listed: Value = request.get(&format!("/api/positions/{post}/temporary-covers")).await.json();
+            assert_eq!(listed["covers"][0]["actual_ended_on"], ended_on);
+            assert_eq!(listed["covers"][0]["end_plan"], "recruit");
+            assert_eq!(listed["summary"]["total_calendar_days"], days);
+        }
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'position_temporary_cover_ended'",
+        )
+        .bind(&post)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(audited, 2);
+        assert_eq!(
+            request
+                .post(&format!("/api/temporary-covers/{}/end", uuid::Uuid::new_v4()))
+                .json(&json!({ "actual_ended_on": "2025-04-01", "end_plan": "return" }))
+                .await
+                .status_code(),
+            404
+        );
     })
     .await;
 }

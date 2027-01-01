@@ -130,6 +130,7 @@ mod tests {
         s.parse().unwrap()
     }
 
+    // WPM-R108: decision gates validate change kinds and report whether a consultation reference is needed.
     #[test]
     fn a_gate_needs_a_known_change_and_a_short_note() {
         assert_eq!(

@@ -15,6 +15,9 @@ requests across workers (default 100 a page, `requested` by default, or `approve
 asked; it is for privileged callers (the route's audience), and a caller whose scope is organizations sees only those. The workforce
 page reads it instead of fetching every worker and then each worker's requests; the workers page is paged with a "show more".
 
+A change of filter immediately retires the old rows, errors and next-page cursor, including during a search pause.
+Only the new list can supply a next page. A refresh of the same list keeps the pages already requested (WPM-T849).
+
 *Acceptance:* `tests/requests/workforce.rs` (`pending_leave_is_one_paged_call_with_the_name`: a page of one follows the link until both
 requests are seen, each row carries the name, a decision moves a request between lists, a bad status is `422`);
 `tests/enforcement_gates.rs` (an operator and an HR admin by membership read it, a plain member does not); the UI type check, lint and unit tests.
@@ -64,6 +67,9 @@ The workforce page used to fetch up to 500 workers and then one leave list for e
 and one failure stopped the page. The service now answers with the request and the worker's display name in one query, for the
 privileged audience that can already read every worker's leave. **Rejected:** a per-manager variant (a manager's reports come from
 the worker list and its need-to-know rules, a larger change); raising the cap (it moves the cut-off, not removes it).
+
+The shared paged loader invalidates outstanding reads on reset. A directory search delays only its network request.
+A filter change can therefore clear the list even when the next read has yet to start (WPM-T849).
 
 ## Tasks
 

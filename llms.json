@@ -3,26 +3,26 @@
   "slug": "workforce-planning-management",
   "summary": "Open-source, spec-driven all-in-one HR platform demo (hiring to retirement) in Rust (Axum, axa) and SvelteKit, in 25 locales. Demo software; synthetic data only.",
   "status": {
-    "tasks_delivered": "WPM-T1–T764 (done, open and part done counted in spec/implementation-status.md)",
-    "highest_requirement": "WPM-R334",
-    "highest_decision": "WPM-D281",
+    "tasks_delivered": "WPM-T1–T934 (done, open and part done counted in spec/implementation-status.md)",
+    "highest_requirement": "WPM-R337",
+    "highest_decision": "WPM-D315",
     "deferred": [],
-    "as_of": "2026-12-25",
+    "as_of": "2026-12-31",
     "counts_from": "spec/implementation-status.md"
   },
   "stack": {
     "api": "Rust, Axum, axa, sqlx, PostgreSQL 19",
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
-      "service_unit_declared": 1636,
-      "service_request_declared": 366,
-      "ui_unit_declared": 481,
-      "ui_e2e_declared": 457,
+      "service_unit_declared": 1750,
+      "service_request_declared": 436,
+      "ui_unit_declared": 561,
+      "ui_e2e_declared": 551,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"
     },
-    "migrations": 155,
-    "controllers": 99,
-    "pages": 72
+    "migrations": 170,
+    "controllers": 102,
+    "pages": 75
   },
   "sections": {
     "specification": [
@@ -34,17 +34,17 @@
       {
         "title": "spec/tasks.md",
         "path": "spec/tasks.md",
-        "description": "the live delivery checklist (WPM-T1–T764); each entry records what was verified and what was not; Phase 25 is the newest"
+        "description": "the live delivery checklist with task status, verification, and remaining work"
       },
       {
         "title": "spec/requirements.md",
         "path": "spec/requirements.md",
-        "description": "requirements (WPM-R1–R38 here; R39–R319 in the topic files, each pointed at from the end of this file)"
+        "description": "numbered requirements, user stories, and acceptance criteria, with further requirements in the topic files listed in spec/index.md"
       },
       {
         "title": "spec/design.md",
         "path": "spec/design.md",
-        "description": "design decisions (WPM-D1–D28 here; D29–D265 in the topic files, each range pointed at from this file)"
+        "description": "numbered design decisions and links to topic files that hold further decisions"
       },
       {
         "title": "spec/domain-model.md",

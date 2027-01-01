@@ -29,7 +29,8 @@ const SESSION_CHANGING =
 const ALLOWED: Record<string, "post-only" | "sign-in return"> = {
   "routes/signin/+page.server.ts": "post-only", // the form action; `load` only reads
   "routes/signout/+server.ts": "post-only", // exports POST alone
-  // The one GET that sets a session: bound by its own single-use code (the sibling authentication service checks it).
+  // The one GET that sets a session: bound by its own single-use code (the sibling authentication service checks it), and
+  // taken at once only where this browser asked (WPM-D314).
   "routes/verify/+page.server.ts": "sign-in return",
   "routes/verify/sso/+page.server.ts": "sign-in return",
 };

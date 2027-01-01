@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT organization_ref, department, fte_percent, employment_type, hired_on, terminated_on,\n                  EXISTS (SELECT 1 FROM audit_logs a\n                           WHERE a.entity_pid = w.pid AND a.action IN ('worker_terminated', 'worker_retired')\n                             AND a.created_at > (SELECT min(created_at) FROM headcount_snapshots WHERE as_of = $1))\n                      AS \"ended_since_previous!\"\n             FROM workers w WHERE deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "organization_ref",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "organization_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "department",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "department"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "fte_percent",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "fte_percent"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "employment_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "employment_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hired_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "hired_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "terminated_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "terminated_on"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "ended_since_previous!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "b346f11f0993649f63c4a4f10b82a56804cd0759627d9fda8b94a4cf91e58746"
+}

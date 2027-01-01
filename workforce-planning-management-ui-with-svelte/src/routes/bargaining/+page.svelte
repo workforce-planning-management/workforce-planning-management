@@ -233,7 +233,7 @@
                 </ul>
               {/if}
               {#if pack}
-                {@const p = pack.data.pack}
+                {const p = $derived(pack.data.pack)}
                 <div class="panel" data-testid="bg-pack-result">
                   <h3>{t("bargaining.pack")}</h3>
                   <p class="muted">{t("bargaining.pack_logged")}</p>

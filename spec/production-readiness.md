@@ -24,6 +24,8 @@ file.
   and `/swagger-ui*`. **`/metrics.prom` is not public**: a scraper presents a
   bearer token the ABAC policy allows (the reference policy allows `svc`). Any
   other path, including an unknown one, is a `401`.
+- The `/swagger-ui` page takes `swagger-ui-dist` from unpkg at one exact release, each file with its `sha384` integrity, so
+  the API origin runs what was checked and nothing published since.
 
 ## WPM-R73 — Security headers and an explicit CORS list
 
@@ -177,6 +179,8 @@ its header).
 - Stored responses may repeat personal data the first response held, which is why they are kept for one calendar day and
   no longer; see the [retention schedule](governance/retention-schedule.md).
 - A response over 256 KiB is returned but not kept; a repeat is told that the request took effect and runs nothing (WPM-T668).
+- **Two requests keep nothing:** an adverse-impact check (WPM-R100, which stores nothing) and a workforce analysis (WPM-R256,
+  a read). A key on either is ignored, and a repeat runs again.
 - Not done: a request body over 1 MiB with a key
   is refused (`413`); a key is not shared between instances except through the database, which is shared.
 
@@ -218,7 +222,10 @@ its header).
   first answer. A changed form is another action. **Any success lets go of the keys of earlier failures:** after "add, remove, add" the
   second "add" is meant, and a replay would say that it was done when it was not. So a lost answer, then another change, then the first
   one again can do it twice, which is seen, where a false "done" is not. The keys are held in memory, and never on the server, which
-  serves many people. *Rejected:* a key held by each form (about a hundred places to get right); a key for each draft that outlives a
+  serves many people. On the web a leave or adjustment form also waits for the write and the following
+  read before accepting another submission. The client treats edited answers as a different action,
+  so sharing the key alone cannot protect a new draft from a late reply (WPM-T803).
+  *Rejected:* a key held by each form (about a hundred places to get right); a key for each draft that outlives a
   change to it (the service refuses one key for two requests).
 - **WPM-D78 The shared cache holds non-personal lookups only, and fails open.** The service's cache is Redis in
   production and the demo (so several instances share one) and in memory in development and tests. What may be cached is
@@ -230,6 +237,9 @@ its header).
   (`wpm:v1:{namespace}:{generation}:{key}`); the ESCO import bumps its namespace's generation. `REDIS_URL` is optional: unset, the cache is in
   memory per instance and boot logs a warning. In production, a plaintext `redis://` link to another host refuses to
   start unless `WORKFORCE_PLANNING_MANAGEMENT_ALLOW_PLAINTEXT_REDIS=1`; `rediss://` works (rustls, `aws-lc-rs` since WPM-T696).
+  WPM-T852 checks acceptance and refusal against a temporary Redis with a password and TLS. Each trust
+  store gets a separate process because the client caches the native roots. CI requires the fixture job
+  and excludes its tests from plain Redis jobs.
 
 - **WPM-D52 Secure by default.** A fresh install enforces sign-in. Turning it
   off is explicit, logged, visible at `/_posture`, and refused in production; a
@@ -376,14 +386,24 @@ The owner asked for comprehensive load and benchmark tests on 2026-11-15 (WPM-T4
   (`LOAD_RAMP`); reads and writes at once (`LOAD_MIX`: four reads while two connections create workforce plans, a write with an audit
   row in the hash chain and an outbox event); a soak (`LOAD_SOAK`) that samples the service's resident memory and the database's
   connections, so a leak or a connection never returned shows as a climb; and `LOAD_CHECK`, which turns the bar of WPM-D95 (p95 at most
-  2 seconds and no failed request) into an exit status.
+  2 seconds and no failed request) into an exit status. A timed check requires a finite non-negative p95 for
+  each endpoint. Missing or invalid percentiles are unknown in the table and JSON output. Only a measured zero
+  reads as zero (WPM-T853).
 - **CI runs each benchmark once (`cargo test --bench`) and a load smoke (`LOAD_MIX` at 1,000 workers, `LOAD_BAR_MS=0`)**, which fails on
   any failed request and on nothing slow. A benchmark that panics or no longer builds, and a write that fails under concurrent reads, are
   caught; a timing is not, because shared runners are too noisy to compare. Measured timings are recorded by hand in `BENCHMARKS.md`.
+- **The Rust generator checks request contracts after timing** (WPM-T749, 2026-12-28).
+  Before timing its own requests it looks up the active synthetic W1 and the latest leave on the
+  disposable, sign-in-off service. Local workers share one sequence for time, leave, location, shift,
+  and announcement writes. Mixed runs insert four reads before each write. This makes every cycle
+  reproducible and keeps new leave clear of earlier requests. A single schedule integrates a linear
+  rise from half to full rate across the ramp, so adding workers cannot multiply the target rate.
+  CI runs one cycle of each mix, verifies the counts, and queries PostgreSQL for each stored change.
 
-**Rejected:** a separate Rust load-test crate (`tests/load/`, untracked, never run against this service: its routes were guessed and its
-"distributed" mode ran locally), because `oha` already drives the measured runs and every recorded result came from the script; a latency
-gate in CI, for the noise; and a benchmark of a handler with its database, which the load test measures with the real one.
+**Rejected alternatives.** Changing the source of recorded timings would break continuity with earlier `oha` runs. Shared runners
+are too noisy for a latency gate. The service load test already exercises handlers with a database,
+so a separate handler benchmark would repeat that work.
+
 **Not claimed:** sign-in enforcement under load (a token check adds work to every request; the load test runs with it off), more than one
 service instance, and a database on another host.
 

@@ -93,6 +93,90 @@ test.describe("a worker's page loads panel by panel (WPM-T260)", () => {
     await expect(page.getByTestId("appraisals")).toBeVisible();
   });
 
+  test("a failed worker read does not offer an empty table or calendar (WPM-R326)", async ({
+    page,
+  }) => {
+    const panels = [
+      ["leave-entitlements", "balances", "Leave balances"],
+      ["leave-requests", "leave", "Leave requests"],
+      ["payslips", "payslips", "Payslips"],
+      ["reviews", "reviews", "Reviews"],
+      ["training-enrollments", "training", "Training"],
+    ] as const;
+    const release = Promise.withResolvers<void>();
+    for (const [path] of panels) {
+      await page.route(
+        `**/api/proxy/workers/${WORKER.pid}/${path}`,
+        async (route) => {
+          await release.promise;
+          return route.fulfill({ status: 500 });
+        },
+      );
+    }
+    await page.goto(`/workers/${WORKER.pid}`);
+    await expect(page.getByTestId("appraisals")).toBeVisible();
+    const calendar = page.getByTestId("leave-calendar");
+    await expect(calendar).toHaveCount(0);
+    release.resolve();
+    for (const [, key, name] of panels) {
+      await expect(page.getByTestId("panel-error-" + key)).toBeVisible();
+      await expect(page.getByRole("table", { name, exact: true })).toHaveCount(
+        0,
+      );
+    }
+    await expect(calendar).toHaveCount(0);
+    await expect(page.getByTestId("facts")).toContainText("Engineer");
+  });
+
+  test("worker tables show review content, local certificate dates and HTTPS course links (WPM-R138)", async ({
+    page,
+  }) => {
+    const base = `**/api/proxy/workers/${WORKER.pid}`;
+    await page.route(base + "/reviews", (route) =>
+      route.fulfill({
+        json: [
+          {
+            pid: "r1",
+            status: "shared",
+            rating: 4,
+            content: "Team coaching",
+          },
+        ],
+      }),
+    );
+    await page.route(base + "/training-enrollments", (route) =>
+      route.fulfill({
+        json: [
+          {
+            pid: "t1",
+            course_ref: "First aid",
+            status: "completed",
+            certificate_expires_on: "2027-04-19",
+            lms_url: "https://learning.example/aid",
+          },
+          {
+            pid: "t2",
+            course_ref: "Orientation",
+            status: "completed",
+            certificate_expires_on: null,
+            lms_url: "http://learning.example/welcome",
+          },
+        ],
+      }),
+    );
+    await page.goto(`/workers/${WORKER.pid}`);
+    await expect(
+      page.getByRole("table", { name: "Reviews", exact: true }),
+    ).toContainText("Team coaching");
+    const courses = page.getByRole("table", { name: "Training", exact: true });
+    await expect(courses).toContainText("Orientation");
+    await expect(courses.getByRole("link")).toHaveCount(1);
+    await expect(
+      courses.getByRole("link", { name: /First aid/ }),
+    ).toHaveAttribute("href", "https://learning.example/aid");
+    await expect(courses).toContainText(/19 Apr 2027/);
+  });
+
   test("when the worker itself fails to load, the page says so", async ({
     page,
   }) => {

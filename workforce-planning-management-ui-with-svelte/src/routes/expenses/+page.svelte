@@ -12,6 +12,7 @@
   import ExpenseClaimView from "#lib/components/ExpenseClaimView.svelte";
   import { t, tp, i18n, tf } from "#lib/i18n.svelte.js";
 
+  let pending = $state(false);
   let status = $state("submitted");
   let open = $state<string | null>(null);
 
@@ -35,12 +36,11 @@
 
 <h1>{t("nav.expenseQueue")}</h1>
 <p class="muted">{t("expenses.queueHint")}</p>
-{#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
 <p>
   <label>
     {t("expenses.statusFilter")}
-    <select data-testid="expense-queue-status" bind:value={status}>
+    <select data-testid="expense-queue-status" disabled={pending} bind:value={status}>
       {#each ["submitted", "approved"] as s (s)}
         <option value={s}>{tp(`expenses.statuses.${s}`)}</option>
       {/each}
@@ -48,8 +48,11 @@
   </label>
 </p>
 
-{#if claims === null}
-  {#if !error}<p>{t("common.loading")}</p>{/if}
+{#if error}
+  <ErrorNote testid="error" prefixed message={error} />
+  <button data-testid="expense-queue-retry" disabled={pending} onclick={load}>{t("common.retry")}</button>
+{:else if claims === null}
+  <p>{t("common.loading")}</p>
 {:else if claims.length === 0}
   <p class="muted" data-testid="expense-queue-empty">{t("expenses.queueEmpty")}</p>
 {:else}
@@ -58,15 +61,15 @@
       <li>
         <strong>{c.worker_name ?? ""}</strong> — {c.title} —
         {money(c.total_minor, c.currency, i18n.locale)}
-        <button type="button" data-testid={`expense-open-${c.pid}`} onclick={() => (open = open === c.pid ? null : c.pid)}>
+        <button type="button" disabled={pending} data-testid={`expense-open-${c.pid}`} onclick={() => (open = open === c.pid ? null : c.pid)}>
           {open === c.pid ? t("expenses.close") : t("expenses.open")}
         </button>
         {#if open === c.pid}
-          <ExpenseClaimView claimPid={c.pid} onchange={() => load()} />
+          <ExpenseClaimView claimPid={c.pid} bind:pending onchange={load} />
         {/if}
       </li>
     {/each}
   </ul>
-  <LoadMore more={list.more} loading={list.loadingMore} onmore={() => list.showMore()} />
+  <LoadMore more={list.more} loading={pending || list.loadingMore} onmore={() => list.showMore()} />
   {#if list.moreError}<ErrorNote testid="more-error" message={list.moreError} />{/if}
 {/if}

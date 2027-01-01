@@ -13,6 +13,16 @@ use jiff::civil::Date;
 /// about a prompt. An HR workflow fact — never a clinical status.
 pub const RESPONSES: &[&str] = &["booked", "done", "declined", "dismissed"];
 
+/// The fewest acknowledging people whose answers are counted out (WPM-D313): with fewer, a count could be read as one person's.
+pub const UPTAKE_FLOOR: usize = 5;
+
+/// Whether a rule's counts are withheld: somebody answered, and fewer than the floor did. Where nobody has, the zeroes say
+/// nothing about anybody.
+#[must_use]
+pub const fn uptake_withheld(acknowledgers: usize) -> bool {
+    acknowledgers > 0 && acknowledgers < UPTAKE_FLOOR
+}
+
 /// The closed rule kinds (WPM-R26): `health` (vaccination cohorts and
 /// the like) and `benefit` (benefits awareness — EAP, eye tests,
 /// cycle-to-work). One engine, one predicate vocabulary; the kind is
@@ -173,6 +183,14 @@ mod tests {
             active_from: None,
             active_until: None,
         }
+    }
+
+    #[test]
+    fn a_small_group_is_withheld_and_an_empty_one_is_not() {
+        assert!(!uptake_withheld(0));
+        assert!(uptake_withheld(1));
+        assert!(uptake_withheld(UPTAKE_FLOOR - 1));
+        assert!(!uptake_withheld(UPTAKE_FLOOR));
     }
 
     #[test]

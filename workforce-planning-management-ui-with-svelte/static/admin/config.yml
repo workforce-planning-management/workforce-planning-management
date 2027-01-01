@@ -92,6 +92,9 @@ collections:
               - { name: "help", label: "Help", widget: string, required: false, i18n: true }
               - { name: "allocations", label: "Allocations", widget: string, required: false, i18n: true }
               - { name: "payrollCompliance", label: "Payroll Compliance", widget: string, required: false, i18n: true }
+              - { name: "webhooks", label: "Webhooks", widget: string, required: false, i18n: true }
+              - { name: "analysis", label: "Analysis", widget: string, required: false, i18n: true }
+              - { name: "planningOverview", label: "Planning Overview", widget: string, required: false, i18n: true }
           - name: "pr"
             label: "Pr"
             widget: object
@@ -986,6 +989,7 @@ collections:
               - { name: "escalations", label: "Escalations", widget: string, required: false, i18n: true }
               - { name: "noEscalations", label: "No Escalations", widget: string, required: false, i18n: true }
               - { name: "oldestOpen", label: "Oldest Open", widget: string, required: false, i18n: true }
+              - { name: "allOrganizations", label: "All Organizations", widget: string, required: false, i18n: true }
           - name: "skillgaps"
             label: "Skillgaps"
             widget: object
@@ -2170,6 +2174,7 @@ collections:
                   - { name: "missing", label: "Missing", widget: string, required: false, i18n: true }
                   - { name: "unavailable", label: "Unavailable", widget: string, required: false, i18n: true }
                   - { name: "invalid", label: "Invalid", widget: string, required: false, i18n: true }
+                  - { name: "confirm", label: "Confirm", widget: text, required: false, i18n: true }
               - name: "verifySso"
                 label: "Verify Sso"
                 widget: object
@@ -2183,6 +2188,7 @@ collections:
                   - { name: "missing", label: "Missing", widget: string, required: false, i18n: true }
                   - { name: "unavailable", label: "Unavailable", widget: string, required: false, i18n: true }
                   - { name: "invalid", label: "Invalid", widget: string, required: false, i18n: true }
+                  - { name: "confirm", label: "Confirm", widget: text, required: false, i18n: true }
               - name: "wellbeing"
                 label: "Wellbeing"
                 widget: object
@@ -2314,6 +2320,35 @@ collections:
                   - { name: "erased", label: "Erased", widget: string, required: false, i18n: true }
                   - { name: "counted_from", label: "Counted_from", widget: string, required: false, i18n: true }
                   - { name: "window_partial", label: "Window_partial", widget: text, required: false, i18n: true }
+                  - { name: "grade_differences", label: "Grade_differences", widget: string, required: false, i18n: true }
+                  - { name: "grade_differences_note", label: "Grade_differences_note", widget: text, required: false, i18n: true }
+                  - { name: "grade_differences_summary", label: "Grade_differences_summary", widget: text, required: false, i18n: true }
+                  - { name: "grade_differences_none", label: "Grade_differences_none", widget: string, required: false, i18n: true }
+                  - { name: "post_grade_col", label: "Post_grade_col", widget: string, required: false, i18n: true }
+                  - { name: "holder_pay_col", label: "Holder_pay_col", widget: string, required: false, i18n: true }
+                  - { name: "difference_col", label: "Difference_col", widget: string, required: false, i18n: true }
+                  - { name: "grade_diff_band_differs", label: "Grade_diff_band_differs", widget: string, required: false, i18n: true }
+                  - { name: "grade_diff_pay_point_differs", label: "Grade_diff_pay_point_differs", widget: string, required: false, i18n: true }
+                  - name: "cover"
+                    label: "Cover"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                      - { name: "note", label: "Note", widget: text, required: false, i18n: true }
+                      - { name: "none", label: "None", widget: string, required: false, i18n: true }
+                      - { name: "kind", label: "Kind", widget: string, required: false, i18n: true }
+                      - { name: "plannedEnd", label: "Planned End", widget: string, required: false, i18n: true }
+                      - { name: "endedOn", label: "Ended On", widget: string, required: false, i18n: true }
+                      - { name: "endPlan", label: "End Plan", widget: string, required: false, i18n: true }
+                      - { name: "planReturn", label: "Plan Return", widget: string, required: false, i18n: true }
+                      - { name: "notEnded", label: "Not Ended", widget: string, required: false, i18n: true }
+                      - { name: "end", label: "End", widget: string, required: false, i18n: true }
+                      - { name: "correct", label: "Correct", widget: string, required: false, i18n: true }
+                      - { name: "badDate", label: "Bad Date", widget: string, required: false, i18n: true }
+                      - { name: "endConfirm", label: "End Confirm", widget: string, required: false, i18n: true }
               - name: "orgshape"
                 label: "Orgshape"
                 widget: object
@@ -2898,6 +2933,28 @@ collections:
               - { name: "collecting", label: "Collecting", widget: string, required: false, i18n: true }
               - { name: "reassigned", label: "Reassigned", widget: string, required: false, i18n: true }
               - { name: "revoked", label: "Revoked", widget: string, required: false, i18n: true }
+              - { name: "confidential", label: "Confidential", widget: string, required: false, i18n: true }
+              - { name: "anonymous", label: "Anonymous", widget: string, required: false, i18n: true }
+              - { name: "named", label: "Named", widget: string, required: false, i18n: true }
+              - { name: "evaluating", label: "Evaluating", widget: string, required: false, i18n: true }
+              - { name: "offer_declined", label: "Offer_declined", widget: string, required: false, i18n: true }
+              - { name: "budget_change", label: "Budget_change", widget: string, required: false, i18n: true }
+              - { name: "scope_change", label: "Scope_change", widget: string, required: false, i18n: true }
+              - { name: "candidate_withdrew", label: "Candidate_withdrew", widget: string, required: false, i18n: true }
+              - { name: "panel_reopen", label: "Panel_reopen", widget: string, required: false, i18n: true }
+              - { name: "role_not_needed", label: "Role_not_needed", widget: string, required: false, i18n: true }
+              - { name: "sickness_leave", label: "Sickness_leave", widget: string, required: false, i18n: true }
+              - { name: "adjustments", label: "Adjustments", widget: string, required: false, i18n: true }
+              - { name: "injury_record", label: "Injury_record", widget: string, required: false, i18n: true }
+              - { name: "equality_data", label: "Equality_data", widget: string, required: false, i18n: true }
+              - { name: "review_content", label: "Review_content", widget: string, required: false, i18n: true }
+              - { name: "acting_up", label: "Acting_up", widget: string, required: false, i18n: true }
+              - { name: "secondment", label: "Secondment", widget: string, required: false, i18n: true }
+              - { name: "interim", label: "Interim", widget: string, required: false, i18n: true }
+              - { name: "recruit", label: "Recruit", widget: string, required: false, i18n: true }
+              - { name: "abolish", label: "Abolish", widget: string, required: false, i18n: true }
+              - { name: "not_decided", label: "Not_decided", widget: string, required: false, i18n: true }
+              - { name: "funded", label: "Funded", widget: string, required: false, i18n: true }
           - name: "engagement"
             label: "Engagement"
             widget: object
@@ -2997,6 +3054,103 @@ collections:
               - { name: "conversionsAgreed", label: "Conversions Agreed", widget: string, required: false, i18n: true }
               - { name: "conversionsHoped", label: "Conversions Hoped", widget: string, required: false, i18n: true }
               - { name: "conversionsNote", label: "Conversions Note", widget: string, required: false, i18n: true }
+              - name: "versions"
+                label: "Versions"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "copyName", label: "Copy Name", widget: string, required: false, i18n: true }
+                  - { name: "copyButton", label: "Copy Button", widget: string, required: false, i18n: true }
+                  - { name: "freezeFrom", label: "Freeze From", widget: string, required: false, i18n: true }
+                  - { name: "lagMonths", label: "Lag Months", widget: string, required: false, i18n: true }
+                  - { name: "saveLevers", label: "Save Levers", widget: string, required: false, i18n: true }
+                  - { name: "publishButton", label: "Publish Button", widget: string, required: false, i18n: true }
+                  - { name: "adoptButton", label: "Adopt Button", widget: string, required: false, i18n: true }
+                  - { name: "none", label: "None", widget: string, required: false, i18n: true }
+                  - { name: "colCompare", label: "Col Compare", widget: string, required: false, i18n: true }
+                  - { name: "colVersion", label: "Col Version", widget: string, required: false, i18n: true }
+                  - { name: "colState", label: "Col State", widget: string, required: false, i18n: true }
+                  - { name: "colPublishedBy", label: "Col Published By", widget: string, required: false, i18n: true }
+                  - { name: "colPublishedOn", label: "Col Published On", widget: string, required: false, i18n: true }
+                  - { name: "colTargetHc", label: "Col Target Hc", widget: string, required: false, i18n: true }
+                  - { name: "colUnmetFte", label: "Col Unmet Fte", widget: string, required: false, i18n: true }
+                  - { name: "colPlan", label: "Col Plan", widget: string, required: false, i18n: true }
+                  - { name: "colLevers", label: "Col Levers", widget: string, required: false, i18n: true }
+                  - { name: "versionNum", label: "Version Num", widget: string, required: false, i18n: true }
+                  - { name: "pickVersion", label: "Pick Version", widget: string, required: false, i18n: true }
+                  - { name: "compareButton", label: "Compare Button", widget: string, required: false, i18n: true }
+                  - { name: "compareBounds", label: "Compare Bounds", widget: string, required: false, i18n: true }
+                  - { name: "compareTitle", label: "Compare Title", widget: string, required: false, i18n: true }
+                  - name: "state"
+                    label: "State"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "draft", label: "Draft", widget: string, required: false, i18n: true }
+                      - { name: "published", label: "Published", widget: string, required: false, i18n: true }
+                  - { name: "saved", label: "Saved", widget: string, required: false, i18n: true }
+                  - { name: "noLevers", label: "No Levers", widget: string, required: false, i18n: true }
+                  - { name: "keptNote", label: "Kept Note", widget: text, required: false, i18n: true }
+                  - { name: "notApplied", label: "Not Applied", widget: string, required: false, i18n: true }
+                  - { name: "picked", label: "Picked", widget: string, required: false, i18n: true }
+                  - { name: "removePick", label: "Remove Pick", widget: string, required: false, i18n: true }
+                  - { name: "pickLimit", label: "Pick Limit", widget: string, required: false, i18n: true }
+                  - { name: "publishConfirm", label: "Publish Confirm", widget: string, required: false, i18n: true }
+                  - name: "lever"
+                    label: "Lever"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "budgetChange", label: "Budget Change", widget: string, required: false, i18n: true }
+                      - { name: "budgetFreeze", label: "Budget Freeze", widget: string, required: false, i18n: true }
+                      - { name: "hiringFreeze", label: "Hiring Freeze", widget: string, required: false, i18n: true }
+                      - { name: "hiringFreezeOpen", label: "Hiring Freeze Open", widget: string, required: false, i18n: true }
+                      - { name: "shortage", label: "Shortage", widget: string, required: false, i18n: true }
+                      - { name: "lag", label: "Lag", widget: string, required: false, i18n: true }
+                      - { name: "lagUnknown", label: "Lag Unknown", widget: string, required: false, i18n: true }
+                      - { name: "priority", label: "Priority", widget: string, required: false, i18n: true }
+                      - { name: "scopeAll", label: "Scope All", widget: string, required: false, i18n: true }
+                      - { name: "scopeDefault", label: "Scope Default", widget: string, required: false, i18n: true }
+                      - { name: "scopePool", label: "Scope Pool", widget: string, required: false, i18n: true }
+                      - { name: "scopeUnit", label: "Scope Unit", widget: string, required: false, i18n: true }
+                      - { name: "scopeRole", label: "Scope Role", widget: string, required: false, i18n: true }
+                      - { name: "shortageScoped", label: "Shortage Scoped", widget: string, required: false, i18n: true }
+                      - { name: "shortageScopedOpen", label: "Shortage Scoped Open", widget: string, required: false, i18n: true }
+                  - { name: "colDiff", label: "Col Diff", widget: string, required: false, i18n: true }
+                  - { name: "diffBase", label: "Diff Base", widget: string, required: false, i18n: true }
+                  - { name: "diffHeadcount", label: "Diff Headcount", widget: string, required: false, i18n: true }
+                  - { name: "diffUnmet", label: "Diff Unmet", widget: string, required: false, i18n: true }
+                  - { name: "diffAdded", label: "Diff Added", widget: string, required: false, i18n: true }
+                  - { name: "diffRemoved", label: "Diff Removed", widget: string, required: false, i18n: true }
+                  - { name: "diffOrder", label: "Diff Order", widget: string, required: false, i18n: true }
+                  - { name: "diffSame", label: "Diff Same", widget: string, required: false, i18n: true }
+                  - { name: "unknownLines", label: "Unknown Lines", widget: string, required: false, i18n: true }
+                  - { name: "notAppliedWhy", label: "Not Applied Why", widget: string, required: false, i18n: true }
+                  - { name: "lagMissing", label: "Lag Missing", widget: text, required: false, i18n: true }
+                  - name: "why"
+                    label: "Why"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "noBudget", label: "No Budget", widget: string, required: false, i18n: true }
+                      - { name: "noUnitCost", label: "No Unit Cost", widget: string, required: false, i18n: true }
+                      - { name: "startsLate", label: "Starts Late", widget: string, required: false, i18n: true }
+                      - { name: "noLines", label: "No Lines", widget: string, required: false, i18n: true }
+                      - { name: "matchesNone", label: "Matches None", widget: string, required: false, i18n: true }
+                      - { name: "noPool", label: "No Pool", widget: string, required: false, i18n: true }
+                      - { name: "matchesNoneThen", label: "Matches None Then", widget: string, required: false, i18n: true }
+                      - { name: "notTaken", label: "Not Taken", widget: string, required: false, i18n: true }
+                      - { name: "noObjective", label: "No Objective", widget: string, required: false, i18n: true }
           - name: "cap"
             label: "Cap"
             widget: object
@@ -3028,6 +3182,148 @@ collections:
               - { name: "fte", label: "Fte", widget: string, required: false, i18n: true }
               - { name: "saveClaim", label: "Save Claim", widget: string, required: false, i18n: true }
               - { name: "claimHint", label: "Claim Hint", widget: text, required: false, i18n: true }
+              - name: "pva"
+                label: "Pva"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "basis", label: "Basis", widget: string, required: false, i18n: true }
+                  - name: "basisKind"
+                    label: "Basis Kind"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "active_claim", label: "Active_claim", widget: string, required: false, i18n: true }
+                      - { name: "confirmed_allocations", label: "Confirmed_allocations", widget: string, required: false, i18n: true }
+                  - { name: "none", label: "None", widget: string, required: false, i18n: true }
+                  - { name: "cumulativeLine", label: "Cumulative Line", widget: text, required: false, i18n: true }
+                  - { name: "complete", label: "Complete", widget: string, required: false, i18n: true }
+                  - { name: "partial", label: "Partial", widget: string, required: false, i18n: true }
+                  - { name: "colPlanned", label: "Col Planned", widget: string, required: false, i18n: true }
+                  - { name: "colActual", label: "Col Actual", widget: string, required: false, i18n: true }
+                  - { name: "colVariance", label: "Col Variance", widget: string, required: false, i18n: true }
+                  - { name: "colStatus", label: "Col Status", widget: string, required: false, i18n: true }
+                  - { name: "colSource", label: "Col Source", widget: string, required: false, i18n: true }
+                  - { name: "colRecorded", label: "Col Recorded", widget: string, required: false, i18n: true }
+                  - { name: "colAge", label: "Col Age", widget: string, required: false, i18n: true }
+                  - { name: "ageDays", label: "Age Days", widget: string, required: false, i18n: true }
+                  - name: "status"
+                    label: "Status"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "unknown", label: "Unknown", widget: string, required: false, i18n: true }
+                      - { name: "over", label: "Over", widget: string, required: false, i18n: true }
+                      - { name: "under", label: "Under", widget: string, required: false, i18n: true }
+                      - { name: "on_plan", label: "On_plan", widget: string, required: false, i18n: true }
+                      - { name: "withheld", label: "Withheld", widget: string, required: false, i18n: true }
+                  - name: "source"
+                    label: "Source"
+                    widget: object
+                    collapsed: true
+                    required: false
+                    i18n: true
+                    fields:
+                      - { name: "pool_owner", label: "Pool_owner", widget: string, required: false, i18n: true }
+                      - { name: "ppm", label: "Ppm", widget: string, required: false, i18n: true }
+                  - { name: "recordTitle", label: "Record Title", widget: string, required: false, i18n: true }
+                  - { name: "sourceRef", label: "Source Ref", widget: string, required: false, i18n: true }
+                  - { name: "actualFte", label: "Actual Fte", widget: string, required: false, i18n: true }
+                  - { name: "saveActual", label: "Save Actual", widget: string, required: false, i18n: true }
+                  - { name: "from", label: "From", widget: string, required: false, i18n: true }
+                  - { name: "to", label: "To", widget: string, required: false, i18n: true }
+                  - { name: "badPeriod", label: "Bad Period", widget: string, required: false, i18n: true }
+                  - { name: "withheldNote", label: "Withheld Note", widget: text, required: false, i18n: true }
+              - { name: "belowFloor", label: "Below Floor", widget: string, required: false, i18n: true }
+              - { name: "belowFloorMonths", label: "Below Floor Months", widget: string, required: false, i18n: true }
+              - name: "floors"
+                label: "Floors"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "floorsTitle", label: "Floors Title", widget: string, required: false, i18n: true }
+                  - { name: "noFloors", label: "No Floors", widget: string, required: false, i18n: true }
+                  - { name: "serviceRef", label: "Service Ref", widget: string, required: false, i18n: true }
+                  - { name: "critical", label: "Critical", widget: string, required: false, i18n: true }
+                  - { name: "criticalYes", label: "Critical Yes", widget: string, required: false, i18n: true }
+                  - { name: "criticalNo", label: "Critical No", widget: string, required: false, i18n: true }
+                  - { name: "minFte", label: "Min Fte", widget: string, required: false, i18n: true }
+                  - { name: "saveFloor", label: "Save Floor", widget: string, required: false, i18n: true }
+                  - { name: "deliveryTitle", label: "Delivery Title", widget: string, required: false, i18n: true }
+                  - { name: "noDelivery", label: "No Delivery", widget: string, required: false, i18n: true }
+                  - { name: "unitRef", label: "Unit Ref", widget: string, required: false, i18n: true }
+                  - { name: "saveDelivery", label: "Save Delivery", widget: string, required: false, i18n: true }
+              - name: "signals"
+                label: "Signals"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "threshold", label: "Threshold", widget: string, required: false, i18n: true }
+                  - { name: "slackTitle", label: "Slack Title", widget: string, required: false, i18n: true }
+                  - { name: "noSlack", label: "No Slack", widget: string, required: false, i18n: true }
+                  - { name: "freeFte", label: "Free Fte", widget: string, required: false, i18n: true }
+                  - { name: "conflictsTitle", label: "Conflicts Title", widget: string, required: false, i18n: true }
+                  - { name: "noConflicts", label: "No Conflicts", widget: string, required: false, i18n: true }
+                  - { name: "conflictingClaims", label: "Conflicting Claims", widget: string, required: false, i18n: true }
+                  - { name: "shortfallFte", label: "Shortfall Fte", widget: string, required: false, i18n: true }
+                  - { name: "suggestionsTitle", label: "Suggestions Title", widget: string, required: false, i18n: true }
+                  - { name: "noSuggestions", label: "No Suggestions", widget: string, required: false, i18n: true }
+                  - { name: "fromPool", label: "From Pool", widget: string, required: false, i18n: true }
+                  - { name: "toPool", label: "To Pool", widget: string, required: false, i18n: true }
+                  - { name: "qualifiedCount", label: "Qualified Count", widget: string, required: false, i18n: true }
+                  - { name: "movableFte", label: "Movable Fte", widget: string, required: false, i18n: true }
+                  - { name: "unknownMonths", label: "Unknown Months", widget: text, required: false, i18n: true }
+                  - { name: "shortfallUnknown", label: "Shortfall Unknown", widget: string, required: false, i18n: true }
+                  - { name: "thresholdLabel", label: "Threshold Label", widget: string, required: false, i18n: true }
+                  - { name: "thresholdSave", label: "Threshold Save", widget: string, required: false, i18n: true }
+              - name: "internalFirst"
+                label: "Internal First"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+                  - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+                  - { name: "kind", label: "Kind", widget: string, required: false, i18n: true }
+                  - { name: "kindPartner", label: "Kind Partner", widget: string, required: false, i18n: true }
+                  - { name: "kindContractor", label: "Kind Contractor", widget: string, required: false, i18n: true }
+                  - { name: "requestedFte", label: "Requested Fte", widget: string, required: false, i18n: true }
+                  - { name: "checkButton", label: "Check Button", widget: string, required: false, i18n: true }
+                  - { name: "matchedTotal", label: "Matched Total", widget: string, required: false, i18n: true }
+                  - { name: "reasonRequiredNotice", label: "Reason Required Notice", widget: string, required: false, i18n: true }
+                  - { name: "noSlackNotice", label: "No Slack Notice", widget: string, required: false, i18n: true }
+                  - { name: "reasonRequiredError", label: "Reason Required Error", widget: string, required: false, i18n: true }
+                  - { name: "requestRef", label: "Request Ref", widget: string, required: false, i18n: true }
+                  - { name: "decision", label: "Decision", widget: string, required: false, i18n: true }
+                  - { name: "decisionProceed", label: "Decision Proceed", widget: string, required: false, i18n: true }
+                  - { name: "decisionInternal", label: "Decision Internal", widget: string, required: false, i18n: true }
+                  - { name: "reason", label: "Reason", widget: string, required: false, i18n: true }
+                  - { name: "recordDecision", label: "Record Decision", widget: string, required: false, i18n: true }
+                  - { name: "historyTitle", label: "History Title", widget: string, required: false, i18n: true }
+                  - { name: "noHistory", label: "No History", widget: string, required: false, i18n: true }
+                  - { name: "matchedCol", label: "Matched Col", widget: string, required: false, i18n: true }
+                  - { name: "decidedAt", label: "Decided At", widget: string, required: false, i18n: true }
+                  - { name: "matchedUnknown", label: "Matched Unknown", widget: string, required: false, i18n: true }
+                  - { name: "unknownNotice", label: "Unknown Notice", widget: text, required: false, i18n: true }
+                  - { name: "countedOnce", label: "Counted Once", widget: text, required: false, i18n: true }
+              - { name: "floorUnknown", label: "Floor Unknown", widget: string, required: false, i18n: true }
           - name: "res"
             label: "Res"
             widget: object
@@ -4928,3 +5224,166 @@ collections:
               - { name: "expand", label: "Expand", widget: string, required: false, i18n: true }
               - { name: "collapse", label: "Collapse", widget: string, required: false, i18n: true }
               - { name: "dependsOn", label: "Depends On", widget: string, required: false, i18n: true }
+          - name: "webhooks"
+            label: "Webhooks"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "subscriptions", label: "Subscriptions", widget: string, required: false, i18n: true }
+              - { name: "noSubscriptions", label: "No Subscriptions", widget: string, required: false, i18n: true }
+              - { name: "colName", label: "Col Name", widget: string, required: false, i18n: true }
+              - { name: "colEndpoint", label: "Col Endpoint", widget: string, required: false, i18n: true }
+              - { name: "colState", label: "Col State", widget: string, required: false, i18n: true }
+              - { name: "colSecret", label: "Col Secret", widget: string, required: false, i18n: true }
+              - { name: "colAction", label: "Col Action", widget: string, required: false, i18n: true }
+              - { name: "active", label: "Active", widget: string, required: false, i18n: true }
+              - { name: "inactive", label: "Inactive", widget: string, required: false, i18n: true }
+              - { name: "secretSet", label: "Secret Set", widget: string, required: false, i18n: true }
+              - { name: "secretMissing", label: "Secret Missing", widget: string, required: false, i18n: true }
+              - { name: "inspect", label: "Inspect", widget: string, required: false, i18n: true }
+              - { name: "deliveriesFor", label: "Deliveries For", widget: string, required: false, i18n: true }
+              - { name: "filterStatus", label: "Filter Status", widget: string, required: false, i18n: true }
+              - { name: "filterAll", label: "Filter All", widget: string, required: false, i18n: true }
+              - { name: "selectAllGivenUp", label: "Select All Given Up", widget: string, required: false, i18n: true }
+              - { name: "clearSelection", label: "Clear Selection", widget: string, required: false, i18n: true }
+              - { name: "replaySelected", label: "Replay Selected", widget: string, required: false, i18n: true }
+              - { name: "replayDone", label: "Replay Done", widget: string, required: false, i18n: true }
+              - { name: "replayId", label: "Replay Id", widget: string, required: false, i18n: true }
+              - { name: "replaySummary", label: "Replay Summary", widget: text, required: false, i18n: true }
+              - { name: "noDeliveries", label: "No Deliveries", widget: string, required: false, i18n: true }
+              - { name: "colSelect", label: "Col Select", widget: string, required: false, i18n: true }
+              - { name: "colKind", label: "Col Kind", widget: string, required: false, i18n: true }
+              - { name: "colSubject", label: "Col Subject", widget: string, required: false, i18n: true }
+              - { name: "colStatus", label: "Col Status", widget: string, required: false, i18n: true }
+              - { name: "colAttempts", label: "Col Attempts", widget: string, required: false, i18n: true }
+              - { name: "colHttpStatus", label: "Col Http Status", widget: string, required: false, i18n: true }
+              - { name: "colReason", label: "Col Reason", widget: string, required: false, i18n: true }
+              - { name: "colOccurredAt", label: "Col Occurred At", widget: string, required: false, i18n: true }
+              - { name: "colReplayId", label: "Col Replay Id", widget: string, required: false, i18n: true }
+              - { name: "selectDelivery", label: "Select Delivery", widget: string, required: false, i18n: true }
+              - name: "status"
+                label: "Status"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "pending", label: "Pending", widget: string, required: false, i18n: true }
+                  - { name: "delivered", label: "Delivered", widget: string, required: false, i18n: true }
+                  - { name: "rejected", label: "Rejected", widget: string, required: false, i18n: true }
+                  - { name: "given_up", label: "Given_up", widget: string, required: false, i18n: true }
+              - { name: "newestOnly", label: "Newest Only", widget: string, required: false, i18n: true }
+              - { name: "pausedReplay", label: "Paused Replay", widget: string, required: false, i18n: true }
+          - name: "assignments"
+            label: "Assignments"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "title", label: "Title", widget: string, required: false, i18n: true }
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "totalFte", label: "Total Fte", widget: string, required: false, i18n: true }
+              - { name: "none", label: "None", widget: string, required: false, i18n: true }
+              - { name: "colTitle", label: "Col Title", widget: string, required: false, i18n: true }
+              - { name: "colDepartment", label: "Col Department", widget: string, required: false, i18n: true }
+              - { name: "colFte", label: "Col Fte", widget: string, required: false, i18n: true }
+              - { name: "colState", label: "Col State", widget: string, required: false, i18n: true }
+              - { name: "colGrade", label: "Col Grade", widget: string, required: false, i18n: true }
+              - { name: "current", label: "Current", widget: string, required: false, i18n: true }
+              - { name: "ended", label: "Ended", widget: string, required: false, i18n: true }
+              - { name: "gradeHeading", label: "Grade Heading", widget: string, required: false, i18n: true }
+              - { name: "chooseAssignment", label: "Choose Assignment", widget: string, required: false, i18n: true }
+              - { name: "gradeFromTomorrow", label: "Grade From Tomorrow", widget: text, required: false, i18n: true }
+          - name: "analysis"
+            label: "Analysis"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "queryHeading", label: "Query Heading", widget: string, required: false, i18n: true }
+              - { name: "dim1", label: "Dim1", widget: string, required: false, i18n: true }
+              - { name: "dim2", label: "Dim2", widget: string, required: false, i18n: true }
+              - { name: "dim3", label: "Dim3", widget: string, required: false, i18n: true }
+              - { name: "dimNone", label: "Dim None", widget: string, required: false, i18n: true }
+              - name: "dim"
+                label: "Dim"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "organizational_unit", label: "Organizational_unit", widget: string, required: false, i18n: true }
+                  - { name: "engagement_basis", label: "Engagement_basis", widget: string, required: false, i18n: true }
+                  - { name: "role", label: "Role", widget: string, required: false, i18n: true }
+                  - { name: "job_title", label: "Job_title", widget: string, required: false, i18n: true }
+                  - { name: "band", label: "Band", widget: string, required: false, i18n: true }
+                  - { name: "pay_point", label: "Pay_point", widget: string, required: false, i18n: true }
+                  - { name: "fte_band", label: "Fte_band", widget: string, required: false, i18n: true }
+                  - { name: "cost_centre", label: "Cost_centre", widget: string, required: false, i18n: true }
+              - { name: "measuresLegend", label: "Measures Legend", widget: string, required: false, i18n: true }
+              - name: "measure"
+                label: "Measure"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "headcount", label: "Headcount", widget: string, required: false, i18n: true }
+                  - { name: "fte", label: "Fte", widget: string, required: false, i18n: true }
+                  - { name: "vacancy", label: "Vacancy", widget: string, required: false, i18n: true }
+                  - { name: "cost", label: "Cost", widget: string, required: false, i18n: true }
+              - { name: "costBasisLabel", label: "Cost Basis Label", widget: string, required: false, i18n: true }
+              - name: "costBasis"
+                label: "Cost Basis"
+                widget: object
+                collapsed: true
+                required: false
+                i18n: true
+                fields:
+                  - { name: "salary", label: "Salary", widget: string, required: false, i18n: true }
+                  - { name: "post_grade", label: "Post_grade", widget: string, required: false, i18n: true }
+              - { name: "asOf", label: "As Of", widget: string, required: false, i18n: true }
+              - { name: "run", label: "Run", widget: string, required: false, i18n: true }
+              - { name: "pickMeasure", label: "Pick Measure", widget: string, required: false, i18n: true }
+              - { name: "resultsHeading", label: "Results Heading", widget: string, required: false, i18n: true }
+              - { name: "metaLine", label: "Meta Line", widget: string, required: false, i18n: true }
+              - { name: "costBasisNote", label: "Cost Basis Note", widget: string, required: false, i18n: true }
+              - { name: "costWithheldNotice", label: "Cost Withheld Notice", widget: string, required: false, i18n: true }
+              - { name: "empty", label: "Empty", widget: string, required: false, i18n: true }
+              - { name: "withheld", label: "Withheld", widget: string, required: false, i18n: true }
+              - { name: "unknown", label: "Unknown", widget: string, required: false, i18n: true }
+              - { name: "grandTotal", label: "Grand Total", widget: string, required: false, i18n: true }
+              - { name: "chartHeading", label: "Chart Heading", widget: string, required: false, i18n: true }
+              - { name: "costNoCurrency", label: "Cost No Currency", widget: string, required: false, i18n: true }
+          - name: "planningOverview"
+            label: "Planning Overview"
+            widget: object
+            collapsed: true
+            required: false
+            i18n: true
+            fields:
+              - { name: "lead", label: "Lead", widget: text, required: false, i18n: true }
+              - { name: "workforceTitle", label: "Workforce Title", widget: string, required: false, i18n: true }
+              - { name: "headcountAndFte", label: "Headcount And Fte", widget: string, required: false, i18n: true }
+              - { name: "vacancyTitle", label: "Vacancy Title", widget: string, required: false, i18n: true }
+              - { name: "someWithheldOrUnknown", label: "Some Withheld Or Unknown", widget: string, required: false, i18n: true }
+              - { name: "capacityTitle", label: "Capacity Title", widget: string, required: false, i18n: true }
+              - { name: "capacityCounts", label: "Capacity Counts", widget: string, required: false, i18n: true }
+              - { name: "unknownPools", label: "Unknown Pools", widget: string, required: false, i18n: true }
+              - { name: "benchTitle", label: "Bench Title", widget: string, required: false, i18n: true }
+              - { name: "planGapTitle", label: "Plan Gap Title", widget: string, required: false, i18n: true }
+              - { name: "noActivePlan", label: "No Active Plan", widget: string, required: false, i18n: true }
+              - { name: "asOf", label: "As Of", widget: string, required: false, i18n: true }
+              - { name: "openMetrics", label: "Open Metrics", widget: string, required: false, i18n: true }
+              - { name: "openAnalysis", label: "Open Analysis", widget: string, required: false, i18n: true }
+              - { name: "openPositions", label: "Open Positions", widget: string, required: false, i18n: true }
+              - { name: "openCapacity", label: "Open Capacity", widget: string, required: false, i18n: true }
+              - { name: "openResilience", label: "Open Resilience", widget: string, required: false, i18n: true }
+              - { name: "openPlanning", label: "Open Planning", widget: string, required: false, i18n: true }
+              - { name: "floorUnknownPools", label: "Floor Unknown Pools", widget: string, required: false, i18n: true }

@@ -1,4 +1,4 @@
-// Expense claims. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
+// Expense claims (WPM-R55, WPM-R326). The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -174,6 +174,216 @@ test.describe("Expense claims", () => {
     return sent;
   }
 
+  async function confirmAction(page: Page, button: string, accept: boolean) {
+    const messages: string[] = [];
+    page.once("dialog", async (dialog) => {
+      messages.push(dialog.message());
+      await (accept ? dialog.accept() : dialog.dismiss());
+    });
+    await page.getByTestId(button).click();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("Leeds visit");
+  }
+
+  test("retrying a claim keeps its key and a later title survives a failed list refresh", async ({
+    page,
+  }) => {
+    await stubExpenses(page, "claimant");
+    const release = Promise.withResolvers<void>();
+    const keys: (string | undefined)[] = [];
+    await page.route(
+      `**/api/proxy/me/expense-claims?worker=${WORKER.pid}`,
+      async (route) => {
+        keys.push(route.request().headers()["idempotency-key"]);
+        if (keys.length === 1) return route.fulfill({ status: 503 });
+        await release.promise;
+        return route.fallback();
+      },
+    );
+    await page.goto("/me");
+    const panel = page.getByTestId("expense-claims");
+    await expect(panel.getByTestId("expense-none")).toBeVisible();
+    await page.route(
+      `**/api/proxy/workers/${WORKER.pid}/expense-claims`,
+      (route) => route.fulfill({ status: 500 }),
+      { times: 1 },
+    );
+    const title = panel.getByTestId("expense-title");
+    const create = panel.getByTestId("expense-create");
+    await title.fill("Leeds visit");
+    await panel.getByTestId("expense-currency").fill("GBP");
+    await create.click();
+    await expect(panel.getByRole("alert")).toBeVisible();
+    await expect(title).toHaveValue("Leeds visit");
+    await create.click();
+    await expect.poll(() => keys.length).toBe(2);
+    await title.fill("Next visit");
+    await title.press("Enter");
+    release.resolve();
+    await expect(panel.getByTestId("expense-claim")).toContainText(
+      "Leeds visit",
+    );
+    await expect(title).toHaveValue("Next visit");
+    await expect(panel.getByTestId("expense-none")).toHaveCount(0);
+    await panel.getByTestId("expense-list-retry").click();
+    await expect(panel.getByTestId("expense-list")).toContainText(
+      "Leeds visit",
+    );
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0]]);
+  });
+
+  test("a late item refusal keeps newer text and amounts, and a read retry never adds again", async ({
+    page,
+  }) => {
+    await stubExpenses(page, "claimant", { status: "draft" });
+    const release = Promise.withResolvers<void>();
+    const sent: unknown[] = [];
+    await page.route(
+      "**/api/proxy/me/expense-claims/*/items",
+      async (route) => {
+        sent.push(route.request().postDataJSON());
+        if (sent.length > 1) return route.fallback();
+        await release.promise;
+        return route.fulfill({ status: 422 });
+      },
+    );
+    await page.goto("/me");
+    const panel = page.getByTestId("expense-claims");
+    await panel.getByRole("button", { name: "Leeds visit" }).click();
+    const amount = panel.getByTestId("expense-amount");
+    const description = panel.getByTestId("expense-description");
+    const receipt = panel.getByTestId("expense-receipt");
+    const add = panel.getByTestId("expense-add");
+    await panel.getByTestId("expense-date").fill("2026-10-02");
+    await amount.fill("7");
+    await description.fill("Lunch");
+    await receipt.fill("R1");
+    await add.click();
+    await expect.poll(() => sent.length).toBe(1);
+    await amount.fill("8");
+    await description.fill("Taxi");
+    await receipt.fill("R2");
+    release.resolve();
+    await expect(panel.getByTestId("expense-error")).toBeVisible();
+    await expect(amount).toHaveValue("8");
+    await expect(description).toHaveValue("Taxi");
+    await expect(receipt).toHaveValue("R2");
+    const saved = Promise.withResolvers<void>();
+    await page.route(
+      "**/api/proxy/me/expense-claims/*/items",
+      async (route) => {
+        await saved.promise;
+        return route.fallback();
+      },
+      { times: 1 },
+    );
+    await page.route(
+      "**/api/proxy/expense-claims/*",
+      (route) => route.fulfill({ status: 500 }),
+      { times: 1 },
+    );
+    await add.click();
+    await expect(add).toBeDisabled();
+    await expect(panel.getByTestId("expense-submit")).toBeDisabled();
+    await expect(panel.getByTestId("expense-remove")).toBeDisabled();
+    await amount.fill("9");
+    await description.fill("Bus");
+    await receipt.fill("R3");
+    await receipt.press("Enter");
+    saved.resolve();
+    await expect(panel.getByTestId("expense-detail-retry")).toBeVisible();
+    await expect(panel.getByTestId("expense-total")).toHaveCount(0);
+    await expect(panel.getByTestId("expense-list")).toContainText("£50.50");
+    await panel.getByTestId("expense-detail-retry").click();
+    await expect(panel.getByTestId("expense-total")).toHaveText("£50.50");
+    await expect(panel.getByTestId("expense-items")).toContainText("Taxi");
+    await expect(amount).toHaveValue("9");
+    await expect(description).toHaveValue("Bus");
+    await expect(receipt).toHaveValue("R3");
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({
+      description: "Taxi",
+      receipt_ref: "R2",
+      amount_minor: 800,
+    });
+  });
+
+  test("a cancelled confirmation sends nothing and failed queue reads hide completed decisions", async ({
+    page,
+  }) => {
+    const sent = await stubExpenses(page, "decider", { status: "submitted" });
+    await page.goto("/expenses");
+    await page.getByTestId(/expense-open-/).click();
+    const note = page.getByTestId("expense-note");
+    await note.fill("Missing evidence");
+    await confirmAction(page, "expense-reject", false);
+    await expect(note).toHaveValue("Missing evidence");
+    expect(sent).toEqual([]);
+    await page.route(
+      (url) => url.pathname === "/api/proxy/expense-claims",
+      (route) => route.fulfill({ status: 500 }),
+      { times: 1 },
+    );
+    await confirmAction(page, "expense-reject", true);
+    await expect(page.getByTestId("expense-queue-retry")).toBeVisible();
+    await expect(page.getByTestId("expense-queue")).toHaveCount(0);
+    await page.getByTestId("expense-queue-retry").click();
+    await expect(page.getByTestId("expense-queue-empty")).toBeVisible();
+    expect(sent).toEqual([
+      { verb: "reject", body: { note: "Missing evidence" } },
+    ]);
+  });
+
+  for (const theme of ["light", "dark"])
+    test(`a cancelled claim needs confirmation and a read retry at phone width, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript(
+        (value) => localStorage.setItem("mxi.wpm.theme", value),
+        theme,
+      );
+      const sent = await stubExpenses(page, "claimant", { status: "draft" });
+      await page.goto("/me");
+      const panel = page.getByTestId("expense-claims");
+      await panel.getByRole("button", { name: "Leeds visit" }).click();
+      await confirmAction(page, "expense-cancel", false);
+      expect(sent).toEqual([]);
+      await expect(panel.getByTestId("expense-item-form")).toBeVisible();
+      await page.route(
+        `**/api/proxy/workers/${WORKER.pid}/expense-claims`,
+        (route) => route.fulfill({ status: 500 }),
+        { times: 1 },
+      );
+      await confirmAction(page, "expense-cancel", true);
+      await expect(panel.getByTestId("expense-status")).toContainText(
+        "Cancelled",
+      );
+      await expect(panel.getByTestId("expense-item-form")).toHaveCount(0);
+      await expect(panel.getByTestId("expense-list")).toHaveCount(0);
+      const retry = panel.getByTestId("expense-list-retry");
+      await expect(retry).toBeEnabled();
+      await expect
+        .poll(() => page.evaluate(() => document.getAnimations().length))
+        .toBe(0);
+      await panel.screenshot({ path: `test-results/expenses-${theme}.png` });
+      expect(
+        await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(0);
+      const result = await new AxeBuilder({ page })
+        .include('[data-testid="expense-claims"]')
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(result.violations).toEqual([]);
+      await retry.click();
+      await expect(panel.getByTestId("expense-list")).toContainText(
+        "Cancelled",
+      );
+      expect(sent.map((s) => s.verb)).toEqual(["cancel"]);
+    });
+
   test("a person builds an expense claim, sees a duplicate flagged, submits it, and cannot approve it", async ({
     page,
   }) => {
@@ -292,7 +502,9 @@ test.describe("Expense claims", () => {
     await expect(panel.getByTestId("expense-currency")).toHaveValue("");
     await panel.getByTestId("expense-title").fill("Osaka visit");
     await panel.getByTestId("expense-create").click();
-    await expect(panel.getByTestId("error")).toContainText("three-letter code");
+    await expect(panel.getByTestId("expense-create-error")).toContainText(
+      "three-letter code",
+    );
     expect(posted).toHaveLength(0);
     // A yen claim: the amount is whole yen, not hundredths (WPM-T373).
     await panel.getByTestId("expense-currency").fill("jpy");
@@ -376,7 +588,7 @@ test.describe("Expense claims", () => {
     // A decider cannot edit the claim.
     await expect(page.getByTestId("expense-item-form")).toHaveCount(0);
     await page.getByTestId("expense-note").fill("fine");
-    await page.getByTestId("expense-approve").click();
+    await confirmAction(page, "expense-approve", true);
     await expect
       .poll(() => sent.at(-1))
       .toEqual({ verb: "approve", body: { note: "fine" } });
@@ -385,7 +597,7 @@ test.describe("Expense claims", () => {
     await page.getByTestId("expense-queue-status").selectOption("approved");
     await page.getByTestId(/expense-open-/).click();
     await page.getByTestId("expense-paid-on").fill("2026-10-07");
-    await page.getByTestId("expense-reimburse").click();
+    await confirmAction(page, "expense-reimburse", true);
     await expect
       .poll(() => sent.at(-1))
       .toEqual({

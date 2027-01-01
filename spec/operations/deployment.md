@@ -30,7 +30,7 @@ scripts/container-verify.sh \
 
 ## Secret mounts (`<SETTING>_FILE`, WPM-R332, WPM-D279)
 
-Secret settings accept a mounted read-only file path via `<SETTING>_FILE` so secrets stay out of image layers, build arguments, compose environment literals, and logs. Setting both `<SETTING>` and `<SETTING>_FILE`, or pointing `<SETTING>_FILE` at a missing, unreadable, or blank file, stops start-up: `DB_URL_FILE` (via `axa`), `REDIS_URL_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN_FILE`, and `WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>_FILE`.
+Secret settings accept a mounted read-only file path via `<SETTING>_FILE` so secrets stay out of image layers, build arguments, compose environment literals, and logs. Setting both `<SETTING>` and `<SETTING>_FILE`, or pointing `<SETTING>_FILE` at a missing, unreadable, or blank file, stops start-up: `DB_URL_FILE` (via `axa`), `REDIS_URL_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN_FILE`, `WORKFORCE_PLANNING_MANAGEMENT_AUDIT_ANCHOR_KEY_FILE`, and `WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>_FILE`.
 
 ## Required settings (production)
 
@@ -62,10 +62,13 @@ not a statement that your deployment is under that regime.
 | `WORKFORCE_PLANNING_MANAGEMENT_MCP_RESOURCE` | for MCP clients that discover OAuth | none | The URL of the MCP endpoint as clients reach it (`https`, or `http` to this machine), for example `https://wpm.example/mcp`. Set, `/mcp` also refuses any token whose audience is not this URL, so set `WORKFORCE_PLANNING_MANAGEMENT_TOKEN_AUDIENCE` (or the Keycloak audience) to the same value. With `WORKFORCE_PLANNING_MANAGEMENT_MCP_AUTHORIZATION_SERVERS` it turns on the OAuth protected-resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` and `.../mcp`, and the `401` from `/mcp` points at it. Unset, the metadata answers 404 |
 | `WORKFORCE_PLANNING_MANAGEMENT_MCP_AUTHORIZATION_SERVERS` | with `WORKFORCE_PLANNING_MANAGEMENT_MCP_RESOURCE` | none | Comma-separated issuer URLs (`https`) of the authorization servers whose tokens the deployment accepts. WPM is not an authorization server: this states what the deployer configured |
 | `WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL` | for `scim_push` | none | The identity provider's SCIM 2.0 base URL (`https`, or `http` to this machine). Run `cargo run -- task scim_push` on a schedule |
+| `WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC` | no | off | `1`, `true` or `yes` lets anyone, signed in or not, read an organization's directory of **active** concern routes (`GET /api/concern-routes?organization=`, WPM-R298). Quarterly counts (`quarter`) and inactive routes always need a signed-in caller in scope, and so does every change. Whoever knows an organization's reference can then read its active routes, so put nothing in a route that is not meant to be public |
+| `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES` | no | off | `1`, `true` or `yes` adds the requisition stages `proposed`, `funded` and `evaluating` (WPM-R292). After it is turned off, a requisition already in one of them can still be moved on by the moves of the longer pipeline. A value that does not read stops the start |
 | `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER` | for credentials | none | The issuer's public URL (`https`, or `http` to this machine), the id in each credential and the base of the revocation list's address |
 | `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_SIGNING_KEY` (or `_FILE`) | for credentials | none | The Ed25519 signing key: 32 bytes, base64url. Held outside the database; never logged or returned. Without it issuing answers 422. Use `_FILE` with a secret mount (WPM-D279) |
 | `WORKFORCE_PLANNING_MANAGEMENT_CREDENTIAL_ISSUER_NAME` | no | the issuer URL | The issuer's name as a verifier shows it |
 | `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN` (or `_FILE`) | for `scim_push` | none | The bearer token for the SCIM service. Never logged or stored. Use `_FILE` with a secret mount (WPM-D279) |
+| `WORKFORCE_PLANNING_MANAGEMENT_AUDIT_ANCHOR_KEY` (or `_FILE`) | to sign or check an audit anchor | none | The HMAC key for `verify_audit_chain`: at least 16 bytes, held outside the database and, for the anchor to mean anything, out of reach of whoever administers it. Never logged. The task also takes `key_file:<path>` (WPM-R271) |
 | `WORKFORCE_PLANNING_MANAGEMENT_SCIM_ORGANIZATION` | no | all | Only provision this organization's workers (`organization:<uuid>`) |
 | `WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY` (or `_FILE`) | with more than one instance | a key per process | Signs every list's cursors (WPM-R241): base64url of at least 32 random bytes, such as `openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '='`. Never logged or returned. A value that is not base64url or is too short stops the start. Unset, each instance makes its own, so behind a load balancer a cursor from one is refused by another with `422`; changing it refuses the cursors already handed out, which a client recovers from by starting again at the first page. Use `_FILE` with a secret mount (WPM-D279) |
 | `WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_<NAME>` (or `_FILE`) | for each webhook subscription | none | The signing secret of a webhook subscription whose `secret_ref` is this name. Held outside the database, never stored, returned or logged. Run `cargo run -- task webhook_deliver` on a schedule. Use `_FILE` with a secret mount (WPM-D279) |
@@ -241,7 +244,8 @@ limited as a sensitive route; poll every minute or so, not every second.
 
 Nothing runs these by itself. [`src/scheduler.rs`](../../workforce-planning-management-service-with-rust/src/scheduler.rs) lists every
 recurring task for the service's scheduler (`cargo run -- scheduler --tag wpm`; `--tag scim` where SCIM is set up;
-`--list` shows the jobs). Run **one** scheduler per deployment; every task is idempotent, so a second one is untidy, not harmful. A
+`--list` shows the jobs). Run **one** scheduler per deployment. Overlapping rota and policy
+reminder jobs count only newly inserted messages (WPM-T851). Avoid relying on other jobs to tolerate overlap. A
 test fails if a task is neither scheduled there nor named as run by hand. Or schedule each with cron, a timer or a Kubernetes CronJob.
 
 **Scheduler configuration** (WPM-D279, WPM-T838). The scheduler reads its history and records successful runs
@@ -263,7 +267,7 @@ which has one series for each job that has ever succeeded. A job run by cron or 
 | `task scim_push` | every 15 minutes | Reconciles the SCIM provider; needs `WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL` and `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN`, and fails every run without them |
 | `task early_warning_sweep` | daily | Opens and closes early warnings; the day a condition is first true is the day of the first sweep that saw it |
 | `task oversight_pack_freeze` | first days of the month | Freezes last month's oversight pack, once per organization and month |
-| `task verify_audit_chain` | daily | Checks the audit hash chain; exits with an error when it is broken. Keep its head hash outside the database |
+| `task verify_audit_chain` | daily | Checks the audit hash chain; exits with an error when it is broken. With `sign:true key_id:<name>` it also prints a signed anchor of the head (the last line), to keep outside the database; with `anchor:<file>` it checks the chain against one, and fails as `truncated` or `rewritten` (WPM-R271) |
 | `task snapshot_headcount` | daily | Records yesterday, the last day that is over, unless given `as_of:`. Headcount history cannot be backfilled |
 | `task engagement_end_reminders` | daily | Tells the manager and HR about an engagement ending within 60 calendar days (`days_ahead:N`), or ended with no decision; once per end date |
 | `task rota_reminders` | daily | Tells whoever's on-call turn starts tomorrow |
@@ -272,6 +276,7 @@ which has one series for each job that has ever succeeded. A job run by cron or 
 | `task coverage_expiry_reminders` | daily | Tells an organization's HR that workers' compensation or liability cover ends within 60 calendar days (`days_ahead:N`) or has ended |
 | `task idempotency_purge` | hourly | Deletes the stored replay copies of keyed requests once they are a calendar day old, even when nobody is calling ([retention-schedule](../governance/retention-schedule.md)); prints the count deleted, the count left and how long the oldest waited |
 | `task webhook_log_purge` | daily | Deletes webhook deliveries past their keep period: 30 calendar days once delivered, 90 once given up ([retention-schedule](../governance/retention-schedule.md)); prints the count |
+| `task link_token_purge` | daily | Deletes expired single-use link token hashes (`link_tokens`); prints the count (WPM-T858) |
 | `task policy_reminders` | daily | Reminds workers who have not acknowledged a policy aimed at them, once the day due is within 3 calendar days (or past); once per version |
 | `POST /api/retention/sweep` | daily or weekly | Hard-deletes rows past their kind's retention horizon (an admin action) |
 | `scripts/backup.sh` | nightly or more often | [backup-and-restore.md](backup-and-restore.md) |

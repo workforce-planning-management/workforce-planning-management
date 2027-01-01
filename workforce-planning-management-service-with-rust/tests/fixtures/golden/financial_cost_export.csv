@@ -1,0 +1,8 @@
+row_type,cost_centre,staff_group,financial_code,month,currency,withheld,headcount,monthly_cost_minor,annual_cost_minor,budget_envelope_minor,variance_minor,on_cost_bp
+cost,CC100,clinical,FIN-1,2027-01-01,GBP,false,10,1000000,12000000,,,2000
+cost,"Wards, ""North""",clinical,FIN-1,2027-01-01,GBP,false,12,500000,6000000,,,2000
+cost,'=CC_SMALL,clinical,FIN-1,2027-01-01,GBP,true,,,,,,2000
+budget,CC100,,,2027-01-01,GBP,false,,1000000,,900000,-100000,2000
+budget,"Wards, ""North""",,,2027-01-01,GBP,true,,,,500000,,2000
+budget,'=CC_SMALL,,,2027-01-01,GBP,true,,,,400000,,2000
+excluded_no_salary,,,,,,,1,,,,,

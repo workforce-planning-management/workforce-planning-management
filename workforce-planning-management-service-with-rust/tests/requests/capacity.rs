@@ -1,4 +1,4 @@
-//! Delivery capacity (WPM-R56–R60, WPM-D45, WPM-D46, WPM-D50): skill pools, programme
+//! Delivery capacity (WPM-R56–R60, WPM-R213, WPM-D45, WPM-D46, WPM-D50): skill pools, programme
 //! demand, partner commitments, the capacity view, the start check and the recorded
 //! start decision.
 
@@ -1701,7 +1701,7 @@ async fn the_what_if_says_what_a_change_does_stores_nothing_and_names_no_one() {
         assert_eq!((back["cells"][0]["before_balance_centi"].as_i64(), back["cells"][0]["after_balance_centi"].as_i64()), (Some(50), Some(100)), "{back}");
         assert_eq!(back["answer"], "fits");
 
-        // It stores nothing: the same claims, the same rows, every time.
+        // The WPM-R209 what-if leaves the same claims and rows every time.
         let rows_after = scalar(&ctx, format!("SELECT count(*) AS n FROM programme_demands WHERE programme_ref IN ('{other}', '{mine}')")).await;
         assert_eq!(rows_after, rows_before);
         let still = scalar(&ctx, format!("SELECT sum(fte_centi)::bigint AS n FROM programme_demands WHERE programme_ref = '{mine}'")).await;
@@ -2042,7 +2042,7 @@ async fn the_peer_withdraws_a_figure_with_zero_and_an_older_event_does_not_overw
         assert_eq!(decisions.as_array().unwrap().len(), 1, "{decisions}");
         assert_eq!(decisions[0]["decision"], "proceed");
 
-        // The same withdrawal again is a repeat; an older figure replayed after it is stale and does not reopen the claim.
+        // WPM-R215 treats a repeated withdrawal as a duplicate and leaves a stale figure closed.
         let again = send(ev("w2"), 0, Some("2026-10-30T11:00:00Z")).await;
         assert_eq!((again["duplicate"].as_bool(), again["outcome"].as_str()), (Some(true), Some("duplicate")), "{again}");
         let old = send(ev("w-old"), 70, Some("2026-10-30T10:00:00Z")).await;
@@ -2115,7 +2115,8 @@ async fn a_reused_peer_event_id_is_a_repeat_only_for_its_own_pool_programme_and_
             }
         };
 
-        // The first use of the id: recorded, and then withdrawn by a later event so its status is something a leak would show.
+        // WPM-R210 scopes a repeat to one pool, programme, and month. Withdraw the first figure
+        // so a status accidentally reused on another claim is visible.
         let first: Value = send(mine.clone(), programme.clone(), "2027-01-01", event.clone(), 40).await.json();
         assert_eq!(first["outcome"], "recorded", "{first}");
         let withdrawn: Value = send(mine.clone(), programme.clone(), "2027-01-01", format!("{event}-zero"), 0).await.json();
@@ -2445,6 +2446,696 @@ async fn a_skill_pool_refuses_a_blank_a_long_and_a_repeated_name() {
         }
         make_pool(&request, &org, &name, 0).await;
         assert_eq!(pool(json!({ "organization_ref": org, "name": name, "operations_reservation_bp": 0 })).await, 422, "the name is taken");
+    })
+    .await;
+}
+
+/// WPM-R260, WPM-D211, WPM-T564: pool-level actuals (aggregate, never per person) and planned-vs-actual variance
+/// across active claims and confirmed allocations, keeping unrecorded months `unknown` (null) and distinct from `0`.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let pool_pid = make_pool(&request, &org, "Actuals Pool", 0).await;
+        let prog = a_programme();
+
+        // Validation refusals: non-1st-of-month, negative FTE, bad source.
+        for bad in [
+            json!({ "pool_pid": pool_pid, "source_ref": prog, "month": "2027-01-15", "actual_fte_centi": 100 }),
+            json!({ "pool_pid": pool_pid, "source_ref": prog, "month": "2027-01-01", "actual_fte_centi": -1 }),
+            json!({ "pool_pid": pool_pid, "source_ref": prog, "month": "2027-01-01", "actual_fte_centi": 100, "source": "timesheet" }),
+        ] {
+            assert_eq!(request.put("/api/capacity/actuals").json(&bad).await.status_code(), 422);
+        }
+
+        // Set proposed demand for 3 months and activate via start decision.
+        for (month, fte) in [("2027-01-01", 200), ("2027-02-01", 200), ("2027-03-01", 150)] {
+            request
+                .put("/api/programme-demands")
+                .json(&json!({ "programme_ref": prog, "pool_pid": pool_pid, "month": month, "fte_centi": fte }))
+                .await
+                .assert_status_ok();
+        }
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({
+                "programme_ref": prog,
+                "organization_ref": org,
+                "decision": "proceed",
+                "reason": "Approved for WPM-T564 verification",
+            }))
+            .await
+            .assert_status_ok();
+
+        // Record actuals for Jan (over, from ppm) and Feb (zero actual, from pool_owner); leave Mar unrecorded (unknown).
+        let jan: Value = request
+            .put("/api/capacity/actuals")
+            .json(&json!({
+                "pool_pid": pool_pid,
+                "source_ref": prog,
+                "month": "2027-01-01",
+                "actual_fte_centi": 250,
+                "source": "ppm",
+            }))
+            .await
+            .json();
+        assert_eq!(jan["source"], "ppm");
+        assert_eq!(jan["actual_fte_centi"], 250);
+
+        let feb: Value = request
+            .put("/api/capacity/actuals")
+            .json(&json!({
+                "pool_pid": pool_pid,
+                "source_ref": prog,
+                "month": "2027-02-01",
+                "actual_fte_centi": 0,
+                "source": "pool_owner",
+            }))
+            .await
+            .json();
+        assert_eq!(feb["actual_fte_centi"], 0);
+
+        // Audit trail recorded both actual writes.
+        let jan_pid = uuid::Uuid::parse_str(jan["pid"].as_str().unwrap()).unwrap();
+        let audit_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE entity = 'pool_actual' AND entity_pid = $1",
+        )
+        .bind(jan_pid)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(audit_count, 1);
+
+        // Active-claim basis (allocation_tracked = false).
+        let view: Value = request
+            .get(&format!(
+                "/api/capacity/planned-vs-actual?organization={org}&from=2027-01-01&months=3"
+            ))
+            .await
+            .json();
+        assert_eq!(view["planned_basis"], "active_claim", "{view}");
+        let s = &view["series"][0];
+        assert_eq!(s["pool_pid"], pool_pid.as_str());
+        assert_eq!(s["source_ref"], prog.as_str());
+        assert_eq!(s["months"][0]["planned_fte_centi"], 200);
+        assert_eq!(s["months"][0]["actual_fte_centi"], 250);
+        assert_eq!(s["months"][0]["variance_fte_centi"], 50);
+        assert_eq!(s["months"][0]["status"], "over");
+        assert_eq!(s["months"][0]["actual_source"], "ppm");
+
+        assert_eq!(s["months"][1]["actual_fte_centi"], 0);
+        assert_eq!(s["months"][1]["variance_fte_centi"], -200);
+        assert_eq!(s["months"][1]["status"], "under");
+
+        assert_eq!(s["months"][2]["planned_fte_centi"], 150);
+        assert_eq!(s["months"][2]["actual_fte_centi"], Value::Null);
+        assert_eq!(s["months"][2]["variance_fte_centi"], Value::Null);
+        assert_eq!(s["months"][2]["status"], "unknown");
+
+        // Cumulative variance compares only known months (Jan+Feb: actual 250 vs planned 400 = -150).
+        assert_eq!(s["cumulative"]["planned_fte_centi"], 550);
+        assert_eq!(s["cumulative"]["planned_for_known_months_fte_centi"], 400);
+        assert_eq!(s["cumulative"]["actual_fte_centi"], 250);
+        assert_eq!(s["cumulative"]["variance_fte_centi"], -150);
+        assert_eq!(s["cumulative"]["known_months"], 2);
+        assert_eq!(s["cumulative"]["unknown_months"], 1);
+        assert_eq!(s["cumulative"]["complete"], false);
+
+        // Turn on allocation tracking: planned basis switches to confirmed_allocations (tentative ignored).
+        request
+            .put("/api/capacity/settings")
+            .json(&json!({ "organization_ref": org, "allocation_tracked": true }))
+            .await
+            .assert_status_ok();
+        let worker: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": crate::requests::a_person(),
+                "organization_ref": org,
+                "worker_number": "PVA-1",
+                "display_name": "Planner One",
+                "employment_type": "permanent",
+                "department": "engineering",
+                "job_title": "Engineer",
+                "hired_on": "2024-01-01",
+                "fte_percent": 100,
+            }))
+            .await
+            .json();
+        let wpid = worker["pid"].as_str().unwrap();
+        activate!(&request, wpid).await;
+        let assignments: Value = request
+            .get(&format!("/api/workers/{wpid}/assignments"))
+            .await
+            .json();
+        let apid = assignments["assignments"][0]["pid"].as_str().unwrap();
+        // Confirmed 80% for Jan–Feb, tentative 20% for Jan–Feb (tentative must not be counted).
+        request
+            .post(&format!("/api/workers/{wpid}/allocations"))
+            .json(&json!({
+                "assignment_pid": apid,
+                "source_ref": prog,
+                "pool_pid": pool_pid,
+                "from_month": "2027-01-01",
+                "to_month": "2027-02-01",
+                "fte_centi": 80,
+                "status": "confirmed",
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/workers/{wpid}/allocations"))
+            .json(&json!({
+                "assignment_pid": apid,
+                "source_ref": prog,
+                "pool_pid": pool_pid,
+                "from_month": "2027-01-01",
+                "to_month": "2027-02-01",
+                "fte_centi": 20,
+                "status": "tentative",
+            }))
+            .await
+            .assert_status_ok();
+
+        let tracked_view: Value = request
+            .get(&format!(
+                "/api/capacity/planned-vs-actual?organization={org}&from=2027-01-01&months=2&pool={pool_pid}&source={prog}"
+            ))
+            .await
+            .json();
+        assert_eq!(tracked_view["planned_basis"], "confirmed_allocations", "{tracked_view}");
+        let ts = &tracked_view["series"][0];
+        assert_eq!(ts["months"][0]["planned_fte_centi"], 80);
+        assert_eq!(ts["months"][0]["actual_fte_centi"], 250);
+        assert_eq!(ts["months"][0]["variance_fte_centi"], 170);
+        assert_eq!(ts["cumulative"]["planned_fte_centi"], 160);
+        assert_eq!(ts["cumulative"]["actual_fte_centi"], 250);
+        assert_eq!(ts["cumulative"]["variance_fte_centi"], 90);
+        assert_eq!(ts["cumulative"]["complete"], true);
+    })
+    .await;
+}
+
+/// WPM-R258, WPM-T561: product/service demand URNs, critical-service floors (`below_floor` in
+/// `GET /api/capacity` without blocking claims), service delivery model (unit, service, pool),
+/// and per-service operations reservation breakdowns.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn service_floors_delivery_model_and_reservations_drive_capacity_warnings() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let role: Value = request
+            .post("/api/role-profiles")
+            .json(&json!({ "job_title": format!("Floor Nurse {tag}") }))
+            .await
+            .json();
+        let role_pid = role["pid"].as_str().unwrap();
+
+        // Two 1.00 FTE active workers -> 2.00 FTE gross supply; 20% operations reservation -> 1.60 FTE net supply.
+        for idx in 1..=2 {
+            let w: Value = request
+                .post("/api/workers")
+                .json(&json!({
+                    "person_ref": crate::requests::a_person(),
+                    "organization_ref": org,
+                    "worker_number": format!("FLR-{idx}-{tag}"),
+                    "display_name": format!("Clinician {idx}"),
+                    "employment_type": "permanent",
+                    "department": "urgent-care",
+                    "job_title": format!("Floor Nurse {tag}"),
+                    "hired_on": "2025-01-01",
+                    "fte_percent": 100,
+                }))
+                .await
+                .json();
+            activate!(&request, w["pid"].as_str().unwrap()).await;
+        }
+
+        let pool_pid = make_pool(&request, &org, &format!("Urgent Pool {tag}"), 2_000).await;
+        request
+            .post(&format!("/api/skill-pools/{pool_pid}/members"))
+            .json(&json!({ "role_profile_pid": role_pid }))
+            .await
+            .assert_status_ok();
+
+        // Validation: service floors refuse non-service URNs and non-positive minimums.
+        for bad in [
+            json!({ "service_ref": "product:portal", "pool_pid": pool_pid, "critical": true, "minimum_fte_centi": 100 }),
+            json!({ "service_ref": "service:ed-triage", "pool_pid": pool_pid, "critical": true, "minimum_fte_centi": 0 }),
+        ] {
+            assert_eq!(
+                request.put("/api/service-floors").json(&bad).await.status_code(),
+                422
+            );
+        }
+
+        // Define a critical floor of 1.20 FTE and a non-critical floor of 1.50 FTE.
+        let crit_floor: Value = request
+            .put("/api/service-floors")
+            .json(&json!({
+                "service_ref": "service:ed-triage",
+                "pool_pid": pool_pid,
+                "critical": true,
+                "minimum_fte_centi": 120,
+            }))
+            .await
+            .json();
+        let crit_floor_pid = crit_floor["pid"].as_str().unwrap().to_string();
+
+        let noncrit_floor: Value = request
+            .put("/api/service-floors")
+            .json(&json!({
+                "service_ref": "service:backoffice",
+                "pool_pid": pool_pid,
+                "critical": false,
+                "minimum_fte_centi": 150,
+            }))
+            .await
+            .json();
+        let noncrit_floor_pid = noncrit_floor["pid"].as_str().unwrap().to_string();
+
+        let listed_floors: Value = request
+            .get(&format!("/api/service-floors?organization={org}&pool={pool_pid}"))
+            .await
+            .json();
+        assert_eq!(listed_floors.as_array().unwrap().len(), 2, "{listed_floors}");
+
+        // Service delivery model: map unit + service + pool.
+        assert_eq!(
+            request
+                .put("/api/service-delivery")
+                .json(&json!({
+                    "organization_ref": org,
+                    "unit_ref": "urgent-care",
+                    "service_ref": "product:not-a-service",
+                    "pool_pid": pool_pid,
+                }))
+                .await
+                .status_code(),
+            422
+        );
+        let delivery: Value = request
+            .put("/api/service-delivery")
+            .json(&json!({
+                "organization_ref": org,
+                "unit_ref": "urgent-care",
+                "service_ref": "service:ed-triage",
+                "pool_pid": pool_pid,
+            }))
+            .await
+            .json();
+        let delivery_pid = delivery["pid"].as_str().unwrap().to_string();
+        let listed_delivery: Value = request
+            .get(&format!("/api/service-delivery?organization={org}&service=service:ed-triage"))
+            .await
+            .json();
+        assert_eq!(listed_delivery.as_array().unwrap().len(), 1);
+        assert_eq!(listed_delivery[0]["unit_ref"], "urgent-care");
+
+        // Per-service operations reservation breakdown: sum > 2000 bp refused; valid breakdown stored.
+        assert_eq!(
+            request
+                .put(&format!("/api/skill-pools/{pool_pid}/service-reservations"))
+                .json(&json!({
+                    "slices": [{ "service_ref": "service:ed-triage", "reservation_bp": 2_500 }]
+                }))
+                .await
+                .status_code(),
+            422
+        );
+        let resv: Value = request
+            .put(&format!("/api/skill-pools/{pool_pid}/service-reservations"))
+            .json(&json!({
+                "slices": [{ "service_ref": "service:ed-triage", "reservation_bp": 1_500 }]
+            }))
+            .await
+            .json();
+        assert_eq!(resv["unassigned_bp"], 500, "{resv}");
+        let got_resv: Value = request
+            .get(&format!("/api/skill-pools/{pool_pid}/service-reservations"))
+            .await
+            .json();
+        assert_eq!(got_resv["slices"][0]["service_ref"], "service:ed-triage");
+        assert_eq!(got_resv["unassigned_bp"], 500);
+
+        // Demand claim from a `product:` URN: 1.00 FTE in Jan leaves 0.60, and with the 0.30 the reservation holds for
+        // ed-triage itself (WPM-D305) that is 0.90, under its 1.20 critical floor.
+        // Claim is NOT blocked; activating it triggers `below_floor: true` in Jan and `met` in Feb.
+        request
+            .put("/api/programme-demands")
+            .json(&json!({
+                "programme_ref": "product:patient-portal",
+                "pool_pid": pool_pid,
+                "month": "2027-01-01",
+                "fte_centi": 100,
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "programme_ref": "product:patient-portal",
+                "decision": "proceed",
+                "reason": "Testing advisory critical-service floor warning",
+            }))
+            .await
+            .assert_status_ok();
+
+        let cap: Value = request
+            .get(&format!("/api/capacity?organization={org}&from=2027-01-01&months=2"))
+            .await
+            .json();
+        let pool_view = &cap["pools"][0];
+        assert_eq!(pool_view["below_floor_months"], 1, "{pool_view}");
+        assert_eq!(pool_view["service_reservations"][0]["reservation_bp"], 1_500);
+
+        let jan = &pool_view["cells"][0];
+        assert_eq!(jan["status"], "fits", "overall pool still fits (1.60 >= 1.00)");
+        assert_eq!(jan["below_floor"], true, "critical floor warning fires");
+        assert_eq!(jan["service_floors"].as_array().unwrap().len(), 1, "only critical floors evaluated");
+        assert_eq!(jan["service_floors"][0]["service_ref"], "service:ed-triage");
+        assert_eq!(jan["service_floors"][0]["standing"], "below_floor");
+        assert_eq!(jan["service_floors"][0]["own_reservation_centi"], 30);
+        assert_eq!(jan["service_floors"][0]["shortfall_centi"], 30);
+
+        let feb = &pool_view["cells"][1];
+        assert_eq!(feb["below_floor"], false);
+        assert_eq!(feb["service_floors"][0]["standing"], "met");
+
+        // Soft-deleting the critical floor clears `below_floor`, and soft-deleting delivery removes it.
+        request
+            .delete(&format!("/api/service-floors/{crit_floor_pid}"))
+            .await
+            .assert_status_ok();
+        request
+            .delete(&format!("/api/service-floors/{noncrit_floor_pid}"))
+            .await
+            .assert_status_ok();
+        request
+            .delete(&format!("/api/service-delivery/{delivery_pid}"))
+            .await
+            .assert_status_ok();
+
+        let cap_after: Value = request
+            .get(&format!("/api/capacity?organization={org}&from=2027-01-01&months=2"))
+            .await
+            .json();
+        assert_eq!(cap_after["pools"][0]["below_floor_months"], 0);
+
+        // Audit rows written for floor, delivery, and reservations.
+        let audit_rows: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE entity IN ('service_floor', 'service_delivery') OR action = 'service_reservations_set'",
+        )
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert!(audit_rows >= 5, "expected audit rows, got {audit_rows}");
+    })
+    .await;
+}
+
+/// WPM-R259, WPM-D210, WPM-T563: slack vs unknown, critical-service conflicts (naming claims,
+/// never people), skill-matched reallocation suggestions, and internal-first checks & decisions
+/// that require a reason when proceeding despite slack while auditing ONLY the decision (never
+/// the reason text).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)]
+async fn allocation_signals_and_internal_first_decisions_audit_without_reason_text() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+
+        // Create a shared skill and two role profiles (one for each pool).
+        let skill: Value = request
+            .post("/api/skills")
+            .json(&json!({ "name": format!("Rust Core {tag}"), "category": "technical" }))
+            .await
+            .json();
+        let skill_pid = skill["pid"].as_str().unwrap().to_string();
+
+        let over_role: Value = request
+            .post("/api/role-profiles")
+            .json(&json!({ "job_title": format!("Platform Lead {tag}") }))
+            .await
+            .json();
+        let over_role_pid = over_role["pid"].as_str().unwrap().to_string();
+        request
+            .put(&format!("/api/role-profiles/{over_role_pid}/requirements"))
+            .json(&json!({
+                "skill_pid": skill_pid,
+                "min_proficiency": 3,
+                "importance": "critical",
+            }))
+            .await
+            .assert_status_ok();
+
+        let slack_role: Value = request
+            .post("/api/role-profiles")
+            .json(&json!({ "job_title": format!("Data Engineer {tag}") }))
+            .await
+            .json();
+        let slack_role_pid = slack_role["pid"].as_str().unwrap().to_string();
+
+        // Worker 1 in Over Pool (1.00 FTE).
+        let w1: Value = request
+            .post("/api/workers")
+            .json(&json!({
+                "person_ref": crate::requests::a_person(),
+                "organization_ref": org,
+                "worker_number": format!("SIG-1-{tag}"),
+                "display_name": "Over Worker",
+                "employment_type": "permanent",
+                "department": "platform",
+                "job_title": format!("Platform Lead {tag}"),
+                "hired_on": "2025-01-01",
+                "fte_percent": 100,
+            }))
+            .await
+            .json();
+        activate!(&request, w1["pid"].as_str().unwrap()).await;
+
+        // Workers 2 & 3 in Slack Pool (2.00 FTE total); Worker 2 holds Rust Core at level 4 (qualifies).
+        for (idx, prof) in [(2, 4), (3, 2)] {
+            let w: Value = request
+                .post("/api/workers")
+                .json(&json!({
+                    "person_ref": crate::requests::a_person(),
+                    "organization_ref": org,
+                    "worker_number": format!("SIG-{idx}-{tag}"),
+                    "display_name": format!("Slack Worker {idx}"),
+                    "employment_type": "permanent",
+                    "department": "data",
+                    "job_title": format!("Data Engineer {tag}"),
+                    "hired_on": "2025-01-01",
+                    "fte_percent": 100,
+                }))
+                .await
+                .json();
+            let wpid = w["pid"].as_str().unwrap();
+            activate!(&request, wpid).await;
+            request
+                .put(&format!("/api/workers/{wpid}/skills"))
+                .json(&json!({ "skill_pid": skill_pid, "proficiency": prof }))
+                .await
+                .assert_status_ok();
+        }
+
+        // Three pools: Over Pool, Slack Pool, and Quiet Pool (no recorded demand -> unknown, never slack).
+        let over_pool = make_pool(&request, &org, &format!("A Over Pool {tag}"), 0).await;
+        let slack_pool = make_pool(&request, &org, &format!("B Slack Pool {tag}"), 0).await;
+        let quiet_pool = make_pool(&request, &org, &format!("C Quiet Pool {tag}"), 0).await;
+
+        request
+            .post(&format!("/api/skill-pools/{over_pool}/members"))
+            .json(&json!({ "role_profile_pid": over_role_pid }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/skill-pools/{slack_pool}/members"))
+            .json(&json!({ "role_profile_pid": slack_role_pid }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/skill-pools/{quiet_pool}/members"))
+            .json(&json!({ "role_profile_pid": slack_role_pid }))
+            .await
+            .assert_status_ok();
+
+        // Critical service floor on Over Pool (0.50 FTE) + two active claims (0.70 + 0.80 = 1.50 FTE)
+        // -> Over Pool is over by 0.50 FTE AND the two claims breach the critical floor.
+        request
+            .put("/api/service-floors")
+            .json(&json!({
+                "service_ref": "service:core-auth",
+                "pool_pid": over_pool,
+                "critical": true,
+                "minimum_fte_centi": 50,
+            }))
+            .await
+            .assert_status_ok();
+
+        for (src, fte) in [("programme:alpha", 70), ("product:beta", 80)] {
+            request
+                .put("/api/programme-demands")
+                .json(&json!({
+                    "programme_ref": src,
+                    "pool_pid": over_pool,
+                    "month": "2027-01-01",
+                    "fte_centi": fte,
+                }))
+                .await
+                .assert_status_ok();
+            request
+                .post("/api/capacity/start-decisions")
+                .json(&json!({
+                    "organization_ref": org,
+                    "programme_ref": src,
+                    "decision": "proceed",
+                    "reason": "Active claim for WPM-T563 test",
+                }))
+                .await
+                .assert_status_ok();
+        }
+
+        // Slack Pool has 0.50 FTE active demand out of 2.00 FTE supply (25% < 80% -> 1.50 FTE free slack).
+        request
+            .put("/api/programme-demands")
+            .json(&json!({
+                "programme_ref": "programme:analytics",
+                "pool_pid": slack_pool,
+                "month": "2027-01-01",
+                "fte_centi": 50,
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/capacity/start-decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "programme_ref": "programme:analytics",
+                "decision": "proceed",
+                "reason": "Active claim on slack pool",
+            }))
+            .await
+            .assert_status_ok();
+
+        // 1. GET /api/capacity/signals
+        let signals: Value = request
+            .get(&format!(
+                "/api/capacity/signals?organization={org}&from=2027-01-01&months=1"
+            ))
+            .await
+            .json();
+
+        assert_eq!(signals["slack_threshold_bp"], 8000, "{signals}");
+        let pools = signals["pools"].as_array().unwrap();
+        let find_pool = |pid: &str| {
+            pools
+                .iter()
+                .find(|p| p["pool_pid"].as_str() == Some(pid))
+                .unwrap()
+        };
+        assert_eq!(find_pool(&over_pool)["cells"][0]["status"], "no_slack");
+        assert_eq!(find_pool(&slack_pool)["cells"][0]["status"], "slack");
+        assert_eq!(find_pool(&slack_pool)["cells"][0]["free_fte_centi"], 150);
+        // Quiet Pool has zero recorded demand -> unknown, NEVER slack (WPM-D46).
+        assert_eq!(find_pool(&quiet_pool)["cells"][0]["status"], "unknown");
+        assert_eq!(find_pool(&quiet_pool)["cells"][0]["free_fte_centi"], Value::Null);
+
+        // Critical-service conflict names claims, never people.
+        let conflicts = signals["critical_conflicts"].as_array().unwrap();
+        assert!(!conflicts.is_empty(), "{signals}");
+        assert_eq!(conflicts[0]["service_ref"], "service:core-auth");
+        let serialized_conflicts = conflicts[0].to_string();
+        assert!(!serialized_conflicts.contains("Over Worker"));
+
+        // Reallocation suggestion moves up to min(free=150, qualified=100, shortfall=50) = 50 centi-FTE.
+        let suggestions = signals["reallocation_suggestions"].as_array().unwrap();
+        assert_eq!(suggestions.len(), 1, "{signals}");
+        assert_eq!(suggestions[0]["from_pool_pid"], slack_pool.as_str());
+        assert_eq!(suggestions[0]["to_pool_pid"], over_pool.as_str());
+        assert_eq!(suggestions[0]["qualified_member_count"], 1);
+        assert_eq!(suggestions[0]["movable_fte_centi"], 50);
+
+        // 2. GET /api/capacity/internal-first for a contractor requisition (matched by role profile skills)
+        let check: Value = request
+            .get(&format!(
+                "/api/capacity/internal-first?organization={org}&kind=contractor_requisition&month=2027-01-01&requested_fte_centi=100&role_profile_pid={over_role_pid}"
+            ))
+            .await
+            .json();
+        assert_eq!(check["check"]["reason_required"], true, "{check}");
+        assert_eq!(check["check"]["total_matching_slack_centi"], 100);
+        assert_eq!(check["check"]["matching_pools"][0]["pool_pid"], slack_pool.as_str());
+
+        // 3. POST /api/capacity/internal-first/decisions:
+        // Proceeding without a reason when slack exists is refused (422).
+        let refused = request
+            .post("/api/capacity/internal-first/decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "kind": "contractor_requisition",
+                "role_profile_pid": over_role_pid,
+                "month": "2027-01-01",
+                "requested_fte_centi": 100,
+                "decision": "proceed",
+            }))
+            .await;
+        assert_eq!(refused.status_code(), 422);
+
+        // Proceeding WITH a reason succeeds (never blocked) and audits ONLY the decision, NEVER the reason text.
+        let secret_reason = "CONFIDENTIAL_REASON_TEXT_MUST_NOT_APPEAR_IN_AUDIT";
+        let decided: Value = request
+            .post("/api/capacity/internal-first/decisions")
+            .json(&json!({
+                "organization_ref": org,
+                "kind": "contractor_requisition",
+                "request_ref": "requisition:ext-42",
+                "role_profile_pid": over_role_pid,
+                "month": "2027-01-01",
+                "requested_fte_centi": 100,
+                "decision": "proceed",
+                "reason": secret_reason,
+            }))
+            .await
+            .json();
+        assert_eq!(decided["decision"], "proceed", "{decided}");
+        assert_eq!(decided["matched_slack_centi"], 100);
+        let decision_pid = uuid::Uuid::parse_str(decided["pid"].as_str().unwrap()).unwrap();
+
+        let audit_snapshot: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT snapshot FROM audit_logs WHERE entity = 'internal_first_decision' AND entity_pid = $1",
+        )
+        .bind(decision_pid)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let snap = audit_snapshot.expect("audit snapshot present");
+        assert_eq!(snap["decision"], "proceed");
+        assert_eq!(snap["matched_slack_centi"], 100);
+        assert!(
+            !snap.to_string().contains(secret_reason),
+            "audit log must never carry free-text reason: {snap}"
+        );
+
+        // 4. GET /api/capacity/internal-first/decisions returns the recorded decision.
+        let list: Value = request
+            .get(&format!(
+                "/api/capacity/internal-first/decisions?organization={org}"
+            ))
+            .await
+            .json();
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["pid"], decided["pid"]);
     })
     .await;
 }

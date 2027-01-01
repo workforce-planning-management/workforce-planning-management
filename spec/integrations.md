@@ -102,13 +102,20 @@ replaces (`PUT /Users/{id}`) only when it differs. That is idempotent, mends its
 `WORKFORCE_PLANNING_MANAGEMENT_EVENT_TRANSPORT` (the outbox exists under one transport only). A `409` is resolved by finding the provider's user by
 `externalId` and replacing it. A `404` for a user WPM knew means the provider lost it: the user is created again (WPM-T788). For a
 person no longer active nothing is created, so a first run makes no accounts for those who left before it (WPM-T820); they are taken as closed only when a lookup by `externalId` finds nobody, since a `404` alone
-may be a wrong address. A failure is recorded as `HTTP <status>` (never the provider's body) and retried with a back-off of
-one minute doubling to a day. Managers are sent first so the Enterprise `manager` carries the provider's own id. Mapping: `userName`
+may be a wrong address. A failure is recorded as `HTTP <status>` (never the provider's body). A transient one (no answer, `408`, `429`, `5xx`, a lookup
+that gives no answer after a `409`, a user who is gone again between the lookup and the `PUT`) is retried with a back-off of one minute
+doubling to a day, ten tries in all, and is then given up. Any other answer is a refusal and that body is not sent again by itself
+(WPM-D197). **What is held back is that body only** (WPM-T873): a later change to the person's record is sent at once, and a
+deactivation is tried on every run that its back-off allows, whatever was refused before. A `401` is a fault in the settings, not
+in the person's record: the run stops there, nothing is marked refused, and the next run tries again; a `403` is likewise never
+marked refused or given up and is retried with back-off (WPM-D288). The summary counts held rows (`held`) and says when the token was
+refused (`credentials_refused`), and the task exits non-zero while either is so. After the provider's side is put right,
+`cargo run -- task scim_push retry_held:true` releases every held row to be sent once more, each release audited. Managers are sent first so the Enterprise `manager` carries the provider's own id. Mapping: `userName`
 and `employeeNumber` are the employee number (WPM holds no login), `externalId` is `worker:<pid>`, plus display name, title,
 `department` and `active`. **No `costCenter`** (WPM holds no cost centre) and **no `name` parts, emails, phone numbers or addresses**.
 `active` follows the headcount definition: not before the first day, and not on or after the termination date. A deleted
 record is deactivated if it was ever sent. Settings: `WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL` (https, or http to this machine), `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN`,
-`WORKFORCE_PLANNING_MANAGEMENT_SCIM_ORGANIZATION`. Erasure deletes the `scim_pushes` row and the subject export lists it. **A schedule** is in `src/scheduler.rs` (every 15 minutes, tag `scim`, WPM-T300). **Run against an independent SCIM server** (`scripts/check-scim-flow.py`, WPM-T302): managers first, an unchanged worker skipped, one `PUT` for a change, a `409` resolved by `externalId`, a `503` and a rejected token recorded and not leaked, and the first retry one minute after the first failure. **Not built:** a deprovision on the handover's last day (WPM uses
+`WORKFORCE_PLANNING_MANAGEMENT_SCIM_ORGANIZATION`. Erasure deletes the `scim_pushes` row and the subject export lists it. **A schedule** is in `src/scheduler.rs` (every 15 minutes, tag `scim`, WPM-T300). **Run against an independent SCIM server** (`scripts/check-scim-flow.py`, WPM-T302): managers first, an unchanged worker skipped, one `PUT` for a change, a `409` resolved by `externalId`, a `503` and a rejected token recorded and not leaked, the refused token stopping the run, and the first retry one minute after the first failure. **Not built:** a deprovision on the handover's last day (WPM uses
 the termination date, by the headcount definition, so a leaver is deactivated from that date, which may be a day before the last
 day worked); `PATCH`; groups; the token held by reference (it is read from the environment); a test against Keycloak (it has no SCIM
 endpoint in its core as far as this round found) or any real identity provider: **only a stub server was used**.
@@ -122,6 +129,9 @@ endpoint in its core as far as this round found) or any real identity provider: 
   needs more reads it through the API under its own access. A test fails if a payload field outside the allow-list is added.
   **For a hire or an ending** (`worker_hired`, `worker_terminated`, `worker_retired`) the payload also carries `data`, exactly the
   handoff references and date (WPM-D145, WPM-T372); every other kind has none.
+
+**On screen** (WPM-T885, 2026-12-31): the delivery log shows one subscription's rows at a time, never the previous one's while
+the next is read. It asks for the newest 500, the most one answer holds, and says when there may be older ones.
 
 **Built (WPM-T277).** Administrators (`access=admin`; HR is refused) manage `POST/GET /api/webhook-subscriptions`,
 `PUT/DELETE /api/webhook-subscriptions/{pid}` and read `GET .../{pid}/deliveries`. A subscription has an endpoint, kinds from the
@@ -137,7 +147,9 @@ refusal and is not repeated. The log keeps the HTTP status and a short reason; *
 WPM-D145: a hire or an ending keeps its handoff `data` in the delivery row, which the schema allows for those three kinds
 only and the log does not list.)* Erasure deletes the
 deliveries that name the worker. Settings: the secret variables only. **A schedule** is in `src/scheduler.rs` (every minute, WPM-T300). **Run against an independent receiver** (`scripts/check-webhook-flow.py`, WPM-T301): a signed, fresh delivery whose body holds exactly the four fields, a 5xx retried after the back-off and a 4xx not repeated. **Not built:** the other events in the spec's list ("movement": WPM emits no movement event on the
-transport); the secret rotated without a gap; a screen; a replay of a failed delivery (WPM-T517).
+transport); the secret rotated without a gap. An administrator sees the delivery log on the `/webhooks` screen and can replay a chosen
+batch of given-up deliveries (WPM-R250, WPM-D198); a replay for a subscription that is off is refused with `422`, so nothing that
+was given up is turned into a permanent rejection (WPM-T878).
 
 **Bounded delivery across subscribers (WPM-R151, WPM-D106, WPM-T788, WPM-T837).** A run claims at most 200
 deliveries, up to 50 per subscriber. Consider each subscriber's oldest due delivery before taking a second from
@@ -156,6 +168,9 @@ the daily task `webhook_log_purge`; one still waiting is never deleted by it.
   No tool exists without an endpoint, and there is no service account.
 - **WPM-D102 — Provisioning sends employment facts only.** SCIM carries employee number, manager, department, title and active
   state; contact details stay with the person service (WPM-D23).
+- **WPM-D288 — What is refused is one body, not one person.** A provider's refusal holds back exactly what was refused. Deactivating
+  someone who has left matters more than not repeating a refused request, so it is tried again for as long as they are not
+  deactivated; a refused token stops the run and marks nothing.
 - **WPM-D106 — Events leave as references.** Webhook and SCIM payloads carry URNs and kinds; a subscriber that needs more reads it
   through the API with its own access.
 - **WPM-D270 — The webhook log is kept 30 calendar days, or 90 when a delivery was given up (2026-12-24).** A delivery names the record it

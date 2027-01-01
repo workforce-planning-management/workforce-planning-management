@@ -227,7 +227,7 @@ async fn on_call_reminders_go_once_to_whoever_a_turn_starts_for() {
         };
         // B's turn starts in 6 days (the day after A's 7-day turn ends).
         let starts = today + workforce_planning_management::dates::days(6);
-        assert_eq!(send_reminders(&ctx, starts).await.unwrap(), 1);
+        super::race_reminders(&ctx, || send_reminders(&ctx, starts)).await;
         assert_eq!(reminders(pids[1].clone()).await, 1);
         assert_eq!(reminders(pids[0].clone()).await, 0);
         // Idempotent: a second run tells nobody again.

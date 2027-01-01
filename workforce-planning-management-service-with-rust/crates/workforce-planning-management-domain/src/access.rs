@@ -91,12 +91,17 @@ pub const READS: &[(&str, Audience)] = &[
     ("early-warnings", Open),
     ("governance-commitments/load", Open),
     ("capacity/settings", Open),
+    ("capacity/signals", Open),
+    ("capacity/internal-first", Open),
+    ("capacity/internal-first/decisions", Open),
     ("capacity/peer-supply", Open),
     ("capacity/people-impact", Open),
+    ("capacity/planned-vs-actual", Open),
     ("capacity/start-decisions", Open),
     ("change-initiatives", Open),
     ("change-initiatives/{}", Open),
     ("change-initiatives/{}/readiness", Open),
+    ("concern-routes", ControllerDecides),
     ("conversion-plans", Privileged),
     ("engagements/contingent-list", Privileged),
     ("cpd-requirements", Open),
@@ -116,6 +121,8 @@ pub const READS: &[(&str, Audience)] = &[
     ("events/recent", Privileged),
     ("expense-claims", ControllerDecides),
     ("expense-claims/{}", ControllerDecides),
+    ("financial-planning/budget-envelopes", Open),
+    ("financial-planning/cost-export", ControllerDecides),
     ("flexible-working", ControllerDecides),
     ("frameworks/selectable", Open),
     ("groups", Open),
@@ -135,7 +142,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("learning-budgets", Privileged),
     ("learning-paths", Open),
     ("learning-paths/{}/progress", Privileged),
-    ("learning/mentorship-overview", Open),
+    ("learning/mentorship-overview", Privileged),
     ("learning/skills-matrix", Open),
     ("learning/training-analytics", Open),
     ("contact-details/search", ControllerDecides),
@@ -191,7 +198,10 @@ pub const READS: &[(&str, Audience)] = &[
     ("positions/{}/train-or-hire", Privileged),
     ("positions/critical-continuity", ControllerDecides),
     ("positions/establishment", ControllerDecides),
+    ("positions/grade-differences", Privileged),
+    ("positions/temporary-cover-summary", ControllerDecides),
     ("positions/vacancy-age", ControllerDecides),
+    ("positions/{}/temporary-covers", ControllerDecides),
     ("payroll-compliance/runs", Compliance),
     ("payroll-compliance/runs/{}", Compliance),
     ("payroll-runs", Privileged),
@@ -207,8 +217,10 @@ pub const READS: &[(&str, Audience)] = &[
     ("pulse-surveys/results", ControllerDecides),
     ("pulse-surveys/{}/results", ControllerDecides),
     ("requisitions", Privileged),
+    ("requisitions/pipeline-metrics", Privileged),
     ("requisitions/{}", Privileged),
     ("requisitions/{}/applications", Privileged),
+    ("requisitions/{}/history", Privileged),
     ("resignations", Privileged),
     ("resignations/summary", Privileged),
     ("retention", Privileged),
@@ -269,9 +281,12 @@ pub const READS: &[(&str, Audience)] = &[
     ("rotas/{}", Open),
     ("rotas/{}/on-call", Open),
     ("rotas/{}/swap-requests", Open),
+    ("service-delivery", Open),
+    ("service-floors", Open),
     ("shifts", Open),
     ("skill-pools", Open),
     ("skill-pools/{}", Open),
+    ("skill-pools/{}/service-reservations", Open),
     ("skills", Open),
     ("skills/category-suggestions", Open),
     ("skills/{}/courses", Open),
@@ -354,7 +369,10 @@ pub const READS: &[(&str, Audience)] = &[
     ("workers/{}/wellbeing-prompts", Worker(SelfOnly)),
     ("workforce-intelligence/skill-gaps", Open),
     ("workforce-plans", Open),
+    ("workforce-plans/versions/compare", Open),
+    ("workforce-plans/versions/{}/accuracy", Open),
     ("workforce-plans/{}", Open),
+    ("workforce-plans/{}/versions", Open),
     ("workforce-plans/{}/alignment", Open),
     ("workforce-plans/{}/cost", Open),
     ("workforce-plans/{}/forecast", Open),
@@ -394,13 +412,22 @@ pub fn classify_read(path: &str) -> Option<Audience> {
         .map(|(_, audience)| *audience)
 }
 
-/// The worker pid segment and the remainder of a `/api/workers/{pid}...` path.
+/// The worker id a `/api/workers/{pid}...` path names, read as the handler reads it: percent-decoded.
 #[must_use]
-pub fn worker_pid_of(path: &str) -> Option<&str> {
-    let path = path.trim_end_matches('/');
-    let rest = path.strip_prefix("/api/workers/")?;
-    let pid = rest.split('/').next()?;
-    (!pid.is_empty()).then_some(pid)
+pub fn worker_pid_of(path: &str) -> Option<String> {
+    named_after(path, "/api/workers/")
+}
+
+/// The review id a `/api/reviews/{pid}` path names, read the same way.
+#[must_use]
+pub fn review_pid_of(path: &str) -> Option<String> {
+    named_after(path, "/api/reviews/")
+}
+
+fn named_after(path: &str, prefix: &str) -> Option<String> {
+    let rest = path.strip_prefix(prefix)?;
+    let segment = rest.split('/').next()?;
+    (!segment.is_empty()).then(|| crate::tenant_pin::percent_decoded(segment))
 }
 
 /// What the caller is to the worker a route is about. Ordered: each relation includes what the
@@ -623,11 +650,25 @@ mod tests {
 
     #[test]
     fn the_worker_pid_is_the_segment_after_workers() {
-        assert_eq!(worker_pid_of("/api/workers/abc"), Some("abc"));
+        assert_eq!(worker_pid_of("/api/workers/abc").as_deref(), Some("abc"));
         assert_eq!(
-            worker_pid_of("/api/workers/abc/leave-requests"),
+            worker_pid_of("/api/workers/abc/leave-requests").as_deref(),
             Some("abc")
         );
+        // However a segment is written, it reads as the handler reads it.
+        for written in ["a-b", "a%2Db", "a%2db", "%61-b", "%61%2D%62"] {
+            assert_eq!(
+                worker_pid_of(&format!("/api/workers/{written}/skills")).as_deref(),
+                Some("a-b"),
+                "{written}"
+            );
+            assert_eq!(
+                review_pid_of(&format!("/api/reviews/{written}/")).as_deref(),
+                Some("a-b"),
+                "{written}"
+            );
+        }
+        assert_eq!(review_pid_of("/api/reviews/"), None);
         assert_eq!(worker_pid_of("/api/workers/"), None);
         assert_eq!(worker_pid_of("/api/workers"), None);
         assert_eq!(worker_pid_of("/api/candidates/abc"), None);

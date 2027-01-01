@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH held AS (\n               SELECT worker_pid, position_pid, started_on, (NOT start_known OR started_on <= $3::date) AS touches,\n                      LEAST(COALESCE(ended_on, $3::date + 1), $3::date + 1) AS until\n                 FROM position_holders\n                WHERE worker_pid = ANY($1) AND (ended_on IS NULL OR ended_on > $2::date)\n           ), ranked AS (\n               SELECT worker_pid, position_pid,\n                      rank() OVER (PARTITION BY worker_pid\n                                   ORDER BY touches DESC, CASE WHEN touches THEN until END DESC,\n                                            CASE WHEN NOT touches THEN started_on END) AS place\n                 FROM held\n           )\n           SELECT DISTINCT r.worker_pid AS \"worker_pid!\", p.id, p.overtime_status\n             FROM ranked r JOIN positions p ON p.pid = r.position_pid\n            WHERE r.place = 1\n            ORDER BY p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "worker_pid!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "position_holders",
+            "name": "worker_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "overtime_status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "overtime_status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a10a7e4cb1bc895330c0f76270784ddef5a095c8cf68a3c769136537a241718d"
+}

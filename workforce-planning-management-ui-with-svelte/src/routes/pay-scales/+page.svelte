@@ -110,7 +110,7 @@
 </script>
 
 {#snippet bandCell({ row }: { row: DataGridRow })}
-  {@const b = row as unknown as Band}
+  {const b = $derived(row as unknown as Band)}
   {b.code}
   {#if b.closed}<span class="chip">{t("payScales.closed")}</span>{/if}
 {/snippet}
@@ -120,7 +120,7 @@
 {#snippet topCell({ row }: { row: DataGridRow })}{@render stepView(row, 2)}{/snippet}
 
 {#snippet stepView(row: DataGridRow, index: number)}
-  {@const cell = stepsOf(row as unknown as Band)[index]}
+  {const cell = $derived(stepsOf(row as unknown as Band)[index])}
   {#if cell && scale}
     {moneyWhole(cell.annual_minor, scale.currency, i18n.locale)}
     {#if cell.years_to_next}

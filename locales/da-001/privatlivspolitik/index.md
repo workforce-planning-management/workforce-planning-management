@@ -44,7 +44,7 @@ Applikationen gemmer de samme slags valg og den cookie, der holder dig logget in
 | Din tekststørrelse | Din browsers lokale lager | `mxi.wpm.text-size` | Størrelsens navn | Så hver side bruger den tekststørrelse, du valgte |
 | Dit sprog | Din browsers lokale lager | `mxi.wpm.locale` | Sprogkoden for den sidste side, du åbnede, for eksempel `cy-001` | Så en adresse uden sprog åbner på dit |
 | Dit sprog | En cookie kun til applikationen | `wpm-locale` | Den samme sprogkode | Så serveren kan sende en adresse uden sprog videre til dit |
-| Dit login | En cookie kun til applikationen, som sidens scripts ikke kan læse | `__Host-mxi_session` (`mxi_session` på en udviklers egen computer) | Et tilfældigt tal, der står for din session som logget ind | Så du forbliver logget ind fra side til side; uden den ville du logge ind på hver side |
+| Dit login | En cookie kun til applikationen, som sidens scripts ikke kan læse | `__Host-mxi_session`, `__Host-mxi_csrf` (`mxi_session`, `mxi_csrf` på en udviklers egen computer) | Et tilfældigt tal, der står for din session som logget ind; og endnu et tilfældigt tal, som login-tjenesten beder om at se sammen med det | Så du forbliver logget ind fra side til side; uden den ville du logge ind på hver side |
 | Indholdsredaktørens sprog | Din browsers lokale lager, kun hvis du åbner indholdsredaktøren (`/admin`) | `sveltia-cms.prefs` | Redaktørens indstillinger, blandt dem dens sprog | Så redaktøren åbner på applikationens sprog |
 | Hvor du var på en side | Din browsers sessionslager, kun for denne fane | `sveltekit:history-info`, `sveltekit:navigation-snapshot`, `sveltekit:snapshot` | Rulleposition og rækkefølgen af de sider, du åbnede i denne fane | Så Tilbage og Frem fører dig til det sted, du var |
 

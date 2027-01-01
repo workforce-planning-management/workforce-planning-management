@@ -539,6 +539,119 @@ describe("api path map", () => {
     await wpm.positionHolders("p1");
     await wpm.setPositionGrade("p1", { scale: "national-2026-27", band: "5" });
     await wpm.clearPositionGrade("p1");
+    await wpm.listWebhookSubscriptions();
+    await wpm.listWebhookDeliveries("s1");
+    await wpm.listWebhookDeliveries("s1", { status: "given_up", limit: 50 });
+    await wpm.replayWebhookDeliveries("s1", ["d1", "d2"]);
+    await wpm.plannedVsActual("organization:abc");
+    await wpm.plannedVsActual("organization:abc", {
+      from: "2026-10-01",
+      months: 3,
+      pool: "pool1",
+      source: "thing:p",
+    });
+    await wpm.recordPoolActual({
+      pool_pid: "pool1",
+      source_ref: "thing:p",
+      month: "2026-10-01",
+      actual_fte_centi: 120,
+      source: "pool_owner",
+    });
+    await wpm.listServiceFloors("organization:abc");
+    await wpm.listServiceFloors("organization:abc", "pool1");
+    await wpm.setServiceFloor({
+      service_ref: "service:ed",
+      pool_pid: "pool1",
+      critical: true,
+      minimum_fte_centi: 120,
+    });
+    await wpm.deleteServiceFloor("f1");
+    await wpm.listServiceDelivery("organization:abc");
+    await wpm.listServiceDelivery("organization:abc", {
+      service: "service:ed",
+      pool: "pool1",
+    });
+    await wpm.setServiceDelivery({
+      organization_ref: "organization:abc",
+      unit_ref: "urgent-care",
+      service_ref: "service:ed",
+      pool_pid: "pool1",
+    });
+    await wpm.deleteServiceDelivery("d1");
+    await wpm.getServiceReservations("pool1");
+    await wpm.setServiceReservations("pool1", [
+      { service_ref: "service:ed", reservation_bp: 1000 },
+    ]);
+    await wpm.capacitySignals("organization:abc");
+    await wpm.capacitySignals("organization:abc", {
+      from: "2027-01-01",
+      months: 3,
+      slack_threshold_bp: 7500,
+    });
+    await wpm.checkInternalFirst({
+      organization: "organization:abc",
+      kind: "contractor_requisition",
+      month: "2027-01-01",
+      requested_fte_centi: 100,
+      role_profile_pid: "rp1",
+      slack_threshold_bp: 8000,
+    });
+    await wpm.recordInternalFirstDecision({
+      organization_ref: "organization:abc",
+      kind: "partner_request",
+      pool_pid: "pool1",
+      month: "2027-01-01",
+      requested_fte_centi: 100,
+      decision: "proceed",
+      reason: "Specialized coverage",
+    });
+    await wpm.listInternalFirstDecisions("organization:abc");
+    await wpm.copyPlanAsScenario("p1", { name: "Scenario A" });
+    await wpm.listPlanVersions("p1");
+    await wpm.setPlanLevers("p1", {
+      recruitment_lags: [{ scope: { scope: "default" }, lag_months: 2 }],
+    });
+    await wpm.publishPlanVersion("p1");
+    await wpm.comparePlanVersions(["v1", "v2"]);
+    await wpm.adoptScenarioPlan("p1");
+    await wpm.positionGradeDifferences("organization:abc");
+    await wpm.capacitySettings("organization:abc");
+    await wpm.setCapacitySettings({
+      organization_ref: "organization:abc",
+      slack_threshold_bp: 7500,
+    });
+    await wpm.temporaryCovers("p1");
+    await wpm.endTemporaryCover("c1", {
+      actual_ended_on: "2026-12-01",
+      end_plan: "return",
+    });
+    await wpm.changeAssignment("as1", { clear_grade: true });
+    await wpm.analyzeWorkforce({
+      organization: "organization:abc",
+      dimensions: ["organizational_unit", "engagement_basis"],
+      measures: ["headcount", "fte"],
+    });
+    await wpm.requisitionStatus("r1", "open");
+    await wpm.leaveGroup("g1", "w1");
+    await wpm.leaveGroup("g1", "w1", true);
+    await wpm.removeSkillRef("s1", "esco");
+    await wpm.mentorshipStatus("m1", "active");
+    await wpm.eraseWorker("w1");
+    await wpm.moveGoal("g1", "done");
+    await wpm.removeMyPlanBenefit("b1");
+    await wpm.createAsset({
+      organization_ref: "organization:abc",
+      kind: "laptop",
+      tag: "LT-1",
+      owner_role: "IT",
+    });
+    await wpm.deleteSkillMapping("sm1");
+    await wpm.changePayCategory("c1", {
+      organization_ref: "organization:abc",
+      name: "N",
+      basis: "B",
+      job_titles: ["Analyst"],
+    });
     expect(calls).toEqual([
       "/api/proxy/workers?department=engineering",
       "/api/proxy/workers/p1",
@@ -801,6 +914,52 @@ describe("api path map", () => {
       "/api/proxy/positions/p1/holders",
       "/api/proxy/positions/p1/grade",
       "/api/proxy/positions/p1/grade",
+      "/api/proxy/webhook-subscriptions",
+      "/api/proxy/webhook-subscriptions/s1/deliveries",
+      "/api/proxy/webhook-subscriptions/s1/deliveries?status=given_up&limit=50",
+      "/api/proxy/webhook-subscriptions/s1/deliveries/replay",
+      "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc",
+      "/api/proxy/capacity/planned-vs-actual?organization=organization%3Aabc&from=2026-10-01&months=3&pool=pool1&source=thing%3Ap",
+      "/api/proxy/capacity/actuals",
+      "/api/proxy/service-floors?organization=organization%3Aabc",
+      "/api/proxy/service-floors?organization=organization%3Aabc&pool=pool1",
+      "/api/proxy/service-floors",
+      "/api/proxy/service-floors/f1",
+      "/api/proxy/service-delivery?organization=organization%3Aabc",
+      "/api/proxy/service-delivery?organization=organization%3Aabc&service=service%3Aed&pool=pool1",
+      "/api/proxy/service-delivery",
+      "/api/proxy/service-delivery/d1",
+      "/api/proxy/skill-pools/pool1/service-reservations",
+      "/api/proxy/skill-pools/pool1/service-reservations",
+      "/api/proxy/capacity/signals?organization=organization%3Aabc",
+      "/api/proxy/capacity/signals?organization=organization%3Aabc&from=2027-01-01&months=3&slack_threshold_bp=7500",
+      "/api/proxy/capacity/internal-first?organization=organization%3Aabc&kind=contractor_requisition&month=2027-01-01&requested_fte_centi=100&role_profile_pid=rp1&slack_threshold_bp=8000",
+      "/api/proxy/capacity/internal-first/decisions",
+      "/api/proxy/capacity/internal-first/decisions?organization=organization%3Aabc",
+      "/api/proxy/workforce-plans/p1/copy",
+      "/api/proxy/workforce-plans/p1/versions",
+      "/api/proxy/workforce-plans/p1/levers",
+      "/api/proxy/workforce-plans/p1/versions/publish",
+      "/api/proxy/workforce-plans/versions/compare?versions=v1%2Cv2",
+      "/api/proxy/workforce-plans/p1/adopt",
+      "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
+      "/api/proxy/capacity/settings?organization=organization%3Aabc",
+      "/api/proxy/capacity/settings",
+      "/api/proxy/positions/p1/temporary-covers",
+      "/api/proxy/temporary-covers/c1/end",
+      "/api/proxy/assignments/as1/change",
+      "/api/proxy/analysis/workforce",
+      "/api/proxy/requisitions/r1/status",
+      "/api/proxy/groups/g1/members/w1",
+      "/api/proxy/me/groups/g1/membership?worker=w1",
+      "/api/proxy/skills/s1/refs/esco",
+      "/api/proxy/mentorships/m1/status",
+      "/api/proxy/workers/w1/erase",
+      "/api/proxy/me/goals/g1/status",
+      "/api/proxy/me/development-plan-benefits/b1",
+      "/api/proxy/assets",
+      "/api/proxy/skill-mappings/sm1",
+      "/api/proxy/pay-categories/c1",
     ]);
     vi.unstubAllGlobals();
   });

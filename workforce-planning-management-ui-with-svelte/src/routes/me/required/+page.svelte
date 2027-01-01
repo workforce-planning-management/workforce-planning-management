@@ -102,7 +102,7 @@
     {:else}
       <ul class="rq-list">
         {#each learning as row (row.requirement_pid)}
-          {@const attention = learningNeedsAttention(row.status)}
+          {const attention = $derived(learningNeedsAttention(row.status))}
           <li class={["rq-item", { "rq-attention": attention }]} data-testid={`required-learning-${row.status}`}>
             <p class="rq-head">
               <strong>{row.subject}</strong>
@@ -144,9 +144,9 @@
     {:else}
       <ul class="rq-list">
         {#each certs as cert (cert.title)}
-          {@const attention = certificationNeedsAttention(cert.standing)}
-          {@const held = answering(cert, quals.qualifications, today)}
-          {@const how = CERT_HOW[cert.standing]}
+          {const attention = $derived(certificationNeedsAttention(cert.standing))}
+          {const held = $derived(answering(cert, quals.qualifications, today))}
+          {const how = $derived(CERT_HOW[cert.standing])}
           <li class={["rq-item", { "rq-attention": attention }]} data-testid={`required-cert-${cert.standing}`}>
             <p class="rq-head">
               <strong>{cert.title}</strong>

@@ -14,6 +14,24 @@ test.describe("sign-in gate (WPM-T38)", () => {
     await expect(page).toHaveURL(/\/signin$/);
   });
 
+  test("the sign-in form submits without leaving the page (WPM-T855)", async ({
+    page,
+  }) => {
+    await page.goto("/en-001/signin");
+    await page.route("**/en-001/signin", (route) =>
+      route.fulfill({
+        // The SvelteKit action response carries its data in devalue format.
+        json: { type: "success", status: 200, data: '[{"sent":1},true]' },
+      }),
+    );
+    await page.getByLabel("Email").fill("reader@example.invalid");
+    await page.getByRole("button", { name: "Send magic link" }).click();
+    await expect(
+      page.getByText("Check your email for a sign-in link."),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/en-001\/signin$/);
+  });
+
   test("pages send security headers and the policy blocks nothing the app needs", async ({
     page,
   }) => {

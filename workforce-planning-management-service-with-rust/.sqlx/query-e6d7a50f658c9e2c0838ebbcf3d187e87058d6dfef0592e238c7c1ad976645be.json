@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pid, category, substantive_position_pid,\n                  starts_on AS \"starts_on: SqlDate\",\n                  ends_on AS \"ends_on: SqlDate\",\n                  actual_ended_on AS \"actual_ended_on: SqlDate\",\n                  end_plan\n             FROM position_temporary_covers\n            WHERE position_pid = $1\n            ORDER BY starts_on, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "category",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "substantive_position_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "substantive_position_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "starts_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ends_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "ends_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "actual_ended_on: SqlDate",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "actual_ended_on"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "end_plan",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "position_temporary_covers",
+            "name": "end_plan"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "e6d7a50f658c9e2c0838ebbcf3d187e87058d6dfef0592e238c7c1ad976645be"
+}

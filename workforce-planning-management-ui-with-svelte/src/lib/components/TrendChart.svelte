@@ -66,12 +66,12 @@
     {/each}
     <path class="line" d={path} />
     {#if points.at(-1)}
-      {@const last = points.at(-1)!}
+      {const last = $derived(points.at(-1)!)}
       <circle class="end" cx={x(points.length - 1)} cy={y(last.value)} r="4.5" />
       <text class="value" x={x(points.length - 1) + 9} y={y(last.value) + 4}>{formatNumber(last.value)}</text>
     {/if}
     {#if hover !== null && points[hover]}
-      {@const p = points[hover]!}
+      {const p = $derived(points[hover]!)}
       <line class="cross" x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} />
       <circle class="end" cx={x(hover)} cy={y(p.value)} r="4.5" />
       <g transform={`translate(${Math.min(x(hover) + 8, W - 92)},${PAD.t})`}>

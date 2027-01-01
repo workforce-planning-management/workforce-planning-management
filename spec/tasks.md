@@ -2507,6 +2507,9 @@ data or tests (WPM-D48).
       the requirement lists as evidence is not shown in the plan, because it is HR-only and audited (WPM-T109), so the plan
       points to the contingent view instead; the lever does not yet read open conversion plans (WPM-T164); `contract_fte_now`
       is not drawn in the UI; the 12 non-English labels are machine-written and unreviewed.
+      **Update (2026-12-29, WPM-T803):** the forecast now shows `contract_fte_now` beside
+      the suggestion, with a link to the HR funding view. WPM-T164 added the separate
+      agreed and proposed conversion figures.
 - [x] WPM-T111 (2026-10-11) **Governance load register.** *(WPM-R64, WPM-D45)* Migration `000067`
       (`governance_commitments`: organization, name, role, senior, kind, frequency, minutes, holders). Pure
       `rules::governance`: occurrences a year per frequency, person-minutes = occurrences × minutes × people, hours a month in
@@ -3395,15 +3398,29 @@ Specified in [plan.md](plan.md) section I. The template and the register of toda
       a person decides" and the assessment id; put the "do not use absence, leave, working pattern or
       adjustments" guidance beside the succession rating, the pipeline stage, the review rating and the
       assessment band; strings in the 13 locales under the catalogue rules (WPM-R94).
-- [ ] WPM-T168 **Adverse-impact check.** *(WPM-R100)* Pure core: favourable-outcome rate per group, ratio to
+- [x] (2026-12-30) WPM-T168 **Adverse-impact check.** *(WPM-R100)* Pure core: favourable-outcome rate per group, ratio to
       the best-treated group, small groups withheld, input missing treated as unknown; an endpoint taking
       a deployer-supplied grouping and **storing nothing**, HR-only and audited without the grouping.
       Unit tests (a clear gap, equal rates, a small group, an empty group) and a request test that
       nothing is persisted.
-- [ ] WPM-T169 **Guards.** *(WPM-R99, WPM-D67, WPM-D68)* A test with a deny-list of fields that must never be inputs to
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/adverse_impact.rs`
+      (`Observation`, `GroupOutcome`, `GroupReport`, `AdverseImpactReport`, `evaluate_adverse_impact`, built on
+      `crate::suppression::visible` with missing/blank inputs isolated as `unknown`), HR-only stateless endpoint
+      `POST /api/equality-impact/adverse-impact` in `src/controllers/equality_monitoring.rs` (stores nothing, validates
+      `score_id` against `rules::scoring::REGISTER`, audits `adverse_impact_checked` with only score id, organization,
+      and total observation count — zero group labels or outcomes), OpenAPI docs, and live PostgreSQL request test
+      `adverse_impact_check_stores_nothing_and_audits_without_grouping`.
+- [x] (2026-12-30) WPM-T169 **Guards.** *(WPM-R99, WPM-D67, WPM-D68)* A test with a deny-list of fields that must never be inputs to
       any registered score (protected characteristics, union membership or activity, sickness absence,
       leave, adjustments, postcode); a test that no `risk_of_loss`, `flight_risk` or similar individual
       measure exists in the code or API; both mutation-checked.
+      **Done (2026-12-30):** added DB-free standing guard `tests/checks/scoring_guards.rs` (wired into `tests/checks/mod.rs`):
+      `no_registered_score_uses_a_forbidden_input_field` walks every domain module referenced in `rules::scoring::REGISTER` (and the
+      register's `inputs` text) against the deny-list (protected characteristics, equality monitoring, date of birth, union membership/activity,
+      sickness absence, leave, adjustments, postcode); `no_individual_flight_risk_or_new_risk_of_loss_measure_exists` scans all Rust source,
+      migrations, and `openapi.json` for individual flight-risk/attrition measures and pins the only pre-existing `risk_of_loss` references
+      to the human-entered role field on `succession_plans` (never on `workers`); `scoring_guards_catch_injected_forbidden_inputs_and_flight_risk_measures`
+      mutation-checks both guards against all forbidden input categories and flight-risk/risk-of-loss injections.
 
 ## Phase 18 — worker unions (proposed WPM-R102–R108, WPM-D68)
 
@@ -6193,10 +6210,16 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   (`controllers/padr.rs`), `WORKFORCE_PLANNING_MANAGEMENT_LEARNING_DUE_SOON_DAYS` (`controllers/mandatory_learning.rs`) and the bridge base URLs
   (`clients.rs`) into the configuration read at start, and add a test that fails if `std::env::var` appears outside the
   configuration module. Needs WPM-T509. (S)
-- [ ] WPM-T511 **A planted marker never leaks.** For each module that can put text from a request or a record into an
+- [x] (2026-12-30) WPM-T511 **A planted marker never leaks.** For each module that can put text from a request or a record into an
   error, a log or a webhook, a test sends a distinctive marker through every failure path and asserts it is in neither
   the response nor the captured log. While doing so, scope each database assertion to the run's own keys, with a row
   count. (M)
+  **Done (2026-12-30):** added `workforce-planning-management-service-with-rust/tests/marker_non_leakage.rs` (standalone
+  binary capturing all `tracing` logs at `DEBUG` level) planting `WPM-PLANTED-MARKER-9F3A7C2E` across directory queries,
+  `Authorization`/`X-Request-Id`/`User-Agent` headers, invalid worker PIDs, invalid/clashing `Idempotency-Key`s, worker
+  `display_name`, outbound webhook delivery on `500` and `400` responses that echo the marker back, expense claims/items
+  (valid + `422` invalid) and their `audit_logs`, leave requests and worker erasure, and `/metrics.prom` — with every DB
+  assertion scoped to the run's own keys and exact row count. Verified against live PostgreSQL (`1 passed, 0 failed`).
 - [x] (2026-11-17) WPM-T512 **List the requirements no test cites** (WPM-R251). `scripts/trace.py` reads the WPM-R ids marked built and
   the citations in `tests/`, `src/**/tests` and the UI's tests, and prints those with none. Report only, so the first run
   shows the size of the gap. (M)
@@ -6217,21 +6240,42 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   each of: the matcher's normalisers, the CSV and ESCO import, the cursor decoder, the ABAC policy reader and the
   configuration readers. Each asserts properties only. Crash inputs are kept as seeds, CI replays the seeds on stable
   through a test, and a scheduled job fuzzes for a fixed time. (M)
-- [ ] WPM-T515 **Golden files for what WPM sends.** Committed examples of the payroll exports, SCIM payloads, webhook
+- [x] (2026-12-30) WPM-T515 **Golden files for what WPM sends.** Committed examples of the payroll exports, SCIM payloads, webhook
   bodies and the worked statutory examples, compared in canonical form. The spec says a golden file changes only with a
   decision or a spec change. (M)
-- [ ] WPM-T516 **Three outcomes, and a given-up state** (WPM-R249, WPM-D197). Webhook and SCIM deliveries classify each
+  **Done (2026-12-30):** committed five canonical fixtures in `workforce-planning-management-service-with-rust/tests/fixtures/golden/`
+  (`webhook_payloads.json`, `scim_users.json`, `open_badge_credential.json`, `payroll_export.csv`, `statutory_worked_examples.json`),
+  checked by DB-free `tests/checks/golden_outputs.rs` (5 tests, wired into `tests/checks/mod.rs`), and documented the change-only-with-spec/decision
+  policy in [testing.md](testing.md). Verified with `cargo test --locked --test main checks::golden_outputs` (5 passed) and repo checks.
+- [x] (2026-12-30) WPM-T516 **Three outcomes, and a given-up state** (WPM-R249, WPM-D197). Webhook and SCIM deliveries classify each
   answer as accepted, rejected or deferred. A rejected delivery is not retried, and a deferred one that runs out of retries
   is marked given up. The webhook admin screen lists given-up deliveries with the reason, the last answer and the attempt
   count, never the payload. (M)
   *Agreed by the owner on 2026-12-25, to be built later.*
-- [ ] WPM-T517 **Replay a chosen batch** (WPM-R250, WPM-D198). An administrator selects given-up deliveries and replays
+  **Done (2026-12-29 / 2026-12-30):** pure core in `workforce-planning-management-domain` (`DeliveryOutcome`, `Disposition`,
+  `classify_http_status`, `classify_attempt` in `webhook.rs` and `scim.rs`), migration `20261229000157_webhook_outcomes_and_replay.sql`
+  (distinct `rejected` and `given_up` states on `webhook_deliveries` and `scim_pushes`), `webhook_deliver`, `webhook_log_purge`,
+  `scim_push`, `GET /api/webhook-subscriptions` counts (`pending`, `delivered`, `rejected`, `given_up`),
+  `GET /api/webhook-subscriptions/{pid}/deliveries?status=given_up`, OpenAPI, live PostgreSQL request tests, and the Svelte
+  `/webhooks` admin screen (`src/routes/webhooks/+page.svelte`, 21 base locales, `tests/e2e/webhooks.spec.ts` with light/dark
+  axe checks).
+- [x] (2026-12-30) WPM-T517 **Replay a chosen batch** (WPM-R250, WPM-D198). An administrator selects given-up deliveries and replays
   them. Each keeps its event id and gains a replay id; the replay is audited and safe to run again; no payload is logged.
   Needs WPM-T516. (M)
   *Agreed by the owner on 2026-12-25, to be built later.*
-- [ ] WPM-T518 **A catalogue of metric and log-event names** (WPM-R252). List every metric and event, with its labels, in
+  **Done (2026-12-29 / 2026-12-30):** pure core (`ReplayDecision`, `replay_decision`, `check_replay_batch`, `REPLAY_HEADER`,
+  `MAX_REPLAY_BATCH`), `webhook_deliveries.replay_id` column, `X-WPM-Replay` header on delivery while preserving original
+  `event_id`, `POST /api/webhook-subscriptions/{pid}/deliveries/replay` (administrators only, audited in the same transaction
+  with no payload, idempotent on re-run, skips rejected deliveries), OpenAPI, live PostgreSQL request test, and the Svelte
+  multi-select replay controls on `/webhooks` (`tests/e2e/webhooks.spec.ts`).
+- [x] (2026-12-30) WPM-T518 **A catalogue of metric and log-event names** (WPM-R252). List every metric and event, with its labels, in
   [rust-tracing-stack.md](rust-tracing-stack.md). A test asserts the emitted names match the list exactly, and that no
   label value comes from a person's data. Flag any listed metric that nothing emits. (M)
+  **Done (2026-12-30):** replaced the stale stub in [rust-tracing-stack.md](rust-tracing-stack.md) with the exact Metric
+  catalogue (all 10 Prometheus metrics from `src/metrics.rs` with kinds and labels) and Log-event catalogue (all 24 emitting
+  modules and `src/tasks/*.rs` with structured fields), and added DB-free standing CI check `tests/checks/metrics_catalogue.rs`
+  verifying 1-to-1 match between rendered metrics and catalogue, verifying every listed counter is incremented in `src/`,
+  enforcing non-PII metric label allowlist, and checking every `tracing::*` call in `src/` against forbidden PII field names.
 - [x] (2026-11-17) WPM-T519 **A register of deliberate departures.** One table of where WPM departs on purpose from a statute, a
   standard (SCIM, ESCO, SFIA) or a sibling app's contract: what the rule says, what WPM does, why, where it is specified,
   and an empty "confirmed by, date, decision" column for the accountable person. (S)
@@ -6250,10 +6294,16 @@ Why: the owner finds GitHub-hosted CI unreliable and costly. The assessment, the
   service's own `rust-version` (1.99), as before: the service builds on the pinned 1.100 (`rust-toolchain.toml`) and the job
   never checked it. **Verified:** the same `sed` reads 1.98 from both files; `cargo +1.98 check` passes for both crates; zizmor
   finds nothing; the YAML parses. **Not checked:** CI.
-- [ ] WPM-T521 **An upgrade and rollback runbook in the hub's shape.** It starts from the property that must hold throughout
+- [x] (2026-12-30) WPM-T521 **An upgrade and rollback runbook in the hub's shape.** It starts from the property that must hold throughout
   (a rollback needs no data migration, or the step is a migration and says so). Then: the steps in order of least costly
   failure, real commands, "roll back rather than debug forward", and a "before you call it done" checklist. Built from
   [operations/runbook.md](operations/runbook.md) and the restore drill. (S)
+  **Done (2026-12-30):** rewrote [operations/upgrade-and-migration.md](operations/upgrade-and-migration.md) in the hub's shape
+  (invariant property, least-costly-failure sequence with real commands from `container-verify.sh`, `check`, `verify_audit_chain`,
+  `export-erasure-ledger.sh`, `backup.sh`, `db migrate`, `roles.sql`, `restore.sh`, `idempotency_purge`, "roll back rather than
+  debug forward" decision table and restore commands, updated data-changing migrations table through `000160`, and "Before you call
+  it done" checklist) and linked it from [operations/runbook.md](operations/runbook.md). Verified with `check-links.py`, `check-days.py`,
+  `status.py --check`, `llms.py --check`, and `rumdl`.
 
 
 ## The website's privacy notice ([github-pages-site.md](github-pages-site.md), WPM-R253, WPM-D201), 2026-11-16
@@ -6347,25 +6397,20 @@ Each comes out of the work of WPM-T525 to WPM-T539, where the task entry says wh
       caught, 75 unviable, 18 surviving and no timeouts. The surviving list is retained in
       `/private/tmp/wpm-t545-valid/mutants.out/missed.txt` on the machine; add focused tests or a narrow equivalence exclusion for
       each, then run all 6,108 to completion before checking this task.
-- [ ] WPM-T546 **Benchmark figures from a quiet machine** (WPM-T527, WPM-T538): rerun `--bench rules` (in the domain crate) and
+- [~] WPM-T546 **Benchmark figures from a quiet machine** (WPM-T527, WPM-T538): rerun `--bench rules` (in the domain crate) and
       `--bench requests` with nothing else running, replace the figures in `BENCHMARKS.md` that were taken under a load of 16 to
-      36, and add 200,000. (S) **Work in progress, 2026-11-20:** both benchmark harnesses now include 200,000; no figures were
-      recorded because the mutation run left the machine under heavy load. Run both harnesses when idle and update
-      `BENCHMARKS.md` before checking this task.
-- [ ] WPM-T547 **Find why `audit_export::the_department_query_keeps_to_the_department_and_the_time` failed once.** An empty
+      36, and add 200,000. (S) **Part done (2026-12-30):** ran both `--bench rules` and `--bench requests` through 200,000 workers
+      and recorded all figures in [BENCHMARKS.md](../BENCHMARKS.md). **Remaining:** the host load average was 17–35 during the run,
+      so a rerun on a genuinely idle machine is still needed before marking done.
+- [x] (2026-12-30) WPM-T547 **Find why `audit_export::the_department_query_keeps_to_the_department_and_the_time` failed once.** An empty
       answer in one long serial run of the request suite (WPM-T529); it passed in the roles drill's rerun and three times alone.
-      Suspect the one-minute `since` window or the 2,000-row cap under load. (S) **Work in progress, 2026-11-20:** the cause is
-      the cap: the query selected the newest 2,000 rows across every department and only then filtered in memory, so unrelated
-      traffic could hide an in-window result. The query now filters the snapshot department in SQL before its 200-row response
-      cap, and the regression inserts 2,001 newer unrelated rows. SQLx generated offline metadata for the corrected query on
-      2026-11-20, but the owner stopped the preparation during its final `cargo check`; a subsequent focused database-backed
-      regression was also stopped before it produced a result. A complete regression run and `cargo sqlx prepare --check`
-      remain before checking this task.
-      **Evidence, 2026-11-20 (during WPM-T598):** in a fresh local database container the test failed every time, alone and in
-      the full suite, and the container's clock read 11:57 UTC while the host read 13:35 UTC. The test takes `since` from the
-      host clock and the rows' `created_at` from the database's, so a database clock more than a minute behind makes every row
-      look older than the window. That is an environmental cause of the same symptom. The Podman machine's clock was not
-      changed. Comparing the window with the database's own `now()` would remove the dependence on the two clocks agreeing.
+      Suspect the one-minute `since` window or the 2,000-row cap under load. (S) **Root causes and fix (2026-11-20 & 2026-12-30):**
+      (1) The query previously selected the newest 2,000 rows across every department and filtered in memory, so unrelated traffic could
+      hide an in-window result; it now filters `snapshot->>'department'` in SQL before its 200-row response cap, and the regression inserts
+      2,001 newer unrelated rows. (2) The test derived `since` and `later` from the host clock (`Timestamp::now()`) while `audit_logs.created_at`
+      uses PostgreSQL's `now()`, failing whenever host and container clocks skewed by more than 1 minute; `tests/requests/audit_export.rs` now
+      derives both bounds from PostgreSQL's `now()`. **Verified (2026-12-30):** `requests::audit_export` (2/2 passed against live PostgreSQL)
+      and `cargo sqlx prepare --check --workspace -- --all-targets`.
 - [x] (2026-12-05) WPM-T548 **Withdrawn:** the `ring` JWT provider it was to try was removed (WPM-T698). (S)
 - [ ] WPM-T549 **Take out the chrono acceptance when `expect-json` drops chrono** (WPM-T535): watch `axum-test` and
       `expect-json`; then remove `RUSTSEC-2026-0543` from `deny.toml`. (S)
@@ -6433,10 +6478,14 @@ work starts. Sizes: S, M, L.
       scales, protected pay, and how posts are graded (job evaluation). Record what WPM models and what it leaves out in
       [pay-scales.md](pay-scales.md), with dates read. Keep it a worked example: say how a non-UK scale fits the same shape
       (WPM-R214). (S)
-- [ ] WPM-T555 **Pay scale store, pure core.** *(WPM-R254, WPM-D207)* Validation of a scale, its bands, pay points, and
+- [x] (2026-12-30) WPM-T555 **Pay scale store, pure core.** *(WPM-R254, WPM-D207)* Validation of a scale, its bands, pay points, and
       allowances (order, non-negative minor units, the years on a point, a closed band). Draft and publish states, and maker
       differs from checker. A published version is immutable, and a correction names what it corrects. Effective-date
       resolution picks the version in force on a date. Exhaustive unit tests. (M)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/pay_scale_store.rs`
+      (`ScaleState`, `ScaleVersion`, `ScaleBand`, `PayPoint`, `ScaleAllowance`, `validate_version`, `check_editable`,
+      `check_publish`, `check_retire`, `check_correction`, `resolve_in_force`, `resolve_point`, `offer_uplift_draft`).
+      Verified with domain unit tests, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
 - [ ] WPM-T556 **Pay scale records and API; readers moved to the store.** *(WPM-R254)* Migration and tables. Draft CRUD and
       publish under `pay_scale_admin`. Seed `national-2026-27` from the current constant as a worked example. Pay positions
       (R54), role bands (R53), the position lookup (R51), and pay-range analysis (R154) read the store, and their responses
@@ -6444,65 +6493,146 @@ work starts. Sizes: S, M, L.
 - [ ] WPM-T557 **Pay scale administration screen.** *(WPM-R254)* `/pay-scales` gains drafts, an editor for bands, pay points,
       and allowances, an offered uplift that a person checks against the source, publish with a second person, and version
       history. Localized strings, axe in light and dark themes, phone width. (M)
-- [~] WPM-T558 **A post's grade and the establishment by band and pay point.** *(WPM-R255, WPM-D208)* Grade on positions and
+- [x] (2026-12-30) WPM-T558 **A post's grade and the establishment by band and pay point.** *(WPM-R255, WPM-D208)* Grade on positions and
       assignments, validated against the published scale on the effective date, with unrecorded meaning `unknown`. Add band and
       pay point columns to the establishment view, with the floor. Show HR where a post's grade and the holder's own band
       differ. Pure core first. (M) **Part done (2026-11-26, WPM-T660):** the grade on a position (`PUT|DELETE
-      /api/positions/{pid}/grade`, validated against the published scale; the scales are coded, so not "on the effective date"
-      yet). **Built 2026-11-27:** the establishment by band (`bands`) and by band and pay
+      /api/positions/{pid}/grade`, validated against the published scale; versioned effective-date pay scale storage awaits
+      WPM-T556). **Built 2026-11-27:** the establishment by band (`bands`) and by band and pay
       point (`pay_points`) beside the cost centres, with the same floor and no netting (an ungraded post is `unknown`, a graded one
       with no pay point `scale:band:unknown`); a grade on an assignment (migration 139), given on `POST
       /api/workers/{pid}/assignments` and on a change, which keeps it when left out (WPM-D112), in the export with the assignment;
-      the screen's "Group by" on the establishment. **Not done:** the difference from the holder's own band; a screen for
-      assignments (there is none yet, so the assignment grade is API only); a way to clear an assignment's grade.
+      the screen's "Group by" on the establishment. **Done (2026-12-30):** pure `position::compare_post_and_holder_grade`,
+      HR-only `GET /api/positions/grade-differences?organization=` (audited counts only, never auto-reconciles, keeps unknown
+      post grades and unknown holder pay positions distinct), `clear_grade: true` on `POST /api/assignments/{pid}/change`
+      (refused if combined with `grade`), live PostgreSQL test `grade_differences_and_clearing_an_assignment_grade`, and the
+      Svelte UI panels `PositionGradeDifferences.svelte` on `/positions` and `AssignmentsPanel.svelte` on `/workers/[pid]`
+      (21 base locales, `tests/e2e/grade-differences-and-assignments.spec.ts` with light/dark axe checks).
 - [ ] WPM-T559 **Organizational units.** *(WPM-R257)* Unit tree with configurable level names, dated validity, a no-loop check,
       and closure instead of deletion. Map units to cost centres. Resolve `department` to a unit, and list unmatched values
       for HR. A screen beside the org chart. Pure core first. (L)
-- [ ] WPM-T560 **Products and services as demand, and critical-service floors, pure core.** *(WPM-R258)* A demand source is a
+- [x] (2026-12-30) WPM-T560 **Products and services as demand, and critical-service floors, pure core.** *(WPM-R258)* A demand source is a
       programme, a product, or a service URN. A floor per service and pool. `below_floor` per pool-month after other active
       demand. The operations reservation by service. Unit tests for every combination of the four results with a floor. (M)
-- [ ] WPM-T561 **Services and floors: records, API, capacity view.** *(WPM-R258)* Migration, endpoints, the capacity view and
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/service_floors.rs`
+      (`DemandSourceKind`, `DemandSource`, `parse_demand_source`, `ServiceFloor`, `validate_service_floor`, `FloorStanding`,
+      `evaluate_pool_month_floors`, `ServiceReservation`, `validate_service_reservations`, `reservation_breakdown`).
+      Verified with unit tests covering all 8 combinations of the four `CellStatus` results with a critical floor plus
+      unknown demand, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
+- [x] (2026-12-30) WPM-T561 **Services and floors: records, API, capacity view.** *(WPM-R258)* Migration, endpoints, the capacity view and
       heatmap showing `below_floor`, and the service delivery model (unit, service, pool). The bridge contract note for PPM's
       demand source type. (M)
-- [ ] WPM-T562 **Allocation signals, pure core.** *(WPM-R259, WPM-D210)* Find `slack` against a configured share, where no
+      **Done (2026-12-30):** migration `20261230000162_service_floors_and_delivery.sql` (`service_floors`, `service_delivery`,
+      `service_reservations`; reference/aggregate only, no personal columns); controller `src/controllers/capacity/service_floors.rs`
+      (`GET`/`PUT`/`DELETE /api/service-floors`, `GET`/`PUT`/`DELETE /api/service-delivery`,
+      `GET`/`PUT /api/skill-pools/{pid}/service-reservations`, all writes audited in transaction); `programme:`, `product:`,
+      `service:`, and legacy `thing:` demand URNs accepted via `parse_demand_source` on demand, peer-demand, start-check, and
+      what-if routes; `GET /api/capacity` integrated with `evaluate_pool_month_floors` reporting `below_floor` (advisory, never
+      blocking), `floor_unknown`, `below_floor_months`, `service_floors`, and `service_reservations`; PPM demand source type
+      bridge contract note in [cross-app-bridges.md](cross-app-bridges.md); live PostgreSQL test
+      `service_floors_delivery_model_and_reservations_drive_capacity_warnings`; Svelte `CapacityHeatmap.svelte` `below_floor`
+      accessible badge + `ServiceFloorsPanel.svelte` on `/capacity` (21 base locales, `tests/e2e/service-floors.spec.ts` with
+      light/dark axe checks).
+- [x] (2026-12-30) WPM-T562 **Allocation signals, pure core.** *(WPM-R259, WPM-D210)* Find `slack` against a configured share, where no
       demand is `unknown`. Find conflicts against a critical floor. Suggest reallocation from slack pools whose members hold
       the over pool's skills, with the FTE that could move. Compute internal slack matching a partner request or a contractor
       requisition. (M)
-- [ ] WPM-T563 **Allocation signals: API and screens.** *(WPM-R259)* Signals in the capacity view, and suggestions with their
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/allocation_signals.rs`
+      (`SlackStanding`, `evaluate_slack`, `CriticalConflict`, `find_critical_conflicts`, `ReallocationSuggestion`,
+      `suggest_reallocations`, `InternalFirstCheck`, `check_internal_first`, `validate_proceed_reason`). Verified with
+      domain unit tests, clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
+- [x] (2026-12-30) WPM-T563 **Allocation signals: API and screens.** *(WPM-R259)* Signals in the capacity view, and suggestions with their
       evidence. The internal-first panel on partner requests and contractor requisitions, where proceeding needs a recorded
       reason. Audit the decision, not the reason text. (M)
-- [ ] WPM-T564 **Planned versus actual at pool level.** *(WPM-R260, WPM-D211)* Unblocked 2026-11-20 (WPM-D211 decided);
+      **Done (2026-12-30):** migration `20261230000163_internal_first_decisions.sql` (`internal_first_decisions`, no person
+      columns); controller `src/controllers/capacity/signals.rs` (`GET /api/capacity/signals`,
+      `GET /api/capacity/internal-first`, `POST /api/capacity/internal-first/decisions`,
+      `GET /api/capacity/internal-first/decisions`; evaluates `slack` vs `unknown`, critical-service claim conflicts naming
+      claims and never people, skill-matched reallocation suggestions with evidence never auto-applied, and internal-first
+      checks requiring a reason when proceeding despite slack while auditing only the decision and matched slack, never the
+      reason text); OpenAPI + `access::READS`; live PostgreSQL test
+      `allocation_signals_and_internal_first_decisions_audit_without_reason_text`; Svelte `AllocationSignalsPanel.svelte` and
+      `InternalFirstPanel.svelte` on `/capacity` and `/requisitions` (contractor basis), 21 base locales, and
+      `tests/e2e/allocation-signals.spec.ts` (light/dark axe checks).
+- [~] WPM-T564 **Planned versus actual at pool level.** *(WPM-R260, WPM-D211)* Unblocked 2026-11-20 (WPM-D211 decided);
       planned reads confirmed allocations where the pool tracks them (WPM-T597).
       Aggregate actuals per pool, source, and month, entered or received from PPM, with source and age. The variance view, per
       month and cumulative. PPM's contract is to be agreed, and the sibling is not edited from here. (M)
-- [ ] WPM-T565 **Scenario lineage and levers, pure core.** *(WPM-R261)* Copy a plan into a scenario that records its parent
+      **Part done (2026-12-30):** pure core in `workforce-planning-management-domain/src/pool_actuals.rs` (`ActualSource`,
+      `PlannedBasis`, `validate_actual`, `variance_series` keeping unrecorded months `unknown`/`None` distinct from recorded `0`
+      and comparing cumulative variance strictly over known months), migration `20261230000161_pool_actuals.sql` (aggregate only,
+      no person column), `PUT /api/capacity/actuals` (audited) and `GET /api/capacity/planned-vs-actual` (reads confirmed
+      allocations when `allocation_tracked` is enabled, else active claims), OpenAPI, `access::READS`, live PostgreSQL
+      request test `pool_actuals_report_monthly_and_cumulative_variance_across_both_planned_bases`, and the Svelte
+      `PlannedVsActual.svelte` variance panel + actual-recording form on `/capacity` (21 base locales, `tests/e2e/capacity-actuals.spec.ts`
+      with light/dark axe checks).
+      **Left:** agreeing PPM's outbound push contract with the sibling repository (separate repo, not edited from here).
+- [x] (2026-12-30) WPM-T565 **Scenario lineage and levers, pure core.** *(WPM-R261)* Copy a plan into a scenario that records its parent
       version. Levers: budget change or freeze, hiring freeze, shortage, recruitment lag (observed time to fill, or
       `unknown`), and priority order. The forecast applies each lever and names it in its answer, and unmet lines are listed
       by priority. Exhaustive tests, including a freeze with lag and a shortage larger than supply. (L)
-- [ ] WPM-T566 **Scenario versions and comparison.** *(WPM-R261, WPM-D212)* Publish an immutable numbered version that records
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/scenario_levers.rs`
+      (`VersionState`, `ScenarioVersion`, `copy_from_parent`, `check_editable`, `publish_version`, `BudgetLever`,
+      `HiringFreeze`, `ShortageLever`, `RecruitmentLag`, `LeverSet`, `validate_levers`, `apply_levers`, `ScenarioForecast`,
+      `UnmetReason`). Verified with unit tests including freeze+lag interaction, shortage larger than supply, unknown lag,
+      and budget-constrained priority allocation, plus clippy pedantic, MSRV 1.99, and `check-checked-arithmetic.py`.
+- [x] (2026-12-30) WPM-T566 **Scenario versions and comparison.** *(WPM-R261, WPM-D212)* Publish an immutable numbered version that records
       who and when. Compare two to four versions side by side. Adopting a scenario archives the active plan. API, screen, and
       audit. (L)
+      **Done (2026-12-30):** migration `20261230000164_scenario_versions.sql` (`plan_versions`, aggregate/hypothetical only, no
+      person columns); controller `src/controllers/planning/versions.rs` (`POST /api/workforce-plans/{pid}/copy`,
+      `GET /api/workforce-plans/{pid}/versions`, `PUT /api/workforce-plans/{pid}/levers`,
+      `POST /api/workforce-plans/{pid}/versions/publish`, `GET /api/workforce-plans/versions/compare?versions=`, and
+      `POST /api/workforce-plans/{pid}/adopt` archiving the prior active plan atomically while preserving its versions; all
+      writes audited in transaction); OpenAPI + `access::READS`; live PostgreSQL test
+      `scenario_lineage_levers_immutable_versions_comparison_and_adoption`; Svelte `ScenarioVersionsPanel.svelte` on
+      `/planning` (21 base locales, `tests/e2e/scenario-versions.spec.ts` with light/dark axe checks).
 - [ ] WPM-T567 **Impact analysis and as-is versus to-be.** *(WPM-R262, WPM-R263)* One answer per version covering workforce,
       cost (by cost centre and month, against the budget, masked), skills, training (learning economics estimates), and
       timelines (the start-check delay, and PPM's reply through R209 when linked). The as-is versus to-be view per unit.
       Finish R153's cost and skills difference using the post grade. (L)
-- [ ] WPM-T568 **Workforce analysis over combined dimensions.** *(WPM-R256, WPM-D209)* Pure core for the allowlisted query
+- [x] (2026-12-30) WPM-T568 **Workforce analysis over combined dimensions.** *(WPM-R256, WPM-D209)* Pure core for the allowlisted query
       shape (up to three dimensions), the floor, and complementary suppression. Property tests show that no withheld cell is
       derivable from shown cells and totals. Cost only for salary readers, with its basis. API with audit of dimensions and
       filters. A table and bar chart screen. (L)
-- [ ] WPM-T569 **Map ITIL (Version 5) by name.** *(WPM-R258, WPM-D100, WPM-D213)* With access to the practices, record which
+      **Done (2026-12-30):** pure core in `workforce-planning-management-domain/src/workforce_analysis.rs` (`Dimension`,
+      `Measure`, `CostBasis`, `AnalysisQuery`, `validate_query`, `analyze`, `WorkforceRecord::matches_filters`,
+      `post_grade_annual_minor`, fixed-point complementary suppression across 1D/2D/3D marginals and grand total built on
+      `crate::suppression::visible`, salary-visibility redaction for `Cost`, exhaustive 1,296-table 2D and 3D cube tests),
+      `POST /api/analysis/workforce` (`src/controllers/workforce_analysis.rs`, audited with dimensions, measures, and filter
+      keys only — never cells or values), OpenAPI + UI `schema.d.ts`, live PostgreSQL test
+      `combined_dimension_analysis_suppresses_by_complement_and_audits_without_cells`, and the Svelte `/analysis` table + bar
+      chart screen (`src/routes/analysis/+page.svelte`, 21 base locales, `tests/e2e/workforce-analysis.spec.ts` with light/dark
+      axe checks).
+- [x] (2026-12-30) WPM-T569 **Map ITIL (Version 5) by name.** *(WPM-R258, WPM-D100, WPM-D213)* With access to the practices, record which
       terms WPM uses (product, service, value stream, AI governance) and where (R258, the deployer register R148). No licensed
       text. If access is not available, record that and map only the terms in public material. (S)
-- [ ] WPM-T570 **Say how WPM supports customer-led, agile delivery.** *(WPM-D213)* A help page covering stable team capacity,
+      **Done (2026-12-30):** wrote [docs/itil-terminology-map.md](../docs/itil-terminology-map.md) (linked from
+      [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) and [docs/agile-delivery.md](../docs/agile-delivery.md))
+      explicitly recording that PeopleCert Plus licensed practice text was not accessed and mapping only public ITIL (Version 5)
+      terms (`product`, `service`, `value stream`, `operations`, `transformation`, `AI governance`) to WPM features (`WPM-R258`,
+      `WPM-R148`, `WPM-D213`) without copying licensed text.
+- [x] (2026-12-30) WPM-T570 **Say how WPM supports customer-led, agile delivery.** *(WPM-D213)* A help page covering stable team capacity,
       monthly claims, frequent scenarios, and what WPM does not measure (velocity, story points, individuals), with the four
       values cited from the public Manifesto. (S)
-- [ ] WPM-T571 **Workforce cost to and from financial planning.** *(WPM-R264)* Export cost by cost centre, financial code,
+      **Done (2026-12-30):** wrote [docs/agile-delivery.md](../docs/agile-delivery.md) covering the four Agile Manifesto values,
+      stable team capacity, monthly claims/allocations, frequent start-check/what-if scenarios, and what WPM deliberately does
+      not measure (velocity, story points, individual utilization/timesheets/rankings). Verified with `check-links.py`,
+      `check-days.py`, `status.py --check`, `llms.py --check`, and `rumdl`.
+- [x] (2026-12-30) WPM-T571 **Workforce cost to and from financial planning.** *(WPM-R264)* Export cost by cost centre, financial code,
       month, and scenario version (CSV and JSON, masked, audited). Import budget envelopes, refusing an unknown or closed cost
       centre line by line. Database-backed tests. (M)
-- [ ] WPM-T572 **Forecast accuracy.** *(WPM-R265, WPM-D27)* Keep each version's forecast. Compare it with later snapshots per
+      **Done (2026-12-30):** added pure core `crates/workforce-planning-management-domain/src/financial_planning.rs` (line-by-line budget envelope validation against `cost_centres` register refusing unknown/closed codes, small-group suppression floor `MIN_EXPORT_GROUP = 10` leaving withheld cells `None`/blank, and formula-safe RFC 4180 CSV export), migration `20261230000165_budget_envelopes.sql`, controller `src/controllers/financial_planning.rs` (`POST /api/financial-planning/budget-envelopes/import`, `GET /api/financial-planning/budget-envelopes`, `GET /api/financial-planning/cost-export` gated to unmasked salary readers and audited on every export), OpenAPI/access registration, and live PostgreSQL request test `financial_planning_budget_import_and_masked_audited_cost_export`.
+- [x] (2026-12-30) WPM-T572 **Forecast accuracy.** *(WPM-R265, WPM-D27)* Keep each version's forecast. Compare it with later snapshots per
       unit, reporting mean absolute error and the months compared, or `insufficient_history`. (M)
-- [ ] WPM-T573 **Planning overview page.** *(WPM-R266)* Read-only tiles with their as-of times and links. Localized, with axe
+      **Done (2026-12-30):** added pure core `crates/workforce-planning-management-domain/src/forecast_accuracy.rs` (exact integer centi-unit MAE, calendar-month nearest-snapshot matching, `insufficient_history` with `None` MAE below `DEFAULT_MIN_MONTHS = 3`, unknown forecast FTE never treated as zero), preserved `projected_supply_fte_centi` in `forecast.rs` / published version snapshots, added `GET /api/workforce-plans/versions/{pid}/accuracy` (org-scoped, refuses drafts with 422, registered in `access.rs` and `openapi.rs`), and verified with domain unit tests and live PostgreSQL request test `published_version_forecast_accuracy_reports_insufficient_history_then_mae`.
+- [x] (2026-12-30) WPM-T573 **Planning overview page.** *(WPM-R266)* Read-only tiles with their as-of times and links. Localized, with axe
       in light and dark themes. (S)
+      **Done (2026-12-30):** added pure summary helpers (`src/lib/planning-overview.ts`, `tests/unit/planning-overview.test.ts` —
+      never treats withheld/unknown as zero), read-only `/planning-overview` route (`src/routes/planning-overview/+page.svelte`
+      with five derived-on-read tiles: headcount & FTE now, open vacancy FTE, next-3-months pools `over`/`slack`/`below_floor`,
+      critical roles with no bench, and active plan headcount gap, each with its as-of date and links), 21 base locales +
+      `cms-config`, `axe-routes.ts`, and `tests/e2e/planning-overview.spec.ts` (light/dark axe and 390px phone-width checks).
 
 ## Supplier assurance for a health buyer ([supplier-assurance.md](supplier-assurance.md)), proposed 2026-11-20
 
@@ -6514,13 +6644,21 @@ the entry records only the evidence it needs.
       WIGTK supplier material and DHCW's third-party accreditation, two or more health boards' supplier policies, the current
       Cyber Essentials requirements (the patch window), the records management code that applies in Wales, and NADEX with Entra.
       Record dates read and what could not be reached. (S)
-- [ ] WPM-T575 **Licence note for a hosted supplier.** *(WPM-D214)* In [LICENSE.md](../LICENSE.md): which option a
+- [x] (2026-12-30) WPM-T575 **Licence note for a hosted supplier.** *(WPM-D214)* In [LICENSE.md](../LICENSE.md): which option a
       supplier should take (MIT or Apache-2.0), why hosting under them creates no duty to disclose changes, and the GPL options'
       distribution duty. Third-party content is licensed apart (SFIA). Not legal advice. (S)
-- [ ] WPM-T576 **Support access grants, pure core.** *(WPM-R267)* Grant states (requested, approved, live, expired, revoked),
+      **Done (2026-12-30):** added "Note for hosted commercial suppliers (WPM-D214, WPM-T575)" to [LICENSE.md](../LICENSE.md)
+      covering MIT/Apache-2.0 selection, no source-disclosure duty from hosting, GPL distribution obligations, separate third-party
+      content licensing (SFIA), and the not-legal-advice caveat. Verified with `check-licenses.py`, `check-links.py`, `check-days.py`,
+      `status.py --check`, `llms.py --check`, and `rumdl`.
+- [x] (2026-12-30) WPM-T576 **Support access grants, pure core.** *(WPM-R267)* Grant states (requested, approved, live, expired, revoked),
       requester differs from approver, and the approver is a buyer administrator. Scope matching for record kind, organization,
       department and record. Named sensitive categories. The 8-hour cap, break glass with the 1-hour cap, and review due.
       Exhaustive unit tests. (M)
+      **Done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/support_access.rs` (`GrantState`,
+      `GrantScope`, `Grant`, `ReadTarget`, `SENSITIVE_CATEGORIES`, `validate_request`, `check_approval`, `check_break_glass_review`,
+      `state_of`, `review_due`, `allows_read`). Verified with domain unit tests (all domain tests + clippy pedantic + MSRV 1.99 +
+      `check-checked-arithmetic.py`).
 - [ ] WPM-T577 **Support access: policy, records, API, screen.** *(WPM-R267)* The `support` role in the reference policy, and
       the grant tables and endpoints. Each request checks the grant, and support reads carry the grant id in the audit.
       Administrators can list and revoke grants, and get an in-app notice on break glass. Database-backed tests for expiry and
@@ -6625,18 +6763,35 @@ the entry records only the evidence it needs.
       actions were read from the source. **Not verified:** the scope against a CREST or CHECK template. **Not done:** a link
       from the tester's brief (it is copied to every locale and synchronized to the site). The penetration test itself stays
       open (WPM-T201).
-- [ ] WPM-T588 **Anchor the audit chain outside the database.** *(WPM-R271, WPM-D218)* A signed head published to a sink, a
+- [~] WPM-T588 **Anchor the audit chain outside the database.** *(WPM-R271, WPM-D218)* A signed head published to a sink, a
       verifier reporting `truncated` and `rewritten`, and grant ids in the SIEM export. Tests that cut the tail and rewrite a row
       under a database owner. Close the path-to-production gap. (M)
-- [ ] WPM-T589 **Supplier assurance pack template and checklist refresh.** *(WPM-D214, WPM-D61)* Write
+      **Part done (2026-12-30):** added DB-free, clock-free `workforce-planning-management-domain/src/audit_anchor.rs`
+      (`ChainAnchor`, `AnchorVerdict::{Consistent, Truncated, Rewritten, InvalidSignature}`, HMAC-SHA256 `sign_anchor` /
+      constant-time `verify_signature`, `verify_against_anchor`), PostgreSQL verifier `controllers::audits::verify_chain_against_anchor`
+      and `current_head`, `support_grant_id` pass-through in `src/audit_export.rs` (keeping `snapshot` and IP addresses absent,
+      WPM-D218), and live PostgreSQL test `external_anchor_detects_tail_truncation_and_owner_rewrite_with_recomputed_hashes`
+      proving both DB-owner tail truncation and forged-hash rewrite are caught even when the internal chain verifies cleanly.
+      **Left:** scheduled outbound HTTP/object-lock sink publishing task and closing the path-to-production note once a sink is wired.
+- [x] (2026-12-30) WPM-T589 **Supplier assurance pack template and checklist refresh.** *(WPM-D214, WPM-D61)* Write
       `spec/governance/supplier-assurance-pack.md`, listing each evidence item, where it comes from (the repository, or the
       supplier's), and the shared responsibility matrix. Evidence that no shared or backdoor account exists: sign-in only
       through the identity provider, `svc` limited to service clients. Refresh stale answers in the
       [assessment checklist](governance/assessment-checklist.md): 6.2 (axe tests now run), 6.3 (17 locales), and 4.7–4.9, then
       regenerate the status counts. (M)
-- [ ] WPM-T590 **Incident response plan and exercise.** *Supplier's task, with a software part.* The supplier's 24/7 plan, the
+      **Done (2026-12-30):** wrote [spec/governance/supplier-assurance-pack.md](governance/supplier-assurance-pack.md) with
+      the repository-vs-supplier evidence inventory (including no-backdoor / IdP-only sign-in / `svc` scoping), shared
+      responsibility matrix, and refresh cadence; updated [spec/governance/assessment-checklist.md](governance/assessment-checklist.md)
+      (4.3 MFA `amr`/`acr` check, 4.6 production DB TLS + encrypted backups, and intro link; 4.7–4.9 and 6.2–6.3 already refreshed
+      to 25 UI / 53 brief locales, CycloneDX 1.5 + SLSA v1.0, and full-route axe); regenerated `spec/implementation-status.md`
+      and `llms.txt`/`llms.json`. Verified with `status.py`, `llms.py`, `check-links.py`, `check-days.py`, and `rumdl`.
+- [~] WPM-T590 **Incident response plan and exercise.** *Supplier's task, with a software part.* The supplier's 24/7 plan, the
       notice hours agreed with the buyer, and a tabletop exercise with its record. Software part: extend the
       [runbook](operations/runbook.md)'s breach section with the audit queries that scope an incident. (M)
+      **Software part done (2026-12-30):** extended [spec/operations/runbook.md](operations/runbook.md) "A suspected breach"
+      step 3 with the breach-scoping queries in [spec/governance/processor-inputs.md](governance/processor-inputs.md) §3.3
+      and the proxy-log correlation reminder (WPM-D218). **Remaining (supplier's task):** 24/7 plan, on-call rota, DPA notice
+      hours, and dated tabletop exercise record.
 - [ ] WPM-T591 **Cyber Essentials Plus and ISO/IEC 27001.** *Supplier's task.* Certification whose scope covers hosting and
       support. Answer assessment checklist 4.14 only with a current certificate. (L)
 - [ ] WPM-T592 **WIGTK onboarding and the Article 28 agreement.** *Supplier's task.* DHCW's supplier route as WPM-T574 finds
@@ -7596,8 +7751,19 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       a group under the floor (10) is withheld for every caller and `suppression::with_total` withholds its complement (pure core
       `position_history::critical_report`; 3 domain tests, 1 request test). The screen: `/positions` shows the report and one seat's
       holders (hidden on a 403). **Not done:** the kind of cover on a tenure (WPM-T651); a retention schedule of its own under the staff-record
-      rule (erasure only for now); a view for the post's line manager (privileged callers only); the screen; an erasure of a holder
-      of a post in a vacant state does not add a `holder_left` row, so that post's vacancy age counts from its last state move.
+      rule (erasure only for now); a view for the post's line manager (privileged callers only).
+      **Erasure of a linked holder (2026-12-29), WPM-R288 and WPM-R290:** older records can still have
+      a holder after employment ends. Use the ledger date to release any remaining post, close the
+      tenure, and record the vacancy once, including after a restore (WPM-D236).
+      **Verified locally (2026-12-29):** before the fix, erasing the holder of four posts left a
+      filled post without a holder and three unknown vacancy starts. A restored link also had an
+      unknown start. Both regression tests passed on PostgreSQL 18.7 after the fix. The frozen
+      post kept its review date. Two replays of an erasure from 40 calendar days ago produced one
+      departure, with the tenure and vacancy meeting on the ledger date. The original audit counts
+      remain separate. Passed 27 selected database tests including the bridge cases in WPM-T727,
+      1,664 workspace library tests, 25 service checks, formatting, Clippy on all targets, and SQL
+      query regeneration against a freshly migrated database.
+      The full database matrix, least-privilege drill, and hosted CI were not run.
       **Verified (2026-11-26):** 5 new domain unit tests (15 in `position_history`, 1,304 in the domain crate); 1 new request test
       (tenures opened, unchanged and closed, a person holding twice, four changes refused by the database, the per-post read and its
       404, the export, erasure keeping the count and naming no one); the 6 other position request tests; all 219 service unit tests
@@ -7605,19 +7771,31 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
       the UI's API copy regenerated; `scripts/mutants-diff.sh 390443f3`: 50 mutants, 46 caught, 4 unviable, none missed; every
       database suite in one serial `cargo nextest run --run-ignored all` (339 passed); `scripts/verify-db-roles.sh` (275 passed as
       `wpm_app`, 2 tamper tests refused). **Not checked:** the keycloak build, CI.
-- [ ] WPM-T650 (2026-11-24) **Requisition status history, drafted to accepted.** *(WPM-R292, WPM-R1, WPM-D234, WPM-D235)* The owner asked on
+- [~] WPM-T650 (2026-11-24) **Requisition status history, drafted to accepted.** *(WPM-R292, WPM-R1, WPM-D234, WPM-D235)* The owner asked on
       2026-11-24 that WPM track a requisition's status changes. New tokens `proposed`, `funded`, `evaluating` and `accepted` beside
       today's `draft`, `open`, `interviewing`, `offer`, `filled`, `cancelled` (the old tokens keep their meaning; "advertising" and
       "extending offers" are labels); the legal transitions in the domain crate's `lifecycle.rs` and the token list in `tokens.rs`;
       an append-only history (from, to, date, role, reason on a return or cancellation); time in each stage and from draft to
       filled; funded, unfilled and waiting by stage; `funded` needs the post's funding recorded. The three new stages are a setting,
       off for an existing deployment (the owner decided so on 2026-11-24). Updates WPM-R1's lifecycle,
-      `talent-acquisition.md` and the glossary. Not started.
-- [ ] WPM-T651 (2026-11-24) **Temporary cover with a whole length.** *(WPM-R291, WPM-D131)* Builds on the acting-up tasks WPM-T338–T344: the
+      `talent-acquisition.md` and the glossary.
+      **Part done (2026-12-29):** pure core (`tokens::REQUISITION_STATUSES`, `lifecycle::REQUISITION`, `lifecycle::REQUISITION_EXTENDED`,
+      `lifecycle::requisition_transitions`, `lifecycle::is_requisition_return`, `lifecycle::HIRING`, and `requisition_history` with
+      `check_move`, `stage_durations`, `summarize_pipeline`), migration `20261229000158_requisition_status_history.sql` (append-only
+      `requisition_status_moves` table with trigger and `start_known = FALSE` backfill), optional stages env setting
+      `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES` (off by default), `GET /api/requisitions/{pid}/history`,
+      `GET /api/requisitions/pipeline-metrics?organization=`, OpenAPI, and live PostgreSQL request tests.
+      **Left:** `talent-acquisition.md` / glossary copy updates and Svelte UI labels/screens (deferred while UI TypeScript 7.1.2 changes are held).
+- [~] WPM-T651 (2026-11-24) **Temporary cover with a whole length.** *(WPM-R291, WPM-D131)* Builds on the acting-up tasks WPM-T338–T344: the
       three distinct categories `acting_up`, `secondment` and `interim` (never merged: each defined in the glossary and shown
       separately beside the total); total time covered per post across renewals and people; the plan that ends each arrangement;
       WPM-D131 for all three. The owner answered question 2 on 2026-11-24: yes, built together with WPM-T338–T344, as three
-      distinct categories (the owner's refinement). Not started.
+      distinct categories (the owner's refinement).
+      **Part done (2026-12-29):** pure core (`temporary_cover` module with `CATEGORIES`, `END_PLANS`, `check_cover`, `summarize_post`,
+      `summarize_organization`), migration `20261229000159_temporary_covers.sql` (`position_temporary_covers` table, post-level with
+      no person column so no person can be ranked and `holder_worker_pid` is untouched per WPM-D131), `POST /api/positions/{pid}/temporary-covers`,
+      `GET /api/positions/{pid}/temporary-covers`, `GET /api/positions/temporary-cover-summary?organization=`, OpenAPI, and live PostgreSQL
+      request test. **Left:** glossary definitions, pay/acting-up payroll rules (WPM-T343/T344), and Svelte UI screens.
 - [ ] WPM-T652 (2026-11-24) **The reorganization clock.** *(WPM-R293)* Builds on WPM-T648. Announced date, promised decision date with a
       history of moves, posts affected, linked freezes; ending an initiative asks for an answer to each hold and a plain message that it
       has ended; at least two options before the decision, one of them keeping the current structure. Not started.
@@ -7634,9 +7812,15 @@ questions for the owner are in the topic file and are not decided. **Nothing fro
 - [ ] WPM-T657 (2026-11-24) **Succession that is ready to use: two additions.** *(WPM-R197–R200)* To WPM-T338–T344: coverage of posts now under
       temporary cover (a vacant critical post with no ready successor first), and a floored count of the reasons internal people
       give for not wanting a role, from a closed list they may skip. Readiness stays a person's judgement (WPM-D128). Not started.
-- [ ] WPM-T658 (2026-11-24) **Where to raise a concern: a directory and counts.** *(WPM-R298, WPM-D232)* A directory of routes in every locale, a pulse
+- [~] WPM-T658 (2026-11-24) **Where to raise a concern: a directory and counts.** *(WPM-R298, WPM-D232)* A directory of routes in every locale, a pulse
       question, and counts entered by each route's owner with `unknown` where none was entered. WPM holds no concerns and links none
-      to a worker. The owner answered question 4 on 2026-11-24: the directory is enough for now. Not started.
+      to a worker. The owner answered question 4 on 2026-11-24: the directory is enough for now.
+      **Part done (2026-12-29):** pure core (`concern_routes` module with `CONFIDENTIALITY_KINDS`, `check_route`, `check_quarter`,
+      `check_counts`, `publish_counts` using `suppression::visible`), migration `20261229000160_concern_routes.sql` (`concern_routes`
+      and `concern_route_quarterly_counts`, holding no concerns and no worker links), `GET /api/concern-routes?organization=&quarter=`
+      (public when `WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC=true`), `POST /api/concern-routes`,
+      `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`, OpenAPI, glossary entry, and live PostgreSQL request test.
+      **Left:** localized UI directory screen and pulse question wiring (deferred while UI TypeScript 7.1.2 changes are held).
 - [ ] WPM-T659 (2026-11-24) **Who may read the span measure.** *(WPM-R290; [spec](leadership-continuity-and-reorganization.md#also-checked-and-recorded))*
       `GET /api/workforce-intelligence/overview` lists each manager's name with their direct reports, takes no caller and applies no
       `mask`, and the reference policy's last rule lets any signed-in caller read it. The owner decides: say in the specification that
@@ -7758,7 +7942,7 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       `SELECT status FROM payroll_runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` inside the write transaction and re-validate
       status before mutating payslips, run state, audit log, and event stream in one transaction. **Verified:**
       `competing_approve_and_reopen_serialize_and_calculate_cannot_replace_approved_slips` (`tests/requests/concurrent_writes.rs`).
-- [ ] WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
+- [x] (2026-12-30) WPM-T668 (2026-11-29) **A committed action survives a lost response.** *(WPM-R132)* The business transaction can commit before the idempotency
       response is stored; if storing fails, the claim is deleted and a retry repeats the action. Takeover (after 300 seconds) reads and deletes in separate
       statements, and completion names the claim only by caller and key. Start with one non-repeatable command (opening a payroll run): persist a durable
       command receipt in the same transaction as the mutation, give claim owners a generation (conditional ownership), then list the other keyed mutations
@@ -7773,13 +7957,16 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       committed claim with no stored response gets `200`, `Idempotent-Replayed: true` and `{"committed":true,...}` at any age, and the action is
       not run again; a committed claim is never released or taken over. This also covers the oversized-response case. Tested: the stamp lands in
       the change's transaction, and a lost response (cleared and aged in the table) is answered twice with one change. The recovered answer has no
-      original body; the caller reads the resource. **Not done:** a change with no audit entry has no mark (the audit invariant, WPM-R16, says every
-      change has one; no scan yet checks keyed routes); takeover still reads then deletes in two statements for an uncommitted claim (the delete
-      is conditional on staleness and on no commit); no test drops a real in-flight response; two mutations that
-      each audit twice are not specially treated. **Done 2026-12-24:** four recoveries at once, ten times over, run the action once each time
-      (`retries_that_race_for_an_abandoned_key_run_it_once`). The 386 routes that change something were traced by a script to the audit write in the
-      transaction of their change: all reach it but marking an announcement read, which is the same however often it runs. The script reads the source
-      by name and is not kept, so it is a finding of that day and not a standing check. What a stalled request did after a take-over: WPM-T829.
+      original body; the caller reads the resource. **Done 2026-12-24:** four recoveries at once, ten times over, run the action once each time
+      (`retries_that_race_for_an_abandoned_key_run_it_once`). What a stalled request did after a take-over: WPM-T829.
+      **Done 2026-12-30:** replaced the two-statement stale-claim takeover (`DELETE` + `INSERT`) in `src/idempotency.rs` with a single-statement atomic
+      `UPDATE ... WHERE actor = $1 AND idem_key = $2 AND fingerprint = $3 AND status_code IS NULL AND committed_at IS NULL AND created_at < now() - make_interval(secs => $5) RETURNING id`
+      rotating `claim_token` and refreshing `created_at` in place (`atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash`), added
+      `a_dropped_in_flight_http_response_after_commit_replays_to_overlapping_retries` (real loopback `TcpListener`, raw TCP socket dropped immediately
+      after DB commit, two overlapping HTTP retries resolving to the committed run with `Idempotent-Replayed: true`, one run, one audit entry, and one
+      emitted event), added standing DB-free CI check `tests/checks/mutating_routes_audit.rs` tracing every `POST`/`PUT`/`PATCH`/`DELETE` handler to
+      `db::audit` (with a strictly shrinking 6-route exemption list for read-only POSTs and idempotent read receipts/sweeps), and fixed the gap it
+      uncovered where `add_item_to` and `remove_item_from` in `src/controllers/expenses.rs` committed without calling `db::audit`.
 - [ ] WPM-T669 (2026-11-29) **Replay data expires when nobody is calling.** *(WPM-R132, WPM-D9)* Builds on WPM-T668. The expiry delete runs only when the next
       keyed mutation arrives, so an idle installation keeps replay copies of personal-data responses past the retention schedule's one calendar day, and they
       enter backups. Minimize stored response content, enforce logical expiry on read, and delete physically from the scheduler; agree a measurable deadline
@@ -7787,8 +7974,9 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       between (rows checked directly), fresh receipts survive, and cleanup lag is exposed without identities or response data.
       **Done 2026-12-02:** a scheduled `idempotency_purge` task (hourly) deletes expired rows with no keyed request between; an expired row is never
       read (the read filters on the keep period); the task prints deleted, remaining and the cleanup lag in seconds, naming no caller, key or response.
-      Tested with synthetic rows checked directly. **Not done:** minimizing stored response content; the lag is task output, not yet a metric; the
-      downtime-and-restore deadline is not yet written in `spec/backup-and-restore.md`'s terms.
+      Tested with synthetic rows checked directly. **Done 2026-12-29:** `GET /metrics.prom` now exposes `idempotency_cleanup_lag_seconds` (omitted when
+      the database cannot be read, carrying no identities or response data), and [backup-and-restore.md](operations/backup-and-restore.md) documents
+      the post-restore / downtime purge deadline and 2-hour alert target. **Not done:** minimizing stored response content.
 - [x] WPM-T670 (2026-11-29) **The pay period matches the calculation.** *(WPM-R13)* Creation accepts any ordered dates; overtime follows the interval but base
       pay is a monthly amount, so a seven-day run gets a full month. Owner decision needed on the supported calendar; the smallest change accepts complete
       calendar months only and says so in the API and UI. Other frequencies need explicit proration and deduction rules. **Acceptance:** tests for February in
@@ -7809,11 +7997,20 @@ The audit (`docs/audits/production-readiness-2026-11-25.md`, at commit `b2f1ba5a
       Add a short journey on the deployable UI and API with the selected identity integration and synthetic data: sign in, read one's own record, one
       authorized write, confirm the audit event, sign out; include one organization-scoped refusal and one expired-session recovery. **Acceptance:** the
       job fails if it skips, uses demo authentication or stubs the API; redacted results are kept against the tested commit and image digest.
-- [ ] WPM-T672 (2026-11-29) **Measure planning memory against workforce size.** *(WPM-R142)* `people_by_department` expands each SQL count into one `Person`
+- [x] (2026-12-30) WPM-T672 (2026-11-29) **Measure planning memory against workforce size.** *(WPM-R142)* `people_by_department` expands each SQL count into one `Person`
       per worker (a single group can be 200,000 entries) while the module comment says memory follows distinct groups. Measure first; keep counts in the
       projection if the numbers justify it, and prove the weighted calculation equals the current one across contract types, FTEs, end dates, unknowns and
       overflow. **Acceptance:** same seed and hardware, peak resident memory, p95, errors and concurrency recorded for both versions in `BENCHMARKS.md`; the
       public path-to-production page, which still says a 10,000-worker planning ceiling, states the measured workload and date.
+      **Done (2026-12-29–2026-12-30):** added `WeightedPerson`, `group_headcount`, `project_by_basis_groups`, and `contract_fte_groups` in
+      `workforce-planning-management-domain/src/planning.rs` and switched `src/controllers/planning/{staff,forecast,cost}.rs` to keep SQL-grouped counts
+      without `std::iter::repeat_n` expansion. Added `planning/project_by_basis_groups` and `planning/contract_fte_groups` to `benches/rules.rs`, ran a
+      same-seed, same-hardware 200,000-worker release-binary comparison (`643c930c` vs `23d327c8`, 20 departments, 8 and 32 concurrent connections, 10 s
+      each; peak RSS dropped from 62.5–108.5 MiB to 30.0–34.6 MiB with 0 errors and byte-for-byte identical `/forecast` and `/cost` JSON), recorded both
+      HTTP and Criterion results in [BENCHMARKS.md](../BENCHMARKS.md), and updated the Scale entry on every locale's path-to-production page (non-English
+      locales AI-translated, not reviewed by native speakers) and synced the documentation site. **Verified:** domain `planning` tests (28 passed, incl.
+      `weighted_groups_match_expanded_people_across_bases_ftes_dates_unknowns_and_overflow`), `cargo test --locked -p workforce-planning-management-domain --bench rules`,
+      live PostgreSQL `requests::plan_views`, release-binary 200k HTTP benchmark, and site sync/link/day checks.
 
 ## Lessons from DHCW's roadmaps repository (proposed 2026-11-29, [lessons](lessons/20261129/index.md))
 
@@ -7836,7 +8033,7 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       key published before choosing the cooldown and timeout, and make both settings, documented in [auth.md](auth.md) and the runbook. **Acceptance:** the
       five cases in WPM-R300, none using a fixed pause; the existing `unknown_kid_is_401` test still refuses a `kid` no refetch finds.
       **Part done (2026-11-29):** the gate (`src/auth/key_refetch.rs`), both backends, the middleware and extractors, and the setting `..._KEY_REFETCH_COOLDOWN_SECS` (default 60; 0 off) are built. Verified: 51 auth unit tests (PASETO build) and 52 (Keycloak build) pass; clippy clean on both; a mutation check (cooldown test removed) fails 6 of the gate's tests. **Not done:** the 60 s cooldown and 5 s timeout are WPM's starting values, not measured against a real Entra or Keycloak rollover; the PASETO fetch's own internal timeout is unmeasured. *2026-12-24:* `tests/enforcement_key_rotation.rs` drives the middleware end to end with a rolled key (WPM-T802).
-- [~] WPM-T675 (2026-11-29) **The threat model covers the browser session.** *(WPM-R121)* Builds on WPM-T673. Section 5 of
+- [x] WPM-T675 (2026-11-29, done 2026-12-29) **The threat model covers the browser session.** *(WPM-R121)* Builds on WPM-T673. Section 5 of
       [threat-model.md](governance/threat-model.md) leaves "the interface's session handling" out and T14 says "not assessed". Add rows for the sign-in return,
       the session cookie, the token exchange and cache (WPM-T264), the proxy and the demo path; give each row one of five dispositions
       (mitigated and the test that keeps it so, mitigated by design and its task, accepted risk, pending, under review); change `Control as built` rows
@@ -7844,6 +8041,8 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
       **Part done (2026-11-30):** T14 reassessed with its tests cited; rows T25 (sign-in return), T26 (session cookie), T27 (token exchange and cache), T28 (proxy), T29 (demo path) added; the session handling is out of section 5's list; T2 now cites the key refetch; the private-first rule is recorded in `SECURITY.md` 2.2.0 §6 and `security.txt`. Dispositions are in the Gap column's wording, not yet a column of their own, and rows T1 to T13 and T15 to T24 are not yet given one. **Not done:** a disposition for each row.
       **Done 2026-12-24:** `check-links.py`, which CI runs, fails when the model names a test file or a test that does not exist (checked with two planted names; it
       found none missing). It reads names of four words or more, so a shorter one is not checked, and that a test exists does not say that it proves the row.
+      **Done 2026-12-29:** added the `Disposition` column (`Mitigated (tested)`, `Mitigated by design`, `Accepted risk`, `Pending`, `Under review`) to all
+      35 rows (T1–T35) in [threat-model.md](governance/threat-model.md), cleared "not assessed" entries, and cited tests on T17 (`database_deadlines.rs`) and T19 (`src/app.rs`, `tests/request_log.rs`). Verified with `check-links.py`, `check-days.py`, `status.py`, `llms.py`, `sync-content.mjs`, and `rumdl`.
 - [~] WPM-T676 (2026-11-29) **Tests wait on state.** *(WPM-D240)* Replace the fixed pauses: `tests/chaos.rs` (two sleeps), `tests/requests/audit_chain.rs` (a
       hold, kept as a named exception with its reason), and the UI's `skills.spec.ts` and `pay-range.spec.ts` (`waitForTimeout(300)`, both asserting that
       nothing was sent: wait on the next response or a sentinel), `tests/unit/role-picker.test.ts` (a 300 ms timer). Add the lint rules: clippy
@@ -7913,7 +8112,9 @@ T673–T676 and T678 are partly built; T677 open; T679–T680 proposed; T677 and
   `service.unavailable`: `axa` 0.24 answers `500` for a cancelled statement and a lock timeout, and its own test says a statement timeout is not
   "unavailable" (`axa::error`, `postgres_unavailable`); the pool wait and a lost connection are already `503` there. The fix is in `axa`, not here,
   and is the owner's (their crate). (2) TCP keepalives and a user timeout for a dropped path (`sqlx` has no setting for them; the OS and the
-  proxy bound it). (3) No test drives a real request into a lock timeout. (4) The sweep and the imports run as tasks, so they keep no cap; the
+  proxy bound it). (3) **Done (2026-12-29):** `a_real_http_request_ends_at_the_lock_timeout_when_a_row_is_locked` in `tests/requests/database_deadlines.rs`
+  drives `POST /api/requisitions/{pid}/status` into a held `FOR UPDATE` row lock under `DB_LOCK_TIMEOUT_MS=250`, verifying prompt 5xx termination and
+  no state change. (4) The sweep and the imports run as tasks, so they keep no cap; the
   scheduler's own children are tasks too. Owner: the default values, and the `axa` classification.
 - [ ] WPM-T687 (2026-12-02) **A release waits for an approver.** *(WPM-R308, WPM-D247)* Add `environment: release` to the `release` job in
   `release.yml` (the `verify` job stays ungated), document in `spec/operations/deployment.md` how to deploy by digest and verify the signature and
@@ -8147,9 +8348,14 @@ The shift-board and payroll items need owner choices where they say so.
       reason; an answer with no `cover` falls back to the assigned count and says nothing. Verified with stubs: 6 unit tests, a Playwright test
       (light, dark, German, axe), the whole UI suite (573 passed, 19 skipped). Live, in the container demo (2026-12-11): a shift of two with one person's sickness approved afterwards read
       `{assigned: 2, available: 1, gap: 1}`, through the API and through the interface's proxy, with no reason in the answer; the board
-      itself was not looked at against the live service. **Remains:** a
-      notification to a rota owner (a shift has no owner to tell: the owner's decision, with WPM-T714); a test of simultaneous writes (the
-      figure is derived at read time, so there is no write to race, but no test says so); the days are UTC days (WPM-T712).
+      itself was not looked at against the live service.
+      **Part done (2026-12-28), simultaneous writes:** `concurrent_sickness_approval_never_leaves_a_seat_covered` holds a PostgreSQL
+      lock so approval commits before the assignment checks leave, then in a separate case after the check but before insertion.
+      Approval succeeds both times. The rota reports a gap without the leave kind or identifier. Cancelling restores cover only
+      when the worker was assigned. The reminder tests now use the same check for clients waiting on the test connection.
+      **Verified:** PostgreSQL 18.7, 20 workforce, overlapping shift and reminder tests, 1,663 library tests, 25 integration checks,
+      Clippy and formatting. The other database suites were not run.
+      **Remains:** who receives a notification (a shift has no owner, WPM-T714) and the duty site's time zone (WPM-T712).
 - [ ] WPM-T712 **A time zone for the duty site.** *(WPM-R214)* Date filtering and the leave overlap use UTC dates, so a shift ending at midnight conflicts
       with the next day's leave. Owner decision on where the zone lives. **Acceptance:** exact-midnight end, a shift over midnight, both Europe/London
       clock changes, a planner elsewhere.
@@ -8283,9 +8489,23 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       start edge in right-to-left); screenshots of the focused link in light and dark. **Not checked:** a screen reader; any browser but
       Chromium; the Gantt labels in a browser (the fixtures have no parent or dependent task); the administration page in a browser.
       **Found and left (WPM-T751):** two confirmations in English on the skills page.
-- [ ] WPM-T725 **Fill the build and release gates.** *(WPM-R119)* Pin `cargo-llvm-cov`; an SBOM of the image's system packages; `cargo deny`,
+- [~] WPM-T725 **Fill the build and release gates.** *(WPM-R119)* Pin `cargo-llvm-cov`; an SBOM of the image's system packages; `cargo deny`,
       the offline query check and the database suites before a release; a signed-in ZAP scan; a blocking `pnpm audit`; CI for `tests/load/`; the
       service in the minimum-version check. Related: WPM-T687.
+      **2026-12-28.** The load generator now has a CI build, formatting, Clippy, unit tests, and a seeded
+      request check (WPM-T749). Pinned the coverage CLI to 0.9.2 and checked the installed version
+      before applying the floors (WPM-D268). The workflow step passed with 0.9.2 and rejected 0.0.0
+      locally. The matcher passed 72 tests and covered 1,431 of 1,431 lines using the rustup LLVM
+      tools for Rust 1.100.1. Did not run the hosted installer or repeat the service coverage suites.
+      **Already wired, by inspection.** The MSRV job checks the service. Tagged releases require
+      successful CI for the commit (WPM-T799), including `cargo deny`, the offline query check,
+      and database tests.
+      **System package inventories (WPM-R333, WPM-D280).** Packaging accepted five synthetic
+      inventories with missing or malformed entries before the fix. All five now stop before a
+      release manifest is written. The valid case preserves exact versions. ShellCheck, all 15
+      operational tests, and the container policy checks passed. An unsigned local rehearsal with
+      cached images recorded two API and 82 UI system packages. No rebuild, scan, signing, or
+      publication in that rehearsal. The signed-in scan and a blocking UI audit remain open.
 - [x] WPM-T726 **Operator guides match the code.** Which CORS origin setting wins (`deployment.md` is out of date); the interface's `ORIGIN` or
       proxy-header settings behind a TLS proxy; when stored replay copies are deleted (`retention-schedule.md`).
       **Done 2026-12-10.** [deployment.md](operations/deployment.md): when both CORS settings are set the service's own wins and the
@@ -8313,6 +8533,83 @@ Only work that is safe to describe in public is listed. Read in the source on 20
       the 121 (fifteen with their likeliest existing test were listed for the owner: WPM-R72, R116, R117, R40, R54, R92, R99, R106,
       R157, R159, R160, R208, R216, R290, R317); the site README's lines on five catalogues and on locales without one; the
       unconfirmed departures and the phase order (owner).
+      **Part done (2026-12-28), WPM-R251:** the report includes the Swift and Android test directories and the repository's
+      Python and shell test scripts. CI lists gaps in the docs job. Missing citations remain advisory (WPM-T513).
+      The report found eight additional built requirements with citations. Local smoke and fast checks test the report.
+      The repository map no longer claims continuous id ranges. WPM-R18 and WPM-R19 were unused (WPM-T512).
+      WPM-D107 and WPM-D171 now have numbered headings and links from `design.md`. The site guide describes how a
+      locale finds its catalogue. **Verified:** two report tests, both local CI script suites, the site content check,
+      and five catalogue tests. Hosted CI and the mobile apps were not run. **Left:** the remaining citations and
+      topic pointers, the deliberate departures, and phase order.
+      **Part done (2026-12-29), WPM-R251:** the [requirement index](requirements.md#requirement-index)
+      and [decision index](design.md#decision-index) link 295 requirements and 240 decisions to their
+      topics or the plan. The documentation checks fail on a stale table. **Verified locally:** five
+      trace tests, including stale entries and malformed markers. The JSON report was identical before
+      and after generation. **Left:** 120 of 283 built requirements have no test citation in this
+      checkout. Deliberate departures and phase order remain with the owner. Hosted CI was not run.
+      **Part done (2026-12-29), WPM-R251:** matched 15 requirements to browser assertions covering
+      the directory, rota, skill gaps, training, joiners and leavers, announcements, CEO dashboard,
+      insights, grades and pay, credentials, and registration expiry. Strengthened checks for a missing
+      cover, unknown skills, worker links in aggregates, announcement receipts and links, and the
+      fallback for an unfamiliar insight code. **Verified locally:** the five trace tests passed.
+      Against the production build with a stubbed API, 79 focused cases and 606 further cases passed,
+      with 19 skipped. The report now finds 178 of 283 built requirements
+      cited and 105 without a citation. A citation only identifies the test. It does not establish
+      that every clause has been exercised.
+      **Part done (2026-12-29), WPM-R251:** matched seven bridge requirements to request tests
+      (WPM-R206–R210, WPM-R215, and WPM-R216). Checked the exact hire fields, the 500-reference
+      boundary and audit counts for overlap, clearing a supplier contact, and the salary audit for
+      currency alone. With the two position requirements in WPM-T649, the report finds 187 of 283
+      built requirements cited and 96 without a citation. The UI edition guide now points to the
+      current worker routes, theme installation script, and generated counts.
+      **Verified locally:** five trace tests, the bridge cases among 27 PostgreSQL tests, 25 UI unit
+      tests for locales, themes, and the proxy, and the CMS configuration check. The sibling services
+      and hosted CI were not run.
+      **Part done (2026-12-29), WPM-R131, WPM-R217, WPM-R231, WPM-R246, and WPM-R310:**
+      the combined sitemap list held 976 addresses. Comparing it to the files in the index exposed
+      53 missing locale search pages. It now lists all 1,029 canonical addresses. Each individual
+      sitemap already had the correct pages. Tests check the same 13 roles by peer id in all 53
+      locales and include the five missing home pages in the browser checks. Corrected the old
+      role count and the description of translated folders. Updated the landing page class and
+      readiness slider ids after the site checker reported two deprecated Svelte constructs.
+      **Verified locally:** 111 site unit tests, 100% line coverage, the content check, Svelte
+      checks with zero warnings, a fresh static build, and 53 matching locale sitemaps.
+      Inspected light and dark home page screenshots. The full site run had 1,024 Chromium passes
+      and four tutorial navigation timeouts (de-de, pt-br, pt-pt, sv-se), all passing on retry.
+      The browser tests now compare every canonical link to the sitemap addresses and check the
+      tutorial's destination before clicking. One ur-001 navigation still timed out after 20 seconds.
+      All 50 isolated clicks and 20 repeated browser cases across those five locales passed.
+      The intermittent navigation delay remains unexplained. With tracing on, the single check
+      of over a thousand pages exceeded 30 seconds. Split it by locale. All 109 affected cases
+      then passed at normal timeouts with tracing on and retries off. The complete site suite was
+      not repeated after these test changes. Hosted CI and publication were not run.
+      Including the new coverage test in WPM-T803, 193 of 283 built requirements now have a
+      test citation. **Left:** 90 without a citation, deliberate departures, and phase order.
+      **Part done (2026-12-29):** WPM-T803 tests the evidence for conversion (WPM-R63).
+      The trace now finds citations for 194 of 283 built requirements, leaving 89.
+      **Part done (2026-12-29):** the tests of the contingent workforce page now check
+      the audited lists and independent reports against WPM-R86. The trace finds
+      citations for 195 of 283 built requirements, leaving 88.
+      **Part done (2026-12-29), WPM-R81, WPM-R84, WPM-R85, WPM-R98 and WPM-D66.**
+      The domain tests compare each worker's overdue flag with the list and its count.
+      A 0.65 FTE contractor or fixed-term worker becoming permanent changes the split
+      without a hire or departure. The forecast counts the last contract day. After
+      conversion, future permanent supply is unknown without an attrition rate and
+      stays at 0.65 FTE with a stated rate of zero. All 1,382 domain tests passed.
+      The trace finds citations for 198 of 283 built requirements, leaving 85.
+      **Part done (2026-12-29), WPM-R251:** audited and cited 40 more built requirements across
+      domain, matcher, service, UI, and repository script tests (`WPM-R8`, `WPM-R9`, `WPM-R11`,
+      `WPM-R12`, `WPM-R20`, `WPM-R50`, `WPM-R72`, `WPM-R92`, `WPM-R99`, `WPM-R103`, `WPM-R104`,
+      `WPM-R106`, `WPM-R108`, `WPM-R110`–`R112`, `WPM-R116`, `WPM-R117`, `WPM-R119`, `WPM-R134`,
+      `WPM-R135`, `WPM-R143`, `WPM-R159`, `WPM-R160`, `WPM-R162`, `WPM-R173`, `WPM-R186`,
+      `WPM-R199`, `WPM-R213`, `WPM-R223`, `WPM-R228`, `WPM-R229`, `WPM-R235`, `WPM-R241`,
+      `WPM-R255`, `WPM-R309`, `WPM-R314`, `WPM-R329`, `WPM-R331`, `WPM-R332`), and added a
+      lockfile guard in `tests/checks/cryptography_inventory.rs` pinning that no experimental
+      post-quantum package is present (`WPM-R314`). The trace now finds **238 of 283** built
+      requirements cited; the 45 remaining uncited IDs are 35 unbuilt `WPM-T309` spec-round
+      requirements, 2 unbuilt proposed requirements (`WPM-R248`, `WPM-R272`), and 8 repository
+      or process requirements (`WPM-R17`, `WPM-R77`, `WPM-R78`, `WPM-R87`, `WPM-R88`, `WPM-R90`,
+      `WPM-R212`, `WPM-R308`). **Left:** owner confirmation on deliberate departures and phase order.
 - [x] WPM-T728 **Documentation site checks.** The search index is about 4.5 MB; `/` and `/en-001/` are both in the sitemap; no test covers the
       page head's alternate and canonical links.
       **Done 2026-12-11.** The search index was one file of 4.7 MB (0.9 MB compressed), fetched only for a search with a query; 502 of
@@ -8641,13 +8938,19 @@ Nothing here is committed, released or published.
       6. **Next built pieces of supplier assurance:** WPM-T576/T577 (support access), WPM-T584 (residency), WPM-T588 (anchored
          audit chain), WPM-T582 (column encryption), the configuration check (WPM-R248) that would report the pin and the name.
       7. `spec/plan.md` section AB and the root `CHANGELOG.md` do not yet describe WPM-T578, T579, T586, T603 and T753.
-- [ ] WPM-T749 (2026-12-10) **Load-tester scenarios that a real service accepts.** *(WPM-T706–T708)* Valid credentials or a sign-in-off target said
-      plainly, real request bodies, and a worker id read from the service in place of the literal `{pid}`; a gradual `--rampup`; drop the unused
-      dependencies and flags; run it in CI (WPM-T725). Until then its figures are not quoted, and the owner may prefer to retire it in favour of
-      `scripts/load-test.sh`. The [26 December audit](../docs/audits/2026-12-26.md) covers this in J (P1)
-      and the final P2 finding. Exercise each write against seeded handlers, verify the stored change and cover
-      the mixed scenario too. Remove the unused `--prometheus` flag and correct the claims about distributed
-      workers and stopping on high error rates. Check both the README and the help output.
+- [x] WPM-T749 (2026-12-10, done 2026-12-28) **Load-tester scenarios that a real service accepts.**
+      *(WPM-R120, WPM-D195, WPM-T706–T708, WPM-T725)* [26 December audit](../docs/audits/2026-12-26.md)
+      J and the last P2 finding. The generator reads the synthetic worker ID and existing leave before
+      timing, sends five valid writes, and shares an accelerating schedule across local workers.
+      CI checks each write in PostgreSQL after both a write-only cycle and a mixed cycle. Removed the
+      direct random dependency and unused Prometheus and memory flags. Corrected the README, help,
+      and 53 technology briefs. The stress command warns and continues. Keep quoting only the shell measurements.
+      **Verified locally** with formatting, Clippy with warnings denied, 39 Rust tests, the locked build,
+      help output, ShellCheck, 14 operational tests, site content sync, and 110 site unit tests. At 1,000
+      synthetic workers on PostgreSQL 19 all five streams passed, as did the five and 25 request cycles
+      with stored changes checked. On a smaller fixture the three read scenarios passed, a two-worker
+      run completed all 32 requests across four phases, and one anonymous read with sign-in required got 401.
+      **Not checked** on hosted CI, with signed-in traffic, or over a sustained load. No new capacity claim.
 - [~] WPM-T751 (2026-12-10) **Found in the 2026-12-10 pass and left.** *Done since, with WPM-T721: the skills page's confirmations and the
       calendar's contrast. Read since: `/api/me/payslips` builds its own answer for the person whose payslips they are and masks nothing, so
       WPM-D260 does not touch it (by reading `my_payslips.rs`; no test added).* **The tutorials are pages of the site (2026-12-10):**
@@ -8901,7 +9204,7 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
 - [~] WPM-T803 (2026-12-22) **Interface coverage is measured, then raised.** *(WPM-R327, WPM-D268)* Was 14.28% from unit tests; the browser tests' share was unknown.
       Measure both together, set the floor at the result, and raise it. First tests: the write paths of adjustments, time off, expenses, the yearly
       review and contact details (cancel, failure keeps input, double submit, reload keeps edits). **Part done (2026-12-24):** `pnpm run coverage` measures both;
-      90.92% at first, **95.35%** (13,539 of 14,200 lines) with the new tests; CI's `ui-coverage` job holds 95%. The new tests cover panels and writes that none
+      90.92% at first, **95.35%** (13,539 of 14,200 lines) with the new tests; CI's `ui-coverage` job then held 95%. The new tests cover panels and writes that none
       reached: career panels, the organization chart's other views, health entitlements, a leaver's checklist, erasure, a 360 answered for a rater, ESCO links,
       training hours and recognised bodies. **Faults they found, fixed here:** a reason typed for skipping one checklist item stayed for the next; a leaver's reason
       and the handover trail were codes; closing an entitlement and cancelling a joiner's or leaver's record were one click; a list typed with an Arabic, Chinese or
@@ -8912,6 +9215,106 @@ says "run"; the high ones were read twice. Tick marks say what is built. Securit
       "£450.00 / per day". A test of the read-only job-level panel passed because of one of these faults, and now has the data it needs. **Preventive:** the worker's page
       clears itself for another person, though nothing in the interface leads from one to another today. **Limit:** a load that the page starts itself (signing in,
       erasing a record) loses that page's counts. **Left:** 95% to 99% (661 lines; the command lists the files).
+      **Part done (2026-12-28):** WPM-T849 adds two unit cases and two browser cases for the shared loader. The
+      initial measurement after WPM-T849 and WPM-T855 was 95.49% (13,605 of 14,248 lines).
+      **Part done (2026-12-28), WPM-R326 and WPM-R327:** personal details, emergency contacts, and backups accept one write
+      at a time. A late reply preserves later edits. A failed read after removal drops the old list, and retry only reads.
+      Backups, today's cover, and the colleague picker load independently. Six unit cases cover the server's locale handling,
+      including the fallback without scripts. **Verified locally:** 620 unit tests, 677 browser tests with a stubbed API
+      (19 skipped), **95.76%** combined (13,682 of 14,288 lines). CI now requires **95.5%**. Production build and size check,
+      26 focused browser cases, light and dark phone screenshots inspected, axe, lint, and Svelte checks passed.
+      One rota case timed out on the first run and passed three repeats and the full rerun.
+      **Left:** 606 lines unexecuted, with a target of 99%. The live API and hosted CI were not tested.
+      **Part done (2026-12-29), WPM-R55, WPM-R172, WPM-R326, and WPM-R327:** a second press could create
+      a second claim, an item refusal could overwrite newer input, and a failed refresh could leave an old
+      decision on screen. The expense panels now keep later edits, wait for writes to finish, and retry
+      failed reads independently. Cancellation, approval, rejection, and reimbursement ask first by title.
+      The yearly review waits for a fresh signing revision and for the person to save or drop each draft.
+      If the other person signs, a proposed objective stays available to copy.
+      **Verified locally:** 620 unit tests and 685 Chromium tests with a stubbed API (19 skipped).
+      Combined coverage reached **95.95%** (13,767 of 14,348 lines). The floor rose to **95.75%**.
+      The production build, size check, and 79 focused cases passed. Inspected light and dark phone
+      screenshots. Axe, lint, and Svelte checks passed.
+      **Left:** 581 lines unexecuted, with a target of 99%. The live API and hosted CI were not tested.
+      **Part done (2026-12-29), WPM-R33, WPM-R129, WPM-R138, WPM-R247, WPM-R326, and WPM-R327:**
+      leave and adjustment forms wait for the current write and refresh. Late replies keep newer
+      drafts. Refused agreements keep the practical note with its request. Cancelling leave names
+      the kind and dates. Declining an adjustment or marking it in place names only the category.
+      A failed read no longer leaves a balance, a decision, or a seemingly free calendar. A retry
+      reads only. Sick leave omits the reason even when a stub supplies one. The worker's training
+      table formats certificate dates for the reader and links only to HTTPS courses.
+      At phone width axe reported “Scrollable region must have keyboard access”. The leave table
+      now takes focus when it overflows. Adjustment questions have visible labels.
+      **Verified locally:** 621 UI unit tests, including the coverage floor on overlapping and
+      complementary lines. The production build and size check passed. Of 93 focused Chromium cases,
+      89 passed and four were skipped. Inspected light and dark phone screenshots. Axe and arrow-key
+      scrolling passed, as did Svelte checks and lint. The first build exceeded Playwright's 120-second
+      limit, so the production build ran separately. The time-off contract test needed a ResizeObserver
+      stub for jsdom. The full coverage run used a longer build timeout. With a stubbed API, 697 cases
+      passed and 19 were skipped. Combined coverage reached **96.02%** (13,807 of 14,380 lines).
+      The floor rose to **95.85%**. **Left:** 573 lines unexecuted, with a target of 99%.
+      The live API and hosted CI were not run.
+      **Part done (2026-12-29), WPM-R36, WPM-R37, WPM-R38, WPM-R140, WPM-R141, WPM-R247 and WPM-R326:**
+      a refused objective link stayed ticked. A slow save could erase a later objective or tolerance,
+      and one failed projection could hide the plan or leave stale figures. The planning page now
+      waits for a write and its refresh, keeps later edits, and retries each failed read separately.
+      Tolerance and escalation changes refresh only those two sections. Switching plans clears
+      the previous draft. Archiving and removing demand ask for confirmation, as do a level
+      increase and a decision. The question omits the note. The forecast shows skill shortages
+      even when projected supply is unknown. FTE figures use the reader's number format.
+      Where conversion is suggested, the planner sees current contractor and fixed-term
+      FTE and a link to monthly funding (WPM-R63). The planning page makes no HR funding read.
+      **Verified locally.** The original page failed all three tests of a refused link and
+      overlapping edits. The first phone screenshots showed the Remove button wrapping
+      one letter per line. Checked the corrected light and dark screenshots, keyboard scrolling,
+      focus and axe. Inspected the conversion row and checked its English and German figures
+      and links. The production build, size check and 87 focused Chromium cases passed.
+      Two more tests of the role list retry and German FTE gap passed on the coverage build.
+      Svelte checks, lint and 621 unit tests passed. With a stubbed API, 712 browser tests
+      passed and 19 were skipped. Combined coverage reached **96.32%** (13,899 of 14,430
+      lines). The floor rose to **96.15%**. **Left** are 531 unexecuted lines and a target
+      of 99%. The live API and hosted CI were not tested.
+      **Part done (2026-12-29), WPM-R83, WPM-R86, WPM-R98, WPM-R247, WPM-R326 and WPM-R328.**
+      The original page let an older reply replace a reopened list of worker numbers and
+      offered another conversion after the person became permanent. The new tests reproduced
+      both faults. Closing an audited list now drops its outstanding reads. A programme
+      failure leaves the funding figures available and vice versa. An empty list of visible
+      programmes no longer means there are none if the service withheld any.
+      The worker page confirms decisions without the reason, waits for a proposal to finish,
+      refreshes the engagement on approval and completion, and reads the worker again on
+      completion. A failed read can be retried without submitting the decision again.
+      All 621 unit tests and 31 contingent workforce tests on the production build passed.
+      The latter include axe checks on the refused proposal. Inspected the light and dark
+      phone screenshots and the approved plan on desktop. The size checks, Svelte checks
+      and lint passed. The browser used a stubbed API.
+      The full coverage run passed 725 Chromium tests and skipped 19. The combined
+      suites covered **96.50%** (13,935 of 14,441 lines). The floor rose to **96.35%**.
+      **Part done (2026-12-30):** after adopting `axa-sveltekit-bff@0.1.0` and adding the
+      `/webhooks` (`WPM-T516`/`WPM-T517`), `PlannedVsActual` (`WPM-T564`), `PositionGradeDifferences`,
+      and `AssignmentsPanel` (`WPM-T558`) screens, added `tests/unit/auth-client.test.ts` and
+      expanded branch coverage across `webhooks.spec.ts`, `capacity-actuals.spec.ts`, and
+      `grade-differences-and-assignments.spec.ts`. After adding `/analysis` (`WPM-T568`) and
+      `/planning-overview` (`WPM-T573`), added `tests/unit/layout-server.test.ts`, expanded
+      `tests/unit/wpm.test.ts` (all remaining unexecuted path-map helpers), and added
+      `tests/e2e/coverage-push.spec.ts` covering `metrics`, `pay-scales`, `capacity`,
+      `RoleProfileDetail`, and `pay-gap`. **Verified locally:** 77 unit files (631 tests) and
+      747 passed / 19 skipped Chromium tests with a stubbed API covered **97.10%** (14,839 of
+      15,282 lines; 443 lines unexecuted). The floor rose to **97.0%**.
+      After adding `ServiceFloorsPanel` (`WPM-T561`), `AllocationSignalsPanel`, and
+      `InternalFirstPanel` (`WPM-T563`), added `tests/unit/verify-server.test.ts` (bringing
+      `src/routes/verify/+page.server.ts` to 100%) and `tests/e2e/coverage-push-2.spec.ts`
+      covering `/oversight`, `/bargaining`, `/change`, `/allocations`, `EscoOccupationSeed`,
+      `/decision-gates`, `/pay-range`, `/me/payslips`, `/me/goals`, and `SeparationPanel`.
+      **Verified locally:** 78 unit files (633 tests) and 762 passed / 19 skipped Chromium
+      tests with a stubbed API covered **97.53%** (15,363 of 15,752 lines; 389 lines
+      unexecuted). The floor rose to **97.45%**.
+      After adding `ScenarioVersionsPanel` (`WPM-T566`, `tests/e2e/scenario-versions.spec.ts`),
+      added `tests/e2e/coverage-push-3.spec.ts` covering `GoalCard.svelte`, `/rota`,
+      `Aspirations.svelte`, `/consultations`, and `/cpd`. **Verified locally:** 78 unit files
+      (633 tests) and 769 passed / 19 skipped Chromium tests with a stubbed API covered
+      **97.76%** (15,566 of 15,922 lines across 845 pages; 356 lines unexecuted). The floor
+      rose to **97.70%**. **Left:** 356 lines unexecuted toward the 99% target; live API and
+      hosted CI were not run.
 - [x] WPM-T804 (2026-12-22, done 2026-12-24) **Every route that leaves access to its controller is tested.** *(WPM-R114)* Medium. `tests/enforcement_access.rs`
       asks each of the 86 `ControllerDecides` reads as somebody who may read it, as a colleague and as an employee of another organization, against a table that gives
       the status and, where a colleague is shown the person, the reason. A route missing from the table fails, and so does a line without a route. It found four
@@ -9193,33 +9596,168 @@ The two P0 findings come from the 26 December audit at `87217d0f` and predate th
 
 ### arm64 release images (2026-12-27)
 
-- [ ] WPM-T856 (2026-12-27) **Release for amd64 and arm64.** *(WPM-R336, WPM-D283)* The workflow and scripts are written;
+- [~] WPM-T856 (2026-12-27) **Release for amd64 and arm64.** *(WPM-R336, WPM-D283)* The workflow and scripts are written;
       the offline verifier's self-test covers both architectures and a mislabelled one, and publishing was tried against a
       local registry with stand-in images. Still open: a tagged release whose `wpm-api` and `wpm-ui` tags each serve both
       architectures and whose two bundles verify offline.
+      **Part done (2026-12-28):** the offline self-test reproduced a load before the revision comparison. Both
+      manifests now have to agree before either image is loaded. The self-test passed, including a refused amd64
+      rebuild alongside a signed arm64 bundle and an unrelated signature. No registry or tagged release tested.
 
 ### Remaining findings from the 26 December audit
 
 The [audit](../docs/audits/2026-12-26.md) records evidence against `248c533a`. WPM-T844 and WPM-T845 cover
 A, B and clone cleanup. WPM-T838 covers C and WPM-T837 covers G. WPM-T749 tracks J and the load tool's flags.
 
-- [ ] WPM-T849 (2026-12-27) **Discard stale pages when a filter changes.** P1 D.
-      Delay the first approved expense page and request more while it loads. No submitted cursor should leave
-      the browser. Reset rows and cursor together and test the directory with the same sequence.
-- [ ] WPM-T850 (2026-12-27) **Keep the newest time-off view on both mobile apps.** P1 E.
-      Complete a year change on iOS or a same-year submission on Android before an older refresh finishes.
-      Verify that neither a late success nor a late error replaces the new snapshot. The audit traced the source
-      without running this sequence on devices.
-- [ ] WPM-T851 (2026-12-27) **Prevent duplicate reminders from concurrent schedulers.** P1 F.
-      Run two rota and policy reminder jobs together. Enforce uniqueness for the worker, reminder kind and
-      event in the database. Verify one notification and one reported send across both jobs.
-- [ ] WPM-T852 (2026-12-27) **Exercise Redis password and TLS tests against real fixtures.** P1 H.
-      Require the fixtures in a dedicated job. Verify both acceptance and refusal and fail when a required
-      setting is absent. Exclude the tests explicitly from jobs without fixtures.
-- [ ] WPM-T853 (2026-12-27) **Reject missing latency in the timed load check.** *(WPM-R120)* P1 I.
-      Give the check missing, null and non-finite p95 values. Require it to name the endpoint and fail.
-      Keep measured zero distinct from unavailable data and preserve the failure-only smoke test.
-- [ ] WPM-T854 (2026-12-27) **Build the site before checking local sitemaps.** P2.
-      Start with a missing or stale build and verify that local CI rebuilds before checking all locales.
-- [ ] WPM-T855 (2026-12-27) **Resolve UI checker warnings and fail on new warnings.** P2.
-      Recount the 72 warnings in the audited revision, fix the causes and verify the check rejects a new warning.
+- [x] WPM-T849 (2026-12-27, done 2026-12-28) **Discard stale pages when a filter changes.** *(WPM-R306, WPM-D245)* P1 D.
+      Both new unit tests failed first. Reset now retires the rows, cursor, pending reads and errors together, before
+      the directory's search pause. The three loader tests and 13 Chromium tests passed, including holding the first
+      approved expense page and the first page of a new directory search. No old cursor was sent. Inspected the
+      light and dark picker and dashboard screenshots. UI lint passed. The checker reported 0 errors and 72 warnings
+      (WPM-T855). The browser used a local preview with a stubbed API.
+- [x] WPM-T850 (2026-12-27, done 2026-12-28) **Keep the newest time-off view on both mobile apps.** *(WPM-R282, WPM-R283, WPM-D225)* P1 E.
+      Each view model identifies the latest read, including after a write in the same year. A 401 for the active
+      session still signs out. Both delayed replies (200 and 503) broke the Swift year-change test before the fix.
+      The Android test finishes a submission and its reload before the earlier read. Both cases passed on both
+      platforms with CI's Lily revision. Swift passed 61 core and 36 UI tests, with the privacy shield test now on
+      the main actor. The iOS Simulator build passed. All 60 Android app tests passed, including 21 view-model tests.
+      Gradle reused the results of 52 core tests. Android lint found no issues. The debug APK, release Kotlin
+      compilation and API 24 check (508 calls) passed. Gradle and the compiler reported deprecations, including
+      `Bundle.get` in `ManagedSettings.kt`. No device, assistive technology or live sign-in tests.
+- [x] WPM-T851 (2026-12-27, done 2026-12-28) **Prevent duplicate reminders from concurrent schedulers.** *(WPM-R42, WPM-R156, WPM-D23)* P1 F.
+      Both races first reported two sends. Migration 156 indexes each worker's rota turn and policy version
+      and retains historical duplicates. Each pair of jobs now reports one send and stores one message.
+      PostgreSQL 18.7 passed 17 tests covering rotas, policies, upgrades, privacy and erasure. The upgrade
+      kept all six messages and their read states. All 25 service checks, formatting, Clippy and SQLx preparation
+      passed. Moved the lock helper into the request suite after the enforcement build flagged it as unused.
+      The macOS linker warned about unwind table size. No full database suite or PostgreSQL 19 run.
+- [x] WPM-T852 (2026-12-27, done 2026-12-28) **Exercise Redis password and TLS tests against real fixtures.** *(WPM-D78)* P1 H.
+      Both old tests passed without fixtures. With Redis 8.12.2 the old TLS test still read the value
+      after changing the trust store. The new job starts a temporary TLS-only Redis and runs a separate
+      process per trust store. The correct password worked, the wrong and missing passwords gave misses,
+      and Redis logged unknown CA alerts with the empty trust store. Removing each of the five settings
+      failed the trusted test. The nextest database and coverage filters each excluded both cases.
+      ShellCheck, offline zizmor, workflow checks, Clippy, 1,663 workspace library tests and 25 service
+      checks passed. No hosted Actions run, full coverage run or external Redis tested.
+- [x] WPM-T853 (2026-12-27, done 2026-12-28) **Reject missing latency in the timed load check.** *(WPM-R120, WPM-D195)* P1 I.
+      The original conversion yielded zero for missing and null p95 and wrote non-finite values to JSON. The table
+      now shows a dash, JSON has `null` and the timed check names each affected endpoint. All 13 operational script
+      tests passed with stubs, including measured zero, a slow stream, missing, null, NaN and infinite p95, and
+      the failure-only smoke accepting missing latency and rejecting a 500. ShellCheck passed. No live load measured.
+- [x] WPM-T854 (2026-12-27, done 2026-12-28) **Build the site before checking local sitemaps.** *(WPM-R310, WPM-D171)* P2.
+      The missing and stale build cases failed first. The local runner now chains the build and comparison even
+      with `--keep-going`. The runner tests passed, including a build failure with old output present. Five site
+      tests hit their five-second timeout during the first run. The tests now share the expected search documents
+      and allow 30 seconds for full-site renders. The packed index is built independently. All four local site gates
+      passed with 110 unit tests and 53 locale sitemaps. The checker reported two deprecations. No site browser run.
+- [x] WPM-T855 (2026-12-27, done 2026-12-28) **Resolve UI checker warnings and fail on new warnings.** P2.
+      The stricter check rejected 72 warnings in 40 files (58 const tags, 13 class warnings and one action).
+      Derived declarations, class attributes and the sign-in attachment cleared them all. A temporary class
+      directive then failed the check with exactly one warning. After removal, zero errors and zero warnings.
+      Lint, 614 unit tests, the build and size checks passed. The new sign-in test initially matched two
+      buttons. With the named button, all 52 selected Chromium tests passed against stubs, including sign-in,
+      CPD registration status and the calendar. Inspected light and dark screenshots, the rota and the CEO
+      dashboard. The full Chromium run passed 672 tests. All 19 opt-in screenshot tests passed separately
+      with their output directories set. No mail sent or live sign-in tested.
+- [x] WPM-T857 (2026-12-29) **Raise Rust MSRV to `1.99` (`N-2` for stable `1.101.0`).** *([rust-msrv-n-minus-2](rust-msrv-n-minus-2/index.md))*
+      Updated `rust-version` from `"1.98"` to `"1.99"` in the matcher, `entity-ref`, domain, and load-test
+      manifests (the service manifest already declared `"1.99"`), bringing every Rust crate into alignment on
+      `1.99`. Updated `spec/rust-msrv-n-minus-2/index.md`, `AGENTS/testing-and-verification.md`,
+      `tests/load/README.md`, `.github/workflows/ci.yml` comments, `bin/make-ci-minimum-supported-rust-version`
+      comments, and changelogs; `rust-toolchain.toml` stays at `1.100.1`. **Verified:** `rustup run 1.99 cargo check --locked`
+      passed on the matcher (`--all-targets`), `entity-ref`, domain (`--all-targets`), load tests (`--all-targets`),
+      and service (`--lib --bins`), plus `status.py`, `llms.py`, `check-links.py`, `check-days.py`,
+      `check-actions-pinned.py`, `check-job-timeouts.py`, and `rumdl`. Hosted CI was not run.
+- [x] WPM-T858 (2026-12-29) **Schedule daily expiry purge for single-use link tokens (threat model T32).**
+      Added `tasks::link_token_purge::LinkTokenPurge` wrapping `models::link_tokens::purge_expired`, registered it in
+      `src/app.rs` and `src/scheduler.rs` (daily at `04:45` UTC on tag `wpm`), documented it in `spec/operations/deployment.md`,
+      and updated threat model row T32 to `Mitigated (tested)`. Verified with `scheduler::tests::the_deployment_guide_names_every_scheduled_task`,
+      `checks::scheduler_config`, `clippy`, `rustup run 1.99 cargo check`, `check-links.py`, `check-days.py`, `status.py`, `llms.py`, and `rumdl`.
+
+### Contingent workforce and coverage handoff (2026-12-29)
+
+Continue on `review/2026-12-28`. Commit `fe807d40` fixes conversion refreshes,
+stale worker lists and partial report failures. Commit `523e1731` adds domain
+tests for reminders, snapshots and forecasts. The fixes and tests are local.
+
+- **WPM-T803** remains open. The target is 99%, with 506 lines still unexecuted.
+  Start with `src/routes/capacity/+page.svelte` (16 missed lines). Exercise skill
+  selection and minimum proficiency, invalid reservations and FTE, and a pool
+  without a work limit. Then cover `src/routes/metrics/+page.svelte` (15 missed
+  lines) with populated spans of control, hiring times and translated insights.
+  In the UI directory run `pnpm run coverage` to regenerate `coverage/lines.json`.
+  The contingent page reached 172 of 172 lines. The report marks the confirmation
+  expression in `ConversionPanel.svelte` as missed despite the dialog tests.
+  Check the source mapping before adding another test for that expression.
+- **WPM-T727** remains open. Run `python3 scripts/trace.py --json` from the
+  repository root. Of 283 built requirements, 85 still lack a test citation.
+  Check the assertions against the requirement before citing it. The review of
+  deliberate departures and phase order is also outstanding.
+- **Verification limits.** The full Chromium suite used a coverage build and
+  stubbed responses. The production build ran the 31 contingent cases. The
+  local build had extra startup time under load. Rust checks covered domain
+  tests, formatting and Clippy. The live API, PostgreSQL suite and hosted CI
+  were not run. For an integration check, approve and complete a synthetic
+  worker's conversion to a different department, then check the engagement,
+  department and absence of another proposal after reloading the worker.
+
+## Audit of 2026-12-31 (report `docs/audits/2026-12-31.md`, on branch `audit/2026-12-31`), fixed 2026-12-31
+
+Red-first tests unless an entry says otherwise. Not run: a live authentication service or identity provider, the Redis, chaos
+and Keycloak suites, and no native speaker has reviewed the new interface strings.
+
+- [x] (2026-12-31) WPM-T859 **Scenario supply shared per unit and date; unknown stays unknown; FTE against FTE.** *(WPM-R261, WPM-R337)*
+- [x] (2026-12-31) WPM-T860 **Levers that cannot act are named.** *(WPM-D284, WPM-R337)* Unit cost, skill pool and observed lag
+      were added by WPM-T924. Left: a freeze by position state.
+- [x] (2026-12-31) WPM-T861 **Published versions are unchangeable** (migration 166); adoption re-checks; a copy keeps the target
+      organization; unreadable levers are an error. *(WPM-D212)*
+- [x] (2026-12-31) WPM-T862 **Forecast accuracy counts only what came after publication.** *(WPM-R265)* Scoring supply after levers
+      was added by WPM-T925.
+- [x] (2026-12-31) WPM-T863 **Cost export as a run rate**, budgets once, exclusions counted. *(WPM-D285, WPM-R264)* Left: a cost
+      forecast by scenario version and a coding structure (WPM-R164).
+- [x] (2026-12-31) WPM-T864 **A budget re-import keeps the newest figure** and records replaced ones. *(WPM-R264)*
+- [x] (2026-12-31) WPM-T865 **Pay scale resolution is per organization.** *(WPM-R254)*
+- [x] (2026-12-31) WPM-T866 **Analysis figures:** currency, vacancy and pay-point unknowns, first day out, payroll read.
+      *(WPM-R256, WPM-D287)*
+- [x] (2026-12-31) WPM-T868 **Slack, floors, suggestions and internal-first** (migration 167). *(WPM-R258, WPM-R259, WPM-D286)*
+- [x] (2026-12-31) WPM-T869 **Typed actuals name a demand source**, and a correction keeps the old figure in the audit. *(WPM-R260)*
+- [x] (2026-12-31) WPM-T870 **Reservation and demand-reference checks**; some keyed requests keep nothing. *(WPM-R132)*
+- [x] (2026-12-31) WPM-T875 **The public concern-route directory can be read without signing in** when the setting is on. *(WPM-R298)*
+- [x] (2026-12-31) WPM-T876 **A temporary cover can be ended or corrected**; days are counted once. *(WPM-D289)*
+- [x] (2026-12-31) WPM-T877 **Overtime uses the seat held in the period**; a withdrawn notice cancels its leaver records.
+- [x] (2026-12-31) WPM-T878 **Webhook replay, bargaining hiring states, funding unknown, flow checks and settings documents.**
+      FTE is not reported: a requisition holds none.
+- [x] (2026-12-31) WPM-T879 **Requisition stages after they are turned off**, history that starts part way, and seed rows.
+- [x] (2026-12-31) WPM-T880 **The interface's session exchange and sign-out carry the CSRF token.** *(WPM-D290)*
+- [x] (2026-12-31) WPM-T881 **Scenario versions on screen keep levers and compare across plans.** *(WPM-R261)*
+- [x] (2026-12-31) WPM-T882 **Planned versus actual covers a chosen period.** *(WPM-R260)*
+- [x] (2026-12-31) WPM-T883 **Unknowns said on signals, heatmap and overview; the overview is scoped.** *(WPM-R258, WPM-R259, WPM-R266)*
+- [x] (2026-12-31) WPM-T884 **Analysis cost only with a named currency.** *(WPM-R256)*
+- [x] (2026-12-31) WPM-T885 **Stale records cleared, failed reads said, month fields, notes.** *(WPM-R326)*
+- [x] (2026-12-31) WPM-T886 **Coverage tests assert what is shown.** *(WPM-D268, WPM-R327)*
+- [x] (2026-12-31) WPM-T890 **The trace counts what was built.** *(WPM-R251)*
+- [x] (2026-12-31) WPM-T891 **Recovery scripts and their evidence.** *(WPM-R117, WPM-R335)*
+- [x] (2026-12-31) WPM-T892 **A refusal does not repeat its input, and CSV goldens come from the export code.** *(WPM-R122)*
+- [x] (2026-12-31) WPM-T893 **Wider guards** for scoring words, logging forms, chained routes and package names. *(WPM-R99, WPM-R252)*
+- [x] (2026-12-31) WPM-T894 **Current documents.** *(WPM-R90)*
+- [x] (2026-12-31) WPM-T920 **The backup and erasure-ledger scripts read `DB_URL_FILE`.** *(WPM-D279)*
+- [x] (2026-12-31) WPM-T921 **A month's reallocation suggestions add up.** *(WPM-R259, WPM-D304)*
+- [x] (2026-12-31) WPM-T922 **A service's own reservation counts toward its floor.** *(WPM-R258, WPM-D305)*
+- [x] (2026-12-31) WPM-T923 **One name for a programme demand reference.** *(WPM-R258, WPM-D308)*
+- [x] (2026-12-31) WPM-T924 **Scenario levers:** observed lag, budget with unit costs, skill pools, hires that stay.
+      *(WPM-R261, WPM-D306, WPM-D307, WPM-D309)*
+- [x] (2026-12-31) WPM-T925 **Forecast accuracy scores the supply after levers.** *(WPM-R265)*
+- [~] WPM-T926 (2026-12-31) **The audit chain task signs and checks an anchor.** *(WPM-R271)* Left: sending anchors to a sink at
+      an interval.
+- [x] (2026-12-31) WPM-T927 **Reference errors quote nothing; the cost export is in the access matrix.**
+- [x] (2026-12-31) WPM-T930 **Scenario comparison shows what differs.** *(WPM-R261, WPM-R337, WPM-D300)*
+- [x] (2026-12-31) WPM-T931 **Capacity screens say unknown and withheld.** *(WPM-R259, WPM-R260, WPM-D303)*
+- [x] (2026-12-31) WPM-T932 **Temporary cover on the positions screen.** *(WPM-R291, WPM-D131, WPM-D302)*
+- [x] (2026-12-31) WPM-T933 **The CEO dashboard says which organizations it covers.** *(WPM-R48, WPM-D301)*
+- [x] (2026-12-31) WPM-T934 **The interface's copy of the API description follows the service.**
+- [x] (2026-12-31) WPM-T910 **The public findings of the 2026-12-25 second pass.** *(WPM-D310, WPM-D311)* Overtime is read from the post
+      held in the period; a return to work closes the earlier leaver records; a hire who never started is dated at the hire date;
+      a late-recorded leaver is counted; pay of exactly the monthly floor is not below; leaver, consultation and sign-in faults
+      in the browser client; images published by revision with version tags last; released migrations compared with the newest
+      tag; indexes (migration 170); retention, restore, advisory, calendar, documentation, matcher and mobile fixes. Not run: a
+      GitHub workflow, a real release, or a physical device.

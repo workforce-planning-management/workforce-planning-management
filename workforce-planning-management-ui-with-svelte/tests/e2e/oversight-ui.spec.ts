@@ -659,7 +659,7 @@ test.describe("entering capacity", () => {
       .getByTestId("claim-programme")
       .fill("thing:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
     await page.getByTestId("claim-pool").selectOption(POOL);
-    await page.getByTestId("claim-month").fill("2026-12-01");
+    await page.getByTestId("claim-month").fill("2026-12");
     await page.getByTestId("claim-fte").fill("1.5");
     await page.getByTestId("save-claim").click();
     await expect.poll(() => claims.length).toBe(1);

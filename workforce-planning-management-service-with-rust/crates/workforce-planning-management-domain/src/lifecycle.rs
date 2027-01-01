@@ -24,21 +24,95 @@ pub const WORKER: &[(&str, &str)] = &[
     ("onboarding", "terminated"), // failed pre-start (e.g. right-to-work)
 ];
 
-/// The legal requisition transitions (WPM-R1).
+/// The legal requisition transitions when optional stages (`proposed`, `funded`, `evaluating`) are off (WPM-R1, WPM-R292).
 pub const REQUISITION: &[(&str, &str)] = &[
     ("draft", "open"),
     ("open", "interviewing"),
+    ("open", "draft"),
+    ("interviewing", "open"),
     ("interviewing", "offer"),
+    ("offer", "accepted"),
     ("offer", "filled"),
     ("offer", "interviewing"), // offer declined, back to the panel
+    ("accepted", "filled"),
+    ("accepted", "offer"),
     ("draft", "cancelled"),
     ("open", "cancelled"),
     ("interviewing", "cancelled"),
     ("offer", "cancelled"),
+    ("accepted", "cancelled"),
 ];
 
-/// The requisition states in which people apply and are hired (WPM-R324): it has been opened, and is neither filled nor cancelled.
-pub const HIRING: &[&str] = &["open", "interviewing", "offer"];
+/// The legal requisition transitions when optional stages (`proposed`, `funded`, `evaluating`) are on (WPM-R292).
+/// A requisition cannot reach `open` without passing `proposed` and `funded`, and passes `evaluating` between
+/// `interviewing` and `offer`.
+pub const REQUISITION_EXTENDED: &[(&str, &str)] = &[
+    ("draft", "proposed"),
+    ("proposed", "funded"),
+    ("proposed", "draft"),
+    ("funded", "open"),
+    ("funded", "proposed"),
+    ("open", "interviewing"),
+    ("open", "funded"),
+    ("interviewing", "evaluating"),
+    ("interviewing", "open"),
+    ("evaluating", "offer"),
+    ("evaluating", "interviewing"),
+    ("offer", "accepted"),
+    ("offer", "filled"),
+    ("offer", "evaluating"),
+    ("offer", "interviewing"),
+    ("accepted", "filled"),
+    ("accepted", "offer"),
+    ("draft", "cancelled"),
+    ("proposed", "cancelled"),
+    ("funded", "cancelled"),
+    ("open", "cancelled"),
+    ("interviewing", "cancelled"),
+    ("evaluating", "cancelled"),
+    ("offer", "cancelled"),
+    ("accepted", "cancelled"),
+];
+
+/// Select the legal requisition transition table for whether optional stages are enabled (WPM-R292).
+#[must_use]
+pub const fn requisition_transitions(
+    optional_stages: bool,
+) -> &'static [(&'static str, &'static str)] {
+    if optional_stages {
+        REQUISITION_EXTENDED
+    } else {
+        REQUISITION
+    }
+}
+
+/// Stage rank for detecting backward returns in the requisition pipeline (WPM-R292).
+fn requisition_stage_rank(status: &str) -> Option<u8> {
+    match status {
+        "draft" => Some(0),
+        "proposed" => Some(1),
+        "funded" => Some(2),
+        "open" => Some(3),
+        "interviewing" => Some(4),
+        "evaluating" => Some(5),
+        "offer" => Some(6),
+        "accepted" => Some(7),
+        "filled" => Some(8),
+        _ => None,
+    }
+}
+
+/// Whether moving a requisition from `from` to `to` is a backward return to an earlier stage (WPM-R292).
+#[must_use]
+pub fn is_requisition_return(from: &str, to: &str) -> bool {
+    matches!(
+        (requisition_stage_rank(from), requisition_stage_rank(to)),
+        (Some(a), Some(b)) if b < a
+    )
+}
+
+/// The requisition states in which people apply and are hired (WPM-R324, WPM-R292): it has been opened, and is neither filled nor cancelled.
+pub const HIRING: &[&str] = &["open", "interviewing", "evaluating", "offer", "accepted"];
 
 /// Whether one more person can be hired against a requisition, given its state, its headcount and how many are hired
 /// already (WPM-R324).
@@ -128,7 +202,8 @@ pub fn is_ended(status: &str) -> bool {
 }
 
 /// The first day out of work of somebody whose employment ends (WPM-R323): the day after their last day. The last day is the one
-/// `stated`, else the one on the leaver record. With neither, they are out from `today`.
+/// `stated`, else the one on the leaver record. With neither, somebody who `never_started` is out from their first day, so has no
+/// day of employment, and anybody else from `today`.
 ///
 /// # Errors
 ///
@@ -139,9 +214,10 @@ pub fn first_day_out(
     leaver_record: Option<Date>,
     hired_on: Date,
     today: Date,
+    never_started: bool,
 ) -> Result<Date, String> {
     let Some(last_day) = stated.or(leaver_record) else {
-        return Ok(today);
+        return Ok(if never_started { hired_on } else { today });
     };
     if last_day < hired_on {
         return Err(format!(
@@ -158,6 +234,21 @@ pub fn first_day_out(
         .map_err(|_| "the last day is the end of the calendar".to_string())
 }
 
+/// A last day nobody stated is not believed over work recorded after it (WPM-R323): `out_from` is the first day out of work it
+/// gives, and `latest_worked` the newest day with time recorded.
+///
+/// # Errors
+///
+/// A human-readable refusal, asking for the last day, when time is recorded on or after `out_from`.
+pub fn check_implied_last_day(out_from: Date, latest_worked: Option<Date>) -> Result<(), String> {
+    match latest_worked {
+        Some(worked) if worked >= out_from => Err(format!(
+            "time is recorded on {worked}, after the last day the record gives: state last_day"
+        )),
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,21 +258,39 @@ mod tests {
     fn employment_ends_after_the_stated_last_day_else_the_leaver_records_else_today() {
         let day = |d| crate::dates::ymd(2026, 7, d).unwrap();
         let (hired, today) = (day(1), day(20));
-        let out = |stated, record| first_day_out(stated, record, hired, today);
+        let out = |stated, record| first_day_out(stated, record, hired, today, false);
         assert_eq!(out(Some(day(10)), Some(day(15))), Ok(day(11)));
         assert_eq!(out(None, Some(day(15))), Ok(day(16)));
         assert_eq!(out(None, None), Ok(today));
         // The first and the last day it may be: a job of one day, and a last day of today.
         assert_eq!(out(Some(hired), None), Ok(day(2)));
         assert_eq!(out(Some(today), None), Ok(day(21)));
-        let before = first_day_out(Some(day(1)), None, day(2), today).unwrap_err();
+        let before = first_day_out(Some(day(1)), None, day(2), today, false).unwrap_err();
         assert!(before.contains("before the first day"), "{before}");
         for refused in [out(Some(day(21)), None), out(None, Some(day(21)))] {
             assert!(refused.unwrap_err().contains("still to come"));
         }
-        // Somebody who never started has no last day, and their hire date may be in the future.
-        assert_eq!(first_day_out(None, None, day(25), today), Ok(today));
-        assert!(first_day_out(Some(Date::MAX), None, hired, Date::MAX).is_err());
+        // Somebody who never started was employed on no day, and their hire date may be in the future.
+        for hire in [hired, day(25)] {
+            assert_eq!(first_day_out(None, None, hire, today, true), Ok(hire));
+        }
+        // A day somebody states, or a leaver record gives, still stands.
+        assert_eq!(
+            first_day_out(Some(day(3)), None, hired, today, true),
+            Ok(day(4))
+        );
+        assert!(first_day_out(Some(Date::MAX), None, hired, Date::MAX, false).is_err());
+    }
+
+    #[test]
+    fn an_unstated_last_day_is_refused_when_time_is_recorded_after_it() {
+        let day = |d| crate::dates::ymd(2026, 7, d).unwrap();
+        assert_eq!(check_implied_last_day(day(11), None), Ok(()));
+        assert_eq!(check_implied_last_day(day(11), Some(day(10))), Ok(()));
+        for worked in [day(11), day(12)] {
+            let refused = check_implied_last_day(day(11), Some(worked)).unwrap_err();
+            assert!(refused.contains("state last_day"), "{refused}");
+        }
     }
 
     #[test]
@@ -222,7 +331,10 @@ mod tests {
     #[test]
     fn a_hire_needs_a_hiring_requisition_with_headcount_left() {
         for status in tokens::REQUISITION_STATUSES {
-            let hiring = matches!(*status, "open" | "interviewing" | "offer");
+            let hiring = matches!(
+                *status,
+                "open" | "interviewing" | "evaluating" | "offer" | "accepted"
+            );
             assert_eq!(check_hire(status, 1, 0).is_ok(), hiring, "{status}");
         }
         assert!(check_hire("open", 2, 1).is_ok());

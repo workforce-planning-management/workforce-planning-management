@@ -9,6 +9,7 @@ use jiff::Timestamp;
 mod adjustments;
 mod ai_register;
 mod allocations;
+mod analysis_signals;
 mod announcements;
 mod appraisals;
 mod assessments;
@@ -18,6 +19,7 @@ mod audit_export;
 mod bargaining;
 mod capacity;
 mod change;
+mod concern_routes;
 mod concurrent_writes;
 mod consultations;
 mod contacts;
@@ -39,6 +41,7 @@ mod ergonomics;
 mod escalations;
 mod expenses;
 mod extractors;
+mod financial_planning;
 mod grades;
 mod health_detail;
 mod hr;
@@ -66,6 +69,7 @@ mod pay_transparency;
 mod payroll;
 mod phone_forms;
 mod plan_views;
+mod planning_followups;
 mod plpgsql_check;
 mod policies;
 mod policy_loading;
@@ -87,6 +91,7 @@ mod tolerances;
 mod webhooks;
 mod wellbeing;
 mod workforce;
+mod workforce_analysis;
 
 /// A fresh synthetic `person:` URN.
 pub fn a_person() -> String {
@@ -270,4 +275,49 @@ pub(crate) async fn ddl(ctx: &axa::AppContext, sql: &str) {
                 .expect("the DDL runs");
         }
     }
+}
+
+/// WPM-T851. Let both jobs finish reading, then release both inserts together.
+/// A SHARE lock permits the old history lookup but blocks the writes.
+async fn race_reminders<F>(ctx: &axa::AppContext, run: impl Fn() -> F)
+where
+    F: std::future::Future<Output = axa::Result<usize>>,
+{
+    let mut tx = workforce_planning_management::db::pool(ctx)
+        .begin()
+        .await
+        .unwrap();
+    sqlx::query("LOCK TABLE notifications IN SHARE MODE")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let (first, second, ()) = tokio::join!(run(), run(), async {
+        wait_for_blocked_clients(&mut tx, 2).await;
+        tx.commit().await.unwrap();
+    });
+    let mut sent = [first.unwrap(), second.unwrap()];
+    sent.sort_unstable();
+    assert_eq!(sent, [0, 1], "only the inserting job counts the reminder");
+}
+
+/// Count only clients waiting for this connection's lock. Other requests and
+/// parallel suites on the same PostgreSQL server cannot release the test early.
+async fn wait_for_blocked_clients(connection: &mut sqlx::PgConnection, expected: i64) {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(DISTINCT pid) FROM pg_locks
+                 WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))",
+            )
+            .fetch_one(&mut *connection)
+            .await
+            .unwrap();
+            if waiting == expected {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the expected clients reached the held lock");
 }

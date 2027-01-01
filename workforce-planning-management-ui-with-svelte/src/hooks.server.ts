@@ -5,7 +5,7 @@ import type { Handle, HandleFetch } from "@sveltejs/kit/hooks";
 // The browser never reads the cookie; only the SvelteKit server does,
 // and only the server talks to the services (WPM-T18, per
 // `agents/share/authentication-sessions.md`).
-import { readSessionId } from "#lib/server/session.js";
+import { readCsrfToken, readSessionId } from "#lib/server/session.js";
 import {
   AUTH_API_URL,
   WORKFORCE_PLANNING_MANAGEMENT_API_URL,
@@ -44,6 +44,7 @@ function isUnprefixed(pathname: string): boolean {
 
 export const handle: Handle = async ({ event, resolve }) => {
   event.locals.sessionId = readSessionId(event.cookies, event.url);
+  event.locals.csrfToken = readCsrfToken(event.cookies, event.url);
 
   const { pathname, search } = event.url;
   const { locale } = splitLocale(pathname);
