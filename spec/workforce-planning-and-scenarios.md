@@ -1,7 +1,7 @@
 # Workforce planning depth: configurable pay scales, analysis, services, and versioned scenarios
 
 Proposed 2026-11-20 from customer feedback ([plan.md](plan.md) section X). Requirements **WPM-R254–R266**, **WPM-R275** and **WPM-R276**,
-decisions **WPM-D207–D213**, tasks **WPM-T553–T573** and **WPM-T596–T601** in [tasks.md](tasks.md). **Partially built (2026-12-20):** WPM-T596–T598 and T601 are done, WPM-T558 and T599 are part done, and the remaining tasks are open.
+decisions **WPM-D207–D213**, tasks **WPM-T553–T573** and **WPM-T596–T601** in [tasks.md](tasks.md). **Partially built (2026-12-31):** some of these tasks are done, some part done and the rest open; [tasks.md](tasks.md) says which.
 The owner decided on 2026-11-20 that **WPM tracks per-person allocation** (WPM-D211, R275); the other decisions are still the
 owner's to confirm. It extends [strategic-workforce-planning.md](strategic-workforce-planning.md) (plans, forecast, gaps),
 [delivery-capacity.md](delivery-capacity.md) (pools, demand, start check), [positions.md](positions.md) (establishment,
@@ -55,7 +55,8 @@ a local scale needs no release.*
   order, a value in minor units, and the years on it before eligibility to progress (or none). Allowances are named values.
 - **A draft, then a publication.** A draft is edited freely. Publishing needs a **second authorized person** (maker and checker,
   never the same) and makes the version **immutable**. A correction is a new version that names what it corrects, so every past
-  figure stays checkable (the intent of WPM-D38 is kept: values are transcribed from a source, never derived by applying a
+  figure stays checkable. A scale is resolved for one organization: its own versions before the shared ones, never another's,
+  and retiring a correction does not put what it corrected back in force (the intent of WPM-D38 is kept: values are transcribed from a source, never derived by applying a
   percentage, though the form may *offer* an uplift as a draft for a person to check against the source).
 - **Who.** A new policy action `pay_scale_admin`, held by HR or payroll as the deployer configures. Everyone signed in reads a
   published scale, as today. Every create, edit, publish, and retirement is audited; a draft is visible to administrators only.
@@ -87,10 +88,31 @@ organizational unit, cost centre, and engagement basis.*
 - **Every cell has the floor** (10 by default, as elsewhere). Because a combination can isolate a person by subtraction, the pure
   core also applies **complementary suppression**: where withholding one cell leaves it derivable from a row or column total,
   the next smallest cell in that row or column is withheld too (WPM-D209).
+- **A withheld figure is not a sum of shown ones** (WPM-D286): no withheld cell, marginal or grand total is a linear
+  combination of the figures shown, and the people a shown total leaves in withheld cells are none or at least the floor. A
+  **filtered** answer is checked together with the same question asked without the filter, so the two do not give a withheld
+  figure or a filtered-out group under the floor. **Not defended:** a reader can narrow a withheld figure to a range, and may
+  difference answers to different questions (two filters, other dimensions, another date or floor, another report).
 - **Cost** is a measure only for callers who may read salaries (the plan cost rule); others see `withheld`. Cost is derived from
-  salary or, where asked, from the post grade on the configured scale, and the answer names its basis.
-- Every analysis call is audited with its dimensions and filters, never its cells.
+  salary or, where asked, from the post grade on the configured scale, and the answer names its basis and its `currency`. Where
+  the salaries in scope use **more than one currency**, or one has none recorded, every cost figure is `unknown` and `currency`
+  is null. On the post-grade basis the grade is the post's own (the assignment's), never the holder's; a grade with **no recorded
+  pay point is not costed** (WPM-R255).
+- **Vacancy** is the establishment's: budget less held, part-filled posts included (R152). A post records no role,
+  organizational unit or engagement basis, so vacancy under one of those, or filtered by one, is `unknown` wherever a post
+  could belong. Posts record today's state only, so for any other date vacancy (and the post-grade cost that includes it) is
+  `unknown`.
+- A worker is counted on a date as everywhere else: `terminated_on` is the first day out (WPM-R2).
+- **Who may ask** (WPM-D287): the query reads and changes nothing, so it is a read. HR, payroll, service and administrator
+  callers may ask it, and a caller the policy lets write; others are refused. Under the reference policy payroll sees cost and
+  HR does not.
+- Every analysis call is audited with its dimensions and filters, never its cells; its answer is not kept for an
+  `Idempotency-Key`.
 - **Not done:** saved views; charts beyond a table and a bar chart; export (R264 is the financial export).
+
+- **On screen** (WPM-T884, 2026-12-31): a cost is shown only with the currency the answer names. With none (it is unknown, or
+  the rows mix currencies) the page says so and shows no amount and no cost bars; it never assumes one. Changing organization
+  takes the table down, and a late answer for the earlier one is dropped.
 
 ### WPM-R257 — Organizational units and service delivery models
 
@@ -115,26 +137,50 @@ below.*
 - A service may be marked **critical** with a **floor** per pool: the FTE it needs to run safely. The capacity view reports
   `below_floor` for any month where the pool's supply, after the active demand of everything else, would leave a critical
   service under its floor. That is the bottleneck warning; it never blocks a claim.
-- The operations reservation (R56) can be broken down by service, so "kept for running live services" says which.
+- The operations reservation (R56) can be broken down by service, so "kept for running live services" says which. A pool's
+  reservation is not lowered under what its service slices add up to; the update is refused. A service's own slice **counts
+  toward its own floor**, in the capacity view, the conflicts and what slack keeps back, and toward no other service's
+  (WPM-D305). Each floor's answer says how much is held for it (`own_reservation_centi`).
+- A demand reference is kept without surrounding spaces, and a programme has one name: `programme:<id>`, as it may be typed,
+  is kept and compared as the family's `thing:<id>` (WPM-D308), so a claim, a decision, an actual and an allocation for one
+  programme meet, and so does a service's claim its own floor.
 - ITIL (Version 5) terms (product, service, value stream) are **mapped by name** where the deployer uses them; no licensed text
-  is copied (WPM-D100).
+  is copied (`WPM-D100`; see [docs/itil-terminology-map.md](../docs/itil-terminology-map.md)).
 
 ### WPM-R259 — Allocation signals and reallocation suggestions
 
 *As a planner I can see where capacity is over-committed, under-used, or in conflict, and what could move.*
 
 - **Under-use:** a pool-month whose committed demand is below a configured share of supply (default 80%) reports `slack` with the
-  FTE amount. A pool with no demand recorded is `unknown`, not slack (WPM-D46).
+  FTE amount. The share is the organization's (`slack_threshold_bp` on the capacity settings, WPM-D286). Committed demand is the
+  active demand plus **what a critical floor needs and its service does not itself claim** (R258), so slack is never what a
+  critical service needs. A pool-month with no proposed or active claim recorded **for that month** is `unknown`, not slack
+  (WPM-D46).
 - **Conflict:** two active claims that together put a critical service below its floor (R258) are listed as a conflict, naming
-  the claims, never people.
+  the claims, never people. Where a partner who has not answered for the month could still cover the gap, the conflict is
+  `unknown`, with no shortfall, as the capacity view says.
 - **Reallocation suggestions:** for each `over` pool-month, pools with `slack` the same month whose members hold the over pool's
-  required skills at its minimum proficiency, with the FTE that could move. A suggestion carries its evidence and is never applied
-  automatically (WPM-D28, WPM-D50).
+  required skills at its minimum proficiency, with the FTE that could move. **Nobody counted in a pool that is over that month
+  is offered.** A suggestion carries its evidence and is never applied automatically (WPM-D28, WPM-D50). The suggestions of a
+  month **add up** (WPM-D304): no pool gives more than its free FTE, no person more than their own however many pools count
+  them, and no over pool is offered more than its shortfall; a pair that nothing is left for is not listed.
 - **Internal first** (WPM-D210): a partner request (R58) or a contractor requisition (R82) shows the internal slack that matches
-  its pool or role profile. Proceeding despite slack needs a recorded reason, kept with the decision; nothing is refused.
+  its pool or role profile (members who hold the role, or its required skills). The total counts each person's time once. Where
+  nothing matches and a pool that could have matched has no known standing, the answer is `unknown`, not zero. The named pool
+  must be the organization's and the named role must exist. Proceeding despite slack needs a recorded reason, kept with the
+  decision and the share it was judged by; a request cannot choose that share. Nothing is refused for having slack.
 - Person-level over-allocation, availability, and clashes with leave are R275. A reallocation suggestion may list the
   **available people** who hold the skill, as evidence behind the lever (WPM-D28): in name order, never ranked or scored, and
   only to callers who may read allocations.
+
+- **On screen** (WPM-T883, T885, 2026-12-31): the signals view counts the pool-months with no known result and says so beside
+  the list; it says "no slack" only when nothing is slack **and** nothing is unknown. A heatmap cell whose floor could not be
+  checked is marked. Changing organization takes the signals, the floors and their forms down before the next answer arrives,
+  and the internal-first evidence is dropped when anything it was asked about changes.
+- **Unknowns and the threshold on screen** (WPM-T931, WPM-D303, 2026-12-31): a conflict whose standing is unknown says that a
+  partner has not answered, never a figure; an internal-first answer that is unknown says so, not "no slack", and a kept
+  decision with no matched figure shows it as unknown. The signals view sets the organization's slack threshold, sending the
+  work-in-progress limit in force along with it so that saving one does not clear the other.
 
 ### WPM-R260 — Planned versus actual, at pool level
 
@@ -142,11 +188,21 @@ below.*
 
 - **Actuals are aggregates per pool, demand source, and month**: FTE used, entered by the pool owner or received from PPM through
   the bridge (PPM owns project actuals). Each figure carries its source and when it was recorded. A month with none is `unknown`.
+  The source is named as a demand claim names one (never a person or a worker). Only the service itself may record a figure as
+  `ppm`; a correction keeps the replaced figure in the audit log.
+- Where planned is the sum of confirmed allocations, a reader who may not read named allocations (R275) sees it only for a month
+  with at least the floor of people; otherwise the plan and the variance are `withheld`, as are the totals that would give them
+  back (WPM-D211).
 - The view shows planned and actual, and the variance, per month and cumulative. **Planned** is the active claim, or, where
   the pool tracks allocation, the sum of confirmed allocations (R275), and the view says which.
 - **Actuals stay aggregates** for now: WPM records who is *planned* to work on what, not what each person *did*. Per-person
   actual effort would be a timesheet; the owner's decision covers allocation, and timesheets remain out (WPM-D211). Deriving
   actuals from time entries is not done, because they record attendance and overtime, not what the time was spent on.
+
+- **On screen** (WPM-T882, 2026-12-31): the reader picks the first and last month (the last twelve by default, at most 36), and
+  an actual is entered for a month, always as the pool owner's figure; a figure from PPM arrives only through the bridge.
+  Nothing is filled in as zero, and changing organization clears the table and a half-typed figure. A withheld month reads
+  `Withheld`, with a note that it is not zero (WPM-T931).
 
 ### WPM-R275 — Per-person allocation
 
@@ -240,6 +296,46 @@ over-allocated, who is available, and where an allocation clashes with leave.* (
 - **Comparison**: two to four versions side by side, with the difference in each impact (R262) and in each lever.
 - At most one plan is `active` per organization (R36); a scenario is never active until a person adopts it, which archives the
   previous active plan with its versions.
+- **As built** (WPM-T565, T566, corrected by WPM-T859 to T861, and WPM-T924). The lines of one unit and target date share
+  that unit's projected supply, in priority order; a shortage is taken once, from spare supply first. Demand is measured in FTE
+  where every line of the unit and date states one, and in headcount otherwise. A budget change in another currency than the
+  plan's budget is refused.
+  - **Hires stay** (WPM-D309): a hire funded for one date fills a seat of the unit at every later date it has landed by, and
+    costs nothing more there. A version's total unmet is, for each unit, the most it is short at any one date, summed over
+    units, so a seat short at two dates is one seat.
+  - **Recruitment lag** (WPM-D306): a lag a lever states wins. Where none does, the lag is the median time to fill of the
+    organization's requisitions filled in the last 24 months, in calendar months rounded up (at most 36): those of the line's
+    role when there are at least five, else those of its department, else all of them; with fewer than five it is unknown,
+    and no hire lands on time. The answer names the source and how many requisitions it rests on.
+  - **Budget** (WPM-D307): what one hire a year costs is what the cost view says it costs (the roles' benchmark median, else
+    the department's average over at least five salaries, plus the plan's on-cost, in the plan's budget currency). The plan's
+    budget, and a change to it, is set against the hires only when **every** line that needs hires has such a cost; otherwise
+    the answer says it did not act. Those figures rest on salaries, so only a reader of salaries is sent them: anyone else
+    sees the forecast worked out without unit costs, which says so.
+  - **Skill pool shortage**: it falls on the lines whose role profile the pool lists (a pool that counts people by skill alone
+    lists no role).
+  - A freeze by position state is not built.
+
+### WPM-R337 — A planning answer says what it does not know and what did not act
+
+*As a planner I can trust that a figure was worked out and a lever that is listed as applied was.*
+
+- Where a unit's supply cannot be projected, its lines' unmet FTE is unknown (`null`), and so is the version's total, the
+  unmet line count and every difference from them. An unknown is never shown as zero or as all of the demand.
+- A lever is listed as applied only if it was evaluated against the demand lines; every other lever is listed as not applied,
+  with why.
+- Stored levers that cannot be read are an error, never an empty set.
+- A published version is never changed: a save that meets a publication opens the next version or is refused (`409`), and the
+  database refuses any change to a published row.
+
+- **Comparison on screen** (WPM-T930, WPM-D300, 2026-12-31): beside each version after the first chosen, the differences in
+  target headcount and unmet FTE, the levers only it has, the levers only the first has, and whether the priority order differs.
+  An unknown figure or difference reads "unknown". A save, publication or adoption refused because the plan changed reads the
+  versions again.
+- **On screen** (WPM-T881, 2026-12-31): the levers form opens only once the draft's saved levers have been read, and lists them.
+  Saving sends the whole set, changing only the hiring freeze for everyone and the default recruitment lag, so every other lever
+  is kept. Publishing asks first. Versions picked for comparison stay picked across plans, up to four, and can be removed. An
+  unknown unmet total reads as unknown, levers that were not applied are listed, and a read that fails can be tried again.
 
 ### WPM-R262 — Impact analysis per scenario version
 
@@ -274,6 +370,14 @@ over-allocated, who is available, and where an allocation clashes with leave.* (
   salaries; every export audited.
 - **Import**: budget envelopes per cost centre and month (amount and currency), dated and sourced, which the cost impact (R262)
   is measured against. An import that names an unknown or closed cost centre is refused line by line, never partly guessed.
+  A figure dated before the one in force is refused the same way, and a replaced figure is kept on the audit trail.
+- **As built** (WPM-D285): the export is the **current salary run rate**, today's employed workforce repeated for each month, by
+  cost centre and staff group. **Not built:** a cost forecast by scenario version (a `scenario_version_pid` is refused) and the
+  financial code (no coding structure is configured, so it is `null`). Employer on-cost is added only when the request states
+  it (`on_cost_bp`). People with no salary or a salary in another currency are counted as left out. Each budgeted cost centre
+  has its budget and variance **once a month**, apart from the staff-group rows, including a budget with nobody against it; the
+  cost is unknown when a group in the centre is withheld or anyone in it is left out, and the variance is also unknown when
+  on-cost is not stated.
 - No ledger posting; WPM states figures and a finance system owns the books (as R164).
 
 ### WPM-R265 — Forecast accuracy is measured
@@ -283,6 +387,12 @@ over-allocated, who is available, and where an allocation clashes with leave.* (
 - Every published version (R261) keeps its forecast. When snapshots (R35) exist for a forecast month, the view shows forecast
   against actual headcount and FTE per unit, and the mean absolute error, with the number of months compared.
 - Too few months compared is `insufficient_history`, not an accuracy figure (WPM-D27).
+- Only target dates and snapshots after the day of publication are compared. What is compared is the **baseline** supply the
+  version preserved, before any lever, and the answer says so (`measures`).
+- Beside it, **`with_levers`** scores the supply the levers leave: the baseline less the shortages that fall on the unit, with
+  the funded hires that have landed by the date, in the measure the unit and date were worked out in (the other is unknown).
+  It is `null` for a version published before that supply was kept (WPM-T925). A reader who may not read salaries is scored
+  the supply worked out without unit costs.
 
 ### WPM-R266 — A planning overview
 
@@ -291,6 +401,9 @@ over-allocated, who is available, and where an allocation clashes with leave.* (
 - A read-only page: headcount and FTE now, vacancy, pools `over`, `slack`, and `below_floor` in the next three months, critical
   roles with no bench, and the active plan's gap. Each tile names its as-of time and links to the view behind it.
 - "Real time" means **derived on read** from current records, not a stream; snapshots are dated.
+
+- **On screen** (WPM-T883, 2026-12-31): the overview asks for succession gaps and workforce figures of the chosen organization
+  only, and counts the pools whose floor could not be checked rather than leaving them out of sight.
 
 ## Design decisions (decided by the owner, 2026-11-22; WPM-D211 on 2026-11-20)
 
@@ -302,6 +415,12 @@ over-allocated, who is available, and where an allocation clashes with leave.* (
 - **WPM-D209 Combined analysis suppresses by complement.** A per-cell floor alone is not enough once dimensions combine, because
   totals let a hidden cell be recovered. Withhold the next smallest cell so no withheld cell is derivable from what is shown, and
   cap dimensions at three. Rejected: free slicing with a floor only.
+- **WPM-D286 What is withheld is decided on the whole answer, and what decides a duty is set by the organization.** Extends
+  WPM-D209: hiding the neighbour of a lone hidden cell is not enough, since several totals together can give one back, so a
+  withheld figure must not be a linear combination of the shown ones. The slack share that decides whether a reason is needed
+  is a setting of the organization, recorded with each decision, not a parameter of the request.
+- **WPM-D287 A query that only reads is a read.** The workforce analysis is a `POST` because of its shape; it is classified as a
+  read, and the handler keeps its audience (R256), so payroll can ask without a write permission.
 - **WPM-D210 Internal first is evidence, not a block.** The check shows matching internal slack and asks for a reason; the
   person decides, as with the start check (WPM-D50).
 - **WPM-D211 WPM tracks per-person allocation; it does not track per-person effort.** *Decided by the owner, 2026-11-20.*
@@ -313,6 +432,37 @@ over-allocated, who is available, and where an allocation clashes with leave.* (
   *Rewritten on 2026-11-20:* the first draft of this decision, the same day, kept WPM-D45 and declined per-person allocation.
 - **WPM-D212 A compared scenario is an immutable version.** Comparison and forecast accuracy are only honest against figures that
   cannot change afterwards. Drafts stay editable; versions do not.
+- **WPM-D284 A lever or figure WPM cannot evaluate is named, not estimated.** Where what a lever needs is not there (no unit
+  cost for every hire, no role in the pool, too few filled requisitions), it is reported as not applied with why, and supply
+  that cannot be projected stays unknown (WPM-R337). Rejected: refusing such levers at save, which would lose a stated assumption.
+  *Narrowed by WPM-D306 and WPM-D307 (2026-12-31), which join unit costs, skill pools and the observed time to fill.*
+- **WPM-D304 A month's reallocation suggestions add up.** Alternatives that each offer the same person read as capacity that is
+  not there. The suggestions are a maximum flow from each donating pool's free time, through people, to each shortfall, and
+  someone counted in a pool that is over is not offered to another. *Taken as the conservative reading; the owner may change
+  it.*
+- **WPM-D305 A service's own reservation counts toward its floor.** The reservation is kept for running that service, so a
+  floor warning while it holds enough was false. Only its own slice counts; another service's and the unassigned part do not,
+  and over-commitment elsewhere still erodes what remains. *The conventional reading; the owner may change it.*
+- **WPM-D306 The observed time to fill is the default recruitment lag.** Median, not mean, so one requisition left open for a
+  year does not set it; rounded up to whole months; 24 months of history; five requisitions at least, the floor the cost view
+  uses. Rejected: a fixed default number of months. *The owner may change the window, the floor or the rounding.*
+- **WPM-D307 A budget acts only when every hire has a cost, and what it gives is sent only to a reader of salaries.** Costing
+  some lines would fund the rest for nothing. How many hires a budget affords, set beside the budget, gives back the average
+  salary it was divided by, which only a reader of salaries may have. So a version keeps both forecasts and each reader is sent
+  theirs. Rejected: withholding the budget lever from everyone; sending the costed forecast to anyone who may save a lever. *The
+  owner may change it.*
+- **WPM-D308 `programme:<id>` is `thing:<id>`.** The family's programme reference is `thing:` (cross-app bridges, funding,
+  demand lines, positions). A `programme:` reference is rewritten as it is taken in and when an allocation recorded earlier is
+  read. Rejected: refusing `programme:`, which v0.4.0 takes for an allocation.
+- **WPM-D309 A hire stays, and a seat is short once.** Demand lines of a unit at different dates are that unit's demand at each
+  date, not seats added together. *The owner may change it.*
+- **WPM-D300 A comparison states each difference from the first chosen version.** Levers are matched by content, not by their
+  place in the list; priority order is compared as a whole.
+- **WPM-D303 The slack threshold is set where its effect is seen.** It is set on the signals view. The settings write clears a
+  work-in-progress limit it is not sent, so the screen reads the settings and sends the limit in force.
+- **WPM-D285 The cost export is a run rate until a cost forecast exists.** A published version preserves demand and supply, not
+  cost by cost centre and month, so labelling today's payroll with a version would state a forecast that was never made.
+  Rejected: exporting today's figures under a version number; adding no on-cost as if it were known to be zero.
 - **WPM-D213 Customer-led delivery is served by stable team capacity.** In the spirit of the Agile Manifesto, WPM plans capacity
   for stable teams and pools and lets the work be re-planned often (monthly claims, cheap scenarios). It does not measure
   individuals' velocity or story points. ITIL (Version 5) and the Manifesto are mapped by name; no licensed text is copied.

@@ -1076,7 +1076,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next year, %lld"
+            "value": "Next year, %@"
           }
         }
       }
@@ -1087,7 +1087,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Previous year, %lld"
+            "value": "Previous year, %@"
           }
         }
       }

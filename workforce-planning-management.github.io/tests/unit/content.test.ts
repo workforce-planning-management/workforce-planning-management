@@ -43,6 +43,12 @@ const same = (r: string) => r;
 /** Every locale page the site shows, by its file. */
 const localePages = [docs.lists, docs.briefs, docs.homes, docs.productions, docs.privacies].flat().map((entry) => entry.path);
 
+// Rendering every document in every locale can exceed the default five seconds (WPM-T854).
+// Share the expected documents across assertions. searchPacks still builds its own index.
+const fullSite = { timeout: 30_000 };
+let expected: ReturnType<typeof searchDocs> | undefined;
+const expectedDocs = () => (expected ??= searchDocs());
+
 describe("a page's description (WPM-T795)", () => {
   const of = (path: string, text: string) => {
     FILES[path] = text;
@@ -65,7 +71,7 @@ describe("a page's description (WPM-T795)", () => {
   it("is empty where a page has no sentence", () => {
     expect(of("t/d4.md", "# T\n\n- one\n- two")).toBe("");
   });
-  it("is there for every page of the site", () => {
+  it("is there for every page of the site", fullSite, () => {
     const missing = [...DOC_PAGES.map((d) => d.path), ...localePages].filter((path) => !render(path, same, "en-001").description);
     expect(missing).toEqual([]);
   });
@@ -85,6 +91,21 @@ describe("source, titleOf", () => {
 });
 
 describe("briefs", () => {
+  // WPM-R131, WPM-R217. A translated slug still identifies the same role in every locale.
+  it("has each role exactly once and switches to its peer in every locale", () => {
+    const roles = briefsOf("en-001");
+    const peers = roles.map((b) => b.peer).sort();
+    expect(new Set(peers).size).toBe(roles.length);
+    for (const peer of peers) expect(peer).toMatch(/^[a-f0-9]{32}$/);
+    for (const locale of BRIEF_LOCALES) {
+      const translated = briefsOf(locale);
+      expect(translated.map((b) => b.peer).sort(), locale).toEqual(peers);
+      for (const brief of translated) {
+        const original = roles.find((b) => b.peer === brief.peer)!;
+        expect(alternates(locale, brief.slug)["en-001"], brief.path).toBe(`/en-001/for/${original.slug}/`);
+      }
+    }
+  });
   it("finds the briefs of a locale and each by slug", () => {
     const first = docs.briefs[0]!;
     const locale = first.locale as (typeof BRIEF_LOCALES)[number];
@@ -106,15 +127,19 @@ describe("briefs", () => {
     const lists = alternates(locale, null);
     expect(Object.keys(lists).length).toBe(docs.lists.length);
   });
+  // WPM-R231, WPM-R246, WPM-R253. Each address must point to the matching page in that locale.
   it("gives every locale a home, start, production and privacy address", () => {
+    expect([...HOME_LOCALES].sort()).toEqual([...BRIEF_LOCALES].sort());
     for (const l of BRIEF_LOCALES) {
-      expect(homeAlternates()[l]).toBeTruthy();
-      expect(startAlternates()[l]).toBeTruthy();
+      expect(homeAlternates()[l]).toBe(`/${l}/`);
+      expect(startAlternates()[l]).toBe(`/${l}/start/`);
+      const pages = sitemapRoutes(l);
+      for (const path of [homeAlternates()[l], startAlternates()[l], productionAlternates()[l], privacyAlternates()[l]]) {
+        expect(pages, l).toContain(path);
+      }
       expect(productionAlternates()[l]).toBe(`/${l}/path-to-production/`);
       expect(privacyAlternates()[l]).toBe(`/${l}/privacy/`);
     }
-    const homeless = BRIEF_LOCALES.find((l) => !(HOME_LOCALES as readonly string[]).includes(l));
-    if (homeless) expect(startAlternates()[homeless]).toBe(`/${homeless}/for/`);
   });
 });
 
@@ -333,8 +358,8 @@ describe("the document pages, the tutorials among them (WPM-T751)", () => {
       for (const m of html.matchAll(/href="#([^"]+)"/g)) expect(ids.has(m[1]), `${d.path} #${m[1]}`).toBe(true);
     }
   });
-  it("indexes each tutorial for the search and lists it in the site's own sitemap", () => {
-    const indexed = searchDocs().map((d) => d.route);
+  it("indexes each tutorial for the search and lists it in the site's own sitemap", fullSite, () => {
+    const indexed = expectedDocs().map((d) => d.route);
     for (const d of tutorials) {
       expect(indexed).toContain(`/${d.slug}/`);
       expect(siteRoutes()).toContain(`/${d.slug}/`);
@@ -343,21 +368,23 @@ describe("the document pages, the tutorials among them (WPM-T751)", () => {
 });
 
 describe("the site's index and sitemaps", () => {
-  it("indexes every page with plain text", () => {
-    const all = searchDocs();
+  it("indexes every page with plain text", fullSite, () => {
+    const all = expectedDocs();
     expect(all.length).toBeGreaterThan(docs.briefs.length);
+    const addresses = [...all.map((d) => d.route), ...BRIEF_LOCALES.map((l) => `/${l}/search/`)];
+    expect(sitemapRoutes().sort()).toEqual(addresses.sort());
     expect(all[0]?.route).toBe("/docs/");
     for (const d of all) expect(d.text).not.toMatch(/<\/?(p|h[1-6]|div|pre|table|ul|li|a|code)[ >]/);
   });
   // WPM-T728: the index is served as one file per language with each text once, and has a size budget.
-  it("serves the index as one file per language that together hold every page, in order", () => {
+  it("serves the index as one file per language that together hold every page, in order", fullSite, () => {
     const packs = searchPacks();
     expect(searchPacks()).toBe(packs);
     // The page asks for exactly these files, so none may be missing and none may go unasked.
     expect(Object.keys(packs).sort()).toEqual([...SEARCH_LANGUAGES].sort());
-    expect(unpackSearch(Object.values(packs))).toEqual(searchDocs());
+    expect(unpackSearch(Object.values(packs))).toEqual(expectedDocs());
   });
-  it("keeps the search index within its size budget, as GitHub Pages sends it", () => {
+  it("keeps the search index within its size budget, as GitHub Pages sends it", fullSite, () => {
     const sizes = Object.entries(searchPacks()).map(([l, pack]) => [l, gzipSync(JSON.stringify(pack)).length] as const);
     for (const [l, bytes] of sizes) expect(bytes, `/search-index/${l}.json`).toBeLessThan(SEARCH_BUDGET.file);
     expect(sizes.reduce((n, [, bytes]) => n + bytes, 0)).toBeLessThan(SEARCH_BUDGET.total);
@@ -365,7 +392,7 @@ describe("the site's index and sitemaps", () => {
     expect(SEARCH_BUDGET.total).toBeLessThan(700_000);
     // A text that several locales share is stored once: the files are well under the size of every page's text.
     const packed = Object.values(searchPacks()).reduce((n, pack) => n + Buffer.byteLength(JSON.stringify(pack)), 0);
-    expect(packed).toBeLessThan(Buffer.byteLength(JSON.stringify(searchDocs())) * 0.6);
+    expect(packed).toBeLessThan(Buffer.byteLength(JSON.stringify(expectedDocs())) * 0.6);
   });
   it("lists the whole site, and one locale's pages", () => {
     const everything = sitemapRoutes();
@@ -374,8 +401,6 @@ describe("the site's index and sitemaps", () => {
     expect(one).toContain("/it-001/");
     expect(one).toContain("/it-001/search/");
     expect(one.every((r) => r.startsWith("/it-001/"))).toBe(true);
-    const homeless = BRIEF_LOCALES.find((l) => !(HOME_LOCALES as readonly string[]).includes(l));
-    if (homeless) expect(sitemapRoutes(homeless)).not.toContain(`/${homeless}/start/`);
   });
   // WPM-T728: `/` shows `/en-001/` and names it as its canonical, so only `/en-001/` is listed; `/search/` likewise.
   it("lists canonical addresses only: not / or /search/, whose canonical pages are en-001's", () => {
@@ -397,6 +422,7 @@ describe("the site's index and sitemaps", () => {
     expect(xml).toContain("<loc>https://s.example/%C3%BC&amp;x/</loc>");
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
   });
+  // WPM-R310. The combined list must agree with all files in the sitemap index.
   it("indexes the site's own pages and one sitemap per locale", () => {
     const index = sitemapIndexXml("https://s.example");
     expect(index).toContain("<sitemapindex");
@@ -409,6 +435,7 @@ describe("the site's index and sitemaps", () => {
     expect(own.some((r) => BRIEF_LOCALES.some((l) => r.startsWith(`/${l}/`)))).toBe(false);
     const all = [...own, ...BRIEF_LOCALES.flatMap((l) => sitemapRoutes(l))];
     expect(new Set(all).size).toBe(all.length);
+    expect(sitemapRoutes().sort()).toEqual(all.sort());
   });
   it("lists each page's translations as hreflang alternates, with x-default, as the page's own head does", () => {
     const xml = sitemapXml(sitemapRoutes("cy-001"), "https://s.example", routeAlternates);

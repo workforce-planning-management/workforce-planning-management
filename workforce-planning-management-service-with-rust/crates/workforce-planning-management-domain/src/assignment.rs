@@ -375,6 +375,7 @@ mod tests {
         );
     }
 
+    // WPM-R162: assignment category vocabulary entries require known kind, code, label, and paired standard.
     #[test]
     fn a_vocabulary_entry_needs_a_kind_a_code_and_a_label() {
         let e = |k, c, l, s, sc, g| entry_problems(k, c, l, s, sc, g);

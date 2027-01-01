@@ -306,11 +306,26 @@ fn nearest_working_day(from: Date, weekend: &[Weekday]) -> Option<Date> {
     })?
 }
 
-/// The holidays a set of rules gives for `year`, by observed date, with `weekend` as the weekly rest days. A rule whose date does not
-/// exist that year gives nothing. Days that already fall on a working day are placed first, so a substitute never lands on another
-/// holiday.
+/// The holidays a set of rules gives for `year`, by observed date, with `weekend` as the weekly rest days: those of the year's own
+/// rules, and those of the next year's whose observed day falls in this one (a New Year's Day on a Saturday, taken the Friday
+/// before), since that day is not worked in this year's calendar. A rule whose date does not exist that year gives nothing. Days
+/// that already fall on a working day are placed first, so a substitute never lands on another holiday.
 #[must_use]
 pub fn generate(rules: &[Rule], year: i32, weekend: &[Weekday]) -> Vec<Holiday> {
+    let mut out = of_rules_year(rules, year, weekend);
+    if let Some(next) = year.checked_add(1) {
+        out.extend(
+            of_rules_year(rules, next, weekend)
+                .into_iter()
+                .filter(|h| i32::from(h.observed_on.year()) == year),
+        );
+    }
+    out.sort_by_key(|h| (h.observed_on, h.name));
+    out
+}
+
+/// The holidays of the rules as dated in `year`, wherever each is observed.
+fn of_rules_year(rules: &[Rule], year: i32, weekend: &[Weekday]) -> Vec<Holiday> {
     let dated: Vec<(&Rule, Date)> = rules
         .iter()
         .flat_map(|r| natural_dates(r.when, year).into_iter().map(move |d| (r, d)))
@@ -338,7 +353,6 @@ pub fn generate(rules: &[Rule], year: i32, weekend: &[Weekday]) -> Vec<Holiday> 
             });
         }
     }
-    out.sort_by_key(|h| (h.observed_on, h.name));
     out
 }
 
@@ -652,6 +666,19 @@ mod tests {
             ny.2,
             d(2021, 12, 31),
             "the observed day can fall in the year before"
+        );
+        // And that year's calendar has it: 31 December 2021 is not a working day, whichever year is generated.
+        let taken: Vec<(Date, Date)> = dates("US", 2021)
+            .into_iter()
+            .filter(|(n, _, _)| n == "New Year's Day")
+            .map(|(_, natural, observed)| (natural, observed))
+            .collect();
+        assert_eq!(
+            taken,
+            [
+                (d(2021, 1, 1), d(2021, 1, 1)),
+                (d(2022, 1, 1), d(2021, 12, 31))
+            ]
         );
     }
 

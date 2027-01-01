@@ -63,6 +63,11 @@ private func catalog() throws -> [String: Any] {
         #expect(Words.error(.refused(status: 500, problem: nil)) == "The service refused the request.")
     }
 
+    @Test func aYearIsSaidAsAYear() {
+        #expect(Words.previousYear(2025) == "Previous year, 2025")
+        #expect(Words.nextYear(2027) == "Next year, 2027")
+    }
+
     @Test func aDateIsTheCalendarDateWithNoShift() {
         let text = Words.date(CalendarDate(iso: "2026-01-01")!)
         #expect(text.contains("2026") || text.contains("26"))
@@ -107,6 +112,26 @@ private func catalog() throws -> [String: Any] {
         s.connect("https://b.example.org")
         #expect(tokens.read() == nil)
         #expect(s.phase == .signedOut)
+    }
+
+    /// The answer to a code exchange is the token of the deployment it was asked from: after another address is connected
+    /// it is dropped, and nothing carries it anywhere (WPM-R280).
+    @Test func aTokenThatArrivesAfterTheAddressChangedIsDropped() async throws {
+        let asked = Asked()
+        let held = HeldAnswer()
+        let (s, tokens, _) = session(transport: held.transport(recording: asked))
+        s.connect("https://a.example.org")
+        let a = try #require(s.connection)
+        held.whileInFlight = {
+            s.disconnect()
+            s.connect("https://b.example.org")
+        }
+        let pkce = try PKCE(randomBytes: [UInt8](repeating: 7, count: 32))
+        await SignInView(session: s).exchange(code: "c1", connection: a, configuration: s.signInConfiguration, pkce: pkce)
+        #expect(s.phase == .signedOut)
+        #expect(tokens.read() == nil)
+        await TimeOffModel(session: s).load()
+        #expect(asked.urls.map(\.host) == ["a.example.org"], "nothing was sent to the new address")
     }
 
     @Test func a401SignsOutAndSaysSo() {
@@ -198,6 +223,101 @@ private func catalog() throws -> [String: Any] {
         s.signIn(token: "t")
         #expect(s.phase == .signedIn)
         #expect(s.notice == L("signIn.notSaved"))
+    }
+
+    @Test(arguments: [200, 503])
+    func aLateRefreshCannotReplaceAnotherYear(status: Int) async throws {
+        actor HeldRefresh: Transport {
+            let started = AsyncStream<Void>.makeStream()
+            var reply: CheckedContinuation<APIResponse, Never>?
+
+            func send(_ request: APIRequest) async -> APIResponse {
+                if request.url.query == "year=2027" {
+                    let next = timeOffJSON.replacingOccurrences(of: "2026", with: "2027")
+                    return APIResponse(status: 200, body: Data(next.utf8))
+                }
+                return await withCheckedContinuation { continuation in
+                    reply = continuation
+                    started.continuation.yield()
+                }
+            }
+
+            func finish(_ status: Int) {
+                reply?.resume(returning: APIResponse(status: status, body: Data(timeOffJSON.utf8)))
+            }
+        }
+        let transport = HeldRefresh()
+        let (s, _, _) = session(transport: transport)
+        s.connect("https://a.example.org")
+        s.signIn(token: "t")
+        let model = TimeOffModel(session: s)
+        let refresh = Task { await model.load() }
+        for await _ in transport.started.stream { break }
+        await model.show(year: 2027)
+        let newest = model.state
+        await transport.finish(status)
+        await refresh.value
+        guard case .loaded(let data) = newest else { Issue.record("new year did not load"); return }
+        #expect(data.year == 2027)
+        #expect(model.year == 2027)
+        #expect(model.state == newest)
+    }
+
+    @Test(arguments: [true, false])
+    func aLate401ToAWriteDoesNotEndTheNextSession(cancelling: Bool) async throws {
+        actor HeldWrite: Transport {
+            let started = AsyncStream<Void>.makeStream()
+            var reply: CheckedContinuation<APIResponse, Never>?
+
+            func send(_ request: APIRequest) async -> APIResponse {
+                guard request.method == "POST" else { return APIResponse(status: 200, body: Data(timeOffJSON.utf8)) }
+                return await withCheckedContinuation { continuation in
+                    reply = continuation
+                    started.continuation.yield()
+                }
+            }
+
+            func refuse() { reply?.resume(returning: APIResponse(status: 401, body: Data())) }
+        }
+        let transport = HeldWrite()
+        let (s, _, _) = session(transport: transport)
+        s.connect("https://a.example.org")
+        s.signIn(token: "first")
+        let model = TimeOffModel(session: s, now: { Date(timeIntervalSince1970: 1_795_430_000) })
+        await model.load()
+        guard case .loaded(let timeOff) = model.state else { Issue.record("not loaded"); return }
+        let write = Task {
+            if cancelling {
+                await model.cancel(timeOff.requests[2])
+            } else {
+                let day = CalendarDate(iso: "2026-12-28")!
+                _ = await model.submit(LeaveDraft(kind: "annual", startOn: day, endOn: day))
+            }
+        }
+        for await _ in transport.started.stream { break }
+        s.signOut()
+        s.signIn(token: "second")
+        await transport.refuse()
+        await write.value
+        #expect(s.phase == .signedIn)
+        #expect(s.token == "second")
+        #expect(s.notice == nil)
+    }
+
+    @Test func aRefusedCancellationIsKeptForItsRequest() async {
+        let (s, _, _) = session(transport: StubTransport { request in
+            guard request.method == "POST" else { return APIResponse(status: 200, body: Data(timeOffJSON.utf8)) }
+            return APIResponse(status: 422, body: Data(#"{"status":422,"detail":"it has started"}"#.utf8))
+        })
+        s.connect("https://a.example.org")
+        s.signIn(token: "t")
+        let model = TimeOffModel(session: s, now: { Date(timeIntervalSince1970: 1_795_430_000) })
+        await model.load()
+        guard case .loaded(let timeOff) = model.state else { Issue.record("not loaded"); return }
+        await model.cancel(timeOff.requests[2])
+        #expect(model.cancelProblem == TimeOffModel.CancelProblem(pid: "p3", message: "it has started"))
+        await model.load()
+        #expect(model.cancelProblem == nil)
     }
 
     @Test func aSentRequestIsConfirmedAndItsYearShown() async {
@@ -305,3 +425,29 @@ let timeOffJSON = #"""
  "history":[{"year":2025,"absences":[{"kind":"annual","absences":4,"days":22}]}],
  "derivation":"remaining = days allowed less the days already subtracted for approved requests."}
 """#
+
+/// The addresses requests were sent to.
+final class Asked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: [URL] = []
+    func add(_ url: URL) { lock.withLock { seen.append(url) } }
+    var urls: [URL] { lock.withLock { seen } }
+}
+
+/// Answers a token request after running `whileInFlight`, as a slow exchange does.
+@MainActor
+final class HeldAnswer {
+    var whileInFlight: () -> Void = {}
+
+    struct Held: Transport {
+        let answer: HeldAnswer
+        let asked: Asked
+        func send(_ request: APIRequest) async throws -> APIResponse {
+            asked.add(request.url)
+            await MainActor.run { answer.whileInFlight() }
+            return APIResponse(status: 200, body: Data(#"{"access_token":"TOKEN-OF-A"}"#.utf8))
+        }
+    }
+
+    func transport(recording asked: Asked) -> Held { Held(answer: self, asked: asked) }
+}

@@ -4,6 +4,14 @@
 
 - Mutation tests run with cargo-nextest, which kills a test that a mutant makes hang (WPM-T526). It runs no doctests.
 
+## 0.3.4 (2027-01-01)
+
+- Different dates of birth cap a match at review, however near (WPM-T910).
+
+- An Italian number written nationally keeps its leading zero and matches its international form (WPM-T910).
+
+- Raise `rust-version` to `1.99` (N-2 MSRV for stable Rust 1.101.0; WPM-T857).
+
 ## 0.3.3 (2026-12-26)
 
 - `jiff` 1.1.1.

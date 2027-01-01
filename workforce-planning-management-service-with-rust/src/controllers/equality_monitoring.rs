@@ -183,14 +183,15 @@ struct SummaryQuery {
 
 /// `GET /api/equality-monitoring/summary?category=` — one category across the organizations the
 /// caller belongs to: completeness (no value named), the organization's counts with small cells
-/// withheld, and a department breakdown only when every department and every cell reaches the
-/// floor. Privileged callers only. The read is audited.
+/// withheld (and as many more as it takes for them not to follow from the number who answered),
+/// and a department breakdown only when every department and every cell reaches the floor. Privileged callers only. The read is audited.
 #[debug_handler]
 async fn summary(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     axa::extract::Query(query): axa::extract::Query<SummaryQuery>,
 ) -> Result<Response> {
+    use crate::absent::AbsentIsEmpty as _;
     let (_, config, floor) = on()?;
     if !config.has_category(&query.category) {
         return Err(unprocessable(
@@ -235,7 +236,8 @@ async fn summary(
         .into_iter()
         .filter_map(|a| Some((department_of.get(&a.worker_pid)?.clone(), a.value)))
         .collect();
-    let result = rules::summarise(&rows, &headcount, floor)
+    let offered = config.offered().remove(&query.category).or_empty();
+    let result = rules::summarise(&rows, &headcount, &offered, floor)
         .ok_or_else(|| crate::controllers::internal("the headcounts could not be added up"))?;
     db::audit(
         &mut *pool(&ctx).acquire().await?,
@@ -254,11 +256,81 @@ async fn summary(
         "completeness_percent": result.completeness_percent,
         "organization": result.organization,
         "by_department": result.by_department,
-        "derivation": "Counts of people who answered, by value. A value shows only when it reaches the \
-                       floor, nothing shows until the answers reach it, and the breakdown by department \
-                       shows only when every department and every value in it reaches it, so a withheld \
-                       figure cannot be worked out from the others. Completeness is the share of people \
-                       employed who answered, and names no value.",
+        "derivation": "Counts of people who answered, by value. A count under the floor is withheld, and so are \
+                       as many more as it takes for it not to follow from the number who answered; nothing shows \
+                       until the answers reach the floor, and the breakdown by department shows only when every \
+                       department and every value in it reaches it, so a withheld figure cannot be worked out from \
+                       the others. Completeness is the share of people employed who answered, and names no value.",
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdverseImpactPayload {
+    score_id: String,
+    organization_ref: String,
+    min_group: Option<usize>,
+    declared_groups: Option<Vec<String>>,
+    observations: Vec<crate::rules::adverse_impact::Observation>,
+}
+
+/// `POST /api/equality-impact/adverse-impact` — stateless adverse-impact check over a deployer-supplied
+/// grouping for a registered score (WPM-R100, WPM-T168). HR / privileged only; stores **nothing**;
+/// audited with the score id, organization, and total observation count — never with group labels or rates.
+#[debug_handler]
+async fn adverse_impact(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Json(payload): axa::extract::Json<AdverseImpactPayload>,
+) -> Result<Response> {
+    use crate::absent::AbsentIsEmpty as _;
+    super::ensure_valid(&super::pay_transparency::organization_problems(
+        &payload.organization_ref,
+    ))?;
+    super::ensure_org_in_scope(&ctx, &caller, &payload.organization_ref).await?;
+    if !super::policies::privileged(&ctx, &caller, &payload.organization_ref).await? {
+        return Err(super::forbidden("adverse-impact checks are HR-only"));
+    }
+    let Some(registered) = crate::rules::scoring::REGISTER
+        .iter()
+        .find(|e| e.id == payload.score_id.trim())
+    else {
+        return Err(unprocessable(
+            "score_id must name a registered score (see scoring register)",
+        ));
+    };
+    let min_group = payload
+        .min_group
+        .unwrap_or(crate::rules::adverse_impact::DEFAULT_MIN_GROUP);
+    let declared = payload.declared_groups.or_empty();
+    let report = crate::rules::adverse_impact::evaluate_adverse_impact(
+        &payload.observations,
+        &declared,
+        min_group,
+    )
+    .map_err(|problems| unprocessable(&problems.join("; ")))?;
+
+    let mut tx = pool(&ctx).begin().await?;
+    // Audited without the grouping, group labels, or outcomes (WPM-R100).
+    db::audit(
+        &mut tx,
+        "adverse_impact",
+        uuid::Uuid::nil(),
+        "adverse_impact_checked",
+        caller.actor(),
+        Some(json!({
+            "score_id": registered.id,
+            "organization": payload.organization_ref,
+            "observation_count": report.total_observations,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+
+    format::json(json!({
+        "score_id": registered.id,
+        "score_name": registered.name,
+        "stored": false,
+        "report": report,
     }))
 }
 
@@ -267,4 +339,5 @@ pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
         .add("/equality-monitoring/summary", get(summary))
+        .add("/equality-impact/adverse-impact", post(adverse_impact))
 }

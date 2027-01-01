@@ -1,7 +1,10 @@
 # Supplier assurance: hosting and supporting WPM for a health body (NHS Wales as the worked example)
 
 Proposed 2026-11-20 from security-audit preparation notes the owner supplied ([plan.md](plan.md) section Y). Requirements
-**WPM-R267–R274** and **WPM-R277**, decisions **WPM-D214–D220**, tasks **WPM-T574–T595** and **WPM-T603** in [tasks.md](tasks.md). **Partially built (2026-12-20):** WPM-T578, T580, T581, T585–T587, and T603 are done, WPM-T579 is part done, and the remaining tasks are open;
+**WPM-R267–R274** and **WPM-R277**, decisions **WPM-D214–D220**, tasks **WPM-T574–T595** and **WPM-T603** in [tasks.md](tasks.md). **Partially built (2026-12-31):** some of these tasks are done, some part done and the rest open; [tasks.md](tasks.md) says which, and
+the counts are in [implementation-status.md](implementation-status.md). Of the parts a security review asks about first: support access has
+its rules but no role, screen or endpoint (WPM-T576, T577), and the audit chain's anchor can be signed and checked by a task an operator runs (WPM-T588, T926), but the
+service sends none to a sink by itself;
 every decision is the owner's to confirm.**
 
 > ⚠️ Demo software ([regulatory.md](regulatory.md), [the path to production](../locales/en-001/path-to-production/index.md)).

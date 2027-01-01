@@ -362,6 +362,7 @@ mod tests {
         parse_skills(&format!("{HEAD}{body}")).unwrap_err()
     }
 
+    // WPM-R111: SFIA skills and native levels parse without inventing missing text.
     #[test]
     fn the_synthetic_fixture_parses_with_levels_as_given() {
         let skills = parse_skills(FIXTURE).unwrap();
@@ -406,6 +407,7 @@ mod tests {
 
     const LEVELS: &str = include_str!("../../../tests/fixtures/sfia-synthetic/levels.csv");
 
+    // WPM-R110: SFIA's seven levels of responsibility parse in order with five generic attributes.
     #[test]
     fn the_synthetic_levels_parse_in_order_with_five_attributes() {
         let levels = parse_levels(LEVELS).unwrap();
@@ -460,6 +462,7 @@ mod tests {
     const RESOURCES: &str = include_str!("../../../tests/fixtures/sfia-synthetic/resources.csv");
     const RHEAD: &str = "skill_code,level,kind,title,provider,url\n";
 
+    // WPM-R112: SFIAplus development resources validate kind, level, and safe http(s) URLs.
     #[test]
     fn the_synthetic_resources_parse_with_optional_provider_and_url() {
         let r = parse_resources(RESOURCES).unwrap();

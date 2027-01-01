@@ -332,6 +332,25 @@ pub struct Person {
     pub ends_on: Option<Date>,
 }
 
+/// A SQL-grouped count of identical [`Person`] records (WPM-R142, WPM-D95, WPM-T672).
+/// Keeping counts instead of repeating `Person` keeps projection memory proportional to
+/// distinct groups rather than workforce size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeightedPerson {
+    /// The shared basis, FTE, and end date of the group.
+    pub person: Person,
+    /// Number of employed workers in this group.
+    pub count: usize,
+}
+
+/// Total headcount across weighted groups, or `None` on overflow.
+#[must_use]
+pub fn group_headcount(groups: &[WeightedPerson]) -> Option<usize> {
+    groups
+        .iter()
+        .try_fold(0_usize, |acc, g| acc.checked_add(g.count))
+}
+
 /// Supply from one basis at the target date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BasisSupply {
@@ -384,6 +403,165 @@ fn attrit(opening: i64, attrition_bp: i32, days: i64) -> Option<i64> {
 /// Sum of figures, `None` when the total does not fit an `i64`.
 fn checked_sum(mut values: impl Iterator<Item = i64>) -> Option<i64> {
     values.try_fold(0_i64, i64::checked_add)
+}
+
+/// Sum of `count` across groups as `i64`, `None` on overflow.
+fn checked_group_count_i64(groups: &[&WeightedPerson]) -> Option<i64> {
+    groups.iter().try_fold(0_i64, |acc, g| {
+        i64::try_from(g.count).ok().and_then(|n| acc.checked_add(n))
+    })
+}
+
+/// Sum of `count` across groups as `usize`, `None` on overflow.
+fn checked_group_count_usize(mut groups: impl Iterator<Item = usize>) -> Option<usize> {
+    groups.try_fold(0_usize, usize::checked_add)
+}
+
+/// Sum of `fte_percent * count` across groups as `i64`, `None` on overflow.
+fn checked_group_fte(groups: &[&WeightedPerson], clamp_negative: bool) -> Option<i64> {
+    groups.iter().try_fold(0_i64, |acc, g| {
+        let fte = if clamp_negative {
+            i64::from(g.person.fte_percent.max(0_i32))
+        } else {
+            i64::from(g.person.fte_percent)
+        };
+        let n = i64::try_from(g.count).ok()?;
+        let prod = fte.checked_mul(n)?;
+        acc.checked_add(prod)
+    })
+}
+
+/// Assemble a [`Projection`] and its assumptions from the four basis supplies.
+fn assemble_projection(
+    permanent: BasisSupply,
+    fixed_term: BasisSupply,
+    contractor: BasisSupply,
+    intern: BasisSupply,
+    permanent_attrition_bp: Option<i32>,
+    attrition_source: &str,
+) -> Projection {
+    let parts = [permanent, fixed_term, contractor, intern];
+    let sum = |pick: fn(&BasisSupply) -> Option<i64>| -> Option<i64> {
+        parts
+            .iter()
+            .try_fold(0_i64, |total, part| total.checked_add(pick(part)?))
+    };
+    let mut assumptions = vec!["No hires are assumed.".to_string()];
+    match permanent_attrition_bp {
+        Some(bp) => assumptions.push(format!(
+            "Permanent staff leave at {bp} basis points a year ({attrition_source}); the rate is applied to permanent staff only."
+        )),
+        None => assumptions.push(
+            "Permanent staff: insufficient history for an attrition rate, so their supply is not projected.".to_string(),
+        ),
+    }
+    assumptions.push(
+        "Fixed-term, contractor and intern engagements leave the day after their recorded end date; a recorded extension has already moved it.".to_string(),
+    );
+    for (label, part) in [
+        ("fixed-term", fixed_term),
+        ("contractor", contractor),
+        ("intern", intern),
+    ] {
+        if part.no_end_date > 0 {
+            assumptions.push(format!(
+                "{} {label} engagement(s) have no end date recorded and are counted as continuing.",
+                part.no_end_date
+            ));
+        }
+    }
+    Projection {
+        permanent,
+        fixed_term,
+        contractor,
+        intern,
+        total_headcount: sum(|p| p.headcount),
+        total_fte_centi: sum(|p| p.fte_centi),
+        assumptions,
+    }
+}
+
+/// Project supply at `target` directly from SQL-grouped [`WeightedPerson`] counts without
+/// expanding each group into individual [`Person`] records (WPM-R85, WPM-R142, WPM-D57, WPM-D95, WPM-T672).
+///
+/// Produces the exact same [`Projection`] as [`project_by_basis`] on the expanded slice across all
+/// contract types, FTEs, end dates, unknowns, and overflow conditions.
+#[must_use]
+pub fn project_by_basis_groups(
+    groups: &[WeightedPerson],
+    as_of: Date,
+    target: Date,
+    permanent_attrition_bp: Option<i32>,
+    attrition_source: &str,
+) -> Projection {
+    use crate::engagement::Basis;
+    let days = crate::dates::days_between(as_of, target).max(0);
+    let supply_of = |basis: Basis| -> BasisSupply {
+        let matching: Vec<&WeightedPerson> =
+            groups.iter().filter(|g| g.person.basis == basis).collect();
+        let Some(opening) = checked_group_count_i64(&matching) else {
+            return BasisSupply {
+                headcount: None,
+                fte_centi: None,
+                no_end_date: 0,
+                leaving_before: 0,
+            };
+        };
+        let opening_fte = checked_group_fte(&matching, true);
+        if basis == Basis::Permanent {
+            return match (opening, permanent_attrition_bp) {
+                (0, _) => BasisSupply {
+                    headcount: Some(0),
+                    fte_centi: Some(0),
+                    no_end_date: 0,
+                    leaving_before: 0,
+                },
+                (_, Some(bp)) => BasisSupply {
+                    headcount: attrit(opening, bp, days),
+                    fte_centi: opening_fte.and_then(|fte| attrit(fte, bp, days)),
+                    no_end_date: 0,
+                    leaving_before: 0,
+                },
+                (_, None) => BasisSupply {
+                    headcount: None,
+                    fte_centi: None,
+                    no_end_date: 0,
+                    leaving_before: 0,
+                },
+            };
+        }
+        let engaged: Vec<&WeightedPerson> = matching
+            .iter()
+            .copied()
+            .filter(|g| g.person.ends_on.is_none_or(|end| end >= target))
+            .collect();
+        let no_end_date = checked_group_count_usize(
+            matching
+                .iter()
+                .filter(|g| g.person.ends_on.is_none())
+                .map(|g| g.count),
+        );
+        let leaving_before = checked_group_count_usize(
+            matching
+                .iter()
+                .filter(|g| g.person.ends_on.is_some_and(|end| end < target))
+                .map(|g| g.count),
+        );
+        BasisSupply {
+            headcount: checked_group_count_i64(&engaged),
+            fte_centi: checked_group_fte(&engaged, true),
+            no_end_date: no_end_date.unwrap_or(0),
+            leaving_before: leaving_before.unwrap_or(0),
+        }
+    };
+    assemble_projection(
+        supply_of(Basis::Permanent),
+        supply_of(Basis::FixedTerm),
+        supply_of(Basis::Contractor),
+        supply_of(Basis::Intern),
+        permanent_attrition_bp,
+        attrition_source,
+    )
 }
 
 /// Project supply at `target`, each basis on its own terms (WPM-R85, WPM-D57):
@@ -529,6 +707,24 @@ impl ContractFte {
     pub fn any(&self) -> bool {
         self.contractor_headcount > 0 || self.fixed_term_headcount > 0
     }
+}
+
+/// Contractors and fixed-term staff among SQL-grouped `groups`, counted at today's contract
+/// without expanding to per-worker rows (WPM-R63, WPM-R142, WPM-T672).
+#[must_use]
+pub fn contract_fte_groups(groups: &[WeightedPerson]) -> Option<ContractFte> {
+    use crate::engagement::Basis;
+    let matching = |basis: Basis| -> Vec<&WeightedPerson> {
+        groups.iter().filter(|g| g.person.basis == basis).collect()
+    };
+    let contractors = matching(Basis::Contractor);
+    let fixed_terms = matching(Basis::FixedTerm);
+    Some(ContractFte {
+        contractor_headcount: checked_group_count_usize(contractors.iter().map(|g| g.count))?,
+        contractor_fte_centi: checked_group_fte(&contractors, false)?,
+        fixed_term_headcount: checked_group_count_usize(fixed_terms.iter().map(|g| g.count))?,
+        fixed_term_fte_centi: checked_group_fte(&fixed_terms, false)?,
+    })
 }
 
 /// Contractors and fixed-term staff among `people`, counted at today's contract, whatever their
@@ -677,6 +873,39 @@ mod tests {
             p.assumptions
                 .iter()
                 .any(|a| a.contains("1 contractor engagement(s) have no end date"))
+        );
+    }
+
+    /// WPM-R85, WPM-R98. Only a completed conversion carries supply past the old end
+    /// without an extension. Its new basis needs a permanent attrition estimate.
+    #[test]
+    fn conversion_changes_the_forecast_after_the_contract_end() {
+        use crate::engagement::Basis::{Contractor, FixedTerm, Permanent};
+        let end = day(2026, 6, 30);
+        let tomorrow = day(2026, 7, 1);
+        for basis in [Contractor, FixedTerm] {
+            let contract = [person(basis, 65, Some(end))];
+            let last = project_by_basis(&contract, end, end, None, "none");
+            assert_eq!(
+                (last.total_headcount, last.total_fte_centi),
+                (Some(1), Some(65))
+            );
+            let expired = project_by_basis(&contract, end, tomorrow, None, "none");
+            assert_eq!(
+                (expired.total_headcount, expired.total_fte_centi),
+                (Some(0), Some(0))
+            );
+        }
+        let converted = [person(Permanent, 65, None)];
+        let unknown = project_by_basis(&converted, end, tomorrow, None, "none");
+        assert_eq!(
+            (unknown.total_headcount, unknown.total_fte_centi),
+            (None, None)
+        );
+        let retained = project_by_basis(&converted, end, tomorrow, Some(0), "stated");
+        assert_eq!(
+            (retained.total_headcount, retained.total_fte_centi),
+            (Some(1), Some(65))
         );
     }
 
@@ -1223,5 +1452,125 @@ mod tests {
             ]),
             None
         );
+    }
+
+    #[test]
+    fn weighted_groups_match_expanded_people_across_bases_ftes_dates_unknowns_and_overflow() {
+        use crate::engagement::Basis;
+        // WPM-R142, WPM-T672: weighted group projection equals expanded Person slice exactly.
+        let as_of = day(2026, 1, 1);
+        let target = day(2026, 7, 1);
+        let groups = vec![
+            WeightedPerson {
+                person: person(Basis::Permanent, 100, None),
+                count: 40,
+            },
+            WeightedPerson {
+                person: person(Basis::Permanent, 60, None),
+                count: 15,
+            },
+            WeightedPerson {
+                person: person(Basis::Permanent, 0, None),
+                count: 0, // zero-count group ignored
+            },
+            WeightedPerson {
+                person: person(Basis::FixedTerm, 80, Some(day(2026, 6, 30))), // leaves before target
+                count: 5,
+            },
+            WeightedPerson {
+                person: person(Basis::FixedTerm, 100, Some(day(2026, 7, 1))), // engaged on target
+                count: 7,
+            },
+            WeightedPerson {
+                person: person(Basis::FixedTerm, 50, None), // unknown end date
+                count: 3,
+            },
+            WeightedPerson {
+                person: person(Basis::Contractor, 100, Some(day(2026, 12, 31))),
+                count: 9,
+            },
+            WeightedPerson {
+                person: person(Basis::Contractor, 100, None),
+                count: 2,
+            },
+            WeightedPerson {
+                person: person(Basis::Intern, 100, Some(day(2026, 5, 1))),
+                count: 4,
+            },
+            WeightedPerson {
+                person: person(Basis::Intern, 50, None),
+                count: 6,
+            },
+        ];
+        let expanded: Vec<Person> = groups
+            .iter()
+            .flat_map(|g| std::iter::repeat_n(g.person, g.count))
+            .collect();
+
+        assert_eq!(group_headcount(&groups), Some(expanded.len()));
+        assert_eq!(contract_fte_groups(&groups), contract_fte(&expanded));
+
+        for (rate, source) in [
+            (None, "none"),
+            (Some(0), "stated"),
+            (Some(1_000), "observed"),
+            (Some(10_000), "stated"),
+        ] {
+            assert_eq!(
+                project_by_basis_groups(&groups, as_of, target, rate, source),
+                project_by_basis(&expanded, as_of, target, rate, source),
+                "rate={rate:?}"
+            );
+        }
+
+        // Overflow handling: huge counts return None rather than wrapping or saturating.
+        let overflow_count = vec![
+            WeightedPerson {
+                person: person(Basis::Permanent, 100, None),
+                count: usize::MAX,
+            },
+            WeightedPerson {
+                person: person(Basis::Permanent, 100, None),
+                count: 1,
+            },
+        ];
+        assert_eq!(group_headcount(&overflow_count), None);
+        let overflow_proj =
+            project_by_basis_groups(&overflow_count, as_of, target, Some(500), "stated");
+        assert_eq!(overflow_proj.permanent.headcount, None);
+        assert_eq!(overflow_proj.total_headcount, None);
+
+        let fte_overflow = vec![WeightedPerson {
+            person: person(Basis::Contractor, 100, Some(day(2026, 12, 31))),
+            count: usize::try_from(i64::MAX / 50).unwrap(),
+        }];
+        assert_eq!(contract_fte_groups(&fte_overflow), None);
+        let fte_proj = project_by_basis_groups(&fte_overflow, as_of, target, Some(0), "stated");
+        assert_eq!(fte_proj.contractor.fte_centi, None);
+        assert_eq!(fte_proj.total_fte_centi, None);
+    }
+
+    #[test]
+    fn a_basis_with_everyone_s_end_date_recorded_adds_no_assumption_about_one() {
+        let people = [person(
+            crate::engagement::Basis::Contractor,
+            100,
+            Some(day(2026, 12, 31)),
+        )];
+        let (as_of, target) = (day(2026, 1, 1), day(2026, 7, 1));
+        let grouped = [WeightedPerson {
+            person: people[0],
+            count: 2,
+        }];
+        for p in [
+            project_by_basis(&people, as_of, target, None, "none"),
+            project_by_basis_groups(&grouped, as_of, target, None, "none"),
+        ] {
+            assert!(
+                !p.assumptions.iter().any(|a| a.contains("no end date")),
+                "{:?}",
+                p.assumptions
+            );
+        }
     }
 }

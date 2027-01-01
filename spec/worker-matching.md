@@ -13,12 +13,14 @@ modelled on the sixarm `person-matcher` crate and narrowed to what WPM may hold.
   Each is optional. It has **no field for a national identifier** and none for anything about health, because WPM stores neither
   (WPM-D17, WPM-D25). A worker number belongs to the organization that issued it: the same number from two organizations is no evidence.
 - **An unknown is never a zero.** A field missing on either side, or one that cannot be normalised (a phone number with no country, an
-  email with no `@`), scores `null` and is left out of the average. Fewer than `min_fields` (default 2) comparable fields is
+  email with no `@`), scores `null` and is left out of the average. An Italian national number (country code 39) keeps its
+  leading zero, as the international form does. Fewer than `min_fields` (default 2) comparable fields is
   `insufficient`, with no score: neither a match nor a non-match.
 - **The answer says what it rests on.** `basis` is `worker_number` (the same number from the same organization) or `fields` (the weighted
   average), and the breakdown holds every field's score. Four decisions: `match`, `review`, `no_match`, `insufficient`.
 - **A stable fact that disagrees is not averaged away.** A different date of birth, or a different worker number inside one
-  organization, caps a `match` at `review`: a person decides.
+  organization, caps a `match` at `review`: a person decides. A date of birth one slip away (a mistyped digit, day and month
+  swapped) scores above zero and is still a different date.
 - **Agreement on who someone is is not averaged away either (WPM-T807).** The same family name and date of birth, with the same given name or a
   nickname from the table, is at least `review`, whatever the email and phone say: a person hired again often has new ones. The score is unchanged and may be under
   the review threshold. A phone number is compared without its extension (WPM-T717).

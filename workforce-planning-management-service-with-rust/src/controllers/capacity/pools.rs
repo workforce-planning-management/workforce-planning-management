@@ -4,8 +4,10 @@
 use super::{
     AppContext, Deserialize, Error, MaybeAuthUser, Problems, Response, Result, State, Uuid,
     debug_handler, ensure_org_in_scope, ensure_valid, format, json, live_pool, members_in, pid_ref,
-    pools_of, records, rules, scope, skill_pool_members, skill_pools, unprocessable,
+    pools_of, records, reservations_on, rules, scope, skill_pool_members, skill_pools,
+    unprocessable,
 };
+use crate::absent::AbsentIsEmpty as _;
 use crate::sql_time::SqlTimestamp;
 use axa::extract::{Json, Path};
 use jiff::Timestamp;
@@ -103,6 +105,16 @@ pub(super) async fn update_pool(
     if pool_name_taken(&ctx, &pool.organization_ref, &payload.name, Some(pool.pid)).await? {
         return Err(unprocessable("a pool with that name already exists"));
     }
+    // The per-service slices are shares of the reservation: it is not lowered under what they add up to.
+    let slices = reservations_on(&ctx, &[pool.pid])
+        .await?
+        .remove(&pool.pid)
+        .or_empty();
+    crate::rules::service_floors::validate_service_reservations(
+        payload.operations_reservation_bp.unwrap_or(0_i32),
+        &slices,
+    )
+    .map_err(|problems| unprocessable(&problems.join("; ")))?;
     let mut tx = crate::db::pool(&ctx).begin().await?;
     sqlx::query!(
         "UPDATE skill_pools SET name = $2, description = $3, operations_reservation_bp = $4 WHERE id = $1",

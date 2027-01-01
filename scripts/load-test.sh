@@ -13,10 +13,11 @@
 #   LOAD_SOAK=<seconds>      the mixed traffic for that long, sampling the service's resident memory and the database's
 #                            connections every LOAD_SAMPLE seconds (default 5); the first and last samples and the peaks
 #                            are printed, so a leak or a connection that is never returned shows as a climb
-#   LOAD_CHECK=1             exit 1 when any measured stream has a failed request (anything not 2xx), or a p95 over
+#   LOAD_CHECK=1             exit 1 when any measured stream has a failed request (anything not 2xx), or an unavailable p95 or one over
 #                            LOAD_BAR_MS (default 2000, the bar of WPM-R142); LOAD_BAR_MS=0 checks failures only
 #   LOAD_LISTS=1             also seed the paged lists (WPM-T254): a requisition and an open leaver movement for one worker
 #                            in ten, so /api/requisitions and /api/movements answer their first 500 out of n/10
+#   LOAD_SCENARIOS_BIN=<path>  after timing, verify the Rust generator on the final synthetic seed (WPM-T749)
 #   LOAD_BIN=<path>          the service binary (default: the release build); LOAD_OUT=<file> also writes the rows as JSON lines
 #
 # Needs: curl, podman (a Postgres container), oha, and a release build of the service
@@ -71,7 +72,7 @@ export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$port/load"
 export DB_URL="$DATABASE_URL" WORKFORCE_PLANNING_MANAGEMENT_REQUIRE_AUTH=0
 # Rate limits are per network address and would answer a single-address load with 429; they are measured
 # separately (tests/security.rs). Demo profile: it reads PORT, and the production profile demands a CORS origin and JWT secret.
-export PORT=$port_api APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0
+export PORT=$port_api BINDING=127.0.0.1 APP_ENV=demo WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE=0 WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE=0
 # The demo profile holds ONE database connection with a 500 ms wait; a production deployment holds 20 (config/production.yaml).
 # Measured with one, every query over half a second made the others fail with a pool timeout.
 export DB_MAX_CONNECTIONS=${LOAD_DB_CONNECTIONS:-20} DB_CONNECT_TIMEOUT=${LOAD_DB_TIMEOUT_MS:-5000}
@@ -92,25 +93,34 @@ measure() {
   fi
   # shellcheck disable=SC2016 # Backticks in the Markdown row are literal Python text.
   echo "$out" | python3 -I -c '
-import json, sys
-n, c, path, label, results = sys.argv[1:6]
+import json, math, sys
+n, c, label, results = sys.argv[1:5]
 d = json.load(sys.stdin)
 s = d.get("summary", {})
-p = d.get("latencyPercentiles", {})
+p = d.get("latencyPercentiles") or {}
+
+def milliseconds(name):
+    value = p.get(name)
+    if type(value) not in (int, float) or value < 0:
+        return None
+    ms = value * 1000
+    return ms if math.isfinite(ms) else None
+
 codes = d.get("statusCodeDistribution", {})
 bad = sum(v for k, v in codes.items() if not k.startswith("2"))
 # oha cancels the request each connection has in flight when the time is up; that is the end of the run, not a failure.
 errors = sum(v for k, v in (d.get("errorDistribution") or {}).items() if k != "aborted due to deadline")
 failed = bad + errors + (0 if (s.get("successRate") or 0) > 0 else 1)
 row = {"workers": int(n), "endpoint": label, "connections": int(c), "rps": s.get("requestsPerSec", 0),
-       "p50_ms": (p.get("p50") or 0) * 1000, "p95_ms": (p.get("p95") or 0) * 1000, "p99_ms": (p.get("p99") or 0) * 1000,
+       "p50_ms": milliseconds("p50"), "p95_ms": milliseconds("p95"), "p99_ms": milliseconds("p99"),
        "failed": failed}
-print("| %(workers)d | `%(endpoint)s` | %(connections)d | %(rps).0f | %(p50_ms).1f | %(p95_ms).1f | %(p99_ms).1f | %(failed)d |" % row)
+times = " | ".join("—" if row[k] is None else f"{row[k]:.1f}" for k in ("p50_ms", "p95_ms", "p99_ms"))
+print("| %(workers)d | `%(endpoint)s` | %(connections)d | %(rps).0f | %(times)s | %(failed)d |" % {**row, "times": times})
 if bad or errors:
     print("<!-- %s %s: status %s, errors %s -->" % (n, label, codes, d.get("errorDistribution")))
 with open(results, "a") as handle:
     handle.write(json.dumps(row) + "\n")
-' "$n" "$c" "$path" "${body:+POST }$path" "$results"
+' "$n" "$c" "${body:+POST }$path" "$results"
 }
 
 # sample <seconds> <every> <file>: the service's resident memory (KiB) and the database's client connections, every few seconds.
@@ -127,7 +137,8 @@ sample() {
 
 first_start=1
 seeded=0
-for n in "${sizes[@]}"; do
+for index in "${!sizes[@]}"; do
+  n=${sizes[index]}
   psql <<SQL
 INSERT INTO skills (pid, name, category) VALUES ('00000000-0000-4000-8000-000000000001', 'load-skill', 'load')
   ON CONFLICT DO NOTHING;
@@ -250,6 +261,11 @@ PY
       for path in "${paths[@]}"; do measure "$n" "$c" "$secs" "$path"; done
     done
   fi
+  if [ -n "${LOAD_SCENARIOS_BIN:-}" ] && (( index + 1 == ${#sizes[@]} )); then
+    # shellcheck source=check-load-scenarios.sh
+    source "$root/scripts/check-load-scenarios.sh"
+    check_load_scenarios "$LOAD_SCENARIOS_BIN" "$api"
+  fi
   kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true; api_pid=
 done
 
@@ -258,13 +274,16 @@ if [ -n "${LOAD_OUT:-}" ]; then cp "$results" "$LOAD_OUT"; fi
 if [ -n "${LOAD_CHECK:-}" ]; then
   met=0
   python3 -I - "$results" "${LOAD_BAR_MS:-2000}" <<'PY' || met=1
-import json, sys
+import json, math, sys
 bar = float(sys.argv[2])
+if not math.isfinite(bar) or bar < 0:
+    sys.exit("LOAD_BAR_MS must be finite and non-negative")
 rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
-missed = [r for r in rows if r["failed"] or (bar > 0 and r["p95_ms"] > bar)]
+missed = [r for r in rows if r["failed"] or (bar > 0 and (r["p95_ms"] is None or r["p95_ms"] > bar))]
 for r in missed:
+    latency = "unavailable" if r["p95_ms"] is None else f"{r['p95_ms']:.0f} ms"
     print(f"missed the bar: {r['workers']} workers, {r['endpoint']}, {r['connections']} connections: "
-          f"p95 {r['p95_ms']:.0f} ms, {r['failed']} failed")
+          f"p95 {latency}, {r['failed']} failed")
 print(f"{len(rows) - len(missed)} of {len(rows)} streams met the bar ({'no failed request' if bar <= 0 else f'p95 at most {bar:.0f} ms and no failed request'})")
 sys.exit(1 if missed or not rows else 0)
 PY

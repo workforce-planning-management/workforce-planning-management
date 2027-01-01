@@ -38,7 +38,10 @@ pattern: a pure-core model and rule, then a screen.
   `Accept: application/json`. A failure is read as the service's problem
   details (RFC 9457: `status`, `code`, `detail`), and the `detail` is shown to
   the person as the service wrote it. A redirect is not followed: a request and
-  its token go only to the address the person gave.
+  its token go only to the address the person gave. A token is kept only
+  for the address it was asked from: one that arrives after the address was
+  changed is dropped, a change of address deletes the token, and a token
+  found with no saved address is deleted.
 - The messages the apps read and send are files the service's own test answers
   with (WPM-D275), in [`tests/contracts/mobile/`](../workforce-planning-management-service-with-rust/tests/contracts/mobile/README.md).
 - **iPhone and iPad:** iOS 18 or later, Swift 6 language mode, SwiftUI. Lily's
@@ -68,7 +71,8 @@ the web app does.*
 - The token is held in the **Keychain** (iOS, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`)
   or in storage encrypted by an **Android Keystore** key, and nowhere else: not
   in preferences, a log, a crash report or a backup. **Sign out** deletes it.
-  A `401` from the service signs the person out and says so.
+  A `401` from the service signs the person out and says so. An answer that arrives after that session has ended, to a read
+  or a write, is dropped, so it neither ends nor writes into the next one (Android).
 - **Development builds only:** a screen accepts a token pasted by a developer
   (for example one minted by `scripts/check-mcp-flow.mjs --print-env`'s
   throwaway key against a local service). A release build has no such screen.
@@ -92,6 +96,9 @@ and what I have taken.*
   shown on the screen, as the web app does.
 - A sick-leave request shows no reason (the service sends none, WPM-D73).
 - The person can move to the previous or the next year. Pull to refresh.
+- Only the latest read may update the displayed year, time off, loading state or
+  read error, even for the same year after a submission or cancellation. A
+  `401` for the active session still signs the person out (WPM-R281, WPM-T850).
 
 ## WPM-R283 — Request leave and cancel a request
 
@@ -114,7 +121,8 @@ has not started.*
   service, and re-evaluated when returning to the foreground; leave start and
   end dates still display in the device's locale without a time-zone shift per
   WPM-R284). The
-  person confirms first. The service remains the authority; a refusal is shown.
+  person confirms first. The service remains the authority; a refusal is shown, on the request it is about, and announced to a
+  screen reader.
 - A write is sent once per tap; a second tap while it is in flight does nothing. It carries an `Idempotency-Key`, and a retry of the
   same draft, or of the same cancellation, keeps the key for ten minutes from the latest failure.
   Success clears it. A failed retry restarts the window
@@ -134,7 +142,8 @@ size, in the light or the dark.*
   controls where it does not. Every control has a spoken name; status is never
   colour alone (a `Tag` carries the word); tap targets are at least 44 by 44
   points on iOS and 48 by 48 dp on Android; Dynamic Type and the font scale
-  apply unchanged.
+  apply unchanged. A date field's spoken name keeps the date that was chosen, and a year button says its year as a year
+  ("2025", never "2,025").
 - Light or dark follows the system, through `LilyTokens.light` and
   `LilyTokens.dark`, the two themes held to WCAG AA ([themes-and-contrast.md](themes-and-contrast.md)).
 - **Strings are content:** every word is in the platform's string resources
@@ -240,6 +249,8 @@ building, the connection rules (WPM-R281) and the rules the screens show
 has no network, clock, storage or UI dependency: the clock and the transport
 are passed in. It is tested exhaustively on the build machine with no simulator
 or emulator. The screens only arrange what the core returns.
+The view model identifies each read when it starts and checks that identity
+on completion. The year alone cannot distinguish two reads of the same year (WPM-T850).
 
 **Why.** The same rule as the service (AGENTS.md rule 2): a rule tested where it
 is cheap to test, then wired in.
@@ -264,7 +275,9 @@ CI jobs are WPM-T641.
 nothing else. What the service returns is held in memory for the screen showing
 it and is gone when the app is closed: no offline copy, no cache on disk, no
 screenshot of a personal screen in the app switcher's snapshot where the
-platform allows hiding it. A request that fails is not queued for later.
+platform allows hiding it. On iOS the cover is a window of its own above the
+alert level, so that it also covers a sheet or a dialog shown over the screen;
+Android's secure window flag covers its dialogs. A request that fails is not queued for later.
 
 **Why.** WPM's rule is that what must not be stored gets no column
 ([privacy](../AGENTS/privacy-and-data-rules.md)); a phone is easier to lose than

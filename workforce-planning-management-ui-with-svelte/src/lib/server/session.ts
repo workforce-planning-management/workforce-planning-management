@@ -6,8 +6,22 @@
 // server reads/sets that cookie and exchanges it for short-lived PASETO
 // tokens server-side — the browser never sees a token.
 
+import {
+  CSRF_COOKIE as BFF_CSRF_COOKIE,
+  SESSION_COOKIE as BFF_SESSION_COOKIE,
+  cookieFromResponse,
+  parseCookie,
+} from "axa-sveltekit-bff";
+
 /** The httpOnly session cookie name (host-locked via the `__Host-` prefix). */
-export const SESSION_COOKIE = "__Host-mxi_session";
+export const SESSION_COOKIE: typeof BFF_SESSION_COOKIE = "__Host-mxi_session";
+
+/**
+ * The session's CSRF token, which the authentication service issues beside the session id and demands back, in
+ * `x-csrf-token`, on every session exchange (WPM-T880). The service leaves its own copy readable; here it is kept
+ * httpOnly, because only this server ever sends it.
+ */
+export const CSRF_COOKIE: typeof BFF_CSRF_COOKIE = "__Host-mxi_csrf";
 
 /** Cookie attributes for `cookies.set` — httpOnly, Secure, host-locked. */
 export const SESSION_COOKIE_OPTIONS = {
@@ -19,30 +33,13 @@ export const SESSION_COOKIE_OPTIONS = {
 
 /** Extract `__Host-mxi_session` from a single `Set-Cookie` header line. */
 export function parseSessionId(setCookie: string): string | null {
-  const prefix = `${SESSION_COOKIE}=`;
-  const segment = setCookie
-    .split(";")
-    .map((s) => s.trim())
-    .find((s) => s.startsWith(prefix));
-  if (!segment) return null;
-  const value = segment.slice(prefix.length);
-  return value.length > 0 ? value : null;
+  return parseCookie(setCookie, SESSION_COOKIE);
 }
 
 /** Find the session id across all `Set-Cookie` lines of an upstream
  *  response (uses `getSetCookie()` where available). */
 export function sessionIdFromResponse(response: Response): string | null {
-  const headers = response.headers as Headers & {
-    getSetCookie?: () => string[];
-  };
-  const lines = headers.getSetCookie?.() ?? [
-    response.headers.get("set-cookie") ?? "",
-  ];
-  for (const line of lines) {
-    const sid = parseSessionId(line);
-    if (sid) return sid;
-  }
-  return null;
+  return cookieFromResponse(response, SESSION_COOKIE);
 }
 
 // ─── Plain http on this machine ─────────────────────────────────────────────
@@ -55,6 +52,9 @@ export function sessionIdFromResponse(response: Response): string | null {
 
 /** The session cookie used on plain http on this machine. */
 export const SESSION_COOKIE_LOCAL = "mxi_session";
+
+/** The CSRF token's cookie on plain http on this machine. */
+export const CSRF_COOKIE_LOCAL = "mxi_csrf";
 
 /** The environments that may use the cookie that is not `Secure` on plain http (WPM-T688): named, never "anything but production". */
 const LOCAL_ENVIRONMENTS = ["local", "development", "demo", "test"];
@@ -98,28 +98,48 @@ export function readSessionId(cookies: CookieJar, url: URL): string | null {
   return cookies.get(name) ?? cookies.get(SESSION_COOKIE) ?? null;
 }
 
-/** Store a session id, in the cookie that suits the address. */
+/** The CSRF token the request carries, or `null`: a session opened without one sends none. */
+export function readCsrfToken(cookies: CookieJar, url: URL): string | null {
+  const name = isLocalHttp(url) ? CSRF_COOKIE_LOCAL : CSRF_COOKIE;
+  return cookies.get(name) ?? cookies.get(CSRF_COOKIE) ?? null;
+}
+
+/**
+ * Store a session id and its CSRF token, in the cookies that suit the address. A session without a token drops any
+ * token kept from an earlier one.
+ */
 export function setSessionCookie(
   cookies: CookieJar,
   url: URL,
   id: string,
+  csrfToken: string | null = null,
 ): void {
+  const local = isLocalHttp(url);
+  const options = local
+    ? ({
+        path: "/",
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+      } as const)
+    : SESSION_COOKIE_OPTIONS;
+  cookies.set(local ? SESSION_COOKIE_LOCAL : SESSION_COOKIE, id, options);
+  const csrfName = local ? CSRF_COOKIE_LOCAL : CSRF_COOKIE;
+  if (csrfToken) cookies.set(csrfName, csrfToken, options);
+  else cookies.delete(csrfName, options);
+}
+
+/** Forget the session and its CSRF token, whichever cookies hold them. */
+export function clearSessionCookie(cookies: CookieJar, url: URL): void {
+  cookies.delete(SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
+  cookies.delete(CSRF_COOKIE, SESSION_COOKIE_OPTIONS);
   if (isLocalHttp(url)) {
-    cookies.set(SESSION_COOKIE_LOCAL, id, {
-      path: "/",
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
-    });
-  } else {
-    cookies.set(SESSION_COOKIE, id, SESSION_COOKIE_OPTIONS);
+    cookies.delete(SESSION_COOKIE_LOCAL, { path: "/" });
+    cookies.delete(CSRF_COOKIE_LOCAL, { path: "/" });
   }
 }
 
-/** Forget the session, whichever cookie holds it. */
-export function clearSessionCookie(cookies: CookieJar, url: URL): void {
-  cookies.delete(SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
-  if (isLocalHttp(url)) {
-    cookies.delete(SESSION_COOKIE_LOCAL, { path: "/" });
-  }
+/** The CSRF token an upstream sign-in response set, if it set one. */
+export function csrfTokenFromResponse(response: Response): string | null {
+  return cookieFromResponse(response, CSRF_COOKIE);
 }

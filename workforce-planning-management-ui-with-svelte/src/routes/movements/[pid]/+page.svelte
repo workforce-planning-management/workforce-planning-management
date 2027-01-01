@@ -73,6 +73,16 @@
   );
   $effect(() => {
     void pid;
+    // Nothing chosen or read for one record is carried to the next.
+    held = [];
+    trail = [];
+    successor = "";
+    target = {};
+    skipping = null;
+    skipReason = "";
+    newTitle = "";
+    newDue = "";
+    error = null;
     void load();
   });
 
@@ -122,7 +132,8 @@
 
 {#if error}<ErrorNote testid="error" prefixed message={error} />{/if}
 
-{#if movement}
+<!-- The record read for the address shown, never the one before it while the next is read. -->
+{#if movement?.pid === pid}
   <h1>
     {movement.worker_name}
     <span class="chip">{movement.kind === "leaver" ? t("movements.kindLeaver") : t("movements.kindJoiner")}</span>
@@ -272,10 +283,10 @@
   {#if movement.status === "open"}
     <p>
       <button type="button" data-testid="movement-complete" onclick={() => {
-        if (sure(t("movements.complete"))) void run(() => closeMovement(pid, "complete"));
+        if (sure(t("movements.complete"), movement?.worker_name)) void run(() => closeMovement(pid, "complete"));
       }}>{t("movements.complete")}</button>
       <button type="button" data-testid="movement-cancel" onclick={() => {
-        if (confirm(t("movements.cancel_confirm"))) void run(() => closeMovement(pid, "cancel"));
+        if (confirm([movement?.worker_name, t("movements.cancel_confirm")].join("\n"))) void run(() => closeMovement(pid, "cancel"));
       }}>{t("movements.cancel")}</button>
     </p>
   {/if}

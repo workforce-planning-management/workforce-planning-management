@@ -916,6 +916,7 @@ mod tests {
         assert_eq!(cost_of(&[fee(9, "GBP", 1)]).single_fee("GBP"), Some(9));
     }
 
+    // WPM-R228: learning hours are costed at the worker's loaded rate without compounding rounding.
     #[test]
     fn the_hours_are_costed_at_the_loaded_rate() {
         // 36 000.00 a year plus 25 percent, over 1800 hours, is 25.00 an hour; ten hours are 250.00.
@@ -987,6 +988,7 @@ mod tests {
         );
     }
 
+    // WPM-R229: train-or-hire compares internal training totals against external recruitment totals.
     #[test]
     fn train_or_hire_totals_every_part() {
         let c = train_or_hire(a_train_side(), a_hire_side());

@@ -33,8 +33,6 @@ const OWN_GUARD: Record<string, string> = {
     "`current` flag cleared by the effect's cleanup",
   "routes/resilience/+page.svelte":
     "`current` flag cleared by the effect's cleanup",
-  "routes/contingent/+page.svelte":
-    "`current` flag cleared by the effect's cleanup",
   "routes/skill-gaps/+page.svelte":
     "`current` flag cleared by the effect's cleanup",
   "routes/ceo/+page.svelte": "`current` flag cleared by the effect's cleanup",
@@ -42,8 +40,6 @@ const OWN_GUARD: Record<string, string> = {
     "`stale` flag cleared by the effect's cleanup",
   "routes/pay-scales/+page.svelte":
     "`stale` flag cleared by the effect's cleanup",
-  "lib/components/ConversionPanel.svelte":
-    "`current` flag cleared by the effect's cleanup",
   "lib/components/EngagementPanel.svelte":
     "`current` flag cleared by the effect's cleanup",
 };

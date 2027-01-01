@@ -3,10 +3,8 @@
 //!
 //! Run it on a schedule (daily or weekly): the history it accrues is what
 //! workforce forecasting projects from, and it cannot be backfilled.
-//! With no date it records **yesterday**, the last day that is over: ending
-//! employment is dated the day it is entered, so a snapshot of today taken
-//! early in the morning would miss everyone who leaves later that day, and
-//! the next window starts after it.
+//! With no date it records **yesterday**, the last day that is over. An ending
+//! entered after the snapshot of its period was taken is counted in the next one.
 //! Idempotent — a (organization, department, date) already recorded is
 //! left alone, so a re-run changes nothing.
 
@@ -53,9 +51,22 @@ impl Task for SnapshotHeadcount {
 /// # Errors
 /// A database error.
 pub async fn run_snapshot(pool: &sqlx::PgPool, as_of: Date) -> Result<usize> {
+    // The window starts after the most recent earlier snapshot.
+    let since = sqlx::query_scalar!(
+        "SELECT max(as_of) FROM headcount_snapshots WHERE as_of < $1",
+        SqlDate(as_of)
+    )
+    .fetch_one(pool)
+    .await?
+    .map(SqlDate::get);
     let facts: Vec<WorkerFacts> = sqlx::query!(
-        "SELECT organization_ref, department, fte_percent, employment_type, hired_on, terminated_on
-           FROM workers WHERE deleted_at IS NULL"
+        r#"SELECT organization_ref, department, fte_percent, employment_type, hired_on, terminated_on,
+                  EXISTS (SELECT 1 FROM audit_logs a
+                           WHERE a.entity_pid = w.pid AND a.action IN ('worker_terminated', 'worker_retired')
+                             AND a.created_at > (SELECT min(created_at) FROM headcount_snapshots WHERE as_of = $1))
+                      AS "ended_since_previous!"
+             FROM workers w WHERE deleted_at IS NULL"#,
+        since.map(SqlDate),
     )
     .fetch_all(pool)
     .await?
@@ -67,16 +78,9 @@ pub async fn run_snapshot(pool: &sqlx::PgPool, as_of: Date) -> Result<usize> {
         employment_type: w.employment_type,
         hired_on: w.hired_on.get(),
         terminated_on: w.terminated_on.map(SqlDate::get),
+        ended_since_previous: w.ended_since_previous,
     })
     .collect();
-    // The window starts after the most recent earlier snapshot.
-    let since = sqlx::query_scalar!(
-        "SELECT max(as_of) FROM headcount_snapshots WHERE as_of < $1",
-        SqlDate(as_of)
-    )
-    .fetch_one(pool)
-    .await?
-    .map(SqlDate::get);
 
     let mut tx = pool.begin().await?;
     let mut written = 0;

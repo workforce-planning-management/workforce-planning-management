@@ -70,29 +70,22 @@ fn window_end(as_of: Date, days_ahead: i64) -> Result<Date> {
 pub async fn send_reminders(ctx: &AppContext, starts_on: Date) -> Result<usize> {
     let mut sent = 0;
     for (rota, worker) in turns_starting_on(ctx, starts_on).await? {
-        let already = sqlx::query_scalar!(
-            "SELECT data FROM notifications WHERE worker_pid = $1 AND kind = 'on_call_reminder'",
+        // WPM-T851. Only the job that inserted this turn counts it.
+        let inserted = sqlx::query!(
+            "INSERT INTO notifications (pid, worker_pid, kind, body, data)
+             VALUES ($1, $2, 'on_call_reminder', $3, $4)
+             ON CONFLICT (worker_pid, (data->>'rota_pid'), (data->>'starts_on'))
+             WHERE kind = 'on_call_reminder' AND NOT repeats_reminder DO NOTHING",
+            uuid::Uuid::new_v4(),
             worker,
-        )
-        .fetch_all(crate::db::pool(ctx))
-        .await?
-        .iter()
-        .any(|data| {
-            data["rota_pid"] == serde_json::json!(rota.pid)
-                && data["starts_on"] == serde_json::json!(starts_on)
-        });
-        if already {
-            continue;
-        }
-        crate::db::notify(
-            &mut *crate::db::pool(ctx).acquire().await?,
-            worker,
-            "on_call_reminder",
-            &format!("Your on-call turn for {} starts on {starts_on}.", rota.name),
+            format!("Your on-call turn for {} starts on {starts_on}.", rota.name),
             serde_json::json!({ "rota_pid": rota.pid, "starts_on": starts_on }),
         )
+        .execute(crate::db::pool(ctx))
         .await?;
-        crate::controllers::tally::bump(&mut sent);
+        if inserted.rows_affected() == 1 {
+            crate::controllers::tally::bump(&mut sent);
+        }
     }
     Ok(sent)
 }

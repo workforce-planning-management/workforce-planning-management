@@ -14,14 +14,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use super::{
-    ensure_org_writable, ensure_valid, ensure_worker_in_scope, record_rejection, unprocessable,
-};
+use super::{ensure_valid, ensure_worker_in_scope, record_rejection, unprocessable};
 use crate::auth::{self, MaybeAuthUser};
 use crate::db;
 use crate::metrics::Metrics;
 use crate::models::_entities::{benchmarks, payroll_runs, payslips, workers};
-use crate::models::{memberships, records};
+use crate::models::records;
 use crate::rules::{benchmark, lifecycle, payroll as rules, workforce};
 use crate::streaming;
 use crate::validation::Problems;
@@ -40,16 +38,16 @@ async fn find_run(ctx: &AppContext, pid: Uuid) -> Result<payroll_runs::Model> {
     .ok_or(Error::NotFound)
 }
 
-/// Check that `organization_ref` is inside `caller`'s payroll organization scope:
-/// deployment-wide token attribute personas (`is_org_unscoped`: `hr`, `payroll`, `svc`,
-/// `access=admin`) act across organizations; every other caller needs direct or inherited
+/// Check that `organization_ref` is inside `caller`'s payroll organization scope: deployment-wide token attribute personas
+/// (`hr`, `payroll`, `svc`, `access=admin`) act across organizations; every other caller needs direct or inherited
 /// confederation membership, else `404` (WPM-R13, WPM-R302, WPM-D242, WPM-T666).
 async fn ensure_payroll_org_in_scope(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     organization_ref: &str,
 ) -> Result<()> {
-    ensure_org_writable(ctx, caller, organization_ref).await
+    super::list_scope_of(ctx, caller, Some(organization_ref)).await?;
+    Ok(())
 }
 
 /// Load a live payroll run by `pid` within `caller`'s organization scope, else `404` (WPM-T666).
@@ -69,10 +67,7 @@ async fn payroll_scope_refs(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
 ) -> Result<Option<Vec<String>>> {
-    if super::is_org_unscoped(caller) {
-        return Ok(None);
-    }
-    memberships::scope_organization_refs(ctx, caller.claims()).await
+    super::list_scope(ctx, caller).await
 }
 
 /// A run's live payslips, or one worker's, in the order they were made.
@@ -468,18 +463,15 @@ async fn run_reads(
             ends_on: row.ends_on,
         });
     }
-    for row in sqlx::query!(
-        r#"SELECT holder_worker_pid AS "worker_pid!", overtime_status FROM positions
-            WHERE holder_worker_pid = ANY($1) AND state <> 'abolished' ORDER BY id"#,
+    for (worker, status) in seats_in_period(
+        &mut *connection,
         people,
+        run.period_start.get(),
+        run.period_end.get(),
     )
-    .fetch_all(&mut *connection)
     .await?
     {
-        out.seats
-            .entry(row.worker_pid)
-            .or_default()
-            .push(row.overtime_status);
+        out.seats.entry(worker).or_default().push(status);
     }
     if !earlier_runs.is_empty() {
         for row in sqlx::query!(
@@ -498,6 +490,45 @@ async fn run_reads(
         }
     }
     Ok(out)
+}
+
+/// The overtime status of each post a worker held in `from`..=`to`, from the holder history (WPM-R219, WPM-R290, WPM-D310). Who
+/// holds a post today is not the question: ending employment releases it, so somebody who left in the period would hold none. A
+/// tenure that was over before the period does not count. Of those that touch it, the ones reaching furthest into it count, so a
+/// move within the period leaves the post moved to. A tenure whose start is not known is taken to have begun before the period.
+/// Where none touches it (the link was recorded after the period), the first recorded after it counts.
+async fn seats_in_period(
+    connection: &mut sqlx::PgConnection,
+    people: &[Uuid],
+    from: Date,
+    to: Date,
+) -> Result<Vec<(Uuid, String)>> {
+    Ok(sqlx::query!(
+        r#"WITH held AS (
+               SELECT worker_pid, position_pid, started_on, (NOT start_known OR started_on <= $3::date) AS touches,
+                      LEAST(COALESCE(ended_on, $3::date + 1), $3::date + 1) AS until
+                 FROM position_holders
+                WHERE worker_pid = ANY($1) AND (ended_on IS NULL OR ended_on > $2::date)
+           ), ranked AS (
+               SELECT worker_pid, position_pid,
+                      rank() OVER (PARTITION BY worker_pid
+                                   ORDER BY touches DESC, CASE WHEN touches THEN until END DESC,
+                                            CASE WHEN NOT touches THEN started_on END) AS place
+                 FROM held
+           )
+           SELECT DISTINCT r.worker_pid AS "worker_pid!", p.id, p.overtime_status
+             FROM ranked r JOIN positions p ON p.pid = r.position_pid
+            WHERE r.place = 1
+            ORDER BY p.id"#,
+        people,
+        SqlDate(from),
+        SqlDate(to),
+    )
+    .fetch_all(connection)
+    .await?
+    .into_iter()
+    .map(|row| (row.worker_pid, row.overtime_status))
+    .collect())
 }
 
 /// The payslips of one batch, a column each, for one insert.
@@ -1918,19 +1949,17 @@ pub(crate) async fn check_overtime(
     let slips = live_payslips(&mut *read_connection(ctx).await?, Some(run.pid), None).await?;
     let worker_pids: Vec<Uuid> = slips.iter().map(|slip| slip.worker_pid).collect();
     let people: BTreeMap<Uuid, workers::Model> = workers_by_pid(ctx, &worker_pids).await?;
-    // The status a person recorded on each seat a worker holds.
+    // The status a person recorded on each seat a worker held in the period, as the calculation reads it.
     let mut seats: BTreeMap<Uuid, Vec<String>> = BTreeMap::new();
-    for seat in sqlx::query!(
-        "SELECT holder_worker_pid, overtime_status FROM positions
-          WHERE holder_worker_pid = ANY($1) AND state <> 'abolished' ORDER BY id",
+    for (holder, status) in seats_in_period(
+        &mut *read_connection(ctx).await?,
         &worker_pids,
+        run.period_start.get(),
+        run.period_end.get(),
     )
-    .fetch_all(db::pool(ctx))
     .await?
     {
-        if let Some(holder) = seat.holder_worker_pid {
-            seats.entry(holder).or_default().push(seat.overtime_status);
-        }
+        seats.entry(holder).or_default().push(status);
     }
     // The caps count whole weeks from the start of the year, so the time and the holidays are read from a week before 1 January.
     let year_from = crate::controllers::tally::date_minus_days(
@@ -2111,18 +2140,29 @@ async fn compliance_summary(
     let floor = crate::rules::equality_monitoring::DEFAULT_FLOOR;
     let wage = check_minimum_wage(&ctx, &run, &mut std::collections::BTreeMap::new()).await?;
     let overtime = check_overtime(&ctx, &run).await?;
-    let table = |counts: &std::collections::BTreeMap<&'static str, u64>| {
-        let cells: Vec<(&'static str, u64)> = counts.iter().map(|(k, v)| (*k, *v)).collect();
-        suppressed_json(&rules::compliance_counts(&cells, floor))
+    // Each pair of tables: the outcomes, and the reasons behind the outcomes named, which are withheld with them.
+    let tables = |outcomes: &std::collections::BTreeMap<&'static str, u64>,
+                  reasons: &std::collections::BTreeMap<&'static str, u64>,
+                  carriers: &[&str]| {
+        let cells = |counts: &std::collections::BTreeMap<&'static str, u64>| {
+            counts.iter().map(|(k, v)| (*k, *v)).collect::<Vec<_>>()
+        };
+        let outcomes = rules::compliance_counts(&cells(outcomes), floor);
+        let reasons = rules::compliance_reasons(&outcomes, carriers, &cells(reasons), floor);
+        (suppressed_json(&outcomes), suppressed_json(&reasons))
     };
     let payslips = rules::compliance_counts(
         &[("payslips", u64::try_from(wage.payslips).unwrap_or(u64::MAX))],
         floor,
     );
-    let minimum_wage =
-        json!({ "outcomes": table(&wage.counts), "unknown_reasons": table(&wage.reasons) });
-    let overtime_table =
-        json!({ "outcomes": table(&overtime.counts), "reasons": table(&overtime.reasons) });
+    let (outcomes, reasons) = tables(&wage.counts, &wage.reasons, &["unknown"]);
+    let minimum_wage = json!({ "outcomes": outcomes, "unknown_reasons": reasons });
+    let (outcomes, reasons) = tables(
+        &overtime.counts,
+        &overtime.reasons,
+        &["unknown", "not_derived"],
+    );
+    let overtime_table = json!({ "outcomes": outcomes, "reasons": reasons });
     let body = json!({
         "run_pid": run.pid,
         "organization_ref": run.organization_ref,

@@ -200,8 +200,8 @@ pub struct Summary {
     pub responded: usize,
     /// Responses as a percentage of headcount, rounded down; `None` with nobody employed. Names no value.
     pub completeness_percent: Option<usize>,
-    /// Counts per value across the organization; each cell shows only when it reaches the floor,
-    /// else `None`. `None` altogether when the responses are too few to show anything.
+    /// Counts per value across the organization; a count under the floor is `None`, and so is as much more as it takes for
+    /// it not to follow from `responded`. `None` altogether when the responses are too few to show anything.
     pub organization: Option<BTreeMap<String, Option<usize>>>,
     /// Counts per department then value, **only when every department and every cell reaches the
     /// floor**, so a withheld cell cannot be worked out from a total and the others.
@@ -209,13 +209,14 @@ pub struct Summary {
 }
 
 /// Aggregate one category. `rows` is `(department, value)` for each response; `departments` is the
-/// headcount per department of everyone employed (responded or not).
+/// headcount per department of everyone employed (responded or not); `offered` is the values the category offers.
 ///
 /// `None` when the departments' headcounts do not add up within a `usize` (RCA-AGG-1): no summary is better than a wrong one.
 #[must_use]
 pub fn summarise(
     rows: &[(String, String)],
     departments: &BTreeMap<String, usize>,
+    offered: &[String],
     floor: usize,
 ) -> Option<Summary> {
     let headcount = departments
@@ -238,9 +239,17 @@ pub fn summarise(
                 .or_insert(0) += 1;
         }
     }
+    // `responded` is the total of this table, so a single withheld value could be worked out from it: the table is protected as
+    // one with a shown total (and the withheld values together must reach the floor). Every value offered is a cell, at zero
+    // where nobody chose it, so that a value left out of the table cannot be taken for a withheld one.
+    for value in offered {
+        org.entry(value.clone()).or_insert(0);
+    }
     let organization = (responded >= floor).then(|| {
-        org.iter()
-            .map(|(v, n)| (v.clone(), (*n >= floor).then_some(*n)))
+        let cells: Vec<(String, usize)> = org.into_iter().collect();
+        crate::suppression::with_total_and_hidden_floor(&cells, floor)
+            .cells
+            .into_iter()
             .collect()
     });
     let departments_ok = !dept.is_empty()
@@ -405,13 +414,13 @@ mod tests {
         departments: &BTreeMap<String, usize>,
         floor: usize,
     ) -> Summary {
-        super::summarise(rows, departments, floor).unwrap()
+        super::summarise(rows, departments, &[], floor).unwrap()
     }
 
     #[test]
     fn headcounts_that_do_not_add_up_give_no_summary() {
         let huge = heads(&[("eng", usize::MAX), ("ops", 1)]);
-        assert!(super::summarise(&[], &huge, 10).is_none());
+        assert!(super::summarise(&[], &huge, &[], 10).is_none());
     }
 
     fn heads(items: &[(&str, usize)]) -> BTreeMap<String, usize> {
@@ -441,8 +450,8 @@ mod tests {
         let data = rows(&[("eng", "a", 10), ("eng", "b", 2), ("ops", "a", 12)]);
         let s = summarise(&data, &heads(&[("eng", 15), ("ops", 15)]), 10);
         let org = s.organization.unwrap();
-        assert_eq!(org["a"], Some(22));
         assert_eq!(org["b"], None, "two is below the floor");
+        assert_eq!(org["a"], None, "24 answered, so 22 would give the two back");
         assert!(
             s.by_department.is_none(),
             "eng has a cell of 2, so no department breakdown at all"
@@ -461,6 +470,56 @@ mod tests {
         // A department with no answers at all also blocks the breakdown.
         let silent = summarise(&all, &heads(&[("eng", 20), ("ops", 21), ("legal", 6)]), 10);
         assert!(silent.by_department.is_none());
+    }
+
+    #[test]
+    fn a_withheld_value_cannot_be_worked_out_from_the_number_who_answered() {
+        let offered: Vec<String> = ["a", "b", "c", "prefer_not_to_say"]
+            .map(String::from)
+            .to_vec();
+        let answer = |a: usize, b: usize, c: usize| {
+            super::summarise(
+                &rows(&[("eng", "a", a), ("eng", "b", b), ("eng", "c", c)]),
+                &heads(&[("eng", a + b + c + 5)]),
+                &offered,
+                10,
+            )
+            .unwrap()
+        };
+        let s = answer(60, 37, 3);
+        let org = s.organization.unwrap();
+        assert_eq!(s.responded, 100);
+        assert_eq!(org["a"], Some(60));
+        assert_eq!((org["b"], org["c"]), (None, None), "3 is 100 - 60 - 37");
+        assert_eq!(
+            org["prefer_not_to_say"],
+            Some(0),
+            "every offered value is listed, so a null does not say that somebody gave it"
+        );
+        for a in 0..24 {
+            for b in 0..24 {
+                for c in 0..24 {
+                    let Some(org) = answer(a, b, c).organization else {
+                        continue;
+                    };
+                    let real = BTreeMap::from([("a", a), ("b", b), ("c", c)]);
+                    let hidden: Vec<usize> = org
+                        .iter()
+                        .filter(|(_, n)| n.is_none())
+                        .map(|(value, _)| real[value.as_str()])
+                        .collect();
+                    assert!(
+                        hidden.is_empty()
+                            || (hidden.len() > 1
+                                && hidden
+                                    .iter()
+                                    .try_fold(0_usize, |sum, n| sum.checked_add(*n))
+                                    >= Some(10)),
+                        "{a} {b} {c}: {org:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

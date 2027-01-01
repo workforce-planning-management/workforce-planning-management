@@ -42,6 +42,9 @@ From the [audit](../docs/audits/2026-12-22.md) of 2026-12-22; built the same day
 
 - **WPM-R320 — Overtime pays the same hourly rate at every FTE.** The rate comes from the full-time salary (WPM-D266), for contractual overtime and the
   statutory premium. (WPM-T765)
+  Whether the premium is due follows the seats held **in the run's period**, so a person who has since left, and whose seat was
+  released, is paid it as they would have been. The holder history dates a tenure by when it was recorded, so where it shows none in
+  the period the seats held now count, and failing those the tenures that ended after the period began (WPM-T877).
 - **WPM-R321 — A run pays a person working their notice, and names who it leaves out.** `offboarding` with no `terminated_on` counts as employed, which
   amends WPM-D257. The calculation makes a list of each worker whose dates touch the month and who has no payslip, with a reason code:
   `off_payroll`, `onboarding`, `no_end_date`, `status_unknown` or `no_salary`; the run's page shows them after a calculation. Someone who left
@@ -87,7 +90,9 @@ Payroll is auditable by government entities. A **payroll compliance inspector** 
 - `GET /api/payroll-compliance/runs/{pid}` — one finalised run's anonymous summary: payslips by minimum-wage outcome (`below`,
   `near`, `ok`, `none_by_law`, `unknown`) and by statutory-overtime outcome, and the reasons an outcome was unknown. Each table goes
   through the small-group rule (`rules::payroll::compliance_counts`, floor 10, WPM-D35): a count under the floor is `null`, and so is
-  the next count or the total that would let it be worked out; the number of payslips is `null` under the floor too. No worker id,
+  the next count or the total that would let it be worked out; the number of payslips is `null` under the floor too.
+  The reasons add up to the outcomes they explain (`unknown`; for overtime also `not_derived`), so while one of those
+  outcomes is withheld every reason and the reasons' total are withheld with it. No worker id,
   name, age band or pay figure appears. A run that is not finalised is `404`. Each read is audited (`compliance_summarized`), with the
   suppressed counts.
 

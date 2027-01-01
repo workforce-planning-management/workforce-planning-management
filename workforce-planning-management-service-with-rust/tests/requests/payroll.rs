@@ -22,6 +22,7 @@ async fn payroll_run_derives_reconciled_payslips() {
         activate!(&request, &plain).await;
         activate!(&request, &enrolled).await;
         // A pension plan + enrolment for the second worker.
+        // WPM-R9: benefits administration (benefit plans and worker enrollments).
         let plan: Value = request
             .post("/api/benefit-plans")
             .json(&json!({
@@ -2107,6 +2108,157 @@ async fn approval_requires_the_calculation_reviewed_and_exceptions_survive_reloa
                 .status_code(),
             409
         );
+    })
+    .await;
+}
+
+// WPM-R320, WPM-T877: overtime worked on a seat before leaving is paid the premium although the seat has since been released.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn overtime_worked_before_leaving_keeps_its_premium() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let pid = seed_worker!(&request, &org, "OT-LEFT", Some(3_600_000)).await;
+        activate!(&request, &pid).await;
+        request
+            .put(&format!("/api/workers/{pid}"))
+            .json(&json!({ "work_jurisdiction": "XA" }))
+            .await
+            .assert_status_ok();
+        let seat: Value = request
+            .post("/api/positions")
+            .json(&json!({ "organization_ref": org, "cost_centre": "CC-OT", "title": "Left",
+                           "budget_fte_percent": 100, "funding_kind": "core", "overtime_status": "non_exempt" }))
+            .await
+            .json();
+        let seat = seat["pid"].as_str().unwrap().to_string();
+        request.post(&format!("/api/positions/{seat}/status")).json(&json!({ "to": "approved" })).await.assert_status_ok();
+        request.put(&format!("/api/positions/{seat}/holder")).json(&json!({ "worker_pid": pid })).await.assert_status_ok();
+        for day in 6..=10 {
+            approved_time(&request, &pid, json!({ "worked_on": format!("2026-07-{day:02}"), "minutes": 540 })).await;
+        }
+        request.post("/api/jurisdictions").json(&json!({ "organization_ref": org, "code": "XA", "layer": "national" })).await.assert_status_ok();
+        request
+            .post("/api/jurisdiction-parameters")
+            .json(&json!({ "organization_ref": org, "code": "XA", "key": "overtime.bands", "value": ["week:2400:15000"],
+                           "effective_from": "2000-01-01", "source": "synthetic test profile", "status": "example" }))
+            .await
+            .assert_status_ok();
+        request.post(&format!("/api/workers/{pid}/status")).json(&json!({ "to": "offboarding" })).await.assert_status_ok();
+        request
+            .post(&format!("/api/workers/{pid}/status"))
+            .json(&json!({ "to": "terminated", "last_day": "2026-07-20" }))
+            .await
+            .assert_status_ok();
+
+        let (run_pid, status, body) = calculate_july(&request, &org).await;
+        assert_eq!(status, 200, "{body}");
+        let check: Value = request.get(&format!("/api/payroll-runs/{run_pid}/overtime-check")).await.json();
+        assert_eq!(check["workers"][0]["outcome"], "derived", "{check}");
+        let payslips: Value = request.get(&format!("/api/payroll-runs/{run_pid}/payslips")).await.json();
+        assert!(payslips[0]["statutory_overtime_minor"].as_i64().unwrap() > 0, "{payslips}");
+    })
+    .await;
+}
+
+// WPM-R219, WPM-D310: the overtime status is the one of the post held in the period, not of the post held today. Ending employment
+// releases the post; a July run recalculated afterwards pays the premium it paid before, and the check says the same.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_leaver_keeps_the_overtime_premium_of_the_post_they_held_in_the_period() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let pid = seed_worker!(&request, &org, "OT-LEFT", Some(3_600_000)).await;
+        activate!(&request, &pid).await;
+        request
+            .put(&format!("/api/workers/{pid}"))
+            .json(&json!({ "work_jurisdiction": "XA" }))
+            .await
+            .assert_status_ok();
+        let mut seats = Vec::new();
+        for status in ["exempt", "non_exempt"] {
+            let seat: Value = request
+                .post("/api/positions")
+                .json(&json!({ "organization_ref": org, "cost_centre": "CC-LEFT", "title": status,
+                               "budget_fte_percent": 100, "funding_kind": "core", "overtime_status": status }))
+                .await
+                .json();
+            let seat = seat["pid"].as_str().unwrap().to_string();
+            request
+                .post(&format!("/api/positions/{seat}/status"))
+                .json(&json!({ "to": "approved" }))
+                .await
+                .assert_status_ok();
+            seats.push(seat);
+        }
+        // The exempt post was given up before July; the other is linked now.
+        sqlx::query(
+            "INSERT INTO position_holders (position_pid, organization_ref, worker_pid, started_on, ended_on)
+             VALUES ($1::uuid, $2, $3::uuid, '2026-01-05', '2026-07-01')",
+        )
+        .bind(&seats[0])
+        .bind(&org)
+        .bind(&pid)
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        request
+            .put(&format!("/api/positions/{}/holder", seats[1]))
+            .json(&json!({ "worker_pid": pid }))
+            .await
+            .assert_status_ok();
+        for day in 6..=10 {
+            approved_time(
+                &request,
+                &pid,
+                json!({ "worked_on": format!("2026-07-{day:02}"), "minutes": 540 }),
+            )
+            .await;
+        }
+        request
+            .post("/api/jurisdictions")
+            .json(&json!({ "organization_ref": org, "code": "XA", "layer": "national" }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/jurisdiction-parameters")
+            .json(&json!({ "organization_ref": org, "code": "XA", "key": "overtime.bands", "value": ["week:2400:15000"],
+                           "effective_from": "2000-01-01", "source": "synthetic test profile", "status": "example" }))
+            .await
+            .assert_status_ok();
+        let run: Value = request
+            .post("/api/payroll-runs")
+            .json(&json!({ "organization_ref": org, "period_start": "2026-07-01", "period_end": "2026-07-31" }))
+            .await
+            .json();
+        let run = run["pid"].as_str().unwrap().to_string();
+        let premium = || async {
+            let slips: Value = request.get(&format!("/api/payroll-runs/{run}/payslips")).await.json();
+            let check: Value = request.get(&format!("/api/payroll-runs/{run}/overtime-check")).await.json();
+            (
+                slips[0]["statutory_overtime_minor"].as_i64().unwrap(),
+                check["workers"][0]["premium_minor"].as_i64(),
+            )
+        };
+        request.post(&format!("/api/payroll-runs/{run}/calculate")).await.assert_status_ok();
+        let before = premium().await;
+        assert!(before.0 > 0, "{before:?}");
+
+        for body in [
+            json!({ "to": "offboarding" }),
+            json!({ "to": "terminated", "last_day": "2026-07-31" }),
+        ] {
+            request
+                .post(&format!("/api/workers/{pid}/status"))
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        request.post(&format!("/api/payroll-runs/{run}/reopen")).await.assert_status_ok();
+        request.post(&format!("/api/payroll-runs/{run}/calculate")).await.assert_status_ok();
+        assert_eq!(premium().await, before, "the post they held in July still says what July pays");
     })
     .await;
 }

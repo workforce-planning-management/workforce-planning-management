@@ -47,7 +47,7 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet candidatesCell({ row }: { row: DataGridRow })}
-  {@const candidates = row.candidates as Array<{ pid: string; rank: number; readiness: string }>}
+  {const candidates = $derived(row.candidates as Array<{ pid: string; rank: number; readiness: string }>)}
   {#each candidates as candidate (candidate.pid)}
     <span class="chip">#{candidate.rank} {candidate.readiness}</span>
   {/each}

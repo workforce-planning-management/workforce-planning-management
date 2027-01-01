@@ -8,6 +8,10 @@ management, WPM-R7–R9 HR service delivery, WPM-R10–R12 talent
 management & development, WPM-R13–R14 payroll & compensation,
 WPM-R15–R17 cross-cutting.
 
+WPM-R18 and WPM-R19 were never assigned (WPM-T512). The [topic index](index.md)
+lists the files that hold further requirements and decisions. The
+[requirement index](#requirement-index) lists their individual ids.
+
 ## WPM-R1 — Requisitions (ATS pipeline root)
 
 *As a hiring manager I can open a funded requisition so a vacancy is
@@ -75,7 +79,8 @@ I can approve or reject it.*
   person (WPM-D121), and a test fails if a category names one.
 - **Public holidays are generated, not typed** (2026-10-28). A region's holidays are rules (a fixed date, the nth or last weekday of a month,
   a day counted from Easter, or a fixed day of the tabular Islamic calendar) with a weekend policy (stay, the next free working day, or the
-  nearest working day). The weekend is the organization's `holidays.weekend_days` for the region (WPM-D144, WPM-T379), else the pack's own. `POST /api/holidays/generate` fills
+  nearest working day). A year's calendar also holds a day of the next year's rules that is taken within it (a New Year's Day on a
+  Saturday, observed on 31 December under `nearest`). The weekend is the organization's `holidays.weekend_days` for the region (WPM-D144, WPM-T379), else the pack's own. `POST /api/holidays/generate` fills
   an organization's calendar for a region and year and is safe to repeat; a day the rules cannot know (a local or one-off holiday) is added by
   hand and never overwritten. **The shipped packs (England and Wales, the United States federal days, Germany nationwide, and Saudi Arabia as a
   shape with a Friday and Saturday weekend and tabular Islamic days) are unverified examples** and say so in every listing; an employer confirms a region against its government's published list. Scottish, Northern Irish,
@@ -94,6 +99,10 @@ without conflicts.*
   `gap` of seats no available person holds). Being unavailable is said; why is not (WPM-D29). Approving sickness for
   someone on the rota is never refused. A duty that ends at midnight and leave from the next day are back to back
   (WPM-T711, 2026-12-10). The rota is asked for by a window of days and paged (WPM-T710).
+- When assignment and leave approval run together, sickness approval still succeeds. If the assignment
+  check sees approved leave it refuses the assignment. Otherwise the assignment may stand. Once both
+  requests finish, the rota counts the seat as a gap in either case. Cancelling the leave restores
+  availability only for an assignment that was made (WPM-T711, WPM-D29).
 
 ## WPM-R7 — Employee records (core HR database)
 
@@ -324,7 +333,10 @@ care.*
 - Privacy: acknowledgements are readable by the employee (`$sub`
   ownership) and by HR as **aggregate uptake counts only** (WPM-D16
   terms); never visible to managers; declining has no recorded
-  consequence and nothing feeds reviews or payroll.
+  consequence and nothing feeds reviews or payroll. A rule that
+  somebody, but fewer than five people, answered is withheld: no
+  counts, rate or conversion (WPM-D313). An HR or payroll role held by
+  membership counts the organizations where it is held (WPM-D312).
 - WPM prompts and records the acknowledgement; it does not book
   appointments and stores no vaccination status or clinical record.
 
@@ -446,7 +458,7 @@ peers, direct reports, and themself — not one boss.*
 honour an erasure request, and run the retention schedule — without
 pretending WPM can do things it cannot.*
 
-- **Subject access** — `GET /api/employees/{pid}/subject-access`
+- **Subject access** — `GET /api/workers/{pid}/subject-access`
   returns everything WPM holds keyed to that employee, in one JSON
   document (`$sub`-owned / HR per policy; the export itself is
   audited). Named exclusions, stated in the payload: pulse responses
@@ -459,7 +471,7 @@ pretending WPM can do things it cannot.*
   (WPM-T784). A person's own copy also withholds
   the rating, text, goals and feedback of a review not shared yet (WPM-R10) and says so;
   HR's copy has them, so HR can answer a formal request in full.
-- **Erasure** — `POST /api/employees/{pid}/erase` (destructive-
+- **Erasure** — `POST /api/workers/{pid}/erase` (destructive-
   classified) **anonymises rather than deletes**
   ([design.md](design.md) WPM-D22): identity fields are scrubbed and
   the record soft-deleted, the employee number is scrubbed with the
@@ -470,11 +482,18 @@ pretending WPM can do things it cannot.*
   remain (statutory retention) keyed to a pid that no longer
   identifies anyone. Refused (`422`) while the employee is not
   `terminated`/`retired` — an active employment relationship is the
-  lawful basis for the data.
+  lawful basis for the data. A record already soft-deleted can be erased,
+  and read by subject access, whatever status it was deleted in (WPM-D294).
+  Messages that name the person go, whoever they were sent to (WPM-D295),
+  and so does their own applicant record with what was written on it,
+  unless another live record of the same person needs it (WPM-D296).
 - **Retention** — `GET /api/retention` reports, per table, the
   soft-deleted rows older than the horizon and the expired-consent
   candidates; `POST /api/retention/sweep` (destructive-classified)
-  hard-deletes those rows and scrubs expired candidates. The horizon
+  hard-deletes those rows, erasing a worker before their record is
+  removed (WPM-D294), and scrubs expired candidates, and those with no
+  consent date and no change for the recruitment horizon, clearing the
+  notes and assessments about them (WPM-D297). The horizon
   is `WORKFORCE_PLANNING_MANAGEMENT_RETENTION_DAYS` (default 365, floor 30 — a sweep that could
   run at 0 calendar days would turn soft-delete into hard-delete); the sweep
   is audited with its counts.
@@ -497,13 +516,14 @@ out my report is ready — without leaving the app.*
   reference data (the appraisal, the subject's name for a request) —
   **never** scores, comments, or the words of an adjustment request
   (the WPM-D21 posture extends to notifications).
-- `GET /api/employees/{pid}/notifications` (`$sub`-owned; unread
+- `GET /api/workers/{pid}/notifications` (`$sub`-owned; unread
   first) and `POST /api/notifications/{pid}/read` (owner-only).
 - Erasure deletes the employee's notifications; the subject-access
   export includes them.
-- Out of scope, stated: outbound delivery (email/push). WPM holds no
-  contact details — identities are URNs — so external channels are a
-  deployment integration over the upstream person service, not a WPM
+- Out of scope, stated: outbound delivery (email/push). Identities are URNs,
+  and the contact details and emergency contacts a person records are for
+  people to use, not an address the service sends to, so external channels are
+  a deployment integration over the upstream person service, not a WPM
   feature.
 
 ## WPM-R32 — Ergonomic (DSE) workstation assessments
@@ -658,11 +678,11 @@ acceptance criteria and traces to the tasks that delivered it:
   [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md) (proposed; WPM-T508–T521).
 - **WPM-R253** the website keeps a reader's theme (in `localStorage` and a first-party cookie) and text size only when they choose them, and a privacy notice at `/<locale>/privacy/` in every locale, linked from every page of the website and the application, names everything either keeps in a browser, why, and how to remove it — [github-pages-site.md](github-pages-site.md) (WPM-D201; WPM-T522).
 - **WPM-R245** an employee finds their mandatory training and the certifications their role requires in one place from `/me`, most urgent first, with expiry days and a link to act — [help-and-learning.md](help-and-learning.md).
-- **WPM-R254–R266** (proposed 2026-11-20, from customer feedback) pay scales as configuration published by two people, a post's band and pay point, analysis over up to three combined dimensions with complementary suppression, organizational units and service delivery models, products and services as demand with critical-service floors, slack, conflict and reallocation signals with an internal-first check, planned versus actual at pool level, scenarios with levers, lineage and immutable versions, impact per version, as-is versus to-be, cost to and from finance, forecast accuracy, and a planning overview — [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) (WPM-T553–T573).
+- **WPM-R254–R266** (proposed 2026-11-20, from customer feedback; part built) pay scales as configuration published by two people, a post's band and pay point, analysis over up to three combined dimensions with complementary suppression, organizational units and service delivery models, products and services as demand with critical-service floors, slack, conflict and reallocation signals with an internal-first check, planned versus actual at pool level, scenarios with levers, lineage and immutable versions, impact per version, as-is versus to-be, cost to and from finance, forecast accuracy, and a planning overview — [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) (WPM-T553–T573).
 - **WPM-R275** (decided by the owner 2026-11-20) per-person allocation across programmes, products and services by month, with over-allocation, availability, leave clashes and reconciliation with pool demand; named reads limited and audited; no utilization score — [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) (WPM-D211; WPM-T596–T600).
 - **WPM-R276** (decided by the owner 2026-11-20) the resource manager role: a membership role an `org_admin` grants or the identity-provider role `wpm-resource-manager`; reads and writes allocations, not their own, and nothing else of HR's — [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) (WPM-T601).
-- **WPM-R267–R274** (proposed 2026-11-20) supplier assurance for a health buyer: support access approved by the buyer, scoped, expiring and audited; a deployment pinned to its organizations; a required MFA context in the token; application-level encryption of free text and special-category columns; the audit chain's head anchored outside the database; declared and checked data residency with a processing-destinations list; a whole-organization export at exit; and a destruction record — [supplier-assurance.md](supplier-assurance.md) (WPM-T574–T595).
-- **WPM-R277** (proposed 2026-11-20) one deployment, one database: `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` is bound into the database on the first start and checked at every start, before migrations, so a service never starts against another buyer's database; follows CRM-R105 in the sibling CRM — [supplier-assurance.md](supplier-assurance.md) (WPM-D220; WPM-T603).
+- **WPM-R267–R274** (proposed 2026-11-20; part built) supplier assurance for a health buyer: support access approved by the buyer, scoped, expiring and audited; a deployment pinned to its organizations; a required MFA context in the token; application-level encryption of free text and special-category columns; the audit chain's head anchored outside the database; declared and checked data residency with a processing-destinations list; a whole-organization export at exit; and a destruction record — [supplier-assurance.md](supplier-assurance.md) (WPM-T574–T595).
+- **WPM-R277** (proposed 2026-11-20; built) one deployment, one database: `WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID` is bound into the database on the first start and checked at every start, before migrations, so a service never starts against another buyer's database; follows CRM-R105 in the sibling CRM — [supplier-assurance.md](supplier-assurance.md) (WPM-D220; WPM-T603).
 - **WPM-R280–R286** (proposed 2026-11-23, at the owner's request) native iPhone and Android apps over the one API, with no new endpoint: connect and sign in through the system browser with PKCE and the token in the Keychain or the Android Keystore, my time off with an unknown allowance never shown as zero, request and cancel leave by the service's own rules, accessible, localizable, themed screens built from Lily, and phones and tablets, managed and personal devices alike (the deployment address from managed app configuration, nothing required of a personal device), and record text never copied onto the device — [mobile-apps.md](mobile-apps.md) (WPM-D224–D229; WPM-T638–T644).
 - **WPM-R299–R301** (proposed 2026-11-29; R301 added 2026-11-30: a tab knows whose session it holds) browser session and signing-key hardening: the interface's API proxy serves a state-changing request only with proof it came from its own pages (`Sec-Fetch-Site: same-origin`, or an `Origin` equal to its configured origin), and a token with an unknown `kid` causes at most one shared, rate-limited key refetch, keeping the old keys on failure. See [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md).
 - **WPM-R288–R298** (proposed 2026-11-24) leadership continuity, cover and reorganization: the state history of a position and the age of a vacancy; a freeze with a reason, a decider and a review date; the holder history of critical posts; temporary cover (acting, secondment, interim) with its whole length; requisition approval steps as a setting that is off; a reorganization with a clock and an end that releases what it holds; answers to pulse themes; sustained, not only done; authority stated beside accountability; a minimum offer for every manager; a directory of routes and counts for raising a concern. See [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md).
@@ -688,7 +708,7 @@ acceptance criteria and traces to the tasks that delivered it:
 - **WPM-R328** (built 2026-12-24) a page downloads one language and what it shows, under a size budget the build enforces, and after an action reads again only the
   sections it changed — [production-readiness.md](production-readiness.md) (WPM-D273, WPM-T782).
 - **WPM-R330–R334** (built 2026-12-25) rootless Podman containerization, independent supply-chain inventory, `FROM scratch` static MUSL API image with `cargo-auditable` and minimal shared Debian base recipe, hardened non-root runtime privileges and fail-closed `<SETTING>_FILE` secret mounts, `HIGH`/`CRITICAL` + CISA KEV vulnerability gating with coverage checks, independent Ed25519 signing and offline verification of portable OCI archives, replaceable `zot` OCI registry, and independence testing — [containerization-in-wpm.md](containerization-in-wpm.md) (WPM-D278–D281, WPM-T834).
-- **WPM-R320–R327** (2026-12-22, from the [audit](../docs/audits/2026-12-22.md); R320–R322, R324 and R325 built and R326 in part, the rest proposed) in short: **R320** overtime pays the same hourly rate
+- **WPM-R320–R327** (2026-12-22, from the [audit](../docs/audits/2026-12-22.md); R320–R325 built and R326 in part, R327 proposed) in short: **R320** overtime pays the same hourly rate
   at every FTE; **R321** a payroll run pays a person working their notice and names everyone it leaves out; **R322** an organization has one live
   run for a month — [payroll-compensation.md](payroll-compensation.md). **R323** ending employment has an effective date and settles shifts,
   enrolments and posts — [hr-core.md](hr-core.md). **R324** a hire obeys its requisition and the worker rules —
@@ -704,4 +724,68 @@ acceptance criteria and traces to the tasks that delivered it:
   hardened runtime settings and scanned on a machine of its own, with no emulation. The jobs that build hold no signing
   key and cannot publish. Both architectures are signed and verified before the first push, a bundle named for one
   architecture whose image is built for another is refused, and the version tag is published only when it serves both.
-  See WPM-D283 and WPM-T856.
+  Packaging one architecture preserves the other bundle. The two signed manifests must agree on version and
+  revision before the first push. See WPM-D283 and WPM-T856.
+- **WPM-R337** (2026-12-31) A planning answer says what it does not know and what did not act: supply that cannot be projected
+  leaves unmet demand unknown, a lever that could not be evaluated is listed as not applied, and a published scenario version is
+  never changed — [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md).
+
+## Requirement index
+
+<!-- begin topic index -->
+
+| File | IDs |
+| --- | --- |
+| [absence-and-line-managers.md](absence-and-line-managers.md) | WPM-R179, WPM-R180, WPM-R181, WPM-R182, WPM-R183, WPM-R184, WPM-R185, WPM-R186, WPM-R187, WPM-R188, WPM-R189 |
+| [bounded-waits-and-release-approval.md](bounded-waits-and-release-approval.md) | WPM-R307, WPM-R308, WPM-R309 |
+| [browser-session-and-key-hardening.md](browser-session-and-key-hardening.md) | WPM-R299, WPM-R300, WPM-R301 |
+| [communication-and-leadership.md](communication-and-leadership.md) | WPM-R47, WPM-R48, WPM-R49 |
+| [containerization-in-wpm.md](containerization-in-wpm.md) | WPM-R330, WPM-R331, WPM-R332, WPM-R333, WPM-R334 |
+| [cross-app-bridges.md](cross-app-bridges.md) | WPM-R206, WPM-R207, WPM-R208, WPM-R209, WPM-R210, WPM-R211, WPM-R215, WPM-R216 |
+| [disability-and-adjustments.md](disability-and-adjustments.md) | WPM-R190, WPM-R191, WPM-R192, WPM-R193, WPM-R194, WPM-R195, WPM-R196 |
+| [expense-claims.md](expense-claims.md) | WPM-R55 |
+| [github-pages-site.md](github-pages-site.md) | WPM-R217, WPM-R231, WPM-R246, WPM-R253, WPM-R310, WPM-R311, WPM-R319 |
+| [help-and-learning.md](help-and-learning.md) | WPM-R243, WPM-R244, WPM-R245 |
+| [hr-core.md](hr-core.md) | WPM-R323 |
+| [human-capital-reporting.md](human-capital-reporting.md) | WPM-R147 |
+| [individual-goals.md](individual-goals.md) | WPM-R224, WPM-R225, WPM-R226, WPM-R232, WPM-R233, WPM-R234, WPM-R235, WPM-R236 |
+| [integrations.md](integrations.md) | WPM-R149, WPM-R150, WPM-R151 |
+| [job-levels.md](job-levels.md) | WPM-R52, WPM-R53 |
+| [joiners-and-leavers.md](joiners-and-leavers.md) | WPM-R45, WPM-R46 |
+| [leadership-continuity-and-reorganization.md](leadership-continuity-and-reorganization.md) | WPM-R288, WPM-R289, WPM-R290, WPM-R291, WPM-R292, WPM-R293, WPM-R294, WPM-R295, WPM-R296, WPM-R297, WPM-R298 |
+| [learning-economics.md](learning-economics.md) | WPM-R227, WPM-R228, WPM-R229, WPM-R230 |
+| [lessons/integration-hub-rewrite-it-in-rust/index.md](lessons/integration-hub-rewrite-it-in-rust/index.md) | WPM-R248, WPM-R249, WPM-R250, WPM-R251, WPM-R252 |
+| [lists-that-do-not-truncate.md](lists-that-do-not-truncate.md) | WPM-R306 |
+| [locales-x-for-roles/index.md](locales-x-for-roles/index.md) | WPM-R131 |
+| [mhra.md](mhra.md) | WPM-R212 |
+| [mobile-apps.md](mobile-apps.md) | WPM-R280, WPM-R281, WPM-R282, WPM-R283, WPM-R284, WPM-R285, WPM-R286 |
+| [operations-and-governance.md](operations-and-governance.md) | WPM-R89, WPM-R90, WPM-R91, WPM-R92, WPM-R93, WPM-R94, WPM-R133, WPM-R135 |
+| [organization-scope-and-concurrent-writes.md](organization-scope-and-concurrent-writes.md) | WPM-R302, WPM-R303, WPM-R304, WPM-R305 |
+| [pay-scales.md](pay-scales.md) | WPM-R51, WPM-R54 |
+| [pay-transparency.md](pay-transparency.md) | WPM-R144, WPM-R145, WPM-R146 |
+| [payroll-compensation.md](payroll-compensation.md) | WPM-R320, WPM-R321, WPM-R322, WPM-R329 |
+| [people-directory-and-cover.md](people-directory-and-cover.md) | WPM-R39, WPM-R40, WPM-R41, WPM-R42 |
+| [plan.md](plan.md) | WPM-R56, WPM-R57, WPM-R58, WPM-R59, WPM-R60, WPM-R61, WPM-R62, WPM-R63, WPM-R64, WPM-R65, WPM-R66, WPM-R67, WPM-R68, WPM-R69, WPM-R70, WPM-R75, WPM-R76, WPM-R79, WPM-R80, WPM-R81, WPM-R82, WPM-R83, WPM-R84, WPM-R85, WPM-R86, WPM-R98, WPM-R99, WPM-R100, WPM-R101, WPM-R114, WPM-R115, WPM-R117, WPM-R118, WPM-R119, WPM-R120, WPM-R121, WPM-R123, WPM-R142, WPM-R143, WPM-R148, WPM-R154, WPM-R155, WPM-R156, WPM-R159, WPM-R160 |
+| [positions.md](positions.md) | WPM-R152, WPM-R153 |
+| [post-quantum-cryptography-in-wpm.md](post-quantum-cryptography-in-wpm.md) | WPM-R312, WPM-R313, WPM-R314 |
+| [ppm-issues-and-changes.md](ppm-issues-and-changes.md) | WPM-R95, WPM-R96, WPM-R97 |
+| [production-readiness.md](production-readiness.md) | WPM-R72, WPM-R73, WPM-R74, WPM-R77, WPM-R78, WPM-R87, WPM-R88, WPM-R116, WPM-R122, WPM-R132, WPM-R137, WPM-R237, WPM-R238, WPM-R239, WPM-R240, WPM-R241, WPM-R242, WPM-R278, WPM-R328 |
+| [self-service-and-worker-requests.md](self-service-and-worker-requests.md) | WPM-R124, WPM-R125, WPM-R126, WPM-R127, WPM-R128, WPM-R129, WPM-R130, WPM-R318, WPM-R326 |
+| [sfia.md](sfia.md) | WPM-R109, WPM-R110, WPM-R111, WPM-R112, WPM-R113 |
+| [skills-and-training.md](skills-and-training.md) | WPM-R43, WPM-R44, WPM-R138, WPM-R139, WPM-R157, WPM-R158, WPM-R317 |
+| [staff-records-and-pay.md](staff-records-and-pay.md) | WPM-R161, WPM-R162, WPM-R163, WPM-R164, WPM-R165, WPM-R166, WPM-R167, WPM-R168, WPM-R169, WPM-R170, WPM-R171, WPM-R172, WPM-R173, WPM-R174, WPM-R175, WPM-R176, WPM-R177, WPM-R178 |
+| [statutory-pay-protections.md](statutory-pay-protections.md) | WPM-R218, WPM-R219, WPM-R220, WPM-R221, WPM-R222, WPM-R223 |
+| [strategic-workforce-planning.md](strategic-workforce-planning.md) | WPM-R34, WPM-R35, WPM-R36, WPM-R37, WPM-R38 |
+| [succession-deputies-and-acting-up.md](succession-deputies-and-acting-up.md) | WPM-R197, WPM-R198, WPM-R199, WPM-R200, WPM-R201, WPM-R202, WPM-R203, WPM-R204, WPM-R205 |
+| [supplier-assurance.md](supplier-assurance.md) | WPM-R267, WPM-R268, WPM-R269, WPM-R270, WPM-R271, WPM-R272, WPM-R273, WPM-R274, WPM-R277 |
+| [talent-acquisition.md](talent-acquisition.md) | WPM-R324 |
+| [testing.md](testing.md) | WPM-R327 |
+| [themes-and-contrast.md](themes-and-contrast.md) | WPM-R247 |
+| [tolerances.md](tolerances.md) | WPM-R140, WPM-R141 |
+| [worker-matching.md](worker-matching.md) | WPM-R134, WPM-R136 |
+| [worker-unions.md](worker-unions.md) | WPM-R102, WPM-R103, WPM-R104, WPM-R105, WPM-R106, WPM-R107, WPM-R108 |
+| [workforce-management.md](workforce-management.md) | WPM-R325 |
+| [workforce-planning-and-scenarios.md](workforce-planning-and-scenarios.md) | WPM-R254, WPM-R255, WPM-R256, WPM-R257, WPM-R258, WPM-R259, WPM-R260, WPM-R261, WPM-R262, WPM-R263, WPM-R264, WPM-R265, WPM-R266, WPM-R275, WPM-R276, WPM-R337 |
+| [worldwide.md](worldwide.md) | WPM-R214, WPM-R315 |
+
+<!-- end topic index -->

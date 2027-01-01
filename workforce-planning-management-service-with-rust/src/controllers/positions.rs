@@ -18,6 +18,7 @@ use crate::models::_entities::{position_holders, positions};
 use crate::rules::equality_monitoring::DEFAULT_FLOOR;
 use crate::rules::position::{self as rules, Facts, Holding, Seat};
 use crate::rules::position_history::{self as history, Freeze};
+use crate::rules::temporary_cover;
 
 /// Whether the caller may see who holds a position: HR, payroll, service and administrators, or anyone when sign-in is off.
 async fn sees_holders(
@@ -398,8 +399,13 @@ async fn record_move(
     Ok(())
 }
 
-/// Release every post a leaver holds (WPM-R323), from the first day they are out of work. A post that was `filled` goes back to
-/// `approved`, since a filled post has a holder; an approved, open or frozen one keeps its state and its vacancy begins. Answers how many.
+pub(super) enum Release {
+    EmploymentEnded(Date),
+    Erasure(Date),
+}
+
+/// Release all the worker's posts once, including older links still present on erasure
+/// (WPM-R288, WPM-R290, WPM-R323). Both callers already hold the worker lock.
 ///
 /// # Errors
 ///
@@ -407,11 +413,16 @@ async fn record_move(
 pub(super) async fn release_all_held_by(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     worker: Uuid,
-    out_from: Date,
+    release: Release,
     actor: Option<&str>,
 ) -> Result<usize> {
-    // A history says what has happened: a last day of today is recorded today, not tomorrow.
-    let on = out_from.min(crate::dates::today());
+    let (on, reason) = match release {
+        // A last day of today is recorded today, not tomorrow.
+        Release::EmploymentEnded(out_from) => {
+            (out_from.min(crate::dates::today()), "employment_ended")
+        }
+        Release::Erasure(on) => (on, "erasure"),
+    };
     let held = sqlx::query!(
         "SELECT id, pid, organization_ref, state FROM positions WHERE holder_worker_pid = $1 ORDER BY id FOR UPDATE",
         worker,
@@ -419,11 +430,7 @@ pub(super) async fn release_all_held_by(
     .fetch_all(&mut **tx)
     .await?;
     for post in &held {
-        let to = if post.state == "filled" {
-            "approved"
-        } else {
-            post.state.as_str()
-        };
+        let to = history::after_release(&post.state);
         sqlx::query!(
             "UPDATE positions SET holder_worker_pid = NULL, state = $2, recorded_by = $3 WHERE id = $1",
             post.id,
@@ -461,7 +468,7 @@ pub(super) async fn release_all_held_by(
             post.pid,
             "position_holder_set",
             actor,
-            Some(json!({ "linked": false, "reason": "employment_ended" })),
+            Some(json!({ "linked": false, "reason": reason })),
         )
         .await?;
     }
@@ -1145,6 +1152,426 @@ async fn critical_continuity(
     }))
 }
 
+#[derive(Debug, Deserialize)]
+struct TemporaryCoverPayload {
+    category: String,
+    starts_on: Date,
+    #[serde(default)]
+    ends_on: Option<Date>,
+    #[serde(default)]
+    actual_ended_on: Option<Date>,
+    end_plan: String,
+    #[serde(default)]
+    substantive_position_pid: Option<Uuid>,
+}
+
+/// `POST /api/positions/{pid}/temporary-covers` — record an `acting_up`, `secondment`, or `interim` cover
+/// arrangement on a position (WPM-R291, WPM-D131). Never sets `holder_worker_pid`: temporary cover does not
+/// fill a vacancy in the establishment. Audited in the same transaction.
+#[debug_handler]
+async fn create_temporary_cover(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+    Json(payload): Json<TemporaryCoverPayload>,
+) -> Result<Response> {
+    let position = sqlx::query!(
+        "SELECT pid, organization_ref, state FROM positions WHERE pid = $1",
+        pid,
+    )
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    ensure_org_in_scope(&ctx, &caller, &position.organization_ref).await?;
+    if position.state == "abolished" {
+        return Err(unprocessable(
+            "cannot record temporary cover on an abolished position",
+        ));
+    }
+    temporary_cover::check_cover(&temporary_cover::CoverInput {
+        category: &payload.category,
+        starts_on: payload.starts_on,
+        ends_on: payload.ends_on,
+        actual_ended_on: payload.actual_ended_on,
+        end_plan: &payload.end_plan,
+    })
+    .map_err(|errs| unprocessable(&errs.join("; ")))?;
+
+    let mut tx = db::pool(&ctx).begin().await?;
+    if let Some(sub_pid) = payload.substantive_position_pid {
+        let sub_exists = sqlx::query_scalar!(
+            "SELECT id FROM positions WHERE pid = $1 AND organization_ref = $2",
+            sub_pid,
+            position.organization_ref,
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        if sub_exists.is_none() {
+            return Err(unprocessable(
+                "substantive_position_pid names no position of this organization",
+            ));
+        }
+    }
+    let cover_pid = Uuid::new_v4();
+    sqlx::query!(
+        "INSERT INTO position_temporary_covers
+             (pid, position_pid, organization_ref, category, substantive_position_pid,
+              starts_on, ends_on, actual_ended_on, end_plan, recorded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        cover_pid,
+        position.pid,
+        position.organization_ref,
+        payload.category,
+        payload.substantive_position_pid,
+        SqlDate(payload.starts_on),
+        payload.ends_on.map(SqlDate),
+        payload.actual_ended_on.map(SqlDate),
+        payload.end_plan,
+        caller.actor(),
+    )
+    .execute(&mut *tx)
+    .await?;
+    db::audit(
+        &mut tx,
+        "position",
+        position.pid,
+        "position_temporary_cover_recorded",
+        caller.actor(),
+        Some(json!({
+            "cover_pid": cover_pid,
+            "category": payload.category,
+            "end_plan": payload.end_plan,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+    format::json(json!({ "pid": cover_pid, "position_pid": position.pid }))
+}
+
+#[derive(Debug, Deserialize)]
+struct EndCoverPayload {
+    actual_ended_on: Date,
+    end_plan: String,
+}
+
+/// `POST /api/temporary-covers/{pid}/end` — record when a cover arrangement ended and by which plan (WPM-R291, WPM-D131), or correct
+/// that. The arrangement is never deleted; what was there before is kept in the audit entry, written in the same transaction.
+#[debug_handler]
+async fn end_temporary_cover(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+    Json(payload): Json<EndCoverPayload>,
+) -> Result<Response> {
+    // An arrangement's organization never changes, so it is read and checked before the transaction opens.
+    let organization = sqlx::query_scalar!(
+        "SELECT organization_ref FROM position_temporary_covers WHERE pid = $1",
+        pid,
+    )
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    ensure_org_in_scope(&ctx, &caller, &organization).await?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    let cover = sqlx::query!(
+        r#"SELECT position_pid, end_plan,
+                  starts_on AS "starts_on: SqlDate",
+                  actual_ended_on AS "actual_ended_on: SqlDate"
+             FROM position_temporary_covers WHERE pid = $1 FOR UPDATE"#,
+        pid,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    temporary_cover::check_end(
+        cover.starts_on.get(),
+        payload.actual_ended_on,
+        &payload.end_plan,
+        crate::dates::today(),
+    )
+    .map_err(|errs| unprocessable(&errs.join("; ")))?;
+    sqlx::query!(
+        "UPDATE position_temporary_covers SET actual_ended_on = $2, end_plan = $3, updated_at = now() WHERE pid = $1",
+        pid,
+        SqlDate(payload.actual_ended_on),
+        payload.end_plan,
+    )
+    .execute(&mut *tx)
+    .await?;
+    db::audit(
+        &mut tx,
+        "position",
+        cover.position_pid,
+        "position_temporary_cover_ended",
+        caller.actor(),
+        Some(json!({
+            "cover_pid": pid,
+            "actual_ended_on": payload.actual_ended_on.to_string(),
+            "end_plan": payload.end_plan,
+            "was_ended_on": cover.actual_ended_on.map(|d| d.get().to_string()),
+            "was_end_plan": cover.end_plan,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+    format::json(json!({
+        "pid": pid,
+        "position_pid": cover.position_pid,
+        "actual_ended_on": payload.actual_ended_on.to_string(),
+        "end_plan": payload.end_plan,
+    }))
+}
+
+/// `GET /api/positions/{pid}/temporary-covers` — list temporary cover spans on one post with whole-length
+/// totals across renewals and each category kept separate (WPM-R291, WPM-D131). Names no person.
+#[debug_handler]
+async fn list_temporary_covers(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+) -> Result<Response> {
+    let position = sqlx::query!(
+        "SELECT pid, organization_ref FROM positions WHERE pid = $1",
+        pid,
+    )
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    ensure_org_in_scope(&ctx, &caller, &position.organization_ref).await?;
+    let rows = sqlx::query!(
+        r#"SELECT pid, category, substantive_position_pid,
+                  starts_on AS "starts_on: SqlDate",
+                  ends_on AS "ends_on: SqlDate",
+                  actual_ended_on AS "actual_ended_on: SqlDate",
+                  end_plan
+             FROM position_temporary_covers
+            WHERE position_pid = $1
+            ORDER BY starts_on, id"#,
+        position.pid,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let spans: Vec<temporary_cover::CoverSpan> = rows
+        .iter()
+        .map(|r| temporary_cover::CoverSpan {
+            category: r.category.clone(),
+            starts_on: r.starts_on.get(),
+            ends_on: r.ends_on.map(SqlDate::get),
+            actual_ended_on: r.actual_ended_on.map(SqlDate::get),
+            end_plan: r.end_plan.clone(),
+        })
+        .collect();
+    let summary = temporary_cover::summarize_post(&spans, crate::dates::today());
+    let covers: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "pid": r.pid,
+                "category": r.category,
+                "substantive_position_pid": r.substantive_position_pid,
+                "starts_on": r.starts_on.get().to_string(),
+                "ends_on": r.ends_on.map(|d| d.get().to_string()),
+                "actual_ended_on": r.actual_ended_on.map(|d| d.get().to_string()),
+                "end_plan": r.end_plan,
+            })
+        })
+        .collect();
+    format::json(json!({
+        "position_pid": position.pid,
+        "covers": covers,
+        "summary": summary,
+    }))
+}
+
+/// `GET /api/positions/temporary-cover-summary?organization=` — organization-wide temporary cover report:
+/// `acting_up`, `secondment`, and `interim` shown separately beside the total and end plans (WPM-R291, WPM-D131).
+#[debug_handler]
+async fn temporary_cover_summary(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Query(query): axa::extract::Query<EstablishmentQuery>,
+) -> Result<Response> {
+    ensure_valid(&organization_problems(&query.organization))?;
+    ensure_org_in_scope(&ctx, &caller, &query.organization).await?;
+    let rows = sqlx::query!(
+        r#"SELECT position_pid, category,
+                  starts_on AS "starts_on: SqlDate",
+                  ends_on AS "ends_on: SqlDate",
+                  actual_ended_on AS "actual_ended_on: SqlDate",
+                  end_plan
+             FROM position_temporary_covers
+            WHERE organization_ref = $1
+            ORDER BY position_pid, starts_on, id"#,
+        query.organization,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+    let mut by_post: std::collections::BTreeMap<Uuid, Vec<temporary_cover::CoverSpan>> =
+        std::collections::BTreeMap::new();
+    for r in rows {
+        by_post
+            .entry(r.position_pid)
+            .or_default()
+            .push(temporary_cover::CoverSpan {
+                category: r.category,
+                starts_on: r.starts_on.get(),
+                ends_on: r.ends_on.map(SqlDate::get),
+                actual_ended_on: r.actual_ended_on.map(SqlDate::get),
+                end_plan: r.end_plan,
+            });
+    }
+    let posts: Vec<Vec<temporary_cover::CoverSpan>> = by_post.into_values().collect();
+    let report = temporary_cover::summarize_organization(&posts, crate::dates::today());
+    format::json(json!({
+        "organization": query.organization,
+        "report": report,
+    }))
+}
+
+struct GradeDiffRow {
+    position_pid: Uuid,
+    position_number: Option<String>,
+    cost_centre: String,
+    title: String,
+    grade_scale: Option<String>,
+    grade_band: Option<String>,
+    grade_pay_point: Option<i32>,
+    worker_pid: Uuid,
+    worker_number: String,
+    holder_scale: Option<String>,
+    holder_band: Option<String>,
+    holder_step: Option<i32>,
+}
+
+fn summarize_grade_differences(
+    rows: &[GradeDiffRow],
+) -> (serde_json::Value, Vec<serde_json::Value>) {
+    let mut differences = Vec::new();
+    let mut matched = 0_usize;
+    let mut band_differs = 0_usize;
+    let mut pay_point_differs = 0_usize;
+    let mut unknown_post_grade = 0_usize;
+    let mut unknown_holder_pay_position = 0_usize;
+
+    for r in rows {
+        let cmp = rules::compare_post_and_holder_grade(
+            r.grade_scale.as_deref(),
+            r.grade_band.as_deref(),
+            r.grade_pay_point,
+            r.holder_scale.as_deref(),
+            r.holder_band.as_deref(),
+            r.holder_step,
+        );
+        match cmp {
+            rules::GradeComparison::Match => {
+                matched = matched.checked_add(1_usize).unwrap_or(matched);
+            }
+            rules::GradeComparison::BandDiffers | rules::GradeComparison::PayPointDiffers => {
+                if cmp == rules::GradeComparison::BandDiffers {
+                    band_differs = band_differs.checked_add(1_usize).unwrap_or(band_differs);
+                } else {
+                    pay_point_differs = pay_point_differs
+                        .checked_add(1_usize)
+                        .unwrap_or(pay_point_differs);
+                }
+                differences.push(json!({
+                    "position_pid": r.position_pid,
+                    "position_number": r.position_number,
+                    "cost_centre": r.cost_centre,
+                    "title": r.title,
+                    "worker_pid": r.worker_pid,
+                    "worker_number": r.worker_number,
+                    "difference": cmp.as_str(),
+                    "post_grade": { "scale": r.grade_scale, "band": r.grade_band, "pay_point": r.grade_pay_point },
+                    "holder_pay_position": { "scale": r.holder_scale, "band": r.holder_band, "step": r.holder_step },
+                }));
+            }
+            rules::GradeComparison::UnknownPostGrade => {
+                unknown_post_grade = unknown_post_grade
+                    .checked_add(1_usize)
+                    .unwrap_or(unknown_post_grade);
+            }
+            rules::GradeComparison::UnknownHolderPayPosition => {
+                unknown_holder_pay_position = unknown_holder_pay_position
+                    .checked_add(1_usize)
+                    .unwrap_or(unknown_holder_pay_position);
+            }
+        }
+    }
+
+    let summary = json!({
+        "held_positions": rows.len(),
+        "matched": matched,
+        "band_differs": band_differs,
+        "pay_point_differs": pay_point_differs,
+        "unknown_post_grade": unknown_post_grade,
+        "unknown_holder_pay_position": unknown_holder_pay_position,
+    });
+    (summary, differences)
+}
+
+/// `GET /api/positions/grade-differences?organization=` — HR-only comparison of each held position's
+/// recorded grade against its holder's own pay position (WPM-R255, WPM-D208, WPM-D41).
+///
+/// Shown as evidence only (protected pay, acting up, and trainees are legitimate reasons for a difference)
+/// and never reconciled automatically. Audited with counts only (no band, step, or pay figure).
+#[debug_handler]
+async fn grade_differences(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    axa::extract::Query(query): axa::extract::Query<EstablishmentQuery>,
+) -> Result<Response> {
+    ensure_valid(&organization_problems(&query.organization))?;
+    ensure_org_in_scope(&ctx, &caller, &query.organization).await?;
+    if !super::policies::privileged(&ctx, &caller, &query.organization).await? {
+        return Err(super::forbidden(
+            "post grade and holder pay-position differences are HR-only",
+        ));
+    }
+    let rows = sqlx::query_as!(
+        GradeDiffRow,
+        r#"SELECT p.pid AS position_pid, p.number AS position_number, p.cost_centre, p.title,
+                  p.grade_scale, p.grade_band, p.grade_pay_point,
+                  w.pid AS worker_pid, w.worker_number,
+                  pp.scale_id AS "holder_scale?", pp.band AS "holder_band?", pp.step AS "holder_step?"
+             FROM positions p
+             JOIN workers w ON w.pid = p.holder_worker_pid AND w.deleted_at IS NULL
+             LEFT JOIN worker_pay_positions pp ON pp.worker_pid = w.pid
+            WHERE p.organization_ref = $1
+              AND p.state <> 'abolished'
+              AND p.holder_worker_pid IS NOT NULL
+            ORDER BY p.cost_centre, p.title, p.id"#,
+        query.organization,
+    )
+    .fetch_all(db::pool(&ctx))
+    .await?;
+
+    let (summary, differences) = summarize_grade_differences(&rows);
+
+    if crate::auth::require_auth() {
+        db::audit(
+            &mut *db::pool(&ctx).acquire().await?,
+            "organization",
+            Uuid::nil(),
+            "position_grade_differences_read",
+            caller.actor(),
+            Some(json!({
+                "organization": query.organization,
+                "held_positions": rows.len(),
+                "differences": differences.len(),
+            })),
+        )
+        .await?;
+    }
+
+    format::json(json!({
+        "organization": query.organization,
+        "reconciled_automatically": false,
+        "summary": summary,
+        "differences": differences,
+    }))
+}
+
 /// The routes.
 pub fn routes() -> Routes {
     Routes::new()
@@ -1152,12 +1579,26 @@ pub fn routes() -> Routes {
         .add("/positions", get(list))
         .add("/positions", post(create))
         .add("/positions/establishment", get(establishment))
+        .add("/positions/grade-differences", get(grade_differences))
         .add("/positions/vacancy-age", get(vacancy_age))
         .add("/positions/critical-continuity", get(critical_continuity))
+        .add(
+            "/positions/temporary-cover-summary",
+            get(temporary_cover_summary),
+        )
         .add("/positions/{pid}", put(update))
         .add("/positions/{pid}/status", post(status))
         .add("/positions/{pid}/holder", put(holder))
         .add("/positions/{pid}/holders", get(holders))
+        .add(
+            "/positions/{pid}/temporary-covers",
+            get(list_temporary_covers),
+        )
+        .add(
+            "/positions/{pid}/temporary-covers",
+            post(create_temporary_cover),
+        )
+        .add("/temporary-covers/{pid}/end", post(end_temporary_cover))
         .add("/positions/{pid}/grade", put(set_grade))
         .add("/positions/{pid}/grade", delete(clear_grade))
         .add("/positions/{pid}/requisition", put(requisition))

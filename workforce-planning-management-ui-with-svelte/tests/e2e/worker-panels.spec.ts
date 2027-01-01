@@ -3,7 +3,7 @@
 // recorded and its body checked. The API is stubbed per test; an unstubbed /api/proxy call 404s loudly.
 
 import { expect, test, type Page } from "@playwright/test";
-import { WORKER } from "./support";
+import { WORKER, useTheme, checkPhonePanel } from "./support";
 import { base, json, stubWorkerPage } from "./fixtures";
 
 const W = `**/api/proxy/workers/${WORKER.pid}`;
@@ -213,6 +213,172 @@ test.describe("Worker page panels", () => {
     expect(writes[1]).toContain('"to":"agreed"');
     expect(writes[1]).toContain("Agreed with the manager");
   });
+
+  // WPM-R33, WPM-R326. A decision and a new request are independent drafts.
+  test("a failed adjustment agreement keeps the note for the same request", async ({
+    page,
+  }) => {
+    const decisions: unknown[] = [];
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      "**/api/proxy/adjustment-requests/j1/status",
+      async (route) => {
+        decisions.push(route.request().postDataJSON());
+        if (decisions.length === 1)
+          return route.fulfill({ status: 422, json: {} });
+        await release.promise;
+        return route.fulfill({ json: {} });
+      },
+    );
+    await page.goto(`/workers/${WORKER.pid}`);
+    const panel = page.getByTestId("adjustments");
+    const agree = panel.getByRole("button", { name: "Agree" });
+    await agree.click();
+    const note = panel.getByLabel("Practical note (optional)");
+    await note.fill("Near the window");
+    await agree.click();
+    await expect.poll(() => decisions.length).toBe(1);
+    await expect(note).toHaveValue("Near the window");
+    await expect(panel.getByRole("alert")).toContainText(
+      "That was not accepted",
+    );
+    await note.fill("Desk 3");
+    await agree.click();
+    await expect.poll(() => decisions.length).toBe(2);
+    await expect(note).toBeDisabled();
+    await expect(agree).toBeDisabled();
+    release.resolve();
+    await expect(note).toHaveCount(0);
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    expect(decisions).toEqual([
+      { to: "agreed", note: "Near the window" },
+      { to: "agreed", note: "Desk 3" },
+    ]);
+  });
+
+  test("a slow adjustment request preserves newer answers and retry only reads", async ({
+    page,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    let writes = 0;
+    await page.route(
+      `**/api/proxy/me/adjustment-requests?worker=${WORKER.pid}`,
+      async (route) => {
+        writes++;
+        if (writes === 1) return route.fulfill({ status: 500 });
+        await release.promise;
+        return route.fulfill({ json: { pid: "j2" } });
+      },
+    );
+    await page.goto(`/workers/${WORKER.pid}`);
+    const panel = page.getByTestId("adjustments");
+    const ask = panel.getByRole("button", { name: "Ask for a change" });
+    const change = panel.getByLabel("What change would reduce it?");
+    await expect(panel).toContainText("Open-plan noise");
+    await panel.getByLabel("What barrier do you face?").fill("Noise");
+    await panel
+      .getByLabel("How does it affect your work?")
+      .fill("Cannot focus");
+    await change.fill("Another desk");
+    await ask.click();
+    await expect.poll(() => writes).toBe(1);
+    await expect(panel.getByRole("alert")).toBeVisible();
+    await expect(change).toHaveValue("Another desk");
+    await page.route(
+      `${W}/adjustment-requests`,
+      (route) => route.fulfill({ status: 500 }),
+      { times: 1 },
+    );
+    await ask.click();
+    await expect.poll(() => writes).toBe(2);
+    await change.fill("Another office");
+    await change.press("Enter");
+    await expect(ask).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Agree" })).toBeDisabled();
+    release.resolve();
+    const retry = page.getByTestId("adjustment-retry");
+    await expect(retry).toBeEnabled();
+    await expect(panel).not.toContainText("Open-plan noise");
+    await expect(change).toHaveValue("Another office");
+    await retry.click();
+    await expect(panel).toContainText("Open-plan noise");
+    await expect(change).toHaveValue("Another office");
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    expect(writes).toBe(2);
+  });
+
+  test("terminal adjustment decisions name the category, ask first and withhold private words", async ({
+    page,
+  }) => {
+    const writes: string[] = [];
+    await json(
+      page,
+      `${W}/adjustment-requests`,
+      ["requested", "agreed"].map((status, i) => ({
+        pid: "j" + i,
+        category: "equipment",
+        status,
+        words_withheld: true,
+        barrier: "Hidden barrier",
+        adjustment: "Hidden suggestion",
+        decision_note: "Hidden note",
+      })),
+    );
+    await record(page, "**/api/proxy/adjustment-requests/*/status", writes, {});
+    await page.goto(`/workers/${WORKER.pid}`);
+    const panel = page.getByTestId("adjustments");
+    const messages: string[] = [];
+    page.on("dialog", async (dialog) => {
+      messages.push(dialog.message());
+      await (messages.length % 2 ? dialog.dismiss() : dialog.accept());
+    });
+    for (const [index, name] of ["Decline", "In place"].entries()) {
+      const button = panel.getByRole("button", { name, exact: true });
+      await button.click();
+      expect(messages[index * 2]).toMatch(/equipment/i);
+      expect(messages[index * 2]).not.toContain("Hidden");
+      await expect(panel).not.toContainText("Hidden");
+      expect(writes).toHaveLength(index);
+      await button.click();
+      await expect.poll(() => writes.length).toBe(index + 1);
+    }
+    expect(writes).toEqual([
+      '/adjustment-requests/j0/status {"to":"declined"}',
+      '/adjustment-requests/j1/status {"to":"in_place"}',
+    ]);
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`a practical adjustment note stays with one request at phone width, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await json(
+        page,
+        `${W}/adjustment-requests`,
+        ["equipment", "other"].map((category, i) => ({
+          pid: "j" + i,
+          category,
+          status: "requested",
+          words_withheld: false,
+          barrier: "Noise",
+          adjustment: "A quiet desk",
+        })),
+      );
+      await page.goto(`/workers/${WORKER.pid}`);
+      await useTheme(page, theme);
+      const panel = page.getByTestId("adjustments");
+      const agree = panel.getByRole("button", { name: "Agree" });
+      await agree.first().click();
+      const note = panel.getByLabel("Practical note (optional)");
+      await note.fill("Desk 4");
+      await expect(agree.last()).toBeDisabled();
+      await checkPhonePanel(page, "adjustments", theme);
+      await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+      await agree.last().click();
+      await expect(note).toHaveValue("");
+    });
+  }
 
   test("records an ergonomic assessment and completes an open one", async ({
     page,

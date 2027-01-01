@@ -72,6 +72,7 @@ check "unknown file triggers everything" "rust=true service=true ui=true site=tr
   .github/workflows/ci.yml
 
 check_local "nothing changed" ""
+check_local "requirements report" "docs" scripts/trace.py scripts/test-trace.py
 check_local "spec tasks only" "docs" spec/tasks.md spec/local-ci-cd.md
 check_local "matcher code" "matcher" workforce-planning-management-matcher-with-rust/src/lib.rs
 check_local "matcher Cargo.lock triggers matcher and service" "matcher service" \

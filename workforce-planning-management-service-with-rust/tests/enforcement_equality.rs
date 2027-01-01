@@ -215,7 +215,7 @@ async fn monitoring_is_off_until_a_basis_is_recorded_and_then_only_the_worker_re
         assert_eq!(sum["organization"]["female"], 8);
         assert_eq!(sum["organization"]["male"], 7);
         assert!(sum["by_department"].is_null(), "operations has cells of 2 and 1, so no department breakdown at all");
-        // A category where one value is small: the large cell shows, the small one is withheld.
+        // A category where one value is small: it is withheld, and so is what would give it back.
         for i in 0..5 {
             put(i, json!({ "declarations": { "religion_or_belief": "none" } })).await.assert_status_ok();
         }
@@ -224,8 +224,15 @@ async fn monitoring_is_off_until_a_basis_is_recorded_and_then_only_the_worker_re
         }
         let rel: Value = get("/api/equality-monitoring/summary?category=religion_or_belief", hr.clone()).await.json();
         assert_eq!(rel["responded"], 7);
-        assert_eq!(rel["organization"]["none"], 5, "exactly the floor shows");
         assert!(rel["organization"]["other"].is_null(), "two is withheld, not shown as 2");
+        assert!(rel["organization"]["none"].is_null(), "five of seven answers would leave two for the other");
+        // With the withheld values holding the floor between them, the large cell shows.
+        for i in 7..10 {
+            put(i, json!({ "declarations": { "religion_or_belief": "prefer_not_to_say" } })).await.assert_status_ok();
+        }
+        let rel: Value = get("/api/equality-monitoring/summary?category=religion_or_belief", hr.clone()).await.json();
+        assert_eq!(rel["organization"]["none"], 5, "exactly the floor shows");
+        assert!(rel["organization"]["other"].is_null() && rel["organization"]["prefer_not_to_say"].is_null());
         // Before anyone else answers, no answers means no figures at all.
         // A category nobody has answered: completeness is zero and nothing shows.
         let none: Value = get("/api/equality-monitoring/summary?category=disability", hr.clone()).await.json();

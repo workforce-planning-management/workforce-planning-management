@@ -91,7 +91,10 @@ never zero, and every estimate says what it rests on.
 - **WPM-R63 Conversion lever.** Workforce plans (WPM-R36) gain the lever
   "convert contingent to permanent" beside hire, reskill, promote and
   redeploy. The lever is listed with its evidence: the contract FTE in that
-  pool and the funding horizon.
+  pool and the funding horizon. The forecast shows contractor and fixed-term
+  FTE separately at the forecast's starting date. The monthly funding view
+  stays behind its HR check and audit. Link to it in the reader's language
+  without reading it on the planning page (WPM-T110, WPM-T803).
 - **WPM-R64 Governance load.** A register of recurring governance
   commitments (meeting, review, return, self-assessment) with frequency and
   estimated hours **per role**, not per person. It totals senior hours per
@@ -282,7 +285,9 @@ Improvements:
   **Contractors are excluded from payroll runs** (WPM-D58).
 - **WPM-R81 End-of-engagement reminders.** A daily task tells the manager and
   HR when a fixed-term or contractor engagement ends within a configured
-  window (default 60 calendar days), once per end date. The reminder asks for
+  window (default 60 calendar days), once per end date. With nobody to tell (no
+  manager and no HR administrator) nothing is recorded as sent, so the reminder
+  is still given once somebody can receive it. The reminder asks for
   a decision (extend, convert to permanent, or let it end) and records it.
   An engagement past its end date with no decision is flagged in the
   contingent workforce view, never silently treated as continuing.
@@ -297,7 +302,9 @@ Improvements:
   (WPM-R62) gains an optional programme URN. A programme roll-up shows, per
   programme and month: funded FTE, the share that is fixed-term or contractor,
   engagements ending, and funding ending. Programmes are linked through posts
-  and plans, not through time recording (WPM-D59).
+  and plans, not through time recording (WPM-D59). If every programme falls
+  below the reporting threshold, show how many were withheld. Only a report
+  with no visible or withheld programmes can say there are none (WPM-T803).
 - **WPM-R84 Snapshots by basis.** Headcount snapshots record headcount and FTE
   per engagement basis as well as in total. Snapshots taken before this change
   report the split as `unknown`, not as zero.
@@ -313,7 +320,11 @@ Improvements:
   decision; engagements extended more times than a configured threshold; and
   contractors engaged continuously for longer than a configured number of
   calendar months (conversion or status-review candidates). Aggregates name no
-  one. The named lists are HR-only and audited.
+  one. The named lists are HR-only and audited. Opening a list requests its
+  worker numbers. Closing it or switching lists discards outstanding replies,
+  even if the same list is opened again. A failed programme read leaves the
+  engagement and funding figures available and vice versa. Retry only the
+  failed read (WPM-R326, WPM-T803).
 
 **Added 2026-10-10 — track contractors and fixed-term staff properly.** The four things a
 planner needs on every contingent engagement are now each a named requirement: the **contract end
@@ -336,9 +347,17 @@ own end (WPM-R62, tied to the engagement by WPM-R98) and a **conversion plan** (
   conversions are already agreed and which are only a hope. Employment-status rules for
   contractors, any agency conversion fee and notice duties are the deployer's to check; the
   software records the decision and does not decide them.
+  The worker page waits for each proposal or decision and its refresh before
+  accepting another. A refusal keeps the proposal. Approval, abandonment and
+  completion ask first by worker number, intent and target date, omitting the
+  reason. An undecided plan cannot be approved. A failed read offers a retry
+  without repeating the decision (WPM-R326, WPM-T803).
 - **WPM-D66 A conversion is a decision someone makes and records, never an automatic outcome of
   length of service.** The software lists candidates (R86) and keeps the plan; it never converts,
-  extends or ends an engagement by itself.
+  extends or ends an engagement by itself. Approval can record an engagement
+  decision, so the worker page reads the engagement again. Completion can also
+  change the department and employment type, so the page refreshes the worker
+  before offering any further proposal (WPM-R98, WPM-T803).
 
 ### H. Issues register and change requests (proposed 2026-10-10)
 
@@ -366,7 +385,7 @@ approved. What is proposed in code:
 - **WPM-R100 Adverse-impact check.** A run-time check that takes a **grouping the deployer
   supplies** (from equality data they hold elsewhere), computes favourable-outcome rates and the
   ratio to the best-treated group for a registered score, withholds small groups, and **stores
-  nothing**. It produces the evidence for section 6 of the assessment. WPM holds no protected
+  nothing**, not even the answer kept for an `Idempotency-Key` (R132). It produces the evidence for section 6 of the assessment. WPM holds no protected
   characteristic, unless a deployer enables the bounded, off-by-default monitoring data of WPM-D74
   (section M), in which case the grouping can come from it as aggregates only.
 - **WPM-R101 Scores say what they are.** Every score payload and screen states its inputs,
@@ -431,9 +450,12 @@ applicants' details and the audit trail) and a list of gaps with evidence.
 - **WPM-R118 Health detail is not stored.** A sick-leave request records that it is sick leave and its dates,
   never a reason (WPM-D73).
 - **WPM-R119 Supply-chain integrity.** Actions pinned to commit SHAs, secret scanning, signed images with build
-  provenance, base images pinned by digest.
+  provenance, base images pinned by digest. CI must install an exact version of the Rust coverage tool
+  and verify it before applying the line coverage floors (WPM-T725).
 - **WPM-R120 Evidence under load.** A repeatable load test, bounded work per request for views that load an
-  organization's records, and a recorded result.
+  organization's records, and a recorded result. The Rust scenarios must exercise the seeded service's
+  actual routes, increase the shared start rate gradually during ramp-up, and demonstrate every expected
+  stored change in both write-heavy and mixed runs (WPM-D195, WPM-T749).
 - **WPM-R142 Two hundred thousand workers.** One organization of 200,000 workers is a supported size, not a ceiling
   to be refused at (supersedes the 10,000 refusal of WPM-D90 once every view meets it; WPM-D95).
 - **WPM-R143 API versioning by header.** The API is at `/api`, and a client selects a version with the `Accepts-version`
@@ -1291,7 +1313,7 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
 | WPM-T713 (WPM-R317) | A registration that has not started is `not_started`, and the screen says the status is an expiry status | A clinician's registration is not shown as valid before it begins, and nothing implies the register was checked |
 | WPM-T723 (WPM-D260) | A withheld payslip amount is `null` and flagged in the API, and "Withheld" on screen; a blank tolerance is not saved as 0 | Hidden pay cannot be read, totalled or exported as pay of nothing |
 | WPM-T724 | A skip-to-content link; the remaining unlocalized labels | Keyboard and screen-reader users reach the content; WCAG 2.2 AA bypass blocks |
-| WPM-T706–T708 | The load tester counts failures, reports real percentiles and paces by rate | A capacity figure can be trusted once its scenarios are repaired (WPM-T749) |
+| WPM-T706–T708, WPM-T749 | The load tester counts failures, reports measured percentiles, and ramps up against seeded routes | CI checks five stored changes per scenario. Capacity measurements still come from the shell script |
 | WPM-T750 | Two tutorials for a newcomer and an evaluator | A buyer can try the demo and find each assurance document |
 
 **Built since** (2026-12-11 and 2026-12-18; again, each entry says what was verified):
@@ -1326,8 +1348,8 @@ and it changes no gate: WPM stays demonstration software ([the path to productio
    unreviewed translation.
 
 **Open questions (section AB).** Should a masked payslip's `null` amounts be a breaking change note for integrators in the next
-release, or wait for a major version (WPM-D260 took the first)? Should the load tester be kept, given CI's `scripts/load-test.sh` is
-the tool whose figures are quoted (WPM-T749)?
+release, or wait for a major version (WPM-D260 took the first)? Should the Rust generator be kept long term?
+It now checks scenarios in CI. Only `scripts/load-test.sh` supplies quoted timings (WPM-T749).
 
 ## AC. After the audit of 2026-12-22 (proposed 2026-12-22)
 

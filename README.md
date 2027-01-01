@@ -16,20 +16,15 @@ payroll & compensation — in **25 locales**. See
 > data anywhere in the repository. See
 > [spec/regulatory.md](spec/regulatory.md).
 
-**Status (2026-10-30):** the demonstration was implemented through WPM-T97 (2026-07-18 to
-2026-10-07); since then production readiness, operations and information governance, delivery
-capacity, programmes and the contingent workforce, SFIA, unions, self-service, regulatory reporting,
-outbound webhooks, the [cross-app bridges](spec/cross-app-bridges.md) to the sibling
-project-portfolio-management and contact-relationship-management apps, and the first
-[worldwide](spec/worldwide.md) tasks have been built. Much is still proposed or part done: see
+**Status (2026-12-31):** the demonstration's employment lifecycle, production readiness, operations and information governance,
+delivery capacity, self-service, regulatory reporting and the [cross-app bridges](spec/cross-app-bridges.md) to the sibling
+project-portfolio-management and contact-relationship-management apps are built, with releases tagged in this repository. The
+first demonstration was built from 2026-07-18 to
+2026-10-07. Workforce
+planning depth, the mobile apps, supplier assurance and much [worldwide](spec/worldwide.md) work are proposed or part done: see
 [spec/tasks.md](spec/tasks.md) and the generated counts in
-[spec/implementation-status.md](spec/implementation-status.md). Verified on 2026-10-30, on a
-throwaway PostgreSQL 18 database: 1,040 service unit tests, 185 database-backed request tests and
-every enforcement, security, retention, request-log, chaos and inventory binary; the UI's lint,
-svelte-check, 291 unit tests and 325 Playwright tests over a stubbed API (19 skipped). Not rerun on
-that date: the Keycloak and Entra suites (CI runs them), the Redis-backed shared-cache tests (no Redis
-here), and the live Playwright specs against a real service. See each subproject's README and
-[spec/testing.md](spec/testing.md).
+[spec/implementation-status.md](spec/implementation-status.md). This file does not report test results: CI runs the suites on
+each push, and [spec/testing.md](spec/testing.md) and each subproject's README say how to run them.
 
 ## Getting help
 

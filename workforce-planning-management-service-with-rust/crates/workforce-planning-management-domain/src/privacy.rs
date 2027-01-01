@@ -125,7 +125,11 @@ pub fn kind_of(table: &str) -> Option<RecordKind> {
         "applications" | "candidates" | "interviews" | "onboarding_items" | "requisitions" => {
             Recruitment
         }
-        "emergency_contacts" | "worker_aspirations" | "worker_backups" | "workers" => Employment,
+        "emergency_contacts"
+        | "organization_memberships"
+        | "worker_aspirations"
+        | "worker_backups"
+        | "workers" => Employment,
         "benefit_enrollments"
         | "benefit_plans"
         | "expense_claims"
@@ -171,7 +175,18 @@ pub fn kind_of(table: &str) -> Option<RecordKind> {
         | "ergonomic_items"
         | "pulse_surveys"
         | "wellbeing_entitlements" => Wellbeing,
-        "announcements" | "benchmarks" | "change_initiatives" | "groups" | "role_profiles"
+        "announcements"
+        | "benchmarks"
+        | "change_initiatives"
+        | "groups"
+        | "organization_confederations"
+        | "partner_commitments"
+        | "programme_demands"
+        | "role_profiles"
+        | "service_delivery"
+        | "service_floors"
+        | "skill_pool_members"
+        | "skill_pools"
         | "workforce_plans" => Planning,
         _ => return None,
     })
@@ -287,6 +302,9 @@ pub const SOFT_DELETED_TABLES: &[&str] = &[
     "mentorships",
     "mobility_interests",
     "onboarding_items",
+    "organization_confederations",
+    "organization_memberships",
+    "partner_commitments",
     "path_enrollments",
     "pay_categories",
     "pay_information_requests",
@@ -296,15 +314,20 @@ pub const SOFT_DELETED_TABLES: &[&str] = &[
     "pipeline_members",
     "professional_registrations",
     "program_placements",
+    "programme_demands",
     "pulse_surveys",
     "requisitions",
     "review_cycles",
     "reviews",
     "role_profiles",
     "rotas",
+    "service_delivery",
+    "service_floors",
     "shift_assignments",
     "shifts",
     "skill_courses",
+    "skill_pool_members",
+    "skill_pools",
     "skills",
     "succession_candidates",
     "succession_plans",
@@ -319,6 +342,10 @@ pub const SOFT_DELETED_TABLES: &[&str] = &[
     "workers",
     "workforce_plans",
 ];
+
+/// Tables with a `deleted_at` column that the sweep leaves alone, each with why. A requirement a worker's health record was met
+/// against stays, deleted, because the record still names it and holds nothing that says what it was.
+pub const UNSWEPT_SOFT_DELETING_TABLES: [&str; 1] = ["health_requirements"];
 
 #[cfg(test)]
 mod tests {
@@ -458,7 +485,10 @@ mod tests {
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(sorted, SOFT_DELETED_TABLES, "sorted and unique");
-        assert_eq!(SOFT_DELETED_TABLES.len(), 62);
+        assert_eq!(SOFT_DELETED_TABLES.len(), 70);
+        for table in UNSWEPT_SOFT_DELETING_TABLES {
+            assert!(!SOFT_DELETED_TABLES.contains(&table), "{table}");
+        }
         for table in ["workers", "payslips", "candidates", "appraisals"] {
             assert!(SOFT_DELETED_TABLES.contains(&table));
         }

@@ -14,7 +14,7 @@
 | Forsyningskæde | `cargo deny` til licenser og forbud, delte crates med fastlåst version, en stykliste over software ved udgivelse | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API-kontrakt | OpenAPI og en test, der fejler, hvis en registreret route ikke er dokumenteret | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Adgangsstyring | Politikken afgør kun ud fra handlingen; handlere og en klassificeret routetabel afgør behov for at vide, og en kildeskanning fejler ved en uklassificeret læseroute | [auth.md](../../../../spec/auth.md) |
-| Ydeevne | [BENCHMARKS.md](../../../../BENCHMARKS.md) registrerer, hvad der blev målt; et framework til distribueret belastningstest er oprettet | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Ydeevne | [BENCHMARKS.md](../../../../BENCHMARKS.md) registrerer, hvad der blev målt | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Sådan bidrager du
 

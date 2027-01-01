@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kind, status, COUNT(*) AS \"total!\" FROM development_plans p\n            WHERE deleted_at IS NULL\n              AND ($1::text[] IS NULL OR EXISTS (\n                    SELECT 1 FROM workers w WHERE w.pid = p.worker_pid AND w.organization_ref = ANY($1)))\n            GROUP BY kind, status",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "development_plans",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "development_plans",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7f173c30442c7dd413116f335befc8852c67b1331bbce1a96ce038b7c21ba4e8"
+}

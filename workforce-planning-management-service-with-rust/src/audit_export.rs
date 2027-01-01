@@ -9,19 +9,31 @@ use serde_json::json;
 use crate::models::_entities::audit_logs::Model;
 
 /// The entry as a JSON object followed by a newline.
+///
+/// Carries `support_grant_id` when recorded on a support read (WPM-R267, WPM-R271),
+/// while never leaking `snapshot` itself and never recording an IP address (WPM-D218).
 #[must_use]
 pub fn line(entry: &Model) -> String {
-    let mut text = json!({
-        "chain_seq": entry.chain_seq,
-        "at": entry.created_at.to_string(),
-        "entity": entry.entity,
-        "entity_pid": entry.entity_pid,
-        "action": entry.action,
-        "actor": entry.actor,
-        "prev_hash": entry.prev_hash,
-        "entry_hash": entry.entry_hash,
-    })
-    .to_string();
+    let mut obj = serde_json::Map::new();
+    obj.insert("chain_seq".into(), json!(entry.chain_seq));
+    obj.insert("at".into(), json!(entry.created_at.to_string()));
+    obj.insert("entity".into(), json!(entry.entity));
+    obj.insert("entity_pid".into(), json!(entry.entity_pid));
+    obj.insert("action".into(), json!(entry.action));
+    obj.insert("actor".into(), json!(entry.actor));
+    obj.insert("prev_hash".into(), json!(entry.prev_hash));
+    obj.insert("entry_hash".into(), json!(entry.entry_hash));
+    if let Some(grant_id) = entry
+        .snapshot
+        .as_ref()
+        .and_then(|s| s.get("support_grant_id"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        obj.insert("support_grant_id".into(), json!(grant_id));
+    }
+    let mut text = serde_json::Value::Object(obj).to_string();
     text.push('\n');
     text
 }
@@ -115,5 +127,24 @@ mod tests {
             .into();
         let value: serde_json::Value = serde_json::from_str(&line(&e)).unwrap();
         assert_eq!(value["at"], "2026-10-20T07:30:00Z");
+    }
+
+    #[test]
+    fn a_support_read_carries_its_grant_id_without_leaking_snapshot_content() {
+        let mut e = entry();
+        e.snapshot = Some(serde_json::json!({
+            "support_grant_id": "11111111-2222-4333-8444-555555555555",
+            "department": "secret-department",
+            "ip": "203.0.113.10"
+        }));
+        let text = line(&e);
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            value["support_grant_id"],
+            "11111111-2222-4333-8444-555555555555"
+        );
+        assert!(!text.contains("secret-department"));
+        assert!(!text.contains("203.0.113.10"));
+        assert!(!text.contains("snapshot"));
     }
 }

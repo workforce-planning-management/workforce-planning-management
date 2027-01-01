@@ -10,6 +10,7 @@
 //! request with its reason, their time-entry notes and every applicant's e-mail address.
 
 use axa_test::prelude::*;
+use axum::http::Method;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::SigningKey;
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 use serial_test::serial;
 use sha2::{Digest, Sha256};
 use workforce_planning_management::app::App;
+use workforce_planning_management::rules::access::{self, Audience};
 
 const ISSUER: &str = "authentication-service";
 const AUDIENCE: &str = "main-x-service";
@@ -91,6 +93,15 @@ async fn reads_are_need_to_know() {
         std::env::set_var(
             "WORKFORCE_PLANNING_MANAGEMENT_ABAC_POLICY_FILE",
             REFERENCE_POLICY_FILE,
+        );
+        // Every worker route, by four callers, two ways each, is more than a minute's allowance.
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_PER_MINUTE",
+            "1000000",
+        );
+        std::env::set_var(
+            "WORKFORCE_PLANNING_MANAGEMENT_RATE_LIMIT_SENSITIVE_PER_MINUTE",
+            "1000000",
         );
     }
     let people: Vec<uuid::Uuid> = (0..8).map(|_| uuid::Uuid::new_v4()).collect();
@@ -229,6 +240,57 @@ async fn reads_are_need_to_know() {
         assert!(body.contains("need-to-know"));
         assert!(!body.contains("sick"));
 
+        // However the id in the address is written, the answer is the one the plain form gets: every guarded route, both
+        // methods, plain and percent-encoded (the router decodes a segment before the handler reads it).
+        let spellings = |id: &str| {
+            let first = id.chars().next().expect("an id");
+            [
+                id.replacen('-', "%2D", 1),
+                id.replacen(first, &format!("%{:02X}", u32::from(first)), 1),
+                id.replace('-', "%2d"),
+            ]
+        };
+        let framework = uuid::Uuid::new_v4().to_string();
+        let guarded: Vec<(&str, &str)> = access::READS
+            .iter()
+            .filter_map(|(route, audience)| match audience {
+                Audience::Worker(_) => Some((*route, w.as_str())),
+                Audience::ReviewRecord => Some((*route, r.as_str())),
+                _ => None,
+            })
+            .collect();
+        assert!(guarded.len() > 40, "the table lists the worker routes: {}", guarded.len());
+        let mut differing = Vec::new();
+        for (route, id) in &guarded {
+            let address = |written: &str| {
+                format!("/api/{}", route.replacen("{}", written, 1).replace("{}", &framework))
+            };
+            for (who, person) in [("stranger", stranger_p), ("colleague", colleague_p), ("manager", mgr_p), ("self", worker_p)] {
+                for method in [Method::GET, Method::HEAD] {
+                    let ask = |path: String| {
+                        request.method(method.clone(), &path).add_header("authorization", as_person(person))
+                    };
+                    let plain = ask(address(id)).await.status_code();
+                    if who == "stranger" {
+                        assert_eq!(plain.as_u16(), 403, "{method} {route}: a stranger is refused");
+                    }
+                    for written in spellings(id) {
+                        let coded = ask(address(&written)).await.status_code();
+                        if coded != plain {
+                            differing.push(format!("{method} {route} by the {who}: {plain} plain, {coded} as {written}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(differing.is_empty(), "{} answers differ:\n{}", differing.len(), differing.join("\n"));
+        // A segment that is no id names nothing: `404`, as for a record that is not there.
+        for (route, _) in &guarded {
+            let path = format!("/api/{}", route.replacen("{}", "not-an-id", 1).replace("{}", &framework));
+            let status = request.get(&path).add_header("authorization", as_person(stranger_p)).await.status_code();
+            assert_eq!(status.as_u16(), 404, "{path}");
+        }
+
         // A worker that does not exist is the controller's 404, not a leak of which pids exist.
         let missing = request
             .get(&format!("/api/workers/{}/leave-requests", uuid::Uuid::new_v4()))
@@ -263,6 +325,21 @@ async fn reads_are_need_to_know() {
             .unwrap();
         let colleague = request.get(&leave).add_header("authorization", as_person(colleague_p)).await;
         assert_eq!(colleague.status_code(), 403);
+
+        // A removed worker's records are no more a stranger's than they were before.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("UPDATE workers SET deleted_at = now() WHERE pid = '{w}'")))
+            .execute(pool)
+            .await
+            .unwrap();
+        let mut answered = Vec::new();
+        for (route, id) in &guarded {
+            let path = format!("/api/{}", route.replacen("{}", id, 1).replace("{}", &framework));
+            let status = request.get(&path).add_header("authorization", as_person(stranger_p)).await.status_code();
+            if status.is_success() {
+                answered.push(path);
+            }
+        }
+        assert!(answered.is_empty(), "a stranger is answered about a removed worker:\n{}", answered.join("\n"));
     })
     .await;
 }

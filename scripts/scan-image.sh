@@ -18,7 +18,8 @@
 #   SCAN_WORK_DIR           work directory for OCI archives, reports, and DB cache
 #   SCAN_SKIP_DB_UPDATE=1   reuse cached vulnerability DB without network access
 #   SCAN_KEV_FILE           path to cached CISA KEV JSON (avoids downloading it)
-#   SCAN_OFFLINE=1          skip both DB download and CISA KEV download
+#   SCAN_OFFLINE=1          skip both DB download and CISA KEV download; without SCAN_KEV_FILE the summary says
+#                           `kev not checked`, and no release is made from it. Otherwise a failed KEV download stops the scan.
 #   CONTAINER_ENGINE        default: podman
 #   EXCEPTIONS_FILE         default: deploy/scan-exceptions.json
 set -euo pipefail
@@ -53,13 +54,15 @@ database="$(trivy version --format json | python3 -c 'import json,sys; d=json.lo
 kev_args=()
 if [ -n "${SCAN_KEV_FILE:-}" ]; then
   kev_args=(--kev "$SCAN_KEV_FILE")
-elif [ "$offline" != "1" ]; then
+elif [ "$offline" = "1" ]; then
+  kev_args=(--kev-not-checked)
+else
   kev_file="$work/cisa-kev.json"
-  if curl -fsSL --max-time 30 -o "$kev_file" "$KEV_URL"; then
-    kev_args=(--kev "$kev_file")
-  else
-    echo "warning: could not download CISA KEV feed; continuing without live KEV enrichment" >&2
+  if ! curl -fsSL --max-time 30 --retry 3 --retry-all-errors -o "$kev_file" "$KEV_URL"; then
+    echo "could not download the CISA KEV list, so the gate cannot be applied (SCAN_OFFLINE=1 scans without it)" >&2
+    exit 1
   fi
+  kev_args=(--kev "$kev_file")
 fi
 
 failed=0

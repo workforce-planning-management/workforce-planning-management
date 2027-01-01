@@ -8,6 +8,7 @@ test.describe("Credentials", () => {
     await stubSignedIn(page);
   });
 
+  // WPM-R157 limits issuance to verified entries and lets the worker revoke one.
   test("a worker issues a credential for a verified entry, sees it once, then revokes it", async ({
     page,
   }) => {

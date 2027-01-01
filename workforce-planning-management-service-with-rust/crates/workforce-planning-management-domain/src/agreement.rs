@@ -108,6 +108,7 @@ mod tests {
         id == "national-2026-27"
     }
 
+    // WPM-R103: collective agreements carry title, source, dates, and optional validated terms.
     #[test]
     fn an_agreement_needs_a_title_a_source_and_dates_in_order() {
         let ok = Terms {

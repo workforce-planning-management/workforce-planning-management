@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.lilydesignsystem.compose.ErrorSummary
 import io.github.lilydesignsystem.compose.Field
@@ -184,7 +185,7 @@ fun TimeOffScreen(
                             Modifier.weight(1f).testTag("time-off-requests"),
                             verticalArrangement = Arrangement.spacedBy(Gap),
                         ) {
-                            state.timeOff?.let { t -> requestItems(t, today, askCancel) }
+                            state.timeOff?.let { t -> requestItems(t, today, state.cancelFailure, askCancel) }
                         }
                     }
                 }
@@ -199,7 +200,7 @@ fun TimeOffScreen(
                     item { RequestLeaveButton(onRequestLeave) }
                     item { TimeOffMessages(state) }
                     state.timeOff?.let { t ->
-                        unitItems(t); balanceItems(t); requestItems(t, today, askCancel); historyItems(t); derivationItems(t)
+                        unitItems(t); balanceItems(t); requestItems(t, today, state.cancelFailure, askCancel); historyItems(t); derivationItems(t)
                     }
                     item { RefreshButton(onRefresh) }
                 }
@@ -303,6 +304,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.balanceItems(t: TimeO
 private fun androidx.compose.foundation.lazy.LazyListScope.requestItems(
     t: TimeOff,
     today: LocalDate,
+    failed: Pair<String, Failure>?,
     onCancel: (LeaveRequest) -> Unit,
 ) {
     item { Heading(stringResource(R.string.time_off_requests)) }
@@ -323,6 +325,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.requestItems(
                         Text(stringResource(R.string.request_cancel))
                     }
                 }
+                // Said here, where the person is, and announced by TalkBack: the top of the list may be far away.
+                failed?.takeIf { it.first == r.pid }?.let { FailureText(it.second) }
             }
         }
     }
@@ -469,8 +473,11 @@ private const val DAY_MILLIS = 86_400_000L
 @Composable
 private fun DateField(label: Int, value: LocalDate?, tag: String, onPick: () -> Unit) {
     Field(label = stringResource(label), required = true, requiredLabel = stringResource(R.string.required)) { fieldModifier ->
-        OutlinedButton(onClick = onPick, modifier = fieldModifier.then(Touch).fillMaxWidth().testTag("date-$tag")) {
-            Text(value?.let { date(it) } ?: stringResource(R.string.leave_choose_date))
+        // The field names the button after its label, which hides the button's text from TalkBack; the date is its state.
+        val chosen = value?.let { date(it) } ?: stringResource(R.string.leave_choose_date)
+        val spoken = Modifier.semantics { stateDescription = chosen }
+        OutlinedButton(onClick = onPick, modifier = fieldModifier.then(Touch).fillMaxWidth().testTag("date-$tag").then(spoken)) {
+            Text(chosen)
         }
     }
 }

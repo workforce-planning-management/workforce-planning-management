@@ -565,6 +565,14 @@ async fn of_worker(
     }))
 }
 
+/// The requisition states that are still open posts: those in which people apply and are hired (WPM-R324).
+fn hiring_states() -> Vec<String> {
+    crate::rules::lifecycle::HIRING
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
 /// `GET /api/bargaining-units/{pid}/information-pack` — the aggregates a body is given to bargain on, for the people the unit's rules cover:
 /// headcount and FTE by department and by employment type, the pay bands people sit in, starters and leavers in the last year, those on a
 /// basis other than permanent, and the open vacancies. Counts from the floor; when exactly one group is withheld another is withheld too, so
@@ -634,10 +642,12 @@ async fn information_pack(
     let vacancies = if unit.location.is_some() || unit.employment_type.is_some() {
         json!({ "kind": "unknown", "reason": "this unit is defined by location or employment type, which a vacancy does not carry" })
     } else {
+        // The states in which people apply and are hired (WPM-R324): not filled, so still open posts.
         let open = sqlx::query!(
             "SELECT department, job_title, headcount FROM requisitions
-              WHERE organization_ref = $1 AND deleted_at IS NULL AND status IN ('open', 'interviewing', 'offer')",
+              WHERE organization_ref = $1 AND deleted_at IS NULL AND status = ANY($2)",
             body.organization_ref,
+            &hiring_states(),
         )
         .fetch_all(db::pool(&ctx))
         .await?;

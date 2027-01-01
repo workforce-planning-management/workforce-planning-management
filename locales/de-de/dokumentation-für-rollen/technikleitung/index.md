@@ -14,7 +14,7 @@
 | Lieferkette | `cargo deny` für Lizenzen und Sperren, versionsfixierte gemeinsame Crates, eine Software-Stückliste bei der Veröffentlichung | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API-Vertrag | OpenAPI und ein Test, der fehlschlägt, wenn eine registrierte Route nicht dokumentiert ist | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Zugriffskontrolle | Die Richtlinie entscheidet nur nach Aktion; Handler und eine klassifizierte Routentabelle entscheiden die Kenntnis nur bei Bedarf, und ein Quellscan schlägt bei einer nicht klassifizierten Leseroute fehl | [auth.md](../../../../spec/auth.md) |
-| Leistung | [BENCHMARKS.md](../../../../BENCHMARKS.md) hält fest, was gemessen wurde; ein verteiltes Lasttest-Framework wurde erstellt | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Leistung | [BENCHMARKS.md](../../../../BENCHMARKS.md) hält fest, was gemessen wurde | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Wie man beiträgt
 

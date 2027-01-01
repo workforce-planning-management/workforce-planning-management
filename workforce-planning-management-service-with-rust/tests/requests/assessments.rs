@@ -235,8 +235,12 @@ async fn assessment_round_trip() {
 
         // ── Aggregate analytics carry no individual score.
         let analytics: Value = request.get("/api/assessments/analytics").await.json();
-        let bands = &analytics["band_distribution"]["numerical_reasoning"];
-        assert_eq!(bands["high"], 1);
+        assert!(
+            analytics["band_distribution"]
+                .get("numerical_reasoning")
+                .is_none(),
+            "one person on a scale: withheld (WPM-D293)"
+        );
         assert_eq!(
             analytics["categories"][0]["completed"], 1,
             "one completed aptitude sitting"
@@ -351,6 +355,51 @@ async fn a_candidate_sitting_belongs_to_its_own_application() {
         assert!(text.contains(&sitting) && text.contains(&format!("Numbers {tag}")), "{listed}");
         let profile = request.get(&format!("/api/candidates/{first}/assessment-profile")).await;
         assert_eq!(profile.status_code(), 200, "{}", profile.text());
+    })
+    .await;
+}
+
+/// The sittings of an application carry raw scores for an unmasked caller, and that read is audited as the single sitting's
+/// is (WPM-D23); a sitting with no result discloses none and adds no row.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn an_unmasked_read_of_an_applications_results_is_audited() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let new = uuid::Uuid::new_v4;
+        let (requisition, application, candidate, instrument) = (new(), new(), new(), new());
+        let (scored, unscored) = (new(), new());
+        let pool = workforce_planning_management::db::pool(&ctx);
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO requisitions (pid, organization_ref, job_title, department, status, basis, opened_on, headcount) VALUES ('{requisition}', '{org}', 'Engineer', 'engineering', 'open', 'permanent', '2026-01-01', 1);
+             INSERT INTO candidates (pid, display_name, email, source) VALUES ('{candidate}', 'Applicant', '{candidate}@example.com', 'referral');
+             INSERT INTO applications (pid, requisition_pid, candidate_pid, stage) VALUES ('{application}', '{requisition}', '{candidate}', 'screened');
+             INSERT INTO assessment_instruments (pid, name, category) VALUES ('{instrument}', '{instrument}', 'cognitive');
+             INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid, application_pid, status)
+                  VALUES ('{scored}', '{instrument}', 'candidate', '{candidate}', '{application}', 'completed'),
+                         ('{unscored}', '{instrument}', 'candidate', '{candidate}', '{application}', 'scheduled');
+             INSERT INTO assessment_results (pid, assessment_pid, scale, raw_score, band) VALUES (gen_random_uuid(), '{scored}', 'logical_thinking', 7, 'high')"
+        )))
+        .execute(pool)
+        .await
+        .unwrap();
+        let reads = |sitting: uuid::Uuid| async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM audit_logs WHERE action = 'results_read' AND entity_pid = $1",
+            )
+            .bind(sitting)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+        };
+        let seen: Value = request
+            .get(&format!("/api/applications/{application}/assessments"))
+            .await
+            .json();
+        assert_eq!(seen["masked"], false, "{seen}");
+        assert_eq!(reads(scored).await, 1);
+        assert_eq!(reads(unscored).await, 0);
     })
     .await;
 }

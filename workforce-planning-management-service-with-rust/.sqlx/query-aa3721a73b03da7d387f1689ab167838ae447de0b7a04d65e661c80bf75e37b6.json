@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT hired_on, count(*) AS \"n!\" FROM workers\n            WHERE deleted_at IS NULL AND hired_on <= $1 AND (terminated_on IS NULL OR terminated_on > $1)\n              AND ($2::text[] IS NULL OR organization_ref = ANY($2))\n            GROUP BY hired_on",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hired_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "workers",
+            "name": "hired_on"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "aa3721a73b03da7d387f1689ab167838ae447de0b7a04d65e661c80bf75e37b6"
+}

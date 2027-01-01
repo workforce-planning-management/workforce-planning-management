@@ -65,7 +65,29 @@ async fn each_kind_is_swept_at_its_own_horizon() {
             .map(|k| k["tables"].as_array().unwrap().len())
             .try_fold(0_usize, usize::checked_add)
             .unwrap();
-        assert_eq!(tables, 62, "every swept table is in exactly one kind");
+        assert_eq!(tables, 70, "every swept table is in exactly one kind");
+
+        // ── Every table that soft-deletes is swept, or named as left alone: a new one cannot be forgotten.
+        let soft_deleting: std::collections::BTreeSet<String> = sqlx::query_scalar(
+            "SELECT table_name::text FROM information_schema.columns
+              WHERE table_schema = current_schema() AND column_name = 'deleted_at'",
+        )
+        .fetch_all(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap()
+        .into_iter()
+        .collect();
+        let accounted: std::collections::BTreeSet<String> = kinds
+            .iter()
+            .flat_map(|k| k["tables"].as_array().unwrap())
+            .map(|t| t.as_str().unwrap().to_string())
+            .chain(
+                workforce_planning_management::rules::privacy::UNSWEPT_SOFT_DELETING_TABLES
+                    .iter()
+                    .map(|t| (*t).to_string()),
+            )
+            .collect();
+        assert_eq!(soft_deleting, accounted);
 
         // ── A setting that is supplied but invalid is refused, never replaced by the default (RCA-IN-2, RCA-IN-4).
         for bad in ["junk", "0", "29"] {

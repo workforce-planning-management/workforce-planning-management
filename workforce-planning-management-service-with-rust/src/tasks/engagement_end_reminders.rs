@@ -116,6 +116,10 @@ pub async fn send_reminders(ctx: &AppContext, as_of: Date, window: i64) -> Resul
             &worker.organization_ref,
         )
         .await?;
+        // With nobody to tell, nothing is recorded: the reminder is still owed, and goes out once somebody can receive it.
+        if recipients.is_empty() {
+            continue;
+        }
         let plan_note = plan_note(ctx, worker.pid).await?;
         let (kind, body) = match reminder {
             Reminder::Ending => (

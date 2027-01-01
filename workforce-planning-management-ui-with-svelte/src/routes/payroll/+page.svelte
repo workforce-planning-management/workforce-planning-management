@@ -48,7 +48,7 @@
 <svelte:head><title>{page.data.title}</title></svelte:head>
 
 {#snippet periodCell({ row }: { row: DataGridRow })}
-  {@const run = row as unknown as PayrollRun}
+  {const run = $derived(row as unknown as PayrollRun)}
   <a href={l(`/payroll/${run.pid}`)}>{formatDateRange(run.period_start, run.period_end)}</a>
 {/snippet}
 

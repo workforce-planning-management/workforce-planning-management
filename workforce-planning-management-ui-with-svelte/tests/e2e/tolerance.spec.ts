@@ -77,6 +77,8 @@ async function stub(page: Page) {
   );
   const json = (pattern: string | RegExp, body: unknown) =>
     page.route(pattern, (route) => route.fulfill({ json: body }));
+  await json("**/api/proxy/me/organizations", []);
+  await json("**/api/proxy/me/organizations/scope", []);
   await json("**/api/proxy/role-profiles**", []);
   await json(/\/api\/proxy\/workforce-plans(\?.*)?$/, [
     {
@@ -90,6 +92,7 @@ async function stub(page: Page) {
       demand_lines: 0,
     },
   ]);
+  await json(/\/api\/proxy\/workforce-plans\/[^/]+\/versions$/, []);
   await json(`**/api/proxy/workforce-plans/${PLAN}`, {
     pid: PLAN,
     name: "FY27",
@@ -377,13 +380,14 @@ test.describe("tolerances", () => {
     await expect(note).toHaveValue("Two people short since May");
   });
 
-  test("a red breach with no escalation is flagged, can be escalated, raised and decided", async ({
+  test("a red breach can be escalated and its confirmed decision is kept (WPM-R141)", async ({
     page,
   }) => {
     await signIn(page);
     await stub(page);
     // the plan's tolerances change as the escalation does: first unanswered, then open at level 1
     let open: Record<string, unknown> | null = null;
+    const history: Record<string, unknown>[] = [];
     const view = () => ({
       ...TOLERANCES,
       breaches_without_escalation: open ? 0 : 1,
@@ -401,7 +405,7 @@ test.describe("tolerances", () => {
       `**/api/proxy/workforce-plans/${PLAN}/escalations`,
       (route) => {
         const request = route.request();
-        if (request.method() === "GET") return route.fulfill({ json: [] });
+        if (request.method() === "GET") return route.fulfill({ json: history });
         sent.push({
           method: "POST",
           path: new URL(request.url()).pathname,
@@ -437,6 +441,16 @@ test.describe("tolerances", () => {
         path: new URL(request.url()).pathname,
         body: request.postData(),
       });
+      if (request.url().endsWith("/decide")) {
+        history.push({
+          ...open,
+          status: "decided",
+          decided_on: "2026-10-24",
+          decision: request.postDataJSON().decision,
+          decision_note: request.postDataJSON().note,
+        });
+        open = null;
+      }
       return route.fulfill({ json: {} });
     });
     await page.goto("/en-001/planning");
@@ -470,7 +484,16 @@ test.describe("tolerances", () => {
     );
     await expect(cell).toContainText("Level 1: Plan owner");
     await expect(cell).toContainText("3 calendar days open");
-    await cell.getByRole("button", { name: "Raise level" }).click();
+    const prompts: string[] = [];
+    page.on("dialog", (dialog) => {
+      prompts.push(dialog.message());
+      return prompts.length % 2 ? dialog.dismiss() : dialog.accept();
+    });
+    const raise = cell.getByRole("button", { name: "Raise level" });
+    await raise.click();
+    expect(prompts[0]).toContain("FY27 · Resources");
+    expect(sent).toHaveLength(1);
+    await raise.click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.path).toMatch(/\/escalations\/e1\/raise-level$/);
 
@@ -483,12 +506,23 @@ test.describe("tolerances", () => {
     await cell.getByLabel("Decision").selectOption("change_plan");
     await cell.getByLabel(/Why \(required/).fill("bring forward the intake");
     await submit.click();
+    expect(prompts[2]).toContain("FY27 · Resources · Change the plan");
+    expect(prompts[2]).not.toContain("bring forward");
+    expect(sent).toHaveLength(2);
+    await expect(cell.getByLabel(/Why/)).toHaveValue(
+      "bring forward the intake",
+    );
+    await submit.click();
     await expect.poll(() => sent.length).toBe(3);
     expect(sent[2]?.path).toMatch(/\/escalations\/e1\/decide$/);
     expect(JSON.parse(sent[2]?.body ?? "{}")).toEqual({
       decision: "change_plan",
       note: "bring forward the intake",
     });
+    await expect(page.getByTestId("escalation-history")).toContainText(
+      "Change the plan — bring forward the intake",
+    );
+    await expect(cell.getByRole("button", { name: "Decide" })).toHaveCount(0);
   });
 });
 
@@ -811,5 +845,524 @@ test.describe("one read for every plan in the list (WPM-T722)", () => {
       await settled(page);
       expect(await axeOf(page), `axe (${theme})`).toEqual([]);
     }
+  });
+});
+
+test.describe("editing a plan (WPM-R36, WPM-R38, WPM-R326)", () => {
+  const path = `**/api/proxy/workforce-plans/${PLAN}`;
+  const when = "2027-06-01";
+  const ward = {
+    pid: "line",
+    department: "Ward",
+    target_on: when,
+    target_headcount: 3,
+    target_fte: 2.5,
+    basis: "permanent",
+  };
+  let linked: string[];
+  test.beforeEach(async ({ page }) => {
+    linked = [];
+    await signIn(page);
+    await stub(page);
+    await page.route(path, (route) =>
+      route.fulfill({
+        json: {
+          pid: PLAN,
+          name: "FY27",
+          status: "active",
+          horizon_start: "2026-01-01",
+          horizon_end: "2027-12-31",
+          demand_lines: [{ ...ward, objective_pids: linked }],
+          objectives: [{ pid: "cover", title: "Extend hours" }],
+        },
+      }),
+    );
+    await page.route(path + "/tolerances", (route) =>
+      route.fulfill({ json: TOLERANCES }),
+    );
+  });
+
+  test("a refused link reverts and a failed forecast leaves the new link readable", async ({
+    page,
+  }) => {
+    const sent: string[][] = [];
+    let fail = false;
+    await page.route(path + "/forecast", (route) =>
+      fail ? route.fulfill({ status: 503, json: {} }) : route.fallback(),
+    );
+    await page.route(path + "/demand-lines/line/objectives", (route) => {
+      sent.push(route.request().postDataJSON().objective_pids);
+      if (sent.length === 1) return route.fulfill({ status: 422, json: {} });
+      linked = sent.at(-1)!;
+      fail = sent.length === 2;
+      return route.fulfill({ json: {} });
+    });
+    await page.goto("/en-001/planning");
+    const box = page.getByRole("checkbox", {
+      name: "Ward serves Extend hours",
+    });
+    await expect(page.getByTestId("plan-forecast")).toBeVisible();
+    await box.click();
+    await expect(page.getByTestId("error")).toBeVisible();
+    await expect(box).not.toBeChecked();
+    await box.click();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await expect(box).toBeChecked();
+    await expect(page.getByTestId("plan-forecast")).toHaveCount(0);
+    await expect(page.getByTestId("plan-cost-total")).toBeVisible();
+    fail = false;
+    await retry.click();
+    await expect(page.getByTestId("plan-forecast")).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await box.click();
+    await expect.poll(() => sent).toEqual([["cover"], ["cover"], []]);
+    await expect(box).not.toBeChecked();
+  });
+
+  test("a slow save leaves a newer objective alone and waits before another write", async ({
+    page,
+  }) => {
+    const sent: string[] = [];
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route(path + "/objectives", async (route) => {
+      sent.push(route.request().postDataJSON().title);
+      await pending;
+      await route.fulfill({ json: { pid: "second" } });
+    });
+    await page.goto("/en-001/planning");
+    const title = page.getByTestId("objective-title");
+    const add = page.locator("form").filter({ has: title }).getByRole("button");
+    await title.fill("Open weekends");
+    await add.click();
+    await expect.poll(() => sent).toEqual(["Open weekends"]);
+    await title.fill("Open evenings");
+    const waiting = await add.isDisabled();
+    finish();
+    await expect(add).toBeEnabled();
+    await expect(title).toHaveValue("Open evenings");
+    expect(waiting).toBe(true);
+    await add.click();
+    await expect(title).toHaveValue("");
+    expect(sent).toEqual(["Open weekends", "Open evenings"]);
+  });
+
+  test("a slow tolerance save preserves later edits in the same row (WPM-R140)", async ({
+    page,
+  }) => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const sent: unknown[] = [];
+    await page.route(path + "/tolerances/time", async (route) => {
+      sent.push(route.request().postDataJSON());
+      await pending;
+      await route.fulfill({ json: {} });
+    });
+    await page.goto("/en-001/planning");
+    const time = page.getByTestId("tolerance-time");
+    const limit = time.getByLabel(/Tolerance \(largest/);
+    await limit.fill("55");
+    const save = time.getByRole("button", { name: "Set tolerance" });
+    await save.click();
+    await expect.poll(() => sent.length).toBe(1);
+    await limit.fill("66");
+    const waiting = await save.isDisabled();
+    finish();
+    await expect(save).toBeEnabled();
+    await expect(limit).toHaveValue("66");
+    expect(waiting).toBe(true);
+  });
+
+  test("archive by name from the board or the open plan, and ignore a cancelled move", async ({
+    page,
+  }) => {
+    const writes: unknown[] = [];
+    await page.route(path + "/status", (route) => {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ json: {} });
+    });
+    const questions: string[] = [];
+    page.on("dialog", (d) => {
+      questions.push(d.message());
+      return questions.length === 1 ? d.dismiss() : d.accept();
+    });
+    await page.goto("/en-001/planning");
+    await page.getByRole("button", { name: "Mark archived" }).click();
+    expect(questions[0]).toContain("Mark archived\nFY27");
+    expect(writes).toHaveLength(0);
+    await page.getByRole("button", { name: /Move FY27/ }).click();
+    await page.getByRole("option", { name: /archived/i }).click();
+    expect(questions[1]).toEqual(questions[0]);
+    await expect.poll(() => writes).toEqual([{ to: "archived" }]);
+  });
+
+  test("removing a demand line asks before deleting its objective links", async ({
+    page,
+  }) => {
+    linked = ["cover"];
+    const requests: string[] = [];
+    await page.route(path + "/demand-lines/line", (route) => {
+      requests.push(route.request().method());
+      return route.fulfill({ json: {} });
+    });
+    const prompts: string[] = [];
+    page.on("dialog", (dialog) => {
+      prompts.push(dialog.message());
+      return prompts.length === 1 ? dialog.dismiss() : dialog.accept();
+    });
+    await page.goto("/en-001/planning");
+    const row = page.getByRole("row").filter({ hasText: "Ward" });
+    const remove = row.getByRole("button", { name: "Remove" });
+    await remove.click();
+    expect(prompts[0]).toMatch(/FY27 · Ward .*2027/);
+    expect(requests).toHaveLength(0);
+    await expect(row.getByRole("checkbox")).toBeChecked();
+    await remove.click();
+    await expect.poll(() => requests).toEqual(["DELETE"]);
+  });
+
+  test("switching plans keeps drafts and late replies off the next plan", async ({
+    page,
+  }) => {
+    const other = "99999999-9999-4999-8999-999999999999";
+    const row = (pid: string, name: string) => ({
+      pid,
+      name,
+      status: "active",
+      horizon_start: "2026-01-01",
+      horizon_end: "2027-12-31",
+      demand_lines: 0,
+      demand_line_items: [],
+      target_headcount_total: null,
+    });
+    await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) =>
+      route.fulfill({ json: [row(PLAN, "FY27"), row(other, "Summer")] }),
+    );
+    const second = `**/api/proxy/workforce-plans/${other}`;
+    await page.route(second, (route) =>
+      route.fulfill({
+        json: { ...row(other, "Summer"), demand_lines: [], objectives: [] },
+      }),
+    );
+    await page.route(second + "/*", (route) =>
+      route.fulfill({ status: 403, json: {} }),
+    );
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route(path + "/cost", async (route) => {
+      await pending;
+      await route.fallback();
+    });
+    await page.goto("/en-001/planning");
+    const title = page.getByTestId("objective-title");
+    const dept = page.getByTestId("line-department");
+    await title.fill("Late shifts");
+    await dept.fill("Ward");
+    await page
+      .getByTestId("plan-compare")
+      .getByRole("button", { name: "Summer" })
+      .click();
+    await expect(page.getByRole("heading", { name: /Summer/ })).toBeVisible();
+    const reply = page.waitForResponse((response) =>
+      response.url().endsWith(PLAN + "/cost"),
+    );
+    finish();
+    await reply;
+    await expect(title).toHaveValue("");
+    await expect(dept).toHaveValue("");
+    await expect(page.getByTestId("plan-cost-total")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a missing projection never invents supply or hides a skill shortage (WPM-R37)", async ({
+    page,
+  }) => {
+    await page.route(path + "/forecast", (route) =>
+      route.fulfill({
+        json: {
+          derivation: "",
+          assumptions: {
+            attrition_bp: null,
+            attrition_source: "insufficient_history",
+            hires_assumed: 0,
+          },
+          programmes: [],
+          departments: [
+            {
+              department: "Ward",
+              target_on: when,
+              opening_headcount: 2,
+              planned_demand: 3,
+              projected_supply: null,
+              headcount_gap: null,
+              fte_gap: null,
+              levers: null,
+              demand_by_basis: [{ basis: "permanent", headcount: 3, fte: 2.5 }],
+              supply_by_basis: {},
+              supply_assumptions: [],
+              competency_gaps: [
+                {
+                  job_title: "Nurse",
+                  skill: "Triage",
+                  importance: "critical",
+                  min_proficiency: 3,
+                  needed: 3,
+                  proficient_now: 1,
+                  shortfall: 2,
+                  reskill_pool: 1,
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.route(path + "/alignment", (route) =>
+      route.fulfill({
+        json: {
+          derivation: "",
+          aligned_share: null,
+          unresourced_objectives: ["Train staff"],
+          unaligned_demand_lines: [ward],
+          critical_roles_without_bench: {
+            in_plan_departments: 1,
+            all_departments: 2,
+          },
+        },
+      }),
+    );
+    await page.goto("/en-001/planning");
+    await expect(page.getByTestId("plan-assumptions")).toContainText(
+      "insufficient history",
+    );
+    const table = page.getByTestId("plan-forecast");
+    await expect(table.getByRole("row").nth(1).getByRole("cell")).toHaveText([
+      "Ward",
+      /2027/,
+      "2",
+      "3",
+      "—",
+      "—",
+      "—",
+    ]);
+    await expect(page.getByTestId("forecast-contract")).toHaveCount(0);
+    await expect(table).toContainText("Nurse: Triage");
+    await expect(table).toContainText("shortfall 2");
+    await expect(
+      page.getByText(/Objectives with no demand behind/),
+    ).toContainText("Train staff");
+    await expect(page.getByText(/Demand serving no objective/)).toContainText(
+      "Ward",
+    );
+    await page.goto("/de-001/planning");
+    await expect(page.getByTestId("forecast-basis")).toContainText("2,5");
+    await expect(
+      page.getByRole("cell", { name: "2,5", exact: true }),
+    ).toBeVisible();
+  });
+
+  test("the FTE gap uses the reader's decimal mark (WPM-R37)", async ({
+    page,
+  }) => {
+    await page.route(path + "/forecast", (route) =>
+      route.fulfill({
+        json: {
+          derivation: "",
+          assumptions: {
+            attrition_bp: 0,
+            attrition_source: "plan_assumption",
+            hires_assumed: 0,
+          },
+          programmes: [],
+          departments: [
+            {
+              department: "Ward",
+              target_on: when,
+              opening_headcount: 2,
+              planned_demand: 3,
+              projected_supply: 2,
+              headcount_gap: 1,
+              fte_gap: 0.75,
+              levers: ["hire"],
+              demand_by_basis: [{ basis: "permanent", headcount: 3, fte: 2.5 }],
+              supply_by_basis: { permanent: { headcount: 2, fte: 1.75 } },
+              supply_assumptions: [],
+              competency_gaps: [],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto("/de-001/planning");
+    await expect(page.getByTestId("forecast-basis")).toContainText(
+      "2,5 → 1,75",
+    );
+    await expect(page.getByTestId("forecast-fte-gap")).toContainText("0,75");
+  });
+
+  test("retrying the role list keeps demand drafts and reads no plans", async ({
+    page,
+  }) => {
+    let failed = true;
+    await page.route("**/api/proxy/role-profiles**", (route) =>
+      failed
+        ? route.fulfill({ status: 503, json: {} })
+        : route.fulfill({ json: [{ pid: "role", job_title: "Nurse" }] }),
+    );
+    await page.goto("/en-001/planning");
+    await expect(page.getByTestId("roles-error")).toBeVisible();
+    const department = page.getByTestId("line-department");
+    await department.fill("Ward");
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/workforce-plans")) reads.push(request.url());
+    });
+    failed = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByLabel("Role (optional)").selectOption({ label: "Nurse" });
+    await expect(page.getByTestId("roles-error")).toHaveCount(0);
+    await expect(department).toHaveValue("Ward");
+    expect(reads).toEqual([]);
+  });
+
+  test("a costed gap shows the source, the cost and the remaining budget", async ({
+    page,
+  }) => {
+    await page.route(path + "/cost", (route) =>
+      route.fulfill({
+        json: {
+          derivation: "",
+          currency: "GBP",
+          salary_visible: true,
+          assumptions: { on_cost_bp: 0 },
+          groups: [
+            {
+              department: "Ward",
+              target_on: when,
+              hires_needed: 2,
+              unit_cost_minor: 3000000,
+              unit_cost_source: "benchmark",
+              annual_cost_minor: 6000000,
+              reason: null,
+            },
+          ],
+          total_annual_cost_minor: 6000000,
+          uncosted_groups: 0,
+          affordability: {
+            budget_minor: 7000000,
+            remaining_minor: 1000000,
+            within_budget: true,
+          },
+        },
+      }),
+    );
+    await page.goto("/en-001/planning");
+    const group = page
+      .getByTestId("plan-cost")
+      .getByRole("row")
+      .filter({ hasText: "Ward" });
+    await expect(group).toContainText(/benchmark/i);
+    await expect(group).toContainText("30,000");
+    await expect(group).toContainText("60,000");
+    await expect(page.getByTestId("plan-cost-total")).toContainText(
+      /within budget .*10,000/,
+    );
+  });
+
+  test("a failed list can be retried and only a successful empty list says no plans", async ({
+    page,
+  }) => {
+    let reads = 0;
+    await page.route(/\/api\/proxy\/workforce-plans(\?.*)?$/, (route) =>
+      route.fulfill(++reads === 1 ? { status: 503, json: {} } : { json: [] }),
+    );
+    await page.goto("/en-001/planning");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("plan-compare")).toHaveText("No plans yet.");
+    await expect(page.getByTestId("error")).toHaveCount(0);
+  });
+
+  test("a failed tolerance refresh can be retried without losing another note or writing twice", async ({
+    page,
+  }) => {
+    let fail = false;
+    let changes = 0;
+    await page.route(path + "/tolerances", (route) =>
+      fail ? route.fulfill({ status: 503, json: {} }) : route.fallback(),
+    );
+    await page.route(path + "/tolerances/time", (route) => {
+      changes++;
+      fail = true;
+      return route.fulfill({ json: {} });
+    });
+    await page.goto("/en-001/planning");
+    const cell = page.getByTestId("escalation-resources");
+    await cell.getByRole("button", { name: "Escalate" }).click();
+    await cell.getByRole("textbox").fill("Two shifts");
+    await page
+      .getByTestId("tolerance-time")
+      .getByRole("button", { name: "Remove" })
+      .click();
+    await expect(page.getByTestId("plan-tolerances-error")).toBeVisible();
+    await expect(page.getByTestId("plan-tolerances")).toHaveCount(0);
+    fail = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(cell.getByRole("textbox")).toHaveValue("Two shifts");
+    expect(changes).toBe(1);
+  });
+
+  for (const theme of ["light", "dark"] as const)
+    test(`at phone width every demand column is reachable by keyboard in ${theme} (WPM-R247)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/en-001/planning");
+      await useTheme(page, theme);
+      const region = page.getByRole("region", { name: "Demand lines" });
+      await expect(region).toHaveAttribute("tabindex", "0");
+      await region.focus();
+      await region.press("ArrowRight");
+      await expect
+        .poll(() => region.evaluate((node) => node.scrollLeft))
+        .toBeGreaterThan(0);
+      await page.keyboard.press("Tab");
+      await expect(
+        page.getByRole("checkbox", { name: "Ward serves Extend hours" }),
+      ).toBeInViewport();
+      const remove = region.getByRole("button", { name: "Remove" });
+      await page.keyboard.press("Tab");
+      await expect(remove).toBeFocused();
+      await expect(remove).toBeInViewport({ ratio: 1 });
+      expect(await remove.evaluate((node) => node.clientHeight)).toBeLessThan(
+        60,
+      );
+      await region.screenshot({
+        path: `test-results/plan-demand-${theme}.png`,
+      });
+      expect(await axeOf(page)).toEqual([]);
+    });
+
+  test("an invalid FTE is refused before the demand is sent", async ({
+    page,
+  }) => {
+    const writes: string[] = [];
+    await page.route(path + "/demand-lines", (route) => {
+      writes.push(route.request().method());
+      return route.fulfill({ json: {} });
+    });
+    await page.goto("/en-001/planning");
+    await page.getByTestId("line-department").fill("Ward");
+    await page.getByTestId("line-target").fill(when);
+    await page.getByTestId("line-fte").fill("two");
+    await page.getByTestId("line-add").click();
+    await expect(page.getByTestId("error")).toContainText("FTE");
+    expect(writes).toHaveLength(0);
   });
 });

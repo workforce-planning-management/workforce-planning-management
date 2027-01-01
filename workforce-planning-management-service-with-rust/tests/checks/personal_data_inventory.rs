@@ -1,8 +1,8 @@
-//! The personal-data inventory (WPM-T353): every table that is keyed to a person is in the subject-access export, and is either
+//! The personal-data inventory (WPM-R92, WPM-T353): every table that is keyed to a person is in the subject-access export, and is either
 //! erased or on the retention schedule, or is named here with the reason it is not. A new table that holds personal data cannot be
 //! added without one of the two, which is the rule in `AGENTS/privacy-and-data-rules.md` made checkable.
 //!
-//! This reads the migrations and `src/controllers/privacy.rs` (no database), and keeps `spec/governance/personal-data-inventory.md`
+//! This reads the migrations and the erasure and export code (no database), and keeps `spec/governance/personal-data-inventory.md`
 //! current: run `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main` to rewrite it.
 //!
 //! A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) must be in every export that
@@ -60,6 +60,10 @@ const CHILD_LEFT_OUT: &[(&str, &str)] = &[
     (
         "position_state_moves",
         "The history of a post, whoever held it: no column says who. The person's own tenures are exported and cut on erasure.",
+    ),
+    (
+        "position_temporary_covers",
+        "Post-level temporary cover history (WPM-R291, WPM-D131): no column names a person or worker.",
     ),
     (
         "injury_reports",
@@ -129,10 +133,6 @@ const NOT_ERASED_OR_RETAINED: &[(&str, &str)] = &[
 /// Tables about a worker that an erasure leaves for the retention schedule, each with the reason. Retention removes only a
 /// **soft-deleted** row, so a table may rely on it only where a decision says the row stays; otherwise it needs a statement.
 const KEPT_ON_ERASURE: &[(&str, &str)] = &[
-    (
-        "applications",
-        "An applicant's record, on the recruitment schedule with its candidate; erasing an applicant is a separate route.",
-    ),
     (
         "appraisal_nominations",
         "Who was asked for a 360 view: two pids that identify no one once the person is erased. The comment is scrubbed.",
@@ -287,7 +287,18 @@ fn export_sources(source: &str) -> [&str; 2] {
 }
 
 fn privacy_source() -> String {
-    fs::read_to_string(root().join("src/controllers/privacy.rs")).unwrap()
+    let mut source = fs::read_to_string(root().join("src/controllers/privacy.rs")).unwrap();
+    // WPM-T649: the position update is shared with termination. Only count the called
+    // function, since other position writes have nothing to do with erasure.
+    if source.contains("positions::release_all_held_by(") {
+        let positions = fs::read_to_string(root().join("src/controllers/positions.rs")).unwrap();
+        let (_, release) = positions
+            .split_once("async fn release_all_held_by(")
+            .unwrap();
+        source.push_str("\n// position release\n");
+        source.push_str(release.split_once("\n}").unwrap().0);
+    }
+    source
 }
 
 fn exported(source: &str, table: &str) -> bool {
@@ -310,7 +321,27 @@ fn regex_like(source: &str, table: &str) -> bool {
     })
 }
 
+/// The code an erasure runs: from the statements to the end of `erase_data`, and the position release it calls. A statement
+/// elsewhere in the file, such as the retention sweep's, is not an erasure.
+fn erasure_source(source: &str) -> String {
+    let start = source.find("fn erasure_statements(").unwrap();
+    let end = source.find("pub struct ReplayReport").unwrap();
+    let mut only = source[start..end].to_string();
+    if let Some((_, released)) = source.split_once("\n// position release\n") {
+        only.push_str(released);
+    }
+    only
+}
+
+#[test]
+fn only_a_statement_of_the_erasure_path_counts_as_erasure() {
+    let source = "fn erasure_statements() { \"DELETE FROM a\" } pub struct ReplayReport; fn sweep() { \"UPDATE candidates\" }";
+    assert!(erased(source, "a"));
+    assert!(!erased(source, "candidates"));
+}
+
 fn erased(source: &str, table: &str) -> bool {
+    let source = &erasure_source(source);
     ["DELETE FROM ", "UPDATE "].iter().any(|verb| {
         source
             .match_indices(&format!("{verb}{table}"))
@@ -456,17 +487,17 @@ fn inventory() -> String {
     let mut out = String::from(
         "# Personal-data inventory\n\n\
          Every table that is keyed to a person, and what happens to it on a subject-access request and on erasure. **Generated** by\n\
-         `workforce-planning-management-service-with-rust/tests/personal_data_inventory.rs` from the migrations and `src/controllers/privacy.rs`;\n\
-         do not edit by hand. Rewrite it with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`; the test fails when it is out of date.\n\n\
+         `workforce-planning-management-service-with-rust/tests/checks/personal_data_inventory.rs` from the migrations and the export and erasure code.\n\
+         Do not edit by hand. Regenerate with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENTORY=1 cargo test --test main`. The test fails on a stale copy.\n\n\
          - **Export**: the table is in `GET /api/workers/{pid}/subject-access` (or, for applicants, `GET /api/candidates/{pid}/subject-access`).\n\
-         - **Erasure**: a statement in `erasure_statements` deletes or scrubs it when a worker is erased (WPM-D22).\n\
+         - **Erasure**: the erasure transaction deletes or scrubs it when a worker is erased (WPM-D22).\n\
          - **Retention**: the table is on the retention schedule ([retention-schedule.md](retention-schedule.md)); a soft-deleted row is removed for good after its horizon.\n\
          - A table with neither erasure nor retention, or no export, carries the reason in the last column.\n\
          - A table that hangs off a person's rows (the goals and feedback of a review, the results of an assessment) is not listed: the same test\n\
          \x20 finds it by its link and requires it in every export that has those rows, and erased with them, or a reason in the test.\n\n\
          **What this does not cover.** A table is listed because it has a column that names a person (`worker_pid`, `person_ref` and the others in the test). Personal data in a\n\
          free-text column of a table that is not keyed to a person, a table linked by some other name, and whether an export or erasure statement is *right* are for a reviewer.\n\
-         Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant before consent expires is not built.\n\n\
+         Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant who was never hired, before consent expires, is not built. Erasing a worker erases their own applicant record (WPM-D296).\n\n\
          | Table | Linked by | Export | Erasure | Retention | Reason, where something is missing |\n\
          | --- | --- | --- | --- | --- | --- |\n",
     );

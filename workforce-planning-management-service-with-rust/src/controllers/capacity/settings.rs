@@ -1,6 +1,7 @@
 //! Settings (part of [`super`]).
 
 // A section of one controller: it shares the parent module's imports.
+use super::signals::slack_threshold_of;
 use super::{
     AppContext, Deserialize, MaybeAuthUser, OrgQuery, Problems, Response, Result, State, Uuid,
     debug_handler, ensure_org_in_scope, ensure_valid, format, json, unprocessable,
@@ -17,6 +18,9 @@ pub(super) struct SettingsPayload {
     /// Whether the organization records per-person allocation (WPM-R275); absent keeps what is set.
     #[serde(default)]
     allocation_tracked: Option<bool>,
+    /// The share of supply, in basis points, under which a pool-month reports slack (WPM-D286); absent keeps what is set.
+    #[serde(default)]
+    slack_threshold_bp: Option<i32>,
 }
 
 /// `PUT /api/capacity/settings` — the organization's work-in-progress limit.
@@ -36,6 +40,10 @@ pub(super) async fn set_settings(
     if payload.wip_limit.is_some_and(|n| n < 0_i32) {
         return Err(unprocessable("wip_limit must not be negative"));
     }
+    if let Some(bp) = payload.slack_threshold_bp {
+        crate::rules::allocation_signals::validate_slack_threshold_bp(bp)
+            .map_err(|e| unprocessable(&e))?;
+    }
     ensure_org_in_scope(&ctx, &caller, &payload.organization_ref).await?;
     let mut tx = crate::db::pool(&ctx).begin().await?;
     // One row per organization: one upsert on its unique key rather than a read and a write. A row already there
@@ -53,6 +61,14 @@ pub(super) async fn set_settings(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let slack_threshold_bp: i32 = sqlx::query_scalar(
+        "UPDATE capacity_settings SET slack_threshold_bp = COALESCE($2, slack_threshold_bp)
+          WHERE organization_ref = $1 RETURNING slack_threshold_bp",
+    )
+    .bind(&payload.organization_ref)
+    .bind(payload.slack_threshold_bp)
+    .fetch_one(&mut *tx)
+    .await?;
     crate::db::audit(
         &mut tx,
         "capacity_settings",
@@ -67,6 +83,7 @@ pub(super) async fn set_settings(
         "organization_ref": row.organization_ref,
         "wip_limit": row.wip_limit,
         "allocation_tracked": row.allocation_tracked,
+        "slack_threshold_bp": slack_threshold_bp,
     }))
 }
 
@@ -102,5 +119,6 @@ pub(super) async fn get_settings(
         "organization_ref": org,
         "wip_limit": wip_limit_of(&ctx, &org).await?,
         "allocation_tracked": tracked,
+        "slack_threshold_bp": slack_threshold_of(&ctx, &org).await?,
     }))
 }

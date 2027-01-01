@@ -3,27 +3,29 @@
 //! Different scenarios simulate different usage patterns of the WPM service.
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use rand::prelude::IndexedRandom;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use jiff::civil::{Date, date};
+use reqwest::{Client, Method};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 /// Type of load test scenario
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum ScenarioType {
-    /// Mixed workload - simulates typical usage
+    /// Four reads before each write
     Mixed,
-    /// Read-heavy - mostly GET requests
+    /// Small reads
     ReadHeavy,
-    /// Write-heavy - mostly POST/PUT requests
+    /// Cycle through the five writes
     WriteHeavy,
-    /// Auth-heavy - focuses on authentication endpoints
+    /// Anonymous worker read on a service that requires sign-in
     AuthHeavy,
-    /// API-heavy - focuses on API endpoints
+    /// Workforce intelligence and working time
     ApiHeavy,
-    /// Stress - maximum load
+    /// Larger reads
     Stress,
-    /// Custom - user-defined
+    /// Legacy alias for mixed
     Custom,
 }
 
@@ -63,7 +65,7 @@ impl std::str::FromStr for ScenarioType {
 pub enum Expected {
     /// Any status from 200 to 299.
     Success,
-    /// This status and no other: for a request made to be refused, such as one with a token known to be false.
+    /// This status and no other, for example an unauthenticated read on a sign-in-required service.
     Exactly(u16),
 }
 
@@ -97,260 +99,234 @@ pub fn classify(expected: Expected, status: Option<u16>) -> Outcome {
     }
 }
 
-/// A request to be made during load testing
-#[derive(Debug, Clone)]
+/// Routes have stable metric labels, even when a request uses a worker's actual pid.
+#[derive(Debug)]
 pub struct Request {
-    /// The statuses that count as a success for this request.
     pub expected: Expected,
-    pub method: reqwest::Method,
-    pub url: String,
-    pub headers: HeaderMap,
-    pub body: String,
-    pub endpoint: String,
+    pub method: Method,
+    pub path: String,
+    pub body: Option<Value>,
+    pub endpoint: &'static str,
 }
 
 impl Request {
-    pub fn new(method: reqwest::Method, endpoint: &str, base_url: &str) -> Self {
+    fn read(path: &'static str) -> Self {
+        Self {
+            expected: Expected::Success,
+            method: Method::GET,
+            path: path.into(),
+            body: None,
+            endpoint: path,
+        }
+    }
+
+    fn write(method: Method, label: &'static str, path: String, body: Value) -> Self {
         Self {
             expected: Expected::Success,
             method,
-            url: format!(
-                "{}/{}",
-                base_url.trim_end_matches('/'),
-                endpoint.trim_start_matches('/')
-            ),
-            headers: HeaderMap::new(),
-            body: String::new(),
-            endpoint: endpoint.to_string(),
+            path,
+            body: Some(body),
+            endpoint: label,
         }
-    }
-
-    pub fn with_header(mut self, key: &str, value: &str) -> Self {
-        if let (Ok(name), Ok(val)) = (
-            HeaderName::from_bytes(key.as_bytes()),
-            HeaderValue::from_str(value),
-        ) {
-            self.headers.insert(name, val);
-        }
-        self
-    }
-
-    pub fn with_body(mut self, body: &str) -> Self {
-        self.body = body.to_string();
-        self
-    }
-
-    /// Say which statuses count as a success for this request, when it is not "any 2xx".
-    pub fn expecting(mut self, expected: Expected) -> Self {
-        self.expected = expected;
-        self
     }
 }
 
-/// A bearer token that no service issued. A request that carries it expects to be refused with a 401, so a 2xx
-/// for it is counted as a failure.
-const FALSE_TOKEN: &str = "Bearer test-token";
+const ORG: &str = "organization:00000000-0000-4000-8000-0000000000aa";
+const READS: [&str; 5] = [
+    "api/workers?limit=10",
+    "api/skills",
+    "api/shifts",
+    "api/leave-requests",
+    "_health/live",
+];
+const API: [&str; 4] = [
+    "api/workforce-intelligence/metrics",
+    "api/workforce-intelligence/overview",
+    "api/workforce-intelligence/insights",
+    "api/workforce/working-time",
+];
+const LARGE: [&str; 2] = [
+    "api/workers?limit=100",
+    "api/org-chart?organization=organization:00000000-0000-4000-8000-0000000000aa",
+];
 
-/// Trait for generating requests
-pub trait RequestGenerator {
-    fn generate_request(&self, base_url: &str) -> Request;
+#[derive(Deserialize)]
+struct Worker {
+    pid: String,
+    worker_number: String,
+    display_name: String,
+    organization_ref: String,
+    status: String,
 }
 
-/// Scenario that generates mixed workload
-pub struct MixedScenario;
-
-impl RequestGenerator for MixedScenario {
-    fn generate_request(&self, base_url: &str) -> Request {
-        // Weighted random selection of different request types
-        let roll = rand::random::<f64>() * 100.0;
-
-        if roll < 60.0 {
-            // 60% - Read operations
-            self.generate_read_request(base_url)
-        } else if roll < 80.0 {
-            // 20% - Write operations
-            self.generate_write_request(base_url)
-        } else if roll < 90.0 {
-            // 10% - Auth operations
-            self.generate_auth_request(base_url)
+impl Worker {
+    fn seed_pid(self) -> Result<String, &'static str> {
+        if self.worker_number == "W1"
+            && self.display_name == "Synthetic Worker 1"
+            && self.organization_ref == ORG
+            && self.status == "active"
+            && self.pid.len() == 36
+            && self.pid.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-')
+        {
+            Ok(self.pid)
         } else {
-            // 10% - Health/metrics
-            self.generate_health_request(base_url)
+            Err("writes require the active synthetic W1 fixture from scripts/load-test.sh")
         }
     }
 }
 
-impl MixedScenario {
-    fn generate_read_request(&self, base_url: &str) -> Request {
-        let endpoints = [
-            "api/workers?limit=10",
-            "api/workers",
-            "api/org-chart",
-            "api/departments",
-            "api/teams",
-            "api/rotas",
-            "api/shifts",
-            "api/leave-requests",
-            "api/time-entries",
-        ];
+#[derive(Deserialize)]
+struct Leave {
+    end_on: Date,
+}
 
-        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
-        Request::new(reqwest::Method::GET, endpoint, base_url)
+/// WPM-T749. Setup is outside the timed window. Only the shell drill's synthetic
+/// record can be changed. Resume beyond any days used by an earlier step.
+struct Fixture {
+    pid: String,
+    first_day: Date,
+}
+
+impl Fixture {
+    async fn read(client: &Client, base: &str) -> Result<Self, crate::AnyError> {
+        let rows: Vec<Worker> = client.get(format!("{base}/api/workers?limit=1&fields=pid,worker_number,display_name,organization_ref,status"))
+            .send().await?.error_for_status()?.json().await?;
+        let pid = rows
+            .into_iter()
+            .next()
+            .ok_or("no synthetic workers seeded")?
+            .seed_pid()?;
+        let leave: Vec<Leave> = client
+            .get(format!("{base}/api/workers/{pid}/leave-requests"))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        let first_day = Self::next_day(&leave)?;
+        Ok(Self { pid, first_day })
     }
 
-    fn generate_write_request(&self, base_url: &str) -> Request {
-        let endpoints = [
-            ("POST", "api/time-entries"),
-            ("POST", "api/leave-requests"),
-            ("PUT", "api/workers/{pid}"),
-        ];
-
-        let (method, endpoint) = endpoints.choose(&mut rand::rng()).unwrap();
-        let method: reqwest::Method = method.parse().unwrap();
-
-        Request::new(method, endpoint, base_url)
-            .with_header("Content-Type", "application/json")
-            .with_body(r#"{"test": "data"}"#)
+    fn next_day(leave: &[Leave]) -> Result<Date, jiff::Error> {
+        leave
+            .iter()
+            .map(|row| row.end_on)
+            .fold(date(2029, 12, 31), Date::max)
+            .tomorrow()
     }
 
-    fn generate_auth_request(&self, base_url: &str) -> Request {
-        Request::new(reqwest::Method::GET, "api/auth/self", base_url)
-            .with_header("Authorization", FALSE_TOKEN)
-            .expecting(Expected::Exactly(401))
-    }
-
-    fn generate_health_request(&self, base_url: &str) -> Request {
-        let endpoints = ["_health/live", "_health/ready", "_ping"];
-        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
-        Request::new(reqwest::Method::GET, endpoint, base_url)
+    fn write(&self, index: u64) -> Result<Request, &'static str> {
+        let round = i64::try_from(index / 5).map_err(|_| "too many writes")?;
+        let day = self
+            .first_day
+            .checked_add(
+                jiff::Span::new()
+                    .try_days(round)
+                    .map_err(|_| "too many days")?,
+            )
+            .map_err(|_| "synthetic leave dates exhausted")?;
+        let pid = &self.pid;
+        Ok(match index % 5 {
+            0 => Request::write(
+                Method::POST,
+                "POST time-entries",
+                format!("api/workers/{pid}/time-entries"),
+                json!({"worked_on": worked_on(day)?, "minutes": 1, "kind":"regular", "notes":"load fixture"}),
+            ),
+            1 => Request::write(
+                Method::POST,
+                "POST leave-requests",
+                format!("api/workers/{pid}/leave-requests"),
+                json!({"kind":"unpaid", "start_on":day, "end_on":day}),
+            ),
+            2 => Request::write(
+                Method::PUT,
+                "PUT worker",
+                format!("api/workers/{pid}"),
+                json!({"location":format!("Load {day}")}),
+            ),
+            3 => Request::write(
+                Method::POST,
+                "POST shifts",
+                "api/shifts".into(),
+                json!({"department":"load-fixture","starts_at":format!("{day}T08:00:00Z"),"ends_at":format!("{day}T16:00:00Z")}),
+            ),
+            _ => Request::write(
+                Method::POST,
+                "POST announcements",
+                "api/announcements".into(),
+                json!({"organization_ref":ORG, "title":"Load fixture", "body":format!("Synthetic update {day}")}),
+            ),
+        })
     }
 }
 
-/// Scenario that generates read-heavy workload
-pub struct ReadHeavyScenario;
-
-impl RequestGenerator for ReadHeavyScenario {
-    fn generate_request(&self, base_url: &str) -> Request {
-        let endpoints = [
-            "api/workers?limit=10",
-            "api/workers",
-            "api/org-chart",
-            "api/departments",
-            "api/teams",
-            "api/rotas",
-            "api/shifts",
-            "api/leave-requests",
-            "api/time-entries",
-            "api/announcements",
-            "api/skills",
-            "api/reviews",
-        ];
-
-        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
-        Request::new(reqwest::Method::GET, endpoint, base_url)
-    }
+// A round writes one minute. Move to another past date every 1,000 rounds,
+// below the 1,440-minute daily cap, including across successive plans.
+fn worked_on(day: Date) -> Result<Date, &'static str> {
+    let offset = day.duration_since(date(2030, 1, 1)).as_secs() / 86_400_000;
+    date(2023, 1, 1)
+        .checked_sub(
+            jiff::Span::new()
+                .try_days(offset)
+                .map_err(|_| "too many days")?,
+        )
+        .map_err(|_| "synthetic time dates exhausted")
 }
 
-/// Scenario that generates write-heavy workload
-pub struct WriteHeavyScenario;
-
-impl RequestGenerator for WriteHeavyScenario {
-    fn generate_request(&self, base_url: &str) -> Request {
-        let endpoints = [
-            ("POST", "api/time-entries"),
-            ("POST", "api/leave-requests"),
-            ("PUT", "api/workers/{pid}"),
-            ("POST", "api/shifts"),
-            ("POST", "api/announcements"),
-        ];
-
-        let (method, endpoint) = endpoints.choose(&mut rand::rng()).unwrap();
-        let method: reqwest::Method = method.parse().unwrap();
-
-        Request::new(method, endpoint, base_url)
-            .with_header("Content-Type", "application/json")
-            .with_body(&self.generate_body(endpoint))
-    }
+pub struct Scenario {
+    kind: ScenarioType,
+    fixture: Option<Fixture>,
+    next: AtomicU64,
 }
 
-impl WriteHeavyScenario {
-    fn generate_body(&self, endpoint: &str) -> String {
-        match endpoint {
-            "api/time-entries" => r#"{"worker_pid": "worker:123", "date": "2026-01-01", "hours": 8.0, "kind": "regular"}"#.to_string(),
-            "api/leave-requests" => r#"{"worker_pid": "worker:123", "kind": "annual", "start_date": "2026-01-01", "end_date": "2026-01-05", "reason": "Vacation"}"#.to_string(),
-            "api/shifts" => r#"{"worker_pid": "worker:123", "start_time": "2026-01-01T09:00:00Z", "end_time": "2026-01-01T17:00:00Z"}"#.to_string(),
-            "api/announcements" => r#"{"title": "Test Announcement", "content": "This is a test", "audience": "all"}"#.to_string(),
-            _ => r#"{"test": "data"}"#.to_string(),
+impl Scenario {
+    pub async fn prepare(
+        kind: ScenarioType,
+        client: &Client,
+        base_url: &str,
+    ) -> Result<Self, crate::AnyError> {
+        let fixture = match kind {
+            ScenarioType::Mixed | ScenarioType::Custom | ScenarioType::WriteHeavy => {
+                Some(Fixture::read(client, base_url.trim_end_matches('/')).await?)
+            }
+            _ => None,
+        };
+        Ok(Self {
+            kind,
+            fixture,
+            next: AtomicU64::new(0),
+        })
+    }
+
+    /// One sequence shared across workers and phases. Every 25 mixed requests
+    /// contain 20 reads and exactly one of each write.
+    pub fn next_request(&self) -> Result<Request, &'static str> {
+        let index = self.next.fetch_add(1, Ordering::Relaxed);
+        let read = |routes: &[&'static str], n: u64| {
+            let slot = n
+                .checked_rem(routes.len() as u64)
+                .ok_or("empty read list")?;
+            Ok(Request::read(routes[slot as usize]))
+        };
+        let write = |n| self.fixture.as_ref().ok_or("no write fixture")?.write(n);
+        match self.kind {
+            ScenarioType::Mixed | ScenarioType::Custom if index % 5 == 4 => write(index / 5),
+            ScenarioType::Mixed | ScenarioType::Custom => read(
+                &READS,
+                (index / 5)
+                    .checked_add(index % 5)
+                    .ok_or("read index overflow")?,
+            ),
+            ScenarioType::ReadHeavy => read(&READS, index),
+            ScenarioType::WriteHeavy => write(index),
+            ScenarioType::ApiHeavy => read(&API, index),
+            ScenarioType::Stress => read(&LARGE, index),
+            ScenarioType::AuthHeavy => Ok(Request {
+                expected: Expected::Exactly(401),
+                ..Request::read(READS[0])
+            }),
         }
-    }
-}
-
-/// Scenario that focuses on authentication
-pub struct AuthHeavyScenario;
-
-impl RequestGenerator for AuthHeavyScenario {
-    fn generate_request(&self, base_url: &str) -> Request {
-        let endpoints = ["api/auth/self", "api/auth/refresh", "api/workers/me"];
-
-        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
-        Request::new(reqwest::Method::GET, endpoint, base_url)
-            .with_header("Authorization", FALSE_TOKEN)
-            .expecting(Expected::Exactly(401))
-    }
-}
-
-/// Scenario that focuses on API endpoints
-pub struct ApiHeavyScenario;
-
-impl RequestGenerator for ApiHeavyScenario {
-    fn generate_request(&self, base_url: &str) -> Request {
-        let endpoints = [
-            "api/workers?limit=5",
-            "api/org-chart",
-            "api/metrics",
-            "api/insights",
-            "api/workforce/working-time",
-            "api/skill-gaps",
-            "api/capacity",
-        ];
-
-        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
-        Request::new(reqwest::Method::GET, endpoint, base_url)
-    }
-}
-
-/// Scenario for stress testing
-pub struct StressScenario;
-
-impl RequestGenerator for StressScenario {
-    fn generate_request(&self, base_url: &str) -> Request {
-        // Stress scenario uses heavier requests
-        let endpoints = [
-            "api/workers?limit=100",
-            "api/org-chart?department=all",
-            "api/workers?with_related=true",
-        ];
-
-        let endpoint = endpoints.choose(&mut rand::rng()).unwrap();
-        Request::new(reqwest::Method::GET, endpoint, base_url)
-    }
-}
-
-impl ScenarioType {
-    pub fn generator(&self) -> Box<dyn RequestGenerator> {
-        match self {
-            ScenarioType::Mixed => Box::new(MixedScenario),
-            ScenarioType::ReadHeavy => Box::new(ReadHeavyScenario),
-            ScenarioType::WriteHeavy => Box::new(WriteHeavyScenario),
-            ScenarioType::AuthHeavy => Box::new(AuthHeavyScenario),
-            ScenarioType::ApiHeavy => Box::new(ApiHeavyScenario),
-            ScenarioType::Stress => Box::new(StressScenario),
-            ScenarioType::Custom => Box::new(MixedScenario),
-        }
-    }
-
-    pub fn generate_request(&self, base_url: &str) -> Request {
-        self.generator().generate_request(base_url)
     }
 }
 
@@ -403,41 +379,102 @@ mod tests {
     }
 
     #[test]
-    fn requests_expect_success_unless_they_carry_the_false_token() {
-        for scenario in [
-            ScenarioType::Mixed,
-            ScenarioType::ReadHeavy,
-            ScenarioType::WriteHeavy,
-            ScenarioType::AuthHeavy,
-            ScenarioType::ApiHeavy,
-            ScenarioType::Stress,
-            ScenarioType::Custom,
-        ] {
-            for _ in 0..200 {
-                let request = scenario.generate_request("http://localhost:1241/");
-                let carries_token = request.headers.contains_key("authorization");
-                let expected = if carries_token {
-                    Expected::Exactly(401)
-                } else {
-                    Expected::Success
-                };
-                assert_eq!(
-                    request.expected, expected,
-                    "{scenario} {}",
-                    request.endpoint
-                );
-                assert!(
-                    request.url.starts_with("http://localhost:1241/"),
-                    "{}",
-                    request.url
-                );
-            }
+    fn an_unknown_scenario_name_is_an_error() {
+        assert_eq!("read-heavy".parse(), Ok(ScenarioType::ReadHeavy));
+        assert!("reed-heavy".parse::<ScenarioType>().is_err());
+    }
+
+    #[tokio::test]
+    async fn unsigned_read_needs_no_fixture_and_expects_only_401() {
+        let plan = Scenario::prepare(ScenarioType::AuthHeavy, &Client::new(), "unused")
+            .await
+            .unwrap();
+        let request = plan.next_request().unwrap();
+        assert_eq!(request.method, Method::GET);
+        assert_eq!(request.path, "api/workers?limit=10");
+        assert!(request.body.is_none());
+        assert_eq!(request.expected, Expected::Exactly(401));
+    }
+
+    fn mixed() -> Scenario {
+        Scenario {
+            kind: ScenarioType::Mixed,
+            next: AtomicU64::new(0),
+            fixture: Some(Fixture {
+                pid: "seed".into(),
+                first_day: date(2032, 2, 28),
+            }),
         }
     }
 
     #[test]
-    fn an_unknown_scenario_name_is_an_error() {
-        assert_eq!("read-heavy".parse(), Ok(ScenarioType::ReadHeavy));
-        assert!("reed-heavy".parse::<ScenarioType>().is_err());
+    fn mixed_repeats_all_five_writes_and_advances_leave_across_a_leap_day() {
+        let plan = mixed();
+        for expected in ["2032-02-28", "2032-02-29", "2032-03-01"] {
+            let mut writes = Vec::new();
+            for _ in 0..25 {
+                let request = plan.next_request().unwrap();
+                assert_eq!(request.expected, Expected::Success);
+                if request.method != Method::GET {
+                    writes.push(request);
+                }
+            }
+            assert_eq!(writes.len(), 5);
+            assert_eq!(writes[0].path, "api/workers/seed/time-entries");
+            assert_eq!(writes[1].path, "api/workers/seed/leave-requests");
+            assert_eq!(writes[1].body.as_ref().unwrap()["start_on"], expected);
+            assert_eq!(writes[2].method, Method::PUT);
+            assert_eq!(writes[2].path, "api/workers/seed");
+            assert_eq!(writes[3].path, "api/shifts");
+            assert_eq!(writes[4].path, "api/announcements");
+        }
+    }
+
+    #[test]
+    fn setup_requires_the_named_synthetic_record_and_skips_all_existing_leave() {
+        let seed = || Worker {
+            pid: "00000000-0000-4000-8000-000000000001".into(),
+            worker_number: "W1".into(),
+            display_name: "Synthetic Worker 1".into(),
+            organization_ref: ORG.into(),
+            status: "active".into(),
+        };
+        assert!(seed().seed_pid().is_ok());
+        assert!(
+            Worker {
+                organization_ref: "other".into(),
+                ..seed()
+            }
+            .seed_pid()
+            .is_err()
+        );
+        assert!(
+            Worker {
+                display_name: "different".into(),
+                ..seed()
+            }
+            .seed_pid()
+            .is_err()
+        );
+        assert!(
+            Worker {
+                pid: "{pid}".into(),
+                ..seed()
+            }
+            .seed_pid()
+            .is_err()
+        );
+        let leave = [
+            Leave {
+                end_on: date(2031, 12, 31),
+            },
+            Leave {
+                end_on: date(2030, 1, 1),
+            },
+        ];
+        assert_eq!(Fixture::next_day(&leave).unwrap(), date(2032, 1, 1));
+        assert_eq!(Fixture::next_day(&[]).unwrap(), date(2030, 1, 1));
+        assert_eq!(worked_on(date(2032, 9, 26)).unwrap(), date(2023, 1, 1));
+        assert_eq!(worked_on(date(2032, 9, 27)).unwrap(), date(2022, 12, 31));
     }
 }

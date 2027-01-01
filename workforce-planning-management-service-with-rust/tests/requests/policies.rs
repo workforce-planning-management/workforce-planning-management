@@ -178,7 +178,6 @@ async fn a_policy_is_renamed_without_touching_its_versions_and_workers_are_remin
 
         // Reminders: due in 4 calendar days (effective yesterday + 5), so a window of 3 sends nothing and a window of 4 sends one each.
         let a = hire(&request, &org, "care", None).await;
-        let b = hire(&request, &org, "care", None).await;
         let told = |worker: String| {
             let ctx = &ctx;
             async move {
@@ -191,7 +190,10 @@ async fn a_policy_is_renamed_without_touching_its_versions_and_workers_are_remin
         };
         send_reminders(&ctx, today, 3).await.unwrap();
         assert_eq!(told(a.clone()).await, 0, "four calendar days left is outside a window of three");
-        send_reminders(&ctx, today, 4).await.unwrap();
+        super::race_reminders(&ctx, || send_reminders(&ctx, today, 4)).await;
+        assert_eq!(told(a.clone()).await, 1);
+        let b = hire(&request, &org, "care", None).await;
+        assert_eq!(send_reminders(&ctx, today, 4).await.unwrap(), 1);
         assert_eq!(told(a.clone()).await, 1);
         assert_eq!(told(b.clone()).await, 1);
         assert_eq!(send_reminders(&ctx, today, 4).await.unwrap(), 0, "idempotent: nobody is told twice for a version");

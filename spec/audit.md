@@ -21,7 +21,7 @@ happened, never who made it, because an actor-stamped row would
 silently defeat the structural anonymity. It names the survey, not
 the response.
 
-## No audit, no write (WPM-D107)
+## WPM-D107 — No audit, no write
 
 **When a write's audit row cannot be written, the write is refused.** A change that cannot say who made it and when is not made.
 
@@ -108,6 +108,11 @@ actor, and — where a detail would itself be sensitive — **without it**:
 
 - `expense_claim_created|submitted|draft|cancelled|approved|rejected|reimbursed` (never an amount, title or description),
 - `pay_position_set|cleared` on a worker (never the band, step or amount),
+- `position_holder_set` on each post released on termination or erasure (WPM-T649).
+  The snapshot records `linked: false` and the reason `employment_ended` or `erasure`
+  without the holder's identity. The worker's `erased` event counts links cleared
+  and tenures anonymised separately. Replaying an already cleared link adds no
+  further post event.
 - `job_level_set|cleared` on a worker (never the level), `grade_set|cleared` on a
   role profile (the level and band named — a role is not a person),
 - `emergency_contact_added|updated|removed` (never the contact's details),
@@ -168,6 +173,11 @@ re-chain everything after a rewritten row; only the outside record shows it. `TR
 is not blocked (a deployer revokes it from the application's role, WPM-T199). A restore from a dump keeps the
 hashes (the data loads before the triggers exist); the restore drill checks the chain is intact and the head
 hash identical.
+
+The outside record can be a **signed anchor** (WPM-R271): `task verify_audit_chain sign:true key_id:<name>` checks the
+chain and prints, last, the head signed with the anchor key; `task verify_audit_chain anchor:<file>` checks the chain against
+a kept one and fails as `truncated` or `rewritten`. The operator schedules both and keeps the anchors where the database
+administrator cannot write: the service sends none anywhere by itself.
 
 **Cost.** Audit inserts serialise on the lock until their transaction ends, so write throughput is bounded by
 the slowest transaction that writes an audit row, and two transactions that take row locks in opposite order

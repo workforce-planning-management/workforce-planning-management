@@ -14,7 +14,7 @@
 | Cadena de suministro | `cargo deny` para licencias y prohibiciones, crates compartidos con versión fijada, una lista de materiales de software en cada publicación | [production-readiness.md](../../../../spec/production-readiness.md) |
 | Contrato de la API | OpenAPI y una prueba que falla si una ruta registrada no está documentada | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | Control de acceso | La política decide solo por acción; los manejadores y una tabla de rutas clasificada deciden la necesidad de conocer, y un análisis del código fuente falla ante una ruta de lectura sin clasificar | [auth.md](../../../../spec/auth.md) |
-| Rendimiento | [BENCHMARKS.md](../../../../BENCHMARKS.md) recoge lo que se midió; se creó un marco de pruebas de carga distribuidas | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| Rendimiento | [BENCHMARKS.md](../../../../BENCHMARKS.md) recoge lo que se midió | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## Cómo contribuir
 

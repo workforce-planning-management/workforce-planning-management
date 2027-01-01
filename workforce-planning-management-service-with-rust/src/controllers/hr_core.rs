@@ -334,8 +334,8 @@ async fn list_workers(
             worker
         };
         out.push(match &fields {
-            None => serde_json::to_value(worker)?,
-            Some(names) => match serde_json::to_value(worker)? {
+            None => crate::controllers::row_json(&worker)?,
+            Some(names) => match crate::controllers::row_json(&worker)? {
                 serde_json::Value::Object(record) => {
                     serde_json::Value::Object(worker_fields::project(&record, names))
                 }
@@ -399,11 +399,12 @@ async fn get_worker(
         )
         .await?;
     }
-    format::json(if masked {
+    let worker = if masked {
         auth::mask_worker(worker)
     } else {
         worker
-    })
+    };
+    format::json(crate::controllers::row_json(&worker)?)
 }
 
 /// What is wrong with recording `end` on an existing worker, if anything: a date already set
@@ -417,6 +418,13 @@ fn end_date_problem(worker: &workers::Model, end: Option<Date>) -> Option<String
         );
     }
     engagement::validate_end_date(&worker.employment_type, worker.hired_on.get(), Some(end)).err()
+}
+
+/// Whether the signed-in caller is the person this worker record is about.
+fn is_own_record(caller: &MaybeAuthUser, worker: &workers::Model) -> bool {
+    caller
+        .claims()
+        .is_some_and(|c| crate::rules::career::is_self(&c.sub, &worker.person_ref))
 }
 
 /// `PUT /api/workers/{pid}` — update mutable employment facts.
@@ -440,6 +448,17 @@ async fn update_worker(
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
+    // Nobody sets their own pay (WPM-D315). The figures already on record, sent back with another change, are no change.
+    let changes_pay = payload
+        .salary_minor
+        .is_some_and(|v| Some(v) != worker.salary_minor)
+        || payload
+            .salary_currency
+            .as_deref()
+            .is_some_and(|v| Some(v) != worker.salary_currency.as_deref());
+    if changes_pay && is_own_record(&caller, &worker) {
+        return Err(super::forbidden("nobody sets their own pay"));
+    }
     let mut problems = Problems::new();
     if let Some(name) = &payload.display_name {
         problems.require_text("display_name", name);
@@ -610,7 +629,7 @@ async fn update_worker(
     )
     .await?;
     tx.commit().await?;
-    format::json(auth::mask_worker(row))
+    format::json(crate::controllers::row_json(&auth::mask_worker(row))?)
 }
 
 /// `POST /api/workers/{pid}/status` — one lifecycle transition.
@@ -644,6 +663,11 @@ async fn change_status(
         &auth::worker_resource_attrs(&worker),
     )
     .map_err(record_rejection)?;
+    if is_own_record(&caller, &worker) {
+        return Err(super::forbidden(
+            "nobody changes their own employment status",
+        ));
+    }
     let mut tx = db::pool(&ctx).begin().await?;
     let from: String = sqlx::query_scalar(
         "SELECT status FROM workers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -680,6 +704,7 @@ async fn change_status(
                 "an accepted resignation stands: record it as rescinded first",
             ));
         }
+        ending::cancel_withdrawn(&mut tx, worker.pid, caller.actor()).await?;
     }
     let number = worker.worker_number.clone();
     let department = worker.department.clone();
@@ -777,7 +802,7 @@ async fn change_status(
         "worker_terminated" => Metrics::global().worker_terminated_total.inc(),
         _ => {}
     }
-    format::json(auth::mask_worker(row))
+    format::json(crate::controllers::row_json(&auth::mask_worker(row))?)
 }
 
 /// `DELETE /api/workers/{pid}` — soft delete.
@@ -1057,7 +1082,7 @@ async fn list_plans(State(ctx): State<AppContext>, page: Page) -> Result<Respons
     )
     .fetch_all(db::pool(&ctx))
     .await?;
-    Ok(window.respond(rows))
+    Ok(window.respond(crate::controllers::rows_json(&rows)?))
 }
 
 /// `POST /api/workers/{pid}/benefit-enrollments` — enrol; the

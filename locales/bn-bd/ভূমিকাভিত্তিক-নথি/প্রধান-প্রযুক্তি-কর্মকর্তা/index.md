@@ -14,7 +14,7 @@
 | সরবরাহ শৃঙ্খল | লাইসেন্স ও নিষেধাজ্ঞার জন্য `cargo deny`, সঙ্গে রাখা ভাগাভাগি করা ক্রেট, প্রতিটি প্রকাশে সফটওয়্যার উপকরণ-তালিকা | [production-readiness.md](../../../../spec/production-readiness.md) |
 | API চুক্তি | OpenAPI, এবং একটি পরীক্ষা যা নিবন্ধিত রুট নথিভুক্ত না হলে ব্যর্থ হয় | [workforce-planning-management-service-with-rust/AGENTS.md](../../../../workforce-planning-management-service-with-rust/AGENTS.md) |
 | প্রবেশ নিয়ন্ত্রণ | নীতি কেবল ক্রিয়া অনুযায়ী সিদ্ধান্ত নেয়; হ্যান্ডলার ও শ্রেণিবদ্ধ রুট-তালিকা জানার প্রয়োজন ঠিক করে, আর শ্রেণিহীন পাঠ-রুটে সোর্স-স্ক্যান ব্যর্থ হয় | [auth.md](../../../../spec/auth.md) |
-| কর্মক্ষমতা | [BENCHMARKS.md](../../../../BENCHMARKS.md) কী মাপা হয়েছে তা লিপিবদ্ধ করে; কোনো লোড পরীক্ষা নেই | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
+| কর্মক্ষমতা | [BENCHMARKS.md](../../../../BENCHMARKS.md) কী মাপা হয়েছে তা লিপিবদ্ধ করে | [readiness-assessment.md](../../../../spec/readiness-assessment.md) |
 
 ## পরিচিত প্রকৌশল-ঋণ
 

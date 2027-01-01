@@ -301,11 +301,13 @@ if [ "$mode" = "--smoke" ]; then
   else
     skip ui-lint "run pnpm install in workforce-planning-management-ui-with-svelte first"
   fi
+  gate docs-trace "$root" "python3 scripts/test-trace.py"
   gate docs-status "$root" "python3 scripts/status.py --check"
   gate docs-llms "$root" "python3 scripts/llms.py --check"
   gate docs-links "$root" "python3 scripts/check-links.py"
   gate docs-days "$root" "python3 scripts/check-days.py"
   gate docs-licenses "$root" "python3 scripts/check-licenses.py"
+  gate docs-released-migrations "$root" "python3 scripts/check-released-migrations.py --self-test && python3 scripts/check-released-migrations.py"
   gate docs-actions-pinned "$root" "python3 scripts/check-actions-pinned.py"
   gate docs-container-policy "$root" "python3 scripts/check-container-policy.py --self-test && python3 scripts/check-container-policy.py && python3 scripts/evaluate-image-scan.py --self-test && python3 scripts/check-image-digests.py --self-test && bash scripts/container-verify.sh --self-test"
   gate docs-job-timeouts "$root" "python3 scripts/check-job-timeouts.py"
@@ -413,13 +415,15 @@ else
 
   if [ -d "$site" ]; then
     gate site-sync "$site" "node scripts/sync-content.mjs --check"
-    gate site-sitemaps "$site" "node scripts/sync-sitemaps.mjs --check"
     if [ "$list_only" = yes ] || [ -d "$site/node_modules/.bin" ]; then
       gate site-check "$site" "pnpm run check"
       gate site-unit "$site" "pnpm run test:unit"
+      # Even --keep-going must never check output left over from an earlier build.
+      gate site-sitemaps "$site" "pnpm run build && node scripts/sync-sitemaps.mjs --check"
     else
       skip site-check "run pnpm install in workforce-planning-management.github.io first"
       skip site-unit "run pnpm install in workforce-planning-management.github.io first"
+      skip site-sitemaps "run pnpm install in workforce-planning-management.github.io first"
     fi
   fi
 
@@ -443,11 +447,13 @@ else
     fi
   fi
 
+  gate docs-trace "$root" "python3 scripts/test-trace.py"
   gate docs-status "$root" "python3 scripts/status.py --check"
   gate docs-llms "$root" "python3 scripts/llms.py --check"
   gate docs-links "$root" "python3 scripts/check-links.py"
   gate docs-days "$root" "python3 scripts/check-days.py"
   gate docs-licenses "$root" "python3 scripts/check-licenses.py"
+  gate docs-released-migrations "$root" "python3 scripts/check-released-migrations.py --self-test && python3 scripts/check-released-migrations.py"
   gate docs-actions-pinned "$root" "python3 scripts/check-actions-pinned.py"
   gate docs-container-policy "$root" "python3 scripts/check-container-policy.py --self-test && python3 scripts/check-container-policy.py && python3 scripts/evaluate-image-scan.py --self-test && python3 scripts/check-image-digests.py --self-test && bash scripts/container-verify.sh --self-test"
   gate docs-job-timeouts "$root" "python3 scripts/check-job-timeouts.py"

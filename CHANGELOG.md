@@ -9,13 +9,108 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.5.0, domain rules 0.5.0 and matcher 0.3.4 - 2027-01-01
+
+### Security
+
+- Access, retention, erasure, sign-in and disclosure fixes in the service, the browser client and both mobile apps;
+  see each subproject's changelog. The crates are not yet published and no container image carries these
+  fixes; the `v0.4.0` images do not. Build from `main` to have them (WPM-T936, WPM-T937).
+
+### Fixed
+
+- The weekly scan asks for the released image under its real tag, and checks all Rust features and the npm packages.
+
+- A release publishes by commit, signs and verifies, and adds the version tags last; a released version is not replaced.
+
+- A change to a migration that any release has shipped fails CI; `restore.sh` says what to run when the backup is older
+  than the program.
+
+- `backup.sh` and `export-erasure-ledger.sh` choose the database as the service does, and refuse when `DB_URL` and
+  `DATABASE_URL` differ (WPM-T891).
+
+- The restore drill checks that the backup it takes is encrypted (WPM-T891).
+
+- The breach-scoping queries find the financial cost export and reads of payroll exceptions (WPM-T893).
+
+- The upgrade runbook lists migrations to 168 and says 157 changes data (WPM-T894).
+
+- The privacy notices name the second sign-in cookie, `__Host-mxi_csrf`.
+
+- The documentation site's combined sitemap list now includes each locale's search page.
+  The individual sitemaps already included them (WPM-T727).
+
+- Release packaging now stops if an image has missing or malformed system package data,
+  including either required API package (WPM-T725).
+
+- CI pins the Rust coverage tool and checks its installed version before measuring lines (WPM-T725).
+
+- CI checks the Rust load scenarios against the disposable service and verifies the stored changes
+  after the timed streams. Technology guides now point to the recorded measurements (WPM-T749).
+
+- CI lists built requirements with no test citation. The report now includes Swift, Android,
+  and repository script tests. The requirements and design indexes link individual ids
+  to their topic files, and the documentation checks flag stale links (WPM-T727).
+
+- Local fast CI rebuilds the documentation site before checking its sitemaps. Tests that render the full
+  site share the expected search documents and have a 30-second limit (WPM-T854).
+
+- Timed load checks fail when a stream has no usable p95. Reports keep unknown latency distinct from zero
+  (WPM-T853).
+
+- Packaging an image preserves the other architecture's files. Publishing checks both release versions and
+  revisions before loading or pushing either architecture (WPM-T856).
+
 ### Added
+
+- Scheduled daily `link_token_purge` task (`04:45` UTC, tag `wpm`) deleting expired single-use
+  link token hashes (`link_tokens`), closing threat model T32's recurring purge gap (WPM-T858).
+
+- `GET /metrics.prom` now exposes `idempotency_cleanup_lag_seconds` (seconds the oldest expired
+  idempotency replay copy has waited past its keep period, with no identities or payloads), and
+  `spec/operations/backup-and-restore.md` records the post-restore and downtime purge deadline
+  (WPM-R132, WPM-T669).
+
+- Concern-route directory and owner-entered quarterly counts (`concern_routes` and
+  `concern_route_quarterly_counts`, migration 160; `GET`/`POST /api/concern-routes`,
+  `PUT /api/concern-routes/{pid}/quarterly-counts/{quarter}`): floored counts, `unknown` when
+  unentered, optional unauthenticated directory via `WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC`,
+  and zero concern records held in WPM (WPM-R298, WPM-D232, WPM-T658).
+
+- Post-level temporary cover tracking (`acting_up`, `secondment`, `interim` kept separate beside
+  total calendar days across renewals, with closed end plans `return`, `recruit`, `abolish`,
+  `not_decided`; never fills a vacancy in the establishment): `position_temporary_covers`
+  (migration 159), `POST`/`GET /api/positions/{pid}/temporary-covers`, and
+  `GET /api/positions/temporary-cover-summary?organization=` (WPM-R291, WPM-D131, WPM-T651).
+
+- Requisition status history and pipeline measures (`proposed`, `funded`, `evaluating`, `accepted`
+  beside existing stages; optional stages controlled by `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
+  off by default): append-only `requisition_status_moves` table (migration 158),
+  `GET /api/requisitions/{pid}/history`, and `GET /api/requisitions/pipeline-metrics?organization=`
+  with calendar-day stage durations, unknown-start handling, and cancelled counts beside funded time
+  (WPM-R292, WPM-R1, WPM-D234, WPM-D235, WPM-T650; UI screens deferred).
+
+- Webhook and SCIM deliveries now classify each attempt as accepted, rejected (never retried),
+  or deferred (retried up to the limit, then marked `given_up`). Administrators can list given-up
+  webhook deliveries by subscription (`?status=given_up`, without payloads) and replay a chosen
+  batch via `POST /api/webhook-subscriptions/{pid}/deliveries/replay` with the original event id
+  and a new `X-WPM-Replay` id, audited and idempotent on re-run (WPM-R249, WPM-R250, WPM-D197,
+  WPM-D198, WPM-T516, WPM-T517; UI screen deferred).
 
 - Releases build both images for `linux/arm64` as well as `linux/amd64`, each on a runner of its own architecture, and
   publish `vX.Y.Z` serving both (WPM-R336, WPM-T856). The release workflow can be run by hand to rehearse without
   publishing. **Not yet used for a tagged release.**
 
 ### Changed
+
+- The requirements trace no longer counts a specified or left-out requirement as built (WPM-T890).
+
+- Workforce planning supply and cost projections (`src/controllers/planning/{staff,forecast,cost}.rs`)
+  now compute directly over SQL-grouped `WeightedPerson` counts instead of repeating one `Person`
+  struct per worker in memory (WPM-R142, WPM-D95, WPM-T672).
+
+- Rust MSRV raised to `1.99` (`N-2` for stable Rust `1.101.0`) across the matcher,
+  `entity-ref`, domain, load-test, and service manifests (WPM-T857).
 
 - Release assets are now named for their architecture (`wpm-api-amd64.oci.tar`, `release-manifest-arm64.json`), so
   verifying a release needs `scripts/container-verify.sh --arch amd64` (or `arm64`). Bundles from earlier releases

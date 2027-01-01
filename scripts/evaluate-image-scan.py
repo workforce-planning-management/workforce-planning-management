@@ -24,12 +24,20 @@ import sys
 from pathlib import Path
 
 
-def load_kev(path: Path | None) -> set[str]:
-    if path is None or not path.is_file():
-        return set()
+# How far ahead an exception may expire: none is for good (WPM-D281).
+MAX_EXCEPTION_DAYS = 100
+
+
+def load_kev(path: Path) -> set[str]:
+    """The known exploited vulnerabilities. A list that is missing or empty is a failure, not "none" (WPM-R333)."""
+    if not path.is_file():
+        raise ValueError(f"the CISA KEV list {path} is not there")
     data = json.loads(path.read_text(encoding="utf-8"))
     vulns = data.get("vulnerabilities") or []
-    return {v["cveID"] for v in vulns if isinstance(v, dict) and v.get("cveID")}
+    found = {v["cveID"] for v in vulns if isinstance(v, dict) and v.get("cveID")}
+    if not found:
+        raise ValueError(f"the CISA KEV list {path} names no vulnerability")
+    return found
 
 
 def image_kind(image: str) -> str:
@@ -52,13 +60,13 @@ def match_exception(
         if ex.get("id") != vuln_id or ex.get("package") != pkg_name:
             continue
         target_img = ex.get("image", "")
-        if target_img not in ("*", f"wpm-{kind}", kind):
+        if target_img not in (f"wpm-{kind}", kind):
             continue
         try:
             exp = dt.date.fromisoformat(ex["expires_on"])
         except (KeyError, ValueError, TypeError):
             continue
-        if exp >= today:
+        if today <= exp <= today + dt.timedelta(days=MAX_EXCEPTION_DAYS):
             return ex
     return None
 
@@ -73,9 +81,10 @@ def evaluate(
     report: dict,
     image: str,
     exceptions: list[dict],
-    kev_ids: set[str],
+    kev_ids: set[str] | None,
     today: dt.date,
 ) -> tuple[int, list[str], str]:
+    """`kev_ids` is `None` when the list was not looked at, and the summary then says so."""
     kind = image_kind(image)
     results = report.get("Results") or []
     pkg_counts: dict[str, int] = {}
@@ -129,7 +138,7 @@ def evaluate(
             pkg = str(v.get("PkgName") or "")
             sev = str(v.get("Severity") or "UNKNOWN").upper()
             fixable = is_fixable(v)
-            in_kev = vid in kev_ids
+            in_kev = kev_ids is not None and vid in kev_ids
             if in_kev:
                 kev_hits += 1
                 blocked.append(f"BLOCKED (CISA KEV): {vid} ({sev}) in {pkg} ({target})")
@@ -153,7 +162,7 @@ def evaluate(
     summary = (
         f"critical {counts['CRITICAL'][0]} ({counts['CRITICAL'][1]} fixable), "
         f"high {counts['HIGH'][0]} ({counts['HIGH'][1]} fixable), "
-        f"kev {kev_hits}, excepted {len(excepted)}, blocked {len(blocked)}"
+        f"kev {kev_hits if kev_ids is not None else 'not checked'}, excepted {len(excepted)}, blocked {len(blocked)}"
     )
     lines.extend(excepted)
     lines.extend(review)
@@ -183,6 +192,24 @@ def self_test() -> int:
     rc, lines, _ = evaluate(fix_high, "localhost/wpm-api:test", ex, {"CVE-2026-0001"}, today)
     assert rc == 1 and any("CISA KEV" in l for l in lines), "expected KEV to block even with exception"
 
+    # A list that is not there, or empty, stops the gate; a scan without one says so; no exception is for good.
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "kev.json"
+        empty.write_text('{"vulnerabilities": []}', encoding="utf-8")
+        for unusable in (empty, Path(tmp) / "absent.json"):
+            try:
+                load_kev(unusable)
+            except ValueError:
+                continue
+            raise AssertionError(f"{unusable.name} accepted as a KEV list")
+    _, _, summary = evaluate(fix_high, "localhost/wpm-api:test", ex, None, today)
+    assert "kev not checked" in summary, summary
+    for change in ({"expires_on": "2099-01-01"}, {"image": "*"}):
+        rc, _, _ = evaluate(fix_high, "localhost/wpm-api:test", [{**ex[0], **change}], set(), today)
+        assert rc == 1, f"expected {change} not to except anything"
+
     print("self-test ok: coverage, fixable HIGH/CRITICAL, exception, and KEV gates all verified")
     return 0
 
@@ -194,12 +221,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--report", required=True)
     ap.add_argument("--image", required=True)
     ap.add_argument("--exceptions", default=str(Path(__file__).resolve().parent.parent / "deploy" / "scan-exceptions.json"))
-    ap.add_argument("--kev")
+    known = ap.add_mutually_exclusive_group(required=True)
+    known.add_argument("--kev", help="the CISA known exploited vulnerabilities list, as downloaded")
+    known.add_argument("--kev-not-checked", action="store_true", help="an offline scan: the summary says so")
     args = ap.parse_args(argv)
 
     report = json.loads(Path(args.report).read_text(encoding="utf-8"))
     exc_data = json.loads(Path(args.exceptions).read_text(encoding="utf-8"))
-    kev_ids = load_kev(Path(args.kev)) if args.kev else set()
+    try:
+        kev_ids = None if args.kev_not_checked else load_kev(Path(args.kev))
+    except ValueError as error:
+        print(f"gate not evaluated: {error}", file=sys.stderr)
+        return 2
     rc, lines, summary = evaluate(report, args.image, exc_data.get("exceptions") or [], kev_ids, dt.date.today())
     print(f"Scan summary for `{args.image}`: {summary}.")
     for line in lines:

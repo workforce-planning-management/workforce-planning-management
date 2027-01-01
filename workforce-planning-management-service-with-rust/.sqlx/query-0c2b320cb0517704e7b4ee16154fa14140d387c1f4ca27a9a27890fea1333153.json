@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE position_holders SET worker_pid = NULL, ended_on = COALESCE(ended_on, GREATEST(started_on, $2)) WHERE worker_pid = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c2b320cb0517704e7b4ee16154fa14140d387c1f4ca27a9a27890fea1333153"
+}

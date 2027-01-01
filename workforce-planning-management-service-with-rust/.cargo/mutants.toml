@@ -15,6 +15,9 @@ exclude_re = [
     "replace rate_limit_mw -> Response",
     "replace posture -> Response",
     "replace routes -> Routes",
+    # Equivalent: the masks of the marginals are closed under complement, so taking the unset bits for the set ones gives
+    # the same patterns.
+    "replace != with == in marginal_keys_for",
 ]
 
 # cargo-nextest runs the tests. A mutant can make a test hang, and cargo-mutants then sends SIGTERM, which a `cargo test`

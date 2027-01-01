@@ -18,6 +18,27 @@ pub fn parse_pid(pid: &str) -> Result<Uuid> {
     Uuid::parse_str(pid).map_err(|_| Error::NotFound)
 }
 
+/// The worker by public id, a soft-deleted one included: what a person may ask of their record does not end when the record is
+/// deleted (WPM-D294).
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when absent; any query error otherwise.
+pub async fn worker_by_pid_with_deleted(ctx: &AppContext, pid: Uuid) -> Result<workers::Model> {
+    sqlx::query_as!(
+        workers::Model,
+        r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, person_ref,
+                  upstream_worker_ref, organization_ref, worker_number, display_name, status, employment_type,
+                  fte_percent, department, job_title, location, work_jurisdiction, manager_pid, salary_minor,
+                  salary_currency, hired_on, terminated_on, engagement_ends_on, deleted_at AS "deleted_at: _"
+             FROM workers WHERE pid = $1"#,
+        pid,
+    )
+    .fetch_optional(crate::db::pool(ctx))
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// The active (not soft-deleted) worker by public id.
 ///
 /// # Errors

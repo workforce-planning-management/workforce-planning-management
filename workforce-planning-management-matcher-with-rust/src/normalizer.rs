@@ -147,12 +147,14 @@ fn number_itself(text: &str) -> &str {
 /// `0044 20 7946 0958` are international. An extension is left out, so everyone behind one
 /// switchboard shares its number. A number
 /// with a leading `0` (or a 10-digit NANP number when `default_country_code` is `"1"`) is national
-/// and needs `default_country_code` (digits, no `+`); without one it is unknown, because guessing a
+/// and needs `default_country_code` (digits, no `+`); Italy (`"39"`) keeps that `0` in the international form. Without one it is unknown, because guessing a
 /// country would match strangers. Anything outside 8 to 15 digits is not a phone number.
 pub fn phone(text: &str, default_country_code: Option<&str>) -> Option<String> {
     let trimmed = number_itself(text);
-    // International forms often write the national trunk prefix in parentheses, e.g. "+44 (0) 20…".
-    let without_trunk = if trimmed.starts_with('+') || trimmed.starts_with("00") {
+    // International forms often write the national trunk prefix in parentheses, e.g. "+44 (0) 20…". Italy dials its leading
+    // zero from abroad too, so there it is part of the number.
+    let italian = trimmed.starts_with("+39") || trimmed.starts_with("0039");
+    let without_trunk = if !italian && (trimmed.starts_with('+') || trimmed.starts_with("00")) {
         trimmed.replacen("(0)", "", 1)
     } else {
         trimmed.to_string()
@@ -163,7 +165,10 @@ pub fn phone(text: &str, default_country_code: Option<&str>) -> Option<String> {
     } else if let Some(rest) = digits.strip_prefix("00") {
         rest.to_string()
     } else if let Some(rest) = digits.strip_prefix('0') {
-        format!("{}{rest}", default_country_code?)
+        match default_country_code? {
+            "39" => format!("39{digits}"),
+            country => format!("{country}{rest}"),
+        }
     } else if default_country_code == Some("1") && digits.len() == 10 && !digits.starts_with('1') {
         format!("1{digits}")
     } else if default_country_code == Some("1") && digits.len() == 11 && digits.starts_with('1') {
@@ -290,6 +295,20 @@ mod tests {
         assert_eq!(phone("2079460958", Some("44")), None);
         assert_eq!(phone("+1234", None), None);
         assert_eq!(phone("+1234567890123456", None), None);
+    }
+
+    // Italy dials the leading zero from abroad too, so it is part of the number.
+    #[test]
+    fn an_italian_landline_keeps_its_leading_zero() {
+        let international = phone("+39 06 1234 5678", None);
+        assert_eq!(international.as_deref(), Some("+390612345678"));
+        assert_eq!(phone("06 1234 5678", Some("39")), international);
+        assert_eq!(phone("0039 06 1234 5678", None), international);
+        assert_eq!(phone("+39 (0)6 1234 5678", None), international);
+        assert_eq!(
+            phone("020 7946 0958", Some("44")).as_deref(),
+            Some("+442079460958")
+        );
     }
 
     #[test]

@@ -451,3 +451,77 @@ async fn an_applicant_can_be_given_their_data_and_a_swept_appraisal_leaves_no_in
     })
     .await;
 }
+
+/// What is written about an applicant goes when their record is swept: the notes on their applications and interviews and
+/// their assessments, also for records swept earlier. A record with no consent date ends a recruitment horizon after its
+/// last change, unless an application is still open (WPM-D297).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_swept_applicant_leaves_no_words_behind() {
+    crate::requests::request_open(|request, ctx| async move {
+        let pool = workforce_planning_management::db::pool(&ctx);
+        let run = |q: String| async move {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(q.clone()))
+                .execute(pool)
+                .await
+                .unwrap_or_else(|e| panic!("{q}: {e}"));
+        };
+        let new = uuid::Uuid::new_v4;
+        let instrument = new();
+        run(format!("INSERT INTO assessment_instruments (pid, name, category) VALUES ('{instrument}', '{instrument}', 'cognitive')")).await;
+        // (candidate, its row or none, stage)
+        let expired = (new(), Some("now(), CURRENT_DATE - 9000"), "rejected");
+        let swept = (new(), None, "rejected");
+        let undated = (new(), Some("now() - interval '9000 days', NULL"), "rejected");
+        let waiting = (new(), Some("now() - interval '9000 days', NULL"), "screened");
+        let recent = (new(), Some("now(), NULL"), "rejected");
+        let mut applications = std::collections::BTreeMap::new();
+        for (candidate, row, stage) in [expired, swept, undated, waiting, recent] {
+            let (application, sitting) = (new(), new());
+            applications.insert(candidate, application);
+            if let Some(dates) = row {
+                run(format!(
+                    "INSERT INTO candidates (pid, display_name, email, source, updated_at, consent_until) VALUES ('{candidate}', 'Applicant', '{candidate}@example.com', 'referral', {dates})"
+                ))
+                .await;
+            }
+            let age = if stage == "screened" || row.is_some_and(|r| r.starts_with("now() -")) { "now() - interval '9000 days'" } else { "now()" };
+            run(format!(
+                "INSERT INTO applications (pid, requisition_pid, candidate_pid, stage, notes, updated_at) VALUES ('{application}', gen_random_uuid(), '{candidate}', '{stage}', 'private words', {age});
+                 INSERT INTO interviews (pid, application_pid, scheduled_at, interviewer_ref, outcome, notes) VALUES (gen_random_uuid(), '{application}', now(), 'worker:{instrument}', 'reject', 'private words');
+                 INSERT INTO assessments (pid, instrument_pid, subject_kind, subject_pid, application_pid, notes) VALUES ('{sitting}', '{instrument}', 'candidate', '{candidate}', '{application}', 'private words');
+                 INSERT INTO assessment_results (pid, assessment_pid, scale, narrative) VALUES (gen_random_uuid(), '{sitting}', 'x', 'private words')"
+            ))
+            .await;
+        }
+        let words = |candidate: uuid::Uuid| {
+            let application = applications[&candidate];
+            async move {
+                sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                    "SELECT (SELECT count(*) FROM applications WHERE pid = '{application}' AND notes IS NOT NULL)
+                          + (SELECT count(*) FROM interviews WHERE application_pid = '{application}' AND notes IS NOT NULL)
+                          + (SELECT count(*) FROM assessments WHERE subject_pid = '{candidate}')
+                          + (SELECT count(*) FROM assessment_results r JOIN assessments a ON a.pid = r.assessment_pid WHERE a.subject_pid = '{candidate}')"
+                )))
+                .fetch_one(pool)
+                .await
+                .unwrap()
+            }
+        };
+        request.post("/api/retention/sweep").await.assert_status_ok();
+        for (what, candidate) in [("expired", expired.0), ("already swept", swept.0), ("no consent date, long ago", undated.0)] {
+            assert_eq!(words(candidate).await, 0, "{what}");
+        }
+        for (what, candidate) in [("an open application", waiting.0), ("a recent record", recent.0)] {
+            assert_eq!(words(candidate).await, 4, "{what}");
+        }
+        let names: Vec<String> = sqlx::query_scalar("SELECT display_name FROM candidates WHERE pid = ANY($1) ORDER BY display_name")
+            .bind(vec![expired.0, undated.0, waiting.0, recent.0])
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        assert_eq!(names, ["Applicant", "Applicant", "[erased]", "[erased]"]);
+    })
+    .await;
+}

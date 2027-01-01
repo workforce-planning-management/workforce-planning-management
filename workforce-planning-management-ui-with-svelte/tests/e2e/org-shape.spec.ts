@@ -95,6 +95,46 @@ test.describe("The organization now and as planned", () => {
     ).toBeVisible();
   });
 
+  test("says withheld where the headcount, the span or the change would give a count back", async ({
+    page,
+  }) => {
+    await page.route(
+      `**/api/proxy/workforce-plans/${PLAN.pid}/organization-diff`,
+      (route) =>
+        route.fulfill({
+          json: {
+            ...DIFF,
+            diff: {
+              ...DIFF.diff,
+              current: { layers: 1, headcount: null, span: null },
+              roles: [
+                role("Architect", {
+                  current: { status: "withheld" },
+                  target: 3,
+                  change: "withheld",
+                  delta: null,
+                }),
+              ],
+            },
+          },
+        }),
+    );
+    await page.goto("/org-chart/shape");
+    const row = (name: string) =>
+      page.getByTestId("shape-sides").getByRole("row", { name });
+    for (const name of [
+      "People",
+      "Manager seats",
+      "Mean span",
+      "Widest span",
+    ]) {
+      await expect(row(name).getByRole("cell").first()).toHaveText("withheld");
+    }
+    await expect(
+      page.getByTestId("shape-roles").getByText("withheld"),
+    ).toHaveCount(2);
+  });
+
   test("says when the plan has no target yet", async ({ page }) => {
     await page.route(
       `**/api/proxy/workforce-plans/${PLAN.pid}/organization-diff`,

@@ -135,6 +135,13 @@ pub const JOBS: &[Job] = &[
         cron: "0 30 4 * * *",
         tags: &["wpm"],
     },
+    // Expired single-use link tokens are deleted daily so hashes do not accumulate in backups (T32, WPM-T858).
+    Job {
+        name: "link_token_purge",
+        task: "link_token_purge",
+        cron: "0 45 4 * * *",
+        tags: &["wpm"],
+    },
     // SCIM provisioning: needs WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL and WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN, and fails every run without them, so it is not tagged `wpm`.
     Job {
         name: "scim_push",

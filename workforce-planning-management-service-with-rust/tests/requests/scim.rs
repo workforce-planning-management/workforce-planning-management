@@ -10,7 +10,7 @@ use axum::routing::{post, put};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 use serial_test::serial;
-use workforce_planning_management::tasks::scim_push::{Config, Summary, run};
+use workforce_planning_management::tasks::scim_push::{Config, Summary, release_held, run};
 
 use super::{a_person, an_org};
 use sqlx::Row;
@@ -23,6 +23,8 @@ struct Stub {
     conflict: Mutex<bool>,
     /// The provider has lost its users: `PUT` answers 404 and a lookup finds nobody (or, with `fail` set, answers that status).
     lost: Mutex<bool>,
+    /// What `PUT` answers instead of accepting, when set.
+    put_status: Mutex<Option<u16>>,
     next: Mutex<u32>,
 }
 
@@ -72,6 +74,9 @@ async fn put_user(
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
     note(&s, &headers, "PUT", &format!("/Users/{id}"), body);
+    if let Some(code) = *s.put_status.lock().unwrap() {
+        return (StatusCode::from_u16(code).unwrap(), Json(json!({})));
+    }
     if *s.lost.lock().unwrap() {
         return (StatusCode::NOT_FOUND, Json(json!({})));
     }
@@ -374,7 +379,13 @@ async fn a_push_with_no_id_an_unresolved_conflict_or_no_provider_fails() {
                 organization: Some(org),
             };
             let summary = run(&ctx, &cfg, today(), now).await.unwrap();
-            assert_eq!(summary.failed, 1, "{why}: {summary:?}");
+            if why == "unresolved conflict" {
+                assert_eq!(summary.rejected, 1, "{why}: {summary:?}");
+                assert_eq!(summary.failed, 0, "{why}: {summary:?}");
+            } else {
+                assert_eq!(summary.failed, 1, "{why}: {summary:?}");
+                assert_eq!(summary.rejected, 0, "{why}: {summary:?}");
+            }
             assert_eq!(summary.created, 0, "{why}: {summary:?}");
         }
     })
@@ -415,8 +426,13 @@ async fn a_redirect_is_a_failure_and_nothing_is_sent_to_where_it_points() {
                 organization: Some(org),
             };
             let summary = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
-            assert_eq!(summary.failed, 1, "{code}: {summary:?}");
+            assert_eq!(summary.rejected, 1, "{code}: {summary:?}");
+            assert_eq!(summary.failed, 0, "{code}: {summary:?}");
             assert_eq!(summary.created, 0, "{code}: {summary:?}");
+            // WPM-D197: a rejected SCIM push is not retried automatically.
+            let again = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
+            assert_eq!(again.held, 1, "{code}: {again:?}");
+            assert_eq!(again.rejected, 0, "{code}: {again:?}");
             assert!(
                 elsewhere.calls.lock().unwrap().is_empty(),
                 "{code}: the record was sent on"
@@ -486,6 +502,208 @@ async fn a_first_run_makes_no_account_for_someone_who_has_left() {
         );
         let last = stub.calls.lock().unwrap().last().cloned().unwrap();
         assert_eq!((last.0.as_str(), &last.2["active"]), ("PUT", &json!(false)));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+/// Threat model T33: a planted SCIM bearer token marker is redacted in `Config::Debug` and never
+/// appears in stored `scim_pushes.last_error` or the task summary even on 401/500/unreachable failures.
+async fn the_scim_bearer_token_is_redacted_in_debug_and_never_stored_in_errors() {
+    const MARKER: &str = "WPM-SCIM-TOKEN-MARKER-998877";
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        hire(&request, &org, "SM-1", None, "2020-01-05").await;
+        let bad_base = fixed((401, json!({ "detail": MARKER })), json!({})).await;
+        let cfg = Config {
+            base_url: bad_base,
+            token: MARKER.to_string(),
+            organization: Some(org),
+        };
+        assert!(!format!("{cfg:?}").contains(MARKER));
+        let summary = run(&ctx, &cfg, today(), Timestamp::now()).await.unwrap();
+        assert_eq!((summary.failed, summary.rejected), (1, 0));
+        assert!(summary.credentials_refused);
+        assert!(!json!(summary).to_string().contains(MARKER));
+        let errors: Vec<Option<String>> = sqlx::query_scalar("SELECT last_error FROM scim_pushes")
+            .fetch_all(workforce_planning_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        for err in errors.into_iter().flatten() {
+            assert!(!err.contains(MARKER), "token leaked into last_error: {err}");
+        }
+    })
+    .await;
+}
+
+/// Every `PUT` body the stub has received since `from`.
+fn puts_since(stub: &Stub, from: usize) -> Vec<Value> {
+    stub.calls.lock().unwrap()[from..]
+        .iter()
+        .filter(|c| c.0 == "PUT")
+        .map(|c| c.2.clone())
+        .collect()
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T873: what a provider refused is not sent again as it was, and a later change, above all that someone has left, is.
+async fn someone_who_leaves_is_deactivated_after_an_earlier_push_was_refused() {
+    crate::requests::request_open(|request, ctx| async move {
+        for refusal in [400_u16, 401, 403] {
+            let stub: Shared = Arc::default();
+            let org = an_org();
+            let number = format!("SD-{}", uuid::Uuid::new_v4().simple());
+            let pid = hire(&request, &org, &number, None, "2020-01-05").await;
+            let cfg = Config {
+                base_url: serve(stub.clone()).await,
+                token: "scim-secret".into(),
+                organization: Some(org),
+            };
+            let now = Timestamp::now();
+            let pool = workforce_planning_management::db::pool(&ctx);
+            assert_eq!(run(&ctx, &cfg, today(), now).await.unwrap().created, 1);
+            sqlx::query("UPDATE workers SET job_title = 'Lead' WHERE pid = $1::uuid")
+                .bind(&pid)
+                .execute(pool)
+                .await
+                .unwrap();
+            *stub.put_status.lock().unwrap() = Some(refusal);
+            let _ = run(&ctx, &cfg, today(), now).await.unwrap();
+            *stub.put_status.lock().unwrap() = None;
+            sqlx::query("UPDATE workers SET terminated_on = current_date - 2 WHERE pid = $1::uuid")
+                .bind(&pid)
+                .execute(pool)
+                .await
+                .unwrap();
+            let before = stub.calls.lock().unwrap().len();
+            let later = now + jiff::SignedDuration::from_hours(48);
+            let summary = run(&ctx, &cfg, today(), later).await.unwrap();
+            assert!(
+                puts_since(&stub, before)
+                    .iter()
+                    .any(|u| u["active"] == false),
+                "{refusal}: the leaver is deactivated: {summary:?}"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T873: a push given up on after ten tries is held as it is, and a later change is still sent.
+async fn a_given_up_push_does_not_hold_back_a_later_change() {
+    crate::requests::request_open(|request, ctx| async move {
+        let stub: Shared = Arc::default();
+        let org = an_org();
+        let pid = hire(&request, &org, "SG-1", None, "2020-01-05").await;
+        let cfg = Config {
+            base_url: serve(stub.clone()).await,
+            token: "scim-secret".into(),
+            organization: Some(org),
+        };
+        let mut now = Timestamp::now();
+        let pool = workforce_planning_management::db::pool(&ctx);
+        assert_eq!(run(&ctx, &cfg, today(), now).await.unwrap().created, 1);
+        sqlx::query("UPDATE workers SET job_title = 'Lead' WHERE pid = $1::uuid")
+            .bind(&pid)
+            .execute(pool)
+            .await
+            .unwrap();
+        *stub.put_status.lock().unwrap() = Some(503);
+        for _ in 0..10 {
+            run(&ctx, &cfg, today(), now).await.unwrap();
+            now += jiff::SignedDuration::from_hours(25);
+        }
+        let status: String = sqlx::query_scalar("SELECT status FROM scim_pushes WHERE worker_pid = $1::uuid")
+            .bind(&pid)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(status, "given_up");
+        *stub.put_status.lock().unwrap() = None;
+        let before = stub.calls.lock().unwrap().len();
+        let held = run(&ctx, &cfg, today(), now).await.unwrap();
+        assert!(puts_since(&stub, before).is_empty(), "the same body is not sent again by itself");
+        assert_eq!(held.held, 1, "{held:?}");
+        // An operator releases it, and it goes as it is.
+        assert_eq!(release_held(&ctx, cfg.organization.as_deref()).await.unwrap(), 1);
+        let released: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'scim_push_released'",
+        )
+        .bind(&pid)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(released, 1);
+        assert_eq!(run(&ctx, &cfg, today(), now).await.unwrap().replaced, 1);
+        sqlx::query("UPDATE workers SET job_title = 'Head' WHERE pid = $1::uuid")
+            .bind(&pid)
+            .execute(pool)
+            .await
+            .unwrap();
+        let before = stub.calls.lock().unwrap().len();
+        sqlx::query("UPDATE workers SET terminated_on = current_date - 2 WHERE pid = $1::uuid")
+            .bind(&pid)
+            .execute(pool)
+            .await
+            .unwrap();
+        run(&ctx, &cfg, today(), now).await.unwrap();
+        assert!(puts_since(&stub, before).iter().any(|u| u["active"] == false));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+// WPM-T874: after a conflict, a lookup that gives no answer and a user who has gone again are tried again later.
+async fn an_unanswered_lookup_or_a_vanished_user_is_tried_again() {
+    crate::requests::request_open(|request, ctx| async move {
+        let now = Timestamp::now();
+        for (why, lookup, put_code) in [
+            ("unanswered lookup", 503_u16, 200_u16),
+            ("vanished user", 200, 404),
+        ] {
+            let app = Router::new()
+                .route(
+                    "/Users",
+                    post(|| async { StatusCode::CONFLICT }).get(move || async move {
+                        (
+                            StatusCode::from_u16(lookup).unwrap(),
+                            Json(json!({ "Resources": [{ "id": "idp-7" }] })),
+                        )
+                    }),
+                )
+                .route(
+                    "/Users/{id}",
+                    put(move || async move { StatusCode::from_u16(put_code).unwrap() }),
+                );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base_url = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let org = an_org();
+            let number = format!("SV-{}", uuid::Uuid::new_v4().simple());
+            hire(&request, &org, &number, None, "2020-01-05").await;
+            let cfg = Config {
+                base_url,
+                token: "scim-secret".into(),
+                organization: Some(org),
+            };
+            let summary = run(&ctx, &cfg, today(), now).await.unwrap();
+            assert_eq!(summary.failed, 1, "{why}: {summary:?}");
+            assert_eq!(summary.rejected, 0, "{why}: {summary:?}");
+            let later = run(&ctx, &cfg, today(), now).await.unwrap();
+            assert_eq!(
+                later.waiting, 1,
+                "{why}: it has a time to be tried again: {later:?}"
+            );
+        }
     })
     .await;
 }

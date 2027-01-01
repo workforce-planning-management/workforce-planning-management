@@ -4,10 +4,19 @@
 
 A requisition is the funded opening: title, department, headcount,
 salary band, hiring manager. Its pipeline is a strict state machine
-(`draft → open → interviewing → offer → filled | cancelled`) —
-pure-core rules, off-path actions refused with the current state
-named (the PPM proposal-pipeline pattern). `filled` is reached when
-hires meet headcount.
+(`draft → open → interviewing → offer → accepted → filled | cancelled`,
+with `offer → filled` still legal and optional stages `proposed`, `funded`,
+and `evaluating` enabled via `WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES`,
+off by default; WPM-R1, WPM-R292) — pure-core rules, off-path actions refused
+with the current state named (the PPM proposal-pipeline pattern). `filled` is
+reached when hires meet headcount.
+
+Every status move is recorded in the append-only `requisition_status_moves`
+table (migration 158, WPM-T650): `GET /api/requisitions/{pid}/history` returns
+moves and calendar-day stage durations (unknown starts reported as `null`,
+never zero; WPM-D234), and `GET /api/requisitions/pipeline-metrics?organization=`
+reports funded-unfilled waiting by stage, proposed waiting, returns by stage
+and reason, and cancelled counts beside funded time (WPM-D235), naming no person.
 
 When several applicants have offers, each worker number draft belongs to one application. A refusal keeps
 the draft for retry. A successful hire clears only that application’s draft (WPM-T830).

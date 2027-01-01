@@ -29,6 +29,16 @@ const privacyRoutes = BRIEF_LOCALES.map((l) => `/${l}/privacy/`);
 const listRoutes = BRIEF_LOCALES.map((l) => `/${l}/for/`);
 const briefRoute = (b: Brief) => `/${b.locale}/for/${b.slug}/`;
 const briefRoutes = BRIEFS.map(briefRoute);
+// WPM-R310. The aliases / and /search/ name the English pages as canonical.
+const canonicalPages = [
+  ...docRoutes.filter((r) => r !== "/"),
+  ...homeRoutes,
+  ...productionRoutes,
+  ...privacyRoutes,
+  ...listRoutes,
+  ...briefRoutes,
+  ...BRIEF_LOCALES.map((l) => `/${l}/search/`),
+];
 
 /** The brief of `locale` that is the same page as `peerOf`'s (by `.locale-peer-id`). */
 function brief(locale: string, peerOf: string): Brief {
@@ -76,16 +86,23 @@ async function overflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 
-test("every page is built and answers 200", async ({ request }) => {
-  const all = [...docRoutes, ...homeRoutes, ...productionRoutes, ...privacyRoutes, ...listRoutes, ...briefRoutes];
-  expect(all.length).toBe(2 + COMPARE_SLUGS.length + DOC_PAGES.length + 2 * HOME_LOCALES.length + 3 * BRIEF_LOCALES.length + BRIEFS.length);
-  // Every locale has the 13 briefs (the English regional variants were rebuilt from en-001 and have them all).
-  for (const l of BRIEF_LOCALES) expect(BRIEFS.filter((b) => b.locale === l).length, l).toBe(13);
-  for (const route of all) {
-    const res = await request.get(encodeURI(route));
-    expect(res.status(), route).toBe(200);
-  }
-});
+// Split by locale so that checking every canonical address fits the normal test timeout even with tracing.
+for (const locale of [null, ...BRIEF_LOCALES]) {
+  test(`every page is built and answers 200 with its canonical link (${locale ?? "site"})`, async ({ request }) => {
+    const pages = locale
+      ? canonicalPages.filter((path) => path.startsWith(`/${locale}/`))
+      : [...docRoutes, "/search/"];
+    if (locale) expect(BRIEFS.filter((b) => b.locale === locale)).toHaveLength(13);
+    for (const route of pages) {
+      const res = await request.get(encodeURI(route));
+      expect(res.status(), route).toBe(200);
+      const canonical = route === "/" || route === "/search/" ? `/en-001${route}` : route;
+      const html = await res.text();
+      const links = [...html.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
+      expect(links, route).toEqual([SITE + encodeURI(canonical)]);
+    }
+  });
+}
 
 for (const route of audited)
   for (const scheme of ["light", "dark"] as const)
@@ -556,16 +573,22 @@ test("every catalogue has every key of the English source, and no empty string",
   }
 });
 
-for (const [locale, headline] of [
+// WPM-R231. Keep a headline expectation for every home the site builds.
+const headlines = [
+  ["ar-dz", "إدارة تخطيط القوى العاملة"],
+  ["ar-eg", "إدارة تخطيط القوى العاملة"],
   ["ar-001", "إدارة تخطيط القوى العاملة"],
   ["en-001", "Workforce Planning Management"],
   ["en-us", "Workforce Planning Management"],
   ["en-gb", "Workforce Planning Management"],
   ["en-gb-oxendict", "Workforce Planning Management"],
   ["cy-gb", "Rheoli Cynllunio'r Gweithlu"],
+  ["cy-ar", "Rheoli Cynllunio'r Gweithlu"],
   ["cy-001", "Rheoli Cynllunio'r Gweithlu"],
+  ["zh-tw", "勞動力規劃管理"],
   ["zh-cn", "劳动力规划管理"],
   ["zh-001", "劳动力规划管理"],
+  ["hi-np", "वर्कफ़ोर्स प्लानिंग मैनेजमेंट"],
   ["hi-in", "वर्कफ़ोर्स प्लानिंग मैनेजमेंट"],
   ["hi-001", "वर्कफ़ोर्स प्लानिंग मैनेजमेंट"],
   ["es-001", "Gestión de la planificación de la plantilla"],
@@ -605,13 +628,20 @@ for (const [locale, headline] of [
   ["sv-se", "Arbetskraftsplanering"],
   ["sw-001", "Usimamizi wa Mipango ya Wafanyakazi"],
   ["sw-tz", "Usimamizi wa Mipango ya Wafanyakazi"],
-] as const)
+] as const;
+
+test("the home page checks cover each locale once", () => {
+  expect(headlines.map(([locale]) => locale).sort()).toEqual([...HOME_LOCALES].sort());
+});
+
+for (const [locale, headline] of headlines)
   test(`/${locale}/ is the locale's home: hero, wordmark, chrome and Translations line in its language`, async ({ page }) => {
     const s = ui(locale);
     await open(page, `/${locale}/`, "light");
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(page.locator("main h1")).toHaveText(headline);
     await expect(page.locator(".brand")).toHaveText(s.brand);
+    await expect(page.locator("main article.doc.landing")).toBeVisible();
     await expect(page.locator("main .landing-hero h1 + p")).not.toBeEmpty();
     await expect(page.locator("main .landing-hero blockquote")).toBeVisible();
     await expect(page.locator("main .landing-hero p.actions a")).toHaveCount(3);
@@ -624,8 +654,11 @@ for (const [locale, headline] of [
     await expect(page.locator("main table")).toBeVisible();
     await expect(page.locator("main .source")).toHaveCount(0);
     await expect(page.locator(".site-header nav").getByRole("link", { name: s.nav.briefs, exact: true })).toBeVisible();
-    await page.locator(".site-header nav").getByRole("link", { name: s.nav.start, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/${locale}/start/$`));
+    const tutorial = page.locator(".site-header nav").getByRole("link", { name: s.nav.start, exact: true });
+    const target = `/${locale}/start/`;
+    await expect(tutorial).toHaveAttribute("href", target);
+    await tutorial.click();
+    await expect(page).toHaveURL(target);
     await expect(page.locator("main pre").first()).toContainText("git clone");
     await page.goto(`/${locale}/`);
     await expect(page.getByRole("button", { name: s.pickers.textSize, exact: true })).toBeVisible();
@@ -664,6 +697,10 @@ for (const locale of BRIEF_LOCALES)
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const sliders = page.locator('main input[type="range"]');
     await expect(sliders).toHaveCount(estimates.length);
+    const ids = await sliders.evaluateAll((els) => els.map((e) => e.id));
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(await page.locator("main .readiness output").evaluateAll((els) => els.map((e) => e.getAttribute("for")))).toEqual(ids);
     expect(await sliders.evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)))).toEqual(estimates);
     const prefix = s.readiness.label.split("{name}")[0] ?? "";
     for (const label of await sliders.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? "")))
@@ -799,18 +836,8 @@ test("the sitemap index lists the site's own pages and one sitemap per locale, e
     urls.push(...[...text.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? ""));
   }
   expect(new Set(urls).size).toBe(urls.length);
-  // Every page and each locale's own search page, but not `/` (in `docRoutes`) or `/search/`: their canonical pages
-  // are `/en-001/` and `/en-001/search/`, and a sitemap lists canonical addresses only (WPM-T728).
-  expect(urls.length).toBe(docRoutes.length - 1 + homeRoutes.length + productionRoutes.length + privacyRoutes.length + listRoutes.length + briefRoutes.length + BRIEF_LOCALES.length);
-  expect(urls).not.toContain("https://workforce-planning-management.github.io/");
-  expect(urls).not.toContain("https://workforce-planning-management.github.io/search/");
-  expect(urls).toContain("https://workforce-planning-management.github.io/en-001/");
-  expect(urls).toContain("https://workforce-planning-management.github.io/en-001/search/");
-  // Every address a sitemap lists is a page whose own canonical link is that address.
-  for (const url of [...urls.filter((u) => !/\/for\/./.test(u)), ...urls.filter((u) => /\/for\/./.test(u)).filter((_, i) => i % 25 === 0)]) {
-    const html = await (await request.get(new URL(url).pathname)).text();
-    expect(html, url).toContain(`<link rel="canonical" href="${url}"/>`);
-  }
+  // The page tests check the canonical link on every one of these pages, including all role briefs.
+  expect(urls.sort()).toEqual(canonicalPages.map((path) => SITE + encodeURI(path)).sort());
   const cy = await (await request.get("/cy-001/sitemap.xml")).text();
   expect(cy).toContain("/cy-001/</loc>");
   expect(cy).toContain("/cy-001/for/prif-swyddog-risg/</loc>");

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE movements SET status = 'cancelled', updated_at = now()\n          WHERE worker_pid = $1 AND kind = 'leaver' AND status <> 'cancelled'\n          RETURNING pid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "movements",
+            "name": "pid"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "77573eb5277c58bbb23ffa58d55eb38d9a91ba1e14def93fd13b05f41c9f1051"
+}

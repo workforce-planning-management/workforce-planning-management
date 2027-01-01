@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO requisition_status_moves\n             (requisition_pid, organization_ref, from_state, to_state, moved_on, start_known, recorded_by)\n         VALUES ($1, $2, NULL, 'draft', $3, TRUE, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Date",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4e69fbfe2aa29ac0a31b90b845f786b8a983aad0899e2147961379f21ba7a753"
+}

@@ -1,4 +1,5 @@
 // @vitest-environment node
+// WPM-R50: locale routes and content-as-data catalogues.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

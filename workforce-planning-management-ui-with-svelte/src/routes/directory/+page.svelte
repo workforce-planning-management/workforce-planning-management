@@ -50,11 +50,10 @@
   $effect(() => {
     const q = query.trim();
     const dept = department;
-    // Debounce typing: one request per pause.
+    // Retire the old cursor immediately. Only the request waits for a pause in typing.
+    list.reset();
     const timer = setTimeout(() => {
       asked = { q, dept };
-      // A different search is a different list: it starts again from its first page.
-      list.reset();
       void list.load();
     }, 200);
     return () => clearTimeout(timer);
@@ -76,7 +75,7 @@
 </script>
 
 {#snippet nameCell({ row }: { row: DataGridRow })}
-  {@const e = row as unknown as DirectoryEntry}
+  {const e = $derived(row as unknown as DirectoryEntry)}
   <a href={l(`/workers/${e.pid}`)}>{e.display_name}</a>
   {#each e.on_call as rota (rota)}
     <span class="chip" data-testid="on-call" title={rota}>{t("rota.who")}: {rota}</span>

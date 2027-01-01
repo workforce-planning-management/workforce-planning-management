@@ -4,7 +4,7 @@
 
 use std::str::FromStr;
 
-use entity_ref::{EntityRef, EntityType};
+use entity_ref::{EntityRef, EntityType, ParseEntityRefError};
 
 /// Maximum length of any free-text field (security invariant 3).
 pub const MAX_TEXT_LEN: usize = 1024;
@@ -54,7 +54,8 @@ impl Problems {
     /// `field` must be a member of the closed token `set`.
     pub fn require_token(&mut self, field: &str, set: &[&str], value: &str) {
         if !crate::rules::tokens::is_token(set, value) {
-            self.push(format!("{field} must be one of {set:?}, got {value:?}"));
+            // The allowed values are said; what was sent is not repeated back.
+            self.push(format!("{field} must be one of {set:?}"));
         }
     }
 
@@ -73,7 +74,18 @@ impl Problems {
                 "{field} must reference a {expected:?}, got {:?}",
                 r.entity_type
             )),
-            Err(e) => self.push(format!("{field} is not a valid EntityRef URN: {e}")),
+            // Fixed text: the parser's error quotes what was sent, which may be a name or a note.
+            Err(ParseEntityRefError::Malformed(_)) => {
+                self.push(format!(
+                    "{field} is not an EntityRef URN (`entity_type:uuid`)"
+                ));
+            }
+            Err(ParseEntityRefError::UnknownType(_)) => {
+                self.push(format!("{field} names an unknown entity type"));
+            }
+            Err(ParseEntityRefError::BadId(_)) => {
+                self.push(format!("{field} does not end in a UUID"));
+            }
         }
     }
 
@@ -204,7 +216,13 @@ mod tests {
         assert_eq!(p.into_vec().len(), 0);
         let mut p = Problems::new();
         p.require_token("status", crate::rules::tokens::WORKER_STATUSES, "hired");
-        assert_eq!(p.into_vec().len(), 1);
+        let refused = p.into_vec();
+        assert_eq!(refused.len(), 1);
+        assert!(
+            refused[0].starts_with("status must be one of ["),
+            "{refused:?}"
+        );
+        assert!(!refused[0].contains("hired"), "{refused:?}");
     }
 
     #[test]
@@ -223,6 +241,21 @@ mod tests {
         p.require_ref("person_ref", EntityType::Person, "not-a-urn");
         p.require_ref("person_ref", EntityType::Person, "person:nope");
         assert_eq!(p.into_vec().len(), 3);
+    }
+
+    /// What was sent is not repeated back: a reference field may have been given a name or a note.
+    #[test]
+    fn a_bad_reference_is_not_repeated_back() {
+        for sent in ["Jane Example", "jane:123", "person:Jane Example", ""] {
+            let mut p = Problems::new();
+            p.require_ref("person_ref", EntityType::Person, sent);
+            let said = p.into_vec().join(" ");
+            assert!(said.starts_with("person_ref "), "{said}");
+            assert!(
+                !said.contains("ane") && !said.contains("123"),
+                "{sent}: {said}"
+            );
+        }
     }
 
     /// WPM-T37: `require_ref` exercises the wrong-type-detected branch for

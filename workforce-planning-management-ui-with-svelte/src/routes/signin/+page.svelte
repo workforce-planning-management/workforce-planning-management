@@ -24,7 +24,7 @@
   </div>
 {:else}
   <div class="panel">
-    <form class="row" method="POST" use:enhance>
+    <form class="row" method="POST" {@attach enhance()}>
       <label>
         {t("pages.signin.email")}
         <input type="email" name="email" required autocomplete="email" />

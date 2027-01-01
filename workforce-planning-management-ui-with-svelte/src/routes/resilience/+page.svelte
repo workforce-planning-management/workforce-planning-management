@@ -89,8 +89,7 @@
 
 {#snippet statusCell({ row }: { row: DataGridRow })}
   <span
-    class="chip"
-    class:danger={row.status === "single_point_of_failure" || row.status === "no_holder"}
+    class={["chip", { danger: row.status === "single_point_of_failure" || row.status === "no_holder" }]}
   >
     {tv(String(row.status))}
   </span>

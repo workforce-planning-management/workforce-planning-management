@@ -513,7 +513,7 @@ test.describe("from a gap to a goal, and evidence beside the claim (WPM-R233, WP
   });
 });
 
-test.describe("A goal's target and courses", () => {
+test.describe("A goal's target and courses (WPM-R235)", () => {
   const skillGoal = (status: string, target: number | null = 3) => ({
     ...goal(status),
     goal: { ...goal(status).goal, skill_pid: "s1", skill_target_level: target },

@@ -245,6 +245,16 @@ impl Task for Seed {
         )
         .execute(&mut *tx)
         .await?;
+        // Each seeded requisition's history starts where it stands, with the start of that stage unknown (WPM-R292, WPM-D234).
+        sqlx::query!(
+            "INSERT INTO requisition_status_moves
+                 (requisition_pid, organization_ref, from_state, to_state, moved_on, start_known, recorded_by)
+             SELECT r.pid, r.organization_ref, NULL, r.status, r.created_at::date, FALSE, 'seed'
+               FROM requisitions r
+              WHERE NOT EXISTS (SELECT 1 FROM requisition_status_moves m WHERE m.requisition_pid = r.pid)"
+        )
+        .execute(&mut *tx)
+        .await?;
         for (title, currency, min, median, max) in [
             (
                 "Engineer",

@@ -16,6 +16,7 @@ import {
   newDemoSessionId,
 } from "#lib/server/demo.js";
 import { setSessionCookie } from "#lib/server/session.js";
+import { markSigninBegun } from "#lib/server/signin-state.js";
 
 // `page.data.title` convention (see `../+layout.svelte`): mirrors this
 // route's own <svelte:head><title> so SharePicker gets the right title
@@ -42,6 +43,7 @@ export const actions: Actions = {
         localePath(splitLocale(url.pathname).locale ?? "en-001", "/demo"),
       );
     }
+    markSigninBegun(cookies, url);
     // A sign-in service that cannot be reached is a failed request like any other, not a broken page.
     const ok = await requestMagicLink(
       fetch,

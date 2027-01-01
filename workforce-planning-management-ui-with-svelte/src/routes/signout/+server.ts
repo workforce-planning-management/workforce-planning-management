@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({
     tokens.forget(locals.sessionId);
     // Best effort: whatever the authentication service does, the visitor leaves.
     try {
-      await signout(fetch, locals.sessionId);
+      await signout(fetch, locals.sessionId, locals.csrfToken ?? undefined);
     } catch {
       // The cookie below is cleared regardless.
     }

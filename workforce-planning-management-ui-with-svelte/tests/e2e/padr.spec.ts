@@ -186,6 +186,141 @@ test.describe("Personal development review", () => {
     await expect.poll(() => signed).toEqual({ sign_revision: "s1" });
   });
 
+  test("signing waits for a fresh review after saving, and retrying reads only (WPM-R326)", async ({
+    page,
+  }) => {
+    const reply = Promise.withResolvers<void>();
+    let reads = 0;
+    let writes = 0;
+    await stub(page, padr());
+    await page.route(`**/api/proxy/me/padrs/${PADR}`, async (route) => {
+      if (route.request().method() === "PUT") {
+        writes++;
+        return route.fulfill({ json: { pid: PADR, revision: "r2" } });
+      }
+      if (++reads === 1) return route.fallback();
+      if (reads === 2) {
+        await reply.promise;
+        return route.fulfill({ status: 503 });
+      }
+      return route.fulfill({
+        json: padr({
+          revision: "r2",
+          sign_revision: "s2",
+          versions: [version({ values_summary: "First draft" })],
+        }),
+      });
+    });
+    const signed: unknown[] = [];
+    await page.route(`**/api/proxy/me/padrs/${PADR}/sign`, (route) => {
+      signed.push(route.request().postDataJSON());
+      return route.fulfill({ status: 422 });
+    });
+    await page.goto(`/me/padr/${PADR}`);
+    const field = page.getByTestId("padr-values");
+    const save = page.getByTestId("padr-save");
+    const sign = page.getByTestId("padr-sign");
+    await field.fill("First draft");
+    await save.click();
+    await expect.poll(() => reads).toBe(2);
+    await expect(sign).toBeDisabled();
+    await expect(save).toBeDisabled();
+    await field.fill("Later changes");
+    reply.resolve();
+    await expect(page.getByTestId("padr-retry")).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(page.getByTestId("padr-drop")).toHaveCount(0);
+    await page.getByTestId("padr-retry").click();
+    await expect(save).toBeEnabled();
+    await expect(field).toHaveValue("Later changes");
+    await expect(sign).toBeDisabled();
+    await page.getByTestId("padr-drop").click();
+    await expect(field).toHaveValue("First draft");
+    await sign.click();
+    await expect(page.getByTestId("error")).toBeVisible();
+    expect(signed).toEqual([{ sign_revision: "s2" }]);
+    expect(writes).toBe(1);
+  });
+
+  test("a reviewee saves a comment once and can drop only the later edit before correcting (WPM-R172)", async ({
+    page,
+  }) => {
+    const frozen = version(
+      { reviewer_signed_on: "2026-10-01", objectives: [] },
+      { frozen: true },
+    );
+    const review = padr({ role: "reviewee", versions: [frozen] });
+    await stub(page, review);
+    const reply = Promise.withResolvers<void>();
+    const comments: string[] = [];
+    await page.route(`**/api/proxy/me/padrs/${PADR}/comment`, async (route) => {
+      const text = route.request().postDataJSON().comment;
+      comments.push(text);
+      await reply.promise;
+      Object.assign(frozen.version, { reviewee_comment: text });
+      return route.fulfill({ json: { pid: PADR } });
+    });
+    await page.route(`**/api/proxy/me/padrs/${PADR}/versions`, (route) => {
+      review.versions.push(version({ pid: "v2", version: 2 }));
+      return route.fulfill({ json: { pid: PADR, version: 2 } });
+    });
+    await page.goto(`/me/padr/${PADR}`);
+    const field = page.getByTestId("padr-comment");
+    const save = page.getByTestId("padr-comment-save");
+    const correct = page.getByTestId("padr-correct");
+    await field.fill("First comment");
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+    await save.click();
+    await expect.poll(() => comments.length).toBe(1);
+    await field.fill("New draft");
+    await expect(save).toBeDisabled();
+    reply.resolve();
+    await expect(save).toBeEnabled();
+    await expect(field).toHaveValue("New draft");
+    await expect(correct).toBeDisabled();
+    await page.getByTestId("padr-comment-drop").click();
+    await expect(field).toHaveValue("First comment");
+    await correct.click();
+    await expect(page.getByTestId("padr-version")).toHaveText("Version 2");
+    await expect(field).toHaveValue("");
+    expect(comments).toEqual(["First comment"]);
+  });
+
+  test("adding one objective keeps the next title while the proposal is in flight", async ({
+    page,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    let proposals = 0;
+    await stub(page, padr());
+    await page.route(
+      `**/api/proxy/me/reports/${REPORT}/goals`,
+      async (route) => {
+        proposals++;
+        await release.promise;
+        return route.fulfill({ json: { pid: "g1" } });
+      },
+    );
+    await page.goto(`/me/padr/${PADR}`);
+    await page.getByText("Add an objective").click();
+    const title = page.getByTestId("goal-title");
+    const propose = page.getByTestId("goal-propose");
+    await title.fill("Visit the team");
+    await propose.click();
+    await expect.poll(() => proposals).toBe(1);
+    await title.fill("Present the findings");
+    await title.press("Enter");
+    await expect(propose).toBeDisabled();
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+    release.resolve();
+    await expect(propose).toBeEnabled();
+    await expect(title).toHaveValue("Present the findings");
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+    await page.getByTestId("padr-objective-drop").click();
+    await expect(title).toHaveValue("");
+    await expect(page.getByTestId("padr-sign")).toBeEnabled();
+    expect(proposals).toBe(1);
+  });
+
   test("a save over the other person's change is refused, shows theirs and keeps mine", async ({
     page,
   }) => {
@@ -242,6 +377,8 @@ test.describe("Personal development review", () => {
     );
     await page.goto(`/me/padr/${PADR}`);
     await page.getByTestId("padr-values").fill("My words");
+    await page.getByText("Add an objective").click();
+    await page.getByTestId("goal-title").fill("My proposed objective");
     now = padr({
       role: "reviewee",
       versions: [
@@ -256,6 +393,12 @@ test.describe("Personal development review", () => {
     await expect(page.getByTestId("padr-sign")).toBeDisabled();
     await page.getByTestId("padr-drop").click();
     await expect(page.getByTestId("padr-kept")).toHaveCount(0);
+    await expect(page.getByTestId("goal-title")).toHaveValue(
+      "My proposed objective",
+    );
+    await expect(page.getByTestId("goal-propose")).toBeDisabled();
+    await expect(page.getByTestId("padr-sign")).toBeDisabled();
+    await page.getByTestId("padr-objective-drop").click();
     await expect(page.getByTestId("padr-sign")).toBeEnabled();
   });
 

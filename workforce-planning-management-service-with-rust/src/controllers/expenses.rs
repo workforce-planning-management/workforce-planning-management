@@ -440,7 +440,7 @@ async fn add_item(
     if !gate(&ctx, &caller, &worker).await?.edit() {
         return Err(denied());
     }
-    add_item_to(&ctx, &claim, payload).await
+    add_item_to(&ctx, &caller, &claim, payload).await
 }
 
 /// The caller's own claim with this pid, on whichever of their records; anyone else's is a `404`.
@@ -463,12 +463,13 @@ pub(crate) async fn add_my_item(
     Json(payload): Json<ItemPayload>,
 ) -> Result<Response> {
     let claim = my_claim(&ctx, &caller, &pid).await?;
-    add_item_to(&ctx, &claim, payload).await
+    add_item_to(&ctx, &caller, &claim, payload).await
 }
 
 /// Add an item to this draft claim. Shared by the claim's route and `/api/me`.
 async fn add_item_to(
     ctx: &AppContext,
+    caller: &MaybeAuthUser,
     claim: &expense_claims::Model,
     payload: ItemPayload,
 ) -> Result<Response> {
@@ -532,6 +533,16 @@ async fn add_item_to(
     )
     .execute(&mut *tx)
     .await?;
+    // Audit in the item's transaction (WPM-R16, WPM-T668) without naming amount, description or receipt.
+    db::audit(
+        &mut tx,
+        "expense_claim",
+        claim.pid,
+        "expense_item_added",
+        caller.actor(),
+        None,
+    )
+    .await?;
     tx.commit().await?;
     format::json(json!({ "pid": pid }))
 }
@@ -548,7 +559,7 @@ async fn remove_item(
     if !gate(&ctx, &caller, &worker).await?.edit() {
         return Err(denied());
     }
-    remove_item_from(&ctx, &claim, item).await
+    remove_item_from(&ctx, &caller, &claim, item).await
 }
 
 /// `DELETE /api/me/expense-items/{pid}` — remove an item from the caller's own draft claim (WPM-T761).
@@ -560,7 +571,7 @@ pub(crate) async fn remove_my_item(
 ) -> Result<Response> {
     let (item, claim) = item_and_claim(&ctx, &pid).await?;
     super::me::my_row_owner(&ctx, &caller, claim.worker_pid).await?;
-    remove_item_from(&ctx, &claim, item).await
+    remove_item_from(&ctx, &caller, &claim, item).await
 }
 
 /// The id of the item with this pid, and its live claim.
@@ -581,6 +592,7 @@ async fn item_and_claim(ctx: &AppContext, pid: &str) -> Result<(i32, expense_cla
 /// Remove an item from this draft claim. Shared by the item's route and `/api/me`.
 async fn remove_item_from(
     ctx: &AppContext,
+    caller: &MaybeAuthUser,
     claim: &expense_claims::Model,
     item: i32,
 ) -> Result<Response> {
@@ -600,6 +612,15 @@ async fn remove_item_from(
     sqlx::query!("DELETE FROM expense_items WHERE id = $1", item)
         .execute(&mut *tx)
         .await?;
+    db::audit(
+        &mut tx,
+        "expense_claim",
+        claim.pid,
+        "expense_item_removed",
+        caller.actor(),
+        None,
+    )
+    .await?;
     tx.commit().await?;
     format::empty()
 }

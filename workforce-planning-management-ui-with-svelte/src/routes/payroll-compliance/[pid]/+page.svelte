@@ -88,7 +88,7 @@
   </p>
 
   {#each tables as table (table.id)}
-    {@const entries = Object.entries(table.counts.counts)}
+    {const entries = $derived(Object.entries(table.counts.counts))}
     {#if entries.length > 0}
       <div class="pc-scroll">
         <table data-testid={`compliance-${table.id}`}>

@@ -43,7 +43,11 @@ FORBIDDEN_PROVIDERS = re.compile(
     r"(gcr\.io|[\w.-]+\.pkg\.dev|fulcio\.sigstore\.dev|rekor\.sigstore\.dev|"
     r"sigstore/cosign-installer|actions/attest-build-provenance)"
 )
-DOCKER_CLI = re.compile(r"(?:^|[;&|]\s*|\brun:\s*)docker\s+(?:build|run|pull|push|save|load|compose|login|exec|rm|stop)\b")
+# Applied to the line with its indentation removed: a `run: |` block, a Makefile recipe and a function body all indent.
+DOCKER_CLI = re.compile(
+    r"(?:^@?|[;&|(]\s*|\brun:\s*|\b(?:then|do|else|sudo|exec|env)\s+)"
+    r"docker\s+(?:build|buildx|run|pull|push|save|load|compose|login|exec|rm|stop|start|tag|create|volume|network)\b"
+)
 IMAGE_FULL = re.compile(r"^[a-z0-9.-]+\.[a-z]{2,}/[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 QUALIFIED_HOST = re.compile(r"^[a-z0-9.-]+\.[a-z]{2,}/")
 NUMERIC_USER = re.compile(r"^USER\s+([1-9][0-9]*):([1-9][0-9]*)\s*$", re.IGNORECASE)
@@ -160,13 +164,56 @@ def check_compose_text(name: str, text: str) -> list[str]:
             bad.append(f"{name} ({svc}): privileged: true is forbidden")
         if "docker.sock" in block or "podman.sock" in block:
             bad.append(f"{name} ({svc}): mounting a container engine socket is forbidden")
-        for m in re.finditer(r"^\s*-\s*[\"']?([^\"'\n]+)[\"']?\s*$", block, re.M):
-            val = m.group(1)
-            # Detect published port mappings: e.g. 127.0.0.1:5432:5432 or 5432:5432
-            if re.match(r"^(?:\d+\.\d+\.\d+\.\d+:)?(?:\$\{[^}]+\}|\d+):\d+$", val):
-                if not val.startswith("127.0.0.1:"):
-                    bad.append(f"{name} ({svc}): port mapping {val!r} is not bound to 127.0.0.1")
+        for entry in unbound_ports(block):
+            bad.append(f"{name} ({svc}): port mapping {entry!r} is not bound to 127.0.0.1")
+        for m in re.finditer(r"^\s+(network_mode|pid|ipc|userns_mode):\s*[\"']?host\b", block, re.M):
+            bad.append(f"{name} ({svc}): {m.group(1)}: host is forbidden")
+        for m in re.finditer(r"^\s+(cap_add|devices):", block, re.M):
+            bad.append(f"{name} ({svc}): {m.group(1)} is forbidden")
     return bad
+
+
+def unbound_ports(block: str) -> list[str]:
+    """Every entry under a service's `ports:`, in any form, that does not say it listens on 127.0.0.1 only.
+
+    What cannot be read as such an entry is reported too: an alias, a flow mapping, a bare container port.
+    """
+    lines = block.splitlines()
+    found: list[str] = []
+    for start, line in enumerate(lines):
+        head = re.match(r"^(\s*)ports:(.*)$", line)
+        if not head:
+            continue
+        indent, rest = len(head.group(1)), head.group(2).split(" #")[0].strip()
+        if rest:  # flow style: ports: ["127.0.0.1:80:80"]
+            entries = [[item.strip()] for item in rest.strip("[]").split(",") if item.strip()]
+        else:
+            entries = []
+            for follow in lines[start + 1 :]:
+                text = follow.strip()
+                if not text or text.startswith("#"):
+                    continue
+                depth = len(follow) - len(follow.lstrip())
+                if depth < indent or (depth == indent and not text.startswith("-")):
+                    break
+                if text.startswith("-"):
+                    entries.append([text[1:].strip()])
+                elif entries:
+                    entries[-1].append(text)
+        for entry in entries:
+            first = entry[0].split(" #")[0].strip()
+            if re.match(r"(?:target|published|host_ip|protocol|mode|name|app_protocol):", first):  # long form
+                fields = dict(part.split(":", 1) for part in entry if ":" in part)
+                if fields.get("host_ip", "").split(" #")[0].strip().strip("\"'") != "127.0.0.1":
+                    found.append(" ".join(entry))
+            elif not first.strip("\"'").startswith("127.0.0.1:"):
+                found.append(first.strip("\"'"))
+    return found
+
+
+# The same limit as scripts/evaluate-image-scan.py: no exception is for good (WPM-D281).
+MAX_EXCEPTION_DAYS = 100
+EXCEPTION_IMAGES = {"wpm-api", "wpm-ui", "api", "ui"}
 
 
 def check_exceptions_data(data: dict, today: dt.date) -> list[str]:
@@ -191,6 +238,13 @@ def check_exceptions_data(data: dict, today: dt.date) -> list[str]:
             else:
                 if parsed < today:
                     bad.append(f"scan-exceptions.json[{idx}]: exception {entry.get('id')} expired on {exp}")
+                elif parsed > today + dt.timedelta(days=MAX_EXCEPTION_DAYS):
+                    bad.append(
+                        f"scan-exceptions.json[{idx}]: exception {entry.get('id')} expires on {exp}, more than "
+                        f"{MAX_EXCEPTION_DAYS} calendar days ahead"
+                    )
+        if entry.get("image") not in EXCEPTION_IMAGES:
+            bad.append(f"scan-exceptions.json[{idx}]: image must name one image ({', '.join(sorted(EXCEPTION_IMAGES))})")
     return bad
 
 
@@ -259,15 +313,48 @@ def self_test() -> int:
     if not any("privileged" in e for e in errs) or not any("127.0.0.1" in e for e in errs):
         print(f"self-test: bad compose not caught: {errs}", file=sys.stderr)
         bad += 1
+    # Every way of publishing on all interfaces, or of leaving the sandbox.
+    head = "services:\n  app:\n    image: x\n"
+    for form in (
+        '    ports: ["5432:5432"]\n',
+        '    ports:\n      - "5432:5432/tcp"\n',
+        '    ports:\n      - "5432"\n',
+        '    ports:\n      - "5000-5010:5000-5010"\n',
+        '    ports:\n      - "[::]:5432:5432"\n',
+        "    ports:\n      - target: 5432\n        published: 5432\n",
+        "    ports:\n    - 5432:5432\n",
+        "    network_mode: host\n",
+        "    cap_add: [SYS_ADMIN]\n",
+        "    devices:\n      - /dev/kvm\n",
+    ):
+        if not any("127.0.0.1" in e or "forbidden" in e for e in check_compose_text("c", head + form)):
+            print(f"self-test: not caught: {form!r}", file=sys.stderr)
+            bad += 1
+    bound = head + '    ports:\n      - "127.0.0.1:5432:5432"\n      - host_ip: 127.0.0.1\n        target: 80\n    volumes:\n      - data:/data\n'
+    if any("port" in e for e in check_compose_text("c", bound)):
+        print("self-test: a loopback port rejected", file=sys.stderr)
+        bad += 1
+    for line in ("          docker build .", "\tdocker run x", "  sudo docker push x", "\t@docker compose up"):
+        if not DOCKER_CLI.search(line.strip()):
+            print(f"self-test: docker call not caught: {line!r}", file=sys.stderr)
+            bad += 1
+    for line in ("echo 'not podman-docker run'", "see docker build in the docs"):
+        if DOCKER_CLI.search(line):
+            print(f"self-test: not a docker call: {line!r}", file=sys.stderr)
+            bad += 1
     # 3. Exceptions checks
-    expired = {"exceptions": [{"id": "X", "package": "p", "image": "i", "reason": "r", "owner": "o", "mitigation": "m", "expires_on": "2020-01-01"}]}
+    expired = {"exceptions": [{"id": "X", "package": "p", "image": "api", "reason": "r", "owner": "o", "mitigation": "m", "expires_on": "2020-01-01"}]}
     if not any("expired" in e for e in check_exceptions_data(expired, dt.date(2026, 12, 25))):
         print("self-test: expired exception not caught", file=sys.stderr)
         bad += 1
-    valid = {"exceptions": [{"id": "X", "package": "p", "image": "i", "reason": "r", "owner": "o", "mitigation": "m", "expires_on": "2027-01-01"}]}
+    valid = {"exceptions": [{"id": "X", "package": "p", "image": "api", "reason": "r", "owner": "o", "mitigation": "m", "expires_on": "2027-01-01"}]}
     if check_exceptions_data(valid, dt.date(2026, 12, 25)):
         print("self-test: valid exception rejected", file=sys.stderr)
         bad += 1
+    for change in ({"expires_on": "9999-12-31"}, {"image": "*"}):
+        if not check_exceptions_data({"exceptions": [{**valid["exceptions"][0], **change}]}, dt.date(2026, 12, 25)):
+            print(f"self-test: {change} accepted", file=sys.stderr)
+            bad += 1
     print("self-test failed" if bad else "self-test ok: container policy checks behave as required")
     return 1 if bad else 0
 
@@ -311,7 +398,7 @@ def main() -> int:
             if m := FORBIDDEN_PROVIDERS.search(line):
                 problems.append(f"{rel}:{num}: forbidden Google/Sigstore dependency {m.group(1)!r}")
             if path.suffix in {".sh", ".yml", ".yaml"} or path.name == "Makefile":
-                if not line.lstrip().startswith("#") and DOCKER_CLI.search(line):
+                if not line.lstrip().startswith("#") and DOCKER_CLI.search(line.strip()):
                     problems.append(f"{rel}:{num}: docker CLI call found (use podman, WPM-R330)")
 
     # 4. Containerfiles
