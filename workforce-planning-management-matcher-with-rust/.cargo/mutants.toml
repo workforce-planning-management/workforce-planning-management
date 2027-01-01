@@ -9,4 +9,8 @@ exclude_re = [
     "replace NicknameTable::empty -> Self with Default::default\\(\\)",
 ]
 
+# cargo-nextest runs the tests, each in a process of its own, and kills one that a mutant makes hang, even if it ignores
+# SIGTERM. It runs no doctests: check a missed mutant with `--test-tool cargo`.
+test_tool = "nextest"
+
 timeout_multiplier = 5.0

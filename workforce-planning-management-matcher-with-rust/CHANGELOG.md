@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mutation tests run with cargo-nextest, which kills a test that a mutant makes hang (WPM-T526). It runs no doctests.
+
 ## 0.3.3 (2026-12-26)
 
 - `jiff` 1.1.1.
