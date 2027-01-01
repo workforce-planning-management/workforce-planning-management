@@ -843,4 +843,14 @@ mod tests {
             Err(vec!["gross_supply_centi must not be negative".to_string()])
         );
     }
+
+    #[test]
+    fn service_reservations_may_use_all_of_the_pools_reservation() {
+        let slices = [ServiceReservation {
+            service_ref: "service:emergency-care".to_string(),
+            reservation_bp: 2_000,
+        }];
+        assert_eq!(validate_service_reservations(2_000, &slices), Ok(()));
+        assert!(validate_service_reservations(1_999, &slices).is_err());
+    }
 }

@@ -1482,4 +1482,25 @@ mod tests {
             Some(Figure::Shown { value: 0 })
         );
     }
+
+    #[test]
+    fn a_currency_is_named_only_for_costs_that_are_asked_for_and_may_be_seen() {
+        let mut query = AnalysisQuery {
+            dimensions: vec![Dimension::OrganizationalUnit],
+            measures: vec![Measure::Headcount],
+            cost_basis: None,
+            min_group: 5,
+            filters: BTreeMap::new(),
+            posts_undated: false,
+        };
+        let records = vec![rec("Wards", "5", "permanent", 12, Some(36_000_000))];
+        let currency = |query: &AnalysisQuery, visible| {
+            analyze(query, &records, visible).expect("table").currency
+        };
+        assert_eq!(currency(&query, true), None);
+        query.measures.push(Measure::Cost);
+        query.cost_basis = Some(CostBasis::Salary);
+        assert_eq!(currency(&query, false), None);
+        assert_eq!(currency(&query, true), Some("GBP".to_string()));
+    }
 }

@@ -455,4 +455,16 @@ mod tests {
         );
         assert_eq!(overflowed.cumulative.planned_fte_centi, None);
     }
+
+    #[test]
+    fn a_source_reference_of_the_wrong_length_is_refused_for_its_length() {
+        let long = format!("programme:{}", "a".repeat(SOURCE_MAX));
+        for source_ref in ["ab", long.as_str()] {
+            let refused = validate_actual(source_ref, d(2026, 6, 1), 100, "ppm").unwrap_err();
+            assert!(
+                refused.starts_with("source_ref must be between"),
+                "{refused}"
+            );
+        }
+    }
 }

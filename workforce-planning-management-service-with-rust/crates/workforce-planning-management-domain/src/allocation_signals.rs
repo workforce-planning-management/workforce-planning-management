@@ -1308,4 +1308,14 @@ mod tests {
             Err("proceed reason must be at most 500 characters")
         );
     }
+
+    #[test]
+    fn a_pool_with_recorded_demand_of_zero_has_all_its_supply_free() {
+        assert_eq!(
+            evaluate_slack(100, 0, true, true, 5_000),
+            Some(SlackStanding::Slack {
+                free_fte_centi: 100
+            })
+        );
+    }
 }
