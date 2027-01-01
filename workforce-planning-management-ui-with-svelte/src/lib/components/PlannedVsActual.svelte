@@ -8,8 +8,8 @@
     plannedVsActual,
     recordPoolActual,
     type PlannedVsActualReport,
-    type PoolActualSource,
   } from "#lib/api/wpm.js";
+  import { todayIso } from "#lib/reader-calendar.js";
   import { t, tf } from "#lib/i18n.svelte.js";
   import {
     DASH,
@@ -40,18 +40,48 @@
   let actualPool = $state("");
   let actualSourceRef = $state("");
   let actualMonth = $state("");
-  let actualFte = $state("0");
-  let actualSource = $state<PoolActualSource>("pool_owner");
+  // Blank, never a zero to be saved by pressing the button: nothing typed is nothing recorded (WPM-T882).
+  let actualFte = $state("");
   let validationError = $state<string | null>(null);
   let failed = $state<Failure | null>(null);
 
   const guard = latestOnly();
 
+  /** The service's longest horizon, in calendar months (`MAX_HORIZON_MONTHS`). */
+  const LONGEST = 36;
+  const monthNumber = (month: string) =>
+    Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  const monthText = (n: number) =>
+    `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+  // Actuals are recorded for months already worked, so the months shown end with this one unless chosen otherwise.
+  const thisMonth = todayIso().slice(0, 7);
+  let periodFrom = $state(monthText(monthNumber(thisMonth) - 11));
+  let periodTo = $state(thisMonth);
+  const period = $derived.by(() => {
+    if (!/^\d{4}-\d{2}$/.test(periodFrom) || !/^\d{4}-\d{2}$/.test(periodTo))
+      return null;
+    const months = monthNumber(periodTo) - monthNumber(periodFrom) + 1;
+    return months >= 1 && months <= LONGEST
+      ? { from: `${periodFrom}-01`, months }
+      : null;
+  });
+
+  // Another organization's figures and half-typed record are never carried over.
+  $effect.pre(() => {
+    void org;
+    report = null;
+    loadError = null;
+    actualPool = actualSourceRef = actualMonth = actualFte = "";
+    validationError = null;
+    failed = null;
+  });
+
   $effect(() => {
     const chosen = org;
+    const asked = period;
     void reload;
     void localReload;
-    if (!chosen) {
+    if (!chosen || !asked) {
       report = null;
       loadError = null;
       return;
@@ -60,7 +90,7 @@
     loading = true;
     void (async () => {
       try {
-        const loaded = await plannedVsActual(chosen);
+        const loaded = await plannedVsActual(chosen, asked);
         if (!current()) return;
         report = loaded;
         loadError = null;
@@ -98,9 +128,10 @@
       recordPoolActual({
         pool_pid: actualPool,
         source_ref: actualSourceRef,
-        month: actualMonth,
+        month: `${actualMonth.slice(0, 7)}-01`,
         actual_fte_centi: fteCenti,
-        source: actualSource,
+        // A figure typed here is the pool owner's. `ppm` marks one that came over the bridge.
+        source: "pool_owner",
       }),
     );
     if (!failed) localReload += 1;
@@ -111,7 +142,32 @@
   <h2 id="pva-heading">{t("cap.pva.title")}</h2>
   <p class="muted small">{t("cap.pva.lead")}</p>
 
-  {#if loadError}
+  <div class="form">
+    <label>
+      {t("cap.pva.from")}
+      <input
+        type="month"
+        pattern="[0-9]{4}-[0-9]{2}"
+        bind:value={periodFrom}
+        data-testid="pva-from"
+      />
+    </label>
+    <label>
+      {t("cap.pva.to")}
+      <input
+        type="month"
+        pattern="[0-9]{4}-[0-9]{2}"
+        bind:value={periodTo}
+        data-testid="pva-to"
+      />
+    </label>
+  </div>
+
+  {#if period === null}
+    <p role="alert" data-testid="pva-bad-period">
+      {tf("cap.pva.badPeriod", { max: formatNumber(LONGEST) })}
+    </p>
+  {:else if loadError}
     <ErrorNote testid="pva-error" message={loadError} />
   {:else if loading && report === null}
     <p>{t("common.loading")}</p>
@@ -120,6 +176,12 @@
       {t("cap.pva.basis")}:
       <strong>{t(`cap.pva.basisKind.${report.planned_basis}`)}</strong>
     </p>
+
+    {#if report.series.some((s) => s.months.some((m) => m.status === "withheld"))}
+      <p class="muted small" data-testid="pva-withheld-note">
+        {t("cap.pva.withheldNote")}
+      </p>
+    {/if}
 
     {#if report.series.length === 0}
       <p class="muted" data-testid="pva-none">{t("cap.pva.none")}</p>
@@ -227,7 +289,8 @@
     <label>
       {t("common.month")}
       <input
-        type="date"
+        type="month"
+        pattern="[0-9]{4}-[0-9]{2}"
         bind:value={actualMonth}
         required
         data-testid="actual-month"
@@ -241,13 +304,6 @@
         required
         data-testid="actual-fte"
       />
-    </label>
-    <label>
-      {t("cap.pva.colSource")}
-      <select bind:value={actualSource} data-testid="actual-source">
-        <option value="pool_owner">{t("cap.pva.source.pool_owner")}</option>
-        <option value="ppm">{t("cap.pva.source.ppm")}</option>
-      </select>
     </label>
     <button type="submit" data-testid="save-actual">
       {t("cap.pva.saveActual")}

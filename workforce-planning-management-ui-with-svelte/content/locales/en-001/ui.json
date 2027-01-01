@@ -597,7 +597,8 @@
     "vsStart": "vs start of period",
     "escalations": "Open escalations",
     "noEscalations": "None open",
-    "oldestOpen": "oldest {days} calendar days"
+    "oldestOpen": "oldest {days} calendar days",
+    "allOrganizations": "Figures cover every organization you can see"
   },
   "skillgaps": {
     "title": "My skill gaps",
@@ -1472,7 +1473,8 @@
       "request_a_new_link": "Request a new link",
       "missing": "This sign-in link is missing its token.",
       "unavailable": "We could not reach the sign-in service. Please try again in a moment.",
-      "invalid": "This sign-in link is invalid or has expired."
+      "invalid": "This sign-in link is invalid or has expired.",
+      "confirm": "This link was not asked for in this browser. Continue only if you asked for it yourself."
     },
     "verifySso": {
       "page_title": "Sign-in link — Workforce Planning Management",
@@ -1480,7 +1482,8 @@
       "request_a_new_link": "Request a new link",
       "missing": "This sign-in link is missing its code.",
       "unavailable": "We could not reach the sign-in service. Please try again in a moment.",
-      "invalid": "This sign-in link is invalid or has expired."
+      "invalid": "This sign-in link is invalid or has expired.",
+      "confirm": "This link was not asked for in this browser. Continue only if you asked for it yourself."
     },
     "wellbeing": {
       "description": "Description",
@@ -1595,7 +1598,22 @@
       "holder_pay_col": "Holder pay position",
       "difference_col": "Difference kind",
       "grade_diff_band_differs": "Band differs",
-      "grade_diff_pay_point_differs": "Pay point differs"
+      "grade_diff_pay_point_differs": "Pay point differs",
+      "cover": {
+        "title": "Temporary cover: {title}",
+        "note": "Acting up, secondment and interim cover of this post. Cover does not fill a vacancy. An arrangement is never deleted.",
+        "none": "No temporary cover is recorded for this post.",
+        "kind": "Kind of cover",
+        "plannedEnd": "Planned last day",
+        "endedOn": "First day without cover",
+        "endPlan": "End plan",
+        "planReturn": "Holder returns",
+        "notEnded": "Not recorded as ended",
+        "end": "Record the end",
+        "correct": "Correct the end",
+        "badDate": "Choose a day from {from} to {to}.",
+        "endConfirm": "Record that this cover has ended"
+      }
     },
     "orgshape": {
       "page_title": "The organization now and as planned — WPM",
@@ -2241,6 +2259,53 @@
       "state": {
         "draft": "Draft",
         "published": "Published"
+      },
+      "saved": "Levers saved on this draft",
+      "noLevers": "No levers are saved.",
+      "keptNote": "Saving changes only the hiring freeze for everyone and the default recruitment lag. Every other lever is kept.",
+      "notApplied": "Not applied: {levers}",
+      "picked": "Chosen to compare",
+      "removePick": "Remove {plan}, version {n}",
+      "pickLimit": "At most four versions can be compared. Remove one to choose another.",
+      "publishConfirm": "Publish this draft as a version that cannot be changed",
+      "lever": {
+        "budgetChange": "Budget change of {change} from {month}",
+        "budgetFreeze": "Budget frozen from {month}",
+        "hiringFreeze": "Hiring freeze ({scope}) from {from} to {until}",
+        "hiringFreezeOpen": "Hiring freeze ({scope}) from {from}, with no end",
+        "shortage": "Shortage “{label}”: {fte} FTE lost from {month}",
+        "lag": "Recruitment lag ({scope}), in months: {months}",
+        "lagUnknown": "Recruitment lag ({scope}): not recorded",
+        "priority": "Objectives in the priority order: {count}",
+        "scopeAll": "everyone",
+        "scopeDefault": "all other roles",
+        "scopePool": "a skill pool",
+        "scopeUnit": "unit {name}",
+        "scopeRole": "role {name}",
+        "shortageScoped": "Shortage “{label}” ({scope}): {fte} FTE lost from {from} to {until}",
+        "shortageScopedOpen": "Shortage “{label}” ({scope}): {fte} FTE lost from {from}, with no end"
+      },
+      "colDiff": "Compared with the first",
+      "diffBase": "The first chosen: the others are compared with it.",
+      "diffHeadcount": "Target headcount: {change}",
+      "diffUnmet": "Unmet FTE: {change}",
+      "diffAdded": "Only in this version: {levers}",
+      "diffRemoved": "Only in the first: {levers}",
+      "diffOrder": "The priority order of objectives differs.",
+      "diffSame": "Same levers.",
+      "unknownLines": "Demand lines that cannot be worked out: {count}",
+      "notAppliedWhy": "{lever} (not applied: {why})",
+      "lagMissing": "A line that needs hires has no recruitment lag set, so none of those hires lands on time.",
+      "why": {
+        "noBudget": "the plan has no budget",
+        "noUnitCost": "no demand line has a unit cost",
+        "startsLate": "it starts after the month hires are approved",
+        "noLines": "the plan has no demand line",
+        "matchesNone": "it matches no demand line",
+        "noPool": "demand lines name no skill pool",
+        "matchesNoneThen": "it matches no demand line in its months",
+        "notTaken": "no demand line takes it",
+        "noObjective": "no demand line serves a listed objective"
       }
     }
   },
@@ -2293,7 +2358,8 @@
         "unknown": "Unknown",
         "over": "Over plan",
         "under": "Under plan",
-        "on_plan": "On plan"
+        "on_plan": "On plan",
+        "withheld": "Withheld"
       },
       "source": {
         "pool_owner": "Pool owner",
@@ -2302,7 +2368,11 @@
       "recordTitle": "Record pool actual",
       "sourceRef": "Demand source URN",
       "actualFte": "Actual FTE",
-      "saveActual": "Save pool actual"
+      "saveActual": "Save pool actual",
+      "from": "From month",
+      "to": "To month",
+      "badPeriod": "Choose a first month no later than the last, at most {max} months in all.",
+      "withheldNote": "A withheld plan covers too few people to be shown without identifying someone. It is not zero."
     },
     "belowFloor": "Below floor",
     "belowFloorMonths": "below floor: {count}",
@@ -2338,7 +2408,11 @@
       "fromPool": "From slack pool",
       "toPool": "To over-committed pool",
       "qualifiedCount": "Qualified members",
-      "movableFte": "Movable FTE"
+      "movableFte": "Movable FTE",
+      "unknownMonths": "Pool-months with no known result: {count}. Whether they have spare capacity is not known.",
+      "shortfallUnknown": "Not known: a partner has not answered",
+      "thresholdLabel": "Slack threshold (% of pool supply)",
+      "thresholdSave": "Save threshold"
     },
     "internalFirst": {
       "title": "Internal-first check",
@@ -2361,8 +2435,12 @@
       "historyTitle": "Recorded internal-first decisions",
       "noHistory": "No internal-first decisions recorded yet.",
       "matchedCol": "Matched slack FTE",
-      "decidedAt": "Decided at"
-    }
+      "decidedAt": "Decided at",
+      "matchedUnknown": "Matching internal slack: not known",
+      "unknownNotice": "Whether there is matching slack is not known: a pool that could matter has no recorded demand or supply for this month.",
+      "countedOnce": "A person in more than one pool is counted once, so the total can be less than the sum of the pools."
+    },
+    "floorUnknown": "Floor unknown"
   },
   "res": {
     "title": "Resilience",
@@ -3844,7 +3922,9 @@
       "delivered": "Delivered",
       "rejected": "Rejected (not retried)",
       "given_up": "Given up"
-    }
+    },
+    "newestOnly": "Only the newest {count} deliveries are shown.",
+    "pausedReplay": "This subscription is paused, so nothing can be replayed to it."
   },
   "assignments": {
     "title": "Assignments and grades",
@@ -3859,7 +3939,8 @@
     "current": "In force",
     "ended": "Ended",
     "gradeHeading": "Change or clear assignment grade",
-    "chooseAssignment": "Current assignment"
+    "chooseAssignment": "Current assignment",
+    "gradeFromTomorrow": "This assignment started today or has not started yet. Its grade can be changed or cleared from the day after it starts."
   },
   "analysis": {
     "lead": "Combine up to three dimensions across headcount, FTE, vacancy, and optional cost. Small cells and complementary cells are withheld so no hidden cell can be derived from totals.",
@@ -3901,7 +3982,8 @@
     "withheld": "Withheld",
     "unknown": "Unknown",
     "grandTotal": "Grand total",
-    "chartHeading": "Bar chart — {measure}"
+    "chartHeading": "Bar chart — {measure}",
+    "costNoCurrency": "No cost is shown: the currency is unknown or mixed."
   },
   "planningOverview": {
     "lead": "Read-only summary derived on read from current records. Each tile states its as-of date and links to the underlying view.",
@@ -3921,6 +4003,7 @@
     "openPositions": "Open positions",
     "openCapacity": "Open capacity",
     "openResilience": "Open resilience",
-    "openPlanning": "Open planning"
+    "openPlanning": "Open planning",
+    "floorUnknownPools": "Pools with a floor that could not be checked: {count}"
   }
 }

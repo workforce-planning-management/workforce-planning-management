@@ -231,11 +231,12 @@ async fn audit_peer_claim(
 pub(super) async fn receive_peer_demand(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
-    Json(payload): Json<PeerDemandPayload>,
+    Json(mut payload): Json<PeerDemandPayload>,
 ) -> Result<Response> {
     let mut problems = Problems::new();
-    if let Err(err) = crate::rules::service_floors::parse_demand_source(&payload.programme_ref) {
-        problems.push(format!("programme_ref: {err}"));
+    match crate::rules::service_floors::parse_demand_source(&payload.programme_ref) {
+        Ok(source) => payload.programme_ref = source.urn,
+        Err(err) => problems.push(format!("programme_ref: {err}")),
     }
     let mut problems = problems.into_vec();
     let event = payload.peer_event_id.trim();

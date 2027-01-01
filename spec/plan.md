@@ -285,7 +285,9 @@ Improvements:
   **Contractors are excluded from payroll runs** (WPM-D58).
 - **WPM-R81 End-of-engagement reminders.** A daily task tells the manager and
   HR when a fixed-term or contractor engagement ends within a configured
-  window (default 60 calendar days), once per end date. The reminder asks for
+  window (default 60 calendar days), once per end date. With nobody to tell (no
+  manager and no HR administrator) nothing is recorded as sent, so the reminder
+  is still given once somebody can receive it. The reminder asks for
   a decision (extend, convert to permanent, or let it end) and records it.
   An engagement past its end date with no decision is flagged in the
   contingent workforce view, never silently treated as continuing.
@@ -383,7 +385,7 @@ approved. What is proposed in code:
 - **WPM-R100 Adverse-impact check.** A run-time check that takes a **grouping the deployer
   supplies** (from equality data they hold elsewhere), computes favourable-outcome rates and the
   ratio to the best-treated group for a registered score, withholds small groups, and **stores
-  nothing**. It produces the evidence for section 6 of the assessment. WPM holds no protected
+  nothing**, not even the answer kept for an `Idempotency-Key` (R132). It produces the evidence for section 6 of the assessment. WPM holds no protected
   characteristic, unless a deployer enables the bounded, off-by-default monitoring data of WPM-D74
   (section M), in which case the grouping can come from it as aggregates only.
 - **WPM-R101 Scores say what they are.** Every score payload and screen states its inputs,

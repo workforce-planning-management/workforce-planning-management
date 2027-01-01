@@ -44,6 +44,10 @@ scrolling, on an iPad.*
   1620 device pixels = 1080 × 810 CSS pixels at 2×**. Sizes are in `em` off
   the viewport's short side with a grid that shares the height, so the same
   layout fits that screen and a literal 2160 × 1620 one.
+- **Which organizations** (WPM-D301): for a reader of one organization the
+  succession gaps, metrics and insights are asked for by that organization;
+  for a reader of several, the screen says that the figures cover every
+  organization they can see.
 - No new numbers: the figures are the existing views. A figure that cannot be
   loaded shows "—", never 0. The trend is month-end headcount computed from
   hire and termination dates, so it needs no snapshot job.
@@ -77,6 +81,8 @@ next.*
   It adds no figures of its own; it is tested at its target viewport(s) for
   page scroll **and** for any tile clipping its own content (tiles hide
   overflow, so a page-level check alone would miss it).
+- **WPM-D301 The CEO dashboard has no organization picker.** The open-requisitions read takes no organization, so a picker
+  would mix scopes. With one organization the other reads name it; with several the screen says it covers them all.
 
 ## Policies and acknowledgements (WPM-R156; spec round WPM-T268, built WPM-T283)
 

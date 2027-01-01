@@ -597,7 +597,8 @@
     "vsStart": "i forhold til periodens start",
     "escalations": "Åbne eskaleringer",
     "noEscalations": "Ingen åbne",
-    "oldestOpen": "ældste {days} kalenderdage"
+    "oldestOpen": "ældste {days} kalenderdage",
+    "allOrganizations": "Tallene dækker alle organisationer, du kan se"
   },
   "skillgaps": {
     "title": "Mine kompetencehuller",
@@ -1472,7 +1473,8 @@
       "request_a_new_link": "Bed om et nyt link",
       "missing": "Dette link til at logge ind mangler sin token.",
       "unavailable": "Vi kunne ikke nå tjenesten til at logge ind. Prøv igen om lidt.",
-      "invalid": "Dette link til at logge ind er ugyldigt eller udløbet."
+      "invalid": "Dette link til at logge ind er ugyldigt eller udløbet.",
+      "confirm": "Der er ikke bedt om dette link i denne browser. Fortsæt kun, hvis du selv har bedt om det."
     },
     "verifySso": {
       "page_title": "Link til at logge ind — Planlægning af arbejdsstyrken",
@@ -1480,7 +1482,8 @@
       "request_a_new_link": "Bed om et nyt link",
       "missing": "Dette link til at logge ind mangler sin kode.",
       "unavailable": "Vi kunne ikke nå tjenesten til at logge ind. Prøv igen om lidt.",
-      "invalid": "Dette link til at logge ind er ugyldigt eller udløbet."
+      "invalid": "Dette link til at logge ind er ugyldigt eller udløbet.",
+      "confirm": "Der er ikke bedt om dette link i denne browser. Fortsæt kun, hvis du selv har bedt om det."
     },
     "wellbeing": {
       "description": "Beskrivelse",
@@ -1595,7 +1598,22 @@
       "holder_pay_col": "Indehaverens lønplacering",
       "difference_col": "Afvigelsestype",
       "grade_diff_band_differs": "Lønbånd afviger",
-      "grade_diff_pay_point_differs": "Løntrin afviger"
+      "grade_diff_pay_point_differs": "Løntrin afviger",
+      "cover": {
+        "title": "Midlertidig dækning: {title}",
+        "note": "Konstituering, udlån og midlertidig dækning af denne stilling. Dækning besætter ikke en ledig stilling. En ordning slettes aldrig.",
+        "none": "Der er ikke registreret nogen midlertidig dækning for denne stilling.",
+        "kind": "Type dækning",
+        "plannedEnd": "Planlagt sidste dag",
+        "endedOn": "Første dag uden dækning",
+        "endPlan": "Plan ved ophør",
+        "planReturn": "Indehaveren vender tilbage",
+        "notEnded": "Ikke registreret som ophørt",
+        "end": "Registrer ophøret",
+        "correct": "Ret ophøret",
+        "badDate": "Vælg en dag fra {from} til {to}.",
+        "endConfirm": "Registrer, at denne dækning er ophørt"
+      }
     },
     "orgshape": {
       "page_title": "Organisationen nu og som planlagt — WPM",
@@ -2241,6 +2259,53 @@
       "state": {
         "draft": "Udkast",
         "published": "Udgivet"
+      },
+      "saved": "Håndtag gemt i dette udkast",
+      "noLevers": "Ingen håndtag er gemt.",
+      "keptNote": "Når du gemmer, ændres kun ansættelsesstoppet for alle og den normale rekrutteringstid. Alle andre håndtag bevares.",
+      "notApplied": "Ikke anvendt: {levers}",
+      "picked": "Valgt til sammenligning",
+      "removePick": "Fjern {plan}, version {n}",
+      "pickLimit": "Der kan højst sammenlignes fire versioner. Fjern en for at vælge en anden.",
+      "publishConfirm": "Udgiv dette udkast som en version, der ikke kan ændres",
+      "lever": {
+        "budgetChange": "Budgetændring på {change} fra {month}",
+        "budgetFreeze": "Budgettet fastfryses fra {month}",
+        "hiringFreeze": "Ansættelsesstop ({scope}) fra {from} til {until}",
+        "hiringFreezeOpen": "Ansættelsesstop ({scope}) fra {from}, uden slutdato",
+        "shortage": "Mangel “{label}”: {fte} årsværk mistet fra {month}",
+        "lag": "Rekrutteringstid ({scope}), i måneder: {months}",
+        "lagUnknown": "Rekrutteringstid ({scope}): ikke registreret",
+        "priority": "Mål i prioritetsrækkefølgen: {count}",
+        "scopeAll": "alle",
+        "scopeDefault": "alle andre roller",
+        "scopePool": "en kompetencepulje",
+        "scopeUnit": "enhed {name}",
+        "scopeRole": "rolle {name}",
+        "shortageScoped": "Mangel “{label}” ({scope}): {fte} årsværk mistet fra {from} til {until}",
+        "shortageScopedOpen": "Mangel “{label}” ({scope}): {fte} årsværk mistet fra {from} uden slutdato"
+      },
+      "colDiff": "Sammenlignet med den første",
+      "diffBase": "Den først valgte: de andre sammenlignes med den.",
+      "diffHeadcount": "Målantal: {change}",
+      "diffUnmet": "Udækkede årsværk: {change}",
+      "diffAdded": "Kun i denne version: {levers}",
+      "diffRemoved": "Kun i den første: {levers}",
+      "diffOrder": "Målenes prioritetsrækkefølge er forskellig.",
+      "diffSame": "Samme håndtag.",
+      "unknownLines": "Efterspørgselslinjer, der ikke kan beregnes: {count}",
+      "notAppliedWhy": "{lever} (ikke anvendt: {why})",
+      "lagMissing": "En linje med ansættelsesbehov har ingen rekrutteringstid angivet, så ingen af de ansættelser når frem til tiden.",
+      "why": {
+        "noBudget": "planen har intet budget",
+        "noUnitCost": "ingen efterspørgselslinje har en enhedsomkostning",
+        "startsLate": "den begynder efter den måned, hvor ansættelser godkendes",
+        "noLines": "planen har ingen efterspørgselslinje",
+        "matchesNone": "den matcher ingen efterspørgselslinje",
+        "noPool": "efterspørgselslinjerne nævner ingen kompetencepulje",
+        "matchesNoneThen": "den matcher ingen efterspørgselslinje i sine måneder",
+        "notTaken": "ingen efterspørgselslinje bruger den",
+        "noObjective": "ingen efterspørgselslinje understøtter et angivet mål"
       }
     }
   },
@@ -2293,7 +2358,8 @@
         "unknown": "Ukendt",
         "over": "Over planen",
         "under": "Under planen",
-        "on_plan": "På plan"
+        "on_plan": "På plan",
+        "withheld": "Tilbageholdt"
       },
       "source": {
         "pool_owner": "Puljeejer",
@@ -2302,7 +2368,11 @@
       "recordTitle": "Registrer puljens faktiske forbrug",
       "sourceRef": "URN for efterspørgselskilde",
       "actualFte": "Faktisk FTE",
-      "saveActual": "Gem faktisk forbrug"
+      "saveActual": "Gem faktisk forbrug",
+      "from": "Fra måned",
+      "to": "Til måned",
+      "badPeriod": "Vælg en første måned, der ikke ligger efter den sidste, højst {max} måneder i alt.",
+      "withheldNote": "En tilbageholdt plan omfatter for få personer til at blive vist, uden at nogen kan genkendes. Den er ikke nul."
     },
     "belowFloor": "Under bundgrænse",
     "belowFloorMonths": "under bundgrænse: {count}",
@@ -2338,7 +2408,11 @@
       "fromPool": "Fra pulje med overskud",
       "toPool": "Til overbelastet pulje",
       "qualifiedCount": "Kvalificerede medlemmer",
-      "movableFte": "Flytbare årsværk"
+      "movableFte": "Flytbare årsværk",
+      "unknownMonths": "Puljemåneder uden kendt resultat: {count}. Det vides ikke, om de har ledig kapacitet.",
+      "shortfallUnknown": "Ukendt: en partner har ikke svaret",
+      "thresholdLabel": "Grænse for ledig kapacitet (% af puljens udbud)",
+      "thresholdSave": "Gem grænsen"
     },
     "internalFirst": {
       "title": "Internt-først kontrol",
@@ -2361,8 +2435,12 @@
       "historyTitle": "Registrerede internt-først beslutninger",
       "noHistory": "Ingen beslutninger registreret endnu.",
       "matchedCol": "Matchet ledig kapacitet",
-      "decidedAt": "Besluttet"
-    }
+      "decidedAt": "Besluttet",
+      "matchedUnknown": "Matchende intern ledig kapacitet: ukendt",
+      "unknownNotice": "Det vides ikke, om der er matchende ledig kapacitet: en relevant pulje har ingen registreret efterspørgsel eller udbud i denne måned.",
+      "countedOnce": "En person i flere puljer tælles én gang, så totalen kan være mindre end summen af puljerne."
+    },
+    "floorUnknown": "Bundgrænse ukendt"
   },
   "res": {
     "title": "Robusthed",
@@ -3844,7 +3922,9 @@
       "delivered": "Leveret",
       "rejected": "Afvist (forsøges ikke igen)",
       "given_up": "Opgivet"
-    }
+    },
+    "newestOnly": "Kun de nyeste {count} leveringer vises.",
+    "pausedReplay": "Dette abonnement er sat på pause, så intet kan genafspilles til det."
   },
   "assignments": {
     "title": "Ansættelser og grader",
@@ -3859,7 +3939,8 @@
     "current": "Gældende",
     "ended": "Afsluttet",
     "gradeHeading": "Ændr eller ryd ansættelsesgrad",
-    "chooseAssignment": "Nuværende ansættelse"
+    "chooseAssignment": "Nuværende ansættelse",
+    "gradeFromTomorrow": "Denne ansættelse begyndte i dag eller er ikke begyndt endnu. Løntrinnet kan ændres eller ryddes fra dagen efter, at den er begyndt."
   },
   "analysis": {
     "lead": "Kombinér op til tre dimensioner på tværs af antal ansatte, FTE, vakancer og valgfri omkostning. Små celler og komplementære celler tilbageholdes, så skjulte celler ikke kan udledes af totaler.",
@@ -3901,7 +3982,8 @@
     "withheld": "Tilbageholdt",
     "unknown": "Ukendt",
     "grandTotal": "Hovedtotal",
-    "chartHeading": "Søjlediagram — {measure}"
+    "chartHeading": "Søjlediagram — {measure}",
+    "costNoCurrency": "Ingen omkostning vises: valutaen er ukendt eller blandet."
   },
   "planningOverview": {
     "lead": "Skrivebeskyttet oversigt beregnet ved læsning fra aktuelle data. Hvert felt angiver sin opgørelsesdato og linker til den underliggende visning.",
@@ -3921,6 +4003,7 @@
     "openPositions": "Åbn stillinger",
     "openCapacity": "Åbn kapacitet",
     "openResilience": "Åbn modstandskraft",
-    "openPlanning": "Åbn planlægning"
+    "openPlanning": "Åbn planlægning",
+    "floorUnknownPools": "Puljer med en bundgrænse, der ikke kunne kontrolleres: {count}"
   }
 }

@@ -349,11 +349,14 @@ async fn get_requisition(
     format::json(row_json(&requisition)?)
 }
 
+/// The setting that adds the optional requisition stages (WPM-R292).
+pub(crate) const OPTIONAL_STAGES_SETTING: &str =
+    "WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES";
+
 /// Whether optional requisition stages (`proposed`, `funded`, `evaluating`) are turned on (WPM-R292).
 /// Off by default for existing deployments per owner decision 2026-11-24.
 fn optional_requisition_stages() -> bool {
-    crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES")
-        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+    crate::settings::met_again(crate::settings::flag(OPTIONAL_STAGES_SETTING)).unwrap_or(false)
 }
 
 /// `POST /api/requisitions/{pid}/status` — one pipeline transition.
@@ -898,6 +901,12 @@ async fn application_stage(
             )),
         )
         .await?;
+        // The applicant record is this person's from here on, so that erasing them reaches it (WPM-D296).
+        sqlx::query("UPDATE candidates SET person_ref = $2 WHERE id = $1")
+            .bind(candidate.id)
+            .bind(&person_ref)
+            .execute(&mut *tx)
+            .await?;
         worker_pid = Some(hire);
     }
     tx.commit().await?;
@@ -1098,7 +1107,9 @@ async fn list_onboarding(
 ) -> Result<Response> {
     let worker = records::worker_by_pid(&ctx, records::parse_pid(&pid)?).await?;
     super::ensure_worker_in_scope(&ctx, &caller, &worker).await?;
-    format::json(onboarding_of(&ctx, worker.pid).await?)
+    format::json(crate::controllers::rows_json(
+        &onboarding_of(&ctx, worker.pid).await?,
+    )?)
 }
 
 /// Shared item-transition body for complete/waive.

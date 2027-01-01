@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Different dates of birth cap a match at review, however near (WPM-T910).
+
+- An Italian number written nationally keeps its leading zero and matches its international form (WPM-T910).
+
 - Raise `rust-version` to `1.99` (N-2 MSRV for stable Rust 1.101.0; WPM-T857).
 
 ## 0.3.3 (2026-12-26)

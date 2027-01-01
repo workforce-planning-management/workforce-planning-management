@@ -601,7 +601,8 @@
     "vsStart": "o gymharu â dechrau'r cyfnod",
     "escalations": "Uwchgyfeirio agored",
     "noEscalations": "Dim ar agor",
-    "oldestOpen": "hynaf: {days} diwrnod calendr"
+    "oldestOpen": "hynaf: {days} diwrnod calendr",
+    "allOrganizations": "Mae’r ffigurau’n cwmpasu pob sefydliad y gallwch ei weld"
   },
   "skillgaps": {
     "title": "Fy mylchau sgiliau",
@@ -1504,7 +1505,8 @@
       "request_a_new_link": "Gofyn am ddolen newydd",
       "missing": "Mae'r ddolen mewngofnodi hon yn colli ei thocyn.",
       "unavailable": "Ni allem gyrraedd y gwasanaeth mewngofnodi. Rhowch gynnig arall arni mewn munud.",
-      "invalid": "Mae'r ddolen mewngofnodi hon yn annilys neu wedi dod i ben."
+      "invalid": "Mae'r ddolen mewngofnodi hon yn annilys neu wedi dod i ben.",
+      "confirm": "Ni ofynnwyd am y ddolen hon yn y porwr hwn. Parhewch dim ond os gwnaethoch ofyn amdani eich hun."
     },
     "verifySso": {
       "page_title": "Dolen mewngofnodi — Rheoli Cynllunio'r Gweithlu",
@@ -1512,7 +1514,8 @@
       "request_a_new_link": "Gofyn am ddolen newydd",
       "missing": "Mae'r ddolen mewngofnodi hon yn colli ei chod.",
       "unavailable": "Ni allem gyrraedd y gwasanaeth mewngofnodi. Rhowch gynnig arall arni mewn munud.",
-      "invalid": "Mae'r ddolen mewngofnodi hon yn annilys neu wedi dod i ben."
+      "invalid": "Mae'r ddolen mewngofnodi hon yn annilys neu wedi dod i ben.",
+      "confirm": "Ni ofynnwyd am y ddolen hon yn y porwr hwn. Parhewch dim ond os gwnaethoch ofyn amdani eich hun."
     },
     "wellbeing": {
       "description": "Disgrifiad",
@@ -1627,7 +1630,22 @@
       "holder_pay_col": "Safle cyflog y deiliad",
       "difference_col": "Math o wahaniaeth",
       "grade_diff_band_differs": "Band yn wahanol",
-      "grade_diff_pay_point_differs": "Pwynt cyflog yn wahanol"
+      "grade_diff_pay_point_differs": "Pwynt cyflog yn wahanol",
+      "cover": {
+        "title": "Gweithredu dros dro: {title}",
+        "note": "Gweithredu dros dro, secondiad a llenwi interim ar y swydd hon. Nid yw’n llenwi swydd wag. Ni chaiff trefniant byth ei ddileu.",
+        "none": "Nid oes trefniant dros dro wedi’i gofnodi ar gyfer y swydd hon.",
+        "kind": "Math o drefniant",
+        "plannedEnd": "Diwrnod olaf arfaethedig",
+        "endedOn": "Diwrnod cyntaf heb y trefniant",
+        "endPlan": "Cynllun diwedd",
+        "planReturn": "Deiliad y swydd yn dychwelyd",
+        "notEnded": "Heb ei gofnodi fel wedi dod i ben",
+        "end": "Cofnodi’r diwedd",
+        "correct": "Cywiro’r diwedd",
+        "badDate": "Dewiswch ddiwrnod rhwng {from} a {to}.",
+        "endConfirm": "Cofnodi bod y trefniant hwn wedi dod i ben"
+      }
     },
     "orgshape": {
       "page_title": "Y sefydliad nawr ac fel y cynllunnir — WPM",
@@ -2277,6 +2295,53 @@
       "state": {
         "draft": "Drafft",
         "published": "Cyhoeddedig"
+      },
+      "saved": "Liferi a gadwyd ar y drafft hwn",
+      "noLevers": "Nid oes liferi wedi eu cadw.",
+      "keptNote": "Mae cadw’n newid y rhewi recriwtio i bawb a’r oedi recriwtio diofyn yn unig. Cedwir pob lifer arall.",
+      "notApplied": "Heb eu cymhwyso: {levers}",
+      "picked": "Wedi eu dewis i’w cymharu",
+      "removePick": "Tynnu {plan}, fersiwn {n}",
+      "pickLimit": "Gellir cymharu pedwar fersiwn ar y mwyaf. Tynnwch un i ddewis un arall.",
+      "publishConfirm": "Cyhoeddi’r drafft hwn yn fersiwn na ellir ei newid",
+      "lever": {
+        "budgetChange": "Newid o {change} i’r gyllideb o {month} ymlaen",
+        "budgetFreeze": "Cyllideb wedi ei rhewi o {month} ymlaen",
+        "hiringFreeze": "Rhewi recriwtio ({scope}) o {from} hyd {until}",
+        "hiringFreezeOpen": "Rhewi recriwtio ({scope}) o {from}, heb ddiwedd",
+        "shortage": "Prinder “{label}”: colli {fte} CALl o {month} ymlaen",
+        "lag": "Oedi recriwtio ({scope}), mewn misoedd: {months}",
+        "lagUnknown": "Oedi recriwtio ({scope}): heb ei gofnodi",
+        "priority": "Amcanion yn y drefn flaenoriaeth: {count}",
+        "scopeAll": "pawb",
+        "scopeDefault": "pob rôl arall",
+        "scopePool": "cronfa sgiliau",
+        "scopeUnit": "uned {name}",
+        "scopeRole": "rôl {name}",
+        "shortageScoped": "Prinder “{label}” ({scope}): colli {fte} CALl o {from} hyd {until}",
+        "shortageScopedOpen": "Prinder “{label}” ({scope}): colli {fte} CALl o {from} ymlaen, heb ddiwedd"
+      },
+      "colDiff": "O’i gymharu â’r cyntaf",
+      "diffBase": "Y cyntaf a ddewiswyd: caiff y lleill eu cymharu ag ef.",
+      "diffHeadcount": "Nifer targed: {change}",
+      "diffUnmet": "Diffyg heb ei fodloni: {change}",
+      "diffAdded": "Yn y fersiwn hwn yn unig: {levers}",
+      "diffRemoved": "Yn y cyntaf yn unig: {levers}",
+      "diffOrder": "Mae trefn blaenoriaeth yr amcanion yn wahanol.",
+      "diffSame": "Yr un liferi.",
+      "unknownLines": "Llinellau galw na ellir eu cyfrifo: {count}",
+      "notAppliedWhy": "{lever} (heb ei gymhwyso: {why})",
+      "lagMissing": "Nid oes oedi recriwtio wedi’i osod ar linell sydd angen penodiadau, felly nid yw’r un ohonynt yn cyrraedd mewn pryd.",
+      "why": {
+        "noBudget": "nid oes cyllideb gan y cynllun",
+        "noUnitCost": "nid oes cost uned ar yr un llinell alw",
+        "startsLate": "mae’n dechrau ar ôl y mis y cymeradwyir penodiadau",
+        "noLines": "nid oes llinell alw yn y cynllun",
+        "matchesNone": "nid yw’n cyfateb i’r un llinell alw",
+        "noPool": "nid yw’r llinellau galw yn enwi cronfa sgiliau",
+        "matchesNoneThen": "nid yw’n cyfateb i’r un llinell alw yn ei fisoedd",
+        "notTaken": "nid yw’r un llinell alw yn ei ddefnyddio",
+        "noObjective": "nid yw’r un llinell alw yn gwasanaethu amcan a restrir"
       }
     }
   },
@@ -2329,7 +2394,8 @@
         "unknown": "Anhysbys",
         "over": "Dros y cynllun",
         "under": "O dan y cynllun",
-        "on_plan": "Ar y cynllun"
+        "on_plan": "Ar y cynllun",
+        "withheld": "Wedi’i atal"
       },
       "source": {
         "pool_owner": "Perchennog y gronfa",
@@ -2338,7 +2404,11 @@
       "recordTitle": "Cofnodi gwirioneddol y gronfa",
       "sourceRef": "URN ffynhonnell galw",
       "actualFte": "FTE gwirioneddol",
-      "saveActual": "Cadw gwirioneddol y gronfa"
+      "saveActual": "Cadw gwirioneddol y gronfa",
+      "from": "O fis",
+      "to": "Hyd fis",
+      "badPeriod": "Dewiswch fis cyntaf nad yw’n hwyrach na’r olaf, dim mwy na {max} mis i gyd.",
+      "withheldNote": "Mae cynllun a ataliwyd yn cynnwys rhy ychydig o bobl i’w ddangos heb adnabod rhywun. Nid sero ydyw."
     },
     "belowFloor": "O dan y llawr",
     "belowFloorMonths": "o dan y llawr: {count}",
@@ -2374,7 +2444,11 @@
       "fromPool": "O gronfa sbâr",
       "toPool": "I gronfa dros gapasiti",
       "qualifiedCount": "Aelodau cymwys",
-      "movableFte": "Capasiti symudadwy"
+      "movableFte": "Capasiti symudadwy",
+      "unknownMonths": "Misoedd cronfa heb ganlyniad hysbys: {count}. Nid yw’n hysbys a oes ganddynt gapasiti dros ben.",
+      "shortfallUnknown": "Anhysbys: nid yw partner wedi ateb",
+      "thresholdLabel": "Trothwy sbâr (% o gyflenwad y gronfa)",
+      "thresholdSave": "Cadw’r trothwy"
     },
     "internalFirst": {
       "title": "Gwiriad mewnol yn gyntaf",
@@ -2397,8 +2471,12 @@
       "historyTitle": "Penderfyniadau mewnol-gyntaf wedi'u cofnodi",
       "noHistory": "Dim penderfyniadau wedi'u cofnodi eto.",
       "matchedCol": "Sbâr cydweddol",
-      "decidedAt": "Penderfynwyd ar"
-    }
+      "decidedAt": "Penderfynwyd ar",
+      "matchedUnknown": "Capasiti sbâr mewnol cydweddol: anhysbys",
+      "unknownNotice": "Nid yw’n hysbys a oes capasiti sbâr cydweddol: nid oes galw na chyflenwad wedi’i gofnodi y mis hwn i gronfa a allai fod yn berthnasol.",
+      "countedOnce": "Caiff person mewn mwy nag un gronfa ei gyfrif unwaith, felly gall y cyfanswm fod yn llai na swm y cronfeydd."
+    },
+    "floorUnknown": "Llawr anhysbys"
   },
   "res": {
     "title": "Gwydnwch",
@@ -3884,7 +3962,9 @@
       "delivered": "Wedi'i ddosbarthu",
       "rejected": "Gwrthodwyd (dim ail-ymdrech)",
       "given_up": "Wedi rhoi'r gorau iddi"
-    }
+    },
+    "newestOnly": "Dim ond y {count} dosbarthiad diweddaraf a ddangosir.",
+    "pausedReplay": "Mae’r tanysgrifiad hwn wedi’i oedi, felly ni ellir ailchwarae dim iddo."
   },
   "assignments": {
     "title": "Aseiniadau a graddau",
@@ -3899,7 +3979,8 @@
     "current": "Mewn grym",
     "ended": "Wedi dod i ben",
     "gradeHeading": "Newid neu glirio gradd aseiniad",
-    "chooseAssignment": "Aseiniad cyfredol"
+    "chooseAssignment": "Aseiniad cyfredol",
+    "gradeFromTomorrow": "Dechreuodd yr aseiniad hwn heddiw neu nid yw wedi dechrau eto. Gellir newid neu glirio ei raddfa o’r diwrnod ar ôl iddo ddechrau."
   },
   "analysis": {
     "lead": "Cyfunwch hyd at dri dimensiwn ar draws nifer staff, FTE, swyddi gwag a chost ddewisol. Cedwir celloedd bach a chelloedd ategol yn ôl fel na ellir canfod cell gudd o gyfansymiau.",
@@ -3941,7 +4022,8 @@
     "withheld": "Wedi'i gadw'n ôl",
     "unknown": "Anhysbys",
     "grandTotal": "Cyfanswm terfynol",
-    "chartHeading": "Siart bar — {measure}"
+    "chartHeading": "Siart bar — {measure}",
+    "costNoCurrency": "Ni ddangosir cost: mae’r arian cyfred yn anhysbys neu’n gymysg."
   },
   "planningOverview": {
     "lead": "Crynodeb darllen yn unig wedi'i gyfrifo wrth ddarllen o gofnodion cyfredol. Mae pob teilsen yn nodi ei dyddiad ac yn cysylltu â'r olygfa lawn.",
@@ -3961,6 +4043,7 @@
     "openPositions": "Agor swyddi",
     "openCapacity": "Agor capasiti",
     "openResilience": "Agor gwytnwch",
-    "openPlanning": "Agor cynllunio"
+    "openPlanning": "Agor cynllunio",
+    "floorUnknownPools": "Cronfeydd â llawr na ellid ei wirio: {count}"
   }
 }

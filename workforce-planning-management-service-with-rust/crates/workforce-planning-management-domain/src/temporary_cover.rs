@@ -61,6 +61,30 @@ pub fn check_cover(input: &CoverInput<'_>) -> Result<(), Vec<String>> {
     if out.is_empty() { Ok(()) } else { Err(out) }
 }
 
+/// Validate the recording of when an arrangement ended and by which plan (WPM-R291). `ended_on` is the first day without the cover.
+///
+/// # Errors
+///
+/// All validation problems found.
+pub fn check_end(
+    starts_on: Date,
+    ended_on: Date,
+    end_plan: &str,
+    today: Date,
+) -> Result<(), Vec<String>> {
+    let mut out = Vec::new();
+    if !END_PLANS.contains(&end_plan) {
+        out.push(format!("end_plan must be one of {}", END_PLANS.join(", ")));
+    }
+    if ended_on < starts_on {
+        out.push("actual_ended_on cannot be before starts_on".to_string());
+    }
+    if ended_on > today {
+        out.push("actual_ended_on cannot be in the future".to_string());
+    }
+    if out.is_empty() { Ok(()) } else { Err(out) }
+}
+
 /// One recorded temporary cover span on a post (no person names or rankings).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverSpan {
@@ -96,19 +120,43 @@ impl CoverSpan {
         true
     }
 
+    /// The days covered up to `today`, as the first and the day after the last; `None` when there are none. A planned end is the
+    /// last day of cover, an actual end is the first day without it, and today is not yet counted (as [`Self::is_active_on`] reads
+    /// both ends).
+    fn days_covered(&self, today: Date) -> Option<(Date, Date)> {
+        let until = match (self.actual_ended_on, self.ends_on) {
+            (Some(actual), _) => actual.min(today),
+            (None, Some(planned)) => planned.tomorrow().map_or(today, |next| next.min(today)),
+            (None, None) => today,
+        };
+        (self.starts_on < until).then_some((self.starts_on, until))
+    }
+
     /// Calendar days covered up to `today` (0 if not yet started).
     #[must_use]
     pub fn calendar_days_as_of(&self, today: Date) -> i64 {
-        if self.starts_on > today {
-            return 0;
-        }
-        let effective_end = match (self.actual_ended_on, self.ends_on) {
-            (Some(actual), _) => actual.min(today),
-            (None, Some(planned)) => planned.min(today),
-            (None, None) => today,
-        };
-        crate::dates::days_between(self.starts_on, effective_end).max(0)
+        self.days_covered(today)
+            .map_or(0, |(from, until)| crate::dates::days_between(from, until))
     }
+}
+
+/// Calendar days on which at least one of `spans` covered the post: a day covered twice counts once.
+fn days_of_any<'a>(spans: impl IntoIterator<Item = &'a CoverSpan>, today: Date) -> i64 {
+    let mut ranges: Vec<(Date, Date)> = spans
+        .into_iter()
+        .filter_map(|s| s.days_covered(today))
+        .collect();
+    ranges.sort_unstable();
+    let mut total = 0_i64;
+    let mut counted_to: Option<Date> = None;
+    for (from, until) in ranges {
+        let from = counted_to.map_or(from, |seen| from.max(seen));
+        if from < until {
+            add_i64(&mut total, crate::dates::days_between(from, until));
+            counted_to = Some(until);
+        }
+    }
+    total
 }
 
 /// Per-category cover totals (never merged across `acting_up`, `secondment`, `interim`).
@@ -118,7 +166,7 @@ pub struct CategoryCover {
     pub arrangements: usize,
     /// Number currently active on `today`.
     pub active: usize,
-    /// Total elapsed calendar days in this category.
+    /// Elapsed calendar days on which a post was covered in this category (a day covered twice counts once).
     pub calendar_days: i64,
 }
 
@@ -133,7 +181,8 @@ pub struct PostCoverSummary {
     pub by_category: BTreeMap<String, CategoryCover>,
     /// Total arrangements (including renewals) across all categories and people covering this post.
     pub total_arrangements: usize,
-    /// Total elapsed calendar days covered on this post across all renewals and people.
+    /// Elapsed calendar days on which this post was covered, across all renewals, people and categories. A day covered twice
+    /// counts once, so this can be less than the categories added up.
     pub total_calendar_days: i64,
     /// Planned end date of the current active arrangement, if any.
     pub current_ends_on: Option<Date>,
@@ -168,12 +217,10 @@ fn empty_categories() -> BTreeMap<String, CategoryCover> {
 pub fn summarize_post(spans: &[CoverSpan], today: Date) -> PostCoverSummary {
     let mut by_category = empty_categories();
     let mut total_arrangements = 0_usize;
-    let mut total_calendar_days = 0_i64;
     let mut current_ends_on: Option<Date> = None;
     let mut current_end_plan: Option<String> = None;
 
     for span in spans {
-        let days = span.calendar_days_as_of(today);
         let active = span.is_active_on(today);
         let entry = by_category.entry(span.category.clone()).or_default();
         bump_usize(&mut entry.arrangements);
@@ -182,10 +229,12 @@ pub fn summarize_post(spans: &[CoverSpan], today: Date) -> PostCoverSummary {
             current_ends_on = span.ends_on;
             current_end_plan = Some(span.end_plan.clone());
         }
-        add_i64(&mut entry.calendar_days, days);
         bump_usize(&mut total_arrangements);
-        add_i64(&mut total_calendar_days, days);
     }
+    for (category, entry) in &mut by_category {
+        entry.calendar_days = days_of_any(spans.iter().filter(|s| &s.category == category), today);
+    }
+    let total_calendar_days = days_of_any(spans, today);
 
     PostCoverSummary {
         unit: "calendar_days",
@@ -236,14 +285,18 @@ pub fn summarize_organization(posts: &[Vec<CoverSpan>], today: Date) -> Organiza
         if !spans.is_empty() {
             bump_usize(&mut posts_with_cover);
         }
+        add_i64(&mut total_calendar_days, days_of_any(spans, today));
+        for (category, entry) in &mut by_category {
+            add_i64(
+                &mut entry.calendar_days,
+                days_of_any(spans.iter().filter(|s| &s.category == category), today),
+            );
+        }
         for span in spans {
-            let days = span.calendar_days_as_of(today);
             let active = span.is_active_on(today);
             let entry = by_category.entry(span.category.clone()).or_default();
             bump_usize(&mut entry.arrangements);
-            add_i64(&mut entry.calendar_days, days);
             bump_usize(&mut total_arrangements);
-            add_i64(&mut total_calendar_days, days);
             if active {
                 bump_usize(&mut entry.active);
                 bump_usize(&mut total_active);
@@ -415,7 +468,7 @@ mod tests {
             end_plan: "abolish".into(),
         };
         assert!(!expired.is_active_on(d(2026, 12, 1)));
-        assert_eq!(expired.calendar_days_as_of(d(2026, 12, 1)), 151);
+        assert_eq!(expired.calendar_days_as_of(d(2026, 12, 1)), 152);
 
         let open_ended = CoverSpan {
             category: "secondment".into(),
@@ -431,6 +484,55 @@ mod tests {
             summarize_organization(&[vec![], vec![future, expired, open_ended]], d(2026, 12, 1));
         assert_eq!(report.posts_with_cover, 1);
         assert_eq!(report.total_active, 1);
-        assert_eq!(report.total_calendar_days, 161);
+        assert_eq!(report.total_calendar_days, 162);
+    }
+
+    fn span(starts_on: Date, ends_on: Option<Date>, ended: Option<Date>) -> CoverSpan {
+        CoverSpan {
+            category: "acting_up".into(),
+            starts_on,
+            ends_on,
+            actual_ended_on: ended,
+            end_plan: "recruit".into(),
+        }
+    }
+
+    #[test]
+    fn the_planned_end_day_is_covered_and_a_day_covered_twice_counts_once() {
+        // WPM-R291, WPM-T876: `ends_on` is the last day of cover, and the figure is time the post was covered.
+        let quarters = [
+            span(d(2026, 1, 1), Some(d(2026, 3, 31)), None),
+            span(d(2026, 4, 1), Some(d(2026, 6, 30)), None),
+            span(d(2026, 7, 1), Some(d(2026, 9, 30)), None),
+        ];
+        let summary = summarize_post(&quarters, d(2026, 12, 31));
+        assert_eq!(summary.total_calendar_days, 273);
+        assert_eq!(summary.by_category["acting_up"].calendar_days, 273);
+
+        let twice = [quarters[0].clone(), quarters[0].clone()];
+        let summary = summarize_post(&twice, d(2026, 12, 31));
+        assert_eq!(summary.total_calendar_days, 90);
+        assert_eq!(summary.by_category["acting_up"].calendar_days, 90);
+        assert_eq!(summary.total_arrangements, 2);
+
+        // Two categories over the same days: each shows its own, the post was covered once.
+        let mut secondment = quarters[0].clone();
+        secondment.category = "secondment".into();
+        let report =
+            summarize_organization(&[vec![quarters[0].clone(), secondment]], d(2026, 12, 31));
+        assert_eq!(report.by_category["acting_up"].calendar_days, 90);
+        assert_eq!(report.by_category["secondment"].calendar_days, 90);
+        assert_eq!(report.total_calendar_days, 90);
+    }
+
+    #[test]
+    fn an_end_is_recorded_from_the_start_up_to_today_with_a_known_plan() {
+        // WPM-R291, WPM-T876.
+        let (start, today) = (d(2026, 1, 1), d(2026, 12, 1));
+        assert_eq!(check_end(start, start, "return", today), Ok(()));
+        assert_eq!(check_end(start, today, "abolish", today), Ok(()));
+        assert!(check_end(start, d(2025, 12, 31), "return", today).is_err());
+        assert!(check_end(start, d(2026, 12, 2), "return", today).is_err());
+        assert!(check_end(start, today, "someday", today).is_err());
     }
 }

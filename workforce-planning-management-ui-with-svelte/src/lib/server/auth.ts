@@ -79,13 +79,22 @@ export function verifySso(fetchFn: FetchFn, code: string): Promise<Response> {
 }
 
 /** Exchange the opaque session id for a short-lived PASETO (server-to-
- *  server; sends the session as a `Cookie` header). `null` if invalid. */
+ *  server; sends the session as a `Cookie` header). `null` only when the
+ *  service refuses the session (401 or 403): any other failed answer says
+ *  nothing about who is signed in, and throws {@link AuthUnavailable}. */
 export function exchangeToken(
   fetchFn: FetchFn,
   sid: string,
   csrf?: string | null,
 ): Promise<string | null> {
-  return client.exchangeToken(fetchFn, sid, csrf);
+  const refusalsOnly: FetchFn = async (input, init) => {
+    const res = await fetchFn(input, init);
+    if (!res.ok && res.status !== 401 && res.status !== 403) {
+      throw new AuthUnavailable(`it answered ${res.status}`, res.status);
+    }
+    return res;
+  };
+  return client.exchangeToken(refusalsOnly, sid, csrf);
 }
 
 /** Revoke the session server-side (best-effort) before the cookie clear. */

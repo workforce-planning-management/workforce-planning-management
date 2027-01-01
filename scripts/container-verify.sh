@@ -15,6 +15,86 @@
 #   scripts/container-verify.sh --self-test
 set -euo pipefail
 
+# The publication (WPM-R333, WPM-D311), against a registry and an engine made of files: by digest, and never over a
+# released version.
+run_publish_self_test() {
+  local tmp="$1"
+  cat >"$tmp/skopeo" <<'PY'
+#!/usr/bin/env python3
+import hashlib, os, sys, tarfile, json
+from pathlib import Path
+
+registry = Path(os.environ["FAKE_REGISTRY"])
+registry.mkdir(exist_ok=True)
+args = [a for a in sys.argv[1:] if not a.startswith(("--src-tls", "--dest-tls", "--tls"))]
+held = lambda ref: registry / ref.removeprefix("docker://").replace("/", "_")
+if args[0] == "inspect":
+    if not held(args[-1]).is_file():
+        sys.exit("manifest unknown")
+    sys.stdout.buffer.write(held(args[-1]).read_bytes())
+    sys.exit(0)
+source, target = args[-2], args[-1]
+if source.startswith("oci-archive:"):
+    with tarfile.open(source.removeprefix("oci-archive:")) as tf:
+        digest = json.load(tf.extractfile("index.json"))["manifests"][0]["digest"]
+        data = tf.extractfile("blobs/" + digest.replace(":", "/")).read()
+    if os.environ.get("RECOMPRESSES"):
+        data += b" "
+else:
+    data = held(source).read_bytes()
+held(target).write_bytes(data)
+with open(registry / "pushes", "a") as log:
+    print(target, file=log)
+if "--digestfile" in args:
+    Path(args[args.index("--digestfile") + 1]).write_text("sha256:" + hashlib.sha256(data).hexdigest())
+PY
+  cat >"$tmp/engine" <<'PY'
+#!/usr/bin/env python3
+import hashlib, json, os, sys
+from pathlib import Path
+
+registry = Path(os.environ["FAKE_REGISTRY"])
+args = [a for a in sys.argv[2:] if not a.startswith(("--tls", "--all"))]
+held = lambda ref: registry / ref.removeprefix("docker://").replace("/", "_")
+listing = lambda name: registry / ("list_" + name.replace("/", "_"))
+if args[0] == "create":
+    listing(args[1]).write_text("")
+elif args[0] == "add":
+    with open(listing(args[1]), "a") as f:
+        print("sha256:" + hashlib.sha256(held(args[2]).read_bytes()).hexdigest(), file=f)
+elif args[0] == "push":
+    held(args[2]).write_text(json.dumps({"manifests": [{"digest": d} for d in listing(args[1]).read_text().split()]}))
+    with open(registry / "pushes", "a") as log:
+        print(args[2], file=log)
+PY
+  chmod +x "$tmp/skopeo" "$tmp/engine"
+  publish() {
+    FAKE_REGISTRY="$tmp/registry" SKOPEO="$tmp/skopeo" CONTAINER_ENGINE="$tmp/engine" \
+      bash "$(dirname "$0")/container-publish.sh" --bundle "$tmp/whole" --registry localhost:5000/test \
+      --arch amd64 --arch arm64 --allowed-signers "$tmp/allowed_signers" \
+      --signer-identity selftest@example.org >"$tmp/out" 2>&1
+  }
+  local version_tag="$tmp/registry/localhost:5000_test_wpm-api:v0.1.0"
+  # A copy that does not keep the signed digest stops before any version tag.
+  if RECOMPRESSES=1 publish; then echo "self-test FAIL: a changed digest was published" >&2; exit 1; fi
+  grep -q 'not the signed' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+  if grep -q ':v0.1.0' "$tmp/registry/pushes"; then echo "self-test FAIL: version tag added" >&2; exit 1; fi
+  # A whole release is published, the version tags last; running it again finishes it.
+  rm -rf "$tmp/registry"
+  publish || { cat "$tmp/out" >&2; exit 1; }
+  test -f "$version_tag"
+  grep -q ':abc-amd64$' <<<"$(head -n 1 "$tmp/registry/pushes")"
+  grep -q ':v0.1.0$' <<<"$(tail -n 1 "$tmp/registry/pushes")"
+  publish || { cat "$tmp/out" >&2; exit 1; }
+  # A version that serves other images is never moved, and nothing is pushed.
+  echo '{"manifests":[{"digest":"sha256:other"}]}' >"$version_tag"
+  : >"$tmp/registry/pushes"
+  if publish; then echo "self-test FAIL: a released version was moved" >&2; exit 1; fi
+  grep -q 'already exists and serves other images' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+  test ! -s "$tmp/registry/pushes"
+  grep -q 'sha256:other' "$version_tag"
+}
+
 run_self_test() {
   local tmp
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/wpm-verify-selftest.XXXXXX")"
@@ -101,12 +181,12 @@ PY
   fi
   # 5. Two valid architectures from different commits, plus an arm64 image labelled amd64.
   local label dest
-  for label in arm64 amd64 wrong; do
+  for label in arm64 amd64 wrong whole-arm64 whole-amd64; do
     dest="$tmp/pair"
-    if [ "$label" = wrong ]; then
-      dest="$tmp/wrong"
-      label=amd64
-    fi
+    case "$label" in
+      wrong) dest="$tmp/wrong"; label=amd64 ;;
+      whole-*) dest="$tmp/whole"; label="${label#whole-}" ;;
+    esac
     python3 - "$tmp/bundle" "$dest" "$label" <<'PY'
 import hashlib, io, json, sys, tarfile
 from pathlib import Path
@@ -118,7 +198,11 @@ def sha(b: bytes) -> str:
 
 manifest = json.loads((source / "release-manifest.json").read_text())
 for key, entry in manifest["images"].items():
-    cfg = json.dumps({"os": "linux", "architecture": "arm64" if out.name == "wrong" else label}).encode()
+    # The "pair" bundle mixes two commits, to be refused; the "whole" one is a release as it should be.
+    mixed = out.name == "pair" and label == "arm64"
+    revision = "def" if mixed else manifest["revision"]
+    labels = {"org.opencontainers.image.version": manifest["version"], "org.opencontainers.image.revision": revision}
+    cfg = json.dumps({"os": "linux", "architecture": "arm64" if out.name == "wrong" else label, "config": {"Labels": labels}}).encode()
     man = json.dumps({"schemaVersion": 2, "config": {"digest": f"sha256:{sha(cfg)}"}, "layers": []}).encode()
     idx = json.dumps({"schemaVersion": 2, "manifests": [{"digest": f"sha256:{sha(man)}"}]}).encode()
     arc = out / f"{key}-{label}.oci.tar"
@@ -137,8 +221,7 @@ for key, entry in manifest["images"].items():
     entry.update(archive=arc.name, archive_sha256=sha(arc.read_bytes()), manifest_digest=f"sha256:{sha(man)}",
                  sbom=sbom.name, provenance=prov.name, provenance_sha256=sha(prov.read_bytes()))
 manifest["architecture"] = label
-if label == "arm64":
-    manifest["revision"] = "def"
+manifest["revision"] = revision
 (out / f"release-manifest-{label}.json").write_text(json.dumps(manifest))
 PY
   WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="$tmp/key" \
@@ -149,13 +232,32 @@ PY
     echo "self-test FAIL: an arm64 image accepted as amd64" >&2; exit 1
   fi
   grep -q 'holds a linux/arm64 image, not linux/amd64' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+  # An image labelled for another commit than the signed manifest says is refused.
+  python3 - "$tmp/bundle" "$tmp/mislabelled" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+
+source, out = Path(sys.argv[1]), Path(sys.argv[2])
+shutil.copytree(source, out)
+manifest = json.loads((out / "release-manifest.json").read_text())
+manifest["revision"] = "zzz"
+(out / "release-manifest.json").write_text(json.dumps(manifest))
+PY
+  rm -f "$tmp/mislabelled/release-manifest.json.sig"
+  ssh-keygen -Y sign -f "$tmp/key" -n wpm-container-release "$tmp/mislabelled/release-manifest.json" >/dev/null 2>&1
+  if bash "$0" --bundle "$tmp/mislabelled" --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >"$tmp/out" 2>&1; then
+    echo "self-test FAIL: a wrong revision label accepted" >&2; exit 1
+  fi
+  grep -q "image label revision is 'abc', not 'zzz'" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
   # A mixed release must fail before loading or pushing anything.
-  if CONTAINER_ENGINE=false bash "$(dirname "$0")/container-publish.sh" --bundle "$tmp/pair" \
+  if SKOPEO=false CONTAINER_ENGINE=false bash "$(dirname "$0")/container-publish.sh" --bundle "$tmp/pair" \
     --registry localhost:5000/test --arch amd64 --arch arm64 --allowed-signers "$tmp/allowed_signers" \
     --signer-identity selftest@example.org >"$tmp/out" 2>&1; then
     echo "self-test FAIL: mixed revisions accepted" >&2; exit 1
   fi
   grep -q 'is for 0.1.0 def, not 0.1.0 abc' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+
+  run_publish_self_test "$tmp"
 
   # Repackaging one architecture only clears that architecture's outputs.
   touch "$tmp/pair/scan-summary-amd64.txt" "$tmp/pair/keep.sig"
@@ -166,7 +268,7 @@ PY
   test -f "$tmp/pair/keep.sig"
   test ! -f "$tmp/pair/scan-summary-amd64.txt"
   bash "$0" --bundle "$tmp/pair" --arch arm64 --allowed-signers "$tmp/allowed_signers" --signer-identity selftest@example.org >/dev/null
-  echo "self-test ok: offline verification passed valid bundles and rejected wrong key, tampered SBOM, tampered archive, and wrong architecture"
+  echo "self-test ok: offline verification passed valid bundles and rejected wrong key, tampered SBOM, tampered archive, and wrong architecture; publication keeps the signed digests and moves no released version"
 }
 
 if [ "${1:-}" = "--self-test" ]; then
@@ -271,13 +373,18 @@ for key in ("wpm-api", "wpm-ui"):
                 if got != expected:
                     sys.exit(f"{key}: corrupted OCI blob {norm}")
 
-    if arch:
-        with tarfile.open(arc, "r:*") as tf:
-            def blob(digest):
-                return json.load(tf.extractfile("blobs/" + digest.replace(":", "/")))
-            config = blob(blob(entry["manifest_digest"])["config"]["digest"])
-        if (config.get("os"), config.get("architecture")) != ("linux", arch):
-            sys.exit(f"{key}: holds a {config.get('os')}/{config.get('architecture')} image, not linux/{arch}")
+    with tarfile.open(arc, "r:*") as tf:
+        def blob(digest):
+            return json.load(tf.extractfile("blobs/" + digest.replace(":", "/")))
+        config = blob(blob(entry["manifest_digest"])["config"]["digest"])
+    if arch and (config.get("os"), config.get("architecture")) != ("linux", arch):
+        sys.exit(f"{key}: holds a {config.get('os')}/{config.get('architecture')} image, not linux/{arch}")
+    # The image says which version and commit it was built from; it must be the ones the signed manifest says.
+    labels = (config.get("config") or {}).get("Labels") or {}
+    for label, field in (("version", "version"), ("revision", "revision")):
+        found = labels.get(f"org.opencontainers.image.{label}")
+        if found != manifest[field]:
+            sys.exit(f"{key}: image label {label} is {found!r}, not {manifest[field]!r}")
 
     prov_data = json.loads(prov.read_text(encoding="utf-8"))
     if prov_data.get("_type") != "https://in-toto.io/Statement/v1" or prov_data.get("predicateType") != "https://slsa.dev/provenance/v1":

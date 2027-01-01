@@ -596,7 +596,8 @@
     "vsStart": "기간 시작 대비",
     "escalations": "미해결 에스컬레이션",
     "noEscalations": "미해결 없음",
-    "oldestOpen": "가장 오래된 것은 달력 일 {days}일"
+    "oldestOpen": "가장 오래된 것은 달력 일 {days}일",
+    "allOrganizations": "수치는 볼 수 있는 모든 조직을 포함합니다"
   },
   "skillgaps": {
     "title": "내 기술 격차",
@@ -1464,7 +1465,8 @@
       "request_a_new_link": "새 링크 요청",
       "missing": "이 로그인 링크에 토큰이 없습니다.",
       "unavailable": "로그인 서비스에 연결하지 못했습니다. 잠시 후 다시 시도하세요.",
-      "invalid": "이 로그인 링크가 유효하지 않거나 만료되었습니다."
+      "invalid": "이 로그인 링크가 유효하지 않거나 만료되었습니다.",
+      "confirm": "이 링크는 이 브라우저에서 요청한 것이 아닙니다. 직접 요청한 경우에만 계속하세요."
     },
     "verifySso": {
       "page_title": "로그인 링크 — 인력 계획 관리",
@@ -1472,7 +1474,8 @@
       "request_a_new_link": "새 링크 요청",
       "missing": "이 로그인 링크에 코드가 없습니다.",
       "unavailable": "로그인 서비스에 연결하지 못했습니다. 잠시 후 다시 시도하세요.",
-      "invalid": "이 로그인 링크가 유효하지 않거나 만료되었습니다."
+      "invalid": "이 로그인 링크가 유효하지 않거나 만료되었습니다.",
+      "confirm": "이 링크는 이 브라우저에서 요청한 것이 아닙니다. 직접 요청한 경우에만 계속하세요."
     },
     "wellbeing": {
       "description": "설명",
@@ -1587,7 +1590,22 @@
       "holder_pay_col": "재직자 급여 위치",
       "difference_col": "차이 유형",
       "grade_diff_band_differs": "밴드 차이",
-      "grade_diff_pay_point_differs": "호봉 차이"
+      "grade_diff_pay_point_differs": "호봉 차이",
+      "cover": {
+        "title": "임시 대행: {title}",
+        "note": "이 직위의 직무 대행, 파견, 임시 대행입니다. 대행은 결원을 채우지 않습니다. 기록은 삭제되지 않습니다.",
+        "none": "이 직위에 기록된 임시 대행이 없습니다.",
+        "kind": "대행 유형",
+        "plannedEnd": "예정 마지막 날",
+        "endedOn": "대행이 없는 첫날",
+        "endPlan": "종료 계획",
+        "planReturn": "원 담당자 복귀",
+        "notEnded": "종료 기록 없음",
+        "end": "종료 기록",
+        "correct": "종료 정정",
+        "badDate": "{from}부터 {to} 사이의 날짜를 선택하세요.",
+        "endConfirm": "이 대행이 종료되었음을 기록합니다"
+      }
     },
     "orgshape": {
       "page_title": "현재 조직과 계획된 조직 — WPM",
@@ -2232,6 +2250,53 @@
       "state": {
         "draft": "초안",
         "published": "발행됨"
+      },
+      "saved": "이 초안에 저장된 레버",
+      "noLevers": "저장된 레버가 없습니다.",
+      "keptNote": "저장하면 전체 대상 채용 동결과 기본 채용 소요 기간만 바뀝니다. 다른 레버는 모두 유지됩니다.",
+      "notApplied": "적용되지 않음: {levers}",
+      "picked": "비교 대상으로 선택됨",
+      "removePick": "{plan} 버전 {n} 제거",
+      "pickLimit": "최대 네 개 버전까지 비교할 수 있습니다. 다른 버전을 고르려면 하나를 제거하세요.",
+      "publishConfirm": "이 초안을 변경할 수 없는 버전으로 발행",
+      "lever": {
+        "budgetChange": "{month}부터 예산 {change} 변경",
+        "budgetFreeze": "{month}부터 예산 동결",
+        "hiringFreeze": "{from}부터 {until}까지 채용 동결({scope})",
+        "hiringFreezeOpen": "{from}부터 채용 동결({scope}), 종료 없음",
+        "shortage": "부족 “{label}”: {month}부터 {fte} FTE 감소",
+        "lag": "채용 소요 기간({scope}), 개월: {months}",
+        "lagUnknown": "채용 소요 기간({scope}): 기록 없음",
+        "priority": "우선순위에 있는 목표: {count}",
+        "scopeAll": "전체",
+        "scopeDefault": "그 밖의 모든 역할",
+        "scopePool": "역량 풀",
+        "scopeUnit": "부서 {name}",
+        "scopeRole": "역할 {name}",
+        "shortageScoped": "부족 “{label}”({scope}): {from}부터 {until}까지 {fte} FTE 감소",
+        "shortageScopedOpen": "부족 “{label}”({scope}): {from}부터 {fte} FTE 감소, 종료 없음"
+      },
+      "colDiff": "첫 번째와 비교",
+      "diffBase": "처음 선택한 것: 나머지는 이것과 비교합니다.",
+      "diffHeadcount": "목표 인원: {change}",
+      "diffUnmet": "미충족 FTE: {change}",
+      "diffAdded": "이 버전에만: {levers}",
+      "diffRemoved": "첫 번째에만: {levers}",
+      "diffOrder": "목표의 우선순위가 다릅니다.",
+      "diffSame": "같은 조건입니다.",
+      "unknownLines": "계산할 수 없는 수요 항목: {count}",
+      "notAppliedWhy": "{lever} (적용되지 않음: {why})",
+      "lagMissing": "채용이 필요한 항목에 채용 소요 기간이 없어 해당 채용은 제때 이루어지지 않습니다.",
+      "why": {
+        "noBudget": "계획에 예산이 없습니다",
+        "noUnitCost": "단가가 있는 수요 항목이 없습니다",
+        "startsLate": "채용이 승인되는 달 이후에 시작합니다",
+        "noLines": "계획에 수요 항목이 없습니다",
+        "matchesNone": "일치하는 수요 항목이 없습니다",
+        "noPool": "수요 항목에 역량 풀이 지정되어 있지 않습니다",
+        "matchesNoneThen": "해당 기간에 일치하는 수요 항목이 없습니다",
+        "notTaken": "이를 사용하는 수요 항목이 없습니다",
+        "noObjective": "목록의 목표에 기여하는 수요 항목이 없습니다"
       }
     }
   },
@@ -2284,7 +2349,8 @@
         "unknown": "미상",
         "over": "계획 초과",
         "under": "계획 미만",
-        "on_plan": "계획 일치"
+        "on_plan": "계획 일치",
+        "withheld": "비공개"
       },
       "source": {
         "pool_owner": "풀 담당자",
@@ -2293,7 +2359,11 @@
       "recordTitle": "풀 실적 기록",
       "sourceRef": "수요 출처 URN",
       "actualFte": "실적 FTE",
-      "saveActual": "풀 실적 저장"
+      "saveActual": "풀 실적 저장",
+      "from": "시작 월",
+      "to": "종료 월",
+      "badPeriod": "마지막 달보다 늦지 않은 첫 달을 고르세요. 전체는 최대 {max}개월입니다.",
+      "withheldNote": "비공개된 계획은 인원이 너무 적어 표시하면 누군가가 식별됩니다. 0이 아닙니다."
     },
     "belowFloor": "하한 미달",
     "belowFloorMonths": "하한 미달: {count}",
@@ -2329,7 +2399,11 @@
       "fromPool": "여유 풀에서",
       "toPool": "초과 풀로",
       "qualifiedCount": "자격 인원",
-      "movableFte": "이동 가능 FTE"
+      "movableFte": "이동 가능 FTE",
+      "unknownMonths": "결과를 알 수 없는 풀-월: {count}. 여유 역량이 있는지는 알 수 없습니다.",
+      "shortfallUnknown": "알 수 없음: 파트너가 응답하지 않았습니다",
+      "thresholdLabel": "여유 기준(풀 공급의 %)",
+      "thresholdSave": "기준 저장"
     },
     "internalFirst": {
       "title": "내부 우선 확인",
@@ -2352,8 +2426,12 @@
       "historyTitle": "기록된 내부 우선 결정",
       "noHistory": "기록된 결정이 아직 없습니다.",
       "matchedCol": "일치 여유 FTE",
-      "decidedAt": "결정 시각"
-    }
+      "decidedAt": "결정 시각",
+      "matchedUnknown": "일치하는 내부 여유: 알 수 없음",
+      "unknownNotice": "일치하는 여유가 있는지 알 수 없습니다. 관련될 수 있는 풀에 이번 달 수요나 공급 기록이 없습니다.",
+      "countedOnce": "여러 풀에 속한 사람은 한 번만 세므로 합계가 풀의 총합보다 작을 수 있습니다."
+    },
+    "floorUnknown": "하한 미상"
   },
   "res": {
     "title": "회복 탄력성",
@@ -3834,7 +3912,9 @@
       "delivered": "전송 완료",
       "rejected": "거부됨 (재시도 안 함)",
       "given_up": "전송 포기"
-    }
+    },
+    "newestOnly": "최신 전송 {count}건만 표시합니다.",
+    "pausedReplay": "이 구독은 일시 중지되어 있어 다시 보낼 수 없습니다."
   },
   "assignments": {
     "title": "배치 및 등급",
@@ -3849,7 +3929,8 @@
     "current": "유효",
     "ended": "종료됨",
     "gradeHeading": "배치 등급 변경 또는 해제",
-    "chooseAssignment": "현재 배치"
+    "chooseAssignment": "현재 배치",
+    "gradeFromTomorrow": "이 배정은 오늘 시작했거나 아직 시작하지 않았습니다. 등급은 시작 다음 날부터 변경하거나 지울 수 있습니다."
   },
   "analysis": {
     "lead": "인원, FTE, 결원 및 선택적 비용에 대해 최대 세 가지 차원을 조합해 분석합니다. 합계에서 숨겨진 셀을 역산할 수 없도록 소규모 셀과 보완 셀을 비공개 처리합니다.",
@@ -3891,7 +3972,8 @@
     "withheld": "비공개",
     "unknown": "미상",
     "grandTotal": "총합계",
-    "chartHeading": "막대 차트 — {measure}"
+    "chartHeading": "막대 차트 — {measure}",
+    "costNoCurrency": "비용을 표시하지 않습니다: 통화를 알 수 없거나 섞여 있습니다."
   },
   "planningOverview": {
     "lead": "현재 기록에서 조회 시 계산되는 읽기 전용 요약입니다. 각 타일에 기준일과 상세 화면 링크가 표시됩니다.",
@@ -3911,6 +3993,7 @@
     "openPositions": "직위 열기",
     "openCapacity": "역량 열기",
     "openResilience": "회복탄력성 열기",
-    "openPlanning": "인력 계획 열기"
+    "openPlanning": "인력 계획 열기",
+    "floorUnknownPools": "하한을 확인할 수 없었던 풀: {count}"
   }
 }

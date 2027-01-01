@@ -8,11 +8,14 @@
 
 import type { RequestHandler } from "./$types";
 import { ssoStartUrl } from "#lib/server/auth.js";
+import { markSigninBegun } from "#lib/server/signin-state.js";
 import { WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL } from "#lib/server/config.js";
 
 // SvelteKit's `redirect()` refuses an external address (the authentication service is another origin),
 // so the 303 is returned as a plain response.
-export const GET: RequestHandler = ({ url }) => {
+export const GET: RequestHandler = ({ url, cookies }) => {
+  // Not a session: only that this browser began a sign-in, so its return is taken at once (WPM-D314).
+  markSigninBegun(cookies, url);
   const origin = (
     WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL || url.origin
   ).replace(/\/+$/, "");

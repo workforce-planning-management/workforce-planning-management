@@ -7,11 +7,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { load } from "../../src/routes/verify/+page.server";
 
-// `cookies.set` is never called on any of these error branches (it only
-// runs after a successful upstream response), so a no-op stub is enough.
-const cookies = { set: vi.fn() } as unknown as Parameters<
-  typeof load
->[0]["cookies"];
+// This browser asked for the link, so it is spent at once. `cookies.set` is never called on any of these error branches
+// (it only runs after a successful upstream response), so a no-op stub is enough.
+const cookies = {
+  get: vi.fn().mockReturnValue("1"),
+  set: vi.fn(),
+} as unknown as Parameters<typeof load>[0]["cookies"];
 
 describe("verify load", () => {
   it("returns missingToken when no token is present", async () => {

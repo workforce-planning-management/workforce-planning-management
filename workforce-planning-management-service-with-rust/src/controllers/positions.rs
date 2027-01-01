@@ -1248,6 +1248,80 @@ async fn create_temporary_cover(
     format::json(json!({ "pid": cover_pid, "position_pid": position.pid }))
 }
 
+#[derive(Debug, Deserialize)]
+struct EndCoverPayload {
+    actual_ended_on: Date,
+    end_plan: String,
+}
+
+/// `POST /api/temporary-covers/{pid}/end` — record when a cover arrangement ended and by which plan (WPM-R291, WPM-D131), or correct
+/// that. The arrangement is never deleted; what was there before is kept in the audit entry, written in the same transaction.
+#[debug_handler]
+async fn end_temporary_cover(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<Uuid>,
+    Json(payload): Json<EndCoverPayload>,
+) -> Result<Response> {
+    // An arrangement's organization never changes, so it is read and checked before the transaction opens.
+    let organization = sqlx::query_scalar!(
+        "SELECT organization_ref FROM position_temporary_covers WHERE pid = $1",
+        pid,
+    )
+    .fetch_optional(db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
+    ensure_org_in_scope(&ctx, &caller, &organization).await?;
+    let mut tx = db::pool(&ctx).begin().await?;
+    let cover = sqlx::query!(
+        r#"SELECT position_pid, end_plan,
+                  starts_on AS "starts_on: SqlDate",
+                  actual_ended_on AS "actual_ended_on: SqlDate"
+             FROM position_temporary_covers WHERE pid = $1 FOR UPDATE"#,
+        pid,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    temporary_cover::check_end(
+        cover.starts_on.get(),
+        payload.actual_ended_on,
+        &payload.end_plan,
+        crate::dates::today(),
+    )
+    .map_err(|errs| unprocessable(&errs.join("; ")))?;
+    sqlx::query!(
+        "UPDATE position_temporary_covers SET actual_ended_on = $2, end_plan = $3, updated_at = now() WHERE pid = $1",
+        pid,
+        SqlDate(payload.actual_ended_on),
+        payload.end_plan,
+    )
+    .execute(&mut *tx)
+    .await?;
+    db::audit(
+        &mut tx,
+        "position",
+        cover.position_pid,
+        "position_temporary_cover_ended",
+        caller.actor(),
+        Some(json!({
+            "cover_pid": pid,
+            "actual_ended_on": payload.actual_ended_on.to_string(),
+            "end_plan": payload.end_plan,
+            "was_ended_on": cover.actual_ended_on.map(|d| d.get().to_string()),
+            "was_end_plan": cover.end_plan,
+        })),
+    )
+    .await?;
+    tx.commit().await?;
+    format::json(json!({
+        "pid": pid,
+        "position_pid": cover.position_pid,
+        "actual_ended_on": payload.actual_ended_on.to_string(),
+        "end_plan": payload.end_plan,
+    }))
+}
+
 /// `GET /api/positions/{pid}/temporary-covers` — list temporary cover spans on one post with whole-length
 /// totals across renewals and each category kept separate (WPM-R291, WPM-D131). Names no person.
 #[debug_handler]
@@ -1369,7 +1443,9 @@ struct GradeDiffRow {
     holder_step: Option<i32>,
 }
 
-fn summarize_grade_differences(rows: &[GradeDiffRow]) -> (serde_json::Value, Vec<serde_json::Value>) {
+fn summarize_grade_differences(
+    rows: &[GradeDiffRow],
+) -> (serde_json::Value, Vec<serde_json::Value>) {
     let mut differences = Vec::new();
     let mut matched = 0_usize;
     let mut band_differs = 0_usize;
@@ -1522,6 +1598,7 @@ pub fn routes() -> Routes {
             "/positions/{pid}/temporary-covers",
             post(create_temporary_cover),
         )
+        .add("/temporary-covers/{pid}/end", post(end_temporary_cover))
         .add("/positions/{pid}/grade", put(set_grade))
         .add("/positions/{pid}/grade", delete(clear_grade))
         .add("/positions/{pid}/requisition", put(requisition))

@@ -2,7 +2,7 @@
 # Smoke-test built WPM API (FROM scratch) and UI OCI images under full hardening (WPM-R332, WPM-R333).
 #
 # Checks:
-#   1. Production fail-closed refusals (keyless API; URL-less UI).
+#   1. Production fail-closed refusals, each for its own reason (URL-less UI; keyless API, once its database is up).
 #   2. Production API start with read-only /run/secrets/* mounts (DB_URL_FILE,
 #      WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY_FILE, WORKFORCE_PLANNING_MANAGEMENT_PASETO_KEYS_FILE),
 #      asserting /_posture returns {"auth_enforced":true} and /api/workers returns 401.
@@ -70,18 +70,35 @@ wait_http() {
   return 1
 }
 
-expect_exit_nonzero() {
-  local label="$1"
-  shift
+# A refusal is this refusal: the service says why. 125 to 127 are the engine failing to run it, and 137 is the time limit
+# (`podman run --timeout`) ending a container that started after all.
+expect_refusal() {
+  local label="$1" reason="$2"
+  shift 2
   set +e
-  "$@" >/dev/null 2>&1
-  local rc=$?
+  local output rc
+  output="$("$@" 2>&1)"
+  rc=$?
   set -e
-  if [ "$rc" -eq 0 ]; then
-    echo "FAIL: ${label} unexpectedly exited 0" >&2
+  if [ "$rc" -eq 0 ] || [ "$rc" -ge 125 ] || ! grep -qF -- "$reason" <<<"$output"; then
+    echo "FAIL: ${label}: expected a refusal saying '${reason}', got exit ${rc}" >&2
+    printf '%s\n' "$output" | tail -n 20 >&2
     exit 1
   fi
   echo "ok: ${label} refused (exit ${rc})"
+}
+
+# SIGTERM ends the process by itself, with status 0: `stop` succeeds just as well when it has to kill it.
+stop_gracefully() {
+  local label="$1" container="$2" code
+  "$engine" stop --time 15 "$container" >/dev/null
+  code="$("$engine" inspect "$container" --format '{{ .State.ExitCode }}')"
+  if [ "$code" != "0" ]; then
+    echo "FAIL: ${label} did not stop gracefully on SIGTERM (exit ${code})" >&2
+    "$engine" logs "$container" 2>&1 | tail -n 20 >&2
+    exit 1
+  fi
+  echo "ok: ${label} stopped gracefully on SIGTERM (exit 0)"
 }
 
 api_prod_port="$(free_port)"
@@ -95,15 +112,11 @@ hardened_common=(
   --tmpfs=/tmp:rw,noexec,nosuid,size=32m
 )
 
-echo "== 1. production fail-closed checks"
-expect_exit_nonzero "UI without WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL" \
-  "$engine" run --rm "${hardened_common[@]}" --user=10001:10001 --pids-limit=128 --memory=256m \
+echo "== 1. production fail-closed check of the UI"
+expect_refusal "UI without WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL" \
+  "WORKFORCE_PLANNING_MANAGEMENT_PUBLIC_URL must be set" \
+  "$engine" run --rm --timeout 30 "${hardened_common[@]}" --user=10001:10001 --pids-limit=128 --memory=256m \
   -e APP_ENV=production -e PORT=3000 "$ui_image"
-
-expect_exit_nonzero "API without token key source in production" \
-  "$engine" run --rm "${hardened_common[@]}" --user=10001:10001 --pids-limit=128 --memory=256m \
-  -e APP_ENV=production -e DB_URL=postgres://postgres:postgres@127.0.0.1:5432/none \
-  -e WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN=https://example.org "$api_image"
 
 echo "== 2. starting hardened postgres and redis on isolated network"
 "$engine" network create "$net" >/dev/null
@@ -153,6 +166,17 @@ chmod 0444 "${secrets_dir}/db_url" "${secrets_dir}/cursor_key" "${secrets_dir}/p
   -e WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN=https://smoke.example \
   "$api_image" db migrate >/dev/null
 
+expect_refusal "API without a token key source in production" "no token key source is configured" \
+  "$engine" run --rm --timeout 30 --network "$net" "${hardened_common[@]}" --user=10001:10001 --pids-limit=128 --memory=256m \
+  -v "${secrets_dir}/db_url:/run/secrets/db_url:ro,Z" \
+  -v "${secrets_dir}/cursor_key:/run/secrets/cursor_key:ro,Z" \
+  -e APP_ENV=production -e DB_URL_FILE=/run/secrets/db_url -e DB_ALLOW_INSECURE=true \
+  -e WORKFORCE_PLANNING_MANAGEMENT_ALLOW_PLAINTEXT_DATABASE=1 \
+  -e WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID=smoke-prod \
+  -e WORKFORCE_PLANNING_MANAGEMENT_CORS_ORIGIN=https://smoke.example \
+  -e WORKFORCE_PLANNING_MANAGEMENT_CURSOR_KEY_FILE=/run/secrets/cursor_key \
+  "$api_image"
+
 "$engine" run -d --name "$api_prod" --network "$net" "${hardened_common[@]}" --user=10001:10001 \
   --pids-limit=256 --memory=512m --cpus=2 \
   -p "127.0.0.1:${api_prod_port}:1241" \
@@ -174,9 +198,7 @@ curl -fsS "http://127.0.0.1:${api_prod_port}/_posture" | grep -q '"auth_enforced
 test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${api_prod_port}/api/workers")" = "401"
 echo "ok: production API enforced auth with read-only /run/secrets/* mounts"
 
-"$engine" stop --time 15 "$api_prod" >/dev/null
-prod_exit="$("$engine" inspect "$api_prod" --format '{{ .State.ExitCode }}')"
-echo "ok: production API stopped gracefully on SIGTERM (exit ${prod_exit})"
+stop_gracefully "production API" "$api_prod"
 "$engine" rm "$api_prod" >/dev/null
 
 echo "== 4. demo API + UI stack with DNS, timezone, persistence, and end-to-end save"
@@ -229,6 +251,6 @@ echo "ok: durable database volume persisted across restart"
 wait_http "http://127.0.0.1:${ui_port}/robots.txt" "UI" "$ui"
 python3 "${root}/scripts/demo-smoke.py" "http://127.0.0.1:${ui_port}"
 
-"$engine" stop --time 15 "$ui" >/dev/null
-"$engine" stop --time 15 "$api" >/dev/null
+stop_gracefully "UI" "$ui"
+stop_gracefully "demo API" "$api"
 echo "ok: all hardened container smoke checks passed"

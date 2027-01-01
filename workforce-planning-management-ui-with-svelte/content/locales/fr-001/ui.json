@@ -598,7 +598,8 @@
     "vsStart": "par rapport au début de la période",
     "escalations": "Escalades ouvertes",
     "noEscalations": "Aucune ouverte",
-    "oldestOpen": "la plus ancienne : {days} jours calendaires"
+    "oldestOpen": "la plus ancienne : {days} jours calendaires",
+    "allOrganizations": "Les chiffres couvrent toutes les organisations que vous pouvez voir"
   },
   "skillgaps": {
     "title": "Mes écarts de compétences",
@@ -1480,7 +1481,8 @@
       "request_a_new_link": "Demander un nouveau lien",
       "missing": "Il manque le jeton à ce lien de connexion.",
       "unavailable": "Nous n'avons pas pu joindre le service de connexion. Veuillez réessayer dans un instant.",
-      "invalid": "Ce lien de connexion est invalide ou a expiré."
+      "invalid": "Ce lien de connexion est invalide ou a expiré.",
+      "confirm": "Ce lien n’a pas été demandé depuis ce navigateur. Ne continuez que si vous l’avez demandé vous-même."
     },
     "verifySso": {
       "page_title": "Lien de connexion — Workforce Planning Management",
@@ -1488,7 +1490,8 @@
       "request_a_new_link": "Demander un nouveau lien",
       "missing": "Il manque le code à ce lien de connexion.",
       "unavailable": "Nous n'avons pas pu joindre le service de connexion. Veuillez réessayer dans un instant.",
-      "invalid": "Ce lien de connexion est invalide ou a expiré."
+      "invalid": "Ce lien de connexion est invalide ou a expiré.",
+      "confirm": "Ce lien n’a pas été demandé depuis ce navigateur. Ne continuez que si vous l’avez demandé vous-même."
     },
     "wellbeing": {
       "description": "Description",
@@ -1603,7 +1606,22 @@
       "holder_pay_col": "Position salariale du titulaire",
       "difference_col": "Type d'écart",
       "grade_diff_band_differs": "Bande différente",
-      "grade_diff_pay_point_differs": "Échelon différent"
+      "grade_diff_pay_point_differs": "Échelon différent",
+      "cover": {
+        "title": "Remplacement temporaire : {title}",
+        "note": "Intérim de fonction, détachement et intérim de ce poste. Un remplacement ne pourvoit pas une vacance. Un arrangement n’est jamais supprimé.",
+        "none": "Aucun remplacement temporaire n’est enregistré pour ce poste.",
+        "kind": "Type de remplacement",
+        "plannedEnd": "Dernier jour prévu",
+        "endedOn": "Premier jour sans remplacement",
+        "endPlan": "Plan de fin",
+        "planReturn": "Retour du titulaire",
+        "notEnded": "Fin non enregistrée",
+        "end": "Enregistrer la fin",
+        "correct": "Corriger la fin",
+        "badDate": "Choisissez un jour du {from} au {to}.",
+        "endConfirm": "Enregistrer la fin de ce remplacement"
+      }
     },
     "orgshape": {
       "page_title": "L'organisation aujourd'hui et selon le plan — WPM",
@@ -2250,6 +2268,53 @@
       "state": {
         "draft": "Brouillon",
         "published": "Publiée"
+      },
+      "saved": "Leviers enregistrés sur ce brouillon",
+      "noLevers": "Aucun levier n’est enregistré.",
+      "keptNote": "L’enregistrement ne modifie que le gel des recrutements pour tous et le délai de recrutement par défaut. Tous les autres leviers sont conservés.",
+      "notApplied": "Non appliqués : {levers}",
+      "picked": "Choisies pour la comparaison",
+      "removePick": "Retirer {plan}, version {n}",
+      "pickLimit": "Quatre versions au maximum peuvent être comparées. Retirez-en une pour en choisir une autre.",
+      "publishConfirm": "Publier ce brouillon comme version non modifiable",
+      "lever": {
+        "budgetChange": "Variation de budget de {change} à partir de {month}",
+        "budgetFreeze": "Budget gelé à partir de {month}",
+        "hiringFreeze": "Gel des recrutements ({scope}) de {from} à {until}",
+        "hiringFreezeOpen": "Gel des recrutements ({scope}) à partir de {from}, sans fin",
+        "shortage": "Pénurie « {label} » : {fte} ETP perdus à partir de {month}",
+        "lag": "Délai de recrutement ({scope}), en mois : {months}",
+        "lagUnknown": "Délai de recrutement ({scope}) : non renseigné",
+        "priority": "Objectifs dans l’ordre de priorité : {count}",
+        "scopeAll": "tout le monde",
+        "scopeDefault": "tous les autres rôles",
+        "scopePool": "un vivier de compétences",
+        "scopeUnit": "unité {name}",
+        "scopeRole": "rôle {name}",
+        "shortageScoped": "Pénurie « {label} » ({scope}) : {fte} ETP perdus de {from} à {until}",
+        "shortageScopedOpen": "Pénurie « {label} » ({scope}) : {fte} ETP perdus à partir de {from}, sans fin"
+      },
+      "colDiff": "Par rapport à la première",
+      "diffBase": "La première choisie : les autres lui sont comparées.",
+      "diffHeadcount": "Effectif cible : {change}",
+      "diffUnmet": "ETP non couverts : {change}",
+      "diffAdded": "Seulement dans cette version : {levers}",
+      "diffRemoved": "Seulement dans la première : {levers}",
+      "diffOrder": "L’ordre de priorité des objectifs diffère.",
+      "diffSame": "Mêmes leviers.",
+      "unknownLines": "Lignes de demande impossibles à calculer : {count}",
+      "notAppliedWhy": "{lever} (non appliqué : {why})",
+      "lagMissing": "Une ligne qui exige des recrutements n’a pas de délai de recrutement ; aucun de ces recrutements n’arrive donc à temps.",
+      "why": {
+        "noBudget": "le plan n’a pas de budget",
+        "noUnitCost": "aucune ligne de demande n’a de coût unitaire",
+        "startsLate": "il commence après le mois d’approbation des recrutements",
+        "noLines": "le plan n’a aucune ligne de demande",
+        "matchesNone": "il ne correspond à aucune ligne de demande",
+        "noPool": "les lignes de demande ne nomment aucun vivier de compétences",
+        "matchesNoneThen": "il ne correspond à aucune ligne de demande sur ses mois",
+        "notTaken": "aucune ligne de demande ne le reprend",
+        "noObjective": "aucune ligne de demande ne sert un objectif listé"
       }
     }
   },
@@ -2302,7 +2367,8 @@
         "unknown": "Inconnu",
         "over": "Au-dessus du plan",
         "under": "En dessous du plan",
-        "on_plan": "Conforme au plan"
+        "on_plan": "Conforme au plan",
+        "withheld": "Masqué"
       },
       "source": {
         "pool_owner": "Responsable du vivier",
@@ -2311,7 +2377,11 @@
       "recordTitle": "Enregistrer un réalisé de vivier",
       "sourceRef": "URN de la source de demande",
       "actualFte": "ETP réalisé",
-      "saveActual": "Enregistrer le réalisé"
+      "saveActual": "Enregistrer le réalisé",
+      "from": "Du mois",
+      "to": "Au mois",
+      "badPeriod": "Choisissez un premier mois qui ne soit pas postérieur au dernier, {max} mois au plus en tout.",
+      "withheldNote": "Un plan masqué concerne trop peu de personnes pour être montré sans identifier quelqu’un. Il n’est pas nul."
     },
     "belowFloor": "Sous le plancher",
     "belowFloorMonths": "sous le plancher : {count}",
@@ -2347,7 +2417,11 @@
       "fromPool": "Depuis vivier avec marge",
       "toPool": "Vers vivier surchargé",
       "qualifiedCount": "Membres qualifiés",
-      "movableFte": "ETP mobilisables"
+      "movableFte": "ETP mobilisables",
+      "unknownMonths": "Mois de vivier sans résultat connu : {count}. On ne sait pas s’ils disposent de capacité libre.",
+      "shortfallUnknown": "Inconnu : un partenaire n’a pas répondu",
+      "thresholdLabel": "Seuil de marge (% de l’offre du vivier)",
+      "thresholdSave": "Enregistrer le seuil"
     },
     "internalFirst": {
       "title": "Vérification interne en priorité",
@@ -2370,8 +2444,12 @@
       "historyTitle": "Décisions interne-prioritaire enregistrées",
       "noHistory": "Aucune décision enregistrée pour le moment.",
       "matchedCol": "Marge correspondante",
-      "decidedAt": "Décidé le"
-    }
+      "decidedAt": "Décidé le",
+      "matchedUnknown": "Marge interne correspondante : inconnue",
+      "unknownNotice": "On ne sait pas s’il existe une marge correspondante : un vivier concerné n’a ni demande ni offre enregistrée ce mois-ci.",
+      "countedOnce": "Une personne présente dans plusieurs viviers compte une fois ; le total peut donc être inférieur à la somme des viviers."
+    },
+    "floorUnknown": "Plancher inconnu"
   },
   "res": {
     "title": "Résilience",
@@ -3854,7 +3932,9 @@
       "delivered": "Livrée",
       "rejected": "Rejetée (sans réessai)",
       "given_up": "Abandonnée"
-    }
+    },
+    "newestOnly": "Seules les {count} livraisons les plus récentes sont affichées.",
+    "pausedReplay": "Cet abonnement est en pause : rien ne peut lui être renvoyé."
   },
   "assignments": {
     "title": "Affectations et grades",
@@ -3869,7 +3949,8 @@
     "current": "En cours",
     "ended": "Terminée",
     "gradeHeading": "Modifier ou effacer le grade d'affectation",
-    "chooseAssignment": "Affectation en cours"
+    "chooseAssignment": "Affectation en cours",
+    "gradeFromTomorrow": "Cette affectation a commencé aujourd’hui ou n’a pas encore commencé. Son grade pourra être modifié ou effacé à partir du lendemain de son début."
   },
   "analysis": {
     "lead": "Combinez jusqu'à trois dimensions pour les effectifs, les ETP, les vacances et le coût facultatif. Les petites cellules et les cellules complémentaires sont masquées afin qu'aucune cellule cachée ne puisse être déduite des totaux.",
@@ -3911,7 +3992,8 @@
     "withheld": "Masqué",
     "unknown": "Inconnu",
     "grandTotal": "Total général",
-    "chartHeading": "Diagramme en barres — {measure}"
+    "chartHeading": "Diagramme en barres — {measure}",
+    "costNoCurrency": "Aucun coût n’est affiché : la devise est inconnue ou il y en a plusieurs."
   },
   "planningOverview": {
     "lead": "Synthèse en lecture seule calculée à la lecture depuis les données actuelles. Chaque tuile indique sa date de référence et renvoie vers la vue dédiée.",
@@ -3931,6 +4013,7 @@
     "openPositions": "Ouvrir les postes",
     "openCapacity": "Ouvrir la capacité",
     "openResilience": "Ouvrir la résilience",
-    "openPlanning": "Ouvrir la planification"
+    "openPlanning": "Ouvrir la planification",
+    "floorUnknownPools": "Viviers dont le plancher n’a pas pu être vérifié : {count}"
   }
 }

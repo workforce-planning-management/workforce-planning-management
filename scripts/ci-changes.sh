@@ -105,7 +105,7 @@ while IFS= read -r path; do
       l_docs=true ;;
     # Spec files read by service tests (non-ignored checks & unit tests, or include_str!).
     spec/operations/deployment.md | spec/governance/personal-data-inventory.md | spec/governance/cryptography-inventory.md | \
-    spec/equality-impact/register.md)
+    spec/equality-impact/register.md | spec/governance/processor-inputs.md | spec/rust-tracing-stack.md)
       rust=true
       l_service=true
       l_docs=true ;;

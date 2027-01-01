@@ -24,6 +24,8 @@ file.
   and `/swagger-ui*`. **`/metrics.prom` is not public**: a scraper presents a
   bearer token the ABAC policy allows (the reference policy allows `svc`). Any
   other path, including an unknown one, is a `401`.
+- The `/swagger-ui` page takes `swagger-ui-dist` from unpkg at one exact release, each file with its `sha384` integrity, so
+  the API origin runs what was checked and nothing published since.
 
 ## WPM-R73 — Security headers and an explicit CORS list
 
@@ -177,6 +179,8 @@ its header).
 - Stored responses may repeat personal data the first response held, which is why they are kept for one calendar day and
   no longer; see the [retention schedule](governance/retention-schedule.md).
 - A response over 256 KiB is returned but not kept; a repeat is told that the request took effect and runs nothing (WPM-T668).
+- **Two requests keep nothing:** an adverse-impact check (WPM-R100, which stores nothing) and a workforce analysis (WPM-R256,
+  a read). A key on either is ignored, and a repeat runs again.
 - Not done: a request body over 1 MiB with a key
   is refused (`413`); a key is not shared between instances except through the database, which is shared.
 

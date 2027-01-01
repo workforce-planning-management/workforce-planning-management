@@ -7,6 +7,7 @@ use super::{
     held_by, json, load_org_capacity, rules, today,
 };
 use crate::controllers::tally;
+use crate::rules::service_floors::canonical_demand_source;
 use crate::sql_time::SqlDate;
 use axa::extract::Json;
 use jiff::civil::Date;
@@ -62,8 +63,10 @@ pub(super) struct WhatIfPayload {
 pub(super) async fn what_if(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
-    Json(payload): Json<WhatIfPayload>,
+    Json(mut payload): Json<WhatIfPayload>,
 ) -> Result<Response> {
+    // A demand source is compared as stored: without the spaces around it.
+    payload.programme_ref = canonical_demand_source(&payload.programme_ref);
     let mut problems = Problems::new();
     problems.require_ref(
         "organization_ref",

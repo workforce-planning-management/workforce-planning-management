@@ -28,7 +28,7 @@ supplier meets it with a contract, a policy, a person or a record, kept in the s
 | (e) | Help the controller answer data subjects' requests | A subject-access export per worker and per applicant; erasure as anonymization, refused while employment is open; an erasure ledger replayed after a restore; a generated inventory of every person-keyed table and how export and erasure treat it | `GET /api/workers/{pid}/subject-access`, `POST /api/workers/{pid}/erase` ([runbook](../operations/runbook.md) "A person asks for their data, or to be erased"); `tests/requests/privacy.rs` (`subject_rights_round_trip`); `tests/enforcement/subject_access.rs`; `tests/requests/erasure_replay.rs` (`a_restore_does_not_undo_an_erasure`); `tests/checks/personal_data_inventory.rs`; [personal-data-inventory.md](personal-data-inventory.md) | Identity checks on the requester, the reply, the time limit, and copies held upstream. Erasing an applicant on request before consent expires is **not built** (the inventory says so). Rectification, restriction and objection are by the deployer's process |
 | (f) | Help the controller with security, breach notification, the DPIA and prior consultation (Articles 32 to 36) | A completed DPIA template, a record of processing, a data flow, a threat model, and this file. For a breach: the audit trail, its chain check, and the scoping queries in section 3 | [dpia.md](dpia.md); [record-of-processing.md](record-of-processing.md); [data-flow.md](data-flow.md); [threat-model.md](threat-model.md); [runbook](../operations/runbook.md) "A suspected breach"; `GET /api/audits/verify`; `tests/requests/audit_chain.rs` (`the_audit_trail_cannot_be_changed_and_a_tamper_is_found`) | **Supplier's task, not software**: the incident plan, the rota, and telling the buyer within the hours the contract sets (WPM-T590). The software sends no breach notice. The chain's head is not yet anchored outside the database (WPM-R271, not built), so the supplier records the head hash elsewhere on a schedule ([audit.md](../audit.md)) |
 | (g) | Delete or return all the personal data at the end of the service, and delete copies | Per-person export and per-person erasure only. Backups are deleted after 35 calendar days by default (WPM-D53) | As item (e); [backup-and-restore](../operations/backup-and-restore.md); [retention-schedule.md](retention-schedule.md) | A whole-organization export (WPM-R273) and a destruction record (WPM-R274) are **not built**. Today a supplier returns data with a database dump and destroys it by dropping the database and letting backups expire, and writes its own record of doing so. **Supplier's task** until those are built |
-| (h) | Give the controller the information needed to show compliance, and allow audits and inspections | The audit trail as JSON Lines for the buyer's monitoring system; the chain check; the whole specification, the tests and the CI gates in the open; an SBOM and a signed image at release; an assessment checklist with honest "not met" answers | `GET /api/audits/export` ([deployment](../operations/deployment.md) "Logs and the audit feed"); `tests/requests/audit_export.rs` (`the_trail_is_exported_in_order_and_resumes_where_it_stopped`); [assessment-checklist.md](assessment-checklist.md); [SECURITY.md](../../SECURITY.md) | **Supplier's task, not software**: the right of audit in the contract, access to the supplier's premises and people, and the supplier's own certifications (WPM-T591 to WPM-T593). The assurance pack template is not written (WPM-T589) |
+| (h) | Give the controller the information needed to show compliance, and allow audits and inspections | The audit trail as JSON Lines for the buyer's monitoring system; the chain check; the whole specification, the tests and the CI gates in the open; an SBOM and a signed image at release; an assessment checklist with honest "not met" answers | `GET /api/audits/export` ([deployment](../operations/deployment.md) "Logs and the audit feed"); `tests/requests/audit_export.rs` (`the_trail_is_exported_in_order_and_resumes_where_it_stopped`); [assessment-checklist.md](assessment-checklist.md); [SECURITY.md](../../SECURITY.md) | **Supplier's task, not software**: the right of audit in the contract, access to the supplier's premises and people, and the supplier's own certifications (WPM-T591 to WPM-T593). The pack's template is [supplier-assurance-pack.md](supplier-assurance-pack.md) (WPM-T589); filling it in is the supplier's too |
 
 ## 2. Article 9 special-category data: what WPM can hold, and what it refuses to hold
 
@@ -136,6 +136,7 @@ Read actions that name one person, and how the row points to that person:
 | `pay_information_request` | `pay_information_requests.pid` | `pay_information_answer_read` |
 | `assessment` | `assessments.pid` (the subject is a worker or a candidate) | `results_read` |
 | `payroll_run` | `payroll_runs.pid`: **everyone with a payslip on the run** | `payslips_read` (a whole run) |
+| `payroll_run` | `payroll_runs.pid`: **everyone with an exception on the run** (which page was read is not recorded) | `payroll_exceptions_read` |
 | `position` | `positions.pid`: **everyone who has held the post** | `position_holders_read` (since 2026-12-18) |
 | `candidate` | `candidates.pid` | `subject_access_exported` |
 
@@ -143,14 +144,16 @@ Read actions that cover many people and **name none of them** in the row (the pi
 organization and a count): `succession_read`, `conversion_plans_listed`, `contingent_list_read`, `contingent_workforce_read`,
 `key_person_read`, `injury_records_read`, `separation_exported`, `policy_acknowledgements_read`, `payslip_queries_read`,
 `programme_rollup_read`, `leave_list_read` (the approver's list of leave requests, since 2026-12-11), `expense_claim_list_read`
-(the queue of claims to decide, since 2026-12-18), and `allocations_read` for an
-organization's list. For these the trail says who read and when, not
+(the queue of claims to decide, since 2026-12-18), `position_grade_differences_read` (the posts whose holder's grade differs),
+and `allocations_read` for an organization's list. For these the trail says who read and when, not
 whose records. Treat everyone in the scope the caller could read as possibly included.
 
 Read actions over aggregates that name no one: `pay_gap_report_read`, `pay_gap_report_exported`, `pay_range_report_read`,
 `human_capital_report_read`, `joint_assessment_read`, `equality_monitoring_summary_read`, `comparison_read`,
 `minimum_wage_checked`, `overtime_checked`, `compliance_summarized`, `information_pack_disclosed`, `mcp_tool_called`,
-`people_impact_asked`, `capacity_what_if_asked`, `bridge_overlap_checked`.
+`people_impact_asked`, `capacity_what_if_asked`, `bridge_overlap_checked`, `workforce_analysis_read` (combined counts and costs, small
+groups withheld), `exported` (entity `financial_cost_export`: monthly cost by cost centre for financial planning, small groups
+withheld).
 
 The queries pick read actions by the ending of the action's name. On 2026-12-18 that pattern matched exactly the actions listed
 above and no write. A new read action with another ending needs the pattern changed.
@@ -199,6 +202,9 @@ SELECT a.chain_seq, a.created_at, a.action, a.entity, a.entity_pid,
         SELECT 'worker', s.worker_pid FROM payslips s
          WHERE a.entity = 'payroll_run' AND a.action = 'payslips_read' AND s.run_pid = a.entity_pid
         UNION ALL
+        SELECT DISTINCT 'worker', x.worker_pid FROM payroll_exceptions x
+         WHERE a.entity = 'payroll_run' AND a.action = 'payroll_exceptions_read' AND x.run_pid = a.entity_pid
+        UNION ALL
         SELECT DISTINCT 'worker', h.worker_pid FROM position_holders h
          WHERE a.entity = 'position' AND a.action = 'position_holders_read' AND h.position_pid = a.entity_pid
         UNION ALL
@@ -209,7 +215,7 @@ SELECT a.chain_seq, a.created_at, a.action, a.entity, a.entity_pid,
  WHERE a.actor = :'actor'
    AND a.created_at >= :'from'::timestamptz
    AND a.created_at <  :'to'::timestamptz
-   AND a.action ~ '(_read|_exported|_exported_masked|_found|_listed|_checked|_summarized|_disclosed|_called|_asked)$'
+   AND a.action ~ '(^exported|_read|_exported|_exported_masked|_found|_listed|_checked|_summarized|_disclosed|_called|_asked)$'
  ORDER BY a.chain_seq, subject.subject_pid;
 ```
 
@@ -247,6 +253,9 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.entity_pid,
         SELECT 'worker', s.worker_pid FROM payslips s
          WHERE a.entity = 'payroll_run' AND a.action = 'payslips_read' AND s.run_pid = a.entity_pid
         UNION ALL
+        SELECT DISTINCT 'worker', x.worker_pid FROM payroll_exceptions x
+         WHERE a.entity = 'payroll_run' AND a.action = 'payroll_exceptions_read' AND x.run_pid = a.entity_pid
+        UNION ALL
         SELECT DISTINCT 'worker', h.worker_pid FROM position_holders h
          WHERE a.entity = 'position' AND a.action = 'position_holders_read' AND h.position_pid = a.entity_pid
         UNION ALL
@@ -257,7 +266,7 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.entity_pid,
    AND subject.subject_pid = :'worker'::uuid
    AND a.created_at >= :'from'::timestamptz
    AND a.created_at <  :'to'::timestamptz
-   AND a.action ~ '(_read|_exported|_exported_masked|_found|_listed|_checked|_summarized|_disclosed|_called|_asked)$'
+   AND a.action ~ '(^exported|_read|_exported|_exported_masked|_found|_listed|_checked|_summarized|_disclosed|_called|_asked)$'
  ORDER BY a.chain_seq;
 ```
 
@@ -272,14 +281,15 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.snapshot
                      'contingent_workforce_read', 'key_person_read', 'injury_records_read',
                      'separation_exported', 'policy_acknowledgements_read',
                      'payslip_queries_read', 'programme_rollup_read', 'leave_list_read',
-                     'expense_claim_list_read')
+                     'expense_claim_list_read', 'position_grade_differences_read')
         OR (a.action = 'allocations_read'
             AND NOT EXISTS (SELECT 1 FROM workers x WHERE x.pid = a.entity_pid)))
  ORDER BY a.chain_seq;
 ```
 
-**Which exports were made?** The five actions that record data leaving as a file or a disclosure: a worker's or an applicant's
-subject-access export (full or masked), the separation records CSV, the pay gap report CSV, and a bargaining information pack.
+**Which exports were made?** The six actions that record data leaving as a file or a disclosure: a worker's or an applicant's
+subject-access export (full or masked), the separation records CSV, the pay gap report CSV, a bargaining information pack, and the
+cost export for financial planning (`exported`).
 
 ```sql
 SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.entity_pid,
@@ -291,7 +301,7 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.entity_pid,
    AND a.created_at <  :'to'::timestamptz
    AND a.action IN ('subject_access_exported', 'subject_access_exported_masked',
                     'separation_exported', 'pay_gap_report_exported',
-                    'information_pack_disclosed')
+                    'information_pack_disclosed', 'exported')
  ORDER BY a.chain_seq;
 ```
 
@@ -301,6 +311,8 @@ SELECT a.chain_seq, a.created_at, a.actor, a.action, a.entity, a.entity_pid,
   At that moment the trail held seven rows from an enforcement test, six of them subject-access exports of one worker. The first
   query returned the one export by the actor asked for; the second returned all six readers and resolved the worker's own token to
   their worker number; the fourth returned all six exports.
+- **Run again 2026-12-31**, after the cost export and the payroll exceptions were added: each of the four statements ran without
+  error against a migrated database with no matching rows, so what they return for those two was not checked.
 - **Verified with synthetic rows:** the same four statements were run with the tables replaced, inside the statement, by thirteen
   made-up audit rows and matching workers, reviews, payslips, goals and candidates. The answers were as expected: a review read
   resolved to the review's worker, a whole-run payslip read to both workers on the run, an adjustments read to the worker, a

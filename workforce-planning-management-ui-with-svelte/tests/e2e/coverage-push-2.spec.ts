@@ -572,7 +572,7 @@ test("pay-range covers withheld/unknown penetration, unknown cell, empty groupin
                 value: {
                   workers: 11,
                   compa_mean_bp: 9500,
-                  penetration: { kind: "unknown", reason: "single_point" },
+                  penetration: { kind: "unknown", reason: "no_width" },
                 },
               },
               outlier: { kind: "below", delta_bp: 800 },
@@ -593,10 +593,21 @@ test("pay-range covers withheld/unknown penetration, unknown cell, empty groupin
   });
 
   await page.goto("/pay-range");
-  await expect(page.getByTestId("pay-range-overall")).toBeVisible();
+  await expect(page.getByTestId("pay-range-overall")).toContainText(
+    "No pay and band to compare",
+  );
   await expect(
     page.getByTestId("pay-range-no-groups-department"),
   ).toBeVisible();
+
+  // Withheld and unknown are words, never a figure (WPM-T886).
+  const cells = (band: string) =>
+    page.getByTestId("pay-range-row").filter({ hasText: band }).locator("td");
+  await expect(cells("Band 5").nth(3)).toHaveText("Withheld");
+  await expect(cells("Band 6").nth(3)).toHaveText(
+    "The band has one rate, so no range",
+  );
+  await expect(cells("Band 7").nth(1)).toHaveText("No pay and band to compare");
 
   await page.unroute("**/api/proxy/me/organizations/scope");
   await json(page, "**/api/proxy/me/organizations/scope", []);
@@ -732,13 +743,13 @@ test("separation panel covers all separation reason words and save error", async
   });
   await json(page, "**/api/proxy/movements/mov1/handover/actions", []);
 
-  for (const reason_code of [
-    "resignation",
-    "redundancy",
-    "retirement",
-    "end_of_contract",
-    "dismissal",
-    "other",
+  for (const [reason_code, word] of [
+    ["resignation", "Resignation"],
+    ["redundancy", "Redundancy"],
+    ["retirement", "Retirement"],
+    ["end_of_contract", "End of contract"],
+    ["dismissal", "Dismissal"],
+    ["other", "Other"],
   ]) {
     await page.unroute("**/api/proxy/movements/mov1/separation-record");
     await page.route(
@@ -764,7 +775,9 @@ test("separation panel covers all separation reason words and save error", async
       },
     );
     await page.goto("/movements/mov1");
-    await expect(page.getByTestId("separation-reason")).toBeVisible();
+    await expect(page.getByTestId("separation-reason")).toHaveText(
+      `Reason: ${word}`,
+    );
   }
   await page.getByTestId("separation-save").click();
   await expect(page.getByTestId("separation-error")).toBeVisible();

@@ -93,6 +93,7 @@ describe("planning-overview pure summaries", () => {
       },
     ];
     expect(summarizeNextThreeMonths(pools)).toEqual({
+      floorUnknown: 0,
       totalPools: 2,
       over: 1,
       slack: 1,

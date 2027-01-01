@@ -1,3 +1,0 @@
-worker_number,department,currency,gross_minor,net_minor,notes
-W-1001,"Wards, North",GBP,400000,326950,"Standard ""monthly"" run"
-W-1002,Finance,GBP,250000,220950,'=SUM(A1:A2)

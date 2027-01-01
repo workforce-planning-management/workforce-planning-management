@@ -141,20 +141,24 @@ pub enum PublishedCounts {
         /// The suppression floor applied.
         floor: usize,
     },
-    /// Received count is zero or at least `floor`; sub-counts below `floor` (and non-zero) are `None` (withheld).
+    /// Received count is zero or at least `floor`; a sub-count is `None` (withheld) when it, or the rest of the received count, is a
+    /// non-zero group below `floor`.
     Shown {
         /// Total received.
         received: i32,
-        /// Answered in time (`None` when non-zero and below `floor`).
+        /// Answered in time (`None` when withheld).
         answered_in_time: Option<i32>,
-        /// Led to a change (`None` when non-zero and below `floor`).
+        /// Led to a change (`None` when withheld).
         led_to_change: Option<i32>,
     },
 }
 
-fn filter_cell(value: i32, floor: usize) -> Option<i32> {
+/// A part of the received count is shown only when both it and what it leaves over may be shown: the total is published, so the
+/// rest follows from the part.
+fn filter_cell(value: i32, received: i32, floor: usize) -> Option<i32> {
     let n = usize::try_from(value).ok()?;
-    suppression::visible(n, floor).then_some(value)
+    let rest = usize::try_from(received.checked_sub(value)?).ok()?;
+    (suppression::visible(n, floor) && suppression::visible(rest, floor)).then_some(value)
 }
 
 /// Apply the small-group floor and unknown rule to a route's quarterly counts (WPM-R298, WPM-D232).
@@ -171,8 +175,8 @@ pub fn publish_counts(entered: Option<QuarterlyCounts>, floor: usize) -> Publish
     }
     PublishedCounts::Shown {
         received: counts.received,
-        answered_in_time: filter_cell(counts.answered_in_time, floor),
-        led_to_change: filter_cell(counts.led_to_change, floor),
+        answered_in_time: filter_cell(counts.answered_in_time, counts.received, floor),
+        led_to_change: filter_cell(counts.led_to_change, counts.received, floor),
     }
 }
 
@@ -261,14 +265,14 @@ mod tests {
         assert_eq!(
             publish_counts(
                 Some(QuarterlyCounts {
-                    received: 15,
+                    received: 22,
                     answered_in_time: 12,
                     led_to_change: 3,
                 }),
                 10
             ),
             PublishedCounts::Shown {
-                received: 15,
+                received: 22,
                 answered_in_time: Some(12),
                 led_to_change: None, // 3 < floor 10 is withheld
             }
@@ -307,6 +311,26 @@ mod tests {
                 received: 1,
                 answered_in_time: Some(1),
                 led_to_change: Some(1),
+            }
+        );
+    }
+
+    #[test]
+    fn a_count_is_not_shown_when_what_it_leaves_over_is_a_small_group() {
+        // WPM-R298, WPM-T875: the floor holds for both halves of a split of the received count.
+        assert_eq!(
+            publish_counts(
+                Some(QuarterlyCounts {
+                    received: 20,
+                    answered_in_time: 12,
+                    led_to_change: 10,
+                }),
+                10
+            ),
+            PublishedCounts::Shown {
+                received: 20,
+                answered_in_time: None,
+                led_to_change: Some(10),
             }
         );
     }

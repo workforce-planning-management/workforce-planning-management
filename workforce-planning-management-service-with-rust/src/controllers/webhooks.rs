@@ -338,10 +338,19 @@ async fn replay(
         .map_err(|_| super::unprocessable("each delivery_pid must be a valid UUID"))?;
 
     let mut tx = pool(&ctx).begin().await?;
-    sqlx::query_scalar!("SELECT id FROM webhook_subscriptions WHERE pid = $1", pid)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(Error::NotFound)?;
+    // Locked, so it cannot be turned off between this check and the re-queue: a delivery to a subscription that is off is rejected for good.
+    let active = sqlx::query_scalar!(
+        "SELECT active FROM webhook_subscriptions WHERE pid = $1 FOR UPDATE",
+        pid
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    if !active {
+        return Err(super::unprocessable(
+            "the subscription is off: turn it on before replaying to it",
+        ));
+    }
 
     let selected = sqlx::query!(
         "SELECT id, pid, status FROM webhook_deliveries

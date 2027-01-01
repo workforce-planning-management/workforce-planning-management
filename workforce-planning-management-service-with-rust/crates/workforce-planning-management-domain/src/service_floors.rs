@@ -8,7 +8,7 @@
 //! warning (it never blocks a claim). Operations reservations may also be broken down by
 //! service so "kept for running live services" names which services are covered.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -47,8 +47,20 @@ impl DemandSourceKind {
 pub struct DemandSource {
     /// The kind inferred from the URN prefix.
     pub kind: DemandSourceKind,
-    /// The full trimmed URN (`programme:...`, `product:...`, `service:...`, or `thing:...`).
+    /// The URN as it is kept (`thing:...`, `product:...`, or `service:...`): see [`canonical_demand_source`].
     pub urn: String,
+}
+
+/// A demand source as it is kept and compared: trimmed, and one programme under one name (WPM-R258, WPM-D308). `thing:<id>`
+/// is the family's programme reference (`spec/cross-app-bridges.md`), so `programme:<id>`, as it may be typed, becomes that.
+/// It checks nothing: see [`parse_demand_source`].
+#[must_use]
+pub fn canonical_demand_source(raw: &str) -> String {
+    let trimmed = raw.trim();
+    match trimmed.strip_prefix("programme:") {
+        Some(id) if !id.is_empty() => format!("thing:{id}"),
+        _ => trimmed.to_string(),
+    }
 }
 
 /// Parse and validate a demand source URN (`programme:`, `product:`, `service:`, or `thing:`).
@@ -85,7 +97,7 @@ pub fn parse_demand_source(raw: &str) -> Result<DemandSource, String> {
     };
     Ok(DemandSource {
         kind,
-        urn: trimmed.to_string(),
+        urn: canonical_demand_source(trimmed),
     })
 }
 
@@ -167,7 +179,9 @@ pub struct ServiceFloorResult {
     pub minimum_fte_centi: i64,
     /// Active demand from all *other* sources in centi-FTE (`None` when demand is unknown).
     pub other_demand_centi: Option<i64>,
-    /// Firm supply remaining for this service after other active demand (`None` when unknown).
+    /// What the pool's operations reservation holds for this service this month, in centi-FTE (WPM-D305).
+    pub own_reservation_centi: i64,
+    /// Firm supply remaining for this service after other active demand, with what is held for it (`None` when unknown).
     pub remaining_for_service_centi: Option<i64>,
     /// Shortfall below the minimum (`Some(0)` when met, `Some(n)` when `BelowFloor`, `None` when `Unknown`).
     pub shortfall_centi: Option<i64>,
@@ -193,7 +207,9 @@ pub struct PoolMonthFloorCheck {
 /// Non-critical floors are ignored. For each critical service:
 /// - If `!demand_known` (e.g. a silent peer), standing is [`FloorStanding::Unknown`].
 /// - Otherwise `other_demand` is the sum of active claims whose `source_ref` differs from
-///   `service_ref`, and `remaining` is `supply_centi + firm_partner_centi - other_demand`.
+///   `service_ref`, and `remaining` is `supply_centi + firm_partner_centi - other_demand`, plus what `held` has for
+///   `service_ref`: the supply is what is left after the operations reservation, and a service's own slice of that
+///   reservation is there for it. Another service's slice and the unassigned part are not.
 /// - If `remaining` covers `minimum_fte_centi`, standing is [`FloorStanding::Met`] regardless
 ///   of whether another partner is still unanswered.
 /// - Otherwise, if `cell_status == CellStatus::Unknown` (an unanswered partner could still
@@ -201,6 +217,10 @@ pub struct PoolMonthFloorCheck {
 ///
 /// Returns `None` on arithmetic overflow.
 #[must_use]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The figures of one pool-month, each named; a struct would only move the list"
+)]
 pub fn evaluate_pool_month_floors(
     pool_pid: Uuid,
     cell_status: CellStatus,
@@ -209,6 +229,7 @@ pub fn evaluate_pool_month_floors(
     firm_partner_centi: i64,
     active_claims: &[ActiveClaim],
     floors: &[ServiceFloor],
+    held: &BTreeMap<String, i64>,
 ) -> Option<PoolMonthFloorCheck> {
     let total_firm = supply_centi.checked_add(firm_partner_centi)?;
     let mut results = Vec::new();
@@ -219,12 +240,14 @@ pub fn evaluate_pool_month_floors(
         if cfg.pool_pid != pool_pid || !cfg.critical {
             continue;
         }
+        let own = held.get(&cfg.service_ref).copied().unwrap_or(0_i64);
         if !demand_known {
             any_unknown = true;
             results.push(ServiceFloorResult {
                 service_ref: cfg.service_ref.clone(),
                 minimum_fte_centi: cfg.minimum_fte_centi,
                 other_demand_centi: None,
+                own_reservation_centi: own,
                 remaining_for_service_centi: None,
                 shortfall_centi: None,
                 standing: FloorStanding::Unknown,
@@ -238,7 +261,7 @@ pub fn evaluate_pool_month_floors(
                 other_demand = other_demand.checked_add(claim.fte_centi)?;
             }
         }
-        let remaining = total_firm.checked_sub(other_demand)?;
+        let remaining = total_firm.checked_sub(other_demand)?.checked_add(own)?;
         let required = cfg.minimum_fte_centi;
 
         if remaining >= required {
@@ -246,6 +269,7 @@ pub fn evaluate_pool_month_floors(
                 service_ref: cfg.service_ref.clone(),
                 minimum_fte_centi: required,
                 other_demand_centi: Some(other_demand),
+                own_reservation_centi: own,
                 remaining_for_service_centi: Some(remaining),
                 shortfall_centi: Some(0_i64),
                 standing: FloorStanding::Met,
@@ -256,6 +280,7 @@ pub fn evaluate_pool_month_floors(
                 service_ref: cfg.service_ref.clone(),
                 minimum_fte_centi: required,
                 other_demand_centi: Some(other_demand),
+                own_reservation_centi: own,
                 remaining_for_service_centi: Some(remaining),
                 shortfall_centi: None,
                 standing: FloorStanding::Unknown,
@@ -267,6 +292,7 @@ pub fn evaluate_pool_month_floors(
                 service_ref: cfg.service_ref.clone(),
                 minimum_fte_centi: required,
                 other_demand_centi: Some(other_demand),
+                own_reservation_centi: own,
                 remaining_for_service_centi: Some(remaining),
                 shortfall_centi: Some(shortfall),
                 standing: FloorStanding::BelowFloor,
@@ -465,6 +491,27 @@ mod tests {
     }
 
     #[test]
+    fn a_programme_has_one_name() {
+        for typed in ["programme:p-1", " thing:p-1 ", "thing:p-1"] {
+            assert_eq!(canonical_demand_source(typed), "thing:p-1", "{typed}");
+            assert_eq!(
+                parse_demand_source(typed).unwrap().urn,
+                "thing:p-1",
+                "{typed}"
+            );
+        }
+        // Only that prefix is rewritten, and nothing is checked here.
+        for kept in [
+            "programme:",
+            "product:p-1",
+            "project:p-1",
+            "not a reference",
+        ] {
+            assert_eq!(canonical_demand_source(kept), kept);
+        }
+    }
+
+    #[test]
     fn service_floor_validation_requires_service_urn_and_positive_minimum() {
         assert!(validate_service_floor(&critical_service(200)).is_ok());
 
@@ -479,30 +526,116 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The whole table of cases in one place"
+    )]
     fn every_combination_of_four_cell_results_with_a_critical_floor() {
         let floors = vec![critical_service(300)]; // critical service needs 3.00 FTE
 
         // Matrix across all 4 CellStatus values x (remaining covers minimum vs remaining short).
         let cases = [
             // 1. Fits, remaining = 500 - 150 = 350 >= 300 -> Met
-            (CellStatus::Fits, 500, 0, 150, FloorStanding::Met, false, false, Some(0)),
+            (
+                CellStatus::Fits,
+                500,
+                0,
+                150,
+                FloorStanding::Met,
+                false,
+                false,
+                Some(0),
+            ),
             // 2. Fits, remaining = 500 - 250 = 250 < 300 -> BelowFloor (shortfall 50)
-            (CellStatus::Fits, 500, 0, 250, FloorStanding::BelowFloor, true, false, Some(50)),
+            (
+                CellStatus::Fits,
+                500,
+                0,
+                250,
+                FloorStanding::BelowFloor,
+                true,
+                false,
+                Some(50),
+            ),
             // 3. FitsWithPartners, remaining = (200 + 250) - 100 = 350 >= 300 -> Met
-            (CellStatus::FitsWithPartners, 200, 250, 100, FloorStanding::Met, false, false, Some(0)),
+            (
+                CellStatus::FitsWithPartners,
+                200,
+                250,
+                100,
+                FloorStanding::Met,
+                false,
+                false,
+                Some(0),
+            ),
             // 4. FitsWithPartners, remaining = (200 + 150) - 100 = 250 < 300 -> BelowFloor (shortfall 50)
-            (CellStatus::FitsWithPartners, 200, 150, 100, FloorStanding::BelowFloor, true, false, Some(50)),
+            (
+                CellStatus::FitsWithPartners,
+                200,
+                150,
+                100,
+                FloorStanding::BelowFloor,
+                true,
+                false,
+                Some(50),
+            ),
             // 5. Over, remaining = 400 - 100 = 300 >= 300 -> Met (exact boundary)
-            (CellStatus::Over, 400, 0, 100, FloorStanding::Met, false, false, Some(0)),
+            (
+                CellStatus::Over,
+                400,
+                0,
+                100,
+                FloorStanding::Met,
+                false,
+                false,
+                Some(0),
+            ),
             // 6. Over, remaining = 400 - 220 = 180 < 300 -> BelowFloor (shortfall 120)
-            (CellStatus::Over, 400, 0, 220, FloorStanding::BelowFloor, true, false, Some(120)),
+            (
+                CellStatus::Over,
+                400,
+                0,
+                220,
+                FloorStanding::BelowFloor,
+                true,
+                false,
+                Some(120),
+            ),
             // 7. Unknown (unanswered partner), remaining = (300 + 100) - 50 = 350 >= 300 -> Met
-            (CellStatus::Unknown, 300, 100, 50, FloorStanding::Met, false, false, Some(0)),
+            (
+                CellStatus::Unknown,
+                300,
+                100,
+                50,
+                FloorStanding::Met,
+                false,
+                false,
+                Some(0),
+            ),
             // 8. Unknown (unanswered partner), remaining = (200 + 50) - 100 = 150 < 300 -> Unknown
-            (CellStatus::Unknown, 200, 50, 100, FloorStanding::Unknown, false, true, None),
+            (
+                CellStatus::Unknown,
+                200,
+                50,
+                100,
+                FloorStanding::Unknown,
+                false,
+                true,
+                None,
+            ),
         ];
 
-        for (status, supply, partner, other_fte, expected_standing, expected_below, expected_unk, expected_shortfall) in cases {
+        for (
+            status,
+            supply,
+            partner,
+            other_fte,
+            expected_standing,
+            expected_below,
+            expected_unk,
+            expected_shortfall,
+        ) in cases
+        {
             let claims = vec![
                 ActiveClaim {
                     source_ref: "programme:other-work".to_string(),
@@ -522,14 +655,21 @@ mod tests {
                 partner,
                 &claims,
                 &floors,
+                &BTreeMap::new(),
             )
             .expect("evaluation");
             assert_eq!(check.cell_status, status.as_str());
             assert_eq!(check.below_floor, expected_below, "status={status:?}");
             assert_eq!(check.floor_unknown, expected_unk, "status={status:?}");
             assert_eq!(check.services.len(), 1);
-            assert_eq!(check.services[0].standing, expected_standing, "status={status:?}");
-            assert_eq!(check.services[0].shortfall_centi, expected_shortfall, "status={status:?}");
+            assert_eq!(
+                check.services[0].standing, expected_standing,
+                "status={status:?}"
+            );
+            assert_eq!(
+                check.services[0].shortfall_centi, expected_shortfall,
+                "status={status:?}"
+            );
             assert_eq!(check.services[0].other_demand_centi, Some(other_fte));
         }
     }
@@ -559,6 +699,7 @@ mod tests {
             0,
             &[],
             &floors,
+            &BTreeMap::new(),
         )
         .expect("unknown demand evaluation");
         assert!(!check.below_floor);
@@ -566,6 +707,40 @@ mod tests {
         assert_eq!(check.services.len(), 1);
         assert_eq!(check.services[0].standing, FloorStanding::Unknown);
         assert_eq!(check.services[0].other_demand_centi, None);
+    }
+
+    #[test]
+    fn a_services_own_slice_counts_toward_its_floor_and_no_other() {
+        let other = ServiceFloor {
+            service_ref: "service:pathology".to_string(),
+            ..critical_service(300)
+        };
+        let floors = [critical_service(300), other];
+        let held = BTreeMap::from([("service:emergency-care".to_string(), 400_i64)]);
+        let claims = [ActiveClaim {
+            source_ref: "thing:p-1".to_string(),
+            fte_centi: 500,
+        }];
+        let check = evaluate_pool_month_floors(
+            pool(),
+            CellStatus::Fits,
+            true,
+            600,
+            0,
+            &claims,
+            &floors,
+            &held,
+        )
+        .expect("evaluation");
+        let [own, none] = check.services.as_slice() else {
+            panic!("two floors: {check:?}");
+        };
+        assert_eq!(own.standing, FloorStanding::Met);
+        assert_eq!(own.own_reservation_centi, 400);
+        assert_eq!(own.remaining_for_service_centi, Some(500));
+        assert_eq!(none.standing, FloorStanding::BelowFloor);
+        assert_eq!(none.own_reservation_centi, 0);
+        assert_eq!(none.shortfall_centi, Some(200));
     }
 
     #[test]

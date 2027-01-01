@@ -139,9 +139,27 @@ test("pay-scales lookup renders closed band, all position kinds, and all progres
   await page.getByTestId("pay-salary").fill("22000");
   await page.getByTestId("pay-step").fill("1");
   await page.getByTestId("pay-months").fill("12");
-  for (let i = 0; i < responses.length; i++) {
+  // Each answer is read in its own words (WPM-T886).
+  const words = [
+    [
+      "Below the entry step by £1,200.",
+      "On the top step: no further progression.",
+    ],
+    [
+      "Between steps: above step 1, below the next.",
+      "Eligible to move up now, to £35,000.",
+    ],
+    [
+      "Above the top step by £2,500.",
+      "Not yet eligible: 8 months to go, then £35,000.",
+    ],
+  ];
+  for (const [position, progression] of words) {
     await page.getByTestId("pay-ask").click();
-    await expect(page.getByTestId("pay-lookup-result")).toBeVisible();
+    await expect(page.getByTestId("pay-position")).toContainText(position);
+    await expect(page.getByTestId("pay-progression")).toContainText(
+      progression,
+    );
   }
 });
 
@@ -222,7 +240,7 @@ test("capacity page validates bad reservation/FTE, adds skill member, and shows 
 
   await page.getByTestId("claim-programme").fill("thing:p1");
   await page.getByTestId("claim-pool").selectOption(POOL);
-  await page.getByTestId("claim-month").fill("2026-10-01");
+  await page.getByTestId("claim-month").fill("2026-10");
   await page.getByTestId("claim-fte").fill("-1");
   await page.getByTestId("save-claim").click();
   await expect(page.getByTestId("error")).toBeVisible();

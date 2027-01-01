@@ -597,7 +597,8 @@
     "vsStart": "jämfört med periodens början",
     "escalations": "Öppna eskaleringar",
     "noEscalations": "Inga öppna",
-    "oldestOpen": "äldsta {days} kalenderdagar"
+    "oldestOpen": "äldsta {days} kalenderdagar",
+    "allOrganizations": "Siffrorna omfattar alla organisationer du kan se"
   },
   "skillgaps": {
     "title": "Mina kompetensluckor",
@@ -1472,7 +1473,8 @@
       "request_a_new_link": "Begär en ny länk",
       "missing": "Den här inloggningslänken saknar sin token.",
       "unavailable": "Vi kunde inte nå inloggningstjänsten. Försök igen om en stund.",
-      "invalid": "Den här inloggningslänken är ogiltig eller har gått ut."
+      "invalid": "Den här inloggningslänken är ogiltig eller har gått ut.",
+      "confirm": "Den här länken har inte begärts i den här webbläsaren. Fortsätt bara om du själv har begärt den."
     },
     "verifySso": {
       "page_title": "Inloggningslänk – Arbetskraftsplanering",
@@ -1480,7 +1482,8 @@
       "request_a_new_link": "Begär en ny länk",
       "missing": "Den här inloggningslänken saknar sin kod.",
       "unavailable": "Vi kunde inte nå inloggningstjänsten. Försök igen om en stund.",
-      "invalid": "Den här inloggningslänken är ogiltig eller har gått ut."
+      "invalid": "Den här inloggningslänken är ogiltig eller har gått ut.",
+      "confirm": "Den här länken har inte begärts i den här webbläsaren. Fortsätt bara om du själv har begärt den."
     },
     "wellbeing": {
       "description": "Beskrivning",
@@ -1595,7 +1598,22 @@
       "holder_pay_col": "Innehavarens löneplacering",
       "difference_col": "Typ av skillnad",
       "grade_diff_band_differs": "Löneband skiljer",
-      "grade_diff_pay_point_differs": "Lönesteg skiljer"
+      "grade_diff_pay_point_differs": "Lönesteg skiljer",
+      "cover": {
+        "title": "Tillfällig täckning: {title}",
+        "note": "Tillförordnande, utlåning och interimistisk täckning av tjänsten. Täckning tillsätter inte en vakans. Ett arrangemang tas aldrig bort.",
+        "none": "Ingen tillfällig täckning är registrerad för tjänsten.",
+        "kind": "Typ av täckning",
+        "plannedEnd": "Planerad sista dag",
+        "endedOn": "Första dagen utan täckning",
+        "endPlan": "Plan vid avslut",
+        "planReturn": "Ordinarie innehavare återgår",
+        "notEnded": "Inte registrerad som avslutad",
+        "end": "Registrera avslutet",
+        "correct": "Rätta avslutet",
+        "badDate": "Välj en dag från {from} till {to}.",
+        "endConfirm": "Registrera att denna täckning har avslutats"
+      }
     },
     "orgshape": {
       "page_title": "Organisationen nu och enligt plan — WPM",
@@ -2241,6 +2259,53 @@
       "state": {
         "draft": "Utkast",
         "published": "Publicerad"
+      },
+      "saved": "Reglage sparade i det här utkastet",
+      "noLevers": "Inga reglage är sparade.",
+      "keptNote": "När du sparar ändras bara anställningsstoppet för alla och den normala rekryteringstiden. Alla andra reglage behålls.",
+      "notApplied": "Inte tillämpade: {levers}",
+      "picked": "Valda för jämförelse",
+      "removePick": "Ta bort {plan}, version {n}",
+      "pickLimit": "Högst fyra versioner kan jämföras. Ta bort en för att välja en annan.",
+      "publishConfirm": "Publicera det här utkastet som en version som inte kan ändras",
+      "lever": {
+        "budgetChange": "Budgetändring på {change} från {month}",
+        "budgetFreeze": "Budgeten fryst från {month}",
+        "hiringFreeze": "Anställningsstopp ({scope}) från {from} till {until}",
+        "hiringFreezeOpen": "Anställningsstopp ({scope}) från {from}, utan slut",
+        "shortage": "Brist “{label}”: {fte} heltidstjänster förlorade från {month}",
+        "lag": "Rekryteringstid ({scope}), i månader: {months}",
+        "lagUnknown": "Rekryteringstid ({scope}): inte registrerad",
+        "priority": "Mål i prioritetsordningen: {count}",
+        "scopeAll": "alla",
+        "scopeDefault": "alla andra roller",
+        "scopePool": "en kompetenspool",
+        "scopeUnit": "enhet {name}",
+        "scopeRole": "roll {name}",
+        "shortageScoped": "Brist “{label}” ({scope}): {fte} heltidstjänster förlorade från {from} till {until}",
+        "shortageScopedOpen": "Brist “{label}” ({scope}): {fte} heltidstjänster förlorade från {from}, utan slut"
+      },
+      "colDiff": "Jämfört med den första",
+      "diffBase": "Den först valda: de andra jämförs med den.",
+      "diffHeadcount": "Målantal: {change}",
+      "diffUnmet": "Otäckt behov: {change}",
+      "diffAdded": "Endast i denna version: {levers}",
+      "diffRemoved": "Endast i den första: {levers}",
+      "diffOrder": "Målens prioritetsordning skiljer sig.",
+      "diffSame": "Samma reglage.",
+      "unknownLines": "Efterfrågerader som inte kan beräknas: {count}",
+      "notAppliedWhy": "{lever} (inte tillämpad: {why})",
+      "lagMissing": "En rad som behöver anställningar saknar rekryteringstid, så ingen av dem kommer i tid.",
+      "why": {
+        "noBudget": "planen har ingen budget",
+        "noUnitCost": "ingen efterfrågerad har en enhetskostnad",
+        "startsLate": "den börjar efter den månad då anställningar godkänns",
+        "noLines": "planen har inga efterfrågerader",
+        "matchesNone": "den matchar ingen efterfrågerad",
+        "noPool": "efterfrågeraderna anger ingen kompetenspool",
+        "matchesNoneThen": "den matchar ingen efterfrågerad under sina månader",
+        "notTaken": "ingen efterfrågerad använder den",
+        "noObjective": "ingen efterfrågerad bidrar till ett angivet mål"
       }
     }
   },
@@ -2293,7 +2358,8 @@
         "unknown": "Okänt",
         "over": "Över planen",
         "under": "Under planen",
-        "on_plan": "Enligt plan"
+        "on_plan": "Enligt plan",
+        "withheld": "Undanhållet"
       },
       "source": {
         "pool_owner": "Poolägare",
@@ -2302,7 +2368,11 @@
       "recordTitle": "Registrera poolutfall",
       "sourceRef": "URN för efterfrågekälla",
       "actualFte": "Utfall FTE",
-      "saveActual": "Spara poolutfall"
+      "saveActual": "Spara poolutfall",
+      "from": "Från månad",
+      "to": "Till månad",
+      "badPeriod": "Välj en första månad som inte ligger efter den sista, högst {max} månader totalt.",
+      "withheldNote": "En undanhållen plan omfattar för få personer för att visas utan att någon kan identifieras. Den är inte noll."
     },
     "belowFloor": "Under lägstanivå",
     "belowFloorMonths": "under lägstanivå: {count}",
@@ -2338,7 +2408,11 @@
       "fromPool": "Från ledig pool",
       "toPool": "Till överbelastad pool",
       "qualifiedCount": "Kvalificerade medlemmar",
-      "movableFte": "Flyttbar kapacitet"
+      "movableFte": "Flyttbar kapacitet",
+      "unknownMonths": "Poolmånader utan känt resultat: {count}. Det är inte känt om de har ledig kapacitet.",
+      "shortfallUnknown": "Okänt: en partner har inte svarat",
+      "thresholdLabel": "Tröskel för ledig kapacitet (% av poolens utbud)",
+      "thresholdSave": "Spara tröskeln"
     },
     "internalFirst": {
       "title": "Internt-först-kontroll",
@@ -2361,8 +2435,12 @@
       "historyTitle": "Registrerade internt-först-beslut",
       "noHistory": "Inga beslut registrerade ännu.",
       "matchedCol": "Matchad ledig kapacitet",
-      "decidedAt": "Beslutad"
-    }
+      "decidedAt": "Beslutad",
+      "matchedUnknown": "Matchande intern ledig kapacitet: okänd",
+      "unknownNotice": "Det är inte känt om det finns matchande ledig kapacitet: en relevant pool har ingen registrerad efterfrågan eller tillgång denna månad.",
+      "countedOnce": "En person i flera pooler räknas en gång, så totalen kan vara mindre än summan av poolerna."
+    },
+    "floorUnknown": "Lägstanivå okänd"
   },
   "res": {
     "title": "Motståndskraft",
@@ -3844,7 +3922,9 @@
       "delivered": "Levererad",
       "rejected": "Avvisad (försöks ej igen)",
       "given_up": "Uppgiven"
-    }
+    },
+    "newestOnly": "Endast de {count} senaste leveranserna visas.",
+    "pausedReplay": "Den här prenumerationen är pausad, så inget kan spelas upp till den igen."
   },
   "assignments": {
     "title": "Förordnanden och grader",
@@ -3859,7 +3939,8 @@
     "current": "Gällande",
     "ended": "Avslutat",
     "gradeHeading": "Ändra eller rensa förordnandegrad",
-    "chooseAssignment": "Nuvarande förordnande"
+    "chooseAssignment": "Nuvarande förordnande",
+    "gradeFromTomorrow": "Den här placeringen började i dag eller har inte börjat än. Lönegraden kan ändras eller rensas från dagen efter att den börjat."
   },
   "analysis": {
     "lead": "Kombinera upp till tre dimensioner för antal anställda, FTE, vakanser och valfri kostnad. Små och kompletterande celler utelämnas så att ingen dold cell kan räknas ut från summor.",
@@ -3901,7 +3982,8 @@
     "withheld": "Utelämnad",
     "unknown": "Okänt",
     "grandTotal": "Slutsumma",
-    "chartHeading": "Stapeldiagram — {measure}"
+    "chartHeading": "Stapeldiagram — {measure}",
+    "costNoCurrency": "Ingen kostnad visas: valutan är okänd eller blandad."
   },
   "planningOverview": {
     "lead": "Skrivskyddad översikt beräknad vid läsning från aktuella uppgifter. Varje kort anger sitt datum och länkar till underliggande vy.",
@@ -3921,6 +4003,7 @@
     "openPositions": "Öppna befattningar",
     "openCapacity": "Öppna kapacitet",
     "openResilience": "Öppna motståndskraft",
-    "openPlanning": "Öppna planering"
+    "openPlanning": "Öppna planering",
+    "floorUnknownPools": "Pooler med en lägstanivå som inte kunde kontrolleras: {count}"
   }
 }

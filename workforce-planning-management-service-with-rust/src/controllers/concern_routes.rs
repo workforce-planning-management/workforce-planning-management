@@ -18,9 +18,20 @@ use crate::db;
 use crate::rules::concern_routes::{self as rules, QuarterlyCounts, RouteInput};
 use crate::rules::equality_monitoring::DEFAULT_FLOOR;
 
+/// The setting that lets anyone read an organization's active concern routes (WPM-R298).
+pub(crate) const PUBLIC_SETTING: &str = "WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC";
+
 fn public_directory_enabled() -> bool {
-    crate::compat::env_var("WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC")
-        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+    crate::settings::met_again(crate::settings::flag(PUBLIC_SETTING)).unwrap_or(false)
+}
+
+/// Whether a request with no token may go on to the handler: a `GET` of the directory with the setting on. The handler then
+/// answers with the active routes only, and refuses anything more (WPM-T875).
+pub(crate) fn is_public_read(method: &axum::http::Method, path: &str, has_token: bool) -> bool {
+    !has_token
+        && method == axum::http::Method::GET
+        && path == "/api/concern-routes"
+        && public_directory_enabled()
 }
 
 #[derive(Debug, Deserialize)]
@@ -41,7 +52,12 @@ async fn list(
     Query(query): Query<ListQuery>,
 ) -> Result<Response> {
     ensure_valid(&organization_problems(&query.organization))?;
-    if !public_directory_enabled() {
+    // Only the plain directory of active routes can be public: counts and inactive routes need a caller in scope.
+    let more_than_the_directory = query.quarter.is_some() || query.include_inactive;
+    if more_than_the_directory && caller.claims().is_none() && crate::auth::require_auth() {
+        return Err(Error::Unauthorized("sign in to read this".to_string()));
+    }
+    if more_than_the_directory || !public_directory_enabled() {
         ensure_org_in_scope(&ctx, &caller, &query.organization).await?;
     }
     if let Some(ref q) = query.quarter

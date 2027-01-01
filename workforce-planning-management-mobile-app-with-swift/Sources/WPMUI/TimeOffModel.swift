@@ -19,8 +19,12 @@ public final class TimeOffModel {
     public private(set) var sending = false
     /// Bumped when the scene becomes active so cancellation eligibility refreshes across UTC midnight.
     public private(set) var eligibilityEpoch = 0
-    /// A refusal of a cancel, in the service's words.
-    public var actionProblem: String?
+    /// A cancellation that did not go through: which request, and why in the service's words. Shown on that request.
+    public struct CancelProblem: Equatable {
+        public let pid: String
+        public let message: String
+    }
+    public private(set) var cancelProblem: CancelProblem?
     /// What was just done, in words, until the next action (WPM-T793).
     public private(set) var notice: String?
 
@@ -47,6 +51,7 @@ public final class TimeOffModel {
         guard let client = session.client else { return }
         latestRead &+= 1
         let read = latestRead
+        cancelProblem = nil
         if case .loaded = state {} else { state = .loading }
         do {
             let timeOff = try await client.timeOff(year: year)
@@ -77,7 +82,7 @@ public final class TimeOffModel {
         guard !sending, let client = session.client, canCancel(request) else { return }
         sending = true
         defer { sending = false }
-        actionProblem = nil
+        cancelProblem = nil
         notice = nil
         let write = Endpoints.cancelLeave(client.connection, token: client.token, pid: request.pid)
         do {
@@ -87,8 +92,10 @@ public final class TimeOffModel {
             await load()
         } catch {
             keys.failed(write, now: now())
+            // A late answer to a session that has ended says nothing about the one that followed it (WPM-R281).
+            guard session.token == client.token, session.connection == client.connection else { return }
             session.handle(error)
-            actionProblem = Words.error(error)
+            cancelProblem = CancelProblem(pid: request.pid, message: Words.error(error))
         }
     }
 
@@ -98,7 +105,7 @@ public final class TimeOffModel {
         guard !sending, let client = session.client else { return nil }
         sending = true
         defer { sending = false }
-        actionProblem = nil
+        cancelProblem = nil
         notice = nil
         let write = Endpoints.requestLeave(client.connection, token: client.token, draft: draft)
         do {
@@ -111,7 +118,7 @@ public final class TimeOffModel {
             return nil
         } catch {
             keys.failed(write, now: now())
-            session.handle(error)
+            if session.token == client.token, session.connection == client.connection { session.handle(error) }
             return Words.error(error)
         }
     }

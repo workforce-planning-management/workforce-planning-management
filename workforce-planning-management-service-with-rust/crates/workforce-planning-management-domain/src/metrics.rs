@@ -19,11 +19,11 @@ pub const DEFINITIONS: &[(&str, &str)] = &[
     ),
     (
         "starters",
-        "Workers whose hire date falls within the period (inclusive).",
+        "Workers whose hire date falls within the period (inclusive). Somebody ended before starting is not one.",
     ),
     (
         "leavers",
-        "Workers whose termination date falls within the period (inclusive).",
+        "Workers whose termination date falls within the period (inclusive). Somebody ended before starting is not one.",
     ),
     (
         "turnover_rate",
@@ -68,11 +68,17 @@ pub fn headcount_on(date: Date, workers: &[Tenure]) -> usize {
         .count()
 }
 
+/// Whether there was any day of employment: somebody ended before they started (WPM-R323) is neither a starter nor a leaver.
+fn was_employed(hired_on: Date, terminated_on: Option<Date>) -> bool {
+    terminated_on.is_none_or(|t| t > hired_on)
+}
+
 /// Workers hired within `[from, to]` (inclusive).
 #[must_use]
 pub fn starters(from: Date, to: Date, workers: &[Tenure]) -> usize {
     workers
         .iter()
+        .filter(|w| was_employed(w.hired_on, w.terminated_on))
         .filter(|w| w.hired_on >= from && w.hired_on <= to)
         .count()
 }
@@ -82,6 +88,7 @@ pub fn starters(from: Date, to: Date, workers: &[Tenure]) -> usize {
 pub fn leavers(from: Date, to: Date, workers: &[Tenure]) -> usize {
     workers
         .iter()
+        .filter(|w| was_employed(w.hired_on, w.terminated_on))
         .filter(|w| w.terminated_on.is_some_and(|t| t >= from && t <= to))
         .count()
 }
@@ -154,6 +161,8 @@ pub struct WorkerFacts {
     pub hired_on: Date,
     /// Termination date, when there is one.
     pub terminated_on: Option<Date>,
+    /// Whether the ending was recorded after the previous snapshot was taken, so that snapshot could not count it.
+    pub ended_since_previous: bool,
 }
 
 /// One organization × department row of a headcount snapshot.
@@ -179,7 +188,7 @@ pub struct SnapshotRow {
     /// Hires in `(since, as_of]`; `None` when there is no previous
     /// snapshot to measure from (unknown, not zero).
     pub starters: Option<usize>,
-    /// Terminations in `(since, as_of]`; `None` likewise.
+    /// Terminations in `(since, as_of]`, and earlier ones recorded after the snapshot of `since`; `None` likewise.
     pub leavers: Option<usize>,
 }
 
@@ -229,13 +238,16 @@ pub fn snapshot_rows(
                 _ => {}
             }
         }
-        if in_window(w.hired_on) {
+        let employed = was_employed(w.hired_on, w.terminated_on);
+        if employed && in_window(w.hired_on) {
             row.starters = match row.starters {
                 Some(n) => Some(n.checked_add(1)?),
                 None => None,
             };
         }
-        if w.terminated_on.is_some_and(in_window) {
+        // A termination dated in an earlier window that its snapshot could not see is counted now, once.
+        let late = |t: Date| w.ended_since_previous && since.is_some_and(|s| t <= s);
+        if employed && w.terminated_on.is_some_and(|t| in_window(t) || late(t)) {
             row.leavers = match row.leavers {
                 Some(n) => Some(n.checked_add(1)?),
                 None => None,
@@ -454,6 +466,7 @@ mod tests {
             employment_type: "permanent".into(),
             hired_on: hired,
             terminated_on: left,
+            ended_since_previous: false,
         }
     }
 
@@ -490,6 +503,26 @@ mod tests {
         );
         assert_eq!(rows[1].headcount, 0);
         assert_eq!(rows[1].leavers, Some(1));
+    }
+
+    /// A leaver recorded after the snapshot of their period is counted in the next one, and somebody who never started in none.
+    #[test]
+    fn late_endings_are_counted_once_and_never_starters_not_at_all() {
+        let since = Some(day(2026, 6, 1));
+        let mut late = facts("o1", "eng", 100, day(2020, 1, 1), Some(day(2026, 5, 20)));
+        let known = late.clone();
+        late.ended_since_previous = true;
+        let never = facts("o1", "eng", 100, day(2026, 6, 10), Some(day(2026, 6, 10)));
+        let rows = snapshot_rows_ok(day(2026, 7, 1), since, &[late, known, never]);
+        assert_eq!((rows[0].starters, rows[0].leavers), (Some(0), Some(1)));
+
+        let tenure = Tenure {
+            hired_on: day(2026, 6, 10),
+            terminated_on: Some(day(2026, 6, 10)),
+        };
+        let (from, to) = (day(2026, 6, 1), day(2026, 6, 30));
+        assert_eq!(starters(from, to, &[tenure]), 0);
+        assert_eq!(leavers(from, to, &[tenure]), 0);
     }
 
     /// Without a previous snapshot, starters and leavers are unknown —
@@ -623,6 +656,7 @@ mod tests {
                 fte_percent: 100,
                 hired_on: jiff::civil::date(2026, 6, 1),
                 terminated_on: None,
+                ended_since_previous: false,
             }],
         )
         .unwrap();

@@ -387,7 +387,8 @@ pub fn compare_post_and_holder_grade(
     let (Some(p_scale), Some(p_band)) = (post_scale, post_band) else {
         return GradeComparison::UnknownPostGrade;
     };
-    let (Some(h_scale), Some(h_band), Some(h_step)) = (holder_scale, holder_band, holder_step) else {
+    let (Some(h_scale), Some(h_band), Some(h_step)) = (holder_scale, holder_band, holder_step)
+    else {
         return GradeComparison::UnknownHolderPayPosition;
     };
     if !p_scale.trim().eq_ignore_ascii_case(h_scale.trim())
@@ -736,11 +737,25 @@ mod tests {
     #[test]
     fn post_grade_and_holder_pay_position_comparison_keeps_unknowns_distinct() {
         assert_eq!(
-            compare_post_and_holder_grade(None, None, None, Some("national-2026-27"), Some("5"), Some(1)),
+            compare_post_and_holder_grade(
+                None,
+                None,
+                None,
+                Some("national-2026-27"),
+                Some("5"),
+                Some(1)
+            ),
             GradeComparison::UnknownPostGrade
         );
         assert_eq!(
-            compare_post_and_holder_grade(Some("national-2026-27"), Some("5"), Some(1), None, None, None),
+            compare_post_and_holder_grade(
+                Some("national-2026-27"),
+                Some("5"),
+                Some(1),
+                None,
+                None,
+                None
+            ),
             GradeComparison::UnknownHolderPayPosition
         );
         assert_eq!(

@@ -4,6 +4,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CSRF_COOKIE,
+  CSRF_COOKIE_LOCAL,
   SESSION_COOKIE,
   SESSION_COOKIE_LOCAL,
   clearSessionCookie,
@@ -122,12 +124,17 @@ describe("storing and reading the session", () => {
     );
   });
 
-  it("signing out clears both on local http, and only the host-locked one elsewhere", () => {
+  it("signing out clears both forms on local http, and only the host-locked ones elsewhere", () => {
     const local = jar();
     clearSessionCookie(cookies(local), new URL("http://localhost:4520/x"));
-    expect(local.deleted).toEqual([SESSION_COOKIE, SESSION_COOKIE_LOCAL]);
+    expect(local.deleted).toEqual([
+      SESSION_COOKIE,
+      CSRF_COOKIE,
+      SESSION_COOKIE_LOCAL,
+      CSRF_COOKIE_LOCAL,
+    ]);
     const remote = jar();
     clearSessionCookie(cookies(remote), new URL("https://wpm.example.org/x"));
-    expect(remote.deleted).toEqual([SESSION_COOKIE]);
+    expect(remote.deleted).toEqual([SESSION_COOKIE, CSRF_COOKIE]);
   });
 });

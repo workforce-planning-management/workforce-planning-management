@@ -1,7 +1,7 @@
 //! Financial planning exchange (`WPM-R264`, `WPM-T571`):
 //! - Budget envelope import refuses unknown or closed cost centres line by line.
-//! - Cost export by cost centre, financial code (`WPM-R164`), month, and published scenario
-//!   version in JSON and CSV, masked under the small-group floor, and audited on every export.
+//! - Cost export of the current run rate by cost centre, staff group and month, with each cost
+//!   centre's budget once, in JSON and CSV, masked under the small-group floor, and audited.
 
 use serde_json::{Value, json};
 use serial_test::serial;
@@ -152,6 +152,14 @@ async fn financial_planning_budget_import_and_masked_audited_cost_export() {
 
         // 5. Seed 10 employed workers in CC100 (above floor=10) and 2 in CC_SMALL (below floor=10),
         //    each earning 3_600_000 GBP/yr.
+        // A scenario version's cost is not forecast, so asking for one is refused.
+        let versioned = request
+            .get(&format!(
+                "/api/financial-planning/cost-export?organization={org}&scenario_version_pid={version_pid}"
+            ))
+            .await;
+        assert_eq!(versioned.status_code(), 422, "{}", versioned.text());
+
         let pool = workforce_planning_management::db::pool(&ctx);
         for i in 0..10 {
             let w = seed_worker!(&request, &org, format!("FP-BIG-{i}"), Some(3_600_000)).await;
@@ -174,9 +182,9 @@ async fn financial_planning_budget_import_and_masked_audited_cost_export() {
             .unwrap();
         }
 
-        // 6. Export as JSON for 2 months tied to published scenario version v1.
+        // 6. Export the current run rate for 2 months, with 10% on-cost.
         let json_url = format!(
-            "/api/financial-planning/cost-export?organization={org}&from=2027-01-01&months=2&currency=GBP&scenario_version_pid={version_pid}&format=json"
+            "/api/financial-planning/cost-export?organization={org}&from=2027-01-01&months=2&currency=GBP&on_cost_bp=1000&format=json"
         );
         let export_json: Value = request.get(&json_url).await.json();
         let rows = export_json["rows"].as_array().unwrap();
@@ -189,13 +197,14 @@ async fn financial_planning_budget_import_and_masked_audited_cost_export() {
             .find(|r| r["cost_centre"] == "CC100" && r["month"] == "2027-01-01")
             .unwrap();
         assert_eq!(cc100_jan["withheld"], false);
-        assert_eq!(cc100_jan["financial_code"], "CC100");
-        assert_eq!(cc100_jan["scenario_version"], 1);
+        assert!(cc100_jan["financial_code"].is_null(), "no coding structure: {export_json}");
         assert_eq!(cc100_jan["headcount"], 10);
         assert_eq!(cc100_jan["annual_cost_minor"], 39_600_000);
         assert_eq!(cc100_jan["monthly_cost_minor"], 3_300_000);
-        assert_eq!(cc100_jan["budget_envelope_minor"], 3_500_000);
-        assert_eq!(cc100_jan["variance_minor"], 200_000);
+        let budgets = export_json["budgets"].as_array().unwrap();
+        assert_eq!(budgets.len(), 2, "{export_json}");
+        assert_eq!(budgets[0]["budget_envelope_minor"], 3_500_000);
+        assert_eq!(budgets[0]["variance_minor"], 200_000);
 
         // CC_SMALL (2 workers < floor 10): masked — withheld=true and all figures null!
         let small_jan = rows
@@ -206,11 +215,10 @@ async fn financial_planning_budget_import_and_masked_audited_cost_export() {
         assert!(small_jan["headcount"].is_null());
         assert!(small_jan["monthly_cost_minor"].is_null());
         assert!(small_jan["annual_cost_minor"].is_null());
-        assert!(small_jan["variance_minor"].is_null());
 
         // 7. Export as CSV and verify headers, unmasked CC100 row, and masked CC_SMALL row.
         let csv_url = format!(
-            "/api/financial-planning/cost-export?organization={org}&from=2027-01-01&months=1&currency=GBP&scenario_version_pid={version_pid}&format=csv"
+            "/api/financial-planning/cost-export?organization={org}&from=2027-01-01&months=1&currency=GBP&on_cost_bp=1000&format=csv"
         );
         let csv_res = request.get(&csv_url).await;
         assert_eq!(csv_res.status_code(), 200);
@@ -223,11 +231,12 @@ async fn financial_planning_budget_import_and_masked_audited_cost_export() {
         );
         let csv_text = csv_res.text();
         assert!(
-            csv_text.contains("CC100,CC100,2027-01-01,1,GBP,false,10,3300000,39600000,3500000,200000"),
+            csv_text.contains("cost,CC100,,,2027-01-01,GBP,false,10,3300000,39600000,,,1000")
+                && csv_text.contains("budget,CC100,,,2027-01-01,GBP,false,,3300000,,3500000,200000,1000"),
             "{csv_text}"
         );
         assert!(
-            csv_text.contains("CC_SMALL,CC_SMALL,2027-01-01,1,GBP,true,,,,,"),
+            csv_text.contains("cost,CC_SMALL,,,2027-01-01,GBP,true,,,,,,1000"),
             "{csv_text}"
         );
 
@@ -262,6 +271,133 @@ async fn financial_planning_budget_import_and_masked_audited_cost_export() {
             audit_import_count >= 1,
             "expected >= 1 audited budget import, got {audit_import_count}"
         );
+    })
+    .await;
+}
+
+async fn a_cost_centre(request: &axa_test::TestServer, org: &str, code: &str) {
+    let response = request
+        .post("/api/cost-centres")
+        .json(&json!({ "organization_ref": org, "code": code, "name": code, "valid_from": "2025-01-01" }))
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+}
+
+async fn import(
+    request: &axa_test::TestServer,
+    org: &str,
+    centre: &str,
+    amount: i64,
+    effective_on: &str,
+) -> (u16, Value) {
+    let response = request
+        .post("/api/financial-planning/budget-envelopes/import")
+        .json(&json!({ "organization_ref": org, "lines": [{
+            "cost_centre": centre, "month": "2027-01-01", "amount_minor": amount, "currency": "GBP",
+            "source": format!("pack {effective_on}"), "effective_on": effective_on }] }))
+        .await;
+    (response.status_code().as_u16(), response.json())
+}
+
+/// WPM-R264: a cost centre has one budget and one variance a month, however many staff groups it
+/// has; a budget with nobody against it is shown; who is left out of the cost is counted.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn cost_export_states_each_budget_once_and_counts_who_is_left_out() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        a_cost_centre(&request, &org, "CC1").await;
+        a_cost_centre(&request, &org, "CC2").await;
+        assert_eq!(import(&request, &org, "CC1", 1_000_000, "2027-01-01").await.0, 200);
+        assert_eq!(import(&request, &org, "CC2", 500_000, "2027-01-01").await.0, 200);
+        let pool = workforce_planning_management::db::pool(&ctx);
+        for (group, pay) in [("nursing", 840_000_i64), ("admin", 600_000_i64)] {
+            for i in 0..10 {
+                let w = seed_worker!(&request, &org, format!("CE-{group}-{i}"), Some(pay)).await;
+                activate!(&request, &w).await;
+                sqlx::query("UPDATE assignments SET cost_centre = 'CC1', staff_group = $2 WHERE worker_pid = $1::uuid")
+                    .bind(&w)
+                    .bind(group)
+                    .execute(pool)
+                    .await
+                    .unwrap();
+            }
+        }
+        let url = format!(
+            "/api/financial-planning/cost-export?organization={org}&from=2027-01-01&months=1&currency=GBP&on_cost_bp=0"
+        );
+        let export: Value = request.get(&url).await.json();
+        let rows = export["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2, "{export}");
+        assert!(rows.iter().all(|r| r["financial_code"].is_null()), "{export}");
+        let groups: Vec<&str> = rows.iter().filter_map(|r| r["staff_group"].as_str()).collect();
+        assert_eq!(groups, ["admin", "nursing"], "{export}");
+        let budgets = export["budgets"].as_array().unwrap();
+        assert_eq!(budgets.len(), 2, "{export}");
+        assert_eq!(budgets[0]["cost_centre"], "CC1");
+        assert_eq!(budgets[0]["monthly_cost_minor"], 1_200_000, "{export}");
+        assert_eq!(budgets[0]["variance_minor"], -200_000, "{export}");
+        assert_eq!(budgets[1]["cost_centre"], "CC2");
+        assert_eq!(budgets[1]["monthly_cost_minor"], 0, "{export}");
+        assert_eq!(budgets[1]["variance_minor"], 500_000, "{export}");
+        assert_eq!(export["excluded_no_salary"], 0);
+        assert_eq!(export["excluded_other_currency"], 0);
+
+        // One person in the centre with no salary: counted, and the centre's cost is not known.
+        let w = seed_worker!(&request, &org, "CE-none".to_string(), None).await;
+        activate!(&request, &w).await;
+        sqlx::query("UPDATE assignments SET cost_centre = 'CC1' WHERE worker_pid = $1::uuid")
+            .bind(&w)
+            .execute(pool)
+            .await
+            .unwrap();
+        let export: Value = request.get(&url).await.json();
+        assert_eq!(export["excluded_no_salary"], 1, "{export}");
+        assert!(export["budgets"][0]["monthly_cost_minor"].is_null(), "{export}");
+        assert!(export["budgets"][0]["variance_minor"].is_null(), "{export}");
+        assert_eq!(export["budgets"][0]["budget_envelope_minor"], 1_000_000, "{export}");
+    })
+    .await;
+}
+
+/// WPM-R264: an older budget figure does not replace a newer one, and a replaced figure stays
+/// on the audit trail.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_budget_reimport_keeps_the_newest_figure_and_records_the_replaced_one() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        a_cost_centre(&request, &org, "CC1").await;
+        assert_eq!(
+            import(&request, &org, "CC1", 111, "2027-01-01").await.0,
+            200
+        );
+        assert_eq!(
+            import(&request, &org, "CC1", 222, "2027-02-01").await.0,
+            200
+        );
+        let older = import(&request, &org, "CC1", 333, "2027-01-15").await;
+        assert_eq!(older.0, 422, "{}", older.1);
+        assert_eq!(older.1["line_errors"][0]["line"], 1);
+        let listed: Value = request
+            .get(&format!(
+                "/api/financial-planning/budget-envelopes?organization={org}"
+            ))
+            .await
+            .json();
+        assert_eq!(listed["envelopes"][0]["amount_minor"], 222, "{listed}");
+        let replaced: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs
+              WHERE entity = 'budget_envelope_import' AND snapshot->>'organization_ref' = $1
+                AND snapshot->'replaced'->0->>'amount_minor' = '111'",
+        )
+        .bind(&org)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(replaced, 1, "the replaced figure is not recorded");
     })
     .await;
 }

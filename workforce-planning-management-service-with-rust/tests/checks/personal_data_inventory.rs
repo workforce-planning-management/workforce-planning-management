@@ -134,10 +134,6 @@ const NOT_ERASED_OR_RETAINED: &[(&str, &str)] = &[
 /// **soft-deleted** row, so a table may rely on it only where a decision says the row stays; otherwise it needs a statement.
 const KEPT_ON_ERASURE: &[(&str, &str)] = &[
     (
-        "applications",
-        "An applicant's record, on the recruitment schedule with its candidate; erasing an applicant is a separate route.",
-    ),
-    (
         "appraisal_nominations",
         "Who was asked for a 360 view: two pids that identify no one once the person is erased. The comment is scrubbed.",
     ),
@@ -299,6 +295,7 @@ fn privacy_source() -> String {
         let (_, release) = positions
             .split_once("async fn release_all_held_by(")
             .unwrap();
+        source.push_str("\n// position release\n");
         source.push_str(release.split_once("\n}").unwrap().0);
     }
     source
@@ -324,7 +321,27 @@ fn regex_like(source: &str, table: &str) -> bool {
     })
 }
 
+/// The code an erasure runs: from the statements to the end of `erase_data`, and the position release it calls. A statement
+/// elsewhere in the file, such as the retention sweep's, is not an erasure.
+fn erasure_source(source: &str) -> String {
+    let start = source.find("fn erasure_statements(").unwrap();
+    let end = source.find("pub struct ReplayReport").unwrap();
+    let mut only = source[start..end].to_string();
+    if let Some((_, released)) = source.split_once("\n// position release\n") {
+        only.push_str(released);
+    }
+    only
+}
+
+#[test]
+fn only_a_statement_of_the_erasure_path_counts_as_erasure() {
+    let source = "fn erasure_statements() { \"DELETE FROM a\" } pub struct ReplayReport; fn sweep() { \"UPDATE candidates\" }";
+    assert!(erased(source, "a"));
+    assert!(!erased(source, "candidates"));
+}
+
 fn erased(source: &str, table: &str) -> bool {
+    let source = &erasure_source(source);
     ["DELETE FROM ", "UPDATE "].iter().any(|verb| {
         source
             .match_indices(&format!("{verb}{table}"))
@@ -480,7 +497,7 @@ fn inventory() -> String {
          \x20 finds it by its link and requires it in every export that has those rows, and erased with them, or a reason in the test.\n\n\
          **What this does not cover.** A table is listed because it has a column that names a person (`worker_pid`, `person_ref` and the others in the test). Personal data in a\n\
          free-text column of a table that is not keyed to a person, a table linked by some other name, and whether an export or erasure statement is *right* are for a reviewer.\n\
-         Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant before consent expires is not built.\n\n\
+         Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant who was never hired, before consent expires, is not built. Erasing a worker erases their own applicant record (WPM-D296).\n\n\
          | Table | Linked by | Export | Erasure | Retention | Reason, where something is missing |\n\
          | --- | --- | --- | --- | --- | --- |\n",
     );

@@ -640,3 +640,44 @@ async fn given_up_deliveries_can_be_listed_and_replayed_in_a_chosen_batch() {
     .await;
     unsafe { std::env::remove_var(SECRET) };
 }
+
+// WPM-R250, WPM-T878: nothing is replayed to a subscription that is off, so what was given up stays replayable.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_replay_to_a_subscription_that_is_off_is_refused() {
+    const SECRET: &str = "WORKFORCE_PLANNING_MANAGEMENT_WEBHOOK_SECRET_REPLAY_OFF_TEST";
+    unsafe { std::env::set_var(SECRET, "whsec-replay-off") };
+    crate::requests::request_open(|request, ctx| async move {
+        let stub: Arc<Stub> = Arc::default();
+        *stub.answer.lock().unwrap() = 503;
+        let url = serve(stub.clone()).await;
+        let mut subscription = json!({ "name": "Replay Off", "url": url, "kinds": ["worker_activated"], "secret_ref": SECRET });
+        let made: Value = request.post("/api/webhook-subscriptions").json(&subscription).await.json();
+        let pid = made["pid"].as_str().unwrap().to_string();
+        let w = worker(&request, "WH-REPLAY-OFF").await;
+        status(&request, &w, "active").await;
+        let mut clock = Timestamp::now() + jiff::SignedDuration::from_secs(60);
+        for _ in 0..workforce_planning_management::rules::webhook::MAX_ATTEMPTS {
+            run(&ctx, clock).await.unwrap();
+            clock += jiff::SignedDuration::from_hours(25);
+        }
+        subscription["active"] = json!(false);
+        request
+            .put(&format!("/api/webhook-subscriptions/{pid}"))
+            .json(&subscription)
+            .await
+            .assert_status_ok();
+        let given_up = format!("/api/webhook-subscriptions/{pid}/deliveries?status=given_up");
+        let listed: Vec<Value> = request.get(&given_up).await.json();
+        assert_eq!(listed.len(), 1, "{listed:?}");
+        let replay = request
+            .post(&format!("/api/webhook-subscriptions/{pid}/deliveries/replay"))
+            .json(&json!({ "delivery_pids": [listed[0]["pid"]] }))
+            .await;
+        assert_eq!(replay.status_code(), 422, "{}", replay.text());
+        let listed: Vec<Value> = request.get(&given_up).await.json();
+        assert_eq!(listed.len(), 1, "it is still given up: {listed:?}");
+    })
+    .await;
+}

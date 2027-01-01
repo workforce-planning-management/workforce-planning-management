@@ -187,7 +187,7 @@ mod tests {
         assert_eq!(eligible_on(b6, 1, d(2024, 2, 29)), Some(d(2026, 2, 28)));
     }
 
-    /// WPM-R173: Not yet, then due *on* the date, then long after; at the top there is no
+    /// Not yet, then due *on* the date, then long after; at the top there is no
     /// progression; a step off the band is `None`.
     #[test]
     fn standing_on_a_day() {

@@ -80,7 +80,10 @@ pub fn routes() -> Routes {
         .add("/workforce-plans/{pid}/copy", post(copy_scenario))
         .add("/workforce-plans/{pid}/adopt", post(adopt_scenario))
         .add("/workforce-plans/{pid}/versions", get(list_versions))
-        .add("/workforce-plans/{pid}/versions/publish", post(publish_version))
+        .add(
+            "/workforce-plans/{pid}/versions/publish",
+            post(publish_version),
+        )
         .add("/workforce-plans/{pid}/levers", put(set_levers))
         .add("/workforce-plans/{pid}/status", post(set_status))
         .add("/workforce-plans/{pid}/demand-lines", put(set_line))

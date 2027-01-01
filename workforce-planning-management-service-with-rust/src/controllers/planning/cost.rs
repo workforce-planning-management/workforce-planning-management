@@ -9,6 +9,7 @@ use super::{
 };
 use axa::extract::Path;
 use jiff::civil::Date;
+use uuid::Uuid;
 
 /// Query for the cost view.
 #[derive(Debug, Default, Deserialize)]
@@ -84,15 +85,7 @@ pub(super) async fn cost_value(
         BTreeMap::new()
     };
     let titles = role_titles(ctx).await?;
-    let medians: BTreeMap<String, i64> = sqlx::query!(
-        "SELECT job_title, median_minor FROM benchmarks WHERE deleted_at IS NULL AND currency = $1 ORDER BY id",
-        currency,
-    )
-    .fetch_all(crate::db::pool(ctx))
-    .await?
-    .into_iter()
-        .map(|b| (b.job_title.trim().to_lowercase(), b.median_minor))
-        .collect();
+    let medians = benchmark_medians(ctx, &currency).await?;
 
     let mut groups: BTreeMap<(String, Date), Vec<&plan_demand_lines::Model>> = BTreeMap::new();
     for line in &lines {
@@ -121,20 +114,8 @@ pub(super) async fn cost_value(
                 .zip(supply)
                 .and_then(|(demand, supply)| rules::headcount_gap(demand, supply));
             let hires = gap.map(cost_rules::hires_to_close);
-            let benchmark_parts: Vec<(i64, usize)> = group
-                .iter()
-                .filter_map(|l| {
-                    let title = l.role_profile_pid.and_then(|r| titles.get(&r))?;
-                    let median = medians.get(&title.trim().to_lowercase())?;
-                    Some((*median, usize::try_from(l.target_headcount).unwrap_or(0)))
-                })
-                .collect();
-            let benchmark = (benchmark_parts.len() == group.len())
-                .then(|| cost_rules::weighted_unit_cost(&benchmark_parts))
-                .flatten();
             let salaries: &[i64] = salaries_in.get(department).map_or(&[], Vec::as_slice);
-            let unit =
-                cost_rules::pick_unit_cost(benchmark, cost_rules::cohort_average_minor(salaries));
+            let unit = unit_cost_of(group, &titles, &medians, salaries);
             let (annual, reason) =
                 cost_rules::group_annual(hires, unit, salary_visible, on_cost_bp);
             match annual {
@@ -203,4 +184,42 @@ pub(super) async fn cost_value(
         "uncosted_groups": uncosted,
         "affordability": affordability,
     }))
+}
+
+/// Salary benchmark medians in `currency`, by job title in lower case.
+pub(super) async fn benchmark_medians(
+    ctx: &AppContext,
+    currency: &str,
+) -> Result<BTreeMap<String, i64>> {
+    Ok(sqlx::query!(
+        "SELECT job_title, median_minor FROM benchmarks WHERE deleted_at IS NULL AND currency = $1 ORDER BY id",
+        currency,
+    )
+    .fetch_all(crate::db::pool(ctx))
+    .await?
+    .into_iter()
+    .map(|b| (b.job_title.trim().to_lowercase(), b.median_minor))
+    .collect())
+}
+
+/// What one hire a year costs, before on-cost, for one department and date: the roles' benchmark median when every line has
+/// one, else the department's average over at least [`cost_rules::MIN_COHORT`] salaries.
+pub(super) fn unit_cost_of(
+    group: &[&plan_demand_lines::Model],
+    titles: &BTreeMap<Uuid, String>,
+    medians: &BTreeMap<String, i64>,
+    salaries: &[i64],
+) -> Option<(i64, cost_rules::CostSource)> {
+    let benchmark_parts: Vec<(i64, usize)> = group
+        .iter()
+        .filter_map(|l| {
+            let title = l.role_profile_pid.and_then(|r| titles.get(&r))?;
+            let median = medians.get(&title.trim().to_lowercase())?;
+            Some((*median, usize::try_from(l.target_headcount).unwrap_or(0)))
+        })
+        .collect();
+    let benchmark = (benchmark_parts.len() == group.len())
+        .then(|| cost_rules::weighted_unit_cost(&benchmark_parts))
+        .flatten();
+    cost_rules::pick_unit_cost(benchmark, cost_rules::cohort_average_minor(salaries))
 }

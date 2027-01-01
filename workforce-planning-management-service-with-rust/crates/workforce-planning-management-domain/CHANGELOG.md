@@ -5,7 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Pay scale resolution is per organization, and a retired correction stays superseding (WPM-T865).
+
 ### Changed
+
+- **Breaking:** `ScenarioDemandLine` (`supply_on`, optional supply), `LineForecast`, `ScenarioForecast`,
+  `evaluate_accuracy` (`published_on`), `resolve_in_force` (`organization_ref`) and the cost export types
+  (WPM-T859–T865).
 
 - Raise `rust-version` to `1.99` (N-2 MSRV for stable Rust 1.101.0; WPM-T857).
 

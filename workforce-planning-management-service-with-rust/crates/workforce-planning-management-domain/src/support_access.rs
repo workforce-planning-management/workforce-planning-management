@@ -149,9 +149,7 @@ pub fn validate_request(
     {
         return Err("scope.organization_ref must be an organization EntityRef".to_string());
     }
-    if scope.record_kinds.is_empty()
-        || scope.record_kinds.iter().any(|k| k.trim().is_empty())
-    {
+    if scope.record_kinds.is_empty() || scope.record_kinds.iter().any(|k| k.trim().is_empty()) {
         return Err("scope.record_kinds must contain at least one non-blank kind".to_string());
     }
     for cat in &scope.sensitive_categories {
@@ -187,7 +185,10 @@ pub fn check_approval(
     now: Timestamp,
 ) -> Result<(), String> {
     if grant.break_glass {
-        return Err("a break-glass grant does not take pre-approval; record a post-incident review".to_string());
+        return Err(
+            "a break-glass grant does not take pre-approval; record a post-incident review"
+                .to_string(),
+        );
     }
     if state_of(grant, now) != GrantState::Requested {
         return Err("only a requested grant may be approved".to_string());
@@ -262,7 +263,11 @@ pub const fn review_due(grant: &Grant) -> bool {
 /// Returns a machine-readable refusal reason (`grant_not_live`, `organization_out_of_scope`,
 /// `department_out_of_scope`, `record_out_of_scope`, `record_kind_out_of_scope`,
 /// `sensitive_category_not_granted`, or `unmasked_not_granted`).
-pub fn allows_read(grant: &Grant, target: &ReadTarget<'_>, now: Timestamp) -> Result<(), &'static str> {
+pub fn allows_read(
+    grant: &Grant,
+    target: &ReadTarget<'_>,
+    now: Timestamp,
+) -> Result<(), &'static str> {
     if state_of(grant, now) != GrantState::Live {
         return Err("grant_not_live");
     }
@@ -336,20 +341,71 @@ mod tests {
     #[test]
     fn request_validation_enforces_caps_break_glass_and_sensitive_categories() {
         let scope = base_scope();
-        assert!(validate_request("sup-1", "triage", "INC-1", &scope, MAX_GRANT_SECONDS, false, false).is_ok());
-        assert!(validate_request("sup-1", "triage", "INC-1", &scope, MAX_GRANT_SECONDS + 1, false, false).is_err());
+        assert!(
+            validate_request(
+                "sup-1",
+                "triage",
+                "INC-1",
+                &scope,
+                MAX_GRANT_SECONDS,
+                false,
+                false
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_request(
+                "sup-1",
+                "triage",
+                "INC-1",
+                &scope,
+                MAX_GRANT_SECONDS + 1,
+                false,
+                false
+            )
+            .is_err()
+        );
         assert!(validate_request("sup-1", "triage", "INC-1", &scope, 0, false, false).is_err());
-        assert!(validate_request("sup-1", "triage", "INC-1", &scope, 1800, true, false).is_err(), "break-glass off by default");
-        assert!(validate_request("sup-1", "triage", "INC-1", &scope, MAX_BREAK_GLASS_SECONDS, true, true).is_ok());
-        assert!(validate_request("sup-1", "triage", "INC-1", &scope, MAX_BREAK_GLASS_SECONDS + 1, true, true).is_err());
+        assert!(
+            validate_request("sup-1", "triage", "INC-1", &scope, 1800, true, false).is_err(),
+            "break-glass off by default"
+        );
+        assert!(
+            validate_request(
+                "sup-1",
+                "triage",
+                "INC-1",
+                &scope,
+                MAX_BREAK_GLASS_SECONDS,
+                true,
+                true
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_request(
+                "sup-1",
+                "triage",
+                "INC-1",
+                &scope,
+                MAX_BREAK_GLASS_SECONDS + 1,
+                true,
+                true
+            )
+            .is_err()
+        );
 
         let mut bad_cat = base_scope();
         bad_cat.sensitive_categories = vec!["everything".to_string()];
-        assert!(validate_request("sup-1", "triage", "INC-1", &bad_cat, 3600, false, false).is_err());
+        assert!(
+            validate_request("sup-1", "triage", "INC-1", &bad_cat, 3600, false, false).is_err()
+        );
 
         let mut bad_org = base_scope();
         bad_org.organization_ref = "worker:123".to_string();
-        assert!(validate_request("sup-1", "triage", "INC-1", &bad_org, 3600, false, false).is_err());
+        assert!(
+            validate_request("sup-1", "triage", "INC-1", &bad_org, 3600, false, false).is_err()
+        );
     }
 
     #[test]
@@ -360,9 +416,18 @@ mod tests {
         g.expires_at = None;
 
         assert_eq!(state_of(&g, ts(8, 0)), GrantState::Requested);
-        assert!(check_approval(&g, "support:eng-1", true, false, ts(8, 0)).is_err(), "cannot self-approve");
-        assert!(check_approval(&g, "supplier:admin", true, true, ts(8, 0)).is_err(), "supplier cannot approve");
-        assert!(check_approval(&g, "buyer:user", false, false, ts(8, 0)).is_err(), "non-admin cannot approve");
+        assert!(
+            check_approval(&g, "support:eng-1", true, false, ts(8, 0)).is_err(),
+            "cannot self-approve"
+        );
+        assert!(
+            check_approval(&g, "supplier:admin", true, true, ts(8, 0)).is_err(),
+            "supplier cannot approve"
+        );
+        assert!(
+            check_approval(&g, "buyer:user", false, false, ts(8, 0)).is_err(),
+            "non-admin cannot approve"
+        );
         assert!(check_approval(&g, "buyer:admin-1", true, false, ts(8, 0)).is_ok());
 
         g.approver = Some("buyer:admin-1".to_string());
@@ -371,7 +436,11 @@ mod tests {
         assert_eq!(state_of(&g, ts(8, 59)), GrantState::Approved);
         assert_eq!(state_of(&g, ts(9, 0)), GrantState::Live);
         assert_eq!(state_of(&g, ts(16, 59)), GrantState::Live);
-        assert_eq!(state_of(&g, ts(17, 0)), GrantState::Expired, "expiry boundary is immediate");
+        assert_eq!(
+            state_of(&g, ts(17, 0)),
+            GrantState::Expired,
+            "expiry boundary is immediate"
+        );
 
         g.revoked_at = Some(ts(10, 0));
         assert_eq!(state_of(&g, ts(10, 1)), GrantState::Revoked);
@@ -391,33 +460,80 @@ mod tests {
         assert_eq!(allows_read(&g, &target, ts(10, 0)), Ok(()));
         assert_eq!(allows_read(&g, &target, ts(17, 0)), Err("grant_not_live"));
 
-        let wrong_org = ReadTarget { organization_ref: "organization:other", ..target };
-        assert_eq!(allows_read(&g, &wrong_org, ts(10, 0)), Err("organization_out_of_scope"));
+        let wrong_org = ReadTarget {
+            organization_ref: "organization:other",
+            ..target
+        };
+        assert_eq!(
+            allows_read(&g, &wrong_org, ts(10, 0)),
+            Err("organization_out_of_scope")
+        );
 
-        let wrong_dept = ReadTarget { department: Some("finance"), ..target };
-        assert_eq!(allows_read(&g, &wrong_dept, ts(10, 0)), Err("department_out_of_scope"));
+        let wrong_dept = ReadTarget {
+            department: Some("finance"),
+            ..target
+        };
+        assert_eq!(
+            allows_read(&g, &wrong_dept, ts(10, 0)),
+            Err("department_out_of_scope")
+        );
 
-        let wrong_kind = ReadTarget { record_kind: "payroll_run", ..target };
-        assert_eq!(allows_read(&g, &wrong_kind, ts(10, 0)), Err("record_kind_out_of_scope"));
+        let wrong_kind = ReadTarget {
+            record_kind: "payroll_run",
+            ..target
+        };
+        assert_eq!(
+            allows_read(&g, &wrong_kind, ts(10, 0)),
+            Err("record_kind_out_of_scope")
+        );
 
-        let unmasked = ReadTarget { wants_unmasked: true, ..target };
-        assert_eq!(allows_read(&g, &unmasked, ts(10, 0)), Err("unmasked_not_granted"));
+        let unmasked = ReadTarget {
+            wants_unmasked: true,
+            ..target
+        };
+        assert_eq!(
+            allows_read(&g, &unmasked, ts(10, 0)),
+            Err("unmasked_not_granted")
+        );
 
         for &cat in SENSITIVE_CATEGORIES {
-            let sens = ReadTarget { sensitive_category: Some(cat), ..target };
-            assert_eq!(allows_read(&g, &sens, ts(10, 0)), Err("sensitive_category_not_granted"), "{cat}");
+            let sens = ReadTarget {
+                sensitive_category: Some(cat),
+                ..target
+            };
+            assert_eq!(
+                allows_read(&g, &sens, ts(10, 0)),
+                Err("sensitive_category_not_granted"),
+                "{cat}"
+            );
         }
 
         // Naming one sensitive category grants only that one, not others.
         g.scope.sensitive_categories = vec!["pay".to_string()];
         g.scope.record_pid = Some(Uuid::from_u128(42));
         g.scope.unmasked = true;
-        let pay_read = ReadTarget { sensitive_category: Some("pay"), wants_unmasked: true, ..target };
+        let pay_read = ReadTarget {
+            sensitive_category: Some("pay"),
+            wants_unmasked: true,
+            ..target
+        };
         assert_eq!(allows_read(&g, &pay_read, ts(10, 0)), Ok(()));
-        let sick_read = ReadTarget { sensitive_category: Some("sickness_leave"), ..target };
-        assert_eq!(allows_read(&g, &sick_read, ts(10, 0)), Err("sensitive_category_not_granted"));
-        let other_rec = ReadTarget { record_pid: Some(Uuid::from_u128(99)), ..target };
-        assert_eq!(allows_read(&g, &other_rec, ts(10, 0)), Err("record_out_of_scope"));
+        let sick_read = ReadTarget {
+            sensitive_category: Some("sickness_leave"),
+            ..target
+        };
+        assert_eq!(
+            allows_read(&g, &sick_read, ts(10, 0)),
+            Err("sensitive_category_not_granted")
+        );
+        let other_rec = ReadTarget {
+            record_pid: Some(Uuid::from_u128(99)),
+            ..target
+        };
+        assert_eq!(
+            allows_read(&g, &other_rec, ts(10, 0)),
+            Err("record_out_of_scope")
+        );
     }
 
     #[test]

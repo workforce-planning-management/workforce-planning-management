@@ -13,14 +13,14 @@ Do not edit by hand. Regenerate with `WORKFORCE_PLANNING_MANAGEMENT_WRITE_INVENT
 
 **What this does not cover.** A table is listed because it has a column that names a person (`worker_pid`, `person_ref` and the others in the test). Personal data in a
 free-text column of a table that is not keyed to a person, a table linked by some other name, and whether an export or erasure statement is *right* are for a reviewer.
-Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant before consent expires is not built.
+Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; erasing an applicant who was never hired, before consent expires, is not built. Erasing a worker erases their own applicant record (WPM-D296).
 
 | Table | Linked by | Export | Erasure | Retention | Reason, where something is missing |
 | --- | --- | --- | --- | --- | --- |
 | `adjustment_requests` | `worker_pid` | yes | yes | wellbeing |  |
 | `allocations` | `worker_pid` | yes | yes | timeandleave |  |
 | `announcement_reads` | `worker_pid` | yes | yes | none |  |
-| `applications` | `candidate_pid` | yes | no | recruitment | Kept on erasure: An applicant's record, on the recruitment schedule with its candidate; erasing an applicant is a separate route. |
+| `applications` | `candidate_pid` | yes | yes | recruitment |  |
 | `appraisal_nominations` | `rater_pid` | yes | no | performance | Kept on erasure: Who was asked for a 360 view: two pids that identify no one once the person is erased. The comment is scrubbed. |
 | `appraisals` | `worker_pid` | yes | yes | performance |  |
 | `assessments` | `subject_pid` | yes | yes | learning |  |
@@ -64,7 +64,7 @@ Applicants have their own export, `GET /api/candidates/{pid}/subject-access`; er
 | `movements` | `worker_pid` | yes | yes | none |  |
 | `notifications` | `worker_pid` | yes | yes | none |  |
 | `onboarding_items` | `worker_pid` | yes | yes | recruitment |  |
-| `organization_memberships` | `worker_pid`, `person_ref` | yes | yes | none |  |
+| `organization_memberships` | `worker_pid`, `person_ref` | yes | yes | employment |  |
 | `padr_versions` | `worker_pid` | yes | yes | performance |  |
 | `path_enrollments` | `worker_pid` | yes | yes | learning |  |
 | `pay_information_requests` | `worker_pid` | yes | yes | pay |  |

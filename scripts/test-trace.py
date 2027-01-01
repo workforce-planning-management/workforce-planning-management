@@ -79,6 +79,21 @@ class Trace(unittest.TestCase):
             self.assertEqual((self.root / "spec/requirements.md").read_text(), original)
             self.assertEqual((self.root / "spec/design.md").read_text(), broken)
 
+    def test_a_requirement_is_not_built_by_a_spec_round_or_by_what_a_done_task_left_out(self):
+        self.write("spec/tasks.md", """- [x] WPM-T901 **Spec round.** *(@R901)* Says what @R901 will be.
+- [x] WPM-T902 **The first part.** *(@R902)* Built. **Not done:** the other person's view (@R903),
+      which waits for its own task.
+      **Verified:** the view of @R904.
+- [ ] WPM-T903 **Not started.** *(@R905, @R906)* Nothing yet.
+- [x] WPM-T904 **Something else.** Keeps the rows that @R905 will need.
+- [x] WPM-T905 **One of its two parts.** *(@R906)* Built.
+""")
+        self.write("spec/requirements.md", "")
+        report = json.loads(self.report("--json"))
+        # 902 and 906 are in a done task's header, and 904 in what it says it did. 901 is only specified, 903 was left out,
+        # and 905 belongs to a task not started and is only mentioned elsewhere.
+        self.assertEqual(report["built_and_cited_by_no_test"], [902, 904, 906])
+
     def test_mobile_and_script_tests_count_but_application_code_and_fixtures_do_not(self):
         swift = "workforce-planning-management-mobile-app-with-swift"
         kotlin = "workforce-planning-management-mobile-app-with-kotlin"

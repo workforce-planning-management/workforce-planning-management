@@ -44,6 +44,16 @@
   let error = $state<string | null>(null);
   let table = $state<AnalysisTable | null>(null);
 
+  // A table worked out for one organization is never left on screen under another.
+  let asked = 0;
+  $effect.pre(() => {
+    void org;
+    asked += 1;
+    table = null;
+    error = null;
+    running = false;
+  });
+
   const chosenDimensions = $derived.by(() => {
     const out: AnalysisDimension[] = [dim1];
     if (dim2 && !out.includes(dim2)) out.push(dim2);
@@ -126,12 +136,16 @@
       case "vacancy":
         return formatCentiFte(fig.value);
       case "cost":
-        return money(fig.value, "GBP");
+        // No currency is mixed or unknown currencies: a sum in one of them would be made up (WPM-T884).
+        return table?.currency
+          ? money(fig.value, table.currency)
+          : t("analysis.unknown");
     }
   }
 
   function barWidth(fig: AnalysisFigure<number> | null): number {
     if (!fig || fig.status !== "shown" || chartMax <= 0) return 0;
+    if (chartMetric === "cost" && !table?.currency) return 0;
     return Math.max(2, Math.round((fig.value / chartMax) * 100));
   }
 
@@ -144,19 +158,22 @@
     }
     running = true;
     error = null;
+    const request = ++asked;
     try {
-      table = await analyzeWorkforce({
+      const answer = await analyzeWorkforce({
         organization: org,
         dimensions: chosenDimensions,
         measures: chosenMeasures,
         ...(wantCost ? { cost_basis: costBasis } : {}),
         ...(asOf ? { as_of: asOf } : {}),
       });
+      if (request === asked) table = answer;
     } catch (cause) {
+      if (request !== asked) return;
       table = null;
       error = errorText(cause);
     } finally {
-      running = false;
+      if (request === asked) running = false;
     }
   }
 </script>
@@ -286,6 +303,11 @@
           {#if !table.salary_visible}
             {" · "}
             {t("analysis.costWithheldNotice")}
+          {:else if !table.currency}
+            {" · "}
+            <span data-testid="analysis-no-currency">
+              {t("analysis.costNoCurrency")}
+            </span>
           {/if}
         {/if}
       </p>

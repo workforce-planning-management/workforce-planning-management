@@ -57,6 +57,9 @@ jobs:
         run: python3 scripts/check-checked-arithmetic.py
       - name: license fields match LICENSE.md and the LICENSES/ directory
         run: python3 scripts/check-licenses.py
+      # Against the newest release tag, which `fetch-depth: 0` brings: a released migration is never edited (WPM-T910).
+      - name: no released migration is edited
+        run: python3 scripts/check-released-migrations.py --self-test && python3 scripts/check-released-migrations.py
       - name: every action is pinned to a commit SHA
         run: python3 scripts/check-actions-pinned.py
       - name: container supply-chain, hardening, and offline verification checks

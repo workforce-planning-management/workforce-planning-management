@@ -48,7 +48,7 @@ person records (`WPM-R122`, `WPM-R252`).
 | `src/auth/paseto.rs` | PASETO key-set fetch, refresh, refetch, and polling | `info`, `warn`, `error` | `url`, `keys`, `secs`, `error` |
 | `src/auth/keycloak.rs` | Keycloak JWKS fetch, refresh, refetch, ACR requirement, and polling | `info`, `warn` | `url`, `keys`, `status`, `requires`, `secs`, `error` |
 | `src/scheduler.rs` | Scheduled job start, missed-run catch-up, overlap skip, exit failure, shutdown | `info`, `warn`, `error` | `job`, `status`, `cause` |
-| `src/app.rs` | Startup configuration warnings (auth off, Redis absent, cursor key, lockout, health basis) | `info`, `warn` | — |
+| `src/app.rs` | Startup configuration warnings (auth off, Redis absent, cursor key, lockout, health basis, equality monitoring on) | `info`, `warn` | `categories`, `floor` |
 | `src/deployment.rs` | Deployment database binding warnings and confirmation | `info`, `warn` | `deployment` |
 | `src/tenant_pin.rs` | Organization pin summary and cross-org refusal | `info`, `warn` | `organizations` |
 | `src/migrations.rs` | SeaORM migration history adoption and wording reconciliation | `info` | `adopted`, `through`, `version` |

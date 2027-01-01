@@ -174,6 +174,11 @@ is not blocked (a deployer revokes it from the application's role, WPM-T199). A 
 hashes (the data loads before the triggers exist); the restore drill checks the chain is intact and the head
 hash identical.
 
+The outside record can be a **signed anchor** (WPM-R271): `task verify_audit_chain sign:true key_id:<name>` checks the
+chain and prints, last, the head signed with the anchor key; `task verify_audit_chain anchor:<file>` checks the chain against
+a kept one and fails as `truncated` or `rewritten`. The operator schedules both and keeps the anchors where the database
+administrator cannot write: the service sends none anywhere by itself.
+
 **Cost.** Audit inserts serialise on the lock until their transaction ends, so write throughput is bounded by
 the slowest transaction that writes an audit row, and two transactions that take row locks in opposite order
 around an audit write can deadlock (the database aborts one; the request fails and can be retried). Measured

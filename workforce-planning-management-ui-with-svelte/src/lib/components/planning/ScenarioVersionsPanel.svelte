@@ -12,6 +12,7 @@
     publishPlanVersion,
     setPlanLevers,
     type PlanVersionRow,
+    type ScenarioLeverSet,
     type VersionComparisonReport,
   } from "#lib/api/wpm.js";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -19,10 +20,25 @@
     DASH,
     formatCentiFte,
     formatDate,
+    formatList,
     formatNumber,
+    formatSigned,
   } from "#lib/locale-format.js";
   import { latestOnly, unreadText } from "#lib/loader.svelte.js";
-  import { attempt, sure, type Failure } from "#lib/write.js";
+  import {
+    appliedLever,
+    leverDifference,
+    leverLines,
+    monthValue,
+  } from "#lib/scenario-levers.js";
+  import { attempt, conflicted, sure, type Failure } from "#lib/write.js";
+
+  /** A published version chosen for comparison, which may belong to another plan. */
+  interface Pick {
+    pid: string;
+    planName: string;
+    version: number;
+  }
 
   interface Props {
     planPid: string;
@@ -30,9 +46,18 @@
     planStatus: string;
     onCopied?: (newPlanPid: string) => void;
     onAdopted?: () => void;
+    /** Kept by the page, so a version chosen on one plan is still chosen on the next (WPM-T881). */
+    picked?: Pick[];
   }
 
-  let { planPid, planName, planStatus, onCopied, onAdopted }: Props = $props();
+  let {
+    planPid,
+    planName,
+    planStatus,
+    onCopied,
+    onAdopted,
+    picked = $bindable([]),
+  }: Props = $props();
 
   let versions = $state<PlanVersionRow[]>([]);
   let loadError = $state<string | null>(null);
@@ -42,7 +67,13 @@
   let copyName = $state("");
   let freezeFrom = $state("");
   let lagMonths = $state("");
-  let picked = $state<string[]>([]);
+  // The plan whose versions have been read: until then the form that replaces the draft's levers is not offered.
+  let read = $state<string | null>(null);
+  let denied = $state(false);
+  // What the two fields held when they were filled, so an untouched one is sent back exactly as it was saved.
+  let filledFreeze = "";
+  let filledLag = "";
+  let pickRefused = $state(false);
   let comparison = $state<VersionComparisonReport | null>(null);
   let compareError = $state<string | null>(null);
   let failed = $state<Failure | null>(null);
@@ -65,13 +96,18 @@
         if (!current()) return;
         versions = loaded;
         loadError = null;
+        denied = false;
+        fill(draftLevers(loaded));
+        read = pid;
       } catch (cause) {
         if (!current()) return;
         versions = [];
-        loadError =
-          cause instanceof ApiError && cause.status === 404
-            ? null
-            : unreadText(cause);
+        read = null;
+        // Only a refusal of the caller hides the versions; anything else is said, and can be tried again.
+        denied =
+          cause instanceof ApiError &&
+          (cause.status === 401 || cause.status === 403);
+        loadError = denied ? null : unreadText(cause);
       } finally {
         if (current()) loading = false;
       }
@@ -82,13 +118,97 @@
     versions.filter((v) => v.state === "published"),
   );
 
-  function togglePick(pid: string) {
-    if (picked.includes(pid)) {
-      picked = picked.filter((x) => x !== pid);
+  /** The levers a save would replace: the draft's, or with no draft the latest version's, which publishing carries. */
+  function draftLevers(rows: PlanVersionRow[]): ScenarioLeverSet {
+    const latest = [...rows].sort((a, b) => b.version_number - a.version_number);
+    return (latest.find((v) => v.state === "draft") ?? latest[0])?.levers ?? {};
+  }
+
+  const saved = $derived(leverLines(draftLevers(versions)));
+
+  function fill(levers: ScenarioLeverSet) {
+    const freeze = levers.hiring_freezes?.find((f) => f.scope.scope === "all");
+    const lag = levers.recruitment_lags?.find(
+      (l) => l.scope.scope === "default",
+    );
+    freezeFrom = filledFreeze = freeze ? monthValue(freeze.from_month) : "";
+    lagMonths = filledLag =
+      lag?.lag_months === null || lag?.lag_months === undefined
+        ? ""
+        : String(lag.lag_months);
+  }
+
+  /** `list` with the first entry matching `match` replaced by `next`, removed when `next` is null, or `next` added. */
+  function replaced<T>(
+    list: readonly T[],
+    match: (entry: T) => boolean,
+    next: (old: T | undefined) => T | null,
+  ): T[] {
+    const at = list.findIndex(match);
+    const value = next(list[at]);
+    const out = [...list];
+    if (at < 0) {
+      if (value !== null) out.push(value);
+    } else if (value === null) out.splice(at, 1);
+    else out[at] = value;
+    return out;
+  }
+
+  function togglePick(row: PlanVersionRow, box: HTMLInputElement) {
+    pickRefused = false;
+    comparison = null;
+    if (picked.some((p) => p.pid === row.pid)) {
+      picked = picked.filter((p) => p.pid !== row.pid);
     } else if (picked.length < 4) {
-      picked = [...picked, pid];
+      picked = [
+        ...picked,
+        { pid: row.pid, planName, version: row.version_number },
+      ];
+    } else {
+      box.checked = false;
+      pickRefused = true;
     }
   }
+
+  function removePick(pid: string) {
+    pickRefused = false;
+    comparison = null;
+    picked = picked.filter((p) => p.pid !== pid);
+  }
+
+  /** A figure a version or a difference does not have is said to be unknown, never shown as none. */
+  const count = (n: number | null) =>
+    n === null ? t("common.unknown") : formatNumber(n);
+  const centi = (n: number | null) =>
+    n === null ? t("common.unknown") : formatCentiFte(n);
+  const signed = (n: number | null) =>
+    n === null ? t("common.unknown") : formatSigned(n);
+  const signedCentiFte = (n: number | null) =>
+    n === null
+      ? t("common.unknown")
+      : formatSigned(Number(`${Math.trunc(n)}e-2`), {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+
+  /** Each compared version with how its levers differ from the first chosen (WPM-R261, WPM-D300). */
+  const compared = $derived(
+    (comparison?.versions ?? []).map((row, _, all) => ({
+      row,
+      difference: leverDifference(all[0]!.levers, row.levers),
+    })),
+  );
+
+  /** A write the service refuses because the plan changed is followed by reading it again. */
+  const writing = (action: () => Promise<unknown>) =>
+    attempt(async () => {
+      try {
+        await action();
+      } catch (cause) {
+        if (conflicted(cause)) localReload += 1;
+        throw cause;
+      }
+    });
 
   async function doCopy(event: SubmitEvent) {
     event.preventDefault();
@@ -105,22 +225,39 @@
     event.preventDefault();
     const lagText = String(lagMonths ?? "").trim();
     const parsedLag = lagText === "" ? null : Number.parseInt(lagText, 10);
-    failed = await attempt(async () => {
-      await setPlanLevers(planPid, {
-        hiring_freezes: freezeFrom
-          ? [{ scope: { scope: "all" }, from_month: freezeFrom }]
-          : [],
-        recruitment_lags:
-          parsedLag !== null && Number.isFinite(parsedLag)
-            ? [{ scope: { scope: "default" }, lag_months: parsedLag }]
-            : [],
-      });
+    failed = await writing(async () => {
+      // The service replaces the whole set, so every lever this form does not edit goes back as it was (WPM-T881).
+      const levers: ScenarioLeverSet = { ...draftLevers(versions) };
+      if (freezeFrom !== filledFreeze)
+        levers.hiring_freezes = replaced(
+          levers.hiring_freezes ?? [],
+          (f) => f.scope.scope === "all",
+          (old) =>
+            freezeFrom
+              ? {
+                  ...old,
+                  scope: { scope: "all" },
+                  from_month: `${freezeFrom}-01`,
+                }
+              : null,
+        );
+      if (lagText !== filledLag)
+        levers.recruitment_lags = replaced(
+          levers.recruitment_lags ?? [],
+          (l) => l.scope.scope === "default",
+          () =>
+            parsedLag !== null && Number.isFinite(parsedLag)
+              ? { scope: { scope: "default" }, lag_months: parsedLag }
+              : null,
+        );
+      await setPlanLevers(planPid, levers);
       localReload += 1;
     });
   }
 
   async function doPublish() {
-    failed = await attempt(async () => {
+    if (!sure(t("plan.versions.publishConfirm"), planName)) return;
+    failed = await writing(async () => {
       await publishPlanVersion(planPid);
       localReload += 1;
     });
@@ -133,13 +270,13 @@
       return;
     }
     failed = await attempt(async () => {
-      comparison = await comparePlanVersions(picked);
+      comparison = await comparePlanVersions(picked.map((p) => p.pid));
     });
   }
 
   async function doAdopt() {
     if (!sure(t("plan.versions.adoptButton"), planName)) return;
-    failed = await attempt(async () => {
+    failed = await writing(async () => {
       await adoptScenarioPlan(planPid);
       onAdopted?.();
     });
@@ -168,7 +305,18 @@
     </button>
   </form>
 
-  {#if planStatus !== "archived"}
+  {#if planStatus !== "archived" && read === planPid}
+    <div data-testid="scenario-saved-levers">
+      <h3>{t("plan.versions.saved")}</h3>
+      {#if saved.length === 0}
+        <p class="muted small">{t("plan.versions.noLevers")}</p>
+      {:else}
+        <ul class="small">
+          {#each saved as line, i (i)}<li>{line}</li>{/each}
+        </ul>
+      {/if}
+      <p class="muted small">{t("plan.versions.keptNote")}</p>
+    </div>
     <form
       class="form"
       data-testid="scenario-levers-form"
@@ -177,7 +325,8 @@
       <label>
         {t("plan.versions.freezeFrom")}
         <input
-          type="date"
+          type="month"
+          pattern="[0-9]{4}-[0-9]{2}"
           bind:value={freezeFrom}
           data-testid="scenario-freeze-from"
         />
@@ -216,6 +365,17 @@
 
   {#if loadError}
     <ErrorNote testid="scenario-versions-error" message={loadError} />
+    <button
+      type="button"
+      data-testid="scenario-versions-retry"
+      onclick={() => (localReload += 1)}
+    >
+      {t("common.retry")}
+    </button>
+  {:else if denied}
+    <p class="muted" data-testid="scenario-versions-denied">
+      {t("errors.forbidden")}
+    </p>
   {:else if loading && versions.length === 0}
     <p>{t("common.loading")}</p>
   {:else if versions.length === 0}
@@ -243,8 +403,8 @@
                 {#if v.state === "published"}
                   <input
                     type="checkbox"
-                    checked={picked.includes(v.pid)}
-                    onchange={() => togglePick(v.pid)}
+                    checked={picked.some((p) => p.pid === v.pid)}
+                    onchange={(e) => togglePick(v, e.currentTarget)}
                     aria-label={tf("plan.versions.pickVersion", {
                       version: formatNumber(v.version_number),
                     })}
@@ -259,14 +419,32 @@
               <td>{v.published_by ?? DASH}</td>
               <td>{v.published_on ? formatDate(v.published_on) : DASH}</td>
               <td class="num">
-                {v.forecast_snapshot?.total_target_headcount !== undefined
-                  ? formatNumber(v.forecast_snapshot.total_target_headcount)
-                  : DASH}
+                {v.forecast_snapshot?.total_target_headcount === undefined
+                  ? DASH
+                  : count(v.forecast_snapshot.total_target_headcount)}
               </td>
               <td class="num">
-                {v.forecast_snapshot?.total_unmet_centi !== undefined
-                  ? formatCentiFte(v.forecast_snapshot.total_unmet_centi)
-                  : DASH}
+                {v.forecast_snapshot?.total_unmet_centi === undefined
+                  ? DASH
+                  : centi(v.forecast_snapshot.total_unmet_centi)}
+                {#if v.forecast_snapshot?.unknown_line_count}
+                  <div class="small">
+                    {tf("plan.versions.unknownLines", {
+                      count: formatNumber(
+                        v.forecast_snapshot.unknown_line_count,
+                      ),
+                    })}
+                  </div>
+                {/if}
+                {#if v.forecast_snapshot?.levers_not_applied?.length}
+                  <div class="small" data-testid={`scenario-not-applied-${i}`}>
+                    {tf("plan.versions.notApplied", {
+                      levers: formatList(
+                        v.forecast_snapshot.levers_not_applied.map(appliedLever),
+                      ),
+                    })}
+                  </div>
+                {/if}
               </td>
             </tr>
           {/each}
@@ -274,15 +452,43 @@
       </table>
     </div>
 
-    {#if publishedVersions.length >= 2}
-      <button
-        type="button"
-        data-testid="scenario-compare-submit"
-        onclick={() => void doCompare()}
-      >
-        {t("plan.versions.compareButton")}
-      </button>
-    {/if}
+  {/if}
+
+  {#if picked.length > 0}
+    <div data-testid="scenario-picked">
+      <h3>{t("plan.versions.picked")}</h3>
+      <ul class="small">
+        {#each picked as p (p.pid)}
+          <li>
+            {p.planName}: {tf("plan.versions.versionNum", { n: p.version })}
+            <button
+              type="button"
+              aria-label={tf("plan.versions.removePick", {
+                plan: p.planName,
+                n: formatNumber(p.version),
+              })}
+              onclick={() => removePick(p.pid)}
+            >
+              {t("common.remove")}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+  {#if pickRefused}
+    <p role="alert" data-testid="scenario-pick-limit">
+      {t("plan.versions.pickLimit")}
+    </p>
+  {/if}
+  {#if publishedVersions.length >= 2 || picked.length >= 2}
+    <button
+      type="button"
+      data-testid="scenario-compare-submit"
+      onclick={() => void doCompare()}
+    >
+      {t("plan.versions.compareButton")}
+    </button>
   {/if}
 
   {#if compareError}
@@ -300,19 +506,64 @@
             <th scope="col" class="num">{t("plan.versions.colTargetHc")}</th>
             <th scope="col" class="num">{t("plan.versions.colUnmetFte")}</th>
             <th scope="col">{t("plan.versions.colLevers")}</th>
+            <th scope="col">{t("plan.versions.colDiff")}</th>
           </tr>
         </thead>
         <tbody>
-          {#each comparison.versions as row, i (row.pid)}
+          {#each compared as { row, difference }, i (row.pid)}
             <tr data-testid={`scenario-compare-row-${i}`}>
               <td>{row.plan_name}</td>
               <td>{tf("plan.versions.versionNum", { n: row.version_number })}</td>
-              <td class="num">{formatNumber(row.total_target_headcount)}</td>
-              <td class="num">{formatCentiFte(row.total_unmet_centi)}</td>
+              <td class="num">{count(row.total_target_headcount)}</td>
+              <td class="num">{centi(row.total_unmet_centi)}</td>
               <td>
                 {row.levers_applied.length > 0
-                  ? row.levers_applied.join(", ")
+                  ? formatList(row.levers_applied.map(appliedLever))
                   : DASH}
+                {#if row.levers_not_applied?.length}
+                  <div class="small">
+                    {tf("plan.versions.notApplied", {
+                      levers: formatList(
+                        row.levers_not_applied.map(appliedLever),
+                      ),
+                    })}
+                  </div>
+                {/if}
+              </td>
+              <td class="small" data-testid={`scenario-compare-diff-${i}`}>
+                {#if i === 0}
+                  {t("plan.versions.diffBase")}
+                {:else}
+                  <div>
+                    {tf("plan.versions.diffHeadcount", {
+                      change: signed(row.headcount_delta_vs_first),
+                    })}
+                  </div>
+                  <div>
+                    {tf("plan.versions.diffUnmet", {
+                      change: signedCentiFte(row.unmet_centi_delta_vs_first),
+                    })}
+                  </div>
+                  {#if difference.added.length > 0}
+                    <div>
+                      {tf("plan.versions.diffAdded", {
+                        levers: formatList(difference.added),
+                      })}
+                    </div>
+                  {/if}
+                  {#if difference.removed.length > 0}
+                    <div>
+                      {tf("plan.versions.diffRemoved", {
+                        levers: formatList(difference.removed),
+                      })}
+                    </div>
+                  {/if}
+                  {#if difference.order}
+                    <div>{t("plan.versions.diffOrder")}</div>
+                  {:else if difference.added.length === 0 && difference.removed.length === 0}
+                    <div>{t("plan.versions.diffSame")}</div>
+                  {/if}
+                {/if}
               </td>
             </tr>
           {/each}

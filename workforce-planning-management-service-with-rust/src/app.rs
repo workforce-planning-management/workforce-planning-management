@@ -46,6 +46,15 @@ async fn require_auth_mw(mut req: Request, next: Next) -> Response {
             Err((status, msg)) => (status, msg).into_response(),
         };
     }
+    // The directory of concern routes, when the deployer has made it public (WPM-R298): no token, nothing but active routes.
+    if controllers::concern_routes::is_public_read(
+        &method,
+        &path,
+        req.headers()
+            .contains_key(axum::http::header::AUTHORIZATION),
+    ) {
+        return next.run(req).await;
+    }
     if !auth::require_auth() || auth::is_public_path(&path) {
         return next.run(req).await;
     }

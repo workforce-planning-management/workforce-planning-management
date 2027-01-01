@@ -1265,3 +1265,50 @@ async fn an_open_plan_without_a_contract_end_is_listed_and_a_blank_department_is
     })
     .await;
 }
+
+/// A reminder with nobody to tell is not recorded as sent: it goes out once somebody can receive it (WPM-R81).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_reminder_with_no_recipient_stays_owed() {
+    use workforce_planning_management::tasks::engagement_end_reminders::send_reminders;
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let today = workforce_planning_management::dates::today();
+        let make = |number: String, basis: &'static str, ends: Option<String>| {
+            let (request, org) = (&request, org.clone());
+            async move {
+                let mut body = json!({
+                    "person_ref": a_person(), "organization_ref": org, "worker_number": number,
+                    "display_name": "Test Worker", "employment_type": basis,
+                    "department": "engineering", "job_title": "Engineer", "hired_on": "2026-01-05",
+                });
+                if let Some(e) = ends {
+                    body["engagement_ends_on"] = json!(e);
+                }
+                let r = request.post("/api/workers").json(&body).await;
+                assert_eq!(r.status_code(), 200, "{}", r.text());
+                r.json::<Value>()["pid"].as_str().unwrap().to_string()
+            }
+        };
+        let ends = (today + workforce_planning_management::dates::days(30)).to_string();
+        make(format!("NR-{tag}"), "contractor", Some(ends)).await;
+        let nobody = send_reminders(&ctx, today, 60).await.unwrap();
+        assert_eq!(nobody, Default::default(), "no manager and no HR: nothing said, nothing recorded");
+
+        let hr = make(format!("NH-{tag}"), "permanent", None).await;
+        sqlx::query(
+            "INSERT INTO organization_memberships (pid, person_ref, organization_ref, worker_pid, role, starts_on)
+             VALUES (gen_random_uuid(), 'person:' || gen_random_uuid(), $1, $2::uuid, 'hr_admin', '2023-01-05')",
+        )
+        .bind(&org)
+        .bind(&hr)
+        .execute(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let told = send_reminders(&ctx, today, 60).await.unwrap();
+        assert_eq!((told.ending, told.told), (1, 1));
+    })
+    .await;
+}

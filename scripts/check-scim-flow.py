@@ -221,11 +221,12 @@ def main():
     check(summary.get("waiting") == 1 and len(REQUESTS) == calls, f"the next run waits out the back-off and sends nothing ({summary})")
     MODE["answer"] = None
     check(TOKEN not in text, "the token is not in anything the task printed")
-    # A provider that rejects the bearer token: the push is refused, recorded as a failure (not retried at once), and nothing leaks.
+    # A provider that rejects the bearer token: the run stops, the push is recorded as a failure and not as refused, and nothing leaks.
     r4, _ = hire(f"SC-{ORG[-6:]}-4", manager=boss)
     MODE["token"] = "not-the-token"
     summary, code, text = push()
-    check(summary.get("failed") == 1 and code != 0 and by_external(r4) is None, f"a rejected token fails the push and creates nothing ({summary})")
+    check(summary.get("failed") == 1 and summary.get("rejected") == 0 and summary.get("credentials_refused") is True and code != 0 and by_external(r4) is None,
+          f"a rejected token stops the run, marks nothing refused and creates nothing ({summary})")
     check(TOKEN not in text and "not-the-token" not in text, "neither token appears in what the task printed")
     MODE["token"] = TOKEN
     if RETRY:

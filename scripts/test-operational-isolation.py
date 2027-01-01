@@ -1,5 +1,7 @@
-"""WPM-R117, WPM-R119, WPM-R120, WPM-R335. Exercise the real wrappers without touching a server or container."""
+"""WPM-R119, WPM-R120, WPM-R335. Exercise the real wrappers without touching a server or container."""
 
+import hashlib
+import hmac
 import io
 import json
 import os
@@ -51,6 +53,9 @@ exit 1
 """)
         self.stub("service", """
 echo "urls $DB_URL $DATABASE_URL ${DB_URL_FILE-unset} ${DATABASE_URL_FILE-unset} ${WORKFORCE_PLANNING_MANAGEMENT_TEST_DDL_URL-unset}" >> "$TRACE"
+case "$*" in
+    "db status") printf '1\tapplied\tworkers\n2\t%s\tlater\n' "${SECOND_MIGRATION:-applied}"; exit "${DB_STATUS:-0}";;
+esac
 exit "${SERVICE_STATUS:-0}"
 """)
 
@@ -82,7 +87,7 @@ exit "${SERVICE_STATUS:-0}"
         self.stub("podman", """
 case "$1" in
     save) cp "$TMPDIR/image.tar" "$5";;
-    run) echo "$PACKAGES";;
+    run) case "$*" in *"--entrypoint node"*) printf 'example\\t1.0.0\\nindirect\\t2.0.0\\n';; *) echo "$PACKAGES";; esac;;
     *) exit 1;;
 esac
 """)
@@ -95,6 +100,7 @@ esac
         output = self.work / "out"
         valid = b"ca-certificates\t1.0\ntzdata\t2026a\n"
         packages = "libc6\t2.41-1"
+        labels = {"org.opencontainers.image.version": "1.2.3", "org.opencontainers.image.revision": "unknown"}
         for inventory, rows, error in (
             (valid, packages, None),
             (None, packages, "API image lacks"),
@@ -110,7 +116,8 @@ esac
                         add(tar, "./app/os-data-packages.tsv", inventory)
                 with tarfile.open(self.work / "image.tar", "w") as tar:
                     add(tar, "index.json", b'{"manifests":[{"digest":"sha256:m"}]}')
-                    add(tar, "blobs/sha256/m", b'{"layers":[{"digest":"sha256:l"}]}')
+                    add(tar, "blobs/sha256/m", b'{"layers":[{"digest":"sha256:l"}],"config":{"digest":"sha256:c"}}')
+                    add(tar, "blobs/sha256/c", json.dumps({"config": {"Labels": labels}}).encode())
                     add(tar, "blobs/sha256/l", layer.getvalue())
                 result = subprocess.run(
                     ["bash", script, "--out", output, "--unsigned", "--skip-build", "--skip-scan"],
@@ -126,6 +133,9 @@ esac
                     for image, versions in (("api", {"ca-certificates": "1.0", "tzdata": "2026a"}),
                                             ("ui", {"libc6": "2.41-1"})):
                         data = json.loads((output / f"wpm-{image}.sbom.cdx.json").read_text())
+                        if image == "ui":
+                            self.assertEqual({c["name"] for c in data["components"] if c.get("type") == "library"},
+                                             {"example", "indirect"})
                         self.assertEqual({c["name"]: c["version"] for c in data["components"]
                                           if c.get("type") == "operating-system"}, versions)
 
@@ -205,6 +215,114 @@ printf '{"summary":{"successRate":1},"latencyPercentiles":%s,"statusCodeDistribu
         self.assertEqual(status, 0)
         self.assertIn(f"--dbname {TARGET} backup", calls)
         self.assertIn(f"urls {TARGET} {TARGET} unset unset", calls)
+
+    def operator(self, script, *args, **urls):
+        """A script an operator runs by hand or from cron, with only the given database settings."""
+        env = {k: v for k, v in self.env.items() if k not in ("DB_URL", "DATABASE_URL", "DB_URL_FILE", "DATABASE_URL_FILE")}
+        self.trace.write_text("")
+        result = subprocess.run(
+            [ROOT / script, *args], env={**env, **urls, "WORKFORCE_PLANNING_MANAGEMENT_BACKUP_ALLOW_PLAINTEXT": "1"},
+            cwd=self.work, capture_output=True, text=True, timeout=10,
+        )
+        return result, self.trace.read_text()
+
+    def test_backup_and_ledger_export_use_the_selected_database(self):
+        # WPM-R335: the database the service would use, DB_URL and else DATABASE_URL.
+        self.stub("pg_dump", 'while [ $# -gt 0 ]; do [ "$1" = --file ] && echo dump > "$2"; shift; done')
+        self.stub("psql", 'case "$*" in *current_database*) echo named;; esac')
+        for script, out in (("scripts/backup.sh", "backups"), ("scripts/export-erasure-ledger.sh", "ledger.csv")):
+            for urls in (
+                {"DB_URL": "postgres://example/chosen"},
+                {"DATABASE_URL": "postgres://example/chosen"},
+                {"DB_URL": "postgres://example/chosen", "DATABASE_URL": "postgres://example/chosen"},
+            ):
+                with self.subTest(script=script, urls=urls):
+                    result, calls = self.operator(script, str(self.work / out), **urls)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("postgres://example/chosen", calls)
+            with self.subTest(script=script, urls="two databases"):
+                result, calls = self.operator(
+                    script, str(self.work / out),
+                    DB_URL="postgres://example/one", DATABASE_URL="postgres://example/two",
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("DB_URL and DATABASE_URL differ", result.stderr)
+                self.assertEqual(calls, "")
+
+    def test_backup_and_ledger_export_read_the_database_from_a_file(self):
+        # WPM-R335: DB_URL_FILE, read and refused as the service reads and refuses it.
+        self.stub("pg_dump", 'while [ $# -gt 0 ]; do [ "$1" = --file ] && echo dump > "$2"; shift; done')
+        self.stub("psql", 'case "$*" in *current_database*) echo named;; esac')
+        named = self.work / "url file"
+        blank = self.work / "blank"
+        blank.write_text(" \n")
+        for script, out in (("scripts/backup.sh", "backups"), ("scripts/export-erasure-ledger.sh", "ledger.csv")):
+            for ending in ("", "\n", "\r\n"):
+                with self.subTest(script=script, ending=ending):
+                    named.write_bytes(f"postgres://example/filed{ending}".encode())
+                    result, calls = self.operator(script, str(self.work / out), DB_URL_FILE=str(named))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("postgres://example/filed", calls)
+                    self.assertNotIn("\r", calls)
+            for urls, said in (
+                ({"DB_URL_FILE": str(named), "DB_URL": "postgres://example/filed"}, "DB_URL_FILE is set beside"),
+                ({"DB_URL_FILE": str(named), "DATABASE_URL": "postgres://example/other"}, "DB_URL_FILE is set beside"),
+                ({"DB_URL_FILE": str(self.work / "absent"), }, "cannot be read"),
+                ({"DB_URL_FILE": str(blank)}, "holds no address"),
+            ):
+                with self.subTest(script=script, urls=urls):
+                    result, calls = self.operator(script, str(self.work / out), **urls)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(said, result.stderr)
+                    self.assertEqual(calls, "")
+
+    def test_a_backup_from_an_older_release_is_not_replayed_into(self):
+        status, calls = self.invoke("scripts/restore.sh", "backup", TARGET, SECOND_MIGRATION="pending")
+        self.assertEqual(status, 5)
+        self.assertIn("service db status", calls)
+        self.assertNotIn("replay_erasures", calls)
+        self.assertNotIn("db migrate", calls, "migrating is the operator's decision")
+
+    def test_unreadable_migrations_stop_before_the_replay(self):
+        status, calls = self.invoke("scripts/restore.sh", "backup", TARGET, DB_STATUS="9")
+        self.assertEqual(status, 9)
+        self.assertNotIn("replay_erasures", calls)
+
+    def test_an_encrypted_backup_is_never_written_out_decrypted(self):
+        # WPM-R117: the plaintext goes to pg_restore through a pipe, as backup.sh wrote it, and to no file.
+        key, dump = self.work / "key", self.work / "backup.enc"
+        key.write_text("k" * 40 + "\n")
+        subprocess.run(
+            ["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-salt",
+             "-pass", f"file:{key}", "-out", dump],
+            input=b"PLAINTEXT-OF-EVERYONE", check=True,
+        )
+        data = dump.read_bytes()
+        mac_key = hashlib.pbkdf2_hmac("sha256", b"wpm-backup-mac:" + b"k" * 40, data[8:16], 600_000, dklen=32)
+        Path(f"{dump}.hmac").write_text(hmac.new(mac_key, data, hashlib.sha256).hexdigest() + "\n")
+        received = self.work / "received"
+        self.stub("pg_restore", f'cat > "{received}"; grep -rlI PLAINTEXT-OF-EVERYONE "$TMPDIR" >> "$TRACE.files"; true')
+        status, calls = self.invoke(
+            "scripts/restore.sh", str(dump), TARGET, WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=str(key)
+        )
+        self.assertEqual(status, 0, calls)
+        self.assertEqual(received.read_text(), "PLAINTEXT-OF-EVERYONE")
+        found = {Path(name).name for name in Path(f"{self.trace}.files").read_text().split()}
+        self.assertEqual(found, {"received", "pg_restore"}, "only the stub and what it wrote")
+
+    def test_the_weekly_scan_names_every_image_a_release_published(self):
+        # WPM-R333: the tag keeps its v, and a release with a UI image needs both.
+        for assets, images in (
+            ("wpm-api-amd64.oci.tar\nwpm-ui-amd64.oci.tar\n", "reg/o/r/wpm-api:v1.2.3\nreg/o/r/wpm-ui:v1.2.3\n"),
+            ("wpm-api.oci.tar\n", "reg/o/r/wpm-api:v1.2.3\n"),
+            ("workforce-planning-management.cdx.json\n", "reg/o/r-api:v1.2.3\n"),
+        ):
+            with self.subTest(assets=assets):
+                result = subprocess.run(
+                    ["bash", ROOT / "scripts/released-images.sh", "v1.2.3", "reg/o/r"], input=assets,
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual((result.returncode, result.stdout), (0, images), result.stderr)
 
     def test_replay_failure_reaches_operator(self):
         status, calls = self.invoke("scripts/restore.sh", "backup", TARGET, SERVICE_STATUS="8")

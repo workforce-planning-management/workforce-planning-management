@@ -90,3 +90,55 @@ describe("the proxy and the token cache", () => {
     expect(seen.exchanges).toBeGreaterThan(before);
   });
 });
+
+describe("the proxy's answer", () => {
+  it("keeps the name a file is offered under", async () => {
+    const { fetchStub } = upstream();
+    const named = (async (url: string | URL, init?: RequestInit) => {
+      const answer = await fetchStub(url, init);
+      if (String(url).includes("/api/auth/")) return answer;
+      return new Response("a,b\n", {
+        headers: {
+          "content-type": "text/csv",
+          "content-disposition": 'attachment; filename="pay-gap.csv"',
+        },
+      });
+    }) as typeof fetch;
+    const answer = await call(named, "sid-1", "pay-gap/export");
+    expect(answer.headers.get("content-disposition")).toBe(
+      'attachment; filename="pay-gap.csv"',
+    );
+  });
+});
+
+describe("a sign-in service that cannot answer", () => {
+  const exchangeAnswers = (status: number) => {
+    const bearers: (string | null)[] = [];
+    const fetchStub = (async (url: string | URL, init?: RequestInit) => {
+      if (String(url).endsWith("/api/auth/token")) {
+        return new Response(null, { status });
+      }
+      bearers.push(new Headers(init?.headers).get("authorization"));
+      return Response.json([], { status: 401 });
+    }) as typeof fetch;
+    return { bearers, fetchStub };
+  };
+
+  it("is a failure of the service, not a sign-out", async () => {
+    for (const status of [400, 404, 429, 500, 503]) {
+      tokens.forget("sid-1");
+      const { bearers, fetchStub } = exchangeAnswers(status);
+      expect((await call(fetchStub, "sid-1")).status, String(status)).toBe(502);
+      expect(bearers, String(status)).toHaveLength(0);
+    }
+  });
+
+  it("is told apart from a session it refuses", async () => {
+    for (const status of [401, 403]) {
+      tokens.forget("sid-1");
+      const { bearers, fetchStub } = exchangeAnswers(status);
+      expect((await call(fetchStub, "sid-1")).status).toBe(401);
+      expect(bearers).toEqual([null]);
+    }
+  });
+});

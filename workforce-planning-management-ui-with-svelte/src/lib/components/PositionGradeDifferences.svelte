@@ -2,9 +2,11 @@
   Post grade vs holder pay-position differences (WPM-R255, WPM-D208, WPM-T558):
   HR-only evidence showing where a held position's recorded grade differs from its holder's own band or step.
   Never reconciled automatically (protected pay, acting up, and trainees are legitimate reasons for a difference).
-  Silently hides when the caller is not HR (403) or when the read is unavailable.
+  Hidden from a caller the service refuses (401, 403); any other failed read is said, and can be tried again (WPM-T885).
 -->
 <script lang="ts">
+  import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import { ApiError } from "#lib/api/client.js";
   import {
     positionGradeDifferences,
     type PositionGradeDifferencesReport,
@@ -12,6 +14,7 @@
   import { l, t, tf } from "#lib/i18n.svelte.js";
   import { DASH, formatInteger } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
+  import { errorText } from "#lib/write.js";
 
   let {
     organization,
@@ -20,11 +23,29 @@
 
   let report = $state<PositionGradeDifferencesReport | null>(null);
 
+  let error = $state<string | null>(null);
+
   const load = guardedLoad(
     () => positionGradeDifferences(organization),
-    (found) => (report = found),
-    () => (report = null),
+    (found) => {
+      report = found;
+      error = null;
+    },
+    (cause) => {
+      report = null;
+      const refused =
+        cause instanceof ApiError &&
+        (cause.status === 401 || cause.status === 403);
+      error = refused ? null : errorText(cause);
+    },
   );
+
+  // These rows name workers: they are never left on screen under another organization.
+  $effect.pre(() => {
+    void organization;
+    report = null;
+    error = null;
+  });
 
   $effect(() => {
     void organization;
@@ -44,7 +65,13 @@
   }
 </script>
 
-{#if report}
+{#if error}
+  <section data-testid="grade-differences-unread">
+    <h2>{t("pages.positions.grade_differences")}</h2>
+    <ErrorNote testid="grade-differences-error" message={error} />
+    <button type="button" onclick={() => void load()}>{t("common.retry")}</button>
+  </section>
+{:else if report}
   <section data-testid="grade-differences">
     <h2>{t("pages.positions.grade_differences")}</h2>
     <p class="muted">{t("pages.positions.grade_differences_note")}</p>

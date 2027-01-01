@@ -58,6 +58,27 @@
 
   const guard = latestOnly();
 
+  // Another organization's history and half-typed request are never carried over.
+  $effect.pre(() => {
+    void org;
+    decisions = [];
+    loadError = null;
+    poolPid = requestRef = reason = "";
+  });
+
+  // The evidence is for exactly what was asked: change any of it and it is no longer evidence (WPM-T885).
+  const asked = $derived(
+    [org, kind, poolPid, roleProfilePid, month, requestedFte].join("\n"),
+  );
+  $effect.pre(() => {
+    void asked;
+    checkReport = null;
+    validationError = null;
+    failed = null;
+  });
+
+  const firstOfMonth = () => `${month.slice(0, 7)}-01`;
+
   $effect(() => {
     const chosen = org;
     void reload;
@@ -100,17 +121,19 @@
     event.preventDefault();
     const fteCenti = parsedRequestedFte();
     if (fteCenti === null) return;
+    const request = asked;
     failed = await attempt(async () => {
-      checkReport = await checkInternalFirst({
+      const answer = await checkInternalFirst({
         organization: org,
         kind,
-        month,
+        month: firstOfMonth(),
         requested_fte_centi: fteCenti,
         ...(kind === "partner_request" && poolPid ? { pool_pid: poolPid } : {}),
         ...(kind === "contractor_requisition" && roleProfilePid
           ? { role_profile_pid: roleProfilePid }
           : {}),
       });
+      if (request === asked) checkReport = answer;
     });
   }
 
@@ -136,7 +159,7 @@
         ...(kind === "contractor_requisition" && roleProfilePid
           ? { role_profile_pid: roleProfilePid }
           : {}),
-        month,
+        month: firstOfMonth(),
         requested_fte_centi: fteCenti,
         decision,
         ...(reason.trim() ? { reason: reason.trim() } : {}),
@@ -194,7 +217,13 @@
     {/if}
     <label>
       {t("common.month")}
-      <input type="date" bind:value={month} required data-testid="if-month" />
+      <input
+        type="month"
+        pattern="[0-9]{4}-[0-9]{2}"
+        bind:value={month}
+        required
+        data-testid="if-month"
+      />
     </label>
     <label>
       {t("cap.internalFirst.requestedFte")}
@@ -218,15 +247,24 @@
     <div class="result" data-testid="if-check-result">
       <p>
         <strong>
-          {tf("cap.internalFirst.matchedTotal", {
-            fte: formatCentiFte(checkReport.check.total_matching_slack_centi),
-          })}
+          {checkReport.check.total_matching_slack_centi === null
+            ? t("cap.internalFirst.matchedUnknown")
+            : tf("cap.internalFirst.matchedTotal", {
+                fte: formatCentiFte(
+                  checkReport.check.total_matching_slack_centi,
+                ),
+              })}
         </strong>
         {" · "}
-        {checkReport.check.reason_required
-          ? t("cap.internalFirst.reasonRequiredNotice")
-          : t("cap.internalFirst.noSlackNotice")}
+        {checkReport.check.standing === "unknown"
+          ? t("cap.internalFirst.unknownNotice")
+          : checkReport.check.reason_required
+            ? t("cap.internalFirst.reasonRequiredNotice")
+            : t("cap.internalFirst.noSlackNotice")}
       </p>
+      {#if checkReport.check.matching_pools.length > 1}
+        <p class="muted small">{t("cap.internalFirst.countedOnce")}</p>
+      {/if}
       {#if checkReport.check.matching_pools.length > 0}
         <ul>
           {#each checkReport.check.matching_pools as mp, i (`${mp.pool_pid}:${i}`)}
@@ -306,7 +344,11 @@
                   : t("cap.internalFirst.kindContractor")}
               </td>
               <td>{formatMonth(row.month)}</td>
-              <td class="num">{formatCentiFte(row.matched_slack_centi)}</td>
+              <td class="num">
+                {row.matched_slack_centi === null
+                  ? t("common.unknown")
+                  : formatCentiFte(row.matched_slack_centi)}
+              </td>
               <td>
                 {row.decision === "proceed"
                   ? t("cap.internalFirst.decisionProceed")

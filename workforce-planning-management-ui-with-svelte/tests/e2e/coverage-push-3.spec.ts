@@ -299,6 +299,13 @@ test("Aspirations covers non-person view, all progress variants, delete, and rol
   await expect(section).toBeVisible();
   await expect(section).toContainText("Systems Architect");
   await expect(section).toContainText("Lead Engineer");
+  const row = (what: string) => section.locator("tbody tr", { hasText: what });
+  await expect(row("Rust")).toContainText("reached");
+  await expect(row("SQL")).toContainText("not declared yet");
+  await expect(row("Lead Engineer")).toContainText("2 of 4 requirements met");
+  await expect(row("Systems Architect")).toContainText(
+    "3 of 5 essential skills",
+  );
 
   // Delete aspiration.
   await section.locator("tbody tr").first().getByRole("button").click();
@@ -307,7 +314,18 @@ test("Aspirations covers non-person view, all progress variants, delete, and rol
   // Switch form kind to role and switch framework to esco.
   const selects = section.locator("form select");
   await selects.nth(0).selectOption("role");
+  const levels = section.getByRole("combobox", { name: "Role level" });
+  await expect(levels.locator("option")).toHaveText([
+    "Choose a role level…",
+    "Principal Engineer",
+  ]);
   await selects.nth(1).selectOption("esco");
+  await expect(levels).toHaveCount(0);
+  await section
+    .getByRole("textbox", { name: "Search occupations" })
+    .fill("Nur");
+  await section.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(section.getByRole("button", { name: "Nurse" })).toBeVisible();
 });
 
 test("consultations page covers multi-org switch, empty bodies notice, and open/timeline/begin errors", async ({

@@ -635,9 +635,13 @@ export function listSuccessionPage(
 
 /** The succession gap report. */
 export function successionGaps(
+  opts: { organization?: string } = {},
   init?: FetchLike,
 ): Promise<{ gaps: SuccessionEntry["plan"][] }> {
-  return api("/succession-plans/gaps", init);
+  const qs = opts.organization
+    ? `?${new URLSearchParams({ organization: opts.organization })}`
+    : "";
+  return api(`/succession-plans/gaps${qs}`, init);
 }
 
 /** One page of payroll runs; `cursor` is the last page's `next`. */
@@ -3240,8 +3244,13 @@ export function getWorkforcePlan(
 /** One side of the organization comparison. */
 export type ShapeSide = {
   layers: number;
-  headcount: number;
-  span: { managers: number; mean_hundredths: number | null; max: number };
+  /** Null on the current side while the total would give a withheld role count back. */
+  headcount: number | null;
+  span: {
+    managers: number;
+    mean_hundredths: number | null;
+    max: number;
+  } | null;
 };
 
 /** A role across the live structure and a plan's target. */
@@ -3249,7 +3258,7 @@ export type ShapeRole = {
   title: string;
   current: { status: "shown"; value: number } | { status: "withheld" };
   target: number;
-  change: "added" | "removed" | "larger" | "smaller" | "same";
+  change: "added" | "removed" | "larger" | "smaller" | "same" | "withheld";
   delta: number | null;
   moved: boolean;
   current_departments: string[];
@@ -3672,7 +3681,7 @@ export function roleGap(
 
 /** The shared workforce metrics (headcount, turnover, time-to-fill, …). */
 export function workforceMetrics(
-  period?: { from?: string; to?: string },
+  period?: { from?: string; to?: string; organization?: string },
   init?: FetchLike,
 ): Promise<{
   period: { from: string; to: string };
@@ -3691,13 +3700,14 @@ export function workforceMetrics(
   const query = new URLSearchParams();
   if (period?.from) query.set("from", period.from);
   if (period?.to) query.set("to", period.to);
+  if (period?.organization) query.set("organization", period.organization);
   const qs = query.toString();
   return api(`/workforce-intelligence/metrics${qs ? `?${qs}` : ""}`, init);
 }
 
 /** Findings derived from the shared metrics, with the thresholds used. */
 export function workforceInsights(
-  period?: { from?: string; to?: string },
+  period?: { from?: string; to?: string; organization?: string },
   init?: FetchLike,
 ): Promise<{
   period: { from: string; to: string };
@@ -3714,6 +3724,7 @@ export function workforceInsights(
   const query = new URLSearchParams();
   if (period?.from) query.set("from", period.from);
   if (period?.to) query.set("to", period.to);
+  if (period?.organization) query.set("organization", period.organization);
   const qs = query.toString();
   return api(`/workforce-intelligence/insights${qs ? `?${qs}` : ""}`, init);
 }
@@ -4308,12 +4319,15 @@ export function allPulseResults(
 export function wellbeingUptake(init?: FetchLike): Promise<{
   as_of: string;
   derivation: string;
+  /** A rule that fewer than this many people answered is withheld. */
+  floor?: number;
   entitlements: Array<{
     entitlement_pid: string;
     name: string;
     kind: "health" | "benefit";
-    by_response: Record<string, number>;
-    uptake_rate: Ratio;
+    suppressed?: boolean;
+    by_response: Record<string, number> | null;
+    uptake_rate: Ratio | null;
     enrolment_conversion: Ratio | null;
   }>;
 }> {
@@ -7704,11 +7718,13 @@ export function replayWebhookDeliveries(
 
 export type PoolActualSource = "pool_owner" | "ppm";
 export type PoolPlannedBasis = "active_claim" | "confirmed_allocations";
-export type PoolVarianceStatus = "unknown" | "over" | "under" | "on_plan";
+export type PoolVarianceStatus =
+  "unknown" | "over" | "under" | "on_plan" | "withheld";
 
 export interface PoolMonthVariance {
   month: string;
-  planned_fte_centi: number;
+  /** `null` when withheld from this reader (too few people), which is not none. */
+  planned_fte_centi: number | null;
   actual_fte_centi: number | null;
   variance_fte_centi: number | null;
   status: PoolVarianceStatus;
@@ -7905,7 +7921,10 @@ export interface CriticalConflictRow {
   minimum_fte_centi: number;
   claims: Array<{ claim_pid: string; source_ref: string; fte_centi: number }>;
   combined_fte_centi: number;
-  shortfall_centi: number;
+  /** `unknown` while a partner who has not answered for the month could still cover the gap. */
+  standing: "below_floor" | "unknown";
+  /** `null` when the standing is unknown. */
+  shortfall_centi: number | null;
 }
 
 export interface ReallocationSuggestionRow {
@@ -7952,12 +7971,42 @@ export function capacitySignals(
   return api(`/capacity/signals?${params.toString()}`, init);
 }
 
+export interface CapacitySettings {
+  organization_ref: string;
+  wip_limit: number | null;
+  allocation_tracked: boolean;
+  slack_threshold_bp: number;
+}
+
+/** The organization's capacity settings. */
+export function capacitySettings(
+  organization: string,
+  init?: FetchLike,
+): Promise<CapacitySettings> {
+  return api(
+    `/capacity/settings?organization=${encodeURIComponent(organization)}`,
+    init,
+  );
+}
+
+/** Set the capacity settings. An absent `wip_limit` clears it, so a change of anything else sends the one in force. */
+export function setCapacitySettings(body: {
+  organization_ref: string;
+  wip_limit?: number;
+  slack_threshold_bp?: number;
+}): Promise<CapacitySettings> {
+  return api("/capacity/settings", { method: "PUT", body });
+}
+
 export type ExternalRequestKind = "partner_request" | "contractor_requisition";
 
 export interface InternalFirstCheckBody {
   kind: ExternalRequestKind;
   requested_fte_centi: number;
-  total_matching_slack_centi: number;
+  /** `unknown`: none was found, and a pool that could matter has no known standing for the month. */
+  standing: "slack" | "no_slack" | "unknown";
+  /** Each person counted once, so it can be less than the sum of the pools; `null` when unknown. */
+  total_matching_slack_centi: number | null;
   matching_pools: Array<{
     pool_pid: string;
     pool_name: string;
@@ -8013,7 +8062,9 @@ export interface InternalFirstDecisionRow {
   role_profile_pid: string | null;
   month: string;
   requested_fte_centi: number;
-  matched_slack_centi: number;
+  matched_slack_centi: number | null;
+  /** The share in force when it was decided; `null` on rows recorded before it was kept. */
+  slack_threshold_bp: number | null;
   decision: "proceed" | "use_internal";
   reason: string | null;
   decided_at: string;
@@ -8030,7 +8081,6 @@ export function recordInternalFirstDecision(body: {
   requested_fte_centi: number;
   decision: "proceed" | "use_internal";
   reason?: string;
-  slack_threshold_bp?: number;
 }): Promise<InternalFirstDecisionRow> {
   return api("/capacity/internal-first/decisions", { method: "POST", body });
 }
@@ -8098,10 +8148,13 @@ export interface PlanVersionRow {
   forecast_snapshot: {
     captured_on?: string;
     total_demand_lines?: number;
-    total_target_headcount?: number;
-    unmet_line_count?: number;
-    total_unmet_centi?: number;
+    total_target_headcount?: number | null;
+    /** `null`: the forecast could not work it out, which is not none (as for the total below). */
+    unmet_line_count?: number | null;
+    unknown_line_count?: number;
+    total_unmet_centi?: number | null;
     levers_applied?: string[];
+    levers_not_applied?: string[];
   } | null;
   published_by: string | null;
   published_on: string | null;
@@ -8119,10 +8172,11 @@ export interface ComparedVersionRow {
   published_on: string | null;
   levers: ScenarioLeverSet;
   levers_applied: string[];
-  total_target_headcount: number;
-  headcount_delta_vs_first: number;
-  total_unmet_centi: number;
-  unmet_centi_delta_vs_first: number;
+  levers_not_applied?: string[];
+  total_target_headcount: number | null;
+  headcount_delta_vs_first: number | null;
+  total_unmet_centi: number | null;
+  unmet_centi_delta_vs_first: number | null;
 }
 
 export interface VersionComparisonReport {
@@ -8190,6 +8244,45 @@ export function adoptScenarioPlan(
 ): Promise<{ pid: string; status: "active"; archived_plan_pids: string[] }> {
   return api(`/workforce-plans/${encodeURIComponent(pid)}/adopt`, {
     method: "POST",
+  });
+}
+
+export interface TemporaryCover {
+  pid: string;
+  category: "acting_up" | "secondment" | "interim";
+  substantive_position_pid: string | null;
+  starts_on: string;
+  /** The planned last day, when one was set. */
+  ends_on: string | null;
+  /** The first day without the cover; `null` while no end is recorded. */
+  actual_ended_on: string | null;
+  end_plan: "return" | "recruit" | "abolish" | "not_decided";
+}
+
+/** The temporary cover recorded for one post. Names no person (WPM-R291). */
+export function temporaryCovers(
+  positionPid: string,
+  init?: FetchLike,
+): Promise<{ position_pid: string; covers: TemporaryCover[] }> {
+  return api(
+    `/positions/${encodeURIComponent(positionPid)}/temporary-covers`,
+    init,
+  );
+}
+
+/** Record when a cover ended and by which plan, or correct that; the arrangement is never deleted (WPM-D131). */
+export function endTemporaryCover(
+  coverPid: string,
+  body: { actual_ended_on: string; end_plan: TemporaryCover["end_plan"] },
+): Promise<{
+  pid: string;
+  position_pid: string;
+  actual_ended_on: string;
+  end_plan: string;
+}> {
+  return api(`/temporary-covers/${encodeURIComponent(coverPid)}/end`, {
+    method: "POST",
+    body,
   });
 }
 
@@ -8284,6 +8377,8 @@ export interface AnalysisTable {
   dimensions: AnalysisDimension[];
   cost_basis: AnalysisCostBasis | null;
   salary_visible: boolean;
+  /** The one currency every cost figure is in; `null` when there is none to give: mixed currencies, or no cost. */
+  currency?: string | null;
   min_group: number;
   cells: AnalysisCell[];
   marginals: AnalysisMarginal[];

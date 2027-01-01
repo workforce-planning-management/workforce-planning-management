@@ -869,3 +869,45 @@ async fn raising_a_workers_fte_counts_their_other_assignments() {
     })
     .await;
 }
+
+// WPM-R323, WPM-T877: a notice that was withdrawn says nothing about when the person later leaves.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_withdrawn_notice_does_not_date_a_later_ending() {
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let w = seed_worker!(
+            &request,
+            &org,
+            format!("WN-{}", uuid::Uuid::new_v4().simple()),
+            None
+        )
+        .await;
+        activate!(&request, &w).await;
+        let to = |status: &'static str| {
+            let (request, w) = (&request, &w);
+            async move {
+                request
+                    .post(&format!("/api/workers/{w}/status"))
+                    .json(&json!({ "to": status }))
+                    .await
+            }
+        };
+        request
+            .post(&format!("/api/workers/{w}/movements"))
+            .json(
+                &json!({ "kind": "leaver", "effective_on": "2026-06-01", "reason": "resignation" }),
+            )
+            .await
+            .assert_status_ok();
+        to("offboarding").await.assert_status_ok();
+        to("active").await.assert_status_ok();
+        to("offboarding").await.assert_status_ok();
+        to("terminated").await.assert_status_ok();
+        let worker: serde_json::Value = request.get(&format!("/api/workers/{w}")).await.json();
+        let today = workforce_planning_management::dates::today().to_string();
+        assert_eq!(worker["terminated_on"], json!(today), "{worker}");
+    })
+    .await;
+}

@@ -20,11 +20,13 @@ pub(super) struct Settled {
     positions_released: usize,
 }
 
-/// The first day out of work: from the last day stated, else the one on the newest leaver record that was not cancelled, else today.
+/// The first day out of work: from the last day stated, else the one on the newest leaver record that was not cancelled, else today,
+/// or the first day for somebody who never started.
 ///
 /// # Errors
 ///
-/// `422` when that last day is before the first day or still to come; a database error.
+/// `422` when that last day is before the first day or still to come, or was not stated and time is recorded after it; a database
+/// error.
 pub(super) async fn first_day_out(
     connection: &mut sqlx::PgConnection,
     worker: &workers::Model,
@@ -37,11 +39,56 @@ pub(super) async fn first_day_out(
             ORDER BY id DESC LIMIT 1"#,
         worker.pid,
     )
-    .fetch_optional(connection)
+    .fetch_optional(&mut *connection)
     .await?
     .map(SqlDate::get);
-    lifecycle::first_day_out(stated, record, worker.hired_on.get(), today)
-        .map_err(|e| unprocessable(&e))
+    let never_started = worker.status == "onboarding";
+    let out_from =
+        lifecycle::first_day_out(stated, record, worker.hired_on.get(), today, never_started)
+            .map_err(|e| unprocessable(&e))?;
+    if stated.is_none() && (record.is_some() || never_started) {
+        let last_worked = sqlx::query_scalar!(
+            r#"SELECT max(worked_on) AS "on: SqlDate" FROM time_entries WHERE worker_pid = $1 AND deleted_at IS NULL"#,
+            worker.pid,
+        )
+        .fetch_one(connection)
+        .await?
+        .map(SqlDate::get);
+        lifecycle::check_implied_last_day(out_from, last_worked).map_err(|e| unprocessable(&e))?;
+    }
+    Ok(out_from)
+}
+
+/// A notice taken back (WPM-R323): its leaver records are cancelled, open or completed, so that none of them dates a later ending.
+///
+/// # Errors
+///
+/// A database error.
+pub(super) async fn cancel_withdrawn(
+    connection: &mut sqlx::PgConnection,
+    worker: Uuid,
+    actor: Option<&str>,
+) -> Result<()> {
+    let cancelled = sqlx::query_scalar!(
+        "UPDATE movements SET status = 'cancelled', updated_at = now()
+          WHERE worker_pid = $1 AND kind = 'leaver' AND status <> 'cancelled'
+          RETURNING pid",
+        worker,
+    )
+    .fetch_all(&mut *connection)
+    .await?;
+    for movement in cancelled {
+        db::audit(
+            connection,
+            "worker",
+            worker,
+            "leaver_cancelled",
+            actor,
+            Some(json!({ "movement_pid": movement, "reason": "notice_withdrawn" })),
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 /// Settle what the worker still has open, from the first day they are out of work.
@@ -56,6 +103,14 @@ pub(super) async fn settle(
     actor: Option<&str>,
 ) -> Result<Settled> {
     let why = || Some(json!({ "reason": "employment_ended" }));
+    // Every row lock is taken before the first audit entry: an entry takes the audit chain's lock, and a change to a post holds the
+    // post's row while it writes its own, so the other order could deadlock.
+    sqlx::query!(
+        "SELECT id FROM positions WHERE holder_worker_pid = $1 ORDER BY id FOR UPDATE",
+        worker,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
     // A shift that starts on the last day is still theirs, whenever it ends.
     let shifts = sqlx::query_scalar!(
         "UPDATE shift_assignments a SET deleted_at = now()
@@ -67,9 +122,6 @@ pub(super) async fn settle(
     )
     .fetch_all(&mut **tx)
     .await?;
-    for pid in &shifts {
-        db::audit(tx, "shift_assignment", *pid, "deleted", actor, why()).await?;
-    }
     // An enrolment ends on the last day; one that had not begun by then is removed, since it never will.
     let enrollments = sqlx::query!(
         r#"UPDATE benefit_enrollments
@@ -82,6 +134,9 @@ pub(super) async fn settle(
     )
     .fetch_all(&mut **tx)
     .await?;
+    for pid in &shifts {
+        db::audit(tx, "shift_assignment", *pid, "deleted", actor, why()).await?;
+    }
     for row in &enrollments {
         if row.removed {
             db::audit(tx, "benefit_enrollment", row.pid, "deleted", actor, why()).await?;

@@ -6,7 +6,8 @@
 //! - `webhook_payloads.json`: outbound webhook bodies (`WPM-R151`, `WPM-D106`, `WPM-D145`)
 //! - `scim_users.json`: outbound SCIM 2.0 User payloads (`WPM-R150`, `WPM-D102`)
 //! - `open_badge_credential.json`: outbound Open Badges 3.0 JSON-LD (`WPM-R157`, `WPM-D109`)
-//! - `payroll_export.csv`: RFC 4180 CSV export with formula neutralization (`WPM-R135`)
+//! - `financial_cost_export.csv`: the cost-by-cost-centre export for financial planning (`WPM-R264`)
+//! - `separation_export.csv`: the separation records export (`WPM-R222`)
 //! - `statutory_worked_examples.json`: payslip, minimum-wage, and statutory-overtime worked cases
 //!   (`WPM-R13`, `WPM-R218`, `WPM-R219`, `WPM-D156`, `WPM-D157`, `WPM-D160`, `WPM-D266`)
 //!
@@ -22,11 +23,21 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 use workforce_planning_management::rules::{
     credential::{self, Alignment, Badge},
-    csv, dates,
-    minimum_wage::{self, Band as WageBand, Floor, Floors, Inputs, Outcome as WageOutcome, Period as WagePeriod},
+    dates,
+    financial_planning::{
+        BudgetFigure, CostExclusions, CostExportCellInput, MIN_EXPORT_GROUP,
+        build_cost_export_budgets, build_cost_export_rows, render_cost_export_csv,
+    },
+    minimum_wage::{
+        self, Band as WageBand, Floor, Floors, Inputs, Outcome as WageOutcome, Period as WagePeriod,
+    },
     payroll::{self, TaxStub},
     scim::{self, Employment},
-    statutory_overtime::{self, Band as OtBand, Outcome as OtOutcome, Period as OtPeriod, Rules as OtRules, Stacking, Status as OtStatus},
+    separation,
+    statutory_overtime::{
+        self, Band as OtBand, Outcome as OtOutcome, Period as OtPeriod, Rules as OtRules, Stacking,
+        Status as OtStatus,
+    },
     webhook,
 };
 
@@ -70,8 +81,7 @@ fn check_golden_text(filename: &str, actual: &str) {
 
 fn check_golden_json(filename: &str, value: &Value) {
     let canonical = canonicalize_json(value);
-    let mut rendered =
-        serde_json::to_string_pretty(&canonical).expect("serialize canonical JSON");
+    let mut rendered = serde_json::to_string_pretty(&canonical).expect("serialize canonical JSON");
     rendered.push('\n');
     check_golden_text(filename, &rendered);
 }
@@ -190,34 +200,76 @@ fn golden_open_badge_credential_matches_contract() {
     check_golden_json("open_badge_credential.json", &badge);
 }
 
+// The CSV goldens are made by the functions the service exports with, so a change to either export shows here.
 #[test]
-fn golden_payroll_csv_export_matches_contract() {
-    let mut out = String::new();
-    out.push_str(&csv::row(&[
-        csv::field("worker_number"),
-        csv::field("department"),
-        csv::field("currency"),
-        csv::field("gross_minor"),
-        csv::field("net_minor"),
-        csv::field("notes"),
-    ]));
-    out.push_str(&csv::row(&[
-        csv::field("W-1001"),
-        csv::field("Wards, North"),
-        csv::field("GBP"),
-        "400000".to_string(),
-        "326950".to_string(),
-        csv::field("Standard \"monthly\" run"),
-    ]));
-    out.push_str(&csv::row(&[
-        csv::field("W-1002"),
-        csv::field("Finance"),
-        csv::field("GBP"),
-        "250000".to_string(),
-        "220950".to_string(),
-        csv::field("=SUM(A1:A2)"),
-    ]));
-    check_golden_text("payroll_export.csv", &out);
+fn golden_financial_cost_export_matches_contract() {
+    let month = dates::ymd(2027, 1, 1).expect("valid date");
+    let cell = |cost_centre: &str, headcount, excluded, annual_cost_minor| CostExportCellInput {
+        cost_centre: cost_centre.to_string(),
+        staff_group: Some("clinical".to_string()),
+        financial_code: Some("FIN-1".to_string()),
+        month,
+        currency: "GBP".to_string(),
+        headcount,
+        excluded,
+        annual_cost_minor,
+    };
+    let cells = [
+        cell("CC100", 10, 0, 12_000_000),
+        cell("Wards, \"North\"", 12, 1, 6_000_000),
+        cell("=CC_SMALL", 3, 0, 3_600_000),
+    ];
+    let budget = |cost_centre: &str, amount_minor| BudgetFigure {
+        cost_centre: cost_centre.to_string(),
+        month,
+        currency: "GBP".to_string(),
+        amount_minor,
+    };
+    let rows = build_cost_export_rows(&cells, MIN_EXPORT_GROUP).expect("cost rows");
+    let budgets = build_cost_export_budgets(
+        &[
+            budget("CC100", 900_000),
+            budget("Wards, \"North\"", 500_000),
+            budget("=CC_SMALL", 400_000),
+        ],
+        &cells,
+        MIN_EXPORT_GROUP,
+        true,
+    )
+    .expect("budget rows");
+    let exclusions = CostExclusions {
+        no_salary: 1,
+        other_currency: 0,
+    };
+    check_golden_text(
+        "financial_cost_export.csv",
+        &render_cost_export_csv(&rows, &budgets, exclusions, Some(2_000)),
+    );
+}
+
+#[test]
+fn golden_separation_export_matches_contract() {
+    let day = |month, day| dates::ymd(2026, month, day).expect("valid date");
+    let complete = separation::Line {
+        worker_number: "W-1001".to_string(),
+        display_name: "Ada \"Countess\" Lovelace, FRS".to_string(),
+        last_day: day(3, 31),
+        reason_code: Some("resignation".to_string()),
+        final_pay_on: Some(day(4, 25)),
+        pay_summary_ref: Some("payroll:run-42".to_string()),
+    };
+    let incomplete = separation::Line {
+        worker_number: "W-1002".to_string(),
+        display_name: "=SUM(A1:A2)".to_string(),
+        last_day: day(5, 1),
+        reason_code: None,
+        final_pay_on: None,
+        pay_summary_ref: None,
+    };
+    check_golden_text(
+        "separation_export.csv",
+        &separation::to_csv(&[complete, incomplete]),
+    );
 }
 
 #[test]
@@ -233,16 +285,8 @@ fn golden_statutory_worked_examples_match_contract() {
         &[("pension".to_string(), 20_000)],
     )
     .expect("full-time payslip");
-    let part_time = payroll::compute_payslip_with_premium(
-        &stub,
-        "GBP",
-        4_800_000,
-        50,
-        120,
-        0,
-        &[],
-    )
-    .expect("part-time payslip");
+    let part_time = payroll::compute_payslip_with_premium(&stub, "GBP", 4_800_000, 50, 120, 0, &[])
+        .expect("part-time payslip");
 
     let hourly_floors = Floors {
         adult: Floor {

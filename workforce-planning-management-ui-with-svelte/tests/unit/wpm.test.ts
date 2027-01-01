@@ -615,6 +615,16 @@ describe("api path map", () => {
     await wpm.comparePlanVersions(["v1", "v2"]);
     await wpm.adoptScenarioPlan("p1");
     await wpm.positionGradeDifferences("organization:abc");
+    await wpm.capacitySettings("organization:abc");
+    await wpm.setCapacitySettings({
+      organization_ref: "organization:abc",
+      slack_threshold_bp: 7500,
+    });
+    await wpm.temporaryCovers("p1");
+    await wpm.endTemporaryCover("c1", {
+      actual_ended_on: "2026-12-01",
+      end_plan: "return",
+    });
     await wpm.changeAssignment("as1", { clear_grade: true });
     await wpm.analyzeWorkforce({
       organization: "organization:abc",
@@ -933,6 +943,10 @@ describe("api path map", () => {
       "/api/proxy/workforce-plans/versions/compare?versions=v1%2Cv2",
       "/api/proxy/workforce-plans/p1/adopt",
       "/api/proxy/positions/grade-differences?organization=organization%3Aabc",
+      "/api/proxy/capacity/settings?organization=organization%3Aabc",
+      "/api/proxy/capacity/settings",
+      "/api/proxy/positions/p1/temporary-covers",
+      "/api/proxy/temporary-covers/c1/end",
       "/api/proxy/assignments/as1/change",
       "/api/proxy/analysis/workforce",
       "/api/proxy/requisitions/r1/status",

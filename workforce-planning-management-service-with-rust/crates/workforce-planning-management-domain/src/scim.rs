@@ -156,11 +156,59 @@ pub const fn classify_http_status(status: Option<u16>) -> crate::webhook::Delive
     crate::webhook::classify_http_status(status)
 }
 
+/// Whether an answer is about the deployer's settings (the token, or what it may do) and not about the body sent.
+#[must_use]
+pub const fn is_access_refusal(status: Option<u16>) -> bool {
+    matches!(status, Some(401 | 403))
+}
+
 /// Decide what happens after a SCIM push attempt: accepted, retried with back-off, rejected
-/// without retry, or given up when retries run out (WPM-D197).
+/// without retry, or given up when retries run out (WPM-D197). A refused token is neither rejected nor given up: it says nothing
+/// about the person's record (WPM-D288).
 #[must_use]
 pub fn classify_attempt(status: Option<u16>, attempts: i32) -> crate::webhook::Disposition {
+    if is_access_refusal(status) {
+        let earlier = attempts
+            .checked_sub(1)
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(0);
+        return crate::webhook::Disposition::Retry(backoff_seconds(earlier));
+    }
     crate::webhook::classify_attempt(status, attempts)
+}
+
+/// What to do with a body, given how the last push ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    /// Send it now.
+    Send,
+    /// It was refused or given up on as it is: not sent until it changes or is released.
+    Held,
+    /// It failed lately as it is: not before its time.
+    Waiting,
+}
+
+/// Whether to send `wanted` (WPM-T873, WPM-D288). `status` is the state of the last push, `failed` the fingerprint of the body that
+/// failed, `active` whether the body leaves the person active, and `backing_off` whether the next try is still to come. A body that
+/// differs from the one that failed is sent at once; a deactivation is never held back for good.
+#[must_use]
+pub fn gate(
+    status: &str,
+    failed: Option<&str>,
+    wanted: &str,
+    active: bool,
+    backing_off: bool,
+) -> Gate {
+    if failed != Some(wanted) {
+        return Gate::Send;
+    }
+    let stopped = matches!(status, "rejected" | "given_up");
+    match (stopped, backing_off) {
+        (true, false) if !active => Gate::Send,
+        (true, _) => Gate::Held,
+        (false, true) => Gate::Waiting,
+        (false, false) => Gate::Send,
+    }
 }
 
 /// A base URL is `https`, or plain `http` to the machine itself (a stub or a local bridge). Anything else is refused so a
@@ -417,5 +465,30 @@ mod tests {
             classify_attempt(Some(503), MAX_ATTEMPTS),
             Disposition::GivenUp
         );
+    }
+
+    #[test]
+    fn a_refusal_holds_back_the_body_refused_and_never_a_deactivation() {
+        // WPM-T873, WPM-D288.
+        for status in ["rejected", "given_up"] {
+            assert_eq!(gate(status, Some("a"), "a", true, false), Gate::Held);
+            assert_eq!(gate(status, Some("a"), "b", true, false), Gate::Send);
+            assert_eq!(gate(status, Some("a"), "a", false, false), Gate::Send);
+            assert_eq!(gate(status, Some("a"), "a", false, true), Gate::Held);
+            assert_eq!(gate(status, None, "a", true, false), Gate::Send);
+        }
+        assert_eq!(gate("pending", Some("a"), "a", false, true), Gate::Waiting);
+        assert_eq!(gate("pending", Some("a"), "a", true, false), Gate::Send);
+        assert_eq!(gate("pending", Some("a"), "b", true, true), Gate::Send);
+        for code in [401, 403] {
+            assert!(matches!(
+                classify_attempt(Some(code), crate::webhook::MAX_ATTEMPTS),
+                crate::webhook::Disposition::Retry(_)
+            ));
+        }
+        assert!(matches!(
+            classify_attempt(Some(400), 1),
+            crate::webhook::Disposition::Rejected
+        ));
     }
 }

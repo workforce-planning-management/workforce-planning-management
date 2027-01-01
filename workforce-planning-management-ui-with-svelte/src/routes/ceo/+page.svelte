@@ -51,6 +51,11 @@
   /** Open escalations across the caller's organizations; null when they cannot be loaded. */
   let escalations = $state<{ count: number; oldest: number | null } | null>(null);
   const organizationRefs = $derived((page.data.scope ?? []) as string[]);
+  // With one organization, its figures are asked for by name; with several, the screen says it covers them all (WPM-D301).
+  const only = () =>
+    organizationRefs.length === 1
+      ? { organization: organizationRefs[0]! }
+      : {};
 
   const dash = "—";
   const today = todayIso();
@@ -90,9 +95,9 @@
       const dates = trendDates(today);
       const failed = () => (onceUnread = true);
       const [g, open, ...months] = await Promise.all([
-        settle(successionGaps(), failed),
+        settle(successionGaps(only()), failed),
         settle(listRequisitionsPage({ status: "open", limit: PAGE_SIZE }), failed),
-        ...dates.map((d) => settle(workforceMetrics({ from: d, to: d }), failed)),
+        ...dates.map((d) => settle(workforceMetrics({ from: d, to: d, ...only() }), failed)),
       ]);
       gaps = g ? g.gaps.length : null;
       openRoles = open ? counted(open) : null;
@@ -115,7 +120,7 @@
   // The period-based figures reload when the period changes; a stale
   // response (the user clicked on) is dropped.
   $effect(() => {
-    const window = rangeDates(range, today);
+    const window = { ...rangeDates(range, today), ...only() };
     let current = true;
     void (async () => {
       let missed = false;
@@ -155,6 +160,9 @@
         {t(`ceo.range${r === "ytd" ? "Ytd" : r}` as "ceo.range30d")}
       </button>
     {/each}
+    {#if organizationRefs.length > 1}
+      <span class="cx-sub" data-testid="ceo-scope">{t("ceo.allOrganizations")}</span>
+    {/if}
     {#if onceUnread || periodUnread}
       <span class="cx-status cx-serious" role="alert" data-testid="ceo-not-read">▲ {t("common.partNotRead")}</span>
     {/if}

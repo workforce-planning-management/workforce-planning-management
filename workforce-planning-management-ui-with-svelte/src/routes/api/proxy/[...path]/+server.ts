@@ -170,7 +170,11 @@ const proxy: RequestHandler = async ({
   const sid = locals.sessionId && !demo ? locals.sessionId : null;
   let token: string | null;
   try {
-    token = sid ? await tokens.get(sid, () => exchangeToken(fetch, sid)) : null;
+    token = sid
+      ? await tokens.get(sid, () =>
+          exchangeToken(fetch, sid, locals.csrfToken ?? undefined),
+        )
+      : null;
   } catch {
     return unavailable(requestId);
   }
@@ -197,6 +201,8 @@ const proxy: RequestHandler = async ({
   const responseHeaders = new Headers();
   for (const name of [
     "content-type",
+    // The name a file is offered under: without it a download is saved as the last part of the address.
+    "content-disposition",
     "etag",
     "payroll-revision",
     "idempotent-replayed",

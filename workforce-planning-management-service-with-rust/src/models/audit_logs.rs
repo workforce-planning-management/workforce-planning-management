@@ -48,6 +48,7 @@ mod tests {
         ("controllers/injury_records.rs", "injury_records_read"),
         ("controllers/separation.rs", "separation_exported"),
         ("controllers/development.rs", "succession_read"),
+        ("controllers/intelligence.rs", "succession_read"),
         ("controllers/conversion_plans.rs", "conversion_plans_read"),
         ("controllers/conversion_plans.rs", "conversion_plans_listed"),
         ("controllers/me.rs", "contact_details_read"),
@@ -89,7 +90,10 @@ mod tests {
         ("controllers/grades.rs", "job_level_read"),
         ("controllers/pay_positions.rs", "pay_position_read"),
         ("controllers/positions.rs", "position_holders_read"),
-        ("controllers/positions.rs", "position_grade_differences_read"),
+        (
+            "controllers/positions.rs",
+            "position_grade_differences_read",
+        ),
     ];
 
     /// The audit writers, one entry (WPM-D184) and many (WPM-T789), each with the place of the action among its arguments.

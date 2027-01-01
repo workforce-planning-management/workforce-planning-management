@@ -96,6 +96,12 @@ public final class Session {
         notice = tokens.write(trimmed) ? nil : L("signIn.notSaved")
     }
 
+    /// A token from a code exchange: kept only while the deployment it was asked from is still the one connected (WPM-R280).
+    public func signIn(token newToken: String, from asked: Connection) {
+        guard asked == connection else { return }
+        signIn(token: newToken)
+    }
+
     /// Deletes the token (WPM-R281: sign out deletes it).
     public func signOut(notice: String? = nil) {
         tokens.delete()

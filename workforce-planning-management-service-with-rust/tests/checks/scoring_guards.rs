@@ -66,6 +66,19 @@ const DENIED_SCORE_INPUTS: &[&str] = &[
     "zip_code",
 ];
 
+/// Short words that name a protected characteristic or an absence measure, matched as whole words of an identifier (`worker_age`,
+/// `sex`): as parts of a word they would catch `stage`, `usage` or `trace`.
+const DENIED_SCORE_WORDS: &[&str] = &[
+    "age",
+    "sex",
+    "gender",
+    "race",
+    "nationality",
+    "belief",
+    "married",
+    "bradford",
+];
+
 /// Individual attrition / flight-risk identifiers banned everywhere in code, migrations, and API (WPM-D67).
 const DENIED_INDIVIDUAL_MEASURES: &[&str] = &[
     "flight_risk",
@@ -138,12 +151,24 @@ fn forbidden_input_breaches(text: &str, is_rust: bool) -> Vec<String> {
             hits.push(denied.to_string());
         }
     }
+    for &denied in DENIED_SCORE_WORDS {
+        if tokens
+            .iter()
+            .any(|t| t.split('_').any(|word| word == denied))
+        {
+            hits.push(denied.to_string());
+        }
+    }
     hits.sort();
     hits.dedup();
     hits
 }
 
-fn individual_measure_breaches(text: &str, is_rust: bool, allow_succession_rol: bool) -> Vec<String> {
+fn individual_measure_breaches(
+    text: &str,
+    is_rust: bool,
+    allow_succession_rol: bool,
+) -> Vec<String> {
     let cleaned = strip_tests_and_comments(text, is_rust).to_lowercase();
     let mut hits = Vec::new();
     for &denied in DENIED_INDIVIDUAL_MEASURES {
@@ -239,7 +264,11 @@ fn no_individual_flight_risk_or_new_risk_of_loss_measure_exists() {
     let root = crate_root();
     let pinned: BTreeSet<PathBuf> = PINNED_SUCCESSION_RISK_OF_LOSS_FILES
         .iter()
-        .map(|rel| root.join(rel).canonicalize().unwrap_or_else(|_| root.join(rel)))
+        .map(|rel| {
+            root.join(rel)
+                .canonicalize()
+                .unwrap_or_else(|_| root.join(rel))
+        })
         .collect();
 
     let mut files = Vec::new();
@@ -250,7 +279,8 @@ fn no_individual_flight_risk_or_new_risk_of_loss_measure_exists() {
         &mut files,
     );
     collect_files(&root.join("migrations"), &["sql"], &mut files);
-    let openapi = root.join("../workforce-planning-management-ui-with-svelte/src/lib/api/openapi.json");
+    let openapi =
+        root.join("../workforce-planning-management-ui-with-svelte/src/lib/api/openapi.json");
     if openapi.is_file() {
         files.push(openapi);
     }
@@ -265,7 +295,11 @@ fn no_individual_flight_risk_or_new_risk_of_loss_measure_exists() {
         let is_rust = path.extension().is_some_and(|e| e == "rs");
         let allow_rol = pinned.contains(&canon);
         let text = fs::read_to_string(&path).unwrap();
-        if allow_rol && strip_tests_and_comments(&text, is_rust).to_lowercase().contains("risk_of_loss") {
+        if allow_rol
+            && strip_tests_and_comments(&text, is_rust)
+                .to_lowercase()
+                .contains("risk_of_loss")
+        {
             seen_pinned.insert(canon);
         }
         let hits = individual_measure_breaches(&text, is_rust, allow_rol);
@@ -275,8 +309,7 @@ fn no_individual_flight_risk_or_new_risk_of_loss_measure_exists() {
     }
 
     // Ensure the workers entity carries no `risk_of_loss` column.
-    let workers_entity =
-        fs::read_to_string(root.join("src/models/_entities/workers.rs")).unwrap();
+    let workers_entity = fs::read_to_string(root.join("src/models/_entities/workers.rs")).unwrap();
     assert!(
         !strip_tests_and_comments(&workers_entity, true)
             .to_lowercase()
@@ -312,10 +345,30 @@ fn scoring_guards_catch_injected_forbidden_inputs_and_flight_risk_measures() {
         "pub fn score(reasonable_adjustment: bool) -> u32 { 0 }",
         "pub fn score(postcode: &str) -> u32 { 0 }",
         "pub fn score(date_of_birth: Date) -> u32 { 0 }",
+        "pub fn score(sex: Sex) -> u32 { 0 }",
+        "pub fn score(gender: &str) -> u32 { 0 }",
+        "pub fn score(worker_age: u32) -> u32 { 0 }",
+        "pub fn score(age: u32) -> u32 { 0 }",
+        "pub fn score(race: &str) -> u32 { 0 }",
+        "pub fn score(nationality_code: &str) -> u32 { 0 }",
+        "pub fn score(belief: &str) -> u32 { 0 }",
+        "pub fn score(married: bool) -> u32 { 0 }",
+        "pub fn score(bradford_factor: u32) -> u32 { 0 }",
     ] {
         assert!(
             !forbidden_input_breaches(sample, true).is_empty(),
             "expected forbidden-input guard to fail on: {sample}"
+        );
+    }
+
+    // Longer words that merely contain a denied one are not inputs.
+    for sample in [
+        "pub fn score(stage: u8, usage: u32, coverage: u32, average: u32) -> u32 { 0 }",
+        "pub fn score(trace: &str, message: &str, sextant: u8) -> u32 { 0 }",
+    ] {
+        assert!(
+            forbidden_input_breaches(sample, true).is_empty(),
+            "{sample}"
         );
     }
 

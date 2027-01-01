@@ -94,14 +94,16 @@ fn extract_fns_and_macros(text: &str) -> FileIndex {
         let trimmed = line.trim_start();
         if let Some(rest) = trimmed.strip_prefix("macro_rules!") {
             let rest = rest.trim_start();
-            let end = rest
-                .bytes()
-                .take_while(|&b| is_ident_char(b))
-                .count();
+            let end = rest.bytes().take_while(|&b| is_ident_char(b)).count();
             if end > 0 {
                 starts.push((line_start, rest[..end].to_string(), true));
             }
-        } else if !trimmed.starts_with("//") && line.as_bytes().first().is_none_or(|b| !b.is_ascii_whitespace()) {
+        } else if !trimmed.starts_with("//")
+            && line
+                .as_bytes()
+                .first()
+                .is_none_or(|b| !b.is_ascii_whitespace())
+        {
             // Top-level function definition (`fn name`, `async fn name`, `pub ... fn name`).
             let mut rest = trimmed;
             if let Some(after_pub) = rest.strip_prefix("pub") {
@@ -122,10 +124,7 @@ fn extract_fns_and_macros(text: &str) -> FileIndex {
                 && after_fn.starts_with(char::is_whitespace)
             {
                 let rest = after_fn.trim_start();
-                let end = rest
-                    .bytes()
-                    .take_while(|&b| is_ident_char(b))
-                    .count();
+                let end = rest.bytes().take_while(|&b| is_ident_char(b)).count();
                 if end > 0 {
                     starts.push((line_start, rest[..end].to_string(), false));
                 }
@@ -183,8 +182,13 @@ fn find_mutating_routes(text: &str) -> Vec<(String, String)> {
             if text[line_start..abs].contains("//") {
                 continue;
             }
-            // Must not be part of a longer identifier or method call like `.post(`.
-            if abs > 0 && (is_ident_char(bytes[abs - 1]) || bytes[abs - 1] == b'.') {
+            // Must not be part of a longer identifier.
+            if abs > 0 && is_ident_char(bytes[abs - 1]) {
+                continue;
+            }
+            // A method call is a route only when it is chained on another call, as `get(list).post(create)` is; `client.post(url)`
+            // is not.
+            if abs > 0 && bytes[abs - 1] == b'.' && !text[..abs - 1].trim_end().ends_with(')') {
                 continue;
             }
             let after = text[from..].trim_start();
@@ -213,10 +217,7 @@ fn body_calls_audit(body: &str) -> bool {
                 continue;
             }
             // Reject `foo_audit(` when matching bare `audit(`.
-            if needle == "audit("
-                && abs > 0
-                && is_ident_char(body.as_bytes()[abs - 1])
-            {
+            if needle == "audit(" && abs > 0 && is_ident_char(body.as_bytes()[abs - 1]) {
                 continue;
             }
             return true;
@@ -348,7 +349,8 @@ fn resolve_targets(
                 }
                 for sub in sub_mod_files(&candidate, index) {
                     if let Some(sfi) = index.get(&sub)
-                        && (sfi.fns.contains_key(&short) || sfi.macro_generated.contains_key(&short))
+                        && (sfi.fns.contains_key(&short)
+                            || sfi.macro_generated.contains_key(&short))
                     {
                         out.push((sub, short.clone()));
                     }
@@ -495,6 +497,10 @@ pub fn routes() {
     let _ = post(audited_direct);
     let _ = post(audited_via_helper);
     let _ = post(unaudited);
+    let _ = get(list).post(chained_after_get);
+    let _ = put(audited_direct)
+        .delete(chained_on_the_next_line);
+    client.post(address);
 }
 async fn audited_direct() {
     db::audit(&mut tx, "x", pid, "created", None, None).await;
@@ -520,6 +526,9 @@ async fn unaudited() {
             ("POST".into(), "audited_direct".into()),
             ("POST".into(), "audited_via_helper".into()),
             ("POST".into(), "unaudited".into()),
+            ("POST".into(), "chained_after_get".into()),
+            ("PUT".into(), "audited_direct".into()),
+            ("DELETE".into(), "chained_on_the_next_line".into()),
         ]
     );
     assert!(reaches_audit(

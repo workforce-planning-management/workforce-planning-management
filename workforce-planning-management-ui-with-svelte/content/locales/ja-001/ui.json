@@ -596,7 +596,8 @@
     "vsStart": "期首との比較",
     "escalations": "未解決のエスカレーション",
     "noEscalations": "未解決なし",
-    "oldestOpen": "最古は{days}暦日"
+    "oldestOpen": "最古は{days}暦日",
+    "allOrganizations": "数値は閲覧できるすべての組織が対象です"
   },
   "skillgaps": {
     "title": "自分のスキルギャップ",
@@ -1464,7 +1465,8 @@
       "request_a_new_link": "新しいリンクを請求",
       "missing": "このサインイン用リンクにはトークンが含まれていません。",
       "unavailable": "サインインサービスに接続できませんでした。しばらくしてからもう一度お試しください。",
-      "invalid": "このサインイン用リンクは無効か、有効期限が切れています。"
+      "invalid": "このサインイン用リンクは無効か、有効期限が切れています。",
+      "confirm": "このリンクはこのブラウザーから要求されたものではありません。ご自身で要求した場合にのみ続行してください。"
     },
     "verifySso": {
       "page_title": "サインイン用リンク — ワークフォース・プランニング・マネジメント",
@@ -1472,7 +1474,8 @@
       "request_a_new_link": "新しいリンクを請求",
       "missing": "このサインイン用リンクにはコードが含まれていません。",
       "unavailable": "サインインサービスに接続できませんでした。しばらくしてからもう一度お試しください。",
-      "invalid": "このサインイン用リンクは無効か、有効期限が切れています。"
+      "invalid": "このサインイン用リンクは無効か、有効期限が切れています。",
+      "confirm": "このリンクはこのブラウザーから要求されたものではありません。ご自身で要求した場合にのみ続行してください。"
     },
     "wellbeing": {
       "description": "説明",
@@ -1587,7 +1590,22 @@
       "holder_pay_col": "着任者の給与位置",
       "difference_col": "差異種別",
       "grade_diff_band_differs": "バンド差異",
-      "grade_diff_pay_point_differs": "号俸差異"
+      "grade_diff_pay_point_differs": "号俸差異",
+      "cover": {
+        "title": "一時的な代行：{title}",
+        "note": "この職の職務代行、出向、暫定配置。代行は欠員を埋めません。記録は削除されません。",
+        "none": "この職に一時的な代行の記録はありません。",
+        "kind": "代行の種類",
+        "plannedEnd": "予定最終日",
+        "endedOn": "代行がなくなる最初の日",
+        "endPlan": "終了時の方針",
+        "planReturn": "本来の担当者が復帰",
+        "notEnded": "終了の記録なし",
+        "end": "終了を記録",
+        "correct": "終了を訂正",
+        "badDate": "{from}から{to}の間の日を選んでください。",
+        "endConfirm": "この代行の終了を記録します"
+      }
     },
     "orgshape": {
       "page_title": "現在と計画後の組織 — WPM",
@@ -2232,6 +2250,53 @@
       "state": {
         "draft": "下書き",
         "published": "公開済み"
+      },
+      "saved": "この下書きに保存されている条件",
+      "noLevers": "保存されている条件はありません。",
+      "keptNote": "保存で変わるのは、全員対象の採用凍結と標準採用リードタイムだけです。その他の条件はすべて維持されます。",
+      "notApplied": "適用されなかった条件：{levers}",
+      "picked": "比較対象として選択中",
+      "removePick": "{plan} 第{n}版を外す",
+      "pickLimit": "比較できるのは最大4件です。別の版を選ぶには1件外してください。",
+      "publishConfirm": "この下書きを変更できないバージョンとして公開します",
+      "lever": {
+        "budgetChange": "{month}から予算を{change}変更",
+        "budgetFreeze": "{month}から予算凍結",
+        "hiringFreeze": "{from}から{until}まで採用凍結（{scope}）",
+        "hiringFreezeOpen": "{from}から採用凍結（{scope}）、終了なし",
+        "shortage": "不足「{label}」：{month}から{fte} FTE減",
+        "lag": "採用リードタイム（{scope}）、月数：{months}",
+        "lagUnknown": "採用リードタイム（{scope}）：未記録",
+        "priority": "優先順位に含まれる目標：{count}",
+        "scopeAll": "全員",
+        "scopeDefault": "その他のすべての役割",
+        "scopePool": "スキルプール",
+        "scopeUnit": "部門 {name}",
+        "scopeRole": "役割 {name}",
+        "shortageScoped": "不足「{label}」（{scope}）：{from}から{until}まで{fte} FTE減",
+        "shortageScopedOpen": "不足「{label}」（{scope}）：{from}から{fte} FTE減、終了なし"
+      },
+      "colDiff": "最初の版との比較",
+      "diffBase": "最初に選んだ版：他の版はこれと比較します。",
+      "diffHeadcount": "目標人員：{change}",
+      "diffUnmet": "未達FTE：{change}",
+      "diffAdded": "この版のみ：{levers}",
+      "diffRemoved": "最初の版のみ：{levers}",
+      "diffOrder": "目標の優先順位が異なります。",
+      "diffSame": "条件は同じです。",
+      "unknownLines": "算出できない需要行：{count}",
+      "notAppliedWhy": "{lever}（適用なし：{why}）",
+      "lagMissing": "採用が必要な行に採用リードタイムがないため、その採用はいずれも期日に間に合いません。",
+      "why": {
+        "noBudget": "計画に予算がありません",
+        "noUnitCost": "単価のある需要行がありません",
+        "startsLate": "採用が承認される月より後に始まります",
+        "noLines": "計画に需要行がありません",
+        "matchesNone": "該当する需要行がありません",
+        "noPool": "需要行にスキルプールの指定がありません",
+        "matchesNoneThen": "対象月に該当する需要行がありません",
+        "notTaken": "これを使う需要行がありません",
+        "noObjective": "一覧の目標に資する需要行がありません"
       }
     }
   },
@@ -2284,7 +2349,8 @@
         "unknown": "不明",
         "over": "計画超過",
         "under": "計画未満",
-        "on_plan": "計画通り"
+        "on_plan": "計画通り",
+        "withheld": "非開示"
       },
       "source": {
         "pool_owner": "プール管理者",
@@ -2293,7 +2359,11 @@
       "recordTitle": "プール実績を記録",
       "sourceRef": "需要元URN",
       "actualFte": "実績FTE",
-      "saveActual": "プール実績を保存"
+      "saveActual": "プール実績を保存",
+      "from": "開始月",
+      "to": "終了月",
+      "badPeriod": "最初の月は最後の月より後にならないようにし、合計{max}か月以内で選んでください。",
+      "withheldNote": "非開示の計画は人数が少なく、表示すると個人が特定されます。ゼロではありません。"
     },
     "belowFloor": "下限未満",
     "belowFloorMonths": "下限未満: {count}",
@@ -2329,7 +2399,11 @@
       "fromPool": "余剰プール",
       "toPool": "超過プール",
       "qualifiedCount": "該当人数",
-      "movableFte": "移動可能FTE"
+      "movableFte": "移動可能FTE",
+      "unknownMonths": "結果が不明なプール月：{count}。余力があるかどうかは分かりません。",
+      "shortfallUnknown": "不明：パートナーが未回答です",
+      "thresholdLabel": "余剰しきい値（プール供給の%）",
+      "thresholdSave": "しきい値を保存"
     },
     "internalFirst": {
       "title": "社内優先チェック",
@@ -2352,8 +2426,12 @@
       "historyTitle": "記録済みの社内優先判断",
       "noHistory": "記録された判断はまだありません。",
       "matchedCol": "一致した余剰FTE",
-      "decidedAt": "記録日時"
-    }
+      "decidedAt": "記録日時",
+      "matchedUnknown": "一致する社内余剰：不明",
+      "unknownNotice": "一致する余剰があるかは不明です。関係しうるプールに今月の需要または供給の記録がありません。",
+      "countedOnce": "複数のプールに属する人は一度だけ数えるため、合計はプールの和より小さくなることがあります。"
+    },
+    "floorUnknown": "下限不明"
   },
   "res": {
     "title": "レジリエンス",
@@ -3834,7 +3912,9 @@
       "delivered": "配信済み",
       "rejected": "拒否（再試行なし）",
       "given_up": "断念済み"
-    }
+    },
+    "newestOnly": "最新の{count}件の配信のみを表示しています。",
+    "pausedReplay": "この購読は一時停止中のため、再送できません。"
   },
   "assignments": {
     "title": "配属と等級",
@@ -3849,7 +3929,8 @@
     "current": "有効",
     "ended": "終了",
     "gradeHeading": "配属等級の変更または解除",
-    "chooseAssignment": "現在の配属"
+    "chooseAssignment": "現在の配属",
+    "gradeFromTomorrow": "この任用は本日開始か、まだ開始していません。等級は開始日の翌日から変更または消去できます。"
   },
   "analysis": {
     "lead": "人数・FTE・欠員・任意コストについて最大3軸を組み合わせて分析します。合計から非開示セルを逆算できないよう、少人数セルと補完セルを秘匿します。",
@@ -3891,7 +3972,8 @@
     "withheld": "秘匿",
     "unknown": "不明",
     "grandTotal": "総計",
-    "chartHeading": "棒グラフ — {measure}"
+    "chartHeading": "棒グラフ — {measure}",
+    "costNoCurrency": "費用は表示されません：通貨が不明か混在しています。"
   },
   "planningOverview": {
     "lead": "最新データから閲覧時に算出する参照専用サマリーです。各タイルに基準日と詳細画面へのリンクを表示します。",
@@ -3911,6 +3993,7 @@
     "openPositions": "ポストを開く",
     "openCapacity": "キャパシティを開く",
     "openResilience": "レジリエンスを開く",
-    "openPlanning": "人員計画を開く"
+    "openPlanning": "人員計画を開く",
+    "floorUnknownPools": "下限を確認できなかったプール：{count}"
   }
 }

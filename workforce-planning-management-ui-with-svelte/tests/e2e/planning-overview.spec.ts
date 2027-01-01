@@ -69,6 +69,7 @@ function stubAll(page: Parameters<typeof base>[0]) {
               remaining_shortfall_centi: 0,
               partners: [],
               status: "unknown",
+              floor_unknown: true,
             },
           ],
         },
@@ -97,7 +98,7 @@ function stubAll(page: Parameters<typeof base>[0]) {
       ],
       derivation: "Capacity test fixture.",
     }),
-    json(page, "**/api/proxy/succession-plans/gaps", {
+    json(page, "**/api/proxy/succession-plans/gaps?*", {
       gaps: [{ pid: "sp1" }, { pid: "sp2" }],
     }),
     json(page, "**/api/proxy/workforce-plans?*", [
@@ -150,6 +151,16 @@ test("renders all five planning overview tiles with as-of dates, links, and ligh
 }) => {
   await base(page);
   await stubAll(page);
+  const asked: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      /workforce-intelligence\/metrics|succession-plans\/gaps/.test(
+        url.pathname,
+      )
+    )
+      asked.push(url);
+  });
 
   await page.goto("/planning-overview");
   await expect(page.getByTestId("planning-overview-tiles")).toBeVisible();
@@ -159,7 +170,15 @@ test("renders all five planning overview tiles with as-of dates, links, and ligh
   await expect(page.getByTestId("capacity-counts")).toContainText("1 over");
   await expect(page.getByTestId("capacity-counts")).toContainText("1 slack");
   await expect(page.getByTestId("capacity-unknown")).toContainText("1");
+  await expect(page.getByTestId("capacity-floor-unknown")).toContainText(
+    "could not be checked: 1",
+  );
   await expect(page.getByTestId("tile-bench")).toContainText("2");
+  // Every figure on the page is the chosen organization's.
+  expect(asked.map((url) => url.searchParams.get("organization"))).toEqual([
+    ORG,
+    ORG,
+  ]);
   await expect(page.getByTestId("tile-plan-gap")).toContainText("+7");
   await expect(page.getByTestId("tile-plan-gap")).toContainText(
     "FY27 Core Plan",

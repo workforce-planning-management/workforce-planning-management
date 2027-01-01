@@ -597,7 +597,8 @@
     "vsStart": "ikilinganishwa na mwanzo wa kipindi",
     "escalations": "Masuala yaliyopelekwa juu yaliyo wazi",
     "noEscalations": "Hakuna lililo wazi",
-    "oldestOpen": "la zamani zaidi siku {days} za kalenda"
+    "oldestOpen": "la zamani zaidi siku {days} za kalenda",
+    "allOrganizations": "Takwimu zinajumuisha mashirika yote unayoweza kuona"
   },
   "skillgaps": {
     "title": "Mapengo yangu ya ujuzi",
@@ -1472,7 +1473,8 @@
       "request_a_new_link": "Omba kiungo kipya",
       "missing": "Kiungo hiki cha kuingia hakina tokeni yake.",
       "unavailable": "Hatukuweza kufikia huduma ya kuingia. Tafadhali jaribu tena baada ya muda mfupi.",
-      "invalid": "Kiungo hiki cha kuingia si sahihi au kimeisha muda."
+      "invalid": "Kiungo hiki cha kuingia si sahihi au kimeisha muda.",
+      "confirm": "Kiungo hiki hakikuombwa kwenye kivinjari hiki. Endelea tu ikiwa wewe mwenyewe ulikiomba."
     },
     "verifySso": {
       "page_title": "Kiungo cha kuingia — Usimamizi wa Mipango ya Wafanyakazi",
@@ -1480,7 +1482,8 @@
       "request_a_new_link": "Omba kiungo kipya",
       "missing": "Kiungo hiki cha kuingia hakina msimbo wake.",
       "unavailable": "Hatukuweza kufikia huduma ya kuingia. Tafadhali jaribu tena baada ya muda mfupi.",
-      "invalid": "Kiungo hiki cha kuingia si sahihi au kimeisha muda."
+      "invalid": "Kiungo hiki cha kuingia si sahihi au kimeisha muda.",
+      "confirm": "Kiungo hiki hakikuombwa kwenye kivinjari hiki. Endelea tu ikiwa wewe mwenyewe ulikiomba."
     },
     "wellbeing": {
       "description": "Maelezo",
@@ -1595,7 +1598,22 @@
       "holder_pay_col": "Nafasi ya mshahara",
       "difference_col": "Aina ya tofauti",
       "grade_diff_band_differs": "Bendi inatofautiana",
-      "grade_diff_pay_point_differs": "Hatua inatofautiana"
+      "grade_diff_pay_point_differs": "Hatua inatofautiana",
+      "cover": {
+        "title": "Kujaza kwa muda: {title}",
+        "note": "Kaimu, kuazimwa na kujaza kwa muda nafasi hii. Hakujazi nafasi iliyo wazi. Mpangilio haufutwi kamwe.",
+        "none": "Hakuna kujaza kwa muda kulikorekodiwa kwa nafasi hii.",
+        "kind": "Aina ya kujaza",
+        "plannedEnd": "Siku ya mwisho iliyopangwa",
+        "endedOn": "Siku ya kwanza bila kaimu",
+        "endPlan": "Mpango wa mwisho",
+        "planReturn": "Mshikiliaji anarudi",
+        "notEnded": "Haijarekodiwa kuwa imekwisha",
+        "end": "Rekodi mwisho",
+        "correct": "Sahihisha mwisho",
+        "badDate": "Chagua siku kuanzia {from} hadi {to}.",
+        "endConfirm": "Rekodi kwamba kujaza huku kumekwisha"
+      }
     },
     "orgshape": {
       "page_title": "Shirika sasa na kama lilivyopangwa — WPM",
@@ -2241,6 +2259,53 @@
       "state": {
         "draft": "Rasimu",
         "published": "Imechapishwa"
+      },
+      "saved": "Vigezo vilivyohifadhiwa kwenye rasimu hii",
+      "noLevers": "Hakuna vigezo vilivyohifadhiwa.",
+      "keptNote": "Kuhifadhi kunabadilisha tu kusitisha ajira kwa wote na muda wa kawaida wa kuajiri. Vigezo vingine vyote vinabaki.",
+      "notApplied": "Havikutumika: {levers}",
+      "picked": "Yaliyochaguliwa kulinganishwa",
+      "removePick": "Ondoa {plan}, toleo {n}",
+      "pickLimit": "Matoleo manne tu ndiyo yanaweza kulinganishwa. Ondoa moja ili uchague lingine.",
+      "publishConfirm": "Chapisha rasimu hii kama toleo lisiloweza kubadilishwa",
+      "lever": {
+        "budgetChange": "Mabadiliko ya bajeti ya {change} kuanzia {month}",
+        "budgetFreeze": "Bajeti imesitishwa kuanzia {month}",
+        "hiringFreeze": "Kusitisha ajira ({scope}) kuanzia {from} hadi {until}",
+        "hiringFreezeOpen": "Kusitisha ajira ({scope}) kuanzia {from}, bila mwisho",
+        "shortage": "Upungufu “{label}”: {fte} FTE zimepotea kuanzia {month}",
+        "lag": "Muda wa kuajiri ({scope}), kwa miezi: {months}",
+        "lagUnknown": "Muda wa kuajiri ({scope}): haujarekodiwa",
+        "priority": "Malengo katika mpangilio wa vipaumbele: {count}",
+        "scopeAll": "wote",
+        "scopeDefault": "majukumu mengine yote",
+        "scopePool": "kundi la ujuzi",
+        "scopeUnit": "kitengo {name}",
+        "scopeRole": "jukumu {name}",
+        "shortageScoped": "Upungufu “{label}” ({scope}): {fte} FTE zimepotea kuanzia {from} hadi {until}",
+        "shortageScopedOpen": "Upungufu “{label}” ({scope}): {fte} FTE zimepotea kuanzia {from}, bila mwisho"
+      },
+      "colDiff": "Ikilinganishwa na la kwanza",
+      "diffBase": "La kwanza kuchaguliwa: mengine yanalinganishwa nalo.",
+      "diffHeadcount": "Lengo la idadi: {change}",
+      "diffUnmet": "FTE isiyotimizwa: {change}",
+      "diffAdded": "Katika toleo hili pekee: {levers}",
+      "diffRemoved": "Katika la kwanza pekee: {levers}",
+      "diffOrder": "Mpangilio wa kipaumbele wa malengo ni tofauti.",
+      "diffSame": "Vigezo sawa.",
+      "unknownLines": "Mistari ya mahitaji isiyoweza kukokotolewa: {count}",
+      "notAppliedWhy": "{lever} (haikutumika: {why})",
+      "lagMissing": "Mstari unaohitaji ajira hauna muda wa kuajiri, kwa hivyo hakuna ajira hizo inayofika kwa wakati.",
+      "why": {
+        "noBudget": "mpango hauna bajeti",
+        "noUnitCost": "hakuna mstari wa mahitaji wenye gharama ya kipimo",
+        "startsLate": "unaanza baada ya mwezi ambao ajira zinaidhinishwa",
+        "noLines": "mpango hauna mstari wa mahitaji",
+        "matchesNone": "haulingani na mstari wowote wa mahitaji",
+        "noPool": "mistari ya mahitaji haitaji kundi la ujuzi",
+        "matchesNoneThen": "haulingani na mstari wowote wa mahitaji katika miezi yake",
+        "notTaken": "hakuna mstari wa mahitaji unaoutumia",
+        "noObjective": "hakuna mstari wa mahitaji unaohudumia lengo lililoorodheshwa"
       }
     }
   },
@@ -2293,7 +2358,8 @@
         "unknown": "Haijulikani",
         "over": "Zaidi ya mpango",
         "under": "Chini ya mpango",
-        "on_plan": "Kulingana na mpango"
+        "on_plan": "Kulingana na mpango",
+        "withheld": "Imefichwa"
       },
       "source": {
         "pool_owner": "Mmiliki wa kundi",
@@ -2302,7 +2368,11 @@
       "recordTitle": "Rekodi kiasi halisi cha kundi",
       "sourceRef": "URN ya chanzo cha mahitaji",
       "actualFte": "FTE halisi",
-      "saveActual": "Hifadhi halisi ya kundi"
+      "saveActual": "Hifadhi halisi ya kundi",
+      "from": "Kuanzia mwezi",
+      "to": "Hadi mwezi",
+      "badPeriod": "Chagua mwezi wa kwanza usio baada ya wa mwisho, jumla isizidi miezi {max}.",
+      "withheldNote": "Mpango uliofichwa unahusu watu wachache mno kuonyeshwa bila kumtambulisha mtu. Si sifuri."
     },
     "belowFloor": "Chini ya kiwango cha chini",
     "belowFloorMonths": "chini ya kiwango: {count}",
@@ -2338,7 +2408,11 @@
       "fromPool": "Kutoka kikundi chenye ziada",
       "toPool": "Kwenda kikundi chenye mzigo",
       "qualifiedCount": "Wanachama wanaostahili",
-      "movableFte": "FTE inayoweza kuhamishwa"
+      "movableFte": "FTE inayoweza kuhamishwa",
+      "unknownMonths": "Miezi ya makundi isiyo na matokeo yanayojulikana: {count}. Haijulikani kama yana uwezo wa ziada.",
+      "shortfallUnknown": "Haijulikani: mshirika hajajibu",
+      "thresholdLabel": "Kizingiti cha ziada (% ya usambazaji wa kundi)",
+      "thresholdSave": "Hifadhi kizingiti"
     },
     "internalFirst": {
       "title": "Ukaguzi wa ndani kwanza",
@@ -2361,8 +2435,12 @@
       "historyTitle": "Maamuzi yaliyorekodiwa",
       "noHistory": "Hakuna maamuzi yaliyorekodiwa bado.",
       "matchedCol": "Ziada iliyolingana",
-      "decidedAt": "Iliamuliwa"
-    }
+      "decidedAt": "Iliamuliwa",
+      "matchedUnknown": "Ziada ya ndani inayolingana: haijulikani",
+      "unknownNotice": "Haijulikani kama kuna ziada inayolingana: kundi linaloweza kuhusika halina mahitaji wala usambazaji uliorekodiwa mwezi huu.",
+      "countedOnce": "Mtu aliye katika makundi zaidi ya moja huhesabiwa mara moja, kwa hivyo jumla inaweza kuwa chini ya jumla ya makundi."
+    },
+    "floorUnknown": "Kiwango cha chini hakijulikani"
   },
   "res": {
     "title": "Ustahimilivu",
@@ -3844,7 +3922,9 @@
       "delivered": "Imewasilishwa",
       "rejected": "Imekataliwa (haijaribiwi tena)",
       "given_up": "Imeachwa"
-    }
+    },
+    "newestOnly": "Uwasilishaji {count} wa hivi karibuni tu ndio unaoonyeshwa.",
+    "pausedReplay": "Usajili huu umesimamishwa, kwa hivyo hakuna kinachoweza kutumwa tena kwake."
   },
   "assignments": {
     "title": "Majukumu na madaraja",
@@ -3859,7 +3939,8 @@
     "current": "Linatumika",
     "ended": "Limemalizika",
     "gradeHeading": "Badilisha au futa daraja la jukumu",
-    "chooseAssignment": "Jukumu la sasa"
+    "chooseAssignment": "Jukumu la sasa",
+    "gradeFromTomorrow": "Kazi hii imeanza leo au bado haijaanza. Daraja lake linaweza kubadilishwa au kufutwa kuanzia siku inayofuata kuanza kwake."
   },
   "analysis": {
     "lead": "Unganisha hadi vipimo vitatu kwa idadi ya wafanyakazi, FTE, nafasi wazi na gharama ya hiari. Seli ndogo na za nyongeza hufichwa ili hakuna seli iliyofichwa inayoweza kukokotolewa kutoka jumla.",
@@ -3901,7 +3982,8 @@
     "withheld": "Imefichwa",
     "unknown": "Haijulikani",
     "grandTotal": "Jumla kuu",
-    "chartHeading": "Chati ya pau — {measure}"
+    "chartHeading": "Chati ya pau — {measure}",
+    "costNoCurrency": "Hakuna gharama inayoonyeshwa: sarafu haijulikani au ni mchanganyiko."
   },
   "planningOverview": {
     "lead": "Muhtasari wa kusoma pekee unaokokotolewa wakati wa kusoma kutoka rekodi za sasa. Kila kadi hutaja tarehe yake na kuunganisha kwenye mwonekano wake.",
@@ -3921,6 +4003,7 @@
     "openPositions": "Fungua nafasi",
     "openCapacity": "Fungua uwezo",
     "openResilience": "Fungua ustahimilivu",
-    "openPlanning": "Fungua mipango"
+    "openPlanning": "Fungua mipango",
+    "floorUnknownPools": "Makundi ambayo kiwango chake cha chini hakikuweza kukaguliwa: {count}"
   }
 }

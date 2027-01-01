@@ -39,6 +39,7 @@ struct SignInView: View {
                     .frame(minHeight: 44)
                 if !session.addressLocked {
                     Button(L("signIn.change"), role: .destructive) { session.disconnect() }
+                        .disabled(working)
                         .frame(minHeight: 44)
                 }
                 #if DEBUG
@@ -87,7 +88,7 @@ struct SignInView: View {
             let response = try await session.transport.send(request)
             try WPMClient.check(response)
             let token = try WPMClient.decode(SignIn.TokenResponse.self, from: response)
-            session.signIn(token: token.accessToken)
+            session.signIn(token: token.accessToken, from: connection)
         } catch let error as APIError {
             problem = Words.error(error)
         } catch {

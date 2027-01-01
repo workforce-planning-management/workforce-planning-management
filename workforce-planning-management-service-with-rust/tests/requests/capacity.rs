@@ -2784,7 +2784,8 @@ async fn service_floors_delivery_model_and_reservations_drive_capacity_warnings(
         assert_eq!(got_resv["slices"][0]["service_ref"], "service:ed-triage");
         assert_eq!(got_resv["unassigned_bp"], 500);
 
-        // Demand claim from a `product:` URN (0.70 FTE in Jan leaves 1.60 - 0.70 = 0.90 < 1.20 critical floor!).
+        // Demand claim from a `product:` URN: 1.00 FTE in Jan leaves 0.60, and with the 0.30 the reservation holds for
+        // ed-triage itself (WPM-D305) that is 0.90, under its 1.20 critical floor.
         // Claim is NOT blocked; activating it triggers `below_floor: true` in Jan and `met` in Feb.
         request
             .put("/api/programme-demands")
@@ -2792,7 +2793,7 @@ async fn service_floors_delivery_model_and_reservations_drive_capacity_warnings(
                 "programme_ref": "product:patient-portal",
                 "pool_pid": pool_pid,
                 "month": "2027-01-01",
-                "fte_centi": 70,
+                "fte_centi": 100,
             }))
             .await
             .assert_status_ok();
@@ -2816,11 +2817,12 @@ async fn service_floors_delivery_model_and_reservations_drive_capacity_warnings(
         assert_eq!(pool_view["service_reservations"][0]["reservation_bp"], 1_500);
 
         let jan = &pool_view["cells"][0];
-        assert_eq!(jan["status"], "fits", "overall pool still fits (1.60 >= 0.70)");
+        assert_eq!(jan["status"], "fits", "overall pool still fits (1.60 >= 1.00)");
         assert_eq!(jan["below_floor"], true, "critical floor warning fires");
         assert_eq!(jan["service_floors"].as_array().unwrap().len(), 1, "only critical floors evaluated");
         assert_eq!(jan["service_floors"][0]["service_ref"], "service:ed-triage");
         assert_eq!(jan["service_floors"][0]["standing"], "below_floor");
+        assert_eq!(jan["service_floors"][0]["own_reservation_centi"], 30);
         assert_eq!(jan["service_floors"][0]["shortfall_centi"], 30);
 
         let feb = &pool_view["cells"][1];

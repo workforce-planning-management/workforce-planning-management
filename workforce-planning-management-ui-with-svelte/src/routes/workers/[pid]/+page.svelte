@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatDateRange, formatNumber } from "#lib/locale-format.js";
+  import { formatDate, formatDateRange, formatNumber } from "#lib/locale-format.js";
   import WellbeingPrompts from "#lib/components/worker/WellbeingPrompts.svelte";
   import Appraisals from "#lib/components/worker/Appraisals.svelte";
   import AdjustmentRequests from "#lib/components/worker/AdjustmentRequests.svelte";
@@ -261,6 +261,7 @@
       id: "certificate_expires_on",
       header: t("columns.certificateExpires"),
       sortable: true,
+      format: (v) => (v == null ? "" : formatDate(String(v))),
     },
   ]);
 </script>

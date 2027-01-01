@@ -77,7 +77,9 @@ person. The live side is the workers employed today in the plan's organization, 
 before comparing. Compared: **layers**; **span of control** (manager seats, mean and widest; in the target a node's headcount is
 its seats and its children's headcounts are its reports, so the widest is rounded up); and **roles by title** (case-insensitive):
 added, removed, larger, smaller or the same, and **moved** when the departments it is in now and in the plan differ. A count of people
-in a role under the floor (10) is withheld, and so is the change that would give it back, though its direction is not. **Not built:**
+in a role under the floor (10) is withheld, and so is what would give it back: the change (`withheld`, or `removed` where the plan
+drops the role), the next smallest roles' counts until those withheld hold at least the floor between them (so that neither the
+headcount nor two small roles together give one back, WPM-D298), and the current headcount and span where no other role can cover it. A plan's own numbers are not about people and are always shown. **Not built:**
 the cost and skills difference of the roles added and removed (it needs a unit cost per role the plan cost view takes from other
 data); a way to draw or edit the target on the screen (it is set through the API); a target per scenario within one plan.
 

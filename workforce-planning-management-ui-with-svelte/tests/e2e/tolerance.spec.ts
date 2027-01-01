@@ -92,6 +92,7 @@ async function stub(page: Page) {
       demand_lines: 0,
     },
   ]);
+  await json(/\/api\/proxy\/workforce-plans\/[^/]+\/versions$/, []);
   await json(`**/api/proxy/workforce-plans/${PLAN}`, {
     pid: PLAN,
     name: "FY27",

@@ -51,6 +51,17 @@
 
   const guard = latestOnly();
 
+  // One organization's floors and mappings, and a form half filled for it, are never carried to another.
+  $effect.pre(() => {
+    void org;
+    floors = [];
+    deliveries = [];
+    loadError = null;
+    floorService = floorPool = deliveryUnit = deliveryService = deliveryPool = "";
+    floorValidation = null;
+    failed = null;
+  });
+
   $effect(() => {
     const chosen = org;
     void reload;

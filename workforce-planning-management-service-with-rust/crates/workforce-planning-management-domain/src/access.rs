@@ -142,7 +142,7 @@ pub const READS: &[(&str, Audience)] = &[
     ("learning-budgets", Privileged),
     ("learning-paths", Open),
     ("learning-paths/{}/progress", Privileged),
-    ("learning/mentorship-overview", Open),
+    ("learning/mentorship-overview", Privileged),
     ("learning/skills-matrix", Open),
     ("learning/training-analytics", Open),
     ("contact-details/search", ControllerDecides),
@@ -412,13 +412,22 @@ pub fn classify_read(path: &str) -> Option<Audience> {
         .map(|(_, audience)| *audience)
 }
 
-/// The worker pid segment and the remainder of a `/api/workers/{pid}...` path.
+/// The worker id a `/api/workers/{pid}...` path names, read as the handler reads it: percent-decoded.
 #[must_use]
-pub fn worker_pid_of(path: &str) -> Option<&str> {
-    let path = path.trim_end_matches('/');
-    let rest = path.strip_prefix("/api/workers/")?;
-    let pid = rest.split('/').next()?;
-    (!pid.is_empty()).then_some(pid)
+pub fn worker_pid_of(path: &str) -> Option<String> {
+    named_after(path, "/api/workers/")
+}
+
+/// The review id a `/api/reviews/{pid}` path names, read the same way.
+#[must_use]
+pub fn review_pid_of(path: &str) -> Option<String> {
+    named_after(path, "/api/reviews/")
+}
+
+fn named_after(path: &str, prefix: &str) -> Option<String> {
+    let rest = path.strip_prefix(prefix)?;
+    let segment = rest.split('/').next()?;
+    (!segment.is_empty()).then(|| crate::tenant_pin::percent_decoded(segment))
 }
 
 /// What the caller is to the worker a route is about. Ordered: each relation includes what the
@@ -641,11 +650,25 @@ mod tests {
 
     #[test]
     fn the_worker_pid_is_the_segment_after_workers() {
-        assert_eq!(worker_pid_of("/api/workers/abc"), Some("abc"));
+        assert_eq!(worker_pid_of("/api/workers/abc").as_deref(), Some("abc"));
         assert_eq!(
-            worker_pid_of("/api/workers/abc/leave-requests"),
+            worker_pid_of("/api/workers/abc/leave-requests").as_deref(),
             Some("abc")
         );
+        // However a segment is written, it reads as the handler reads it.
+        for written in ["a-b", "a%2Db", "a%2db", "%61-b", "%61%2D%62"] {
+            assert_eq!(
+                worker_pid_of(&format!("/api/workers/{written}/skills")).as_deref(),
+                Some("a-b"),
+                "{written}"
+            );
+            assert_eq!(
+                review_pid_of(&format!("/api/reviews/{written}/")).as_deref(),
+                Some("a-b"),
+                "{written}"
+            );
+        }
+        assert_eq!(review_pid_of("/api/reviews/"), None);
         assert_eq!(worker_pid_of("/api/workers/"), None);
         assert_eq!(worker_pid_of("/api/workers"), None);
         assert_eq!(worker_pid_of("/api/candidates/abc"), None);

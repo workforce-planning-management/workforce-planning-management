@@ -1011,3 +1011,57 @@ async fn grade_differences_and_clearing_an_assignment_grade() {
     })
     .await;
 }
+
+// WPM-R291, WPM-T876: an arrangement can be ended, and the end corrected, without deleting it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+async fn a_temporary_cover_can_be_ended_and_its_end_corrected() {
+    crate::requests::request_open(|request, ctx| async move {
+        let org = an_org();
+        let post = seat(&request, &org, "CC-TE", 100).await;
+        assert_eq!(go(&request, &post, "approved").await.0, 200);
+        let made: Value = request
+            .post(&format!("/api/positions/{post}/temporary-covers"))
+            .json(&json!({ "category": "interim", "starts_on": "2025-01-01", "end_plan": "not_decided" }))
+            .await
+            .json();
+        let cover = made["pid"].as_str().unwrap().to_string();
+        let url = format!("/api/temporary-covers/{cover}/end");
+        for bad in [
+            json!({ "actual_ended_on": "2024-12-31", "end_plan": "return" }),
+            json!({ "actual_ended_on": "2999-01-01", "end_plan": "return" }),
+            json!({ "actual_ended_on": "2025-04-01", "end_plan": "someday" }),
+        ] {
+            assert_eq!(request.post(&url).json(&bad).await.status_code(), 422, "{bad}");
+        }
+        for (ended_on, days) in [("2025-05-01", 120), ("2025-04-01", 90)] {
+            request
+                .post(&url)
+                .json(&json!({ "actual_ended_on": ended_on, "end_plan": "recruit" }))
+                .await
+                .assert_status_ok();
+            let listed: Value = request.get(&format!("/api/positions/{post}/temporary-covers")).await.json();
+            assert_eq!(listed["covers"][0]["actual_ended_on"], ended_on);
+            assert_eq!(listed["covers"][0]["end_plan"], "recruit");
+            assert_eq!(listed["summary"]["total_calendar_days"], days);
+        }
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'position_temporary_cover_ended'",
+        )
+        .bind(&post)
+        .fetch_one(workforce_planning_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(audited, 2);
+        assert_eq!(
+            request
+                .post(&format!("/api/temporary-covers/{}/end", uuid::Uuid::new_v4()))
+                .json(&json!({ "actual_ended_on": "2025-04-01", "end_plan": "return" }))
+                .await
+                .status_code(),
+            404
+        );
+    })
+    .await;
+}

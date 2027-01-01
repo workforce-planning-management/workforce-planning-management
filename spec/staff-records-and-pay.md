@@ -49,6 +49,10 @@ adds what is missing and says how the pieces assemble.
 - **Not done:** a costing split of one assignment across several cost centres; assignments in an organization the worker has no
   row in (that is a second worker row: R167).
 
+- **On screen** (WPM-T885, 2026-12-31): a change ends the old assignment the day before it takes effect, so the grade of one
+  that started today (or has not started) can be changed or cleared from the day after it starts, and the panel says so. A read
+  that fails is said, with a way to try again; the panel is left out only for a caller the service refuses.
+
 ### WPM-R162 — Assignment categories
 
 - **Where you work** (site, and area of work), **what you do** (job role and staff group) and an optional **occupation code** are

@@ -2,6 +2,7 @@
 //!
 //! Aggregate only: per skill pool, demand source URN, and calendar month. Never names a person.
 
+use crate::rules::service_floors::canonical_demand_source;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axa::extract::Json;
@@ -14,8 +15,12 @@ use super::{
     ensure_org_in_scope, format, json, live_pool, pools_of, rules, today, unprocessable,
 };
 use crate::absent::AbsentIsEmpty as _;
-use crate::controllers::ensure_org_writable;
+use crate::auth;
+use crate::controllers::{ensure_org_writable, forbidden};
+use crate::rules::allocation::{self, Read};
+use crate::rules::equality_monitoring::DEFAULT_FLOOR;
 use crate::rules::pool_actuals::{self, ActualSource, PlannedBasis, RecordedActual};
+use crate::rules::suppression;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 
 /// `PUT /api/capacity/actuals` body.
@@ -33,6 +38,17 @@ fn default_source() -> String {
     ActualSource::PoolOwner.as_str().to_string()
 }
 
+/// Whether the caller is the service itself: the only one who may say a figure came from the portfolio service through the
+/// bridge, so a figure typed by a person never carries that name.
+fn is_the_service(caller: &MaybeAuthUser) -> bool {
+    !auth::require_auth()
+        || caller.claims().is_some_and(|c| {
+            c.attrs
+                .get("svc")
+                .is_some_and(|values| values.iter().any(|v| v == "true"))
+        })
+}
+
 /// `PUT /api/capacity/actuals` — record or update an aggregate actual FTE for `(pool, source_ref, month)`.
 #[debug_handler]
 pub(super) async fn set_actual(
@@ -47,12 +63,34 @@ pub(super) async fn set_actual(
         &payload.source,
     )
     .map_err(|e| unprocessable(&e))?;
-    let source_ref = payload.source_ref.trim().to_string();
+    let source_ref = canonical_demand_source(&payload.source_ref);
     let pool = live_pool(&ctx, &caller, &payload.pool_pid.to_string()).await?;
     ensure_org_writable(&ctx, &caller, &pool.organization_ref).await?;
+    if source == ActualSource::Ppm && !is_the_service(&caller) {
+        return Err(forbidden(
+            "source ppm is for the portfolio service; a typed figure is pool_owner",
+        ));
+    }
 
     let mut tx = crate::db::pool(&ctx).begin().await?;
     let now = Timestamp::now();
+    // Read under lock, so the audit entry of a correction keeps the figure it replaces.
+    let previous = sqlx::query(
+        "SELECT actual_fte_centi, source FROM pool_actuals
+          WHERE pool_pid = $1 AND source_ref = $2 AND month = $3 FOR UPDATE",
+    )
+    .bind(pool.pid)
+    .bind(&source_ref)
+    .bind(SqlDate(payload.month))
+    .fetch_optional(&mut *tx)
+    .await?
+    .map(|r| {
+        Ok::<_, sqlx::Error>(json!({
+            "actual_fte_centi": r.try_get::<i32, _>("actual_fte_centi")?,
+            "source": r.try_get::<String, _>("source")?,
+        }))
+    })
+    .transpose()?;
     let row = sqlx::query(
         "INSERT INTO pool_actuals (pid, organization_ref, pool_pid, source_ref, month, actual_fte_centi, source, recorded_by, recorded_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -78,7 +116,22 @@ pub(super) async fn set_actual(
 
     let pid: Uuid = row.try_get("pid")?;
     let recorded_at: SqlTimestamp = row.try_get("recorded_at")?;
-    crate::db::audit(&mut tx, "pool_actual", pid, "recorded", caller.actor(), None).await?;
+    crate::db::audit(
+        &mut tx,
+        "pool_actual",
+        pid,
+        "recorded",
+        caller.actor(),
+        Some(json!({
+            "pool_pid": pool.pid.to_string(),
+            "source_ref": source_ref,
+            "month": payload.month,
+            "actual_fte_centi": payload.actual_fte_centi,
+            "source": source.as_str(),
+            "previous": previous,
+        })),
+    )
+    .await?;
     tx.commit().await?;
 
     format::json(json!({
@@ -103,18 +156,20 @@ pub(super) struct PlannedVsActualQuery {
 }
 
 type PoolSourceKey = (Uuid, String);
-type PlannedMap = BTreeMap<PoolSourceKey, BTreeMap<Date, i64>>;
+type PlannedMap = BTreeMap<PoolSourceKey, Plan>;
 type ActualsMap = BTreeMap<PoolSourceKey, BTreeMap<Date, RecordedActual>>;
 
 async fn load_planned(
     db: &sqlx::PgPool,
     org: &str,
     tracked: bool,
+    exact: bool,
     pool_pids: &[Uuid],
     months: &[Date],
     source_filter: Option<&str>,
 ) -> Result<PlannedMap> {
     let mut planned: PlannedMap = BTreeMap::new();
+    let mut people: BTreeMap<(PoolSourceKey, Date), BTreeSet<Uuid>> = BTreeMap::new();
     let Some(&first_month) = months.first() else {
         return Ok(planned);
     };
@@ -123,10 +178,10 @@ async fn load_planned(
     };
     if tracked {
         let rows = sqlx::query(
-            "SELECT pool_pid, source_ref, from_month, to_month, fte_centi
-               FROM allocations
-              WHERE organization_ref = $1 AND deleted_at IS NULL AND status = 'confirmed'
-                AND pool_pid = ANY($2) AND to_month >= $3 AND from_month <= $4",
+            "SELECT a.worker_pid, a.pool_pid, a.source_ref, a.from_month, a.to_month, a.fte_centi
+               FROM allocations a JOIN workers w ON w.pid = a.worker_pid AND w.deleted_at IS NULL
+              WHERE a.organization_ref = $1 AND a.deleted_at IS NULL AND a.status = 'confirmed'
+                AND a.pool_pid = ANY($2) AND a.to_month >= $3 AND a.from_month <= $4",
         )
         .bind(org)
         .bind(pool_pids)
@@ -137,17 +192,21 @@ async fn load_planned(
 
         for row in rows {
             let pool_pid: Uuid = row.try_get("pool_pid")?;
-            let source_ref: String = row.try_get("source_ref")?;
+            // An allocation recorded before `programme:` was rewritten keeps its spelling in the database.
+            let source_ref = canonical_demand_source(&row.try_get::<String, _>("source_ref")?);
             if source_filter.is_some_and(|s| s != source_ref) {
                 continue;
             }
             let from_m: SqlDate = row.try_get("from_month")?;
             let to_m: SqlDate = row.try_get("to_month")?;
             let fte: i32 = row.try_get("fte_centi")?;
-            let by_month = planned.entry((pool_pid, source_ref)).or_default();
+            let worker: Uuid = row.try_get("worker_pid")?;
+            let key = (pool_pid, source_ref);
+            let plan = planned.entry(key.clone()).or_default();
             for &m in months {
                 if m >= from_m.get() && m <= to_m.get() {
-                    let entry = by_month.entry(m).or_insert(0_i64);
+                    people.entry((key.clone(), m)).or_default().insert(worker);
+                    let entry = plan.fte.entry(m).or_insert(0_i64);
                     *entry = entry.checked_add(i64::from(fte)).ok_or_else(|| {
                         unprocessable("planned allocation total exceeds supported range")
                     })?;
@@ -175,11 +234,22 @@ async fn load_planned(
             }
             let m: SqlDate = row.try_get("month")?;
             let fte: i64 = row.try_get("fte_centi")?;
-            let by_month = planned.entry((pool_pid, source_ref)).or_default();
-            let entry = by_month.entry(m.get()).or_insert(0_i64);
+            let plan = planned.entry((pool_pid, source_ref)).or_default();
+            let entry = plan.fte.entry(m.get()).or_insert(0_i64);
             *entry = entry
                 .checked_add(fte)
                 .ok_or_else(|| unprocessable("planned demand total exceeds supported range"))?;
+        }
+    }
+    // Sums of confirmed allocations are floored as the allocation summary floors them (WPM-D211): for a reader who may not
+    // read named allocations, a month with fewer people than the floor shows no figure.
+    if !exact {
+        for ((key, month), who) in people {
+            if !suppression::visible(who.len(), DEFAULT_FLOOR)
+                && let Some(plan) = planned.get_mut(&key)
+            {
+                plan.withheld.insert(month);
+            }
         }
     }
     Ok(planned)
@@ -235,6 +305,13 @@ async fn load_actuals(
     Ok(actuals)
 }
 
+/// The plan of one pool and source: FTE by month, and the months withheld from this reader.
+#[derive(Default)]
+struct Plan {
+    fte: BTreeMap<Date, i64>,
+    withheld: BTreeSet<Date>,
+}
+
 /// `GET /api/capacity/planned-vs-actual?organization=&from=&months=&pool=&source=` — monthly and cumulative
 /// planned-versus-actual variance per `(pool, demand_source)`.
 #[debug_handler]
@@ -247,6 +324,8 @@ pub(super) async fn planned_vs_actual(
         .organization
         .ok_or_else(|| unprocessable("organization is required"))?;
     ensure_org_in_scope(&ctx, &caller, &org).await?;
+    let reader = crate::controllers::allocations::org_reader(&ctx, &caller, &org).await?;
+    let exact = allocation::read_access(reader, false) == Read::Named;
 
     let as_of = today();
     let start = rules::month_start(query.from.unwrap_or(as_of));
@@ -269,6 +348,7 @@ pub(super) async fn planned_vs_actual(
         PlannedBasis::ActiveClaim
     };
 
+    let source_filter = query.source.as_deref().map(canonical_demand_source);
     let mut pools = pools_of(&ctx, &org).await?;
     if let Some(pool_filter) = query.pool {
         pools.retain(|p| p.pid == pool_filter);
@@ -284,9 +364,10 @@ pub(super) async fn planned_vs_actual(
             db,
             &org,
             tracked,
+            exact,
             &pool_pids,
             &months,
-            query.source.as_deref(),
+            source_filter.as_deref(),
         )
         .await?;
         let a = load_actuals(
@@ -295,7 +376,7 @@ pub(super) async fn planned_vs_actual(
             &pool_pids,
             first_month,
             last_month,
-            query.source.as_deref(),
+            source_filter.as_deref(),
         )
         .await?;
         (p, a)
@@ -305,15 +386,17 @@ pub(super) async fn planned_vs_actual(
     keys.extend(planned.keys().cloned());
     keys.extend(actuals.keys().cloned());
 
-    let empty_plan = BTreeMap::new();
+    let empty_plan = Plan::default();
     let empty_actual = BTreeMap::new();
     let series: Vec<serde_json::Value> = keys
         .into_iter()
         .map(|key| {
+            let plan = planned.get(&key).unwrap_or(&empty_plan);
             let report = pool_actuals::variance_series(
                 planned_basis,
                 &months,
-                planned.get(&key).unwrap_or(&empty_plan),
+                &plan.fte,
+                &plan.withheld,
                 actuals.get(&key).unwrap_or(&empty_actual),
                 as_of,
             );

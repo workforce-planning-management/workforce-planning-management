@@ -8,6 +8,7 @@ use super::{
     programme_demands, rules, scope, today, unprocessable, wip_limit_of,
 };
 use crate::absent::AbsentIsEmpty as _;
+use crate::rules::service_floors::canonical_demand_source;
 use axa::extract::Json;
 use jiff::civil::Date;
 
@@ -163,8 +164,10 @@ pub(super) fn check_json(checked: &Checked) -> serde_json::Value {
 pub(super) async fn start_check(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
-    Json(payload): Json<StartPayload>,
+    Json(mut payload): Json<StartPayload>,
 ) -> Result<Response> {
+    // A demand source is compared as stored: without the spaces around it.
+    payload.programme_ref = canonical_demand_source(&payload.programme_ref);
     let checked = run_start_check(&ctx, &caller, &payload).await?;
     format::json(check_json(&checked))
 }
@@ -176,8 +179,10 @@ pub(super) async fn start_check(
 pub(super) async fn record_start_decision(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
-    Json(payload): Json<StartPayload>,
+    Json(mut payload): Json<StartPayload>,
 ) -> Result<Response> {
+    // A demand source is compared as stored: without the spaces around it.
+    payload.programme_ref = canonical_demand_source(&payload.programme_ref);
     let decision = payload.decision.clone().or_empty();
     if !matches!(decision.as_str(), "proceed" | "defer") {
         return Err(unprocessable("decision must be proceed or defer"));
@@ -268,7 +273,7 @@ pub(super) async fn list_start_decisions(
           WHERE ($1::text IS NULL OR programme_ref = $1) AND ($2::text IS NULL OR organization_ref = $2)
             AND ($3::text[] IS NULL OR organization_ref = ANY($3))
           ORDER BY id DESC",
-        query.programme,
+        query.programme.as_deref().map(canonical_demand_source),
         query.organization,
         refs.as_deref(),
     )

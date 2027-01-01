@@ -10,7 +10,7 @@
 //! unrecorded recruitment lag as `unknown` (never zero), and lists unmet demand lines
 //! in priority order.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -292,12 +292,16 @@ pub fn validate_levers(levers: &LeverSet) -> Vec<String> {
                     problems.push("budget from_month must be the first day of a month".to_string());
                 }
                 if currency.len() != 3_usize || !currency.bytes().all(|c| c.is_ascii_uppercase()) {
-                    problems.push("budget currency must be a 3-letter uppercase ISO 4217 code".to_string());
+                    problems.push(
+                        "budget currency must be a 3-letter uppercase ISO 4217 code".to_string(),
+                    );
                 }
             }
             BudgetLever::Freeze { from_month } => {
                 if from_month.day() != 1_i8 {
-                    problems.push("budget freeze from_month must be the first day of a month".to_string());
+                    problems.push(
+                        "budget freeze from_month must be the first day of a month".to_string(),
+                    );
                 }
             }
         }
@@ -308,10 +312,12 @@ pub fn validate_levers(levers: &LeverSet) -> Vec<String> {
         }
         if let Some(until) = freeze.until_month {
             if until.day() != 1_i8 {
-                problems.push("hiring freeze until_month must be the first day of a month".to_string());
+                problems
+                    .push("hiring freeze until_month must be the first day of a month".to_string());
             }
             if until < freeze.from_month {
-                problems.push("hiring freeze until_month must not be before from_month".to_string());
+                problems
+                    .push("hiring freeze until_month must not be before from_month".to_string());
             }
         }
         match &freeze.scope {
@@ -360,6 +366,99 @@ pub fn validate_levers(levers: &LeverSet) -> Vec<String> {
     problems
 }
 
+/// The fewest filled requisitions an observed time to fill may rest on (WPM-R261, WPM-D306).
+pub const MIN_FILLS: usize = 5_usize;
+
+/// One filled requisition: how long it took.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilledPost {
+    /// Its department.
+    pub unit: String,
+    /// Its job title.
+    pub role: String,
+    /// Calendar days from opening to being filled.
+    pub days: i64,
+}
+
+/// Whose requisitions an observed time to fill rests on: the narrowest group with [`MIN_FILLS`] of them.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "scope", rename_all = "snake_case")]
+pub enum FillsFrom {
+    /// Those with the line's job title.
+    Role {
+        /// Role name.
+        name: String,
+    },
+    /// Those of the line's department.
+    Unit {
+        /// Unit/department name.
+        name: String,
+    },
+    /// All the organization's.
+    Organization,
+}
+
+/// A recruitment lag taken from how long recent requisitions took to fill.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ObservedLag {
+    /// The median time to fill in calendar months, rounded up, and at most [`MAX_LAG_MONTHS`].
+    pub months: u32,
+    /// Whose requisitions it rests on.
+    pub from: FillsFrom,
+    /// How many of them.
+    pub requisitions: usize,
+}
+
+/// The median of `days` in calendar months (of 30.4375 days), rounded up. `None` for too few, or a negative number of days.
+fn median_months(mut days: Vec<i64>) -> Option<u32> {
+    if days.len() < MIN_FILLS || days.iter().any(|d| *d < 0_i64) {
+        return None;
+    }
+    days.sort_unstable();
+    let half = days.len().checked_div(2_usize)?;
+    let upper = *days.get(half)?;
+    let lower = *days.get(days.len().checked_sub(1_usize)?.checked_div(2_usize)?)?;
+    // Twice the median is a whole number of days; a month is 1,461 / 48 days.
+    let months = lower
+        .checked_add(upper)?
+        .checked_mul(24_i64)?
+        .checked_add(1_460_i64)?
+        .checked_div(1_461_i64)?;
+    u32::try_from(months).ok().map(|m| m.min(MAX_LAG_MONTHS))
+}
+
+/// The observed time to fill for a line: from the requisitions with its job title, else its department's, else all of them,
+/// the first of those with [`MIN_FILLS`]. `None` where even all of them are too few: the lag is then unknown (WPM-D27).
+#[must_use]
+pub fn observed_lag(history: &[FilledPost], unit: &str, role: &str) -> Option<ObservedLag> {
+    let groups = [
+        FillsFrom::Role {
+            name: role.to_string(),
+        },
+        FillsFrom::Unit {
+            name: unit.to_string(),
+        },
+        FillsFrom::Organization,
+    ];
+    groups.into_iter().find_map(|from| {
+        let days: Vec<i64> = history
+            .iter()
+            .filter(|post| match &from {
+                FillsFrom::Role { name } => post.role.trim().eq_ignore_ascii_case(name.trim()),
+                FillsFrom::Unit { name } => post.unit.trim().eq_ignore_ascii_case(name.trim()),
+                FillsFrom::Organization => true,
+            })
+            .map(|post| post.days)
+            .collect();
+        let requisitions = days.len();
+        Some(ObservedLag {
+            months: median_months(days)?,
+            from,
+            requisitions,
+        })
+    })
+}
+
 /// One demand line evaluated under a scenario's levers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScenarioDemandLine {
@@ -369,18 +468,27 @@ pub struct ScenarioDemandLine {
     pub unit: String,
     /// Role name.
     pub role: String,
-    /// Optional skill pool linked to this line.
-    pub pool_pid: Option<Uuid>,
+    /// The skill pools that list this line's role profile.
+    pub pool_pids: Vec<Uuid>,
     /// Strategic objective served by this line (for priority ordering).
     pub objective_pid: Option<Uuid>,
     /// Target month (day 1) by which the demand must be met.
     pub target_month: Date,
-    /// Baseline projected supply in centi-FTE before scenario shortages.
-    pub baseline_supply_centi: i64,
+    /// The date the supply was projected to. Lines of one unit and date share that supply.
+    pub supply_on: Date,
+    /// The whole unit's projected supply at `supply_on` in centi-FTE, before scenario shortages (the
+    /// same on every line of that unit and date); `None` when it cannot be projected (`WPM-D27`).
+    pub baseline_supply_centi: Option<i64>,
     /// Target demand in centi-FTE.
     pub target_demand_centi: i64,
     /// Annualized cost per 100 centi-FTE (1.00 FTE) in minor units, or `None` if uncosted.
     pub unit_cost_minor: Option<i64>,
+    /// There is a unit cost, and it is left out because this forecast is for a reader who may not read salaries.
+    pub cost_withheld: bool,
+    /// Whether the supply and demand of this line's unit and date are measured in FTE (else in headcount).
+    pub in_fte: bool,
+    /// The observed time to fill, which stands where no lever states a recruitment lag; `None` without enough history.
+    pub observed_lag: Option<ObservedLag>,
 }
 
 /// Why a demand line could not be fully met under the scenario's levers.
@@ -395,6 +503,8 @@ pub enum UnmetReason {
     LagUnknown,
     /// Remaining scenario budget is insufficient to fund the required hires.
     BudgetConstrained,
+    /// The supply, or what a higher-priority line left of the budget, is unknown.
+    SupplyUnknown,
 }
 
 /// Forecast outcome for one demand line.
@@ -412,22 +522,25 @@ pub struct LineForecast {
     pub priority_index: Option<usize>,
     /// Target month (day 1).
     pub target_month: Date,
-    /// Baseline supply before scenario shortages.
-    pub baseline_supply_centi: i64,
-    /// Total shortage applied from matching shortage levers.
-    pub shortage_applied_centi: i64,
+    /// The part of the unit's supply that falls to this line before shortages, after the lines
+    /// ahead of it in priority order. `None`, like every figure below, when supply is unknown.
+    pub baseline_supply_centi: Option<i64>,
+    /// Shortage that falls on this line (spare supply of a unit absorbs a shortage first).
+    pub shortage_applied_centi: Option<i64>,
     /// Supply remaining after shortages (clamped at 0, never negative).
-    pub effective_supply_centi: i64,
-    /// Portion of shortage that exceeded baseline supply (0 when supply absorbed it all).
-    pub unabsorbed_shortage_centi: i64,
+    pub effective_supply_centi: Option<i64>,
+    /// Portion of shortage that exceeded the supply it applies to.
+    pub unabsorbed_shortage_centi: Option<i64>,
     /// Demand required in centi-FTE.
     pub target_demand_centi: i64,
     /// FTE gap needing hires (`max(0, target_demand - effective_supply)`).
-    pub hires_needed_centi: i64,
-    /// FTE of hires funded and landing on or before `target_month`.
-    pub hires_met_on_time_centi: i64,
+    pub hires_needed_centi: Option<i64>,
+    /// FTE of hires funded and landing on or before `target_month`, those funded for an earlier line included.
+    pub hires_met_on_time_centi: Option<i64>,
+    /// The part of those that this line funds: the rest were funded for a line ahead of it and are still there.
+    pub new_hires_centi: Option<i64>,
     /// Unmet FTE at `target_month`.
-    pub unmet_centi: i64,
+    pub unmet_centi: Option<i64>,
     /// Resolved recruitment lag in months (`None` = unknown).
     pub lag_months: Option<u32>,
     /// Earliest month a newly approved hire can land (`None` if blocked indefinitely or lag unknown).
@@ -436,7 +549,8 @@ pub struct LineForecast {
     pub unmet_reason: Option<UnmetReason>,
 }
 
-/// Complete scenario forecast answer naming every lever applied and every unmet line in priority order.
+/// Complete scenario forecast answer naming every lever applied, every lever that could not act, and
+/// every unmet or unknown line in priority order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ScenarioForecast {
     /// Planning approval month (day 1) from which new hires can be initiated.
@@ -445,34 +559,68 @@ pub struct ScenarioForecast {
     pub base_budget_minor: Option<i64>,
     /// Effective budget after budget lever (`None` if plan has no budget).
     pub effective_budget_minor: Option<i64>,
-    /// Human-readable summary of every lever applied.
+    /// Every lever that was evaluated against the demand lines.
     pub levers_applied: Vec<String>,
+    /// Every lever that could not act, with why, and a missing assumption the answer rests on.
+    pub levers_not_applied: Vec<String>,
     /// All lines evaluated in priority order.
     pub lines: Vec<LineForecast>,
-    /// Subset of `lines` with `unmet_centi > 0`, in priority order.
+    /// Subset of `lines` with a known `unmet_centi > 0`, in priority order.
     pub unmet_lines: Vec<LineForecast>,
+    /// Subset of `lines` whose `unmet_centi` is unknown, in priority order.
+    pub unknown_lines: Vec<LineForecast>,
+    /// For each unit, the most it is short at any one date (a seat short at two dates is one seat), summed over units;
+    /// `None` when any line is unknown.
+    pub total_unmet_centi: Option<i64>,
+    /// Each unit's supply at each date, before and after the levers, where it can be projected.
+    pub unit_supply: Vec<UnitSupply>,
+}
+
+/// One unit's supply at one date, as projected and as the levers leave it (WPM-R265).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitSupply {
+    /// Unit/department name.
+    pub unit: String,
+    /// The date the supply was projected to.
+    pub supply_on: Date,
+    /// Whether it is measured in FTE (else in headcount), in hundredths either way.
+    pub in_fte: bool,
+    /// The projected supply before any lever.
+    pub baseline_centi: i64,
+    /// Less the shortages that fall on the unit, with the funded hires that have landed by then.
+    pub after_levers_centi: i64,
 }
 
 fn month_in_window(month: Date, from: Date, until: Option<Date>) -> bool {
     month >= from && until.is_none_or(|end| month <= end)
 }
 
-fn resolve_lag(levers: &LeverSet, unit: &str, role: &str) -> Option<u32> {
-    if let Some(r) = levers.recruitment_lags.iter().find(|l| {
-        matches!(&l.scope, LagScope::Role { name } if name.eq_ignore_ascii_case(role))
-    }) {
-        return r.lag_months;
-    }
-    if let Some(u) = levers.recruitment_lags.iter().find(|l| {
-        matches!(&l.scope, LagScope::Unit { name } if name.eq_ignore_ascii_case(unit))
-    }) {
-        return u.lag_months;
-    }
-    levers
-        .recruitment_lags
-        .iter()
-        .find(|l| matches!(l.scope, LagScope::Default))
+/// Position in `recruitment_lags` of the rule for a line: role, else unit, else default.
+fn matching_lag(levers: &LeverSet, unit: &str, role: &str) -> Option<usize> {
+    let find = |wanted: &dyn Fn(&LagScope) -> bool| {
+        levers
+            .recruitment_lags
+            .iter()
+            .position(|l| wanted(&l.scope))
+    };
+    find(&|s| matches!(s, LagScope::Role { name } if name.eq_ignore_ascii_case(role)))
+        .or_else(|| {
+            find(&|s| matches!(s, LagScope::Unit { name } if name.eq_ignore_ascii_case(unit)))
+        })
+        .or_else(|| find(&|s| matches!(s, LagScope::Default)))
+}
+
+/// The lag a lever states for a line, if one does.
+fn stated_lag(levers: &LeverSet, unit: &str, role: &str) -> Option<u32> {
+    matching_lag(levers, unit, role)
+        .and_then(|i| levers.recruitment_lags.get(i))
         .and_then(|l| l.lag_months)
+}
+
+/// A stated lag wins; the observed time to fill stands where none is stated.
+fn resolve_lag(levers: &LeverSet, line: &ScenarioDemandLine) -> Option<u32> {
+    stated_lag(levers, &line.unit, &line.role)
+        .or_else(|| line.observed_lag.as_ref().map(|o| o.months))
 }
 
 fn effective_budget(
@@ -550,46 +698,91 @@ fn earliest_unfrozen_approval(
     None
 }
 
-fn describe_levers(levers: &LeverSet) -> Vec<String> {
-    let mut out = Vec::new();
-    if let Some(b) = &levers.budget {
-        match b {
-            BudgetLever::ChangePercent {
-                from_month,
-                delta_bp,
-            } => out.push(format!("budget_change_bp:{delta_bp}:from:{from_month}")),
-            BudgetLever::ChangeAmount {
-                from_month,
-                delta_minor,
-                currency,
-            } => out.push(format!(
-                "budget_change_minor:{delta_minor}:{currency}:from:{from_month}"
-            )),
-            BudgetLever::Freeze { from_month } => {
-                out.push(format!("budget_freeze:from:{from_month}"));
-            }
+fn hiring_freeze_covers(scope: &FreezeScope, line: &ScenarioDemandLine) -> bool {
+    match scope {
+        FreezeScope::All => true,
+        FreezeScope::Unit { name } => name.eq_ignore_ascii_case(&line.unit),
+        FreezeScope::Role { name } => name.eq_ignore_ascii_case(&line.role),
+    }
+}
+
+fn shortage_covers(shortage: &ShortageLever, line: &ScenarioDemandLine) -> bool {
+    let scope_matches = match &shortage.scope {
+        ShortageScope::All => true,
+        ShortageScope::Pool { pool_pid } => line.pool_pids.contains(pool_pid),
+        ShortageScope::Unit { name } => name.eq_ignore_ascii_case(&line.unit),
+        ShortageScope::Role { name } => name.eq_ignore_ascii_case(&line.role),
+    };
+    scope_matches && month_in_window(line.target_month, shortage.from_month, shortage.until_month)
+}
+
+/// Why a budget cannot be set against the hires, if it cannot: every line that needs hires must have a unit cost, or the
+/// ones without would be funded for nothing (WPM-D307).
+fn uncostable(
+    lines: &[ScenarioDemandLine],
+    hiring: &[&ScenarioDemandLine],
+) -> Option<&'static str> {
+    if hiring.iter().any(|l| l.cost_withheld) {
+        Some("what hires cost rests on salaries, which you may not read")
+    } else if !lines.iter().any(|l| l.unit_cost_minor.is_some()) {
+        Some("no demand line has a unit cost")
+    } else if hiring.iter().any(|l| l.unit_cost_minor.is_none()) {
+        Some("some demand lines that need hires have no unit cost")
+    } else {
+        None
+    }
+}
+
+/// The budget lever in words, and why it could not act if it could not.
+fn describe_budget(
+    approval_month: Date,
+    base_budget_minor: Option<i64>,
+    lever: &BudgetLever,
+    lines: &[ScenarioDemandLine],
+    hiring: &[&ScenarioDemandLine],
+) -> (String, Option<&'static str>) {
+    let change_blocked = |from: Date| {
+        if base_budget_minor.is_none() {
+            Some("the plan has no budget")
+        } else if let Some(why) = uncostable(lines, hiring) {
+            Some(why)
+        } else if from > approval_month {
+            Some("it starts after the month hires are approved")
+        } else {
+            None
         }
+    };
+    match lever {
+        BudgetLever::ChangePercent {
+            from_month,
+            delta_bp,
+        } => (
+            format!("budget_change_bp:{delta_bp}:from:{from_month}"),
+            change_blocked(*from_month),
+        ),
+        BudgetLever::ChangeAmount {
+            from_month,
+            delta_minor,
+            currency,
+        } => (
+            format!("budget_change_minor:{delta_minor}:{currency}:from:{from_month}"),
+            change_blocked(*from_month),
+        ),
+        BudgetLever::Freeze { from_month } => (
+            format!("budget_freeze:from:{from_month}"),
+            lines.is_empty().then_some("the plan has no demand line"),
+        ),
     }
-    for f in &levers.hiring_freezes {
-        let scope = match &f.scope {
-            FreezeScope::All => "all".to_string(),
-            FreezeScope::Unit { name } => format!("unit:{name}"),
-            FreezeScope::Role { name } => format!("role:{name}"),
-        };
-        out.push(format!(
-            "hiring_freeze:{scope}:from:{}:until:{}",
-            f.from_month,
-            f.until_month
-                .map_or_else(|| "open".to_string(), |d| d.to_string())
-        ));
-    }
-    for s in &levers.shortages {
-        out.push(format!(
-            "shortage:{}:loss_centi:{}:from:{}",
-            s.label, s.loss_fte_centi, s.from_month
-        ));
-    }
-    for l in &levers.recruitment_lags {
+}
+
+/// The recruitment lags in words, those stated and those observed, each with why it did not act.
+fn describe_lags(
+    levers: &LeverSet,
+    lines: &[ScenarioDemandLine],
+) -> Vec<(String, Option<&'static str>)> {
+    let mut said = Vec::new();
+    let mut sort = |text: String, why_not: Option<&'static str>| said.push((text, why_not));
+    for (i, l) in levers.recruitment_lags.iter().enumerate() {
         let months = l
             .lag_months
             .map_or_else(|| "unknown".to_string(), |m| m.to_string());
@@ -598,12 +791,121 @@ fn describe_levers(levers: &LeverSet) -> Vec<String> {
             LagScope::Unit { name } => format!("unit:{name}"),
             LagScope::Role { name } => format!("role:{name}"),
         };
-        out.push(format!("recruitment_lag:{scope}:months:{months}"));
+        let taking: Vec<&ScenarioDemandLine> = lines
+            .iter()
+            .filter(|line| matching_lag(levers, &line.unit, &line.role) == Some(i))
+            .collect();
+        let why_not = if taking.is_empty() {
+            Some("no demand line takes it")
+        } else if l.lag_months.is_none() && taking.iter().all(|line| line.observed_lag.is_some()) {
+            Some("the observed time to fill is used in its place")
+        } else {
+            None
+        };
+        sort(format!("recruitment_lag:{scope}:months:{months}"), why_not);
+    }
+    let observed: BTreeSet<&ObservedLag> = lines
+        .iter()
+        .filter(|line| stated_lag(levers, &line.unit, &line.role).is_none())
+        .filter_map(|line| line.observed_lag.as_ref())
+        .collect();
+    for lag in observed {
+        let from = match &lag.from {
+            FillsFrom::Role { name } => format!("role:{name}"),
+            FillsFrom::Unit { name } => format!("unit:{name}"),
+            FillsFrom::Organization => "organization".to_string(),
+        };
+        sort(
+            format!(
+                "recruitment_lag:observed_time_to_fill:months:{}:from:{from}:requisitions:{}",
+                lag.months, lag.requisitions
+            ),
+            None,
+        );
+    }
+    said
+}
+
+/// Sort every lever into those that acted and those that could not, with why.
+fn describe_levers(
+    approval_month: Date,
+    base_budget_minor: Option<i64>,
+    levers: &LeverSet,
+    lines: &[ScenarioDemandLine],
+    hiring: &[&ScenarioDemandLine],
+) -> (Vec<String>, Vec<String>) {
+    let mut applied = Vec::new();
+    let mut not_applied = Vec::new();
+    let mut sort = |text: String, why_not: Option<&str>| match why_not {
+        None => applied.push(text),
+        Some(why) => not_applied.push(format!("{text} (not applied: {why})")),
+    };
+    if let Some(b) = &levers.budget {
+        let (text, why_not) = describe_budget(approval_month, base_budget_minor, b, lines, hiring);
+        sort(text, why_not);
+    }
+    // The plan's budget is a lever on the hires too, whether or not one changes it.
+    if let Some(budget) = base_budget_minor
+        && !matches!(
+            levers.budget,
+            Some(BudgetLever::ChangePercent { .. } | BudgetLever::ChangeAmount { .. })
+        )
+        && !hiring.is_empty()
+    {
+        sort(
+            format!("plan_budget:minor:{budget}"),
+            uncostable(lines, hiring),
+        );
+    }
+    for f in &levers.hiring_freezes {
+        let scope = match &f.scope {
+            FreezeScope::All => "all".to_string(),
+            FreezeScope::Unit { name } => format!("unit:{name}"),
+            FreezeScope::Role { name } => format!("role:{name}"),
+        };
+        let matched = lines.iter().any(|l| hiring_freeze_covers(&f.scope, l));
+        sort(
+            format!(
+                "hiring_freeze:{scope}:from:{}:until:{}",
+                f.from_month,
+                f.until_month
+                    .map_or_else(|| "open".to_string(), |d| d.to_string())
+            ),
+            (!matched).then_some("it matches no demand line"),
+        );
+    }
+    for s in &levers.shortages {
+        let why_not = if lines.iter().any(|l| shortage_covers(s, l)) {
+            None
+        } else if let ShortageScope::Pool { pool_pid } = &s.scope
+            && !lines.iter().any(|l| l.pool_pids.contains(pool_pid))
+        {
+            Some("no demand line names a role listed in that pool")
+        } else {
+            Some("it matches no demand line in its months")
+        };
+        sort(
+            format!(
+                "shortage:{}:loss_centi:{}:from:{}",
+                s.label, s.loss_fte_centi, s.from_month
+            ),
+            why_not,
+        );
+    }
+    for (text, why_not) in describe_lags(levers, lines) {
+        sort(text, why_not);
     }
     if !levers.priority_order.is_empty() {
-        out.push(format!("priority_order:count:{}", levers.priority_order.len()));
+        let serves = lines.iter().any(|l| {
+            l.objective_pid
+                .is_some_and(|o| levers.priority_order.contains(&o))
+        });
+        sort(
+            format!("priority_order:count:{}", levers.priority_order.len()),
+            (!serves).then_some("no demand line serves a listed objective"),
+        );
     }
-    out
+    (applied, not_applied)
 }
 
 fn cost_for_centi(fte_centi: i64, unit_cost_minor: i64) -> Option<i64> {
@@ -624,37 +926,168 @@ fn affordable_centi(remaining_budget: i64, unit_cost_minor: i64) -> Option<i64> 
     i64::try_from(centi).ok()
 }
 
-fn evaluate_line(
+/// What falls to one line of its unit's supply.
+#[derive(Debug, Clone, Copy)]
+struct LineSupply {
+    allocated: i64,
+    charged: i64,
+    unabsorbed: i64,
+}
+
+/// Share each unit's supply at each date between its lines, in the order given, then take each
+/// shortage once per date: from the spare supply of the units it covers, else from the lines last in
+/// priority. An entry is `None` where the supply cannot be said. The second answer is what is left spare of each unit's
+/// supply at each date. Returns `None` only on overflow.
+fn share_supply<'a>(
+    levers: &LeverSet,
+    ordered: &[(Option<usize>, &'a ScenarioDemandLine)],
+) -> Option<(Vec<Option<LineSupply>>, SpareSupply<'a>)> {
+    let mut unused: SpareSupply<'a> = BTreeMap::new();
+    let mut shares = Vec::with_capacity(ordered.len());
+    for (_, line) in ordered {
+        let share = match line.baseline_supply_centi {
+            Some(baseline) => {
+                let pool = unused
+                    .entry((line.unit.as_str(), line.supply_on))
+                    .or_insert_with(|| baseline.max(0_i64));
+                let allocated = line.target_demand_centi.max(0_i64).min(*pool);
+                *pool = pool.checked_sub(allocated)?;
+                Some(LineSupply {
+                    allocated,
+                    charged: 0_i64,
+                    unabsorbed: 0_i64,
+                })
+            }
+            None => None,
+        };
+        shares.push(share);
+    }
+
+    for shortage in &levers.shortages {
+        let mut by_date: BTreeMap<Date, Vec<usize>> = BTreeMap::new();
+        for (i, (_, line)) in ordered.iter().enumerate() {
+            if shortage_covers(shortage, line) {
+                by_date.entry(line.supply_on).or_default().push(i);
+            }
+        }
+        for (date, covered) in by_date {
+            // An unknown supply among those covered leaves it unsaid where the loss falls.
+            if covered
+                .iter()
+                .any(|i| shares.get(*i).is_none_or(Option::is_none))
+            {
+                for i in covered {
+                    *shares.get_mut(i)? = None;
+                }
+                continue;
+            }
+            let mut rest = shortage.loss_fte_centi.max(0_i64);
+            // A loss to whole units falls on their spare people first.
+            if matches!(
+                shortage.scope,
+                ShortageScope::All | ShortageScope::Unit { .. }
+            ) {
+                for i in covered.iter().rev() {
+                    let (_, line) = ordered.get(*i)?;
+                    if let Some(pool) = unused.get_mut(&(line.unit.as_str(), date)) {
+                        let take = rest.min(*pool);
+                        *pool = pool.checked_sub(take)?;
+                        rest = rest.checked_sub(take)?;
+                    }
+                }
+            }
+            for i in covered.iter().rev() {
+                let share = shares.get_mut(*i)?.as_mut()?;
+                let take = rest.min(share.allocated.checked_sub(share.charged)?);
+                share.charged = share.charged.checked_add(take)?;
+                rest = rest.checked_sub(take)?;
+            }
+            if rest > 0_i64
+                && let Some(last) = covered.last()
+            {
+                let share = shares.get_mut(*last)?.as_mut()?;
+                share.unabsorbed = share.unabsorbed.checked_add(rest)?;
+            }
+        }
+    }
+    Some((shares, unused))
+}
+
+/// What is left of each unit's supply at each date once its lines have had theirs.
+type SpareSupply<'a> = BTreeMap<(&'a str, Date), i64>;
+
+/// The hires funded so far, which stay: a person hired for one date is there at the later ones.
+#[derive(Debug, Default)]
+struct Hires<'a> {
+    /// Each unit's funded hires: the month they land, and their FTE.
+    funded: BTreeMap<&'a str, Vec<(Date, i64)>>,
+    /// How much of them a line of a unit and date has already taken: one person fills one seat at a time.
+    taken: BTreeMap<(&'a str, Date), i64>,
+}
+
+impl<'a> Hires<'a> {
+    /// The FTE of a unit's hires that have landed by `month`.
+    fn landed(&self, unit: &str, month: Date) -> Option<i64> {
+        self.funded
+            .get(unit)
+            .into_iter()
+            .flatten()
+            .filter(|(lands, _)| *lands <= month)
+            .try_fold(0_i64, |sum, (_, fte)| sum.checked_add(*fte))
+    }
+
+    /// The hires already there for a line, not yet filling a seat of its unit and date.
+    fn spare(&self, line: &ScenarioDemandLine) -> Option<i64> {
+        let taken = self
+            .taken
+            .get(&(line.unit.as_str(), line.supply_on))
+            .copied()
+            .unwrap_or(0_i64);
+        Some(
+            self.landed(&line.unit, line.target_month)?
+                .checked_sub(taken)?
+                .max(0_i64),
+        )
+    }
+
+    fn take(&mut self, line: &'a ScenarioDemandLine, fte_centi: i64) -> Option<()> {
+        let taken = self
+            .taken
+            .entry((line.unit.as_str(), line.supply_on))
+            .or_insert(0_i64);
+        *taken = taken.checked_add(fte_centi)?;
+        Some(())
+    }
+}
+
+/// What is left of the scenario budget as lines are funded in order.
+#[derive(Debug, Clone, Copy)]
+struct Budget {
+    remaining: Option<i64>,
+    /// A line ahead had an unknown number of hires, so what is left cannot be said.
+    unknown: bool,
+}
+
+fn evaluate_line<'a>(
     approval_month: Date,
     levers: &LeverSet,
     prio: Option<usize>,
-    line: &ScenarioDemandLine,
-    remaining_budget: &mut Option<i64>,
+    line: &'a ScenarioDemandLine,
+    supply: Option<LineSupply>,
+    budget: &mut Budget,
+    hires: &mut Hires<'a>,
 ) -> Option<LineForecast> {
-    let mut shortage_total = 0_i64;
-    for s in &levers.shortages {
-        let scope_matches = match &s.scope {
-            ShortageScope::All => true,
-            ShortageScope::Pool { pool_pid } => line.pool_pid == Some(*pool_pid),
-            ShortageScope::Unit { name } => name.eq_ignore_ascii_case(&line.unit),
-            ShortageScope::Role { name } => name.eq_ignore_ascii_case(&line.role),
-        };
-        if scope_matches && month_in_window(line.target_month, s.from_month, s.until_month) {
-            shortage_total = shortage_total.checked_add(s.loss_fte_centi)?;
-        }
-    }
-    let baseline = line.baseline_supply_centi.max(0_i64);
-    let (effective_supply, unabsorbed_shortage) = if shortage_total > baseline {
-        (0_i64, shortage_total.checked_sub(baseline)?)
-    } else {
-        (baseline.checked_sub(shortage_total)?, 0_i64)
+    let effective_supply = match supply {
+        Some(s) => Some(s.allocated.checked_sub(s.charged)?),
+        None => None,
     };
-    let hires_needed = line
-        .target_demand_centi
-        .checked_sub(effective_supply)?
-        .max(0_i64);
+    // No demand needs no hires, whatever the supply.
+    let hires_needed = match effective_supply {
+        Some(supply) => Some(line.target_demand_centi.checked_sub(supply)?.max(0_i64)),
+        None => (line.target_demand_centi <= 0_i64).then_some(0_i64),
+    };
 
-    let lag = resolve_lag(levers, &line.unit, &line.role);
+    let lag = resolve_lag(levers, line);
     let unfrozen_approval =
         earliest_unfrozen_approval(levers, &line.unit, &line.role, approval_month);
     let earliest_landing = match (unfrozen_approval, lag) {
@@ -662,39 +1095,71 @@ fn evaluate_line(
         _ => None,
     };
 
-    let (hires_met, unmet_reason) = if hires_needed == 0_i64 {
-        (0_i64, None)
-    } else if unfrozen_approval.is_none() {
-        (0_i64, Some(UnmetReason::HiringFreeze))
-    } else if lag.is_none() {
-        (0_i64, Some(UnmetReason::LagUnknown))
-    } else if let Some(landing) = earliest_landing
-        && landing > line.target_month
-    {
-        let pure_landing = lag.and_then(|m| shift_month(approval_month, m));
-        let reason = if pure_landing.is_some_and(|p| p <= line.target_month) {
-            UnmetReason::HiringFreeze
-        } else {
-            UnmetReason::RecruitmentLag
-        };
-        (0_i64, Some(reason))
-    } else {
-        match (*remaining_budget, line.unit_cost_minor) {
-            (Some(budget_left), Some(unit_cost)) => {
-                let can_afford = affordable_centi(budget_left, unit_cost)?.min(hires_needed);
-                let spent = cost_for_centi(can_afford, unit_cost)?;
-                *remaining_budget = Some(budget_left.checked_sub(spent)?.max(0_i64));
-                if can_afford < hires_needed {
-                    (can_afford, Some(UnmetReason::BudgetConstrained))
-                } else {
-                    (hires_needed, None)
-                }
-            }
-            _ => (hires_needed, None),
+    // Those hired for a line ahead, and landed by now, fill seats of this one first: they cost nothing more.
+    let carried = match hires_needed {
+        Some(needed) => Some(needed.min(hires.spare(line)?)),
+        None => None,
+    };
+    let to_hire = match (hires_needed, carried) {
+        (Some(needed), Some(carried)) => Some(needed.checked_sub(carried)?),
+        _ => None,
+    };
+    let costed = budget.remaining.is_some() && line.unit_cost_minor.is_some();
+    let (new_hires, unmet_reason) = match to_hire {
+        None => {
+            budget.unknown |= costed;
+            (None, Some(UnmetReason::SupplyUnknown))
         }
+        Some(0_i64) => (Some(0_i64), None),
+        Some(_) if unfrozen_approval.is_none() => (Some(0_i64), Some(UnmetReason::HiringFreeze)),
+        Some(_) if lag.is_none() => (Some(0_i64), Some(UnmetReason::LagUnknown)),
+        Some(_) if earliest_landing.is_some_and(|landing| landing > line.target_month) => {
+            let pure_landing = lag.and_then(|m| shift_month(approval_month, m));
+            let reason = if pure_landing.is_some_and(|p| p <= line.target_month) {
+                UnmetReason::HiringFreeze
+            } else {
+                UnmetReason::RecruitmentLag
+            };
+            (Some(0_i64), Some(reason))
+        }
+        Some(_) if costed && budget.unknown => (None, Some(UnmetReason::SupplyUnknown)),
+        Some(needed) => match (budget.remaining, line.unit_cost_minor) {
+            (Some(budget_left), Some(unit_cost)) => {
+                let can_afford = affordable_centi(budget_left, unit_cost)?.min(needed);
+                let spent = cost_for_centi(can_afford, unit_cost)?;
+                budget.remaining = Some(budget_left.checked_sub(spent)?.max(0_i64));
+                let short = (can_afford < needed).then_some(UnmetReason::BudgetConstrained);
+                (Some(can_afford), short)
+            }
+            _ => (Some(needed), None),
+        },
     };
 
-    let unmet_centi = hires_needed.checked_sub(hires_met)?;
+    if let (Some(new), Some(lands)) = (new_hires, earliest_landing)
+        && new > 0_i64
+    {
+        hires
+            .funded
+            .entry(line.unit.as_str())
+            .or_default()
+            .push((lands, new));
+    }
+    let hires_met = match (carried, new_hires) {
+        (Some(carried), Some(new)) => {
+            let met = carried.checked_add(new)?;
+            hires.take(line, met)?;
+            Some(met)
+        }
+        _ => None,
+    };
+    let unmet_centi = match (hires_needed, hires_met) {
+        (Some(needed), Some(met)) => Some(needed.checked_sub(met)?),
+        _ => None,
+    };
+    let shortage_applied = match supply {
+        Some(s) => Some(s.charged.checked_add(s.unabsorbed)?),
+        None => None,
+    };
     Some(LineForecast {
         line_pid: line.line_pid,
         unit: line.unit.clone(),
@@ -702,13 +1167,14 @@ fn evaluate_line(
         objective_pid: line.objective_pid,
         priority_index: prio,
         target_month: line.target_month,
-        baseline_supply_centi: baseline,
-        shortage_applied_centi: shortage_total,
+        baseline_supply_centi: supply.map(|s| s.allocated),
+        shortage_applied_centi: shortage_applied,
         effective_supply_centi: effective_supply,
-        unabsorbed_shortage_centi: unabsorbed_shortage,
+        unabsorbed_shortage_centi: supply.map(|s| s.unabsorbed),
         target_demand_centi: line.target_demand_centi,
         hires_needed_centi: hires_needed,
         hires_met_on_time_centi: hires_met,
+        new_hires_centi: new_hires,
         unmet_centi,
         lag_months: lag,
         earliest_landing_month: earliest_landing,
@@ -718,8 +1184,8 @@ fn evaluate_line(
 
 /// Apply `levers` to `demand_lines` starting from `approval_month` (WPM-R261).
 ///
-/// Demand lines are ordered by `levers.priority_order` (then `target_month`, then `line_pid`).
-/// Returns `None` on arithmetic overflow.
+/// Demand lines are ordered by `levers.priority_order` (then `target_month`, then `line_pid`), and in
+/// that order they share each unit's supply and the budget. Returns `None` on arithmetic overflow.
 #[must_use]
 pub fn apply_levers(
     approval_month: Date,
@@ -731,8 +1197,6 @@ pub fn apply_levers(
         Some(b) => Some(effective_budget(b, levers.budget.as_ref(), approval_month)?),
         None => None,
     };
-    let mut remaining_budget = eff_budget;
-
     let mut ordered: Vec<(Option<usize>, &ScenarioDemandLine)> = demand_lines
         .iter()
         .map(|line| {
@@ -753,24 +1217,158 @@ pub fn apply_levers(
             .then_with(|| a.line_pid.cmp(&b.line_pid))
     });
 
+    let (shares, spare) = share_supply(levers, &ordered)?;
+    let hiring = lines_to_hire_for(&ordered, &shares);
+    let mut budget = Budget {
+        remaining: eff_budget.filter(|_| hiring.iter().all(|l| l.unit_cost_minor.is_some())),
+        unknown: false,
+    };
+    let mut hires = Hires::default();
+    let unit_supply_before = effective_by_unit(&ordered, &shares, &spare)?;
     let mut results = Vec::with_capacity(ordered.len());
     let mut unmet = Vec::new();
-    for (prio, line) in ordered {
-        let row = evaluate_line(approval_month, levers, prio, line, &mut remaining_budget)?;
-        if row.unmet_centi > 0_i64 {
-            unmet.push(row.clone());
+    let mut unknown = Vec::new();
+    let mut lag_missing = false;
+    for ((prio, line), supply) in ordered.into_iter().zip(shares) {
+        let row = evaluate_line(
+            approval_month,
+            levers,
+            prio,
+            line,
+            supply,
+            &mut budget,
+            &mut hires,
+        )?;
+        match row.unmet_centi {
+            Some(n) if n > 0_i64 => unmet.push(row.clone()),
+            Some(_) => {}
+            None => unknown.push(row.clone()),
         }
+        lag_missing |= row.unmet_reason == Some(UnmetReason::LagUnknown)
+            && matching_lag(levers, &line.unit, &line.role).is_none();
         results.push(row);
     }
+
+    let (levers_applied, mut levers_not_applied) = describe_levers(
+        approval_month,
+        base_budget_minor,
+        levers,
+        demand_lines,
+        &hiring,
+    );
+    if lag_missing {
+        levers_not_applied.push(
+            format!(
+                "recruitment_lag:unknown (no lag is set for a line that needs hires, and fewer than \
+                 {MIN_FILLS} requisitions were filled lately to take one from, so none of them lands \
+                 on time)"
+            ),
+        );
+    }
+    let total_unmet_centi = if unknown.is_empty() {
+        Some(total_unmet(&results, demand_lines)?)
+    } else {
+        None
+    };
+    let unit_supply = with_hires(unit_supply_before, &hires)?;
 
     Some(ScenarioForecast {
         approval_month,
         base_budget_minor,
         effective_budget_minor: eff_budget,
-        levers_applied: describe_levers(levers),
+        levers_applied,
+        levers_not_applied,
         lines: results,
         unmet_lines: unmet,
+        unknown_lines: unknown,
+        total_unmet_centi,
+        unit_supply,
     })
+}
+
+/// The lines that need hires once the supply is shared: a budget is set against them only when every one has a unit cost. A
+/// line whose supply cannot be said may need them.
+fn lines_to_hire_for<'a>(
+    ordered: &[(Option<usize>, &'a ScenarioDemandLine)],
+    shares: &[Option<LineSupply>],
+) -> Vec<&'a ScenarioDemandLine> {
+    ordered
+        .iter()
+        .zip(shares)
+        .filter(|((_, line), share)| {
+            share.is_some_and(|s| {
+                s.allocated
+                    .checked_sub(s.charged)
+                    .is_none_or(|left| line.target_demand_centi > left)
+            })
+        })
+        .map(|((_, line), _)| *line)
+        .collect()
+}
+
+/// Each unit's supply after the levers: what was spare or allocated to it, with the hires that have landed by the date.
+fn with_hires(before: UnitEffective<'_>, hires: &Hires<'_>) -> Option<Vec<UnitSupply>> {
+    before
+        .into_iter()
+        .map(|((unit, supply_on), (in_fte, baseline_centi, left))| {
+            let landed_by_then = hires.landed(unit, crate::capacity::month_start(supply_on))?;
+            Some(UnitSupply {
+                unit: unit.to_string(),
+                supply_on,
+                in_fte,
+                baseline_centi,
+                after_levers_centi: left.checked_add(landed_by_then)?,
+            })
+        })
+        .collect()
+}
+
+/// By unit and date: whether it is in FTE, the projected supply, and what the shortages leave of it.
+type UnitEffective<'a> = BTreeMap<(&'a str, Date), (bool, i64, i64)>;
+
+/// For each unit and date: how it is measured, its projected supply, and what the shortages leave of it. A unit and date
+/// with a line whose supply cannot be said is left out.
+fn effective_by_unit<'a>(
+    ordered: &[(Option<usize>, &'a ScenarioDemandLine)],
+    shares: &[Option<LineSupply>],
+    spare: &SpareSupply<'a>,
+) -> Option<UnitEffective<'a>> {
+    let mut out = BTreeMap::new();
+    let mut unsaid = BTreeSet::new();
+    for ((_, line), got) in ordered.iter().zip(shares) {
+        let key = (line.unit.as_str(), line.supply_on);
+        let (Some(got), Some(projected)) = (got, line.baseline_supply_centi) else {
+            unsaid.insert(key);
+            continue;
+        };
+        let start = spare.get(&key).copied().unwrap_or(0_i64);
+        let entry = out
+            .entry(key)
+            .or_insert((line.in_fte, projected.max(0_i64), start));
+        entry.2 = entry
+            .2
+            .checked_add(got.allocated.checked_sub(got.charged)?)?;
+    }
+    out.retain(|key, _| !unsaid.contains(key));
+    Some(out)
+}
+
+/// The most each unit is short at any one date, summed over units.
+fn total_unmet(rows: &[LineForecast], lines: &[ScenarioDemandLine]) -> Option<i64> {
+    let dates: BTreeMap<Uuid, Date> = lines.iter().map(|l| (l.line_pid, l.supply_on)).collect();
+    let mut at_date: BTreeMap<(&str, Date), i64> = BTreeMap::new();
+    for row in rows {
+        let short = at_date
+            .entry((row.unit.as_str(), *dates.get(&row.line_pid)?))
+            .or_insert(0_i64);
+        *short = short.checked_add(row.unmet_centi?)?;
+    }
+    let mut most: BTreeMap<&str, i64> = BTreeMap::new();
+    for ((unit, _), short) in at_date {
+        let held = most.entry(unit).or_insert(0_i64);
+        *held = (*held).max(short);
+    }
+    most.into_values().try_fold(0_i64, i64::checked_add)
 }
 
 #[cfg(test)]
@@ -805,7 +1403,9 @@ mod tests {
             publish_version(&draft, &LeverSet::default(), "planner:b", ym(2026, 5)).expect("pub");
         assert_eq!(published.state, VersionState::Published);
         assert!(check_editable(&published).is_err());
-        assert!(publish_version(&published, &LeverSet::default(), "planner:b", ym(2026, 5)).is_err());
+        assert!(
+            publish_version(&published, &LeverSet::default(), "planner:b", ym(2026, 5)).is_err()
+        );
     }
 
     #[test]
@@ -834,26 +1434,37 @@ mod tests {
             line_pid: Uuid::from_u128(10),
             unit: "Urgent Care".to_string(),
             role: "Nurse".to_string(),
-            pool_pid: None,
+            pool_pids: Vec::new(),
             objective_pid: None,
             target_month: ym(2026, 8),
-            baseline_supply_centi: 500,
+            supply_on: ym(2026, 8),
+            baseline_supply_centi: Some(500),
             target_demand_centi: 700,
             unit_cost_minor: None,
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
         };
         let forecast = apply_levers(ym(2026, 4), None, &levers, &[line]).expect("forecast");
         assert_eq!(forecast.unmet_lines.len(), 1);
-        assert_eq!(
-            forecast.lines[0].earliest_landing_month,
-            Some(ym(2026, 9))
-        );
+        assert_eq!(forecast.lines[0].earliest_landing_month, Some(ym(2026, 9)));
         assert_eq!(
             forecast.lines[0].unmet_reason,
             Some(UnmetReason::HiringFreeze)
         );
-        assert_eq!(forecast.lines[0].unmet_centi, 200);
-        assert!(forecast.levers_applied.iter().any(|s| s.contains("hiring_freeze")));
-        assert!(forecast.levers_applied.iter().any(|s| s.contains("recruitment_lag")));
+        assert_eq!(forecast.lines[0].unmet_centi, Some(200));
+        assert!(
+            forecast
+                .levers_applied
+                .iter()
+                .any(|s| s.contains("hiring_freeze"))
+        );
+        assert!(
+            forecast
+                .levers_applied
+                .iter()
+                .any(|s| s.contains("recruitment_lag"))
+        );
     }
 
     #[test]
@@ -878,19 +1489,23 @@ mod tests {
             line_pid: Uuid::from_u128(20),
             unit: "Imaging".to_string(),
             role: "Radiographer".to_string(),
-            pool_pid: None,
+            pool_pids: Vec::new(),
             objective_pid: None,
             target_month: ym(2026, 7),
-            baseline_supply_centi: 300,
+            supply_on: ym(2026, 7),
+            baseline_supply_centi: Some(300),
             target_demand_centi: 400,
             unit_cost_minor: None,
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
         };
         let forecast = apply_levers(ym(2026, 4), None, &levers, &[line]).expect("forecast");
         let row = &forecast.lines[0];
-        assert_eq!(row.effective_supply_centi, 0);
-        assert_eq!(row.unabsorbed_shortage_centi, 500);
-        assert_eq!(row.hires_needed_centi, 400);
-        assert_eq!(row.unmet_centi, 400);
+        assert_eq!(row.effective_supply_centi, Some(0));
+        assert_eq!(row.unabsorbed_shortage_centi, Some(500));
+        assert_eq!(row.hires_needed_centi, Some(400));
+        assert_eq!(row.unmet_centi, Some(400));
         assert_eq!(row.lag_months, None);
         assert_eq!(row.unmet_reason, Some(UnmetReason::LagUnknown));
     }
@@ -919,36 +1534,48 @@ mod tests {
             line_pid: Uuid::from_u128(1),
             unit: "Back Office".to_string(),
             role: "Analyst".to_string(),
-            pool_pid: None,
+            pool_pids: Vec::new(),
             objective_pid: Some(obj_low),
             target_month: ym(2026, 6),
-            baseline_supply_centi: 100,
+            supply_on: ym(2026, 6),
+            baseline_supply_centi: Some(100),
             target_demand_centi: 200,
             unit_cost_minor: Some(5_000_000),
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
         };
         let high_line = ScenarioDemandLine {
             line_pid: Uuid::from_u128(2),
             unit: "Emergency".to_string(),
             role: "Clinician".to_string(),
-            pool_pid: None,
+            pool_pids: Vec::new(),
             objective_pid: Some(obj_high),
             target_month: ym(2026, 6),
-            baseline_supply_centi: 100,
+            supply_on: ym(2026, 6),
+            baseline_supply_centi: Some(100),
             target_demand_centi: 200,
             unit_cost_minor: Some(5_000_000),
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
         };
-        let forecast =
-            apply_levers(ym(2026, 4), Some(10_000_000), &levers, &[low_line, high_line])
-                .expect("forecast");
+        let forecast = apply_levers(
+            ym(2026, 4),
+            Some(10_000_000),
+            &levers,
+            &[low_line, high_line],
+        )
+        .expect("forecast");
         assert_eq!(forecast.effective_budget_minor, Some(8_000_000));
         assert_eq!(forecast.lines[0].line_pid, Uuid::from_u128(2)); // high first
-        assert_eq!(forecast.lines[0].hires_met_on_time_centi, 100);
-        assert_eq!(forecast.lines[0].unmet_centi, 0);
+        assert_eq!(forecast.lines[0].hires_met_on_time_centi, Some(100));
+        assert_eq!(forecast.lines[0].unmet_centi, Some(0));
 
         assert_eq!(forecast.unmet_lines.len(), 1);
         assert_eq!(forecast.unmet_lines[0].line_pid, Uuid::from_u128(1));
-        assert_eq!(forecast.unmet_lines[0].hires_met_on_time_centi, 60);
-        assert_eq!(forecast.unmet_lines[0].unmet_centi, 40);
+        assert_eq!(forecast.unmet_lines[0].hires_met_on_time_centi, Some(60));
+        assert_eq!(forecast.unmet_lines[0].unmet_centi, Some(40));
         assert_eq!(
             forecast.unmet_lines[0].unmet_reason,
             Some(UnmetReason::BudgetConstrained)
@@ -971,12 +1598,16 @@ mod tests {
             line_pid: Uuid::from_u128(30),
             unit: "Digital".to_string(),
             role: "Engineer".to_string(),
-            pool_pid: None,
+            pool_pids: Vec::new(),
             objective_pid: None,
             target_month: ym(2026, 6),
-            baseline_supply_centi: 100,
+            supply_on: ym(2026, 6),
+            baseline_supply_centi: Some(100),
             target_demand_centi: 200,
             unit_cost_minor: Some(4_000_000),
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
         };
         let forecast =
             apply_levers(ym(2026, 4), Some(10_000_000), &levers, &[line]).expect("forecast");
@@ -1013,5 +1644,311 @@ mod tests {
         };
         let errs = validate_levers(&bad);
         assert!(errs.len() >= 8, "got {errs:?}");
+    }
+
+    fn line(pid: u128, unit: &str, supply: Option<i64>, demand: i64) -> ScenarioDemandLine {
+        ScenarioDemandLine {
+            line_pid: Uuid::from_u128(pid),
+            unit: unit.to_string(),
+            role: format!("role-{pid}"),
+            pool_pids: Vec::new(),
+            objective_pid: None,
+            target_month: ym(2026, 8),
+            supply_on: ym(2026, 8),
+            baseline_supply_centi: supply,
+            target_demand_centi: demand,
+            unit_cost_minor: None,
+            cost_withheld: false,
+            in_fte: false,
+            observed_lag: None,
+        }
+    }
+
+    fn shortage(scope: ShortageScope, loss_fte_centi: i64) -> ShortageLever {
+        ShortageLever {
+            scope,
+            from_month: ym(2026, 4),
+            until_month: None,
+            loss_fte_centi,
+            label: "loss".to_string(),
+        }
+    }
+
+    fn unmet(forecast: &ScenarioForecast) -> Vec<Option<i64>> {
+        forecast.lines.iter().map(|l| l.unmet_centi).collect()
+    }
+
+    #[test]
+    fn lines_of_one_unit_and_date_share_its_supply() {
+        let lines = [
+            line(1, "care", Some(1200), 1000),
+            line(2, "care", Some(1200), 500),
+        ];
+        let forecast = apply_levers(ym(2026, 4), None, &LeverSet::default(), &lines).expect("ok");
+        assert_eq!(unmet(&forecast), vec![Some(0), Some(300)]);
+    }
+
+    #[test]
+    fn a_shortage_is_taken_once_and_from_spare_supply_first() {
+        let levers = LeverSet {
+            shortages: vec![shortage(ShortageScope::All, 400)],
+            ..LeverSet::default()
+        };
+        // 200 spare in "care" and none in "digital": 200 of the loss falls on the last line.
+        let lines = [
+            line(1, "care", Some(700), 500),
+            line(2, "digital", Some(300), 400),
+        ];
+        let forecast = apply_levers(ym(2026, 4), None, &levers, &lines).expect("ok");
+        assert_eq!(unmet(&forecast), vec![Some(0), Some(300)]);
+    }
+
+    #[test]
+    fn unknown_supply_is_unknown_unmet_not_zero_and_not_all_of_demand() {
+        let lines = [
+            line(1, "care", None, 1000),
+            line(2, "digital", Some(100), 100),
+        ];
+        let forecast = apply_levers(ym(2026, 4), None, &LeverSet::default(), &lines).expect("ok");
+        assert_eq!(unmet(&forecast), vec![None, Some(0)]);
+        assert_eq!(forecast.unmet_lines.len(), 0);
+        assert_eq!(forecast.unknown_lines.len(), 1);
+        assert_eq!(
+            forecast.lines[0].unmet_reason,
+            Some(UnmetReason::SupplyUnknown)
+        );
+    }
+
+    #[test]
+    fn levers_that_cannot_act_are_not_listed_as_applied() {
+        let levers = LeverSet {
+            budget: Some(BudgetLever::ChangePercent {
+                from_month: ym(2026, 4),
+                delta_bp: -10_000,
+            }),
+            shortages: vec![shortage(
+                ShortageScope::Pool {
+                    pool_pid: Uuid::from_u128(9),
+                },
+                100,
+            )],
+            priority_order: vec![Uuid::from_u128(8)],
+            ..LeverSet::default()
+        };
+        let lines = [line(1, "care", Some(0), 100)];
+        let forecast = apply_levers(ym(2026, 4), Some(1), &levers, &lines).expect("ok");
+        assert_eq!(forecast.levers_applied.len(), 0, "{forecast:?}");
+        // The three levers, and the missing recruitment lag.
+        assert_eq!(forecast.levers_not_applied.len(), 4, "{forecast:?}");
+    }
+
+    fn at(mut l: ScenarioDemandLine, month: i8) -> ScenarioDemandLine {
+        l.target_month = ym(2026, month);
+        l.supply_on = ym(2026, month);
+        l
+    }
+
+    fn lags(months: u32) -> LeverSet {
+        LeverSet {
+            recruitment_lags: vec![RecruitmentLag {
+                scope: LagScope::Default,
+                lag_months: Some(months),
+            }],
+            ..LeverSet::default()
+        }
+    }
+
+    #[test]
+    fn a_seat_short_at_two_dates_is_one_seat_and_a_hire_stays() {
+        let lines = [
+            at(line(1, "care", Some(500), 1000), 6),
+            at(line(2, "care", Some(500), 1000), 9),
+        ];
+        let run = |months: Option<u32>| {
+            let levers = months.map_or_else(LeverSet::default, lags);
+            apply_levers(ym(2026, 4), None, &levers, &lines).expect("forecast")
+        };
+        // Nobody can be hired: five seats short, in June and still in September.
+        let none = run(None);
+        assert_eq!(unmet(&none), vec![Some(500), Some(500)]);
+        assert_eq!(none.total_unmet_centi, Some(500));
+        // Four months to hire: short in June, filled by September.
+        let late = run(Some(4));
+        assert_eq!(unmet(&late), vec![Some(500), Some(0)]);
+        assert_eq!(late.total_unmet_centi, Some(500));
+        // One month: the five hired for June are there in September.
+        let early = run(Some(1));
+        assert_eq!(early.total_unmet_centi, Some(0));
+        let new: Vec<_> = early.lines.iter().map(|l| l.new_hires_centi).collect();
+        assert_eq!(new, vec![Some(500), Some(0)]);
+        assert_eq!(early.lines[1].hires_met_on_time_centi, Some(500));
+        let supply: Vec<_> = early
+            .unit_supply
+            .iter()
+            .map(|s| (s.baseline_centi, s.after_levers_centi))
+            .collect();
+        assert_eq!(supply, vec![(500, 1000), (500, 1000)]);
+    }
+
+    #[test]
+    fn one_hire_fills_one_seat_of_a_date() {
+        // Two lines of one date share the supply: the first line's hires are not the second's too.
+        let lines = [line(1, "care", Some(0), 300), line(2, "care", Some(0), 300)];
+        let forecast = apply_levers(ym(2026, 4), None, &lags(1), &lines).expect("forecast");
+        let new: Vec<_> = forecast.lines.iter().map(|l| l.new_hires_centi).collect();
+        assert_eq!(new, vec![Some(300), Some(300)]);
+    }
+
+    #[test]
+    fn the_observed_time_to_fill_comes_from_the_narrowest_group_with_enough() {
+        let post = |unit: &str, role: &str, days| FilledPost {
+            unit: unit.to_string(),
+            role: role.to_string(),
+            days,
+        };
+        let mut history: Vec<FilledPost> = (0..5).map(|_| post("care", "Nurse", 45)).collect();
+        history.extend((0..4).map(|_| post("labs", "Scientist", 400)));
+        let nurse = observed_lag(&history, "care", "nurse").expect("five of the role");
+        assert_eq!((nurse.months, nurse.requisitions), (2, 5));
+        assert_eq!(
+            nurse.from,
+            FillsFrom::Role {
+                name: "nurse".to_string()
+            }
+        );
+        let porter = observed_lag(&history, "Care", "Porter").expect("five of the unit");
+        assert_eq!(
+            porter.from,
+            FillsFrom::Unit {
+                name: "Care".to_string()
+            }
+        );
+        // Four in labs are too few, so all nine are used: the median is 45 days.
+        let scientist = observed_lag(&history, "labs", "Scientist").expect("all of them");
+        assert_eq!(
+            (scientist.months, scientist.from, scientist.requisitions),
+            (2, FillsFrom::Organization, 9)
+        );
+        assert_eq!(observed_lag(&history[..4], "care", "Nurse"), None);
+    }
+
+    #[test]
+    fn a_time_to_fill_is_rounded_up_to_months_and_capped() {
+        let months = |days: i64| median_months(vec![days; MIN_FILLS]).expect("enough");
+        assert_eq!(
+            [
+                months(0),
+                months(1),
+                months(30),
+                months(31),
+                months(61),
+                months(5_000)
+            ],
+            [0, 1, 1, 2, 3, MAX_LAG_MONTHS]
+        );
+        // An even count takes the mean of the two in the middle: (30 + 62) / 2 is 46 days.
+        assert_eq!(median_months(vec![1, 2, 30, 62, 90, 91]), Some(2));
+        assert_eq!(median_months(vec![30; MIN_FILLS - 1]), None);
+        assert_eq!(median_months(vec![-1, 1, 1, 1, 1]), None);
+    }
+
+    #[test]
+    fn a_stated_lag_wins_over_the_observed_one() {
+        let mut nurse = line(1, "care", Some(0), 100);
+        nurse.observed_lag = Some(ObservedLag {
+            months: 2,
+            from: FillsFrom::Organization,
+            requisitions: 8,
+        });
+        let lines = [nurse];
+        let observed =
+            apply_levers(ym(2026, 4), None, &LeverSet::default(), &lines).expect("forecast");
+        assert_eq!(observed.total_unmet_centi, Some(0));
+        assert_eq!(
+            observed.levers_applied,
+            vec![
+                "recruitment_lag:observed_time_to_fill:months:2:from:organization:requisitions:8"
+                    .to_string()
+            ]
+        );
+        let stated = apply_levers(ym(2026, 4), None, &lags(9), &lines).expect("forecast");
+        assert_eq!(stated.total_unmet_centi, Some(100));
+        assert_eq!(
+            stated.levers_applied,
+            vec!["recruitment_lag:default:months:9".to_string()]
+        );
+    }
+
+    #[test]
+    fn a_budget_is_not_set_against_hires_it_cannot_cost() {
+        let priced = |pid, cost, withheld| {
+            let mut l = line(pid, "care", Some(0), 1000);
+            l.unit_cost_minor = cost;
+            l.cost_withheld = withheld;
+            l
+        };
+        let mut levers = lags(1);
+        levers.budget = Some(BudgetLever::ChangePercent {
+            from_month: ym(2026, 4),
+            delta_bp: -10_000,
+        });
+        let run = |lines: &[ScenarioDemandLine]| {
+            apply_levers(ym(2026, 4), Some(1_000_000), &levers, lines).expect("forecast")
+        };
+        let all = run(&[priced(1, Some(10), false), priced(2, Some(10), false)]);
+        assert_eq!(all.total_unmet_centi, Some(2000));
+        for (lines, why) in [
+            (
+                [priced(1, Some(10), false), priced(2, None, false)],
+                "some demand lines that need hires have no unit cost",
+            ),
+            (
+                [priced(1, None, true), priced(2, None, true)],
+                "what hires cost rests on salaries",
+            ),
+            (
+                [priced(1, None, false), priced(2, None, false)],
+                "no demand line has a unit cost",
+            ),
+        ] {
+            let forecast = run(&lines);
+            assert_eq!(forecast.total_unmet_centi, Some(0), "{why}");
+            assert!(
+                forecast
+                    .levers_not_applied
+                    .iter()
+                    .any(|l| l.starts_with("budget_change_bp:") && l.contains(why)),
+                "{why}: {forecast:?}"
+            );
+        }
+        // With no lever on it, the plan's own budget says whether it acted.
+        let plain = apply_levers(
+            ym(2026, 4),
+            Some(50),
+            &lags(1),
+            &[priced(1, Some(10), false)],
+        )
+        .expect("forecast");
+        assert_eq!(plain.total_unmet_centi, Some(500));
+        assert!(
+            plain
+                .levers_applied
+                .contains(&"plan_budget:minor:50".to_string())
+        );
+    }
+
+    #[test]
+    fn a_pool_shortage_falls_on_the_lines_whose_role_the_pool_lists() {
+        let pool = Uuid::from_u128(9);
+        let mut welder = line(1, "yard", Some(1000), 1000);
+        welder.pool_pids = vec![pool];
+        let other = line(2, "office", Some(500), 500);
+        let levers = LeverSet {
+            shortages: vec![shortage(ShortageScope::Pool { pool_pid: pool }, 300)],
+            ..LeverSet::default()
+        };
+        let forecast =
+            apply_levers(ym(2026, 4), None, &levers, &[welder, other]).expect("forecast");
+        assert_eq!(unmet(&forecast), vec![Some(300), Some(0)]);
     }
 }

@@ -157,20 +157,20 @@ pub fn validate_budget_import(
 pub struct CostExportCellInput {
     /// Cost centre code (`"uncoded"` if not recorded on the assignment).
     pub cost_centre: String,
-    /// Assembled financial code (`WPM-R164`), or `None` when incomplete/uncoded.
+    /// Staff group of the assignment, if one is recorded.
+    pub staff_group: Option<String>,
+    /// Assembled financial code (`WPM-R164`), or `None` where there is no coding structure.
     pub financial_code: Option<String>,
     /// Calendar month (first day of month).
     pub month: Date,
-    /// Published scenario version number, or `None` for live workforce baseline.
-    pub scenario_version: Option<u32>,
     /// Three-letter ISO-4217 currency code.
     pub currency: String,
-    /// Employed headcount contributing to this cell.
+    /// Employed people whose cost is in this cell.
     pub headcount: usize,
-    /// Total annual cost in minor units (salary + employer on-cost).
+    /// Employed people of the cell whose cost is not: no salary recorded, or another currency.
+    pub excluded: usize,
+    /// Total annual cost in minor units (salary, and employer on-cost where stated).
     pub annual_cost_minor: i64,
-    /// Matching monthly budget envelope in minor units, if one was imported.
-    pub budget_envelope_minor: Option<i64>,
 }
 
 /// One masked row of the financial-planning workforce cost export (`WPM-R264`).
@@ -178,12 +178,12 @@ pub struct CostExportCellInput {
 pub struct CostExportRow {
     /// Cost centre code (`"uncoded"` when assignment has no cost centre).
     pub cost_centre: String,
-    /// Assembled financial code (`WPM-R164`), or `None` when uncoded/incomplete.
+    /// Staff group, or `None` when none is recorded.
+    pub staff_group: Option<String>,
+    /// Assembled financial code (`WPM-R164`), or `None` where there is no coding structure.
     pub financial_code: Option<String>,
     /// Calendar month (first day of month).
     pub month: Date,
-    /// Published scenario version number, or `None` for current workforce baseline.
-    pub scenario_version: Option<u32>,
     /// ISO-4217 currency code.
     pub currency: String,
     /// `true` when `headcount` is below the small-group suppression floor.
@@ -194,11 +194,46 @@ pub struct CostExportRow {
     pub monthly_cost_minor: Option<i64>,
     /// Annual workforce cost run-rate, or `None` when withheld.
     pub annual_cost_minor: Option<i64>,
-    /// Imported monthly budget envelope (non-personal), if present.
-    pub budget_envelope_minor: Option<i64>,
-    /// Budget variance (`budget_envelope_minor - monthly_cost_minor`), or `None` when withheld
-    /// or no budget envelope was imported.
+}
+
+/// One imported budget figure for a cost centre and month.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BudgetFigure {
+    /// Cost centre code.
+    pub cost_centre: String,
+    /// Calendar month (first day of month).
+    pub month: Date,
+    /// Three-letter ISO-4217 currency code.
+    pub currency: String,
+    /// Monthly budget in minor units.
+    pub amount_minor: i64,
+}
+
+/// A cost centre's budget for one month against its whole cost: once, however many staff groups.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CostExportBudget {
+    /// Cost centre code.
+    pub cost_centre: String,
+    /// Calendar month (first day of month).
+    pub month: Date,
+    /// ISO-4217 currency code.
+    pub currency: String,
+    /// Imported monthly budget envelope (non-personal).
+    pub budget_envelope_minor: i64,
+    /// The cost centre's monthly run-rate, or `None` when a group in it is withheld or anyone in it
+    /// is left out: never a part of the cost presented as the whole.
+    pub monthly_cost_minor: Option<i64>,
+    /// `budget - cost`, or `None` when the cost is unknown or its on-cost was not stated.
     pub variance_minor: Option<i64>,
+}
+
+/// Employed people left out of the cost, over the whole export.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CostExclusions {
+    /// No salary recorded.
+    pub no_salary: usize,
+    /// A salary in a currency other than the one exported.
+    pub other_currency: usize,
 }
 
 /// Divide annual minor units by 12 with half-up rounding using checked arithmetic.
@@ -212,64 +247,103 @@ fn annual_to_monthly(annual_minor: i64) -> Option<i64> {
 
 /// Apply the small-group floor (`floor`) to raw export cells (`WPM-R264`).
 ///
-/// Cells below `floor` have `withheld: true` and `None` for `headcount`, `monthly_cost_minor`,
-/// `annual_cost_minor`, and `variance_minor` (never `0`). Returns `None` only on overflow.
+/// Cells below `floor` have `withheld: true` and `None` for `headcount`, `monthly_cost_minor` and
+/// `annual_cost_minor` (never `0`). A cell with nobody costed has no row. Returns `None` only on
+/// overflow.
 #[must_use]
 pub fn build_cost_export_rows(
     cells: &[CostExportCellInput],
     floor: usize,
 ) -> Option<Vec<CostExportRow>> {
     let mut rows = Vec::with_capacity(cells.len());
-    for cell in cells {
+    for cell in cells.iter().filter(|c| c.headcount > 0_usize) {
         let shown = visible(cell.headcount, floor);
-        if shown {
-            let monthly = annual_to_monthly(cell.annual_cost_minor)?;
-            let variance = match cell.budget_envelope_minor {
-                Some(budget) => Some(budget.checked_sub(monthly)?),
-                None => None,
-            };
-            rows.push(CostExportRow {
-                cost_centre: cell.cost_centre.clone(),
-                financial_code: cell.financial_code.clone(),
-                month: cell.month,
-                scenario_version: cell.scenario_version,
-                currency: cell.currency.clone(),
-                withheld: false,
-                headcount: Some(cell.headcount),
-                monthly_cost_minor: Some(monthly),
-                annual_cost_minor: Some(cell.annual_cost_minor),
-                budget_envelope_minor: cell.budget_envelope_minor,
-                variance_minor: variance,
-            });
+        let monthly = if shown {
+            Some(annual_to_monthly(cell.annual_cost_minor)?)
         } else {
-            rows.push(CostExportRow {
-                cost_centre: cell.cost_centre.clone(),
-                financial_code: cell.financial_code.clone(),
-                month: cell.month,
-                scenario_version: cell.scenario_version,
-                currency: cell.currency.clone(),
-                withheld: true,
-                headcount: None,
-                monthly_cost_minor: None,
-                annual_cost_minor: None,
-                budget_envelope_minor: cell.budget_envelope_minor,
-                variance_minor: None,
-            });
-        }
+            None
+        };
+        rows.push(CostExportRow {
+            cost_centre: cell.cost_centre.clone(),
+            staff_group: cell.staff_group.clone(),
+            financial_code: cell.financial_code.clone(),
+            month: cell.month,
+            currency: cell.currency.clone(),
+            withheld: !shown,
+            headcount: shown.then_some(cell.headcount),
+            monthly_cost_minor: monthly,
+            annual_cost_minor: shown.then_some(cell.annual_cost_minor),
+        });
     }
     Some(rows)
 }
 
-/// Render [`CostExportRow`]s as RFC 4180 CSV with spreadsheet formula neutralization.
+/// Set each budget figure against its cost centre's whole cost that month, including a budget with
+/// nobody against it. `on_cost_stated` is false where the costs are salary alone. Returns `None`
+/// only on overflow.
+#[must_use]
+pub fn build_cost_export_budgets(
+    figures: &[BudgetFigure],
+    cells: &[CostExportCellInput],
+    floor: usize,
+    on_cost_stated: bool,
+) -> Option<Vec<CostExportBudget>> {
+    let mut out = Vec::with_capacity(figures.len());
+    for figure in figures {
+        let mut known = true;
+        let mut costed = false;
+        let mut total = 0_i64;
+        for cell in cells.iter().filter(|c| {
+            c.cost_centre == figure.cost_centre
+                && c.month == figure.month
+                && c.currency == figure.currency
+        }) {
+            known &= cell.excluded == 0_usize;
+            if cell.headcount > 0_usize {
+                costed = true;
+                known &= visible(cell.headcount, floor);
+                total = total.checked_add(annual_to_monthly(cell.annual_cost_minor)?)?;
+            }
+        }
+        let monthly = known.then_some(total);
+        let variance = match monthly {
+            Some(cost) if on_cost_stated || !costed => Some(figure.amount_minor.checked_sub(cost)?),
+            _ => None,
+        };
+        out.push(CostExportBudget {
+            cost_centre: figure.cost_centre.clone(),
+            month: figure.month,
+            currency: figure.currency.clone(),
+            budget_envelope_minor: figure.amount_minor,
+            monthly_cost_minor: monthly,
+            variance_minor: variance,
+        });
+    }
+    Some(out)
+}
+
+/// Render the export as RFC 4180 CSV with spreadsheet formula neutralization. `row_type` says what
+/// each line is: `cost` (a cost centre and staff group), `budget` (a cost centre against its
+/// envelope), or `excluded_no_salary` and `excluded_other_currency` (a count of people left out).
+/// Each money column therefore sums without counting anything twice.
 ///
 /// Withheld or absent numeric values are rendered as empty cells, never `0`.
 #[must_use]
-pub fn render_cost_export_csv(rows: &[CostExportRow]) -> String {
+pub fn render_cost_export_csv(
+    rows: &[CostExportRow],
+    budgets: &[CostExportBudget],
+    exclusions: CostExclusions,
+    on_cost_bp: Option<i32>,
+) -> String {
+    fn number<T: ToString>(value: Option<T>) -> String {
+        value.map_or_else(String::new, |v| v.to_string())
+    }
     let header = [
+        "row_type",
         "cost_centre",
+        "staff_group",
         "financial_code",
         "month",
-        "scenario_version",
         "currency",
         "withheld",
         "headcount",
@@ -277,34 +351,63 @@ pub fn render_cost_export_csv(rows: &[CostExportRow]) -> String {
         "annual_cost_minor",
         "budget_envelope_minor",
         "variance_minor",
+        "on_cost_bp",
     ]
     .map(ToString::to_string);
 
     let mut out = csv::row(&header);
     for r in rows {
-        let fields = vec![
+        out.push_str(&csv::row(&[
+            "cost".to_string(),
             csv::field(&r.cost_centre),
-            r.financial_code.as_deref().map_or_else(String::new, csv::field),
+            r.staff_group
+                .as_deref()
+                .map_or_else(String::new, csv::field),
+            r.financial_code
+                .as_deref()
+                .map_or_else(String::new, csv::field),
             r.month.to_string(),
-            r.scenario_version
-                .map_or_else(String::new, |v| v.to_string()),
             csv::field(&r.currency),
-            if r.withheld {
-                "true".to_string()
-            } else {
-                "false".to_string()
-            },
-            r.headcount.map_or_else(String::new, |n| n.to_string()),
-            r.monthly_cost_minor
-                .map_or_else(String::new, |n| n.to_string()),
-            r.annual_cost_minor
-                .map_or_else(String::new, |n| n.to_string()),
-            r.budget_envelope_minor
-                .map_or_else(String::new, |n| n.to_string()),
-            r.variance_minor
-                .map_or_else(String::new, |n| n.to_string()),
-        ];
-        out.push_str(&csv::row(&fields));
+            r.withheld.to_string(),
+            number(r.headcount),
+            number(r.monthly_cost_minor),
+            number(r.annual_cost_minor),
+            String::new(),
+            String::new(),
+            number(on_cost_bp),
+        ]));
+    }
+    for b in budgets {
+        out.push_str(&csv::row(&[
+            "budget".to_string(),
+            csv::field(&b.cost_centre),
+            String::new(),
+            String::new(),
+            b.month.to_string(),
+            csv::field(&b.currency),
+            b.monthly_cost_minor.is_none().to_string(),
+            String::new(),
+            number(b.monthly_cost_minor),
+            String::new(),
+            b.budget_envelope_minor.to_string(),
+            number(b.variance_minor),
+            number(on_cost_bp),
+        ]));
+    }
+    for (kind, count) in [
+        ("excluded_no_salary", exclusions.no_salary),
+        ("excluded_other_currency", exclusions.other_currency),
+    ] {
+        if count > 0_usize {
+            let mut fields = vec![String::new(); header.len()];
+            if let Some(first) = fields.first_mut() {
+                *first = kind.to_string();
+            }
+            if let Some(headcount) = fields.get_mut(7_usize) {
+                *headcount = count.to_string();
+            }
+            out.push_str(&csv::row(&fields));
+        }
     }
     out
 }
@@ -386,53 +489,95 @@ mod tests {
         assert_eq!(errs[1].cost_centre, "CC_CLOSED");
     }
 
+    fn cell(
+        cost_centre: &str,
+        group: Option<&str>,
+        headcount: usize,
+        annual: i64,
+    ) -> CostExportCellInput {
+        CostExportCellInput {
+            cost_centre: cost_centre.into(),
+            staff_group: group.map(str::to_string),
+            financial_code: None,
+            month: d(2027, 1, 1),
+            currency: "GBP".into(),
+            headcount,
+            excluded: 0,
+            annual_cost_minor: annual,
+        }
+    }
+
+    fn figure(cost_centre: &str, amount_minor: i64) -> BudgetFigure {
+        BudgetFigure {
+            cost_centre: cost_centre.into(),
+            month: d(2027, 1, 1),
+            currency: "GBP".into(),
+            amount_minor,
+        }
+    }
+
     #[test]
     fn export_masks_below_floor_and_renders_formula_safe_csv() {
-        let cells = vec![
-            CostExportCellInput {
-                cost_centre: "CC100".into(),
-                financial_code: Some("CC100".into()),
-                month: d(2027, 1, 1),
-                scenario_version: Some(2),
-                currency: "GBP".into(),
-                headcount: 10,
-                annual_cost_minor: 12_000_000,
-                budget_envelope_minor: Some(1_250_000),
-            },
-            CostExportCellInput {
-                cost_centre: "=CC_SMALL".into(),
-                financial_code: None,
-                month: d(2027, 1, 1),
-                scenario_version: Some(2),
-                currency: "GBP".into(),
-                headcount: 3,
-                annual_cost_minor: 3_600_000,
-                budget_envelope_minor: Some(400_000),
-            },
+        let cells = [
+            cell("CC100", None, 10, 12_000_000),
+            cell("=CC_SMALL", None, 3, 3_600_000),
         ];
         let rows = build_cost_export_rows(&cells, MIN_EXPORT_GROUP).unwrap();
         assert!(!rows[0].withheld);
         assert_eq!(rows[0].monthly_cost_minor, Some(1_000_000));
-        assert_eq!(rows[0].variance_minor, Some(250_000));
-
         assert!(rows[1].withheld);
         assert_eq!(rows[1].headcount, None);
         assert_eq!(rows[1].monthly_cost_minor, None);
         assert_eq!(rows[1].annual_cost_minor, None);
-        assert_eq!(rows[1].variance_minor, None);
-        assert_eq!(rows[1].budget_envelope_minor, Some(400_000));
 
-        let csv_text = render_cost_export_csv(&rows);
+        let budgets = build_cost_export_budgets(
+            &[figure("=CC_SMALL", 400_000)],
+            &cells,
+            MIN_EXPORT_GROUP,
+            true,
+        )
+        .unwrap();
+        assert_eq!(budgets[0].monthly_cost_minor, None);
+        assert_eq!(budgets[0].variance_minor, None);
+
+        let left_out = CostExclusions {
+            no_salary: 2,
+            other_currency: 0,
+        };
+        let csv_text = render_cost_export_csv(&rows, &budgets, left_out, Some(1000));
         let lines: Vec<&str> = csv_text.lines().collect();
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 5);
         assert_eq!(
             lines[1],
-            "CC100,CC100,2027-01-01,2,GBP,false,10,1000000,12000000,1250000,250000"
+            "cost,CC100,,,2027-01-01,GBP,false,10,1000000,12000000,,,1000"
         );
         // Formula neutralized with leading apostrophe, withheld numbers blank (never 0).
+        assert_eq!(lines[2], "cost,'=CC_SMALL,,,2027-01-01,GBP,true,,,,,,1000");
         assert_eq!(
-            lines[2],
-            "'=CC_SMALL,,2027-01-01,2,GBP,true,,,,400000,"
+            lines[3],
+            "budget,'=CC_SMALL,,,2027-01-01,GBP,true,,,,400000,,1000"
         );
+        assert_eq!(lines[4], "excluded_no_salary,,,,,,,2,,,,,");
+    }
+
+    #[test]
+    fn a_cost_centre_has_one_variance_and_only_from_a_whole_cost() {
+        let mut cells = vec![
+            cell("CC1", Some("admin"), 10, 6_000_000),
+            cell("CC1", Some("nursing"), 10, 8_400_000),
+        ];
+        let figures = [figure("CC1", 1_000_000), figure("CC2", 500_000)];
+        let budgets = |cells: &[CostExportCellInput], stated| {
+            build_cost_export_budgets(&figures, cells, MIN_EXPORT_GROUP, stated).unwrap()
+        };
+        let whole = budgets(&cells, true);
+        assert_eq!(whole[0].variance_minor, Some(-200_000));
+        assert_eq!(whole[1].monthly_cost_minor, Some(0));
+        assert_eq!(whole[1].variance_minor, Some(500_000));
+        // Salary alone is not the whole cost.
+        assert_eq!(budgets(&cells, false)[0].variance_minor, None);
+        // Nor is a cost that leaves someone out.
+        cells[0].excluded = 1;
+        assert_eq!(budgets(&cells, true)[0].monthly_cost_minor, None);
     }
 }

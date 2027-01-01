@@ -11,6 +11,7 @@
 //! Spec: `spec/workforce-planning-and-scenarios.md`.
 
 use crate::absent::AbsentIsEmpty as _;
+use crate::rules::service_floors::canonical_demand_source;
 use crate::sql_time::SqlDate;
 use authentication_verifier::Claims;
 use axa::extract::{Json, Path, Query};
@@ -95,7 +96,7 @@ async fn reader_for(
 }
 
 /// What the caller is to an organization as a whole (for the lists): HR or a resource manager there, or neither.
-async fn org_reader(
+pub(crate) async fn org_reader(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     organization: &str,
@@ -125,7 +126,7 @@ fn status_of(row: &allocations::Model) -> Result<rules::Status> {
 
 fn as_rule(row: &allocations::Model) -> Result<rules::Allocation> {
     Ok(rules::Allocation {
-        source: row.source_ref.clone(),
+        source: canonical_demand_source(&row.source_ref),
         pool: row.pool_pid,
         from_month: row.from_month.get(),
         to_month: row.to_month.get(),
@@ -319,7 +320,7 @@ fn worker_json(
         listed.push(json!({
             "pid": row.pid,
             "assignment_pid": row.assignment_pid,
-            "source_ref": row.source_ref,
+            "source_ref": canonical_demand_source(&row.source_ref),
             "pool_pid": row.pool_pid,
             "from_month": row.from_month,
             "to_month": row.to_month,
@@ -483,9 +484,10 @@ async fn list(
     let mut leave = leave_of(&ctx, &ids).await?;
     let tracking = tracking_of(&ctx, &q.organization).await?;
     let wanted: Option<BTreeSet<Uuid>> = q.source.as_ref().map(|source| {
+        let source = canonical_demand_source(source);
         rows.iter()
             .filter(|r| {
-                &r.source_ref == source
+                canonical_demand_source(&r.source_ref) == source
                     && r.from_month.get() <= last
                     && r.to_month.get() >= month_start(first)
             })
@@ -577,7 +579,11 @@ async fn summary(
         for month in &span {
             if row.from_month.get() <= *month && *month <= row.to_month.get() {
                 let cell = cells
-                    .entry((row.pool_pid, row.source_ref.clone(), *month))
+                    .entry((
+                        row.pool_pid,
+                        canonical_demand_source(&row.source_ref),
+                        *month,
+                    ))
                     .or_default();
                 cell.0 = cell
                     .0
@@ -765,7 +771,7 @@ async fn create(
     };
     let assignment = assignment_of(&ctx, worker.pid, p.assignment_pid).await?;
     let allocation = rules::Allocation {
-        source: p.source_ref.trim().to_string(),
+        source: canonical_demand_source(&p.source_ref),
         pool: p.pool_pid,
         from_month: p.from_month,
         to_month: p.to_month,
@@ -853,7 +859,7 @@ async fn change(
     let new = rules::Allocation {
         source: p
             .source_ref
-            .map_or_else(|| old.source.clone(), |s| s.trim().to_string()),
+            .map_or_else(|| old.source.clone(), |s| canonical_demand_source(&s)),
         pool: p.pool_pid.or(old.pool),
         from_month: p.from_month.unwrap_or(old.from_month),
         to_month: p.to_month.unwrap_or(old.to_month),

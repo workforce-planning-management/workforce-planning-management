@@ -860,3 +860,79 @@ async fn requisition_status_history_tracks_moves_and_pipeline_measures() {
         std::env::remove_var("WORKFORCE_PLANNING_MANAGEMENT_REQUISITION_OPTIONAL_STAGES");
     }
 }
+
+/// A stored row's surrogate `id` and its `deleted_at` are the database's own business: no answer carries either (WPM-T252).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one seeded record of each kind, then every read of them
+async fn no_answer_carries_a_rows_internal_id_or_deletion_mark() {
+    fn internal_keys(value: &Value, at: &str, found: &mut Vec<String>) {
+        match value {
+            Value::Object(fields) => {
+                for (key, inner) in fields {
+                    if key == "deleted_at" || (key == "id" && inner.is_i64()) {
+                        found.push(format!("{at}.{key}"));
+                    }
+                    internal_keys(inner, &format!("{at}.{key}"), found);
+                }
+            }
+            Value::Array(items) => items
+                .iter()
+                .for_each(|inner| internal_keys(inner, at, found)),
+            _ => {}
+        }
+    }
+    crate::requests::request_open(|request, _ctx| async move {
+        let org = an_org();
+        let worker = seed_worker!(&request, &org, "ID-1", None).await;
+        activate!(&request, &worker).await;
+        let other = seed_worker!(&request, &org, "ID-2", None).await;
+        activate!(&request, &other).await;
+        let made = |path: String, body: Value| {
+            let request = &request;
+            async move {
+                let answer = request.post(&path).json(&body).await;
+                assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+                answer.json::<Value>()
+            }
+        };
+        let cycle = made("/api/review-cycles".into(), json!({ "name": "Ids", "period_start": "2026-01-01", "period_end": "2026-12-31" })).await;
+        let review = made(format!("/api/review-cycles/{}/reviews", cycle["pid"].as_str().unwrap()), json!({ "worker_pid": worker, "reviewer_ref": format!("worker:{other}") })).await;
+        let review = review["pid"].as_str().unwrap().to_string();
+        made(format!("/api/reviews/{review}/feedback"), json!({ "author_ref": format!("worker:{other}"), "content": "Clear notes." })).await;
+        made(format!("/api/reviews/{review}/goals"), json!({ "title": "Ship", "weight_percent": 100 })).await;
+        made("/api/benefit-plans".into(), json!({ "name": format!("Ids {worker}"), "kind": "health", "provider": "Insurer", "worker_cost_minor": 1, "employer_cost_minor": 1, "currency": "GBP" })).await;
+        made("/api/succession-plans".into(), json!({ "role_title": "Lead", "department": "engineering", "criticality": 5, "incumbent_pid": worker })).await;
+        made(format!("/api/workers/{worker}/onboarding"), json!({ "items": [{ "name": "Badge" }] })).await;
+        let mentorship = made("/api/mentorships".into(), json!({ "mentor_pid": other, "mentee_pid": worker, "focus": "Ids" })).await;
+        let instrument = made("/api/assessment-instruments".into(), json!({ "name": format!("Ids {worker}"), "category": "cognitive", "scales": [] })).await;
+        let sitting = made("/api/assessments".into(), json!({ "instrument_pid": instrument["pid"], "subject_kind": "worker", "subject_pid": worker })).await;
+
+        let mut found = Vec::new();
+        for path in [
+            "/api/workers".to_string(),
+            format!("/api/workers/{worker}"),
+            format!("/api/workers/{worker}/reviews"),
+            format!("/api/reviews/{review}"),
+            "/api/benefit-plans".to_string(),
+            "/api/succession-plans/gaps".to_string(),
+            format!("/api/workers/{worker}/onboarding"),
+            format!("/api/mentorships/{}", mentorship["pid"].as_str().unwrap()),
+            format!("/api/assessments/{}", sitting["pid"].as_str().unwrap()),
+            format!("/api/workers/{worker}/assessment-profile"),
+        ] {
+            let answer = request.get(&path).await;
+            assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+            internal_keys(&answer.json::<Value>(), &path, &mut found);
+        }
+        let updated = request.put(&format!("/api/workers/{worker}")).json(&json!({ "job_title": "Engineer II" })).await;
+        internal_keys(&updated.json::<Value>(), "PUT worker", &mut found);
+        let moved = made(format!("/api/workers/{worker}/status"), json!({ "to": "on_leave" })).await;
+        internal_keys(&moved, "status", &mut found);
+        found.sort();
+        found.dedup();
+        assert!(found.is_empty(), "{found:#?}");
+    })
+    .await;
+}

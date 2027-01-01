@@ -598,7 +598,8 @@
     "vsStart": "face ao início do período",
     "escalations": "Escalonamentos abertos",
     "noEscalations": "Nenhum aberto",
-    "oldestOpen": "o mais antigo: {days} dias corridos"
+    "oldestOpen": "o mais antigo: {days} dias corridos",
+    "allOrganizations": "Os números abrangem todas as organizações que pode ver"
   },
   "skillgaps": {
     "title": "As minhas lacunas de competências",
@@ -1480,7 +1481,8 @@
       "request_a_new_link": "Solicitar um novo link",
       "missing": "Este link de acesso está sem o token.",
       "unavailable": "Não foi possível acessar o serviço de login. Tente novamente em instantes.",
-      "invalid": "Este link de acesso é inválido ou expirou."
+      "invalid": "Este link de acesso é inválido ou expirou.",
+      "confirm": "Este link não foi pedido neste navegador. Continue apenas se foi você que o pediu."
     },
     "verifySso": {
       "page_title": "Link de acesso — Workforce Planning Management",
@@ -1488,7 +1490,8 @@
       "request_a_new_link": "Solicitar um novo link",
       "missing": "Este link de acesso está sem o código.",
       "unavailable": "Não foi possível acessar o serviço de login. Tente novamente em instantes.",
-      "invalid": "Este link de acesso é inválido ou expirou."
+      "invalid": "Este link de acesso é inválido ou expirou.",
+      "confirm": "Este link não foi pedido neste navegador. Continue apenas se foi você que o pediu."
     },
     "wellbeing": {
       "description": "Descrição",
@@ -1603,7 +1606,22 @@
       "holder_pay_col": "Posição salarial do titular",
       "difference_col": "Tipo de diferença",
       "grade_diff_band_differs": "Faixa diferente",
-      "grade_diff_pay_point_differs": "Nível diferente"
+      "grade_diff_pay_point_differs": "Nível diferente",
+      "cover": {
+        "title": "Substituição temporária: {title}",
+        "note": "Exercício em substituição, destacamento e cobertura interina deste posto. A cobertura não preenche uma vaga. Um acordo nunca é eliminado.",
+        "none": "Não há substituição temporária registada para este posto.",
+        "kind": "Tipo de substituição",
+        "plannedEnd": "Último dia previsto",
+        "endedOn": "Primeiro dia sem substituição",
+        "endPlan": "Plano de fim",
+        "planReturn": "O titular regressa",
+        "notEnded": "Fim não registado",
+        "end": "Registar o fim",
+        "correct": "Corrigir o fim",
+        "badDate": "Escolha um dia de {from} a {to}.",
+        "endConfirm": "Registar que esta substituição terminou"
+      }
     },
     "orgshape": {
       "page_title": "A organização agora e conforme o plano — WPM",
@@ -2250,6 +2268,53 @@
       "state": {
         "draft": "Rascunho",
         "published": "Publicada"
+      },
+      "saved": "Alavancas guardadas neste rascunho",
+      "noLevers": "Não há alavancas guardadas.",
+      "keptNote": "Ao guardar, mudam apenas o congelamento de contratações para todos e o prazo predefinido de recrutamento. Todas as outras alavancas mantêm-se.",
+      "notApplied": "Não aplicadas: {levers}",
+      "picked": "Escolhidas para comparar",
+      "removePick": "Remover {plan}, versão {n}",
+      "pickLimit": "Podem comparar-se no máximo quatro versões. Remova uma para escolher outra.",
+      "publishConfirm": "Publicar este rascunho como uma versão que não pode ser alterada",
+      "lever": {
+        "budgetChange": "Alteração orçamental de {change} a partir de {month}",
+        "budgetFreeze": "Orçamento congelado a partir de {month}",
+        "hiringFreeze": "Congelamento de contratações ({scope}) de {from} a {until}",
+        "hiringFreezeOpen": "Congelamento de contratações ({scope}) desde {from}, sem fim",
+        "shortage": "Escassez «{label}»: {fte} ETI perdidos a partir de {month}",
+        "lag": "Prazo de recrutamento ({scope}), em meses: {months}",
+        "lagUnknown": "Prazo de recrutamento ({scope}): não registado",
+        "priority": "Objetivos na ordem de prioridade: {count}",
+        "scopeAll": "todos",
+        "scopeDefault": "todas as outras funções",
+        "scopePool": "um grupo de competências",
+        "scopeUnit": "unidade {name}",
+        "scopeRole": "função {name}",
+        "shortageScoped": "Escassez «{label}» ({scope}): {fte} ETI perdidos de {from} a {until}",
+        "shortageScopedOpen": "Escassez «{label}» ({scope}): {fte} ETI perdidos a partir de {from}, sem fim"
+      },
+      "colDiff": "Em comparação com a primeira",
+      "diffBase": "A primeira escolhida: as outras são comparadas com ela.",
+      "diffHeadcount": "Efetivo alvo: {change}",
+      "diffUnmet": "ETI por cobrir: {change}",
+      "diffAdded": "Só nesta versão: {levers}",
+      "diffRemoved": "Só na primeira: {levers}",
+      "diffOrder": "A ordem de prioridade dos objetivos é diferente.",
+      "diffSame": "As mesmas alavancas.",
+      "unknownLines": "Linhas de procura impossíveis de calcular: {count}",
+      "notAppliedWhy": "{lever} (não aplicada: {why})",
+      "lagMissing": "Uma linha que precisa de contratações não tem prazo de recrutamento, pelo que nenhuma chega a tempo.",
+      "why": {
+        "noBudget": "o plano não tem orçamento",
+        "noUnitCost": "nenhuma linha de procura tem custo unitário",
+        "startsLate": "começa depois do mês em que as contratações são aprovadas",
+        "noLines": "o plano não tem linhas de procura",
+        "matchesNone": "não corresponde a nenhuma linha de procura",
+        "noPool": "as linhas de procura não indicam nenhum grupo de competências",
+        "matchesNoneThen": "não corresponde a nenhuma linha de procura nos seus meses",
+        "notTaken": "nenhuma linha de procura a usa",
+        "noObjective": "nenhuma linha de procura serve um objetivo indicado"
       }
     }
   },
@@ -2302,7 +2367,8 @@
         "unknown": "Desconhecido",
         "over": "Acima do plano",
         "under": "Abaixo do plano",
-        "on_plan": "No plano"
+        "on_plan": "No plano",
+        "withheld": "Oculto"
       },
       "source": {
         "pool_owner": "Responsável pelo grupo",
@@ -2311,7 +2377,11 @@
       "recordTitle": "Registrar realizado do grupo",
       "sourceRef": "URN da fonte de demanda",
       "actualFte": "ETI realizado",
-      "saveActual": "Salvar realizado do grupo"
+      "saveActual": "Salvar realizado do grupo",
+      "from": "Do mês",
+      "to": "Até ao mês",
+      "badPeriod": "Escolha um primeiro mês que não seja posterior ao último, com {max} meses no máximo ao todo.",
+      "withheldNote": "Um plano oculto abrange pessoas a menos para ser mostrado sem identificar alguém. Não é zero."
     },
     "belowFloor": "Abaixo do mínimo",
     "belowFloorMonths": "abaixo do mínimo: {count}",
@@ -2347,7 +2417,11 @@
       "fromPool": "De bolsa com folga",
       "toPool": "Para bolsa sobrecarregada",
       "qualifiedCount": "Membros qualificados",
-      "movableFte": "ETI transferíveis"
+      "movableFte": "ETI transferíveis",
+      "unknownMonths": "Meses de grupo sem resultado conhecido: {count}. Não se sabe se têm capacidade livre.",
+      "shortfallUnknown": "Desconhecido: um parceiro não respondeu",
+      "thresholdLabel": "Limiar de folga (% da oferta do grupo)",
+      "thresholdSave": "Guardar limiar"
     },
     "internalFirst": {
       "title": "Verificação interna primeiro",
@@ -2370,8 +2444,12 @@
       "historyTitle": "Decisões internas registadas",
       "noHistory": "Ainda não há decisões registadas.",
       "matchedCol": "Folga correspondente",
-      "decidedAt": "Decidido em"
-    }
+      "decidedAt": "Decidido em",
+      "matchedUnknown": "Folga interna correspondente: desconhecida",
+      "unknownNotice": "Não se sabe se há folga correspondente: um grupo relevante não tem procura nem oferta registadas neste mês.",
+      "countedOnce": "Uma pessoa em mais de um grupo é contada uma vez, pelo que o total pode ser inferior à soma dos grupos."
+    },
+    "floorUnknown": "Mínimo desconhecido"
   },
   "res": {
     "title": "Resiliência",
@@ -3854,7 +3932,9 @@
       "delivered": "Entregue",
       "rejected": "Rejeitada (sem nova tentativa)",
       "given_up": "Desistida"
-    }
+    },
+    "newestOnly": "Só são mostradas as {count} entregas mais recentes.",
+    "pausedReplay": "Esta subscrição está pausada, pelo que nada lhe pode ser reenviado."
   },
   "assignments": {
     "title": "Alocações e graus",
@@ -3869,7 +3949,8 @@
     "current": "Vigente",
     "ended": "Encerrada",
     "gradeHeading": "Alterar ou limpar grau da alocação",
-    "chooseAssignment": "Alocação vigente"
+    "chooseAssignment": "Alocação vigente",
+    "gradeFromTomorrow": "Esta colocação começou hoje ou ainda não começou. O grau pode ser alterado ou apagado a partir do dia seguinte ao início."
   },
   "analysis": {
     "lead": "Combine até três dimensões para efetivo, ETI, vagas e custo opcional. Células pequenas e complementares são ocultadas para que nenhuma célula oculta possa ser deduzida dos totais.",
@@ -3911,7 +3992,8 @@
     "withheld": "Retido",
     "unknown": "Desconhecido",
     "grandTotal": "Total geral",
-    "chartHeading": "Gráfico de barras — {measure}"
+    "chartHeading": "Gráfico de barras — {measure}",
+    "costNoCurrency": "Não é mostrado nenhum custo: a moeda é desconhecida ou mista."
   },
   "planningOverview": {
     "lead": "Resumo somente leitura derivado na leitura a partir dos registros atuais. Cada cartão informa sua data de referência e leva à tela correspondente.",
@@ -3931,6 +4013,7 @@
     "openPositions": "Abrir postos",
     "openCapacity": "Abrir capacidade",
     "openResilience": "Abrir resiliência",
-    "openPlanning": "Abrir planejamento"
+    "openPlanning": "Abrir planejamento",
+    "floorUnknownPools": "Grupos com um mínimo que não foi possível verificar: {count}"
   }
 }

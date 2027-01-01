@@ -597,7 +597,8 @@
     "vsStart": "ggü. Beginn des Zeitraums",
     "escalations": "Offene Eskalationen",
     "noEscalations": "Keine offen",
-    "oldestOpen": "älteste: {days} Kalendertage"
+    "oldestOpen": "älteste: {days} Kalendertage",
+    "allOrganizations": "Die Zahlen umfassen alle Organisationen, die Sie sehen können"
   },
   "skillgaps": {
     "title": "Meine Kompetenzlücken",
@@ -1472,7 +1473,8 @@
       "request_a_new_link": "Neuen Link anfordern",
       "missing": "Diesem Anmeldelink fehlt das Token.",
       "unavailable": "Wir konnten den Anmeldedienst nicht erreichen. Bitte versuchen Sie es gleich noch einmal.",
-      "invalid": "Dieser Anmeldelink ist ungültig oder abgelaufen."
+      "invalid": "Dieser Anmeldelink ist ungültig oder abgelaufen.",
+      "confirm": "Dieser Link wurde nicht in diesem Browser angefordert. Fahren Sie nur fort, wenn Sie ihn selbst angefordert haben."
     },
     "verifySso": {
       "page_title": "Anmeldelink — Workforce Planning Management",
@@ -1480,7 +1482,8 @@
       "request_a_new_link": "Neuen Link anfordern",
       "missing": "Diesem Anmeldelink fehlt der Code.",
       "unavailable": "Wir konnten den Anmeldedienst nicht erreichen. Bitte versuchen Sie es gleich noch einmal.",
-      "invalid": "Dieser Anmeldelink ist ungültig oder abgelaufen."
+      "invalid": "Dieser Anmeldelink ist ungültig oder abgelaufen.",
+      "confirm": "Dieser Link wurde nicht in diesem Browser angefordert. Fahren Sie nur fort, wenn Sie ihn selbst angefordert haben."
     },
     "wellbeing": {
       "description": "Beschreibung",
@@ -1595,7 +1598,22 @@
       "holder_pay_col": "Eingruppierung der Person",
       "difference_col": "Art der Abweichung",
       "grade_diff_band_differs": "Entgeltgruppe weicht ab",
-      "grade_diff_pay_point_differs": "Stufe weicht ab"
+      "grade_diff_pay_point_differs": "Stufe weicht ab",
+      "cover": {
+        "title": "Vorübergehende Vertretung: {title}",
+        "note": "Kommissarische Vertretung, Abordnung und Interimsbesetzung dieser Stelle. Eine Vertretung besetzt keine Vakanz. Eine Regelung wird nie gelöscht.",
+        "none": "Für diese Stelle ist keine vorübergehende Vertretung erfasst.",
+        "kind": "Art der Vertretung",
+        "plannedEnd": "Geplanter letzter Tag",
+        "endedOn": "Erster Tag ohne Vertretung",
+        "endPlan": "Plan zum Ende",
+        "planReturn": "Stelleninhaber kehrt zurück",
+        "notEnded": "Nicht als beendet erfasst",
+        "end": "Ende erfassen",
+        "correct": "Ende korrigieren",
+        "badDate": "Wählen Sie einen Tag von {from} bis {to}.",
+        "endConfirm": "Erfassen, dass diese Vertretung beendet ist"
+      }
     },
     "orgshape": {
       "page_title": "Die Organisation jetzt und wie geplant — WPM",
@@ -2241,6 +2259,53 @@
       "state": {
         "draft": "Entwurf",
         "published": "Veröffentlicht"
+      },
+      "saved": "In diesem Entwurf gespeicherte Hebel",
+      "noLevers": "Es sind keine Hebel gespeichert.",
+      "keptNote": "Beim Speichern ändern sich nur der Einstellungsstopp für alle und die Standard-Besetzungsdauer. Alle anderen Hebel bleiben erhalten.",
+      "notApplied": "Nicht angewendet: {levers}",
+      "picked": "Zum Vergleich ausgewählt",
+      "removePick": "{plan}, Version {n} entfernen",
+      "pickLimit": "Höchstens vier Versionen können verglichen werden. Entfernen Sie eine, um eine andere zu wählen.",
+      "publishConfirm": "Diesen Entwurf als unveränderliche Version veröffentlichen",
+      "lever": {
+        "budgetChange": "Budgetänderung um {change} ab {month}",
+        "budgetFreeze": "Budget eingefroren ab {month}",
+        "hiringFreeze": "Einstellungsstopp ({scope}) von {from} bis {until}",
+        "hiringFreezeOpen": "Einstellungsstopp ({scope}) ab {from}, ohne Ende",
+        "shortage": "Engpass „{label}“: {fte} VZÄ weniger ab {month}",
+        "lag": "Besetzungsdauer ({scope}) in Monaten: {months}",
+        "lagUnknown": "Besetzungsdauer ({scope}): nicht erfasst",
+        "priority": "Ziele in der Prioritätenfolge: {count}",
+        "scopeAll": "alle",
+        "scopeDefault": "alle anderen Rollen",
+        "scopePool": "ein Kompetenzpool",
+        "scopeUnit": "Einheit {name}",
+        "scopeRole": "Rolle {name}",
+        "shortageScoped": "Engpass „{label}“ ({scope}): {fte} VZÄ weniger von {from} bis {until}",
+        "shortageScopedOpen": "Engpass „{label}“ ({scope}): {fte} VZÄ weniger ab {from}, ohne Ende"
+      },
+      "colDiff": "Im Vergleich zur ersten",
+      "diffBase": "Die zuerst gewählte: Die anderen werden mit ihr verglichen.",
+      "diffHeadcount": "Zielkopfzahl: {change}",
+      "diffUnmet": "Ungedeckte VZÄ: {change}",
+      "diffAdded": "Nur in dieser Version: {levers}",
+      "diffRemoved": "Nur in der ersten: {levers}",
+      "diffOrder": "Die Prioritätsreihenfolge der Ziele ist anders.",
+      "diffSame": "Gleiche Hebel.",
+      "unknownLines": "Bedarfszeilen, die nicht berechnet werden können: {count}",
+      "notAppliedWhy": "{lever} (nicht angewendet: {why})",
+      "lagMissing": "Eine Zeile mit Einstellungsbedarf hat keine Rekrutierungsdauer, daher trifft keine dieser Einstellungen rechtzeitig ein.",
+      "why": {
+        "noBudget": "der Plan hat kein Budget",
+        "noUnitCost": "keine Bedarfszeile hat Stückkosten",
+        "startsLate": "er beginnt nach dem Monat, in dem Einstellungen genehmigt werden",
+        "noLines": "der Plan hat keine Bedarfszeile",
+        "matchesNone": "er passt zu keiner Bedarfszeile",
+        "noPool": "die Bedarfszeilen nennen keinen Kompetenzpool",
+        "matchesNoneThen": "er passt in seinen Monaten zu keiner Bedarfszeile",
+        "notTaken": "keine Bedarfszeile verwendet ihn",
+        "noObjective": "keine Bedarfszeile dient einem aufgeführten Ziel"
       }
     }
   },
@@ -2293,7 +2358,8 @@
         "unknown": "Unbekannt",
         "over": "Über Plan",
         "under": "Unter Plan",
-        "on_plan": "Im Plan"
+        "on_plan": "Im Plan",
+        "withheld": "Zurückgehalten"
       },
       "source": {
         "pool_owner": "Pool-Verantwortliche",
@@ -2302,7 +2368,11 @@
       "recordTitle": "Pool-Ist-Wert erfassen",
       "sourceRef": "URN der Bedarfsquelle",
       "actualFte": "Ist-VZÄ",
-      "saveActual": "Pool-Ist-Wert speichern"
+      "saveActual": "Pool-Ist-Wert speichern",
+      "from": "Von Monat",
+      "to": "Bis Monat",
+      "badPeriod": "Wählen Sie einen ersten Monat, der nicht nach dem letzten liegt, insgesamt höchstens {max} Monate.",
+      "withheldNote": "Ein zurückgehaltener Plan umfasst zu wenige Personen, um ihn zu zeigen, ohne jemanden erkennbar zu machen. Er ist nicht null."
     },
     "belowFloor": "Unter Untergrenze",
     "belowFloorMonths": "unter Untergrenze: {count}",
@@ -2338,7 +2408,11 @@
       "fromPool": "Aus Pool mit Reserve",
       "toPool": "In überlasteten Pool",
       "qualifiedCount": "Qualifizierte Mitglieder",
-      "movableFte": "Verschiebbare VZÄ"
+      "movableFte": "Verschiebbare VZÄ",
+      "unknownMonths": "Pool-Monate ohne bekanntes Ergebnis: {count}. Ob dort freie Kapazität besteht, ist nicht bekannt.",
+      "shortfallUnknown": "Unbekannt: Ein Partner hat nicht geantwortet",
+      "thresholdLabel": "Schwellenwert für freie Kapazität (% des Pool-Angebots)",
+      "thresholdSave": "Schwellenwert speichern"
     },
     "internalFirst": {
       "title": "Intern-zuerst-Prüfung",
@@ -2361,8 +2435,12 @@
       "historyTitle": "Erfasste Intern-zuerst-Entscheidungen",
       "noHistory": "Noch keine Entscheidungen erfasst.",
       "matchedCol": "Passende Reserve (VZÄ)",
-      "decidedAt": "Entschieden am"
-    }
+      "decidedAt": "Entschieden am",
+      "matchedUnknown": "Passende interne Reserve: unbekannt",
+      "unknownNotice": "Ob es eine passende Reserve gibt, ist nicht bekannt: Für einen infrage kommenden Pool ist in diesem Monat weder Bedarf noch Angebot erfasst.",
+      "countedOnce": "Eine Person in mehreren Pools zählt einmal, daher kann die Summe kleiner sein als die Summe der Pools."
+    },
+    "floorUnknown": "Untergrenze unbekannt"
   },
   "res": {
     "title": "Resilienz",
@@ -3844,7 +3922,9 @@
       "delivered": "Zugestellt",
       "rejected": "Abgelehnt (kein Neuversuch)",
       "given_up": "Aufgegeben"
-    }
+    },
+    "newestOnly": "Nur die neuesten {count} Zustellungen werden angezeigt.",
+    "pausedReplay": "Dieses Abonnement ist pausiert, daher kann nichts erneut an es gesendet werden."
   },
   "assignments": {
     "title": "Zuordnungen und Bewertungen",
@@ -3859,7 +3939,8 @@
     "current": "Aktiv",
     "ended": "Beendet",
     "gradeHeading": "Bewertung der Zuordnung ändern oder löschen",
-    "chooseAssignment": "Aktuelle Zuordnung"
+    "chooseAssignment": "Aktuelle Zuordnung",
+    "gradeFromTomorrow": "Diese Zuweisung hat heute begonnen oder noch nicht begonnen. Ihre Einstufung kann ab dem Tag nach ihrem Beginn geändert oder gelöscht werden."
   },
   "analysis": {
     "lead": "Kombinieren Sie bis zu drei Dimensionen für Kopfzahl, VZÄ, Vakanzen und optionale Kosten. Kleine Zellen und Komplementärzellen werden zurückgehalten, damit keine verborgene Zelle aus Summen ableitbar ist.",
@@ -3901,7 +3982,8 @@
     "withheld": "Zurückgehalten",
     "unknown": "Unbekannt",
     "grandTotal": "Gesamtsumme",
-    "chartHeading": "Balkendiagramm — {measure}"
+    "chartHeading": "Balkendiagramm — {measure}",
+    "costNoCurrency": "Es werden keine Kosten angezeigt: Die Währung ist unbekannt oder gemischt."
   },
   "planningOverview": {
     "lead": "Schreibgeschützte Übersicht, beim Lesen aus aktuellen Daten ermittelt. Jede Kachel nennt ihr Stichtagsdatum und verlinkt zur Detailansicht.",
@@ -3921,6 +4003,7 @@
     "openPositions": "Stellen öffnen",
     "openCapacity": "Kapazität öffnen",
     "openResilience": "Resilienz öffnen",
-    "openPlanning": "Planung öffnen"
+    "openPlanning": "Planung öffnen",
+    "floorUnknownPools": "Pools mit einer Untergrenze, die nicht geprüft werden konnte: {count}"
   }
 }

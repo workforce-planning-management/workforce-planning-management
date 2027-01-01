@@ -328,9 +328,7 @@ fn validate_allowances(allowances: &[ScaleAllowance], problems: &mut Vec<String>
             problems.push(format!("duplicate allowance code {code}"));
         }
         if !(1_usize..=120_usize).contains(&item.name.trim().chars().count()) {
-            problems.push(format!(
-                "allowance {code} name must be 1 to 120 characters"
-            ));
+            problems.push(format!("allowance {code} name must be 1 to 120 characters"));
         }
         if !(0_i64..=MAX_SAFE_MINOR).contains(&item.amount_minor) {
             problems.push(format!(
@@ -409,19 +407,27 @@ pub fn check_correction(
 ) -> Result<(), Vec<String>> {
     let mut problems = Vec::new();
     if prior.state == ScaleState::Draft {
-        problems.push("a correction must target a published or retired version, not a draft".to_string());
+        problems.push(
+            "a correction must target a published or retired version, not a draft".to_string(),
+        );
     }
     if correction.corrects_version != Some(prior.pid) {
-        problems.push("correction must name the prior version's pid in corrects_version".to_string());
+        problems
+            .push("correction must name the prior version's pid in corrects_version".to_string());
     }
     if correction.scale_key != prior.scale_key {
-        problems.push("correction must keep the same scale_key as the version it corrects".to_string());
+        problems
+            .push("correction must keep the same scale_key as the version it corrects".to_string());
     }
     if correction.organization_ref != prior.organization_ref {
-        problems.push("correction must belong to the same organization scope as the prior version".to_string());
+        problems.push(
+            "correction must belong to the same organization scope as the prior version"
+                .to_string(),
+        );
     }
     if correction.version_number <= prior.version_number {
-        problems.push("correction version_number must be greater than the prior version".to_string());
+        problems
+            .push("correction version_number must be greater than the prior version".to_string());
     }
     problems.extend(validate_version(correction));
     if problems.is_empty() {
@@ -431,36 +437,46 @@ pub fn check_correction(
     }
 }
 
-/// Resolve the published version of `scale_key` in force on `as_of` (WPM-R254).
+/// Resolve the published version of `scale_key` in force on `as_of` for an organization (WPM-R254).
 ///
 /// Rules:
+/// - Only the organization's own versions and the shared ones (no organization) are considered;
+///   its own come first. With no organization, only the shared ones.
 /// - Only `Published` versions are eligible (drafts and retired versions are ignored).
-/// - Any published version explicitly superseded by another `Published` version's
-///   `corrects_version` is excluded.
+/// - A version that a published or retired correction names in `corrects_version` stays
+///   superseded: retiring a correction does not put what it corrected back in force.
 /// - Among remaining versions whose `[effective_from, effective_to]` covers `as_of`,
 ///   the latest `effective_from` wins, breaking ties by highest `version_number`.
 #[must_use]
 pub fn resolve_in_force<'a>(
     versions: &'a [ScaleVersion],
+    organization_ref: Option<&str>,
     scale_key: &str,
     as_of: Date,
 ) -> Option<&'a ScaleVersion> {
-    let superseded: BTreeSet<Uuid> = versions
-        .iter()
-        .filter(|v| v.state == ScaleState::Published && v.scale_key == scale_key)
-        .filter_map(|v| v.corrects_version)
-        .collect();
-
-    versions
-        .iter()
-        .filter(|v| {
-            v.state == ScaleState::Published
-                && v.scale_key == scale_key
-                && !superseded.contains(&v.pid)
-                && v.effective_from <= as_of
-                && v.effective_to.is_none_or(|end| as_of <= end)
-        })
-        .max_by_key(|v| (v.effective_from, v.version_number))
+    let in_force = |owner: Option<&str>| {
+        let theirs =
+            |v: &&ScaleVersion| v.organization_ref.as_deref() == owner && v.scale_key == scale_key;
+        let superseded: BTreeSet<Uuid> = versions
+            .iter()
+            .filter(theirs)
+            .filter(|v| v.state != ScaleState::Draft)
+            .filter_map(|v| v.corrects_version)
+            .collect();
+        versions
+            .iter()
+            .filter(theirs)
+            .filter(|v| {
+                v.state == ScaleState::Published
+                    && !superseded.contains(&v.pid)
+                    && v.effective_from <= as_of
+                    && v.effective_to.is_none_or(|end| as_of <= end)
+            })
+            .max_by_key(|v| (v.effective_from, v.version_number))
+    };
+    organization_ref
+        .and_then(|own| in_force(Some(own)))
+        .or_else(|| in_force(None))
 }
 
 /// Look up a band (and optional 1-based pay point) on `version`.
@@ -480,7 +496,12 @@ pub fn resolve_point<'a>(
         .bands
         .iter()
         .find(|b| b.code.eq_ignore_ascii_case(wanted))
-        .ok_or_else(|| format!("band '{wanted}' does not exist on scale {}", version.scale_key))?;
+        .ok_or_else(|| {
+            format!(
+                "band '{wanted}' does not exist on scale {}",
+                version.scale_key
+            )
+        })?;
     if for_new_entrant && group.closed {
         return Err(format!("band '{}' is closed to new entrants", group.code));
     }
@@ -665,7 +686,11 @@ mod tests {
     fn valid_scale_passes_validation_and_state_tokens_round_trip() {
         let draft = sample_draft();
         assert_eq!(validate_version(&draft), Vec::<String>::new());
-        for state in [ScaleState::Draft, ScaleState::Published, ScaleState::Retired] {
+        for state in [
+            ScaleState::Draft,
+            ScaleState::Published,
+            ScaleState::Retired,
+        ] {
             assert_eq!(ScaleState::parse(state.as_str()), Some(state));
         }
         assert_eq!(ScaleState::parse("archived"), None);
@@ -808,16 +833,16 @@ mod tests {
 
         // Before effective_from -> None; inside -> v1; after effective_to -> None.
         let set = vec![v1.clone(), v_draft.clone(), v_retired.clone()];
-        assert!(resolve_in_force(&set, "national-2026-27", ymd(2026, 3, 31)).is_none());
+        assert!(resolve_in_force(&set, None, "national-2026-27", ymd(2026, 3, 31)).is_none());
         assert_eq!(
-            resolve_in_force(&set, "national-2026-27", ymd(2026, 4, 1)).map(|v| v.pid),
+            resolve_in_force(&set, None, "national-2026-27", ymd(2026, 4, 1)).map(|v| v.pid),
             Some(v1.pid)
         );
         assert_eq!(
-            resolve_in_force(&set, "national-2026-27", ymd(2027, 3, 31)).map(|v| v.pid),
+            resolve_in_force(&set, None, "national-2026-27", ymd(2027, 3, 31)).map(|v| v.pid),
             Some(v1.pid)
         );
-        assert!(resolve_in_force(&set, "national-2026-27", ymd(2027, 4, 1)).is_none());
+        assert!(resolve_in_force(&set, None, "national-2026-27", ymd(2027, 4, 1)).is_none());
 
         // Once a published correction arrives for v1, the correction wins.
         let mut v2 = sample_draft();
@@ -829,10 +854,35 @@ mod tests {
         v2.bands[1].pay_points[0].annual_minor = 3_260_000;
 
         let with_correction = vec![v1, v2.clone(), v_draft, v_retired];
-        let picked = resolve_in_force(&with_correction, "national-2026-27", ymd(2026, 6, 1))
+        let picked = resolve_in_force(&with_correction, None, "national-2026-27", ymd(2026, 6, 1))
             .expect("correction is in force");
         assert_eq!(picked.pid, v2.pid);
         assert_eq!(picked.bands[1].pay_points[0].annual_minor, 3_260_000);
+    }
+
+    #[test]
+    fn a_scale_is_resolved_for_its_own_organization_and_a_retired_correction_revives_nothing() {
+        let published = |pid: u128, owner: Option<&str>, version: u32| {
+            let mut v = sample_draft();
+            v.pid = Uuid::from_u128(pid);
+            v.organization_ref = owner.map(str::to_string);
+            v.version_number = version;
+            v.state = ScaleState::Published;
+            v
+        };
+        let pick = |set: &[ScaleVersion], owner| {
+            resolve_in_force(set, owner, "national-2026-27", ymd(2026, 6, 1)).map(|v| v.pid)
+        };
+        let first = published(1, Some("organization:a"), 1);
+        let other = published(2, Some("organization:b"), 2);
+        let two = [first.clone(), other];
+        assert_eq!(pick(&two, Some("organization:a")), Some(first.pid));
+        assert_eq!(pick(&two, Some("organization:c")), None);
+
+        let mut correction = published(3, Some("organization:a"), 2);
+        correction.corrects_version = Some(first.pid);
+        correction.state = ScaleState::Retired;
+        assert_eq!(pick(&[first, correction], Some("organization:a")), None);
     }
 
     #[test]
@@ -870,8 +920,15 @@ mod tests {
         assert_eq!(validate_version(&draft), Vec::<String>::new());
 
         assert!(
-            offer_uplift_draft(&published, Uuid::from_u128(100), 2, ymd(2027, 4, 1), 20_000, "m")
-                .is_err()
+            offer_uplift_draft(
+                &published,
+                Uuid::from_u128(100),
+                2,
+                ymd(2027, 4, 1),
+                20_000,
+                "m"
+            )
+            .is_err()
         );
     }
 }

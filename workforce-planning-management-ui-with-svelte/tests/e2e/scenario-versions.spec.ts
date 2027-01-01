@@ -200,7 +200,11 @@ test("publishes versions, saves levers, compares two published versions side by 
         parent_version_number: null,
         published_by: "planner@example.org",
         published_on: "2026-12-30",
-        levers: {},
+        levers: {
+          hiring_freezes: [
+            { scope: { scope: "all" }, from_month: "2027-01-01" },
+          ],
+        },
         levers_applied: ["hiring_freeze:all:from:2027-01-01:until:open"],
         total_target_headcount: 5,
         headcount_delta_vs_first: 0,
@@ -225,9 +229,12 @@ test("publishes versions, saves levers, compares two published versions side by 
   await expect(page.getByTestId("scenario-compare-row-1")).toContainText(
     "2.00",
   );
+  await expect(page.getByTestId("scenario-compare-diff-1")).toContainText(
+    "Only in this version: Hiring freeze",
+  );
 
   // Save draft levers and publish a new version.
-  await page.getByTestId("scenario-freeze-from").fill("2027-02-01");
+  await page.getByTestId("scenario-freeze-from").fill("2027-02");
   await page.getByTestId("scenario-lag-months").fill("3");
   await page.getByTestId("scenario-save-levers").click();
   await expect
@@ -237,6 +244,7 @@ test("publishes versions, saves levers, compares two published versions side by 
       recruitment_lags: [{ scope: { scope: "default" }, lag_months: 3 }],
     });
 
+  page.once("dialog", (d) => d.accept());
   await page.getByTestId("scenario-publish-version").click();
   await expect.poll(() => publishedCount).toBe(1);
 
@@ -280,4 +288,82 @@ test("handles empty versions list and 500 read error cleanly", async ({
   );
   await page.reload();
   await expect(page.getByTestId("scenario-versions-error")).toBeVisible();
+});
+
+test("a version picked on the base plan is still picked on the scenario, and both can be compared", async ({
+  page,
+}) => {
+  await base(page);
+  await stubPlanningBase(page);
+  const plan = (pid: string, name: string) => ({
+    pid,
+    name,
+    organization_ref: ORG,
+    horizon_start: "2027-01-01",
+    horizon_end: "2027-12-31",
+    status: "draft",
+    attrition_bp: 0,
+    demand_lines: 0,
+    target_headcount_total: 0,
+    demand_line_items: [],
+    demand_lines_total: 0,
+    objectives: [],
+    rationale: null,
+    budget_minor: null,
+    budget_currency: null,
+    on_cost_bp: null,
+  });
+  const version = (pid: string, planPid: string) => ({
+    pid,
+    plan_pid: planPid,
+    organization_ref: ORG,
+    parent_plan_pid: null,
+    parent_version_number: null,
+    version_number: 1,
+    state: "published",
+    levers: {},
+    forecast_snapshot: { total_target_headcount: 5, total_unmet_centi: null },
+    published_by: "planner@example.org",
+    published_on: "2026-12-28",
+    published_at: "2026-12-28T10:00:00Z",
+  });
+  await json(page, /\/api\/proxy\/workforce-plans(\?.*)?$/, [
+    plan(PLAN_PID, "FY27 Base"),
+    plan(COPY_PID, "FY27 Freeze"),
+  ]);
+  await json(page, `**/api/proxy/workforce-plans/${PLAN_PID}`, {
+    ...plan(PLAN_PID, "FY27 Base"),
+    demand_lines: [],
+  });
+  await json(page, `**/api/proxy/workforce-plans/${COPY_PID}`, {
+    ...plan(COPY_PID, "FY27 Freeze"),
+    demand_lines: [],
+  });
+  await json(page, `**/api/proxy/workforce-plans/${PLAN_PID}/versions`, [
+    version(V1_PID, PLAN_PID),
+  ]);
+  await json(page, `**/api/proxy/workforce-plans/${COPY_PID}/versions`, [
+    version(V2_PID, COPY_PID),
+  ]);
+  let asked = "";
+  await page.route(
+    "**/api/proxy/workforce-plans/versions/compare?*",
+    (route) => {
+      asked = new URL(route.request().url()).searchParams.get("versions") ?? "";
+      return route.fulfill({ json: { count: 0, versions: [] } });
+    },
+  );
+
+  await page.goto("/planning");
+  await page.getByTestId("scenario-freeze-from").fill("2027-02");
+  await page.getByTestId("scenario-pick-0").check();
+  await expect(page.getByTestId("scenario-compare-submit")).toBeHidden();
+
+  await page.getByRole("button", { name: "FY27 Freeze", exact: true }).click();
+  // What was typed for one plan is not offered to the next.
+  await expect(page.getByTestId("scenario-freeze-from")).toHaveValue("");
+  await expect(page.getByTestId("scenario-picked")).toContainText("FY27 Base");
+  await page.getByTestId("scenario-pick-0").check();
+  await page.getByTestId("scenario-compare-submit").click();
+  await expect.poll(() => asked).toBe(`${V1_PID},${V2_PID}`);
 });

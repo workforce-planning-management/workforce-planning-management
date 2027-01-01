@@ -597,7 +597,8 @@
     "vsStart": "ten opzichte van het begin van de periode",
     "escalations": "Openstaande escalaties",
     "noEscalations": "Geen openstaand",
-    "oldestOpen": "oudste {days} kalenderdagen"
+    "oldestOpen": "oudste {days} kalenderdagen",
+    "allOrganizations": "De cijfers omvatten alle organisaties die u kunt zien"
   },
   "skillgaps": {
     "title": "Mijn vaardigheidstekorten",
@@ -1472,7 +1473,8 @@
       "request_a_new_link": "Een nieuwe link aanvragen",
       "missing": "Bij deze inloglink ontbreekt de token.",
       "unavailable": "We konden de inlogdienst niet bereiken. Probeer het zo meteen opnieuw.",
-      "invalid": "Deze inloglink is ongeldig of verlopen."
+      "invalid": "Deze inloglink is ongeldig of verlopen.",
+      "confirm": "Deze link is niet in deze browser aangevraagd. Ga alleen door als u hem zelf hebt aangevraagd."
     },
     "verifySso": {
       "page_title": "Inloglink — Personeelsplanning",
@@ -1480,7 +1482,8 @@
       "request_a_new_link": "Een nieuwe link aanvragen",
       "missing": "Bij deze inloglink ontbreekt de code.",
       "unavailable": "We konden de inlogdienst niet bereiken. Probeer het zo meteen opnieuw.",
-      "invalid": "Deze inloglink is ongeldig of verlopen."
+      "invalid": "Deze inloglink is ongeldig of verlopen.",
+      "confirm": "Deze link is niet in deze browser aangevraagd. Ga alleen door als u hem zelf hebt aangevraagd."
     },
     "wellbeing": {
       "description": "Omschrijving",
@@ -1595,7 +1598,22 @@
       "holder_pay_col": "Salarispositie houder",
       "difference_col": "Soort verschil",
       "grade_diff_band_differs": "Schaal verschilt",
-      "grade_diff_pay_point_differs": "Trede verschilt"
+      "grade_diff_pay_point_differs": "Trede verschilt",
+      "cover": {
+        "title": "Tijdelijke vervanging: {title}",
+        "note": "Waarneming, detachering en interim-invulling van deze functie. Vervanging vult geen vacature. Een regeling wordt nooit verwijderd.",
+        "none": "Voor deze functie is geen tijdelijke vervanging vastgelegd.",
+        "kind": "Soort vervanging",
+        "plannedEnd": "Geplande laatste dag",
+        "endedOn": "Eerste dag zonder vervanging",
+        "endPlan": "Plan bij einde",
+        "planReturn": "Functiehouder keert terug",
+        "notEnded": "Niet als beëindigd vastgelegd",
+        "end": "Einde vastleggen",
+        "correct": "Einde corrigeren",
+        "badDate": "Kies een dag van {from} tot en met {to}.",
+        "endConfirm": "Vastleggen dat deze vervanging is beëindigd"
+      }
     },
     "orgshape": {
       "page_title": "De organisatie nu en zoals gepland — WPM",
@@ -2241,6 +2259,53 @@
       "state": {
         "draft": "Concept",
         "published": "Gepubliceerd"
+      },
+      "saved": "Knoppen die in dit concept zijn opgeslagen",
+      "noLevers": "Er zijn geen knoppen opgeslagen.",
+      "keptNote": "Opslaan wijzigt alleen de wervingsstop voor iedereen en de standaard wervingsduur. Alle andere knoppen blijven behouden.",
+      "notApplied": "Niet toegepast: {levers}",
+      "picked": "Gekozen om te vergelijken",
+      "removePick": "{plan}, versie {n} verwijderen",
+      "pickLimit": "Er kunnen hoogstens vier versies worden vergeleken. Verwijder er een om een andere te kiezen.",
+      "publishConfirm": "Dit concept publiceren als een versie die niet meer kan worden gewijzigd",
+      "lever": {
+        "budgetChange": "Budgetwijziging van {change} vanaf {month}",
+        "budgetFreeze": "Budget bevroren vanaf {month}",
+        "hiringFreeze": "Wervingsstop ({scope}) van {from} tot en met {until}",
+        "hiringFreezeOpen": "Wervingsstop ({scope}) vanaf {from}, zonder einde",
+        "shortage": "Tekort “{label}”: {fte} fte verloren vanaf {month}",
+        "lag": "Wervingsduur ({scope}), in maanden: {months}",
+        "lagUnknown": "Wervingsduur ({scope}): niet vastgelegd",
+        "priority": "Doelen in de prioriteitsvolgorde: {count}",
+        "scopeAll": "iedereen",
+        "scopeDefault": "alle andere rollen",
+        "scopePool": "een vaardighedenpool",
+        "scopeUnit": "eenheid {name}",
+        "scopeRole": "rol {name}",
+        "shortageScoped": "Tekort “{label}” ({scope}): {fte} fte verloren van {from} tot en met {until}",
+        "shortageScopedOpen": "Tekort “{label}” ({scope}): {fte} fte verloren vanaf {from}, zonder einde"
+      },
+      "colDiff": "Vergeleken met de eerste",
+      "diffBase": "De eerst gekozen versie: de andere worden ermee vergeleken.",
+      "diffHeadcount": "Doelbezetting: {change}",
+      "diffUnmet": "Niet-gedekte fte: {change}",
+      "diffAdded": "Alleen in deze versie: {levers}",
+      "diffRemoved": "Alleen in de eerste: {levers}",
+      "diffOrder": "De prioriteitsvolgorde van de doelen verschilt.",
+      "diffSame": "Dezelfde hefbomen.",
+      "unknownLines": "Vraagregels die niet berekend kunnen worden: {count}",
+      "notAppliedWhy": "{lever} (niet toegepast: {why})",
+      "lagMissing": "Een regel die aanstellingen nodig heeft, heeft geen wervingstijd, dus geen ervan komt op tijd.",
+      "why": {
+        "noBudget": "het plan heeft geen budget",
+        "noUnitCost": "geen vraagregel heeft een eenheidsprijs",
+        "startsLate": "het begint na de maand waarin aanstellingen worden goedgekeurd",
+        "noLines": "het plan heeft geen vraagregel",
+        "matchesNone": "het past bij geen enkele vraagregel",
+        "noPool": "de vraagregels noemen geen vaardighedenpool",
+        "matchesNoneThen": "het past in zijn maanden bij geen enkele vraagregel",
+        "notTaken": "geen vraagregel gebruikt het",
+        "noObjective": "geen vraagregel dient een vermeld doel"
       }
     }
   },
@@ -2293,7 +2358,8 @@
         "unknown": "Onbekend",
         "over": "Boven plan",
         "under": "Onder plan",
-        "on_plan": "Op schema"
+        "on_plan": "Op schema",
+        "withheld": "Afgeschermd"
       },
       "source": {
         "pool_owner": "Pooleigenaar",
@@ -2302,7 +2368,11 @@
       "recordTitle": "Werkelijke poolinzet vastleggen",
       "sourceRef": "URN van vraagbron",
       "actualFte": "Werkelijke FTE",
-      "saveActual": "Werkelijke inzet opslaan"
+      "saveActual": "Werkelijke inzet opslaan",
+      "from": "Van maand",
+      "to": "Tot en met maand",
+      "badPeriod": "Kies een eerste maand die niet na de laatste ligt, in totaal hoogstens {max} maanden.",
+      "withheldNote": "Een afgeschermd plan betreft te weinig mensen om te tonen zonder iemand te identificeren. Het is niet nul."
     },
     "belowFloor": "Onder ondergrens",
     "belowFloorMonths": "onder ondergrens: {count}",
@@ -2338,7 +2408,11 @@
       "fromPool": "Uit pool met ruimte",
       "toPool": "Naar overbelaste pool",
       "qualifiedCount": "Gekwalificeerde leden",
-      "movableFte": "Verplaatsbare fte"
+      "movableFte": "Verplaatsbare fte",
+      "unknownMonths": "Poolmaanden zonder bekend resultaat: {count}. Of daar vrije capaciteit is, is niet bekend.",
+      "shortfallUnknown": "Onbekend: een partner heeft niet geantwoord",
+      "thresholdLabel": "Ruimtedrempel (% van het poolaanbod)",
+      "thresholdSave": "Drempel opslaan"
     },
     "internalFirst": {
       "title": "Intern-eerst controle",
@@ -2361,8 +2435,12 @@
       "historyTitle": "Vastgelegde intern-eerst besluiten",
       "noHistory": "Nog geen besluiten vastgelegd.",
       "matchedCol": "Passende ruimte (fte)",
-      "decidedAt": "Besloten op"
-    }
+      "decidedAt": "Besloten op",
+      "matchedUnknown": "Passende interne ruimte: onbekend",
+      "unknownNotice": "Of er passende ruimte is, is niet bekend: een pool die ertoe kan doen heeft deze maand geen vastgelegde vraag of aanbod.",
+      "countedOnce": "Iemand in meer dan één pool telt één keer, dus het totaal kan kleiner zijn dan de som van de pools."
+    },
+    "floorUnknown": "Ondergrens onbekend"
   },
   "res": {
     "title": "Weerbaarheid",
@@ -3844,7 +3922,9 @@
       "delivered": "Bezorgd",
       "rejected": "Geweigerd (niet opnieuw geprobeerd)",
       "given_up": "Opgegeven"
-    }
+    },
+    "newestOnly": "Alleen de nieuwste {count} bezorgingen worden getoond.",
+    "pausedReplay": "Dit abonnement is gepauzeerd, dus er kan niets opnieuw naartoe worden gestuurd."
   },
   "assignments": {
     "title": "Aanstellingen en schalen",
@@ -3859,7 +3939,8 @@
     "current": "Van kracht",
     "ended": "Beëindigd",
     "gradeHeading": "Schaal van aanstelling wijzigen of wissen",
-    "chooseAssignment": "Huidige aanstelling"
+    "chooseAssignment": "Huidige aanstelling",
+    "gradeFromTomorrow": "Deze aanstelling is vandaag begonnen of nog niet begonnen. De inschaling kan vanaf de dag na de start worden gewijzigd of gewist."
   },
   "analysis": {
     "lead": "Combineer tot drie dimensies voor aantallen, FTE, vacatures en optionele kosten. Kleine cellen en aanvullende cellen worden achtergehouden zodat geen verborgen cel uit totalen is af te leiden.",
@@ -3901,7 +3982,8 @@
     "withheld": "Afgeschermd",
     "unknown": "Onbekend",
     "grandTotal": "Eindtotaal",
-    "chartHeading": "Staafdiagram — {measure}"
+    "chartHeading": "Staafdiagram — {measure}",
+    "costNoCurrency": "Er worden geen kosten getoond: de valuta is onbekend of gemengd."
   },
   "planningOverview": {
     "lead": "Alleen-lezen overzicht, bij het lezen berekend uit actuele gegevens. Elke tegel noemt de peildatum en linkt naar het onderliggende scherm.",
@@ -3921,6 +4003,7 @@
     "openPositions": "Functies openen",
     "openCapacity": "Capaciteit openen",
     "openResilience": "Weerbaarheid openen",
-    "openPlanning": "Planning openen"
+    "openPlanning": "Planning openen",
+    "floorUnknownPools": "Pools met een ondergrens die niet kon worden gecontroleerd: {count}"
   }
 }

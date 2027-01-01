@@ -76,7 +76,14 @@ decisions explained, recognition) are on the [roadmap](roadmap.md) until a deplo
   - **`interim`**: a stopgap holds a post while the permanent holder is being found, with no substantive claim to it. WPM-D131 (acting cover does not fill a vacancy) applies
   to all three.
 - Report **time covered in total** for a post, across renewals and across the people covering it, beside the current end date.
+- **Which days count** (WPM-D289, WPM-T876): the planned end date is the last day of cover; the date cover actually ended is the first
+  day without it; today is not yet counted. A day covered by two arrangements counts once for the post and once in each category, so
+  the categories can add up to more than the total.
+- **Ending an arrangement** (WPM-T876): `POST /api/temporary-covers/{pid}/end` records `actual_ended_on` and the plan that
+  ended it, audited with what they replaced; calling it again corrects them. The arrangement is never deleted.
 - Each arrangement carries the **plan that ends it**: `return`, `recruit`, `abolish` or `not decided`.
+- **On screen** (WPM-T932, WPM-D302): the positions screen lists a post's cover beside its holders and records the first day
+  without cover and the plan, or corrects them. The first recording asks first; a reader the service refuses sees nothing.
 - **Guardrail.** The figure describes a post. It never shows a person as a poor performer for having been kept in cover.
 - **Accept when:** three renewals of three months read as nine months for the post; the people covering are not ranked.
 
@@ -108,12 +115,15 @@ cancelled`), which has no stage before `open` and none between `interviewing` an
   cancellation. From it, **the time in each stage** and the time from `draft` to `filled`, in calendar or business days (say
   which, each time).
 - **The measures.** (a) **Funded, unfilled, and waiting**: posts, FTE and days in `funded` and `open` by the stage now holding
-  them; (b) **proposed and waiting for a decision**, with a `decide_by` date, in posts, FTE and days; (c) returns by stage, with
+  them, with a requisition that has no record of funding counted apart, as funding not known (WPM-T878; a requisition holds a
+  headcount and no FTE, so FTE is not reported); (b) **proposed and waiting for a decision**, with a `decide_by` date, in posts, FTE and days; (c) returns by stage, with
   reasons. A requisition that began before the history began shows `stage start unknown`, **never zero** (WPM-D234).
 - **Optional stages.** `proposed`, `funded` and `evaluating` are stages a deployer turns on. With them off (the default for an
   existing deployment), `draft → open` and `interviewing → offer` stay legal as today, and nothing changes for anyone. With them
   on, a requisition cannot reach `open` without passing `proposed` and `funded`. *Decided by the owner on 2026-11-24: a setting.* It is off by
-  default for an existing deployment, so that WPM adds a stage only where a deployer already has one.
+  default for an existing deployment, so that WPM adds a stage only where a deployer already has one. A requisition that is already in
+  one of the three stages when the setting is turned off moves on by the longer pipeline (WPM-T879). A history that begins with a move
+  out of a stage leaves that stage's start, and so the total, unknown (WPM-D234).
 - **`funded` and the post.** A requisition for a post (WPM-R152) does not become `funded` unless the post has funding recorded
   (post funding, WPM-R152); one record of the money, not two. A requisition with no post records who confirmed the funding.
 - **Guardrail.** Days are for a stage or a role, never for a person: no list of slow approvers, and no ranking of units (WPM-D231).
@@ -177,6 +187,10 @@ cancelled`), which has no stage before `open` and none between `interviewing` an
   anonymous, who receives it, when to expect a reply), in every locale and reachable without signing in if the deployer chooses;
   a **pulse question** on whether people would raise a concern and whether one led to anything; and **counts entered by the route's
   owner** per quarter (received, answered in time, led to a change), with the floor, and `unknown` where nothing was entered.
+- **What is public** (WPM-T875): with `WORKFORCE_PLANNING_MANAGEMENT_CONCERN_ROUTES_PUBLIC` on, `GET /api/concern-routes?organization=`
+  answers anyone with that organization's **active** routes and nothing else. `quarter` and `include_inactive`, and every change, need
+  a signed-in caller in scope.
+- **The floor** (WPM-T875): a count is shown only when both it and the rest of the received count are zero or at least the floor.
 - **Not built, ever:** detecting retaliation from pay, rota or appraisal data; linking a concern to a worker; a psychological
   safety score for a team or a manager.
 
@@ -195,6 +209,10 @@ cancelled`), which has no stage before `open` and none between `interviewing` an
 - **WPM-D235 A measure can be gamed, so its opposite sits beside it.** Vacancy age beside abolished posts; approval time beside
   returns; cover time beside the plan that ends it. Where a figure is about few people, it is withheld and says that it is
   withheld.
+- **WPM-D289 Cover is time the post was covered.** Days are counted once however many arrangements cover them, with the planned end
+  date as the last day of cover.
+- **WPM-D302 The end of a temporary cover is recorded from the post.** There is no separate screen. The first recording asks for
+  confirmation, as it cannot be taken back, only corrected.
 - **WPM-D236 An erasure cuts the person from a tenure and keeps its dates** (2026-11-26, WPM-T649; **decided by the owner on
   2026-11-27**). The holder history is about the
   post as much as the person: deleting an erased holder's tenures would turn a post that had three holders into one that had two and

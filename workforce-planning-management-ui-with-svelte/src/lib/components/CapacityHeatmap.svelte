@@ -76,6 +76,11 @@
                 <span class="floor-warn" data-testid="cell-below-floor">
                   <span aria-hidden="true">! </span>{t("cap.belowFloor")}
                 </span>
+              {:else if cell.floor_unknown === true}
+                <!-- A floor that could not be checked is not a floor that is met (WPM-T883). -->
+                <span class="floor-warn" data-testid="cell-floor-unknown">
+                  <span aria-hidden="true">? </span>{t("cap.floorUnknown")}
+                </span>
               {/if}
             </td>
           {/each}
@@ -123,7 +128,8 @@
     display: block;
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
-    color: var(--muted);
+    /* Not `--muted`: on the tinted cells it falls below 4.5:1 (WCAG 1.4.3). */
+    color: var(--ink);
   }
   /* Tints are mixed into the panel colour so they read in light and dark themes alike. */
   .fits {

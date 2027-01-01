@@ -224,7 +224,12 @@ async fn a_planted_marker_never_leaks_to_logs_errors_audits_metrics_or_webhooks(
             .json(&json!({ "to": MARKER }))
             .await;
         assert_eq!(bad_status.status_code(), 422);
-        // Note: validation may say what values are allowed, never echo arbitrary attacker input.
+        // Validation says what the allowed moves are and does not repeat what was sent.
+        assert!(
+            !bad_status.text().contains(MARKER),
+            "the refusal repeats its input: {}",
+            bad_status.text()
+        );
         // Deliver the queued worker_hired webhook while remote returns 500 echoing MARKER.
         let now = Timestamp::now();
         let summary_500 = webhook_deliver::run(&ctx, now).await.expect("deliver 500");

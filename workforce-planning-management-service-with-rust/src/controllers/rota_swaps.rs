@@ -171,7 +171,7 @@ async fn request_swap_for(
             "{} asks you to take their on-call for {} from {} to {}.",
             requester.display_name, rota.name, payload.starts_on, payload.ends_on
         ),
-        serde_json::json!({ "rota_pid": rota.pid, "swap_request_pid": request }),
+        serde_json::json!({ "rota_pid": rota.pid, "swap_request_pid": request, "worker_pid": requester.pid }),
     )
     .await?;
     db::audit(
@@ -217,10 +217,11 @@ pub(crate) async fn request_my_swap(
     request_swap_for(&ctx, &caller, &worker, &rota, payload).await
 }
 
-/// Tell the other party how a request ended.
+/// Tell the other party how a request ended. `about` is whoever the message names (WPM-D295).
 async fn tell(
     tx: &mut sqlx::PgConnection,
     to: Uuid,
+    about: Uuid,
     rota: &rotas::Model,
     request: Uuid,
     message: String,
@@ -230,7 +231,7 @@ async fn tell(
         to,
         "swap_decided",
         &message,
-        serde_json::json!({ "rota_pid": rota.pid, "swap_request_pid": request }),
+        serde_json::json!({ "rota_pid": rota.pid, "swap_request_pid": request, "worker_pid": about }),
     )
     .await?;
     Ok(())
@@ -344,6 +345,7 @@ async fn accept_for(
     tell(
         &mut tx,
         request.requester_pid,
+        taker.pid,
         &rota,
         request.pid,
         format!(
@@ -402,6 +404,7 @@ async fn decline_for(
     tell(
         &mut tx,
         request.requester_pid,
+        taker.pid,
         &rota,
         request.pid,
         format!(
@@ -460,6 +463,7 @@ async fn cancel_for(
     tell(
         &mut tx,
         request.taker_pid,
+        requester.pid,
         &rota,
         request.pid,
         format!(

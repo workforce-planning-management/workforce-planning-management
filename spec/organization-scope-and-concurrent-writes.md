@@ -24,9 +24,20 @@ of the record is not disclosed.
 - The rule covers every controller that writes an organization's records (81 call sites in 19 controllers) and the worker record's
   read, update and status change, plus **every payroll run read and write** (`POST|GET /api/payroll-runs`, `GET /api/payroll-runs/{pid}`,
   `calculate`, `approve`, `pay`, `reopen`, `/payslips`, `/minimum-wage-check`, and `/overtime-check`) and benchmark comparison (`WPM-T666`):
-  deployment-wide token attribute personas (`is_org_unscoped`: `hr`, `payroll`, `svc`, `access=admin`) act across all organizations in list,
+  deployment-wide token attribute personas (`has_privileged_attrs`: `hr`, `payroll`, `svc`, `access=admin`) act across all organizations in list,
   detail, statutory checks, and transitions alike, while membership-scoped callers see and act only within their direct and inherited
   organizations (`404` outside; payslip masking and worker self-service unchanged). Sign-in off behaves as before: no scope.
+- **A record about a person is in that person's organization.** A review and its feedback, a training enrolment, a
+  development or succession record, a placement and its supervisor, an adjustment request, a 360° appraisal and its raters,
+  and a rota assignment are written only with the person's organization in the caller's scope. A succession candidate also
+  needs the plan's incumbent in scope, where the plan has one; a plan with no incumbent belongs to no organization.
+- **A rota names no assignee outside the caller's scope.** A shift belongs to no organization, so `GET /api/shifts` lists
+  each shift and its cover, which counts every seat, and names the assignments of the organizations a list would show the
+  caller, and the caller's own.
+- **A role in an organization reaches that organization (WPM-D312).** On a read that only an HR or payroll role by
+  membership opened (the *Privileged* reads of [auth.md](auth.md)), the caller's scope is the organizations where they hold
+  such a role, and what those contain; a plain membership elsewhere adds nothing. Another person's organization memberships
+  are read the same way: by an `org_admin`, `hr_admin` or `payroll_admin`, for those organizations only.
 - **WPM-D259 — Government audit goes through an anonymous compliance inspector, not a wider persona (the owner's decision,
   2026-12-10, WPM-T743).** The minimum-wage and overtime checks keep this rule (a `payroll` persona acts across organizations). A
   government entity audits through the separate `payroll_compliance_inspector` role (WPM-R316), which reads anonymous aggregates of
@@ -39,8 +50,19 @@ of the record is not disclosed.
   by membership sees their own organizations in each, as before. **Where the single record is read by membership alone, so is its list**, whatever the token:
   rotas, groups, announcements, movements, resignations, flexible working, conversion plans, funding, pay-information and payslip queries, plans, capacity and key-person
   risk. The equality-monitoring summary also stays with membership. The occupational-health persona is not in the decision, so these lists show it its own organizations.
+- **A view counts what its caller sees.** The workforce-intelligence `overview`, `capability`, `capability-analysis`,
+  `metrics`, `insights`, `succession` and `pipelines` views count the people, plans, vacancies, placements and pipeline
+  subjects of the organizations a list would show the caller (`controllers::list_scope`); a manager outside them is not
+  named. `metrics`, `insights` and `GET /api/succession-plans/gaps` take `?organization=` to count one; an organization
+  outside the caller's scope is `404`. The sittings of an application are read within its vacancy's organization (`404`
+  outside). Payroll runs are read by the same four personas across organizations; occupational health sees those of its
+  memberships. *Acceptance:* `tests/enforcement_org_scope.rs` reads each of these over two organizations.
 - A deployment-wide stream, the audit trails, the retention report and sweep, and another person's organization memberships are
   for the unscoped personas, or for the person themselves; a membership-scoped caller is refused with `403`.
+
+*Acceptance (records about a person):* `tests/enforcement_org_scope.rs` tries each of these writes about a person of another
+organization (`404`) and of the caller's own, reads a shift of each, and reads an audit trail, an applicant's export and
+somebody's memberships as the HR administrator of one organization who is a member of the other.
 
 *Acceptance (lists):* `tests/enforcement_org_scope.rs` reads every list named above as each of the four personas with no membership, who see both of two
 organizations, and as HR by membership, who sees one; compliance is read by the personas only, since its counts are for them. The same test holds that a group's list stays
@@ -70,7 +92,8 @@ reason of a worker's leave requests is scrubbed (WPM-D22).
 
 A pulse-survey result also follows the repo's complementary-suppression rule (WPM-D35): where the total is shown, what it holds
 beyond the shown departments is nothing or at least the floor; further departments, smallest first, and failing that the total,
-are hidden until it is, so hidden departments cannot be worked out by subtraction (WPM-T730). Wellbeing uptake is for HR.
+are hidden until it is, so hidden departments cannot be worked out by subtraction (WPM-T730). Wellbeing uptake is for HR,
+counts the organizations where the reader holds that role, and withholds a small group (WPM-D313).
 
 *Acceptance:* `tests/enforcement/subject_access.rs` (the worker, a service token, an administrator and an HR-and-payroll caller
 get the full export; HR alone and an HR admin by membership get a masked one with the salary redacted and the money sections withheld; payroll alone and a stranger do not; with the new gate removed the
@@ -117,6 +140,15 @@ their control, and because the tests and the demo depend on an HR or service tok
 membership would make every operator hold a membership in every organization. A list asks the same question as its record (WPM-T819): a
 persona who may open each record was told that there were none, which reads as "nobody", not as "not shown to you". **Rejected:** scoping the operators as well (an
 operator would need a membership per organization); a `403` outside scope (it would say the record exists).
+
+### WPM-D312 — A role in one organization does not travel with a plain membership of another (2026-12-31)
+
+A read for HR and payroll is opened by holding the role somewhere, and was then scoped by every membership, so an HR
+administrator of one organization who was also a member of a second read the second's applicants and audit trail. The guard
+now records that a role opened the request, and the scope is taken from the memberships that hold it. **The owner may change
+this**: a deployment that serves one family of organizations, and wants any membership to widen an HR reader's view, would
+give that person the role in each. **Rejected:** asking each of the privileged handlers to check the role (one that forgot
+would be open).
 
 ### WPM-D243 — Subject access follows the record-level rules, not the masked fallback
 

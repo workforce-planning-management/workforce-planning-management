@@ -9700,3 +9700,64 @@ tests for reminders, snapshots and forecasts. The fixes and tests are local.
   were not run. For an integration check, approve and complete a synthetic
   worker's conversion to a different department, then check the engagement,
   department and absence of another proposal after reloading the worker.
+
+## Audit of 2026-12-31 (report `docs/audits/2026-12-31.md`, on branch `audit/2026-12-31`), fixed 2026-12-31
+
+Red-first tests unless an entry says otherwise. Not run: a live authentication service or identity provider, the Redis, chaos
+and Keycloak suites, and no native speaker has reviewed the new interface strings.
+
+- [x] (2026-12-31) WPM-T859 **Scenario supply shared per unit and date; unknown stays unknown; FTE against FTE.** *(WPM-R261, WPM-R337)*
+- [x] (2026-12-31) WPM-T860 **Levers that cannot act are named.** *(WPM-D284, WPM-R337)* Unit cost, skill pool and observed lag
+      were added by WPM-T924. Left: a freeze by position state.
+- [x] (2026-12-31) WPM-T861 **Published versions are unchangeable** (migration 166); adoption re-checks; a copy keeps the target
+      organization; unreadable levers are an error. *(WPM-D212)*
+- [x] (2026-12-31) WPM-T862 **Forecast accuracy counts only what came after publication.** *(WPM-R265)* Scoring supply after levers
+      was added by WPM-T925.
+- [x] (2026-12-31) WPM-T863 **Cost export as a run rate**, budgets once, exclusions counted. *(WPM-D285, WPM-R264)* Left: a cost
+      forecast by scenario version and a coding structure (WPM-R164).
+- [x] (2026-12-31) WPM-T864 **A budget re-import keeps the newest figure** and records replaced ones. *(WPM-R264)*
+- [x] (2026-12-31) WPM-T865 **Pay scale resolution is per organization.** *(WPM-R254)*
+- [x] (2026-12-31) WPM-T866 **Analysis figures:** currency, vacancy and pay-point unknowns, first day out, payroll read.
+      *(WPM-R256, WPM-D287)*
+- [x] (2026-12-31) WPM-T868 **Slack, floors, suggestions and internal-first** (migration 167). *(WPM-R258, WPM-R259, WPM-D286)*
+- [x] (2026-12-31) WPM-T869 **Typed actuals name a demand source**, and a correction keeps the old figure in the audit. *(WPM-R260)*
+- [x] (2026-12-31) WPM-T870 **Reservation and demand-reference checks**; some keyed requests keep nothing. *(WPM-R132)*
+- [x] (2026-12-31) WPM-T875 **The public concern-route directory can be read without signing in** when the setting is on. *(WPM-R298)*
+- [x] (2026-12-31) WPM-T876 **A temporary cover can be ended or corrected**; days are counted once. *(WPM-D289)*
+- [x] (2026-12-31) WPM-T877 **Overtime uses the seat held in the period**; a withdrawn notice cancels its leaver records.
+- [x] (2026-12-31) WPM-T878 **Webhook replay, bargaining hiring states, funding unknown, flow checks and settings documents.**
+      FTE is not reported: a requisition holds none.
+- [x] (2026-12-31) WPM-T879 **Requisition stages after they are turned off**, history that starts part way, and seed rows.
+- [x] (2026-12-31) WPM-T880 **The interface's session exchange and sign-out carry the CSRF token.** *(WPM-D290)*
+- [x] (2026-12-31) WPM-T881 **Scenario versions on screen keep levers and compare across plans.** *(WPM-R261)*
+- [x] (2026-12-31) WPM-T882 **Planned versus actual covers a chosen period.** *(WPM-R260)*
+- [x] (2026-12-31) WPM-T883 **Unknowns said on signals, heatmap and overview; the overview is scoped.** *(WPM-R258, WPM-R259, WPM-R266)*
+- [x] (2026-12-31) WPM-T884 **Analysis cost only with a named currency.** *(WPM-R256)*
+- [x] (2026-12-31) WPM-T885 **Stale records cleared, failed reads said, month fields, notes.** *(WPM-R326)*
+- [x] (2026-12-31) WPM-T886 **Coverage tests assert what is shown.** *(WPM-D268, WPM-R327)*
+- [x] (2026-12-31) WPM-T890 **The trace counts what was built.** *(WPM-R251)*
+- [x] (2026-12-31) WPM-T891 **Recovery scripts and their evidence.** *(WPM-R117, WPM-R335)*
+- [x] (2026-12-31) WPM-T892 **A refusal does not repeat its input, and CSV goldens come from the export code.** *(WPM-R122)*
+- [x] (2026-12-31) WPM-T893 **Wider guards** for scoring words, logging forms, chained routes and package names. *(WPM-R99, WPM-R252)*
+- [x] (2026-12-31) WPM-T894 **Current documents.** *(WPM-R90)*
+- [x] (2026-12-31) WPM-T920 **The backup and erasure-ledger scripts read `DB_URL_FILE`.** *(WPM-D279)*
+- [x] (2026-12-31) WPM-T921 **A month's reallocation suggestions add up.** *(WPM-R259, WPM-D304)*
+- [x] (2026-12-31) WPM-T922 **A service's own reservation counts toward its floor.** *(WPM-R258, WPM-D305)*
+- [x] (2026-12-31) WPM-T923 **One name for a programme demand reference.** *(WPM-R258, WPM-D308)*
+- [x] (2026-12-31) WPM-T924 **Scenario levers:** observed lag, budget with unit costs, skill pools, hires that stay.
+      *(WPM-R261, WPM-D306, WPM-D307, WPM-D309)*
+- [x] (2026-12-31) WPM-T925 **Forecast accuracy scores the supply after levers.** *(WPM-R265)*
+- [~] WPM-T926 (2026-12-31) **The audit chain task signs and checks an anchor.** *(WPM-R271)* Left: sending anchors to a sink at
+      an interval.
+- [x] (2026-12-31) WPM-T927 **Reference errors quote nothing; the cost export is in the access matrix.**
+- [x] (2026-12-31) WPM-T930 **Scenario comparison shows what differs.** *(WPM-R261, WPM-R337, WPM-D300)*
+- [x] (2026-12-31) WPM-T931 **Capacity screens say unknown and withheld.** *(WPM-R259, WPM-R260, WPM-D303)*
+- [x] (2026-12-31) WPM-T932 **Temporary cover on the positions screen.** *(WPM-R291, WPM-D131, WPM-D302)*
+- [x] (2026-12-31) WPM-T933 **The CEO dashboard says which organizations it covers.** *(WPM-R48, WPM-D301)*
+- [x] (2026-12-31) WPM-T934 **The interface's copy of the API description follows the service.**
+- [x] (2026-12-31) WPM-T910 **The public findings of the 2026-12-25 second pass.** *(WPM-D310, WPM-D311)* Overtime is read from the post
+      held in the period; a return to work closes the earlier leaver records; a hire who never started is dated at the hire date;
+      a late-recorded leaver is counted; pay of exactly the monthly floor is not below; leaver, consultation and sign-in faults
+      in the browser client; images published by revision with version tags last; released migrations compared with the newest
+      tag; indexes (migration 170); retention, restore, advisory, calendar, documentation, matcher and mobile fixes. Not run: a
+      GitHub workflow, a real release, or a physical device.

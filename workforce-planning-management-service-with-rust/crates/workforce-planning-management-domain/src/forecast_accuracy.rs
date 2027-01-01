@@ -27,8 +27,8 @@ pub struct ForecastPoint {
     pub unit: String,
     /// Forecast target date (matched to actuals by calendar `(year, month)`).
     pub target_on: Date,
-    /// Forecast headcount.
-    pub forecast_headcount: i64,
+    /// Forecast headcount, or `None` where the forecast was worked out in FTE alone.
+    pub forecast_headcount: Option<i64>,
     /// Forecast FTE in hundredths (`100` = `1.00` FTE), or `None` when not recorded.
     pub forecast_fte_centi: Option<i64>,
 }
@@ -67,14 +67,14 @@ pub struct MonthComparison {
     pub target_on: Date,
     /// Actual snapshot date matched for this month.
     pub snapshot_as_of: Date,
-    /// Forecast headcount.
-    pub forecast_headcount: i64,
+    /// Forecast headcount (`None` if the forecast has none).
+    pub forecast_headcount: Option<i64>,
     /// Actual headcount.
     pub actual_headcount: i64,
-    /// Signed headcount error (`actual - forecast`).
-    pub headcount_error: i64,
-    /// Absolute headcount error (`|actual - forecast|`).
-    pub abs_headcount_error: i64,
+    /// Signed headcount error (`actual - forecast`), or `None` when forecast headcount is unknown.
+    pub headcount_error: Option<i64>,
+    /// Absolute headcount error, or `None` when forecast headcount is unknown.
+    pub abs_headcount_error: Option<i64>,
     /// Forecast FTE in hundredths (`None` if not recorded in the forecast).
     pub forecast_fte_centi: Option<i64>,
     /// Actual FTE in hundredths.
@@ -95,7 +95,8 @@ pub struct UnitAccuracy {
     /// Number of distinct calendar months compared for this unit.
     pub months_compared: usize,
     /// Mean absolute headcount error in hundredths (`100` = `1.00` person), or `None` when
-    /// `status == AccuracyStatus::InsufficientHistory`.
+    /// `status == AccuracyStatus::InsufficientHistory` or fewer than `min_months_required`
+    /// matched months carried a forecast headcount.
     pub mae_headcount_centi: Option<i64>,
     /// Mean absolute FTE error in hundredths (`100` = `1.00` FTE), or `None` when
     /// `status == AccuracyStatus::InsufficientHistory` or fewer than `min_months_required`
@@ -171,21 +172,28 @@ fn summarize_unit(
         let mut sum_abs_hc_centi = 0_i64;
         let mut sum_abs_fte_centi = 0_i64;
         let mut fte_count = 0_usize;
+        let mut hc_count = 0_usize;
         for c in &comparisons {
-            let hc_centi = c.abs_headcount_error.checked_mul(100_i64)?;
-            sum_abs_hc_centi = sum_abs_hc_centi.checked_add(hc_centi)?;
+            if let Some(ah) = c.abs_headcount_error {
+                sum_abs_hc_centi = sum_abs_hc_centi.checked_add(ah.checked_mul(100_i64)?)?;
+                hc_count = hc_count.checked_add(1_usize)?;
+            }
             if let Some(af) = c.abs_fte_centi_error {
                 sum_abs_fte_centi = sum_abs_fte_centi.checked_add(af)?;
                 fte_count = fte_count.checked_add(1_usize)?;
             }
         }
-        let mae_hc = rounded_mean(sum_abs_hc_centi, months_compared)?;
+        let mae_hc = if hc_count >= threshold {
+            Some(rounded_mean(sum_abs_hc_centi, hc_count)?)
+        } else {
+            None
+        };
         let mae_fte = if fte_count >= threshold {
             Some(rounded_mean(sum_abs_fte_centi, fte_count)?)
         } else {
             None
         };
-        (AccuracyStatus::Measured, Some(mae_hc), mae_fte)
+        (AccuracyStatus::Measured, mae_hc, mae_fte)
     };
     Some(UnitAccuracy {
         unit,
@@ -203,12 +211,15 @@ fn summarize_unit(
 /// - Each `(unit, year, month)` is counted at most once (latest `target_on` in the month
 ///   if multiple forecast lines share a month; nearest snapshot `as_of` in the same
 ///   calendar month, breaking ties in favour of the later snapshot).
+/// - Only what came after `published_on` is scored: a target date on or before it had already
+///   passed, and a snapshot taken on or before it was known.
 /// - Returns `None` only on integer overflow.
 #[must_use]
 pub fn evaluate_accuracy(
     forecasts: &[ForecastPoint],
     actuals: &[ActualSnapshot],
     min_months: usize,
+    published_on: Date,
 ) -> Option<ForecastAccuracyReport> {
     let threshold = min_months.max(1_usize);
 
@@ -226,7 +237,7 @@ pub fn evaluate_accuracy(
     }
 
     let mut actuals_by_ym: BTreeMap<(String, i16, i8), Vec<&ActualSnapshot>> = BTreeMap::new();
-    for snap in actuals {
+    for snap in actuals.iter().filter(|s| s.as_of > published_on) {
         actuals_by_ym
             .entry((snap.unit.clone(), snap.as_of.year(), snap.as_of.month()))
             .or_default()
@@ -240,14 +251,22 @@ pub fn evaluate_accuracy(
     for (unit, month_forecasts) in forecast_by_unit {
         let mut comparisons = Vec::new();
         for ((year, month), fc) in month_forecasts {
+            if fc.target_on <= published_on {
+                continue;
+            }
             let Some(candidates) = actuals_by_ym.get(&(unit.clone(), year, month)) else {
                 continue;
             };
             let Some(actual) = nearest_snapshot(candidates, fc.target_on) else {
                 continue;
             };
-            let hc_err = actual.actual_headcount.checked_sub(fc.forecast_headcount)?;
-            let abs_hc_err = hc_err.checked_abs()?;
+            let (hc_err, abs_hc_err) = match fc.forecast_headcount {
+                Some(forecast) => {
+                    let err = actual.actual_headcount.checked_sub(forecast)?;
+                    (Some(err), Some(err.checked_abs()?))
+                }
+                None => (None, None),
+            };
             let (fte_err, abs_fte_err) = match fc.forecast_fte_centi {
                 Some(f_fte) => {
                     let err = actual.actual_fte_centi.checked_sub(f_fte)?;
@@ -306,13 +325,13 @@ mod tests {
             ForecastPoint {
                 unit: "care".into(),
                 target_on: d(2027, 1, 31),
-                forecast_headcount: 20,
+                forecast_headcount: Some(20),
                 forecast_fte_centi: Some(1900),
             },
             ForecastPoint {
                 unit: "care".into(),
                 target_on: d(2027, 2, 28),
-                forecast_headcount: 22,
+                forecast_headcount: Some(22),
                 forecast_fte_centi: Some(2100),
             },
         ];
@@ -330,7 +349,8 @@ mod tests {
                 actual_fte_centi: 1950,
             },
         ];
-        let report = evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS).unwrap();
+        let report =
+            evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS, d(2026, 12, 31)).unwrap();
         assert_eq!(report.measured_units, 0);
         assert_eq!(report.insufficient_history_units, 1);
         let u = &report.units[0];
@@ -349,19 +369,19 @@ mod tests {
             ForecastPoint {
                 unit: "nursing".into(),
                 target_on: d(2027, 1, 31),
-                forecast_headcount: 10,
+                forecast_headcount: Some(10),
                 forecast_fte_centi: Some(950),
             },
             ForecastPoint {
                 unit: "nursing".into(),
                 target_on: d(2027, 2, 28),
-                forecast_headcount: 12,
+                forecast_headcount: Some(12),
                 forecast_fte_centi: Some(1150),
             },
             ForecastPoint {
                 unit: "nursing".into(),
                 target_on: d(2027, 3, 31),
-                forecast_headcount: 11,
+                forecast_headcount: Some(11),
                 forecast_fte_centi: Some(1050),
             },
         ];
@@ -385,7 +405,8 @@ mod tests {
                 actual_fte_centi: 1150,
             },
         ];
-        let report = evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS).unwrap();
+        let report =
+            evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS, d(2026, 12, 31)).unwrap();
         assert_eq!(report.measured_units, 1);
         assert_eq!(report.insufficient_history_units, 0);
         let u = &report.units[0];
@@ -393,9 +414,33 @@ mod tests {
         assert_eq!(u.months_compared, 3);
         assert_eq!(u.mae_headcount_centi, Some(100));
         assert_eq!(u.mae_fte_centi, Some(100));
-        assert_eq!(u.comparisons[0].headcount_error, 2);
-        assert_eq!(u.comparisons[1].headcount_error, -1);
-        assert_eq!(u.comparisons[1].abs_headcount_error, 1);
+        assert_eq!(u.comparisons[0].headcount_error, Some(2));
+        assert_eq!(u.comparisons[1].headcount_error, Some(-1));
+        assert_eq!(u.comparisons[1].abs_headcount_error, Some(1));
+    }
+
+    #[test]
+    fn a_forecast_with_no_headcount_is_scored_in_fte_alone() {
+        let months = [d(2027, 1, 31), d(2027, 2, 28), d(2027, 3, 31)];
+        let forecasts = months.map(|target_on| ForecastPoint {
+            unit: "care".into(),
+            target_on,
+            forecast_headcount: None,
+            forecast_fte_centi: Some(800),
+        });
+        let actuals = months.map(|as_of| ActualSnapshot {
+            unit: "care".into(),
+            as_of,
+            actual_headcount: 9,
+            actual_fte_centi: 750,
+        });
+        let report =
+            evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS, d(2026, 12, 31)).unwrap();
+        let u = &report.units[0];
+        assert_eq!(u.status, AccuracyStatus::Measured);
+        assert_eq!(u.mae_headcount_centi, None);
+        assert_eq!(u.mae_fte_centi, Some(50));
+        assert_eq!(u.comparisons[0].headcount_error, None);
     }
 
     #[test]
@@ -404,19 +449,19 @@ mod tests {
             ForecastPoint {
                 unit: "ops".into(),
                 target_on: d(2027, 1, 31),
-                forecast_headcount: 10,
+                forecast_headcount: Some(10),
                 forecast_fte_centi: None,
             },
             ForecastPoint {
                 unit: "ops".into(),
                 target_on: d(2027, 2, 28),
-                forecast_headcount: 10,
+                forecast_headcount: Some(10),
                 forecast_fte_centi: None,
             },
             ForecastPoint {
                 unit: "ops".into(),
                 target_on: d(2027, 3, 31),
-                forecast_headcount: 10,
+                forecast_headcount: Some(10),
                 forecast_fte_centi: None,
             },
         ];
@@ -440,7 +485,8 @@ mod tests {
                 actual_fte_centi: 900,
             },
         ];
-        let report = evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS).unwrap();
+        let report =
+            evaluate_accuracy(&forecasts, &actuals, DEFAULT_MIN_MONTHS, d(2026, 12, 31)).unwrap();
         let u = &report.units[0];
         assert_eq!(u.status, AccuracyStatus::Measured);
         assert_eq!(u.mae_headcount_centi, Some(0));
@@ -453,13 +499,13 @@ mod tests {
             ForecastPoint {
                 unit: "alpha".into(),
                 target_on: d(2027, 1, 15),
-                forecast_headcount: 5,
+                forecast_headcount: Some(5),
                 forecast_fte_centi: Some(500),
             },
             ForecastPoint {
                 unit: "beta".into(),
                 target_on: d(2027, 1, 15),
-                forecast_headcount: 8,
+                forecast_headcount: Some(8),
                 forecast_fte_centi: Some(800),
             },
         ];
@@ -477,13 +523,42 @@ mod tests {
                 actual_fte_centi: 600,
             },
         ];
-        let report = evaluate_accuracy(&forecasts, &actuals, 1).unwrap();
+        let report = evaluate_accuracy(&forecasts, &actuals, 1, d(2026, 12, 31)).unwrap();
         assert_eq!(report.units.len(), 2);
         assert_eq!(report.units[0].unit, "alpha");
-        assert_eq!(report.units[0].comparisons[0].snapshot_as_of, d(2027, 1, 16));
+        assert_eq!(
+            report.units[0].comparisons[0].snapshot_as_of,
+            d(2027, 1, 16)
+        );
         assert_eq!(report.units[0].mae_headcount_centi, Some(100));
         assert_eq!(report.units[1].unit, "beta");
         assert_eq!(report.units[1].status, AccuracyStatus::InsufficientHistory);
         assert_eq!(report.units[1].months_compared, 0);
+    }
+
+    #[test]
+    fn what_had_passed_or_was_known_at_publication_is_not_scored() {
+        let point = |m: i8| ForecastPoint {
+            unit: "care".into(),
+            target_on: d(2027, m, 20),
+            forecast_headcount: Some(1),
+            forecast_fte_centi: Some(100),
+        };
+        let snap = |m: i8, day: i8| ActualSnapshot {
+            unit: "care".into(),
+            as_of: d(2027, m, day),
+            actual_headcount: 1,
+            actual_fte_centi: 100,
+        };
+        // Published 10 March: January and February had passed, and March's snapshot of the 5th was known.
+        let report = evaluate_accuracy(
+            &[point(1), point(2), point(3), point(4)],
+            &[snap(1, 20), snap(2, 20), snap(3, 5), snap(4, 20)],
+            1,
+            d(2027, 3, 10),
+        )
+        .unwrap();
+        assert_eq!(report.units[0].months_compared, 1);
+        assert_eq!(report.units[0].comparisons[0].month, 4);
     }
 }

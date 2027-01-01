@@ -59,6 +59,7 @@ WORKFORCE_PLANNING_MANAGEMENT_RELEASE_SIGNING_KEY_FILE="${work}/release_key" \
   --tag "$tag" \
   --skip-build \
   --skip-scan \
+  --allow-dirty \
   --signer-identity "ephemeral-indep@example.org"
 
 cp -a "${work}/bundle/." "${work}/transfer/"

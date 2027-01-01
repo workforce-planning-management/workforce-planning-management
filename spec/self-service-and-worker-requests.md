@@ -56,7 +56,8 @@ workforce and the quality of that data (WPM-D74).
 - Held in its own table, readable and writable **by the worker only**. **No one else reads an individual's
   declaration**: not the manager, not HR, not payroll.
 - The only output is an **aggregate** (per department and category), with small groups withheld below a
-  floor the deployer sets (default 10), and a **completeness** figure (how many have declared) that
+  floor the deployer sets (default 10), together with whatever else it takes for a withheld count not to follow from the
+  number who answered (every offered value is listed, at zero where nobody chose it), and a **completeness** figure (how many have declared) that
   names no value. That feeds the adverse-impact check of the equality impact assessment
   ([equality-impact/template.md](equality-impact/template.md), WPM-R100) as a grouping the deployer
   chooses.

@@ -22,7 +22,7 @@ Which scheme a buyer requires was not confirmed from a primary source (WPM-T574)
 | One deployment, one database (`WORKFORCE_PLANNING_MANAGEMENT_DEPLOYMENT_ID`, WPM-R277) | Built 2026-12-11 (WPM-T603): a service with another name, or none, does not start against a bound database |
 | Export endpoints | **Built**: six, listed in section 4. A whole-organization export (WPM-R273) is **not built** |
 | Requiring MFA in the token (WPM-R269) | **Part built** for every request on the OIDC build (WPM-T579); not checked against an Entra tenant |
-| The audit chain anchored outside the database (WPM-R271) | **Not built** (WPM-T588) |
+| The audit chain anchored outside the database (WPM-R271) | **Part built** (WPM-T588, T926, 2026-12-31): `task verify_audit_chain` signs an anchor of the head and checks the chain against one; nothing sends an anchor to a sink on a schedule, so keeping them outside the database is the operator's |
 | Application-level column encryption (WPM-R270) | **Not built** |
 | The supplier's hosting | **Not in this repository.** Section 5 lists what the supplier must put in scope |
 

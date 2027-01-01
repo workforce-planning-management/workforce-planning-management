@@ -11,6 +11,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The weekly scan asks for the released image under its real tag, and checks all Rust features and the npm packages.
+
+- A release publishes by commit, signs and verifies, and adds the version tags last; a released version is not replaced.
+
+- A change to a migration that any release has shipped fails CI; `restore.sh` says what to run when the backup is older
+  than the program.
+
+- `backup.sh` and `export-erasure-ledger.sh` choose the database as the service does, and refuse when `DB_URL` and
+  `DATABASE_URL` differ (WPM-T891).
+
+- The restore drill checks that the backup it takes is encrypted (WPM-T891).
+
+- The breach-scoping queries find the financial cost export and reads of payroll exceptions (WPM-T893).
+
+- The upgrade runbook lists migrations to 168 and says 157 changes data (WPM-T894).
+
+- The privacy notices name the second sign-in cookie, `__Host-mxi_csrf`.
+
 - The documentation site's combined sitemap list now includes each locale's search page.
   The individual sitemaps already included them (WPM-T727).
 
@@ -76,6 +94,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   publishing. **Not yet used for a tagged release.**
 
 ### Changed
+
+- The requirements trace no longer counts a specified or left-out requirement as built (WPM-T890).
 
 - Workforce planning supply and cost projections (`src/controllers/planning/{staff,forecast,cost}.rs`)
   now compute directly over SQL-grouped `WeightedPerson` counts instead of repeating one `Person`

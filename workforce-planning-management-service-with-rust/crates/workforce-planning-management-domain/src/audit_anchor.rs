@@ -125,7 +125,8 @@ pub fn sign_anchor(
         return Err("entry_hash must be 64 lowercase hexadecimal characters".to_string());
     }
     let kid = key_id.trim();
-    if !(1_usize..=64_usize).contains(&kid.chars().count()) || kid.chars().any(char::is_whitespace) {
+    if !(1_usize..=64_usize).contains(&kid.chars().count()) || kid.chars().any(char::is_whitespace)
+    {
         return Err("key_id must be 1 to 64 non-whitespace characters".to_string());
     }
     if key.len() < MIN_KEY_BYTES {
@@ -218,7 +219,10 @@ mod tests {
         let h2 = "b".repeat(64);
         let anchor = sign_anchor(42, &h1, ts(), "siem-k1", KEY).expect("signed anchor");
         assert!(verify_signature(&anchor, KEY));
-        assert!(!verify_signature(&anchor, b"wrong-key-of-sufficient-length!!"));
+        assert!(!verify_signature(
+            &anchor,
+            b"wrong-key-of-sufficient-length!!"
+        ));
 
         // Consistent at head and when chain has grown past anchor.
         assert_eq!(

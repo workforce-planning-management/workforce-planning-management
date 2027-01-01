@@ -3,8 +3,9 @@
 //! It **reconciles** rather than replaying events: for each worker it works out the SCIM `User` that should exist today
 //! ([`crate::rules::scim`]), compares its fingerprint with what was last sent, and creates or replaces the user only when it
 //! differs. That makes it idempotent, self-healing after an outage and independent of the event transport (the outbox exists
-//! under only one of them). A failure is recorded as a status code and retried with back-off; no body, name or contact detail
-//! is kept. Managers are sent first so the Enterprise `manager` can carry the provider's own id.
+//! under only one of them). A failure is recorded as a status code; a transient one is retried with back-off, and a refusal holds
+//! back the body refused and nothing else (WPM-D288). No body, name or contact detail is kept. Managers are sent first so the
+//! Enterprise `manager` can carry the provider's own id. `retry_held:true` releases every held row to be sent once more.
 //!
 //! Settings: `WORKFORCE_PLANNING_MANAGEMENT_SCIM_BASE_URL` (https, or http to this machine), `WORKFORCE_PLANNING_MANAGEMENT_SCIM_TOKEN` (a bearer token, never logged or stored),
 //! `WORKFORCE_PLANNING_MANAGEMENT_SCIM_ORGANIZATION` (optional: only this organization's workers).
@@ -18,8 +19,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use crate::db;
 use crate::models::_entities::{scim_pushes, workers};
-use crate::rules::scim::{self, Employment, Step};
+use crate::rules::scim::{self, Employment, Gate, Step};
 use crate::rules::webhook::Disposition;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 
@@ -65,6 +67,10 @@ pub struct Summary {
     pub rejected: usize,
     /// Deferred pushes that ran out of retries and were marked given up (WPM-D197).
     pub given_up: usize,
+    /// Pushes refused or given up on before, and not sent this run.
+    pub held: usize,
+    /// The provider refused the token (`401`), and the run stopped there.
+    pub credentials_refused: bool,
 }
 
 /// The settings from the environment, or why there are none.
@@ -165,7 +171,9 @@ async fn create(http: &reqwest::Client, cfg: &Config, body: &Value, external_id:
         Ok(r) if r.status() == reqwest::StatusCode::CONFLICT => {
             match find(http, cfg, external_id).await {
                 Found::User(id) => replace_only(http, cfg, &id, body).await,
-                Found::Nobody | Found::Unknown => failure(reqwest::StatusCode::CONFLICT),
+                Found::Nobody => failure(reqwest::StatusCode::CONFLICT),
+                Found::Refused(status) => failure(status),
+                Found::Unknown => transport_failure("HTTP 409, and the lookup gave no answer"),
             }
         }
         Ok(r) => failure(r.status()),
@@ -178,6 +186,8 @@ enum Found {
     User(String),
     /// The provider answered, and has no such user.
     Nobody,
+    /// The provider refused the token.
+    Refused(reqwest::StatusCode),
     /// No usable answer.
     Unknown,
 }
@@ -195,6 +205,9 @@ async fn find(http: &reqwest::Client, cfg: &Config, external_id: &str) -> Found 
         .await;
     let answer = match sent {
         Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+        Ok(r) if scim::is_access_refusal(Some(r.status().as_u16())) => {
+            return Found::Refused(r.status());
+        }
         _ => None,
     };
     let Some(answer) = answer else {
@@ -222,6 +235,7 @@ async fn leave_gone(
     match find(http, cfg, external_id).await {
         Found::User(id) => replace_only(http, cfg, &id, body).await,
         Found::Nobody => Outcome::Missing,
+        Found::Refused(status) => failure(status),
         Found::Unknown => transport_failure("HTTP 404"),
     }
 }
@@ -229,7 +243,7 @@ async fn leave_gone(
 /// Replace a user just looked up; one that is missing after all is a failure, to be tried again.
 async fn replace_only(http: &reqwest::Client, cfg: &Config, id: &str, body: &Value) -> Outcome {
     match replace(http, cfg, id, body).await {
-        Outcome::Missing => failure(reqwest::StatusCode::NOT_FOUND),
+        Outcome::Missing => transport_failure("HTTP 404"),
         outcome => outcome,
     }
 }
@@ -250,42 +264,94 @@ async fn replace(http: &reqwest::Client, cfg: &Config, id: &str, body: &Value) -
     }
 }
 
-/// What to keep after a push: the provider's id, the fingerprint, when it was sent, the failures, the next try, the reason, and the status.
-type Saved = (
-    Option<String>,
-    Option<String>,
-    Option<Timestamp>,
-    i32,
-    Option<Timestamp>,
-    Option<String>,
-    &'static str,
-);
+/// What to keep after a push.
+struct Saved {
+    scim_id: Option<String>,
+    /// The fingerprint the provider holds, as far as is known.
+    body_hash: Option<String>,
+    pushed_at: Option<Timestamp>,
+    attempts: i32,
+    next_attempt_at: Option<Timestamp>,
+    last_error: Option<String>,
+    status: &'static str,
+    /// The fingerprint of the body that failed.
+    failed_hash: Option<String>,
+}
+
+impl Saved {
+    fn delivered(scim_id: Option<String>, sent: String, at: Timestamp) -> Self {
+        Self {
+            scim_id,
+            body_hash: Some(sent),
+            pushed_at: Some(at),
+            attempts: 0,
+            next_attempt_at: None,
+            last_error: None,
+            status: "delivered",
+            failed_hash: None,
+        }
+    }
+}
 
 async fn save(ctx: &AppContext, worker: Uuid, saved: Saved) -> Result<scim_pushes::Model> {
-    let (scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error, status) = saved;
     // One row per worker (`worker_pid` is unique): the first push inserts it, every later one updates it in place.
     Ok(sqlx::query_as!(
         scim_pushes::Model,
-        r#"INSERT INTO scim_pushes (pid, worker_pid, scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        r#"INSERT INTO scim_pushes (pid, worker_pid, scim_id, body_hash, pushed_at, attempts, next_attempt_at, last_error, status,
+                                    failed_hash)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            ON CONFLICT (worker_pid) DO UPDATE
               SET scim_id = EXCLUDED.scim_id, body_hash = EXCLUDED.body_hash, pushed_at = EXCLUDED.pushed_at,
                   attempts = EXCLUDED.attempts, next_attempt_at = EXCLUDED.next_attempt_at,
-                  last_error = EXCLUDED.last_error, status = EXCLUDED.status
+                  last_error = EXCLUDED.last_error, status = EXCLUDED.status, failed_hash = EXCLUDED.failed_hash
            RETURNING created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, scim_id, body_hash,
-                     pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error, status"#,
+                     pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error, status,
+                     failed_hash"#,
         Uuid::new_v4(),
         worker,
-        scim_id,
-        body_hash,
-        pushed_at.map(SqlTimestamp),
-        attempts,
-        next_attempt_at.map(SqlTimestamp),
-        last_error,
-        status,
+        saved.scim_id,
+        saved.body_hash,
+        saved.pushed_at.map(SqlTimestamp),
+        saved.attempts,
+        saved.next_attempt_at.map(SqlTimestamp),
+        saved.last_error,
+        saved.status,
+        saved.failed_hash,
     )
     .fetch_one(crate::db::pool(ctx))
     .await?)
+}
+
+/// Release every held push (an organization's, when set) so the next run sends it once more, each release audited (WPM-D288).
+///
+/// # Errors
+///
+/// A database error.
+pub async fn release_held(ctx: &AppContext, organization: Option<&str>) -> Result<usize> {
+    let mut tx = db::pool(ctx).begin().await?;
+    let released = sqlx::query_scalar!(
+        "UPDATE scim_pushes s
+            SET status = 'pending', attempts = 0, next_attempt_at = NULL, failed_hash = NULL, updated_at = now()
+           FROM workers w
+          WHERE w.pid = s.worker_pid AND s.status IN ('rejected', 'given_up') AND ($1::text IS NULL OR w.organization_ref = $1)
+          RETURNING s.worker_pid",
+        organization,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for worker in &released {
+        db::audit(
+            &mut tx,
+            "worker",
+            *worker,
+            "scim_push_released",
+            Some("task:scim_push"),
+            None,
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(released.len())
 }
 
 /// Every worker, or an organization's, soft-deleted ones too: a deleted record is deprovisioned.
@@ -322,7 +388,8 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
     let mut state: BTreeMap<Uuid, scim_pushes::Model> = sqlx::query_as!(
         scim_pushes::Model,
         r#"SELECT created_at AS "created_at: _", updated_at AS "updated_at: _", id, pid, worker_pid, scim_id, body_hash,
-                  pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error, status
+                  pushed_at AS "pushed_at: _", attempts, next_attempt_at AS "next_attempt_at: _", last_error, status,
+                  failed_hash
              FROM scim_pushes"#
     )
     .fetch_all(crate::db::pool(ctx))
@@ -351,21 +418,6 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
             deleted: w.deleted_at.is_some(),
         };
         let held = state.get(&w.pid).cloned();
-        if held
-            .as_ref()
-            .is_some_and(|h| matches!(h.status.as_str(), "rejected" | "given_up"))
-        {
-            crate::controllers::tally::bump(&mut summary.skipped);
-            continue;
-        }
-        if held
-            .as_ref()
-            .and_then(|h| h.next_attempt_at)
-            .is_some_and(|at| at > now)
-        {
-            crate::controllers::tally::bump(&mut summary.waiting);
-            continue;
-        }
         let manager_scim = w
             .manager_pid
             .and_then(|m| state.get(&m))
@@ -380,31 +432,49 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
             held.as_ref().and_then(|h| h.body_hash.as_deref()),
             &wanted,
         );
-        let external_id = scim::external_id(&employment.pid);
-        let active = scim::active_on(&employment, today);
-        let (outcome, created) = match (step, &known) {
-            (Step::Skip, _) => {
+        match step {
+            Step::Skip => {
                 crate::controllers::tally::bump(&mut summary.skipped);
                 continue;
             }
-            (Step::Unchanged, _) => {
+            Step::Unchanged => {
                 crate::controllers::tally::bump(&mut summary.unchanged);
                 continue;
             }
+            Step::Create | Step::Replace => {}
+        }
+        let active = scim::active_on(&employment, today);
+        let failed_before = held.as_ref().and_then(|h| h.failed_hash.as_deref());
+        if let Some(h) = &held {
+            let backing_off = h.next_attempt_at.is_some_and(|at| at.get() > now);
+            match scim::gate(&h.status, failed_before, &wanted, active, backing_off) {
+                Gate::Held => {
+                    crate::controllers::tally::bump(&mut summary.held);
+                    continue;
+                }
+                Gate::Waiting => {
+                    crate::controllers::tally::bump(&mut summary.waiting);
+                    continue;
+                }
+                Gate::Send => {}
+            }
+        }
+        // Another body than the one that failed starts its own count of tries.
+        let tries = held
+            .as_ref()
+            .filter(|_| failed_before == Some(wanted.as_str()))
+            .map_or(0_i32, |h| h.attempts);
+        let external_id = scim::external_id(&employment.pid);
+        let (outcome, created) = match (step, &known) {
             (Step::Replace, Some(id)) => match replace(&http, cfg, id, &body).await {
                 Outcome::Missing if active => (create(&http, cfg, &body, &external_id).await, true),
                 Outcome::Missing => (leave_gone(&http, cfg, &body, &external_id).await, false),
                 outcome => (outcome, false),
             },
             // Someone who left before they were ever sent: their account is closed if the provider has one, and never created (WPM-T820).
-            (Step::Create, _) if !active => {
-                (leave_gone(&http, cfg, &body, &external_id).await, false)
-            }
-            (Step::Create | Step::Replace, _) => {
-                (create(&http, cfg, &body, &external_id).await, true)
-            }
+            _ if !active => (leave_gone(&http, cfg, &body, &external_id).await, false),
+            _ => (create(&http, cfg, &body, &external_id).await, true),
         };
-        let stamp = now;
         let saved = match outcome {
             Outcome::Sent(id) => {
                 if created {
@@ -412,32 +482,17 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
                 } else {
                     crate::controllers::tally::bump(&mut summary.replaced);
                 }
-                (
-                    Some(id),
-                    Some(wanted),
-                    Some(stamp),
-                    0_i32,
-                    None,
-                    None,
-                    "delivered",
-                )
+                Saved::delivered(Some(id), wanted, now)
             }
             // Kept as sent in this form, so it is not asked about again; someone who comes back is a change, and is created.
             Outcome::Missing => {
                 crate::controllers::tally::bump(&mut summary.gone);
-                (
-                    known,
-                    Some(wanted),
-                    Some(stamp),
-                    0_i32,
-                    None,
-                    None,
-                    "delivered",
-                )
+                Saved::delivered(known, wanted, now)
             }
             Outcome::Failed { status, reason } => {
-                let (attempts, retry_at) =
-                    after_failure(held.as_ref().map_or(0_i32, |h| h.attempts), now)?;
+                // A refused token is no try of this person's record: nothing is counted against it and nothing waits.
+                let refused_token = status == Some(401);
+                let (attempts, retry_at) = after_failure(tries, now)?;
                 let (next_status, next_retry) = match scim::classify_attempt(status, attempts) {
                     Disposition::Retry(_) => {
                         crate::controllers::tally::bump(&mut summary.failed);
@@ -445,28 +500,36 @@ pub async fn run(ctx: &AppContext, cfg: &Config, today: Date, now: Timestamp) ->
                     }
                     Disposition::Rejected => {
                         crate::controllers::tally::bump(&mut summary.rejected);
-                        ("rejected", None)
+                        // A deactivation is tried again, after a wait.
+                        ("rejected", (!active).then_some(retry_at))
                     }
                     Disposition::GivenUp => {
                         crate::controllers::tally::bump(&mut summary.given_up);
-                        ("given_up", None)
+                        ("given_up", (!active).then_some(retry_at))
                     }
                     Disposition::Accepted => ("delivered", None),
                 };
-                (
-                    known,
-                    held.as_ref().and_then(|h| h.body_hash.clone()),
-                    held.as_ref()
+                summary.credentials_refused |= refused_token;
+                Saved {
+                    scim_id: known,
+                    // What the provider holds after a failure is not known (a request may have been applied and its answer lost).
+                    body_hash: None,
+                    pushed_at: held
+                        .as_ref()
                         .and_then(|h| h.pushed_at.map(SqlTimestamp::get)),
-                    attempts,
-                    next_retry,
-                    Some(reason),
-                    next_status,
-                )
+                    attempts: if refused_token { tries } else { attempts },
+                    next_attempt_at: next_retry.filter(|_| !refused_token),
+                    last_error: Some(reason),
+                    status: next_status,
+                    failed_hash: Some(wanted),
+                }
             }
         };
         let row = save(ctx, w.pid, saved).await?;
         state.insert(w.pid, row);
+        if summary.credentials_refused {
+            break;
+        }
     }
     Ok(summary)
 }
@@ -483,14 +546,26 @@ impl Task for ScimPush {
         }
     }
 
-    async fn run(&self, ctx: &AppContext, _vars: &Vars) -> Result<()> {
+    async fn run(&self, ctx: &AppContext, vars: &Vars) -> Result<()> {
         let cfg = config_from_env().map_err(|e| Error::string(&e))?;
+        if vars.cli_arg("retry_held").is_ok_and(|v| v == "true") {
+            let released = release_held(ctx, cfg.organization.as_deref()).await?;
+            println!("{}", json!({ "released": released }));
+        }
         let summary = run(ctx, &cfg, crate::dates::today(), Timestamp::now()).await?;
         println!("{}", json!(summary));
-        if summary.failed > 0 || summary.rejected > 0 || summary.given_up > 0 {
+        if summary.failed > 0 || summary.rejected > 0 || summary.given_up > 0 || summary.held > 0 {
             return Err(Error::string(&format!(
-                "{} push(es) deferred, {} rejected, {} given up",
-                summary.failed, summary.rejected, summary.given_up
+                "{} push(es) deferred, {} rejected, {} given up, {} held{}",
+                summary.failed,
+                summary.rejected,
+                summary.given_up,
+                summary.held,
+                if summary.credentials_refused {
+                    "; the provider refused the token and the run stopped"
+                } else {
+                    ""
+                }
             )));
         }
         Ok(())

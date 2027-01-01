@@ -598,7 +598,8 @@
     "vsStart": "rispetto all'inizio del periodo",
     "escalations": "Escalation aperte",
     "noEscalations": "Nessuna aperta",
-    "oldestOpen": "la più vecchia da {days} giorni di calendario"
+    "oldestOpen": "la più vecchia da {days} giorni di calendario",
+    "allOrganizations": "Le cifre comprendono tutte le organizzazioni che puoi vedere"
   },
   "skillgaps": {
     "title": "I miei divari di competenze",
@@ -1480,7 +1481,8 @@
       "request_a_new_link": "Richiedi un nuovo collegamento",
       "missing": "A questo collegamento di accesso manca il token.",
       "unavailable": "Non siamo riusciti a raggiungere il servizio di accesso. Riprova tra un momento.",
-      "invalid": "Questo collegamento di accesso non è valido o è scaduto."
+      "invalid": "Questo collegamento di accesso non è valido o è scaduto.",
+      "confirm": "Questo collegamento non è stato richiesto da questo browser. Continui solo se l’ha richiesto lei."
     },
     "verifySso": {
       "page_title": "Collegamento di accesso — Pianificazione della forza lavoro",
@@ -1488,7 +1490,8 @@
       "request_a_new_link": "Richiedi un nuovo collegamento",
       "missing": "A questo collegamento di accesso manca il codice.",
       "unavailable": "Non siamo riusciti a raggiungere il servizio di accesso. Riprova tra un momento.",
-      "invalid": "Questo collegamento di accesso non è valido o è scaduto."
+      "invalid": "Questo collegamento di accesso non è valido o è scaduto.",
+      "confirm": "Questo collegamento non è stato richiesto da questo browser. Continui solo se l’ha richiesto lei."
     },
     "wellbeing": {
       "description": "Descrizione",
@@ -1603,7 +1606,22 @@
       "holder_pay_col": "Inquadramento titolare",
       "difference_col": "Tipo di differenza",
       "grade_diff_band_differs": "Fascia diversa",
-      "grade_diff_pay_point_differs": "Scatto diverso"
+      "grade_diff_pay_point_differs": "Scatto diverso",
+      "cover": {
+        "title": "Copertura temporanea: {title}",
+        "note": "Reggenza, distacco e copertura ad interim di questo posto. La copertura non colma un posto vacante. Un accordo non viene mai eliminato.",
+        "none": "Nessuna copertura temporanea registrata per questo posto.",
+        "kind": "Tipo di copertura",
+        "plannedEnd": "Ultimo giorno previsto",
+        "endedOn": "Primo giorno senza copertura",
+        "endPlan": "Piano di chiusura",
+        "planReturn": "Rientra il titolare",
+        "notEnded": "Non registrata come terminata",
+        "end": "Registra la fine",
+        "correct": "Correggi la fine",
+        "badDate": "Scegli un giorno dal {from} al {to}.",
+        "endConfirm": "Registrare che questa copertura è terminata"
+      }
     },
     "orgshape": {
       "page_title": "L'organizzazione oggi e come pianificata — WPM",
@@ -2250,6 +2268,53 @@
       "state": {
         "draft": "Bozza",
         "published": "Pubblicata"
+      },
+      "saved": "Leve salvate in questa bozza",
+      "noLevers": "Nessuna leva salvata.",
+      "keptNote": "Il salvataggio modifica solo il blocco assunzioni per tutti e il tempo di assunzione predefinito. Tutte le altre leve restano.",
+      "notApplied": "Non applicate: {levers}",
+      "picked": "Scelte per il confronto",
+      "removePick": "Rimuovi {plan}, versione {n}",
+      "pickLimit": "Si possono confrontare al massimo quattro versioni. Rimuoverne una per sceglierne un’altra.",
+      "publishConfirm": "Pubblica questa bozza come versione non modificabile",
+      "lever": {
+        "budgetChange": "Variazione di bilancio di {change} da {month}",
+        "budgetFreeze": "Bilancio bloccato da {month}",
+        "hiringFreeze": "Blocco assunzioni ({scope}) da {from} a {until}",
+        "hiringFreezeOpen": "Blocco assunzioni ({scope}) da {from}, senza fine",
+        "shortage": "Carenza «{label}»: {fte} ETP persi da {month}",
+        "lag": "Tempo di assunzione ({scope}), in mesi: {months}",
+        "lagUnknown": "Tempo di assunzione ({scope}): non registrato",
+        "priority": "Obiettivi nell’ordine di priorità: {count}",
+        "scopeAll": "tutti",
+        "scopeDefault": "tutti gli altri ruoli",
+        "scopePool": "un gruppo di competenze",
+        "scopeUnit": "unità {name}",
+        "scopeRole": "ruolo {name}",
+        "shortageScoped": "Carenza «{label}» ({scope}): {fte} ETP persi da {from} a {until}",
+        "shortageScopedOpen": "Carenza «{label}» ({scope}): {fte} ETP persi da {from}, senza fine"
+      },
+      "colDiff": "Rispetto alla prima",
+      "diffBase": "La prima scelta: le altre sono confrontate con essa.",
+      "diffHeadcount": "Organico obiettivo: {change}",
+      "diffUnmet": "FTE non coperti: {change}",
+      "diffAdded": "Solo in questa versione: {levers}",
+      "diffRemoved": "Solo nella prima: {levers}",
+      "diffOrder": "L’ordine di priorità degli obiettivi è diverso.",
+      "diffSame": "Stesse leve.",
+      "unknownLines": "Righe di domanda non calcolabili: {count}",
+      "notAppliedWhy": "{lever} (non applicata: {why})",
+      "lagMissing": "Una riga che richiede assunzioni non ha un tempo di reclutamento, quindi nessuna di esse arriva in tempo.",
+      "why": {
+        "noBudget": "il piano non ha un budget",
+        "noUnitCost": "nessuna riga di domanda ha un costo unitario",
+        "startsLate": "inizia dopo il mese in cui le assunzioni sono approvate",
+        "noLines": "il piano non ha righe di domanda",
+        "matchesNone": "non corrisponde ad alcuna riga di domanda",
+        "noPool": "le righe di domanda non indicano alcun gruppo di competenze",
+        "matchesNoneThen": "non corrisponde ad alcuna riga di domanda nei suoi mesi",
+        "notTaken": "nessuna riga di domanda la usa",
+        "noObjective": "nessuna riga di domanda serve un obiettivo elencato"
       }
     }
   },
@@ -2302,7 +2367,8 @@
         "unknown": "Sconosciuto",
         "over": "Sopra il piano",
         "under": "Sotto il piano",
-        "on_plan": "In linea col piano"
+        "on_plan": "In linea col piano",
+        "withheld": "Non mostrato"
       },
       "source": {
         "pool_owner": "Responsabile bacino",
@@ -2311,7 +2377,11 @@
       "recordTitle": "Registra consuntivo del bacino",
       "sourceRef": "URN fonte di domanda",
       "actualFte": "FTE consuntivo",
-      "saveActual": "Salva consuntivo"
+      "saveActual": "Salva consuntivo",
+      "from": "Dal mese",
+      "to": "Al mese",
+      "badPeriod": "Scegliere un primo mese non successivo all’ultimo, per un massimo di {max} mesi in tutto.",
+      "withheldNote": "Un piano non mostrato riguarda troppe poche persone per essere visto senza identificare qualcuno. Non è zero."
     },
     "belowFloor": "Sotto la soglia minima",
     "belowFloorMonths": "sotto soglia: {count}",
@@ -2347,7 +2417,11 @@
       "fromPool": "Da bacino con margine",
       "toPool": "A bacino sovraccarico",
       "qualifiedCount": "Membri qualificati",
-      "movableFte": "FTE trasferibili"
+      "movableFte": "FTE trasferibili",
+      "unknownMonths": "Mesi di gruppo senza risultato noto: {count}. Non si sa se abbiano capacità libera.",
+      "shortfallUnknown": "Sconosciuto: un partner non ha risposto",
+      "thresholdLabel": "Soglia margine (% dell’offerta del gruppo)",
+      "thresholdSave": "Salva soglia"
     },
     "internalFirst": {
       "title": "Verifica interna prioritaria",
@@ -2370,8 +2444,12 @@
       "historyTitle": "Decisioni interne registrate",
       "noHistory": "Nessuna decisione ancora registrata.",
       "matchedCol": "Margine corrispondente",
-      "decidedAt": "Deciso il"
-    }
+      "decidedAt": "Deciso il",
+      "matchedUnknown": "Margine interno corrispondente: sconosciuto",
+      "unknownNotice": "Non si sa se esista un margine corrispondente: un gruppo rilevante non ha domanda né offerta registrate per questo mese.",
+      "countedOnce": "Una persona presente in più gruppi è contata una volta, quindi il totale può essere inferiore alla somma dei gruppi."
+    },
+    "floorUnknown": "Soglia sconosciuta"
   },
   "res": {
     "title": "Resilienza",
@@ -3854,7 +3932,9 @@
       "delivered": "Consegnata",
       "rejected": "Rifiutata (nessun nuovo tentativo)",
       "given_up": "Abbandonata"
-    }
+    },
+    "newestOnly": "Sono mostrate solo le {count} consegne più recenti.",
+    "pausedReplay": "Questa sottoscrizione è in pausa, quindi non le si può reinviare nulla."
   },
   "assignments": {
     "title": "Incarichi e gradi",
@@ -3869,7 +3949,8 @@
     "current": "In vigore",
     "ended": "Concluso",
     "gradeHeading": "Modifica o cancella il grado dell'incarico",
-    "chooseAssignment": "Incarico attuale"
+    "chooseAssignment": "Incarico attuale",
+    "gradeFromTomorrow": "Questa assegnazione è iniziata oggi o non è ancora iniziata. Il suo grado può essere modificato o cancellato dal giorno successivo all’inizio."
   },
   "analysis": {
     "lead": "Combina fino a tre dimensioni per organico, FTE, posti vacanti e costo facoltativo. Le celle piccole e complementari sono oscurate affinché nessuna cella nascosta sia ricavabile dai totali.",
@@ -3911,7 +3992,8 @@
     "withheld": "Oscurato",
     "unknown": "Sconosciuto",
     "grandTotal": "Totale generale",
-    "chartHeading": "Grafico a barre — {measure}"
+    "chartHeading": "Grafico a barre — {measure}",
+    "costNoCurrency": "Nessun costo mostrato: la valuta è sconosciuta o mista."
   },
   "planningOverview": {
     "lead": "Riepilogo di sola lettura calcolato alla lettura dai dati correnti. Ogni riquadro indica la data di riferimento e rimanda alla vista di dettaglio.",
@@ -3931,6 +4013,7 @@
     "openPositions": "Apri posizioni",
     "openCapacity": "Apri capacità",
     "openResilience": "Apri resilienza",
-    "openPlanning": "Apri pianificazione"
+    "openPlanning": "Apri pianificazione",
+    "floorUnknownPools": "Gruppi con una soglia che non è stato possibile verificare: {count}"
   }
 }

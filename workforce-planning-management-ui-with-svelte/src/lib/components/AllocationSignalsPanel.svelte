@@ -3,8 +3,11 @@
   // reallocation suggestions with evidence (WPM-R259, WPM-D210, WPM-T563). Never names people
   // and never applies suggestions automatically.
   import ErrorNote from "#lib/components/ErrorNote.svelte";
+  import WriteResult from "#lib/components/WriteResult.svelte";
   import {
+    capacitySettings,
     capacitySignals,
+    setCapacitySettings,
     type CapacitySignalsReport,
   } from "#lib/api/wpm.js";
   import { t, tf } from "#lib/i18n.svelte.js";
@@ -12,8 +15,11 @@
     formatCentiFte,
     formatMonth,
     formatNumber,
+    numberToInput,
+    parseScaled,
   } from "#lib/locale-format.js";
   import { latestOnly, unreadText } from "#lib/loader.svelte.js";
+  import { attempt, type Failure } from "#lib/write.js";
 
   interface Props {
     org: string;
@@ -25,12 +31,27 @@
   let report = $state<CapacitySignalsReport | null>(null);
   let loadError = $state<string | null>(null);
   let loading = $state(false);
+  let localReload = $state(0);
+  let thresholdText = $state("");
+  let thresholdBad = $state<string | null>(null);
+  let failed = $state<Failure | null>(null);
 
   const guard = latestOnly();
+
+  // One organization's signals are never left on screen under another.
+  $effect.pre(() => {
+    void org;
+    report = null;
+    loadError = null;
+    thresholdText = "";
+    thresholdBad = null;
+    failed = null;
+  });
 
   $effect(() => {
     const chosen = org;
     void reload;
+    void localReload;
     if (!chosen) {
       report = null;
       loadError = null;
@@ -53,6 +74,41 @@
       }
     })();
   });
+
+  async function saveThreshold(event: SubmitEvent) {
+    event.preventDefault();
+    // Hundredths of a percent are basis points.
+    const bp = parseScaled(thresholdText, 2);
+    if (bp === null || bp < 1 || bp > 10_000) {
+      thresholdBad = tf("common.badNumber", {
+        field: t("cap.signals.thresholdLabel"),
+        min: numberToInput(0.01),
+        max: numberToInput(100),
+        example: numberToInput(80),
+      });
+      return;
+    }
+    thresholdBad = null;
+    const chosen = org;
+    failed = await attempt(async () => {
+      // The write clears a work-in-progress limit it is not given, so the one in force goes with it.
+      const { wip_limit } = await capacitySettings(chosen);
+      await setCapacitySettings({
+        organization_ref: chosen,
+        ...(wip_limit === null ? {} : { wip_limit }),
+        slack_threshold_bp: bp,
+      });
+      thresholdText = "";
+      localReload += 1;
+    });
+  }
+
+  // A month with no demand recorded is not known to have room or to have none (WPM-R259, WPM-T883).
+  const unknownCells = $derived(
+    (report?.pools ?? [])
+      .flatMap((p) => p.cells)
+      .filter((c) => c.status === "unknown").length,
+  );
 
   const slackRows = $derived(
     (report?.pools ?? []).flatMap((p) =>
@@ -86,13 +142,40 @@
         percent: formatNumber(report.slack_threshold_bp / 100),
       })}
     </p>
+    <form
+      class="form"
+      data-testid="signals-threshold-form"
+      onsubmit={(e) => void saveThreshold(e)}
+    >
+      <label>
+        {t("cap.signals.thresholdLabel")}
+        <input
+          inputmode="decimal"
+          bind:value={thresholdText}
+          required
+          data-testid="signals-threshold-percent"
+        />
+      </label>
+      <button type="submit">{t("cap.signals.thresholdSave")}</button>
+    </form>
+    {#if thresholdBad}
+      <ErrorNote testid="signals-threshold-bad" message={thresholdBad} />
+    {/if}
+    <WriteResult {failed} />
 
     <h3>{t("cap.signals.slackTitle")}</h3>
-    {#if slackRows.length === 0}
+    {#if unknownCells > 0}
+      <p data-testid="signals-unknown">
+        {tf("cap.signals.unknownMonths", {
+          count: formatNumber(unknownCells),
+        })}
+      </p>
+    {/if}
+    {#if slackRows.length === 0 && unknownCells === 0}
       <p class="muted" data-testid="signals-no-slack">
         {t("cap.signals.noSlack")}
       </p>
-    {:else}
+    {:else if slackRows.length > 0}
       <div class="table-wrap">
         <table data-testid="signals-slack-table">
           <thead>
@@ -144,7 +227,11 @@
                     <code>{claim.source_ref}</code>
                   {/each}
                 </td>
-                <td class="num">{formatCentiFte(c.shortfall_centi)}</td>
+                <td class="num">
+                  {c.standing === "unknown"
+                    ? t("cap.signals.shortfallUnknown")
+                    : formatCentiFte(c.shortfall_centi)}
+                </td>
               </tr>
             {/each}
           </tbody>

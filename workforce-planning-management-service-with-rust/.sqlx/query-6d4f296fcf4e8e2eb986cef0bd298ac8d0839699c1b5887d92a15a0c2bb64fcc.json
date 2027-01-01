@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT program_pid, status, outcome FROM program_placements p\n          WHERE deleted_at IS NULL\n            AND ($1::text[] IS NULL OR EXISTS (\n                  SELECT 1 FROM workers w WHERE w.pid = p.worker_pid AND w.organization_ref = ANY($1)))\n          ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "program_pid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "program_placements",
+            "name": "program_pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "program_placements",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "outcome",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "program_placements",
+            "name": "outcome"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6d4f296fcf4e8e2eb986cef0bd298ac8d0839699c1b5887d92a15a0c2bb64fcc"
+}

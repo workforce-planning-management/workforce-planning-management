@@ -443,8 +443,9 @@ pub(super) async fn get_service_reservations(
     let pool = live_pool(&ctx, &caller, &pid).await?;
     let map = reservations_on(&ctx, &[pool.pid]).await?;
     let slices = map.get(&pool.pid).cloned().or_empty();
-    let breakdown = floor_rules::reservation_breakdown(0_i64, pool.operations_reservation_bp, &slices)
-        .map_err(|problems| unprocessable(&problems.join("; ")))?;
+    let breakdown =
+        floor_rules::reservation_breakdown(0_i64, pool.operations_reservation_bp, &slices)
+            .map_err(|problems| unprocessable(&problems.join("; ")))?;
 
     format::json(json!({
         "pool_pid": pool.pid.to_string(),

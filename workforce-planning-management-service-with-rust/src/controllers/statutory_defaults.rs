@@ -169,18 +169,19 @@ fn value_of(setting: &str, scope: Option<&Scope>, as_of: Date) -> (Value, Value)
             shown(pay_information::pay_range_required(scope, as_of))
         }
         "WORKFORCE_PLANNING_MANAGEMENT_CONTRACTED_DAY_MINUTES" => {
-            payroll::contracted_day().map_or_else(&refused, |day| fixed(json!(day)))
+            payroll::contracted_day().map_or_else(refused, |day| fixed(json!(day)))
         }
         "WORKFORCE_PLANNING_MANAGEMENT_PAYROLL_MONTH_MINUTES" => {
-            payroll::tax_stub().map_or_else(&refused, |(stub, _)| fixed(json!(stub.month_minutes)))
+            payroll::tax_stub().map_or_else(refused, |(stub, _)| fixed(json!(stub.month_minutes)))
         }
-        "WORKFORCE_PLANNING_MANAGEMENT_PAYROLL_STUB_ALLOWANCE_MINOR" => payroll::tax_stub()
-            .map_or_else(&refused, |(stub, _)| fixed(json!(stub.allowance_minor))),
+        "WORKFORCE_PLANNING_MANAGEMENT_PAYROLL_STUB_ALLOWANCE_MINOR" => {
+            payroll::tax_stub().map_or_else(refused, |(stub, _)| fixed(json!(stub.allowance_minor)))
+        }
         "WORKFORCE_PLANNING_MANAGEMENT_PAYROLL_STUB_CURRENCY" => {
-            payroll::tax_stub().map_or_else(&refused, |(stub, _)| fixed(json!(stub.currency)))
+            payroll::tax_stub().map_or_else(refused, |(stub, _)| fixed(json!(stub.currency)))
         }
         "WORKFORCE_PLANNING_MANAGEMENT_PAYROLL_STUB_RATE_PERCENT" => {
-            payroll::tax_stub().map_or_else(&refused, |(stub, _)| fixed(json!(stub.rate_percent)))
+            payroll::tax_stub().map_or_else(refused, |(stub, _)| fixed(json!(stub.rate_percent)))
         }
         "WORKFORCE_PLANNING_MANAGEMENT_RESIGNATION_NOTICE_CALENDAR_DAYS" => {
             shown(super::resignations::notice_days(scope, as_of))

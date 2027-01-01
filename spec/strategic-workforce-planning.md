@@ -56,6 +56,11 @@ trend and history cannot be reconstructed later.*
   headcount, FTE (hundredths), starters and leavers since the previous
   snapshot — all via the one `is_employed_on` definition (WPM-T44).
 - Idempotent per (organization, department, date). Append-only; no edits.
+- An ending is recorded when somebody enters it, which may be after the snapshot
+  of its period was taken. It is counted in the **next** snapshot after it becomes
+  known, so no leaver is dropped and none is counted twice; a recorded snapshot is
+  not rewritten. Somebody ended before they started was employed on no day, and is
+  neither a starter nor a leaver.
 - Aggregates only: no worker identity, salary, or sensitive attribute.
 
 ### WPM-R36 — Workforce plans (scenarios) and demand lines

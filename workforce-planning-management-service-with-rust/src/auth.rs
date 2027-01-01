@@ -325,6 +325,10 @@ pub(crate) fn is_public_path(path: &str) -> bool {
         || path.starts_with("/swagger-ui")
 }
 
+/// `POST`s that only read: they take a query too long for a URL and change nothing. They derive [`Action::Read`], so a caller
+/// who may read but not write can ask; the handler says who may (WPM-R256, WPM-D287).
+pub const READ_ONLY_POSTS: [&str; 1] = ["/api/analysis/workforce"];
+
 /// Derive the request's ABAC action from its HTTP method and path (per
 /// `authorization-attributes.md` §2): `GET`/`HEAD`/`OPTIONS` ⇒ `Read`;
 /// `DELETE` ⇒ `Delete`; a `POST` whose path ends with a
@@ -340,6 +344,7 @@ pub fn derive_action(method: &Method, path: &str) -> Action {
     match *method {
         Method::GET | Method::HEAD | Method::OPTIONS => Action::Read,
         Method::DELETE => Action::Delete,
+        Method::POST if READ_ONLY_POSTS.contains(&path) => Action::Read,
         Method::POST
             if DESTRUCTIVE_POST_SUFFIXES
                 .iter()
@@ -1069,6 +1074,14 @@ mod tests {
             assert_eq!(derive_action(&Method::POST, path), Action::Destructive);
         }
         assert_eq!(derive_action(&Method::POST, "/api/wards"), Action::Write);
+        assert_eq!(
+            derive_action(&Method::POST, "/api/analysis/workforce/"),
+            Action::Read
+        );
+        assert_eq!(
+            derive_action(&Method::PUT, "/api/analysis/workforce"),
+            Action::Write
+        );
         assert_eq!(
             derive_action(&Method::POST, "/api/wards/check-duplicates"),
             Action::Write

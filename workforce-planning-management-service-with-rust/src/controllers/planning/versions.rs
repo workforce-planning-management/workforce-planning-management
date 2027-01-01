@@ -13,14 +13,22 @@ use serde::Deserialize;
 use serde_json::json;
 use sqlx::Row as _;
 
+use super::cost::{benchmark_medians, unit_cost_of};
 use super::{
-    AppContext, MaybeAuthUser, Response, Result, State, Uuid, debug_handler, ensure_editable,
-    ensure_org_in_scope, ensure_valid, forecast_value, format, plan_lines, records, role_titles,
+    AppContext, MaybeAuthUser, Response, Result, State, Uuid, auth, cost_rules, debug_handler,
+    departments_of, ensure_editable, ensure_org_in_scope, ensure_valid, forecast_value, format,
+    plan_demand_lines, plan_lines, record_rejection, records, role_titles, salaries_by_department,
     scoped_plan, unprocessable, workforce_plans,
 };
+use crate::absent::AbsentIsEmpty as _;
 use crate::controllers::ensure_org_writable;
+use crate::rules::forecast_accuracy::{
+    ActualSnapshot, DEFAULT_MIN_MONTHS, ForecastPoint, evaluate_accuracy,
+};
+use crate::rules::metrics::time_to_fill_days;
 use crate::rules::scenario_levers::{
-    self as lever_rules, LeverSet, ScenarioDemandLine, ScenarioVersion, VersionState,
+    self as lever_rules, BudgetLever, FilledPost, LeverSet, ScenarioDemandLine, ScenarioForecast,
+    ScenarioVersion, UnitSupply, VersionState, observed_lag,
 };
 use crate::sql_time::{SqlDate, SqlTimestamp};
 
@@ -63,7 +71,13 @@ fn row_from_pg(row: &sqlx::postgres::PgRow) -> Result<VersionRow> {
         _ => return Err(super::super::internal("unknown plan_version state")),
     };
     let levers_val: serde_json::Value = row.try_get("levers")?;
-    let levers: LeverSet = serde_json::from_value(levers_val).unwrap_or_else(|_| LeverSet::default());
+    let pid: Uuid = row.try_get("pid")?;
+    // Levers that cannot be read are an error: an empty set would be a different scenario.
+    let levers: LeverSet = serde_json::from_value(levers_val).map_err(|_| {
+        super::super::internal(&format!(
+            "the stored levers of plan version {pid} cannot be read"
+        ))
+    })?;
     let parent_vn: Option<i32> = row.try_get("parent_version_number")?;
     let parent_version_number = parent_vn
         .map(|v| parse_u32_positive(v, "parent_version_number"))
@@ -72,7 +86,7 @@ fn row_from_pg(row: &sqlx::postgres::PgRow) -> Result<VersionRow> {
     let published_on: Option<SqlDate> = row.try_get("published_on")?;
     let published_at: Option<SqlTimestamp> = row.try_get("published_at")?;
     Ok(VersionRow {
-        pid: row.try_get("pid")?,
+        pid,
         plan_pid: row.try_get("plan_pid")?,
         organization_ref: row.try_get("organization_ref")?,
         parent_plan_pid: row.try_get("parent_plan_pid")?,
@@ -100,7 +114,8 @@ impl VersionRow {
         }
     }
 
-    fn to_json(&self) -> serde_json::Value {
+    /// The version as a reader is sent it; `salaries` says whether they read salaries.
+    fn to_json(&self, salaries: bool) -> serde_json::Value {
         json!({
             "pid": self.pid.to_string(),
             "plan_pid": self.plan_pid.to_string(),
@@ -110,7 +125,7 @@ impl VersionRow {
             "version_number": self.version_number,
             "state": self.state,
             "levers": self.levers,
-            "forecast_snapshot": self.forecast_snapshot,
+            "forecast_snapshot": self.forecast_snapshot.as_ref().map(|s| shown(s, salaries)),
             "published_by": self.published_by,
             "published_on": self.published_on,
             "published_at": self.published_at.map(crate::dates::rfc3339_seconds),
@@ -119,6 +134,10 @@ impl VersionRow {
 }
 
 async fn versions_of_plan(ctx: &AppContext, plan_pid: Uuid) -> Result<Vec<VersionRow>> {
+    versions_in(crate::db::pool(ctx), plan_pid).await
+}
+
+async fn versions_in(db: impl sqlx::PgExecutor<'_>, plan_pid: Uuid) -> Result<Vec<VersionRow>> {
     let rows = sqlx::query(
         "SELECT pid, plan_pid, organization_ref, parent_plan_pid, parent_version_number,
                 version_number, state, levers, forecast_snapshot, published_by, published_on, published_at
@@ -127,24 +146,71 @@ async fn versions_of_plan(ctx: &AppContext, plan_pid: Uuid) -> Result<Vec<Versio
           ORDER BY version_number ASC",
     )
     .bind(plan_pid)
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_all(db)
     .await?;
     rows.iter().map(row_from_pg).collect()
+}
+
+fn changed_since() -> super::super::Error {
+    crate::controllers::conflict("this plan has changed since; read it again")
+}
+
+/// Lock the plan's row for the rest of the transaction, so that saving levers and publishing happen
+/// one at a time for a plan; `409` if its status is no longer the one read.
+async fn lock_plan(tx: &mut sqlx::PgConnection, plan: &workforce_plans::Model) -> Result<()> {
+    let status: Option<String> = sqlx::query_scalar(
+        "SELECT status FROM workforce_plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(plan.pid)
+    .fetch_optional(tx)
+    .await?;
+    if status.as_deref() != Some(plan.status.as_str()) {
+        return Err(changed_since());
+    }
+    Ok(())
+}
+
+/// Refuse a budget change stated in another currency than the plan's budget: amounts never mix.
+fn check_currency(plan: &workforce_plans::Model, levers: &LeverSet) -> Result<()> {
+    if let Some(BudgetLever::ChangeAmount { currency, .. }) = &levers.budget
+        && let Some(own) = plan.budget_currency.as_deref()
+        && own.trim() != currency
+    {
+        return Err(unprocessable(
+            "a budget change must be in the plan's budget currency",
+        ));
+    }
+    Ok(())
 }
 
 fn first_of_month(d: Date) -> Date {
     crate::rules::capacity::month_start(d)
 }
 
-/// Build the lever-adjusted scenario forecast + department forecast snapshot for `plan`.
-async fn build_version_snapshot(
+/// What the lever rules are told about each demand line beyond the line itself.
+struct LineFacts {
+    titles: BTreeMap<Uuid, String>,
+    /// The first objective each line serves.
+    first_obj: BTreeMap<Uuid, Uuid>,
+    /// The organization's skill pools that list each role profile.
+    pools: BTreeMap<Uuid, Vec<Uuid>>,
+    /// The requisitions filled lately, for the observed time to fill.
+    filled: Vec<FilledPost>,
+    /// What one hire a year costs in each department and date, with the plan's on-cost; empty when the plan has no budget.
+    costs: BTreeMap<(String, Date), Option<i64>>,
+}
+
+/// How far back a filled requisition still says how long filling takes.
+const FILL_HISTORY_MONTHS: i64 = 24;
+
+/// Gather [`LineFacts`] for a plan.
+async fn line_facts(
     ctx: &AppContext,
-    caller: &MaybeAuthUser,
     plan: &workforce_plans::Model,
-    levers: &LeverSet,
-) -> Result<serde_json::Value> {
-    let base_forecast = forecast_value(ctx, caller, &plan.pid.to_string()).await?;
-    let lines = plan_lines(ctx, plan.pid).await?;
+    lines: &[plan_demand_lines::Model],
+) -> Result<LineFacts> {
+    let db = crate::db::pool(ctx);
+    let today = crate::dates::today();
     let titles = role_titles(ctx).await?;
     let line_pids: Vec<Uuid> = lines.iter().map(|l| l.pid).collect();
 
@@ -156,7 +222,7 @@ async fn build_version_snapshot(
               WHERE line_pid = ANY($1) ORDER BY id ASC",
         )
         .bind(&line_pids)
-        .fetch_all(crate::db::pool(ctx))
+        .fetch_all(db)
         .await?;
         for row in obj_rows {
             let lpid: Uuid = row.try_get("line_pid")?;
@@ -165,66 +231,213 @@ async fn build_version_snapshot(
         }
     }
 
-    // Build baseline supply map per (department, target_on) from base_forecast["departments"].
-    let mut supply_by_group: BTreeMap<(String, String), i64> = BTreeMap::new();
-    if let Some(depts) = base_forecast.get("departments").and_then(|v| v.as_array()) {
-        for dept in depts {
-            let d_name = dept
-                .get("department")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let t_on = dept
-                .get("target_on")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let projected_hc = dept
-                .get("projected_supply")
-                .and_then(serde_json::Value::as_i64)
-                .unwrap_or(0_i64);
-            let supply_centi = projected_hc.checked_mul(100_i64).unwrap_or(0_i64);
-            supply_by_group.insert((d_name, t_on), supply_centi);
+    let mut pools: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
+    let member_rows = sqlx::query(
+        "SELECT m.role_profile_pid, m.pool_pid FROM skill_pool_members m
+           JOIN skill_pools p ON p.pid = m.pool_pid AND p.deleted_at IS NULL
+          WHERE p.organization_ref = $1 AND m.deleted_at IS NULL AND m.role_profile_pid IS NOT NULL",
+    )
+    .bind(&plan.organization_ref)
+    .fetch_all(db)
+    .await?;
+    for row in member_rows {
+        pools
+            .entry(row.try_get("role_profile_pid")?)
+            .or_default()
+            .push(row.try_get("pool_pid")?);
+    }
+
+    let since = today
+        .checked_sub(jiff::Span::new().months(FILL_HISTORY_MONTHS))
+        .map_err(|_| super::super::internal("the fill history has no start"))?;
+    let fill_rows = sqlx::query(
+        "SELECT department, job_title, opened_on, filled_on FROM requisitions
+          WHERE organization_ref = $1 AND deleted_at IS NULL AND filled_on >= $2",
+    )
+    .bind(&plan.organization_ref)
+    .bind(SqlDate(since))
+    .fetch_all(db)
+    .await?;
+    let mut filled = Vec::with_capacity(fill_rows.len());
+    for row in fill_rows {
+        let opened: Option<SqlDate> = row.try_get("opened_on")?;
+        let closed: Option<SqlDate> = row.try_get("filled_on")?;
+        if let Some(days) = time_to_fill_days(opened.map(SqlDate::get), closed.map(SqlDate::get)) {
+            filled.push(FilledPost {
+                unit: row.try_get("department")?,
+                role: row.try_get("job_title")?,
+                days,
+            });
         }
     }
 
-    let scenario_lines: Vec<ScenarioDemandLine> = lines
+    Ok(LineFacts {
+        costs: unit_costs(ctx, plan, lines, &titles).await?,
+        titles,
+        first_obj,
+        pools,
+        filled,
+    })
+}
+
+/// What one hire a year costs in each department and date, costed as the cost view costs it (WPM-D307). Only a budget needs
+/// it, so a plan with none has none worked out.
+async fn unit_costs(
+    ctx: &AppContext,
+    plan: &workforce_plans::Model,
+    lines: &[plan_demand_lines::Model],
+    titles: &BTreeMap<Uuid, String>,
+) -> Result<BTreeMap<(String, Date), Option<i64>>> {
+    let Some(currency) = plan
+        .budget_currency
+        .as_deref()
+        .filter(|_| plan.budget_minor.is_some())
+    else {
+        return Ok(BTreeMap::new());
+    };
+    let currency = currency.trim();
+    let salaries = salaries_by_department(
+        ctx,
+        &plan.organization_ref,
+        &departments_of(lines),
+        currency,
+        crate::dates::today(),
+    )
+    .await?;
+    let medians = benchmark_medians(ctx, currency).await?;
+    let on_cost_bp = plan.on_cost_bp.unwrap_or(0_i32);
+    let mut groups: BTreeMap<(String, Date), Vec<&plan_demand_lines::Model>> = BTreeMap::new();
+    for line in lines {
+        groups
+            .entry((line.department.clone(), line.target_on.get()))
+            .or_default()
+            .push(line);
+    }
+    Ok(groups
+        .into_iter()
+        .map(|((department, target_on), group)| {
+            let average: &[i64] = salaries.get(&department).map_or(&[], Vec::as_slice);
+            let unit = unit_cost_of(&group, titles, &medians, average)
+                .and_then(|(minor, _)| cost_rules::with_on_cost(minor, on_cost_bp));
+            ((department, target_on), unit)
+        })
+        .collect())
+}
+
+/// The plan's demand lines as the lever rules see them, each with its department's projected supply.
+fn scenario_lines(
+    base_forecast: &serde_json::Value,
+    lines: &[plan_demand_lines::Model],
+    facts: &LineFacts,
+) -> Result<Vec<ScenarioDemandLine>> {
+    // Projected supply per (department, target_on) from base_forecast["departments"]: headcount and
+    // FTE in hundredths, each `None` where the forecast cannot say (WPM-D27).
+    let mut supply_by_group: BTreeMap<(String, String), (Option<i64>, Option<i64>)> =
+        BTreeMap::new();
+    if let Some(depts) = base_forecast.get("departments").and_then(|v| v.as_array()) {
+        for dept in depts {
+            let text = |key: &str| {
+                dept.get(key)
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            };
+            let number = |key: &str| dept.get(key).and_then(serde_json::Value::as_i64);
+            supply_by_group.insert(
+                (text("department"), text("target_on")),
+                (
+                    number("projected_supply").and_then(|n| n.checked_mul(100_i64)),
+                    number("projected_supply_fte_centi"),
+                ),
+            );
+        }
+    }
+    // As the forecast does, a department and date are measured in FTE only where every line states one.
+    let mut in_fte: BTreeMap<(&str, Date), bool> = BTreeMap::new();
+    for l in lines {
+        *in_fte
+            .entry((l.department.as_str(), l.target_on.get()))
+            .or_insert(true) &= l.target_fte_percent.is_some();
+    }
+
+    lines
         .iter()
         .map(|l| {
             let role = l
                 .role_profile_pid
-                .and_then(|rp| titles.get(&rp).cloned())
+                .and_then(|rp| facts.titles.get(&rp).cloned())
                 .unwrap_or_else(|| "unspecified".to_string());
-            let target_demand_centi = l.target_fte_percent.map_or_else(
-                || i64::from(l.target_headcount).checked_mul(100_i64).unwrap_or(0_i64),
-                i64::from,
+            let target_on = l.target_on.get();
+            let fte = l
+                .target_fte_percent
+                .filter(|_| in_fte.get(&(l.department.as_str(), target_on)) == Some(&true));
+            let target_demand_centi = fte.map_or_else(
+                || i64::from(l.target_headcount).checked_mul(100_i64),
+                |f| Some(i64::from(f)),
             );
             let baseline_supply_centi = supply_by_group
-                .get(&(l.department.clone(), l.target_on.get().to_string()))
-                .copied()
-                .unwrap_or(0_i64);
-            ScenarioDemandLine {
+                .get(&(l.department.clone(), target_on.to_string()))
+                .and_then(|(headcount, fte_centi)| {
+                    if fte.is_some() {
+                        *fte_centi
+                    } else {
+                        *headcount
+                    }
+                });
+            Ok(ScenarioDemandLine {
                 line_pid: l.pid,
                 unit: l.department.clone(),
+                observed_lag: observed_lag(&facts.filled, &l.department, &role),
                 role,
-                pool_pid: None,
-                objective_pid: first_obj.get(&l.pid).copied(),
-                target_month: first_of_month(l.target_on.get()),
+                pool_pids: l
+                    .role_profile_pid
+                    .and_then(|rp| facts.pools.get(&rp).cloned())
+                    .or_empty(),
+                objective_pid: facts.first_obj.get(&l.pid).copied(),
+                target_month: first_of_month(target_on),
+                supply_on: target_on,
                 baseline_supply_centi,
-                target_demand_centi,
-                unit_cost_minor: None,
-            }
+                target_demand_centi: target_demand_centi
+                    .ok_or_else(|| super::super::internal("demand overflowed"))?,
+                unit_cost_minor: facts
+                    .costs
+                    .get(&(l.department.clone(), target_on))
+                    .copied()
+                    .flatten(),
+                cost_withheld: false,
+                in_fte: fte.is_some(),
+            })
+        })
+        .collect()
+}
+
+/// Build the lever-adjusted scenario forecast + department forecast snapshot for `plan`.
+async fn build_version_snapshot(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: &workforce_plans::Model,
+    levers: &LeverSet,
+) -> Result<serde_json::Value> {
+    check_currency(plan, levers)?;
+    let base_forecast = forecast_value(ctx, caller, &plan.pid.to_string()).await?;
+    let lines = plan_lines(ctx, plan.pid).await?;
+    let facts = line_facts(ctx, plan, &lines).await?;
+    let costed = scenario_lines(&base_forecast, &lines, &facts)?;
+    // The same lines for a reader who may not read salaries: no unit cost, and said to be withheld.
+    let open: Vec<ScenarioDemandLine> = costed
+        .iter()
+        .map(|line| ScenarioDemandLine {
+            unit_cost_minor: None,
+            cost_withheld: line.unit_cost_minor.is_some(),
+            ..line.clone()
         })
         .collect();
 
     let approval_month = first_of_month(plan.horizon_start.get());
-    let lever_forecast = lever_rules::apply_levers(
-        approval_month,
-        plan.budget_minor,
-        levers,
-        &scenario_lines,
-    )
-    .ok_or_else(|| super::super::internal("scenario lever forecast overflowed"))?;
+    let forecast = |lines: &[ScenarioDemandLine]| {
+        lever_rules::apply_levers(approval_month, plan.budget_minor, levers, lines)
+            .ok_or_else(|| super::super::internal("scenario lever forecast overflowed"))
+    };
 
     let mut total_target_headcount = 0_i64;
     for l in &lines {
@@ -232,23 +445,70 @@ async fn build_version_snapshot(
             .checked_add(i64::from(l.target_headcount))
             .ok_or_else(|| super::super::internal("target headcount total overflowed"))?;
     }
-    let mut total_unmet_centi = 0_i64;
-    for ul in &lever_forecast.unmet_lines {
-        total_unmet_centi = total_unmet_centi
-            .checked_add(ul.unmet_centi)
-            .ok_or_else(|| super::super::internal("unmet FTE total overflowed"))?;
-    }
 
-    Ok(json!({
-        "captured_on": crate::dates::today(),
-        "total_demand_lines": lines.len(),
-        "total_target_headcount": total_target_headcount,
-        "unmet_line_count": lever_forecast.unmet_lines.len(),
-        "total_unmet_centi": total_unmet_centi,
-        "levers_applied": lever_forecast.levers_applied,
-        "lever_forecast": lever_forecast,
-        "departments": base_forecast.get("departments").cloned().unwrap_or_else(|| json!([])),
-    }))
+    let mut snapshot = outcome(&forecast(&open)?);
+    snapshot.insert("captured_on".to_string(), json!(crate::dates::today()));
+    snapshot.insert("total_demand_lines".to_string(), json!(lines.len()));
+    snapshot.insert(
+        "total_target_headcount".to_string(),
+        json!(total_target_headcount),
+    );
+    snapshot.insert(
+        "departments".to_string(),
+        base_forecast
+            .get("departments")
+            .cloned()
+            .unwrap_or_else(|| json!([])),
+    );
+    if costed.iter().any(|line| line.unit_cost_minor.is_some()) {
+        snapshot.insert("costed".to_string(), json!(outcome(&forecast(&costed)?)));
+    }
+    Ok(serde_json::Value::Object(snapshot))
+}
+
+/// What a lever forecast says, as a version's snapshot keeps it.
+fn outcome(forecast: &ScenarioForecast) -> serde_json::Map<String, serde_json::Value> {
+    // A count with an unknown line in it is unknown, not the count of the others.
+    let unmet_line_count = forecast
+        .unknown_lines
+        .is_empty()
+        .then_some(forecast.unmet_lines.len());
+    let mut out = serde_json::Map::new();
+    for (key, value) in [
+        ("unmet_line_count", json!(unmet_line_count)),
+        ("unknown_line_count", json!(forecast.unknown_lines.len())),
+        ("total_unmet_centi", json!(forecast.total_unmet_centi)),
+        ("levers_applied", json!(forecast.levers_applied)),
+        ("levers_not_applied", json!(forecast.levers_not_applied)),
+        ("lever_forecast", json!(forecast)),
+    ] {
+        out.insert(key.to_string(), value);
+    }
+    out
+}
+
+/// Whether this caller reads salaries: the figures a budget gives rest on them (WPM-D307).
+fn reads_salaries(caller: &MaybeAuthUser) -> Result<bool> {
+    let obligations = auth::authorize_record(
+        caller,
+        authentication_verifier::Action::Read,
+        &BTreeMap::new(),
+    )
+    .map_err(record_rejection)?;
+    Ok(!obligations.iter().any(|o| o == "mask"))
+}
+
+/// A stored snapshot as this reader may see it: what was worked out with unit costs stands in the place of what was worked
+/// out without them for a reader of salaries, and is not sent to anyone else.
+fn shown(snapshot: &serde_json::Value, salaries: bool) -> serde_json::Value {
+    let mut out = snapshot.clone();
+    if let Some(map) = out.as_object_mut()
+        && let Some(serde_json::Value::Object(costed)) = map.remove("costed")
+        && salaries
+    {
+        map.extend(costed);
+    }
+    out
 }
 
 /// `POST /api/workforce-plans/{pid}/copy` — copy a plan into a new `draft` scenario recording
@@ -273,8 +533,8 @@ pub(super) async fn copy_scenario(
     }
 
     let parent_versions = versions_of_plan(&ctx, base.pid).await?;
-    let parent_latest = parent_versions.last().map_or_else(
-        || ScenarioVersion {
+    let parent_latest = parent_versions.last().map_or(
+        ScenarioVersion {
             plan_pid: base.pid,
             parent_plan_pid: None,
             parent_version_number: None,
@@ -396,6 +656,17 @@ pub(super) async fn copy_scenario(
         }
     }
 
+    // The target organization goes with the scenario (WPM-R261).
+    sqlx::query(
+        "INSERT INTO plan_org_nodes (pid, plan_pid, node_key, parent_key, department, title, headcount)
+         SELECT gen_random_uuid(), $2, node_key, parent_key, department, title, headcount
+           FROM plan_org_nodes WHERE plan_pid = $1 ORDER BY id",
+    )
+    .bind(base.pid)
+    .bind(new_plan_pid)
+    .execute(&mut *tx)
+    .await?;
+
     // Create initial draft version recording parent lineage.
     let parent_ver_i32 = child_version
         .parent_version_number
@@ -454,10 +725,11 @@ pub(super) async fn list_versions(
 ) -> Result<Response> {
     let plan = scoped_plan(&ctx, &caller, &pid).await?;
     let versions = versions_of_plan(&ctx, plan.pid).await?;
+    let salaries = reads_salaries(&caller)?;
     format::json(
         versions
             .iter()
-            .map(VersionRow::to_json)
+            .map(|v| v.to_json(salaries))
             .collect::<Vec<_>>(),
     )
 }
@@ -477,20 +749,28 @@ pub(super) async fn set_levers(
 
     let problems = lever_rules::validate_levers(&levers);
     ensure_valid(&problems)?;
+    check_currency(&plan, &levers)?;
 
-    let existing = versions_of_plan(&ctx, plan.pid).await?;
     let mut tx = crate::db::pool(&ctx).begin().await?;
-    let (version_pid, version_number) = if let Some(draft) =
-        existing.iter().rev().find(|v| v.state == VersionState::Draft)
+    lock_plan(&mut tx, &plan).await?;
+    let existing = versions_in(&mut *tx, plan.pid).await?;
+    let (version_pid, version_number) = if let Some(draft) = existing
+        .iter()
+        .rev()
+        .find(|v| v.state == VersionState::Draft)
     {
         lever_rules::check_editable(&draft.as_rule()).map_err(unprocessable)?;
-        sqlx::query(
-            "UPDATE plan_versions SET levers = $2, updated_at = CURRENT_TIMESTAMP WHERE pid = $1",
+        let saved = sqlx::query(
+            "UPDATE plan_versions SET levers = $2, updated_at = CURRENT_TIMESTAMP
+              WHERE pid = $1 AND state = 'draft'",
         )
         .bind(draft.pid)
         .bind(serde_json::to_value(&levers)?)
         .execute(&mut *tx)
         .await?;
+        if saved.rows_affected() != 1 {
+            return Err(changed_since());
+        }
         (draft.pid, draft.version_number)
     } else {
         let next_num = existing
@@ -498,8 +778,8 @@ pub(super) async fn set_levers(
             .map_or(1_u32, |v| v.version_number)
             .checked_add(u32::from(!existing.is_empty()))
             .ok_or_else(|| super::super::internal("version_number overflow"))?;
-        let next_i32 =
-            i32::try_from(next_num).map_err(|_| super::super::internal("version_number overflow"))?;
+        let next_i32 = i32::try_from(next_num)
+            .map_err(|_| super::super::internal("version_number overflow"))?;
         let parent_plan = existing.first().and_then(|v| v.parent_plan_pid);
         let parent_ver = existing
             .first()
@@ -544,7 +824,7 @@ pub(super) async fn set_levers(
         "version_number": version_number,
         "state": "draft",
         "levers": levers,
-        "forecast_preview": preview,
+        "forecast_preview": shown(&preview, reads_salaries(&caller)?),
     }))
 }
 
@@ -569,8 +849,10 @@ pub(super) async fn publish_version(
     let now = Timestamp::now();
     let existing = versions_of_plan(&ctx, plan.pid).await?;
 
-    let (draft_pid, draft_rule, levers, is_new) = if let Some(draft) =
-        existing.iter().rev().find(|v| v.state == VersionState::Draft)
+    let (draft_pid, draft_rule, levers, is_new) = if let Some(draft) = existing
+        .iter()
+        .rev()
+        .find(|v| v.state == VersionState::Draft)
     {
         (draft.pid, draft.as_rule(), draft.levers.clone(), false)
     } else {
@@ -604,6 +886,17 @@ pub(super) async fn publish_version(
     let snapshot = build_version_snapshot(&ctx, &caller, &plan, &levers).await?;
 
     let mut tx = crate::db::pool(&ctx).begin().await?;
+    lock_plan(&mut tx, &plan).await?;
+    // The snapshot was worked out from what was read above: publish only if that still stands.
+    let read = |versions: &[VersionRow]| {
+        versions
+            .iter()
+            .map(|v| (v.pid, v.state, v.levers.clone()))
+            .collect::<Vec<_>>()
+    };
+    if read(&versions_in(&mut *tx, plan.pid).await?) != read(&existing) {
+        return Err(changed_since());
+    }
     if is_new {
         let version_i32 = i32::try_from(published.version_number)
             .map_err(|_| super::super::internal("version_number overflow"))?;
@@ -632,7 +925,7 @@ pub(super) async fn publish_version(
         .execute(&mut *tx)
         .await?;
     } else {
-        sqlx::query(
+        let updated = sqlx::query(
             "UPDATE plan_versions
                 SET state = 'published',
                     forecast_snapshot = $2,
@@ -649,6 +942,9 @@ pub(super) async fn publish_version(
         .bind(SqlTimestamp(now))
         .execute(&mut *tx)
         .await?;
+        if updated.rows_affected() != 1 {
+            return Err(changed_since());
+        }
     }
 
     crate::db::audit(
@@ -673,7 +969,7 @@ pub(super) async fn publish_version(
         "version_number": published.version_number,
         "state": "published",
         "levers": levers,
-        "forecast_snapshot": snapshot,
+        "forecast_snapshot": shown(&snapshot, reads_salaries(&caller)?),
         "published_by": published.published_by,
         "published_on": published.published_on,
         "published_at": crate::dates::rfc3339_seconds(now),
@@ -698,9 +994,9 @@ pub(super) async fn compare_versions(
     caller: MaybeAuthUser,
     axa::extract::Query(query): axa::extract::Query<CompareQuery>,
 ) -> Result<Response> {
-    let raw = query
-        .versions
-        .ok_or_else(|| unprocessable("versions query parameter is required (2 to 4 comma-separated UUIDs)"))?;
+    let raw = query.versions.ok_or_else(|| {
+        unprocessable("versions query parameter is required (2 to 4 comma-separated UUIDs)")
+    })?;
     let mut pids = Vec::new();
     let mut seen = BTreeSet::new();
     for part in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
@@ -750,42 +1046,43 @@ pub(super) async fn compare_versions(
             ordered.push(item);
         }
     }
+    let salaries = reads_salaries(&caller)?;
+    for (version, _) in &mut ordered {
+        version.forecast_snapshot = version
+            .forecast_snapshot
+            .take()
+            .map(|s| shown(&s, salaries));
+    }
+    // A figure a version does not have is unknown (null), and so is any difference from it.
+    let figure = |v: &VersionRow, key: &str| {
+        v.forecast_snapshot
+            .as_ref()
+            .and_then(|s| s.get(key))
+            .and_then(serde_json::Value::as_i64)
+    };
+    let list = |v: &VersionRow, key: &str| {
+        v.forecast_snapshot
+            .as_ref()
+            .and_then(|s| s.get(key))
+            .cloned()
+            .unwrap_or_else(|| json!([]))
+    };
     let baseline_hc = ordered
         .first()
-        .and_then(|(v, _)| v.forecast_snapshot.as_ref())
-        .and_then(|s| s.get("total_target_headcount"))
-        .and_then(serde_json::Value::as_i64)
-        .unwrap_or(0_i64);
+        .and_then(|(v, _)| figure(v, "total_target_headcount"));
     let baseline_unmet = ordered
         .first()
-        .and_then(|(v, _)| v.forecast_snapshot.as_ref())
-        .and_then(|s| s.get("total_unmet_centi"))
-        .and_then(serde_json::Value::as_i64)
-        .unwrap_or(0_i64);
+        .and_then(|(v, _)| figure(v, "total_unmet_centi"));
 
     let compared: Vec<serde_json::Value> = ordered
         .iter()
         .map(|(v, plan_name)| {
-            let hc = v
-                .forecast_snapshot
-                .as_ref()
-                .and_then(|s| s.get("total_target_headcount"))
-                .and_then(serde_json::Value::as_i64)
-                .unwrap_or(0_i64);
-            let unmet = v
-                .forecast_snapshot
-                .as_ref()
-                .and_then(|s| s.get("total_unmet_centi"))
-                .and_then(serde_json::Value::as_i64)
-                .unwrap_or(0_i64);
-            let levers_applied = v
-                .forecast_snapshot
-                .as_ref()
-                .and_then(|s| s.get("levers_applied"))
-                .cloned()
-                .unwrap_or_else(|| json!([]));
-            let hc_delta = hc.checked_sub(baseline_hc).unwrap_or(0_i64);
-            let unmet_delta = unmet.checked_sub(baseline_unmet).unwrap_or(0_i64);
+            let hc = figure(v, "total_target_headcount");
+            let unmet = figure(v, "total_unmet_centi");
+            let hc_delta = hc.zip(baseline_hc).and_then(|(a, b)| a.checked_sub(b));
+            let unmet_delta = unmet
+                .zip(baseline_unmet)
+                .and_then(|(a, b)| a.checked_sub(b));
             json!({
                 "pid": v.pid.to_string(),
                 "plan_pid": v.plan_pid.to_string(),
@@ -796,7 +1093,8 @@ pub(super) async fn compare_versions(
                 "published_by": v.published_by,
                 "published_on": v.published_on,
                 "levers": v.levers,
-                "levers_applied": levers_applied,
+                "levers_applied": list(v, "levers_applied"),
+                "levers_not_applied": list(v, "levers_not_applied"),
                 "total_target_headcount": hc,
                 "headcount_delta_vs_first": hc_delta,
                 "total_unmet_centi": unmet,
@@ -837,6 +1135,17 @@ pub(super) async fn adopt_scenario(
     .bind(&plan.organization_ref)
     .fetch_all(&mut *tx)
     .await?;
+
+    // Read again under the lock: the plan may have been archived or activated since.
+    let mut still_draft = false;
+    for row in &org_plans {
+        if row.try_get::<Uuid, _>("pid")? == plan.pid {
+            still_draft = row.try_get::<String, _>("status")? == "draft";
+        }
+    }
+    if !still_draft {
+        return Err(changed_since());
+    }
 
     let mut archived_pids: Vec<Uuid> = Vec::new();
     for row in org_plans {
@@ -885,9 +1194,7 @@ pub(super) async fn adopt_scenario(
     }))
 }
 
-fn extract_forecast_points(
-    snapshot: Option<&serde_json::Value>,
-) -> Vec<crate::rules::forecast_accuracy::ForecastPoint> {
+fn extract_forecast_points(snapshot: Option<&serde_json::Value>) -> Vec<ForecastPoint> {
     let Some(depts) = snapshot
         .and_then(|s| s.get("departments"))
         .and_then(serde_json::Value::as_array)
@@ -915,10 +1222,10 @@ fn extract_forecast_points(
         let forecast_fte_centi = dept
             .get("projected_supply_fte_centi")
             .and_then(serde_json::Value::as_i64);
-        points.push(crate::rules::forecast_accuracy::ForecastPoint {
+        points.push(ForecastPoint {
             unit: unit.to_string(),
             target_on,
-            forecast_headcount,
+            forecast_headcount: Some(forecast_headcount),
             forecast_fte_centi,
         });
     }
@@ -976,7 +1283,7 @@ pub(super) async fn version_accuracy(
         let as_of: SqlDate = sr.try_get("as_of")?;
         let headcount: i32 = sr.try_get("headcount")?;
         let fte_centi: i64 = sr.try_get("fte_percent_total")?;
-        actuals.push(crate::rules::forecast_accuracy::ActualSnapshot {
+        actuals.push(ActualSnapshot {
             unit,
             as_of: as_of.get(),
             actual_headcount: i64::from(headcount),
@@ -984,12 +1291,35 @@ pub(super) async fn version_accuracy(
         });
     }
 
-    let report = crate::rules::forecast_accuracy::evaluate_accuracy(
-        &forecasts,
-        &actuals,
-        crate::rules::forecast_accuracy::DEFAULT_MIN_MONTHS,
-    )
-    .ok_or_else(|| super::super::internal("forecast accuracy calculation overflowed"))?;
+    let published_on = version
+        .published_on
+        .ok_or_else(|| super::super::internal("a published version has no date"))?;
+    let score = |forecasts: &[ForecastPoint]| {
+        evaluate_accuracy(forecasts, &actuals, DEFAULT_MIN_MONTHS, published_on)
+            .ok_or_else(|| super::super::internal("forecast accuracy calculation overflowed"))
+    };
+    let report = score(&forecasts)?;
+    // A version published before the supply after levers was kept has nothing to score there.
+    let salaries = reads_salaries(&caller)?;
+    let after_levers = version
+        .forecast_snapshot
+        .as_ref()
+        .map(|s| shown(s, salaries))
+        .and_then(|s| s.pointer("/lever_forecast/unit_supply").cloned());
+    let with_levers = match after_levers {
+        Some(kept) => {
+            let supply: Vec<UnitSupply> = serde_json::from_value(kept)
+                .map_err(|_| super::super::internal("a version's unit supply cannot be read"))?;
+            let report = score(&lever_points(&supply)?)?;
+            json!({
+                "measures": "supply_after_levers",
+                "measured_units": report.measured_units,
+                "insufficient_history_units": report.insufficient_history_units,
+                "units": report.units,
+            })
+        }
+        None => serde_json::Value::Null,
+    };
 
     format::json(json!({
         "version_pid": version.pid.to_string(),
@@ -997,9 +1327,33 @@ pub(super) async fn version_accuracy(
         "plan_name": plan_name,
         "version_number": version.version_number,
         "published_on": version.published_on,
+        // The preserved supply before any lever: two versions of one day score alike.
+        "measures": "baseline_without_levers",
         "min_months_required": report.min_months_required,
         "measured_units": report.measured_units,
         "insufficient_history_units": report.insufficient_history_units,
         "units": report.units,
+        "with_levers": with_levers,
     }))
+}
+
+/// The supply a version's levers leave, as forecast points: in the measure the unit and date were worked out in, and the
+/// other unknown. Headcount is in hundredths there, rounded to whole people.
+fn lever_points(supply: &[UnitSupply]) -> Result<Vec<ForecastPoint>> {
+    supply
+        .iter()
+        .map(|row| {
+            let heads = row
+                .after_levers_centi
+                .checked_add(50_i64)
+                .and_then(|n| n.checked_div(100_i64))
+                .ok_or_else(|| super::super::internal("forecast headcount overflowed"))?;
+            Ok(ForecastPoint {
+                unit: row.unit.clone(),
+                target_on: row.supply_on,
+                forecast_headcount: (!row.in_fte).then_some(heads),
+                forecast_fte_centi: row.in_fte.then_some(row.after_levers_centi),
+            })
+        })
+        .collect()
 }

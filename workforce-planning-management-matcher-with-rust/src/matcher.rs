@@ -311,7 +311,9 @@ impl MatchingEngine {
             .collect();
         let fields_compared = compared.len();
 
-        let stable_fact_disagrees = breakdown.date_of_birth == Some(0.0) || numbers == Some(false);
+        // A date a slip away scores above zero and is still another date (WPM-R134).
+        let stable_fact_disagrees =
+            breakdown.date_of_birth.is_some_and(|s| s < 1.0) || numbers == Some(false);
         if numbers == Some(true) && self.config.worker_number_is_deterministic {
             return MatchResult {
                 decision: if stable_fact_disagrees {
@@ -731,6 +733,39 @@ mod tests {
         let a = WorkerRecord::new().with_worker_number("org:a", "1042");
         let r = MatchingEngine::new(cfg).unwrap().match_workers(&a, &a);
         assert_eq!(r.decision, Decision::Insufficient);
+    }
+
+    // WPM-R134: a date one slip away scores above zero, and is still a different date.
+    #[test]
+    fn a_near_birth_date_caps_a_match_at_review() {
+        for (month, day) in [(5, 3), (4, 4), (3, 4)] {
+            let a = dob(
+                alice().with_email("a@x.org").with_phone("+44 20 7946 0958"),
+                1990,
+                4,
+                3,
+            );
+            let b = dob(
+                alice().with_email("a@x.org").with_phone("+44 20 7946 0958"),
+                1990,
+                month,
+                day,
+            );
+            let r = MatchingEngine::new(MatchConfig::default())
+                .unwrap()
+                .match_workers(&a, &b);
+            assert!(
+                r.breakdown
+                    .date_of_birth
+                    .is_some_and(|s| s > 0.0 && s < 1.0),
+                "{r:?}"
+            );
+            assert!(
+                r.score.unwrap() >= 0.88,
+                "the average alone would be a match: {r:?}"
+            );
+            assert_eq!(r.decision, Decision::Review, "1990-{month}-{day}");
+        }
     }
 
     #[test]

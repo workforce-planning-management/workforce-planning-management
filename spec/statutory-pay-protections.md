@@ -163,7 +163,7 @@ is **indicative**; it does not model accommodation offsets, tips, piece work, ap
 passing check is not a statement of compliance.
 
 **A monthly floor is compared by the month (WPM-D267, WPM-T773, the owner's decision of 2026-12-25):** for a run of one calendar month, pay is compared with one
-twelfth of the yearly figure (the monthly floor × its payments a year ÷ 12 × FTE), so pay of exactly the monthly minimum meets it in every month. Any other
+twelfth of the yearly figure (the monthly floor × its payments a year ÷ 12 × FTE, rounded down to a whole minor unit), so pay of exactly the monthly minimum meets it in every month. Any other
 period keeps the share of the year by calendar days. *Not modelled:* a month in which somebody started or left; a payslip pays the whole month (WPM-T670).
 
 Parameters (registry, dated, one key per band, in minor units of the profile's currency): `minimum_wage.hourly_minor.adult`,

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CEO dashboard asks for one organization by name, or says that it covers all the reader can see (WPM-T933).
+
 - Raised the combined line coverage minimum from 95% to 96.35%. New tests exercise delayed and
   failed writes for contacts, leave, adjustments, expenses, planning, conversions and yearly reviews, partial backup
   reads, and the server's locale handling (WPM-T803).
@@ -32,6 +34,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.oci.tar` archive, given a CycloneDX 1.5 SBOM and SLSA v1.0 provenance, and signed by `scripts/container-release.sh`.
 
 ### Fixed
+
+- A leaver's record page shows and acts on only the person in the address; closing a consultation starts empty and
+  asks first (WPM-T910).
+
+- A failing sign-in service is reported as unavailable, not as signed out (WPM-T910).
+
+- A downloaded CSV keeps its file name, and two dates are shown in the reader's format (WPM-T910).
+
+- Unknown and withheld figures on the planning and capacity screens are worded as such, never shown as zero or
+  none (WPM-T930, WPM-T931).
+
+- Levers that were not applied are explained in the reader's language instead of as codes (WPM-T930).
+
+- A paused webhook subscription no longer offers a replay (WPM-T934).
+
+- Sign-in keeps the authentication service's CSRF token and sends it when the session is exchanged; sign in again
+  after upgrading (WPM-T880).
+
+- The planning overview reads workforce figures and succession gaps for the chosen organization (WPM-T883).
+
+- Workforce analysis shows no cost when the currency is unknown or mixed (WPM-T884).
+
+- Saving scenario levers keeps the levers the form does not edit; versions can be compared across plans;
+  publishing asks first (WPM-T881).
+
+- Planned versus actual covers a chosen period; a new actual starts blank; month fields take a month (WPM-T882,
+  WPM-T885).
+
+- Unknown spare capacity and unknown service floors are said, not shown as none or met (WPM-T883).
+
+- A change of organization or subscription takes the previous records down; a failed read says so and can be
+  retried (WPM-T885).
+
+- The webhook delivery list asks for the newest 500 and says when it is full (WPM-T885).
 
 - The worker page refreshes the engagement after a conversion decision and the
   department and employment type after completion. Proposals wait for the
@@ -79,6 +115,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coverage rejects empty unit and browser measurements (WPM-T831).
 
 ### Added
+
+- Scenario comparison shows how each version differs from the first chosen (WPM-T930).
+
+- The positions screen lists a post's temporary cover and records when it ended (WPM-T932).
+
+- The slack threshold can be set from the capacity signals view (WPM-T931).
+
+- Workforce planning screens: scenarios, levers, versions and comparison, workforce analysis, capacity signals,
+  planned versus actual, and a planning overview (WPM-R254–R266, WPM-T553–T573).
 
 - The overtime check says when nobody has set whether daily overtime counts towards the week, in every language (WPM-T826). The translations other than English are the AI assistant's and were not
   read by a speaker.

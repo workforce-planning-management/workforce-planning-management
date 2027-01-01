@@ -90,7 +90,8 @@ async fn concern_routes_directory_and_floored_quarterly_counts() {
             json!({ "status": "withheld", "floor": 10 })
         );
 
-        // Route B enters 14 received, 12 answered_in_time, 3 led_to_change: received/answered shown, 3 withheld as null.
+        // Route B enters 14 received, 12 answered_in_time, 3 led_to_change: 14 is shown; 3 is a small group and so are the 2 not
+        // answered in time, so both counts are withheld as null (WPM-T875).
         let shown: Value = request
             .put(&format!(
                 "/api/concern-routes/{pid_b}/quarterly-counts/2026-Q4"
@@ -103,7 +104,7 @@ async fn concern_routes_directory_and_floored_quarterly_counts() {
             json!({
                 "status": "shown",
                 "received": 14,
-                "answered_in_time": 12,
+                "answered_in_time": null,
                 "led_to_change": null,
             })
         );

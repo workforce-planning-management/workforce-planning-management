@@ -581,19 +581,29 @@ async fn atomic_takeover_updates_the_stale_claim_in_place_and_refuses_a_clash() 
         assert_eq!(taken.status_code(), 200, "{}", taken.text());
         assert!(taken.maybe_header("idempotent-replayed").is_none());
 
-        let (after_id, after_token, status_code, age_secs): (i32, Option<uuid::Uuid>, Option<i32>, i64) =
-            sqlx::query_as(
-                "SELECT id, claim_token, status_code, EXTRACT(EPOCH FROM (now() - created_at))::BIGINT
+        let (after_id, after_token, status_code, age_secs): (
+            i32,
+            Option<uuid::Uuid>,
+            Option<i32>,
+            i64,
+        ) = sqlx::query_as(
+            "SELECT id, claim_token, status_code, EXTRACT(EPOCH FROM (now() - created_at))::BIGINT
                    FROM idempotency_keys WHERE idem_key = $1",
-            )
-            .bind(key)
-            .fetch_one(pool)
-            .await
-            .unwrap();
-        assert_eq!(after_id, original_id, "taken over in place without deleting and reinserting");
+        )
+        .bind(key)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            after_id, original_id,
+            "taken over in place without deleting and reinserting"
+        );
         assert_ne!(after_token, Some(old_token), "claim token rotated");
         assert_eq!(status_code, Some(200));
-        assert!(age_secs < 60, "created_at refreshed on takeover, got {age_secs}s");
+        assert!(
+            age_secs < 60,
+            "created_at refreshed on takeover, got {age_secs}s"
+        );
         assert_eq!(count(&request, &org, &title).await, 1);
 
         sqlx::query("DELETE FROM idempotency_keys WHERE idem_key = $1")
@@ -714,13 +724,12 @@ async fn a_dropped_in_flight_http_response_after_commit_replays_to_overlapping_r
             );
         }
 
-        let run_count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM payroll_runs WHERE organization_ref = $1",
-        )
-        .bind(&org)
-        .fetch_one(pool)
-        .await
-        .unwrap();
+        let run_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM payroll_runs WHERE organization_ref = $1")
+                .bind(&org)
+                .fetch_one(pool)
+                .await
+                .unwrap();
         assert_eq!(run_count, 1, "exactly one payroll run exists");
 
         let audit_count: i64 = sqlx::query_scalar(

@@ -1121,7 +1121,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aggregate sittings by category/status + band distribution (no individual scores) */
+        /** Sittings of the caller's organizations by category and status, and the band distribution per scale (no individual scores). A scale with results for fewer than 5 people is named in withheld_scales and has no distribution (WPM-D293) */
         get: {
             parameters: {
                 query?: never;
@@ -5311,7 +5311,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One category across the caller's organizations (?category=): completeness (names no value), the organization's counts with cells below the floor withheld, and a department breakdown only when every department and cell reaches the floor; privileged callers only; the read is audited; 404 while monitoring is off */
+        /** One category across the caller's organizations (?category=): completeness (names no value), the organization's counts with cells below the floor, and whatever would reveal them, withheld, and a department breakdown only when every department and cell reaches the floor; privileged callers only; the read is audited; 404 while monitoring is off */
         get: {
             parameters: {
                 query?: never;
@@ -6161,7 +6161,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import dated, sourced monthly budget envelopes per cost centre and currency; refuses unknown or closed cost centres line by line with 422 (WPM-R264) */
+        /** Import dated, sourced monthly budget envelopes per cost centre and currency; refuses unknown or closed cost centres, and a figure dated before the one in force, line by line with 422 (WPM-R264) */
         post: {
             parameters: {
                 query?: never;
@@ -6200,7 +6200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export masked workforce cost by cost centre, financial code (WPM-R164), month, and optional published scenario version as JSON or CSV; restricted to callers who may read salaries and audited on every export (WPM-R264) */
+        /** Export the current salary run rate (not a forecast; with on_cost_bp added when given) by cost centre, staff group and month as JSON or CSV, and each cost centre's budget and variance once a month; a scenario_version_pid is refused (422) and there is no financial code until a coding structure exists; groups under ten are withheld and people left out are counted. Restricted to callers who may read salaries and audited on every export (WPM-R264) */
         get: {
             parameters: {
                 query?: never;
@@ -8125,7 +8125,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mentorships in aggregate */
+        /** Active pairings, mentor load, unmatched workers and stale pairings of the caller's organizations, with names; privileged callers only (WPM-D292) */
         get: {
             parameters: {
                 query?: never;
@@ -14314,7 +14314,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One finalised run's anonymous compliance summary (WPM-R316, WPM-D259): payslips by minimum-wage and statutory-overtime outcome, and the reasons an outcome is unknown; a count under the small-group floor, or one that would reveal it, is null. No person, pay or identifier. Audited with the counts. A draft or calculated run is 404 */
+        /** One finalised run's anonymous compliance summary (WPM-R316, WPM-D259): payslips by minimum-wage and statutory-overtime outcome, and the reasons an outcome is unknown; a count under the small-group floor, or one that would reveal it, is null, and so are all the reasons behind a withheld outcome. No person, pay or identifier. Audited with the counts. A draft or calculated run is 404 */
         get: {
             parameters: {
                 query?: never;
@@ -19863,7 +19863,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Criticality ≥ 4 roles with no ready_now candidate */
+        /** Criticality ≥ 4 roles with no ready_now candidate (?organization=; outside the caller's scope is 404) */
         get: {
             parameters: {
                 query?: never;
@@ -20118,6 +20118,47 @@ export interface paths {
                     };
                     content?: never;
                 };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temporary-covers/{pid}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record when a temporary cover arrangement ended (actual_ended_on, the first day without it) and by which end plan, or correct that; the arrangement is never deleted (WPM-R291, WPM-D131). Audited in the same transaction with what it replaced */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Names one action so that a repeat of it (a double click, a retry after a lost reply) runs once. 16 to 64 letters, digits, hyphens or underscores. The first request under a key runs and, if it succeeds, its response is kept for one calendar day and returned again (with Idempotent-Replayed: true) for the same method, path, query and body from the same caller. The same key with a different request is refused (422). A failure is not kept, so the request can be corrected and sent again under the same key. A key belongs to the caller who made it. Ignored on a read. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cover's end */
+                200: {
+                    headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                409: components["responses"]["IdempotencyInProgress"];
+                422: components["responses"]["IdempotencyRefused"];
                 default: components["responses"]["Error"];
             };
         };
@@ -24901,7 +24942,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Findings derived from the shared metrics, with suggested next steps and the thresholds used (?from=&to=) */
+        /** Findings derived from the shared metrics, with suggested next steps and the thresholds used (?organization=&from=&to=) */
         get: {
             parameters: {
                 query?: never;
@@ -25006,7 +25047,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Shared metric vocabulary: headcount, starters, leavers, turnover, span of control (?from=&to=) */
+        /** Shared metric vocabulary: headcount, starters, leavers, turnover, span of control (?organization=&from=&to=; an organization outside the caller's scope is 404) */
         get: {
             parameters: {
                 query?: never;
@@ -25874,7 +25915,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The live structure of the plan's organization against its target: layers, span of control and each role added, removed, moved or resized. Counts of people under the floor are withheld with the change that would give them back; no person is named; cost and skills are not compared */
+        /** The live structure of the plan's organization against its target: layers, span of control and each role added, removed, moved or resized. Counts of people under the floor are withheld with whatever would give them back (the change, another role's count, or the current headcount and span, which are then null); no person is named; cost and skills are not compared */
         get: {
             parameters: {
                 query?: never;

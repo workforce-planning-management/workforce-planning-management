@@ -187,4 +187,75 @@ test.describe("Joiners and leavers", () => {
     await expect(log).toContainText(MASKED_WORKER.display_name);
     await expect(log).toContainText("revoked");
   });
+
+  test("a record never stands, or is acted on, under another's address", async ({
+    page,
+  }) => {
+    const record = (pid: string, name: string) => ({
+      pid,
+      kind: "leaver",
+      worker_pid: WORKER.pid,
+      worker_name: name,
+      department: "engineering",
+      job_title: "Engineer",
+      organization_ref: WORKER.organization_ref,
+      effective_on: "2026-11-30",
+      reason: "resignation",
+      status: "open",
+      notes: null,
+      completed_at: null,
+      progress: { closed: 0, total: 0, overdue: 0 },
+      items: [],
+    });
+    const first = "bbbbbbbb-0000-4000-8000-00000000b001";
+    const second = "bbbbbbbb-0000-4000-8000-00000000b002";
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/proxy/movements/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith("/handover"))
+        return route.fulfill({ json: { items: [] } });
+      if (path.endsWith("/handover/actions"))
+        return route.fulfill({ json: [] });
+      if (path.endsWith("/separation-record"))
+        return route.fulfill({ status: 404, json: {} });
+      if (path.endsWith(second)) {
+        await held;
+        return route.fulfill({ json: record(second, "Grace Second") });
+      }
+      return route.fulfill({ json: record(first, "Ada First") });
+    });
+    await page.route("**/api/proxy/workers**", (route) =>
+      route.fulfill({ json: [] }),
+    );
+
+    await page.goto(`/movements/${first}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Ada First",
+    );
+    await page.getByLabel("What needs doing").fill("Return the badge");
+    let asked = "";
+    page.once("dialog", (dialog) => {
+      asked = dialog.message();
+      void dialog.dismiss();
+    });
+    await page.getByTestId("movement-complete").click();
+    expect(asked).toContain("Ada First");
+
+    // To the next record without loading a new page, as back and forward do.
+    await page.evaluate((href) => {
+      const link = document.createElement("a");
+      link.href = href;
+      document.body.append(link);
+      link.click();
+    }, `/movements/${second}`);
+    await expect(page).toHaveURL(new RegExp(second));
+    await expect(page.getByTestId("movement-complete")).toHaveCount(0);
+    await expect(page.getByText("Ada First")).toHaveCount(0);
+    answer();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Grace Second",
+    );
+    await expect(page.getByLabel("What needs doing")).toHaveValue("");
+  });
 });

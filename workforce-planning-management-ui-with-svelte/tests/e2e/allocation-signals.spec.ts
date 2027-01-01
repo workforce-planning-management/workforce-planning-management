@@ -106,6 +106,7 @@ const SIGNALS = {
         },
       ],
       combined_fte_centi: 150,
+      standing: "below_floor",
       shortfall_centi: 100,
     },
   ],
@@ -214,7 +215,7 @@ test("shows slack, critical conflicts, reallocation suggestions, and internal-fi
 
   // Run internal-first check and record a decision with reason.
   await page.getByTestId("if-pool").selectOption(SLACK_POOL);
-  await page.getByTestId("if-month").fill("2027-01-01");
+  await page.getByTestId("if-month").fill("2027-01");
   await page.getByTestId("if-fte").fill("1.0");
   await page.getByTestId("if-check-submit").click();
 
@@ -342,7 +343,9 @@ test("handles empty signals, signals read error, internal-first validation, and 
   });
 
   await page.goto("/capacity");
-  await expect(page.getByTestId("signals-no-slack")).toBeVisible();
+  // The only pool-month is unknown: it is counted, and nothing says there is no slack (WPM-T883).
+  await expect(page.getByTestId("signals-unknown")).toContainText("1");
+  await expect(page.getByTestId("signals-no-slack")).toHaveCount(0);
   await expect(page.getByTestId("signals-no-conflicts")).toBeVisible();
   await expect(page.getByTestId("signals-no-suggestions")).toBeVisible();
   await expect(page.getByTestId("if-history-none")).toBeVisible();
@@ -350,7 +353,7 @@ test("handles empty signals, signals read error, internal-first validation, and 
   // Switch kind to contractor_requisition, trigger invalid FTE validation error, then run no-slack check.
   await page.getByTestId("if-kind").selectOption("contractor_requisition");
   await page.getByTestId("if-role").selectOption(ROLE_PID);
-  await page.getByTestId("if-month").fill("2027-01-01");
+  await page.getByTestId("if-month").fill("2027-01");
   await page.getByTestId("if-fte").fill("0");
   await page.getByTestId("if-check-submit").click();
   await expect(page.getByTestId("if-validation-error")).toBeVisible();

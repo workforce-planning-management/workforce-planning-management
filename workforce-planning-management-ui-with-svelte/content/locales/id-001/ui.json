@@ -596,7 +596,8 @@
     "vsStart": "dibanding awal periode",
     "escalations": "Eskalasi terbuka",
     "noEscalations": "Tidak ada yang terbuka",
-    "oldestOpen": "terlama: {days} hari kalender"
+    "oldestOpen": "terlama: {days} hari kalender",
+    "allOrganizations": "Angka mencakup semua organisasi yang dapat Anda lihat"
   },
   "skillgaps": {
     "title": "Kesenjangan keterampilan saya",
@@ -1464,7 +1465,8 @@
       "request_a_new_link": "Minta tautan baru",
       "missing": "Tautan masuk ini tidak memiliki token.",
       "unavailable": "Kami tidak dapat menjangkau layanan masuk. Silakan coba lagi sebentar lagi.",
-      "invalid": "Tautan masuk ini tidak valid atau telah kedaluwarsa."
+      "invalid": "Tautan masuk ini tidak valid atau telah kedaluwarsa.",
+      "confirm": "Tautan ini tidak diminta dari peramban ini. Lanjutkan hanya jika Anda sendiri yang memintanya."
     },
     "verifySso": {
       "page_title": "Tautan masuk — Workforce Planning Management",
@@ -1472,7 +1474,8 @@
       "request_a_new_link": "Minta tautan baru",
       "missing": "Tautan masuk ini tidak memiliki kode.",
       "unavailable": "Kami tidak dapat menjangkau layanan masuk. Silakan coba lagi sebentar lagi.",
-      "invalid": "Tautan masuk ini tidak valid atau telah kedaluwarsa."
+      "invalid": "Tautan masuk ini tidak valid atau telah kedaluwarsa.",
+      "confirm": "Tautan ini tidak diminta dari peramban ini. Lanjutkan hanya jika Anda sendiri yang memintanya."
     },
     "wellbeing": {
       "description": "Deskripsi",
@@ -1587,7 +1590,22 @@
       "holder_pay_col": "Posisi gaji pemegang",
       "difference_col": "Jenis perbedaan",
       "grade_diff_band_differs": "Golongan berbeda",
-      "grade_diff_pay_point_differs": "Tingkat gaji berbeda"
+      "grade_diff_pay_point_differs": "Tingkat gaji berbeda",
+      "cover": {
+        "title": "Penugasan sementara: {title}",
+        "note": "Pelaksana tugas, penugasan pinjaman, dan pejabat sementara untuk posisi ini. Penugasan tidak mengisi lowongan. Pengaturan tidak pernah dihapus.",
+        "none": "Belum ada penugasan sementara yang tercatat untuk posisi ini.",
+        "kind": "Jenis penugasan",
+        "plannedEnd": "Hari terakhir yang direncanakan",
+        "endedOn": "Hari pertama tanpa penugasan",
+        "endPlan": "Rencana akhir",
+        "planReturn": "Pemegang jabatan kembali",
+        "notEnded": "Belum tercatat berakhir",
+        "end": "Catat akhirnya",
+        "correct": "Perbaiki akhirnya",
+        "badDate": "Pilih hari dari {from} hingga {to}.",
+        "endConfirm": "Catat bahwa penugasan ini telah berakhir"
+      }
     },
     "orgshape": {
       "page_title": "Organisasi sekarang dan menurut rencana — WPM",
@@ -2232,6 +2250,53 @@
       "state": {
         "draft": "Draf",
         "published": "Diterbitkan"
+      },
+      "saved": "Tuas yang tersimpan pada draf ini",
+      "noLevers": "Belum ada tuas yang tersimpan.",
+      "keptNote": "Menyimpan hanya mengubah pembekuan rekrutmen untuk semua dan jeda rekrutmen bawaan. Semua tuas lain dipertahankan.",
+      "notApplied": "Tidak diterapkan: {levers}",
+      "picked": "Dipilih untuk dibandingkan",
+      "removePick": "Hapus {plan}, versi {n}",
+      "pickLimit": "Paling banyak empat versi dapat dibandingkan. Hapus satu untuk memilih yang lain.",
+      "publishConfirm": "Terbitkan draf ini sebagai versi yang tidak dapat diubah",
+      "lever": {
+        "budgetChange": "Perubahan anggaran {change} mulai {month}",
+        "budgetFreeze": "Anggaran dibekukan mulai {month}",
+        "hiringFreeze": "Pembekuan rekrutmen ({scope}) dari {from} hingga {until}",
+        "hiringFreezeOpen": "Pembekuan rekrutmen ({scope}) mulai {from}, tanpa akhir",
+        "shortage": "Kekurangan “{label}”: {fte} FTE hilang mulai {month}",
+        "lag": "Jeda rekrutmen ({scope}), dalam bulan: {months}",
+        "lagUnknown": "Jeda rekrutmen ({scope}): tidak tercatat",
+        "priority": "Sasaran dalam urutan prioritas: {count}",
+        "scopeAll": "semua orang",
+        "scopeDefault": "semua peran lain",
+        "scopePool": "sebuah kelompok keahlian",
+        "scopeUnit": "unit {name}",
+        "scopeRole": "peran {name}",
+        "shortageScoped": "Kekurangan “{label}” ({scope}): {fte} FTE hilang dari {from} hingga {until}",
+        "shortageScopedOpen": "Kekurangan “{label}” ({scope}): {fte} FTE hilang mulai {from}, tanpa akhir"
+      },
+      "colDiff": "Dibandingkan yang pertama",
+      "diffBase": "Yang pertama dipilih: yang lain dibandingkan dengannya.",
+      "diffHeadcount": "Target jumlah staf: {change}",
+      "diffUnmet": "FTE belum terpenuhi: {change}",
+      "diffAdded": "Hanya di versi ini: {levers}",
+      "diffRemoved": "Hanya di yang pertama: {levers}",
+      "diffOrder": "Urutan prioritas tujuan berbeda.",
+      "diffSame": "Tuas yang sama.",
+      "unknownLines": "Baris permintaan yang tidak dapat dihitung: {count}",
+      "notAppliedWhy": "{lever} (tidak diterapkan: {why})",
+      "lagMissing": "Baris yang membutuhkan perekrutan tidak memiliki jeda rekrutmen, sehingga tidak satu pun tiba tepat waktu.",
+      "why": {
+        "noBudget": "rencana tidak memiliki anggaran",
+        "noUnitCost": "tidak ada baris permintaan yang memiliki biaya satuan",
+        "startsLate": "dimulai setelah bulan persetujuan perekrutan",
+        "noLines": "rencana tidak memiliki baris permintaan",
+        "matchesNone": "tidak cocok dengan baris permintaan mana pun",
+        "noPool": "baris permintaan tidak menyebut kelompok keterampilan",
+        "matchesNoneThen": "tidak cocok dengan baris permintaan pada bulan-bulannya",
+        "notTaken": "tidak ada baris permintaan yang memakainya",
+        "noObjective": "tidak ada baris permintaan yang melayani tujuan dalam daftar"
       }
     }
   },
@@ -2284,7 +2349,8 @@
         "unknown": "Tidak diketahui",
         "over": "Di atas rencana",
         "under": "Di bawah rencana",
-        "on_plan": "Sesuai rencana"
+        "on_plan": "Sesuai rencana",
+        "withheld": "Disembunyikan"
       },
       "source": {
         "pool_owner": "Pemilik kelompok",
@@ -2293,7 +2359,11 @@
       "recordTitle": "Catat aktual kelompok",
       "sourceRef": "URN sumber permintaan",
       "actualFte": "FTE aktual",
-      "saveActual": "Simpan aktual kelompok"
+      "saveActual": "Simpan aktual kelompok",
+      "from": "Dari bulan",
+      "to": "Sampai bulan",
+      "badPeriod": "Pilih bulan pertama yang tidak melewati bulan terakhir, paling banyak {max} bulan seluruhnya.",
+      "withheldNote": "Rencana yang disembunyikan mencakup terlalu sedikit orang untuk ditampilkan tanpa mengenali seseorang. Nilainya bukan nol."
     },
     "belowFloor": "Di bawah batas minimum",
     "belowFloorMonths": "di bawah batas: {count}",
@@ -2329,7 +2399,11 @@
       "fromPool": "Dari kelompok longgar",
       "toPool": "Ke kelompok kelebihan beban",
       "qualifiedCount": "Anggota memenuhi syarat",
-      "movableFte": "FTE dapat dipindah"
+      "movableFte": "FTE dapat dipindah",
+      "unknownMonths": "Bulan-kelompok tanpa hasil yang diketahui: {count}. Tidak diketahui apakah ada kapasitas luang.",
+      "shortfallUnknown": "Tidak diketahui: seorang mitra belum menjawab",
+      "thresholdLabel": "Ambang kelonggaran (% pasokan kelompok)",
+      "thresholdSave": "Simpan ambang"
     },
     "internalFirst": {
       "title": "Pemeriksaan internal terlebih dahulu",
@@ -2352,8 +2426,12 @@
       "historyTitle": "Keputusan internal tercatat",
       "noHistory": "Belum ada keputusan yang dicatat.",
       "matchedCol": "Kelonggaran cocok",
-      "decidedAt": "Diputuskan pada"
-    }
+      "decidedAt": "Diputuskan pada",
+      "matchedUnknown": "Kelonggaran internal cocok: tidak diketahui",
+      "unknownNotice": "Tidak diketahui apakah ada kelonggaran yang cocok: sebuah kelompok yang relevan tidak memiliki permintaan atau pasokan tercatat bulan ini.",
+      "countedOnce": "Orang yang ada di lebih dari satu kelompok dihitung sekali, sehingga total bisa lebih kecil daripada jumlah kelompok."
+    },
+    "floorUnknown": "Batas minimum tidak diketahui"
   },
   "res": {
     "title": "Ketahanan",
@@ -3834,7 +3912,9 @@
       "delivered": "Terkirim",
       "rejected": "Ditolak (tidak dicoba ulang)",
       "given_up": "Dihentikan"
-    }
+    },
+    "newestOnly": "Hanya {count} pengiriman terbaru yang ditampilkan.",
+    "pausedReplay": "Langganan ini dijeda, sehingga tidak ada yang dapat diputar ulang ke sana."
   },
   "assignments": {
     "title": "Penugasan dan tingkat",
@@ -3849,7 +3929,8 @@
     "current": "Berlaku",
     "ended": "Berakhir",
     "gradeHeading": "Ubah atau hapus tingkat penugasan",
-    "chooseAssignment": "Penugasan saat ini"
+    "chooseAssignment": "Penugasan saat ini",
+    "gradeFromTomorrow": "Penugasan ini mulai hari ini atau belum mulai. Golongannya dapat diubah atau dihapus mulai sehari setelah penugasan dimulai."
   },
   "analysis": {
     "lead": "Gabungkan hingga tiga dimensi untuk jumlah pegawai, FTE, kekosongan, dan biaya opsional. Sel kecil dan sel pelengkap ditahan agar tidak ada sel tersembunyi yang dapat dihitung dari total.",
@@ -3891,7 +3972,8 @@
     "withheld": "Ditahan",
     "unknown": "Tidak diketahui",
     "grandTotal": "Total keseluruhan",
-    "chartHeading": "Diagram batang — {measure}"
+    "chartHeading": "Diagram batang — {measure}",
+    "costNoCurrency": "Tidak ada biaya yang ditampilkan: mata uang tidak diketahui atau campuran."
   },
   "planningOverview": {
     "lead": "Ringkasan baca-saja yang dihitung saat dibaca dari data terkini. Setiap ubin menyebutkan tanggal acuan dan menaut ke tampilan lengkapnya.",
@@ -3911,6 +3993,7 @@
     "openPositions": "Buka jabatan",
     "openCapacity": "Buka kapasitas",
     "openResilience": "Buka ketahanan",
-    "openPlanning": "Buka perencanaan"
+    "openPlanning": "Buka perencanaan",
+    "floorUnknownPools": "Kelompok dengan batas minimum yang tidak dapat diperiksa: {count}"
   }
 }

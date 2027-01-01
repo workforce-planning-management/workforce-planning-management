@@ -43,14 +43,14 @@ Run these in order. Stop immediately if any step fails: earlier steps touch noth
 2. Export the erasure ledger off-host so any recent erasure survives a rollback restore (WPM-D63):
 
    ```sh
-   DATABASE_URL="$MIGRATOR_DB_URL" scripts/export-erasure-ledger.sh /path/off-host/erasure-ledger.csv
+   DB_URL="$MIGRATOR_DB_URL" DATABASE_URL="$MIGRATOR_DB_URL" scripts/export-erasure-ledger.sh /path/off-host/erasure-ledger.csv
    ```
 
 3. Take an encrypted backup and verify its checksum and HMAC tag (WPM-R117). If crossing release v0.1.6, read [encrypted backups made before 2026-11-30](#encrypted-backups-made-before-2026-11-30-wpm-t718) first:
 
    ```sh
    WORKFORCE_PLANNING_MANAGEMENT_BACKUP_KEY_FILE=/path/to/backup.key \
-     DATABASE_URL="$MIGRATOR_DB_URL" \
+     DB_URL="$MIGRATOR_DB_URL" DATABASE_URL="$MIGRATOR_DB_URL" \
      scripts/backup.sh /path/to/backups
    ```
 
@@ -194,11 +194,20 @@ migrate`, and replay before the service starts.
 | `…_000050_generic_pay_scale_id` | Moves stored pay-scale ids to `national-2026-27` | Restore |
 | `…_000051_erasure_ledger` | Adds the erasure ledger | Drop the table (nothing depends on it before replay) |
 | `20261228000156_reminder_uniqueness` | Locks notifications while marking historical repeats and indexing rota turns and policy versions. Pause the scheduler and allow for the table lock. All messages and read states survive. | Restore |
-| `20261229000157_webhook_outcomes_and_replay` | Adds `rejected` and `given_up` states and `replay_id` to `webhook_deliveries` and `scim_pushes`. Additive; re-run `roles.sql`. | Restore |
+| `20261229000157_webhook_outcomes_and_replay` | Rewrites every `failed` row of `webhook_deliveries` to `given_up` (10 attempts or more) or `rejected`, and fills the new `scim_pushes.status` (`delivered` when pushed without an error, else `pending`). Adds `replay_id`. Re-run `roles.sql`. | Restore |
 | `20261229000158_requisition_status_history` | Creates append-only `requisition_status_moves` and backfills one baseline row per existing requisition with `start_known = FALSE`. Re-run `roles.sql`. | Restore |
 | `20261229000159_temporary_covers` | Creates post-level `position_temporary_covers` table. Additive; re-run `roles.sql`. | Restore |
 | `20261229000160_concern_routes` | Creates `concern_routes` and `concern_route_quarterly_counts` tables. Additive; re-run `roles.sql`. | Restore |
 | `20261230000161_pool_actuals` | Creates aggregate `pool_actuals` table (no person column). Additive; re-run `roles.sql`. | Restore |
+| `20261230000162_service_floors_and_delivery` | Creates `service_floors`, `service_delivery` and `service_reservations` (no person column). Additive; re-run `roles.sql`. | Restore |
+| `20261230000163_internal_first_decisions` | Creates `internal_first_decisions` (no worker column). Additive; re-run `roles.sql`. | Restore |
+| `20261230000164_scenario_versions` | Creates `plan_versions` (no person column). Additive; re-run `roles.sql`. | Restore |
+| `20261230000165_budget_envelopes` | Creates `budget_envelopes` (no person column). Additive; re-run `roles.sql`. | Restore |
+| `20261231000166_published_plan_versions_unchanged` | A trigger refuses any change to a published scenario version. No data is rewritten; versions published before it keep their figures. | Restore |
+| `20261231000167_slack_threshold` | Adds the organization's slack threshold to `capacity_settings` and records it on each internal-first decision; an older decision has none. Additive. | Restore |
+| `20261231000168_scim_failed_hash` | Adds `scim_pushes.failed_hash`. A row refused before the upgrade has none and is tried once more. Additive. | Restore |
+| `20261231000169_erasure_links` | **Changes data:** links earlier messages and applicant records to the person they name; removes the messages that cannot be linked and those of people already erased, and takes a name out of some handover messages. | Restore |
+| `20261231000170_child_lookup_indexes` | Indexes shift assignments, review goals and feedback by their parent, and the deleted rows of `service_delivery` and `service_floors`. No data changes; writes to those five tables wait while each index builds. | Drop the indexes |
 
 New data-changing migrations add a row here in the change that introduces them.
 

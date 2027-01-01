@@ -183,14 +183,15 @@ struct SummaryQuery {
 
 /// `GET /api/equality-monitoring/summary?category=` — one category across the organizations the
 /// caller belongs to: completeness (no value named), the organization's counts with small cells
-/// withheld, and a department breakdown only when every department and every cell reaches the
-/// floor. Privileged callers only. The read is audited.
+/// withheld (and as many more as it takes for them not to follow from the number who answered),
+/// and a department breakdown only when every department and every cell reaches the floor. Privileged callers only. The read is audited.
 #[debug_handler]
 async fn summary(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     axa::extract::Query(query): axa::extract::Query<SummaryQuery>,
 ) -> Result<Response> {
+    use crate::absent::AbsentIsEmpty as _;
     let (_, config, floor) = on()?;
     if !config.has_category(&query.category) {
         return Err(unprocessable(
@@ -235,7 +236,8 @@ async fn summary(
         .into_iter()
         .filter_map(|a| Some((department_of.get(&a.worker_pid)?.clone(), a.value)))
         .collect();
-    let result = rules::summarise(&rows, &headcount, floor)
+    let offered = config.offered().remove(&query.category).or_empty();
+    let result = rules::summarise(&rows, &headcount, &offered, floor)
         .ok_or_else(|| crate::controllers::internal("the headcounts could not be added up"))?;
     db::audit(
         &mut *pool(&ctx).acquire().await?,
@@ -254,11 +256,11 @@ async fn summary(
         "completeness_percent": result.completeness_percent,
         "organization": result.organization,
         "by_department": result.by_department,
-        "derivation": "Counts of people who answered, by value. A value shows only when it reaches the \
-                       floor, nothing shows until the answers reach it, and the breakdown by department \
-                       shows only when every department and every value in it reaches it, so a withheld \
-                       figure cannot be worked out from the others. Completeness is the share of people \
-                       employed who answered, and names no value.",
+        "derivation": "Counts of people who answered, by value. A count under the floor is withheld, and so are \
+                       as many more as it takes for it not to follow from the number who answered; nothing shows \
+                       until the answers reach the floor, and the breakdown by department shows only when every \
+                       department and every value in it reaches it, so a withheld figure cannot be worked out from \
+                       the others. Completeness is the share of people employed who answered, and names no value.",
     }))
 }
 

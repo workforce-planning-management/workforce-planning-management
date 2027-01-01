@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
 
+use crate::suppression::with_total_and_hidden_floor;
+
 /// A person in the live structure, reduced to what the shape needs. The key is only used to find the manager; it never leaves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Person {
@@ -116,10 +118,10 @@ pub struct Span {
 pub struct Side {
     /// Levels from the top to the deepest role.
     pub layers: usize,
-    /// People now, or planned headcount.
-    pub headcount: i64,
-    /// Span of control.
-    pub span: Span,
+    /// People now, or planned headcount. Absent for the current side while the total would give a withheld role count back.
+    pub headcount: Option<i64>,
+    /// Span of control. Absent with the headcount.
+    pub span: Option<Span>,
 }
 
 /// A count, or why it is not given.
@@ -149,6 +151,8 @@ pub enum Change {
     Smaller,
     /// The same number.
     Same,
+    /// The current count is withheld, so how the plan compares with it is too.
+    Withheld,
 }
 
 /// A role across the two structures.
@@ -156,7 +160,7 @@ pub enum Change {
 pub struct Role {
     /// The title.
     pub title: String,
-    /// People in it now: withheld when there are fewer than the floor.
+    /// People in it now: withheld when there are fewer than the floor, or when it would give such a count back.
     pub current: Count,
     /// People the plan puts in it.
     pub target: i64,
@@ -230,12 +234,12 @@ fn current_side(people: &[Person]) -> Option<Side> {
         .try_fold(0_i64, |sum, n| sum.checked_add(*n))?;
     Some(Side {
         layers,
-        headcount: i64::try_from(people.len()).ok()?,
-        span: Span {
+        headcount: Some(i64::try_from(people.len()).ok()?),
+        span: Some(Span {
             managers,
             mean_hundredths: mean_hundredths(total, managers),
             max: reports.values().copied().max().unwrap_or(0),
-        },
+        }),
     })
 }
 
@@ -291,14 +295,16 @@ fn target_side(nodes: &[Node]) -> Option<Side> {
     }
     Some(Side {
         layers,
-        headcount: nodes
-            .iter()
-            .try_fold(0_i64, |sum, n| sum.checked_add(i64::from(n.headcount)))?,
-        span: Span {
+        headcount: Some(
+            nodes
+                .iter()
+                .try_fold(0_i64, |sum, n| sum.checked_add(i64::from(n.headcount)))?,
+        ),
+        span: Some(Span {
             managers,
             mean_hundredths: mean_hundredths(reports, managers),
             max,
-        },
+        }),
     })
 }
 
@@ -339,14 +345,26 @@ pub fn diff(people: &[Person], target: &[Node], floor: usize) -> Option<Diff> {
             .or_insert(0);
         *slot = slot.checked_add(i64::from(n.headcount))?;
     }
-    let floor = i64::try_from(floor).ok()?;
-    let roles = roles
-        .into_values()
-        .map(|a| {
+    i64::try_from(floor).ok()?;
+    // The current counts are one table whose total is the headcount: it is protected as such, so that a withheld role cannot
+    // be had by taking the roles shown from the total.
+    let cells = roles
+        .iter()
+        .map(|(key, a)| {
             let now = a
                 .current
                 .values()
                 .try_fold(0_i64, |sum, n| sum.checked_add(*n))?;
+            Some((key.clone(), usize::try_from(now).ok()?))
+        })
+        .collect::<Option<Vec<(String, usize)>>>()?;
+    let table = with_total_and_hidden_floor(&cells, floor);
+    let roles = roles
+        .into_values()
+        .zip(cells.iter().zip(&table.cells))
+        .map(|(a, ((_, now), (_, shown)))| {
+            let now = i64::try_from(*now).ok()?;
+            let withheld = shown.is_none();
             let plan = a
                 .target
                 .values()
@@ -354,11 +372,11 @@ pub fn diff(people: &[Person], target: &[Node], floor: usize) -> Option<Diff> {
             let change = match (now, plan) {
                 (0, _) => Change::Added,
                 (_, 0) => Change::Removed,
+                _ if withheld => Change::Withheld,
                 _ if plan > now => Change::Larger,
                 _ if plan < now => Change::Smaller,
                 _ => Change::Same,
             };
-            let withheld = now > 0 && now < floor;
             let current_departments: Vec<String> = a.current.keys().cloned().collect();
             let target_departments: Vec<String> = a.target.keys().cloned().collect();
             Some(Role {
@@ -381,8 +399,13 @@ pub fn diff(people: &[Person], target: &[Node], floor: usize) -> Option<Diff> {
             })
         })
         .collect::<Option<Vec<Role>>>()?;
+    let mut current = current_side(people)?;
+    if table.total.is_none() {
+        current.headcount = None;
+        current.span = None;
+    }
     Some(Diff {
-        current: current_side(people)?,
+        current,
         target: target_side(target)?,
         roles,
     })
@@ -440,14 +463,14 @@ mod tests {
     fn the_current_side_has_layers_and_spans_from_the_live_tree() {
         let s = diff(&now(), &[node("x", None, "exec", "Head", 1)], 1).current;
         assert_eq!(s.layers, 3);
-        assert_eq!(s.headcount, 9);
+        assert_eq!(s.headcount, Some(9));
         assert_eq!(
             s.span,
-            Span {
+            Some(Span {
                 managers: 3,
                 mean_hundredths: Some(267),
                 max: 3
-            },
+            }),
             "(2 + 3 + 3) / 3"
         );
     }
@@ -461,11 +484,12 @@ mod tests {
         ];
         let s = diff(&[], &t, 1).target;
         assert_eq!(s.layers, 3);
-        assert_eq!(s.headcount, 10);
+        assert_eq!(s.headcount, Some(10));
         // Head has 2 reports (one seat); managers have 7 between 2 seats: 3.5 each, rounded up to 4 for the widest.
-        assert_eq!(s.span.managers, 3);
-        assert_eq!(s.span.max, 4);
-        assert_eq!(s.span.mean_hundredths, Some(300), "(2 + 7) / 3 seats");
+        let span = s.span.unwrap();
+        assert_eq!(span.managers, 3);
+        assert_eq!(span.max, 4);
+        assert_eq!(span.mean_hundredths, Some(300), "(2 + 7) / 3 seats");
     }
 
     #[test]
@@ -555,6 +579,55 @@ mod tests {
     }
 
     #[test]
+    fn a_withheld_role_count_cannot_be_read_from_the_change_or_from_the_totals() {
+        let of = |title: &str, n: usize| -> Vec<Person> {
+            (0..n)
+                .map(|i| person(&format!("{title}{i}"), None, "eng", title))
+                .collect()
+        };
+        let people = [of("Architect", 3), of("Engineer", 12), of("Analyst", 20)].concat();
+        let target = [
+            node("a", None, "eng", "Architect", 3),
+            node("e", None, "eng", "Engineer", 12),
+        ];
+        let d = serde_json::to_value(diff(&people, &target, 10)).unwrap();
+        let role = |d: &serde_json::Value, title: &str| {
+            d["roles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["title"] == title)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(
+            role(&d, "Architect")["change"],
+            "withheld",
+            "`same` is the count"
+        );
+        // One role under the floor: 35 less the two shown would be it, so the next smallest is withheld with it.
+        assert_eq!(role(&d, "Engineer")["current"]["status"], "withheld", "{d}");
+        assert_eq!(role(&d, "Engineer")["change"], "withheld");
+        assert_eq!(role(&d, "Engineer")["delta"], serde_json::Value::Null);
+        assert_eq!(role(&d, "Analyst")["current"]["value"], 20);
+        assert_eq!(d["current"]["headcount"], 35);
+        // A role the plan drops is still said to be removed: that says nothing of how many.
+        assert_eq!(role(&d, "Analyst")["change"], "removed");
+        // Nothing to hide it behind: the total goes, and the spans that add up to it.
+        let alone = serde_json::to_value(diff(&of("Architect", 3), &target, 10)).unwrap();
+        assert_eq!(
+            alone["current"]["headcount"],
+            serde_json::Value::Null,
+            "{alone}"
+        );
+        assert_eq!(alone["current"]["span"], serde_json::Value::Null, "{alone}");
+        assert_eq!(
+            alone["target"]["headcount"], 15,
+            "a plan's numbers are not about people"
+        );
+    }
+
+    #[test]
     fn a_loop_or_a_manager_outside_the_set_cannot_hang_or_deepen_the_tree() {
         let people = vec![
             person("a", Some("b"), "x", "T"),
@@ -564,7 +637,7 @@ mod tests {
         ];
         let s = diff(&people, &[node("n", None, "x", "T", 1)], 1).current;
         assert!(s.layers <= 4);
-        assert_eq!(s.headcount, 4);
+        assert_eq!(s.headcount, Some(4));
     }
 
     #[test]
@@ -637,9 +710,10 @@ mod tests {
             node("b", Some("a"), "eng", "Engineer", 3),
         ];
         let d = diff(&[], &target, 1);
-        assert_eq!(d.target.span.max, 0);
-        assert_eq!(d.target.span.managers, 0);
-        assert_eq!(d.target.span.mean_hundredths, None);
+        let span = d.target.span.unwrap();
+        assert_eq!(span.max, 0);
+        assert_eq!(span.managers, 0);
+        assert_eq!(span.mean_hundredths, None);
         assert_eq!(d.target.layers, 2);
     }
 

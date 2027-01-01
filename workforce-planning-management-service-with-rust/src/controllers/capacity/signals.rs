@@ -24,6 +24,7 @@ use crate::rules::allocation_signals::{
     self as signal_rules, DEFAULT_SLACK_THRESHOLD_BP, ExternalRequestKind, MemberSkillProfile,
     NamedClaim, OverPoolMonth, RequiredSkill, SlackPoolMonth, SlackStanding,
 };
+use crate::rules::capacity::CellStatus;
 use crate::sql_time::{SqlDate, SqlTimestamp};
 
 /// Load required skills for a list of role profiles from `role_skill_requirements`.
@@ -93,13 +94,26 @@ fn required_skills_for_pool(
         .collect()
 }
 
+/// The organization's slack threshold (WPM-D286), or the default where none is set.
+pub(super) async fn slack_threshold_of(ctx: &AppContext, org: &str) -> Result<i32> {
+    Ok(sqlx::query_scalar(
+        "SELECT slack_threshold_bp FROM capacity_settings WHERE organization_ref = $1",
+    )
+    .bind(org)
+    .fetch_optional(crate::db::pool(ctx))
+    .await?
+    .unwrap_or(DEFAULT_SLACK_THRESHOLD_BP))
+}
+
 /// Load anonymous member skill profiles (`fte_centi` + declared `(skill_pid, proficiency)`)
-/// for workers counting toward one pool in a given month. Never returns names or worker pids.
+/// for workers counting toward one pool in a given month, noting who holds `role`. The member
+/// ids only tell one person from another inside the rules; no answer carries them or a name.
 async fn pool_member_skill_profiles(
     ctx: &AppContext,
     org: &str,
     month: Date,
     members: &[rules::Member],
+    role: Option<Uuid>,
 ) -> Result<Vec<MemberSkillProfile>> {
     if members.is_empty() {
         return Ok(Vec::new());
@@ -109,7 +123,11 @@ async fn pool_member_skill_profiles(
     let held = held_by(members);
 
     let worker_rows = sqlx::query(
-        "SELECT w.pid, greatest(w.fte_percent, 0)::bigint AS fte_centi
+        "SELECT w.pid, greatest(w.fte_percent, 0)::bigint AS fte_centi,
+                (EXISTS (SELECT 1 FROM worker_framework_roles r WHERE r.worker_pid = w.pid
+                           AND r.ended_at IS NULL AND r.role_profile_pid = $7)
+                 OR lower(btrim(w.job_title)) IN (SELECT lower(btrim(p.job_title)) FROM role_profiles p
+                                                  WHERE p.pid = $7 AND p.deleted_at IS NULL)) AS holds_role
            FROM workers w
           WHERE w.deleted_at IS NULL AND w.organization_ref = $1
             AND greatest($2::date, w.hired_on) <= least($3::date, coalesce(w.terminated_on - 1, $3::date))
@@ -128,6 +146,7 @@ async fn pool_member_skill_profiles(
     .bind(&held.roles)
     .bind(&held.skills)
     .bind(&held.minimums)
+    .bind(role)
     .fetch_all(crate::db::pool(ctx))
     .await?;
 
@@ -135,12 +154,13 @@ async fn pool_member_skill_profiles(
         return Ok(Vec::new());
     }
     let mut worker_pids: Vec<Uuid> = Vec::with_capacity(worker_rows.len());
-    let mut fte_by_worker: BTreeMap<Uuid, i64> = BTreeMap::new();
+    let mut facts: BTreeMap<Uuid, (i64, bool)> = BTreeMap::new();
     for row in worker_rows {
         let pid: Uuid = row.try_get("pid")?;
         let fte: i64 = row.try_get("fte_centi")?;
+        let holds_role: Option<bool> = row.try_get("holds_role")?;
         worker_pids.push(pid);
-        fte_by_worker.insert(pid, fte);
+        facts.insert(pid, (fte, holds_role.unwrap_or(false)));
     }
 
     let skill_rows = sqlx::query(
@@ -165,11 +185,23 @@ async fn pool_member_skill_profiles(
 
     Ok(worker_pids
         .into_iter()
-        .map(|wpid| MemberSkillProfile {
-            fte_centi: fte_by_worker.get(&wpid).copied().unwrap_or(0_i64),
-            skills: skills_by_worker.remove(&wpid).or_empty(),
+        .map(|wpid| {
+            let (fte_centi, holds_role) = facts.get(&wpid).copied().unwrap_or((0_i64, false));
+            MemberSkillProfile {
+                member: wpid,
+                holds_role,
+                fte_centi,
+                skills: skills_by_worker.remove(&wpid).or_empty(),
+            }
         })
         .collect())
+}
+
+/// What an internal-first check asks of the signals, beyond the slack itself.
+#[derive(Debug, Clone, Copy)]
+struct CheckFor {
+    /// The role profile the request is for, if any.
+    role: Option<Uuid>,
 }
 
 struct ComputedSignals {
@@ -178,6 +210,8 @@ struct ComputedSignals {
     critical_conflicts: Vec<serde_json::Value>,
     reallocation_suggestions: Vec<signal_rules::ReallocationSuggestion>,
     slack_pool_months: Vec<SlackPoolMonth>,
+    /// Pools whose standing for the month cannot be said; filled only for an internal-first check.
+    unknown_pool_months: Vec<SlackPoolMonth>,
 }
 
 /// Compute slack standings, critical-service conflicts, and reallocation suggestions for an org window.
@@ -191,7 +225,9 @@ async fn compute_org_signals(
     from: Date,
     count: u32,
     threshold_bp: i32,
+    check: Option<CheckFor>,
 ) -> Result<ComputedSignals> {
+    let role = check.and_then(|c| c.role);
     let capacity = load_org_capacity(ctx, org, from, count).await?;
     let pool_pids: Vec<Uuid> = capacity.pools.iter().map(|p| p.pid).collect();
     let demand_rows = if pool_pids.is_empty() {
@@ -216,6 +252,7 @@ async fn compute_org_signals(
     let mut critical_conflicts = Vec::new();
     let mut over_pool_months: Vec<OverPoolMonth> = Vec::new();
     let mut slack_pool_months: Vec<SlackPoolMonth> = Vec::new();
+    let mut unknown_pool_months: Vec<SlackPoolMonth> = Vec::new();
 
     for pool in &capacity.pools {
         let key = pool.pid.to_string();
@@ -227,15 +264,42 @@ async fn compute_org_signals(
             .iter()
             .filter(|d| d.pool_pid == pool.pid && counts_here(&d.source, linked))
             .collect();
-        let has_recorded_demand = !pool_claims.is_empty();
         let members = capacity.members.get(&key).map_or(&[][..], Vec::as_slice);
         let req_skills = required_skills_for_pool(members, &role_skills);
 
         let mut cell_entries = Vec::with_capacity(view.cells.len());
         for cell in &view.cells {
+            // What the operations reservation holds for a service is already kept back for it (WPM-D305).
+            let held = capacity.held_for_services(pool, cell.month);
+            let held_for = |service: &str| held.get(service).copied().unwrap_or(0_i64);
+            // Demand is recorded month by month: a claim of another month, or a closed one, says nothing about this one.
+            let has_recorded_demand = pool_claims
+                .iter()
+                .any(|d| d.month.get() == cell.month && d.status != "closed");
+            let active_named: Vec<NamedClaim> = pool_claims
+                .iter()
+                .filter(|d| d.month.get() == cell.month && d.status == "active")
+                .map(|d| NamedClaim {
+                    claim_pid: d.pid,
+                    source_ref: d.programme_ref.clone(),
+                    fte_centi: d.fte_centi,
+                })
+                .collect();
+            let critical: Vec<(&str, i64)> = floors
+                .iter()
+                .filter(|f| f.pool_pid == pool.pid && f.critical)
+                .filter_map(|f| {
+                    let short = f.minimum_fte_centi.checked_sub(held_for(&f.service_ref))?;
+                    Some((f.service_ref.as_str(), short.max(0_i64)))
+                })
+                .collect();
+            // What a critical floor needs, and its service neither claims nor has held for it, stays where it is (WPM-R258).
+            let committed = signal_rules::unmet_floor_centi(&critical, &active_named)
+                .and_then(|kept| cell.demand_centi.checked_add(kept))
+                .ok_or_else(|| super::super::internal("a pool's floors overflowed"))?;
             let standing = signal_rules::evaluate_slack(
                 cell.supply_centi,
-                cell.demand_centi,
+                committed,
                 has_recorded_demand,
                 view.demand_known,
                 threshold_bp,
@@ -250,7 +314,7 @@ async fn compute_org_signals(
                         "free_fte_centi": free_fte_centi,
                     }));
                     let profiles =
-                        pool_member_skill_profiles(ctx, org, cell.month, members).await?;
+                        pool_member_skill_profiles(ctx, org, cell.month, members, role).await?;
                     slack_pool_months.push(SlackPoolMonth {
                         pool_pid: pool.pid,
                         pool_name: pool.name.clone(),
@@ -267,6 +331,18 @@ async fn compute_org_signals(
                     }));
                 }
                 SlackStanding::Unknown => {
+                    if check.is_some() {
+                        unknown_pool_months.push(SlackPoolMonth {
+                            pool_pid: pool.pid,
+                            pool_name: pool.name.clone(),
+                            month: cell.month,
+                            free_fte_centi: 0_i64,
+                            members: pool_member_skill_profiles(
+                                ctx, org, cell.month, members, role,
+                            )
+                            .await?,
+                        });
+                    }
                     cell_entries.push(json!({
                         "month": cell.month,
                         "status": "unknown",
@@ -282,20 +358,15 @@ async fn compute_org_signals(
                     month: cell.month,
                     shortfall_centi: cell.remaining_shortfall_centi,
                     required_skills: req_skills.clone(),
+                    counted: pool_member_skill_profiles(ctx, org, cell.month, members, None)
+                        .await?
+                        .into_iter()
+                        .map(|m| m.member)
+                        .collect(),
                 });
             }
 
-            // Evaluate critical-service conflicts for this pool-month.
-            let active_named: Vec<NamedClaim> = pool_claims
-                .iter()
-                .filter(|d| d.month.get() == cell.month && d.status == "active")
-                .map(|d| NamedClaim {
-                    claim_pid: d.pid,
-                    source_ref: d.programme_ref.clone(),
-                    fte_centi: d.fte_centi,
-                })
-                .collect();
-
+            // Critical-service conflicts for this pool-month.
             for floor in floors
                 .iter()
                 .filter(|f| f.pool_pid == pool.pid && f.critical)
@@ -303,9 +374,12 @@ async fn compute_org_signals(
                 let found = signal_rules::find_critical_conflicts(
                     &floor.service_ref,
                     floor.minimum_fte_centi,
-                    cell.supply_centi,
+                    cell.supply_centi
+                        .checked_add(held_for(&floor.service_ref))
+                        .ok_or_else(|| super::super::internal("a pool's supply overflowed"))?,
                     cell.firm_partner_centi,
                     view.demand_known,
+                    cell.status == CellStatus::Unknown,
                     &active_named,
                 )
                 .ok_or_else(|| super::super::internal("critical conflict evaluation overflowed"))?;
@@ -318,6 +392,7 @@ async fn compute_org_signals(
                         "minimum_fte_centi": conflict.minimum_fte_centi,
                         "claims": conflict.claims,
                         "combined_fte_centi": conflict.combined_fte_centi,
+                        "standing": conflict.standing,
                         "shortfall_centi": conflict.shortfall_centi,
                     }));
                 }
@@ -341,6 +416,7 @@ async fn compute_org_signals(
         critical_conflicts,
         reallocation_suggestions,
         slack_pool_months,
+        unknown_pool_months,
     })
 }
 
@@ -366,12 +442,16 @@ pub(super) async fn capacity_signals(
         .ok_or_else(|| unprocessable("organization is required"))?;
     ensure_org_in_scope(&ctx, &caller, &org).await?;
 
-    let threshold_bp = query.slack_threshold_bp.unwrap_or(DEFAULT_SLACK_THRESHOLD_BP);
+    // A read may try another share; the recorded decision uses the organization's (WPM-D286).
+    let threshold_bp = match query.slack_threshold_bp {
+        Some(bp) => bp,
+        None => slack_threshold_of(&ctx, &org).await?,
+    };
     signal_rules::validate_slack_threshold_bp(threshold_bp).map_err(|e| unprocessable(&e))?;
 
     let from = query.from.unwrap_or_else(today);
     let count = query.months.unwrap_or(DEFAULT_MONTHS);
-    let computed = compute_org_signals(&ctx, &org, from, count, threshold_bp).await?;
+    let computed = compute_org_signals(&ctx, &org, from, count, threshold_bp, None).await?;
 
     format::json(json!({
         "organization_ref": org,
@@ -438,14 +518,44 @@ async fn run_internal_first_check(
         ));
     }
 
+    if let Some(pid) = input.pool_pid {
+        let pool = super::pool_by_pid(ctx, pid).await?;
+        if pool.is_none_or(|p| p.organization_ref != input.org) {
+            return Err(unprocessable(
+                "pool_pid does not name a pool of this organization",
+            ));
+        }
+    }
+
     let required_skills = if let Some(rp) = input.role_profile_pid {
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM role_profiles WHERE pid = $1 AND deleted_at IS NULL)",
+        )
+        .bind(rp)
+        .fetch_one(crate::db::pool(ctx))
+        .await?;
+        if !exists {
+            return Err(unprocessable(
+                "role_profile_pid does not name a role profile",
+            ));
+        }
         let map = skills_for_roles(ctx, &[rp]).await?;
         map.get(&rp).cloned().or_empty()
     } else {
         Vec::new()
     };
 
-    let computed = compute_org_signals(ctx, input.org, input.month, 1_u32, input.threshold_bp).await?;
+    let computed = compute_org_signals(
+        ctx,
+        input.org,
+        input.month,
+        1_u32,
+        input.threshold_bp,
+        Some(CheckFor {
+            role: input.role_profile_pid,
+        }),
+    )
+    .await?;
     signal_rules::check_internal_first(
         input.kind,
         input.month,
@@ -453,6 +563,7 @@ async fn run_internal_first_check(
         input.pool_pid,
         &required_skills,
         &computed.slack_pool_months,
+        &computed.unknown_pool_months,
     )
     .ok_or_else(|| super::super::internal("internal-first check overflowed"))
 }
@@ -477,7 +588,10 @@ pub(super) async fn internal_first_check(
     let requested_fte_centi = query
         .requested_fte_centi
         .ok_or_else(|| unprocessable("requested_fte_centi is required"))?;
-    let threshold_bp = query.slack_threshold_bp.unwrap_or(DEFAULT_SLACK_THRESHOLD_BP);
+    let threshold_bp = match query.slack_threshold_bp {
+        Some(bp) => bp,
+        None => slack_threshold_of(&ctx, &org).await?,
+    };
 
     let check = run_internal_first_check(
         &ctx,
@@ -519,8 +633,6 @@ pub(super) struct InternalFirstDecisionPayload {
     decision: String,
     #[serde(default)]
     reason: Option<String>,
-    #[serde(default)]
-    slack_threshold_bp: Option<i32>,
 }
 
 fn clean_optional_text(raw: Option<&str>, field: &str, max_chars: usize) -> Result<Option<String>> {
@@ -554,10 +666,10 @@ pub(super) async fn record_internal_first_decision(
     if !matches!(payload.decision.as_str(), "proceed" | "use_internal") {
         return Err(unprocessable("decision must be proceed or use_internal"));
     }
-    let request_ref = clean_optional_text(payload.request_ref.as_deref(), "request_ref", 200_usize)?;
-    let threshold_bp = payload
-        .slack_threshold_bp
-        .unwrap_or(DEFAULT_SLACK_THRESHOLD_BP);
+    let request_ref =
+        clean_optional_text(payload.request_ref.as_deref(), "request_ref", 200_usize)?;
+    // The share that decides whether a reason is needed is the organization's, never the request's (WPM-D286).
+    let threshold_bp = slack_threshold_of(&ctx, &payload.organization_ref).await?;
     let check = run_internal_first_check(
         &ctx,
         &InternalFirstInput {
@@ -588,8 +700,9 @@ pub(super) async fn record_internal_first_decision(
     sqlx::query(
         "INSERT INTO internal_first_decisions
             (pid, organization_ref, request_kind, request_ref, pool_pid, role_profile_pid,
-             month, requested_fte_centi, matched_slack_centi, decision, reason, decided_by, decided_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+             month, requested_fte_centi, matched_slack_centi, decision, reason, decided_by, decided_at,
+             slack_threshold_bp)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
     )
     .bind(pid)
     .bind(&payload.organization_ref)
@@ -604,6 +717,7 @@ pub(super) async fn record_internal_first_decision(
     .bind(&cleaned_reason)
     .bind(caller.actor())
     .bind(SqlTimestamp(now))
+    .bind(threshold_bp)
     .execute(&mut *tx)
     .await?;
 
@@ -618,6 +732,7 @@ pub(super) async fn record_internal_first_decision(
             "request_kind": request_kind_str(kind),
             "decision": payload.decision,
             "matched_slack_centi": check.total_matching_slack_centi,
+            "slack_threshold_bp": threshold_bp,
             "reason_required": check.reason_required,
         })),
     )
@@ -634,6 +749,7 @@ pub(super) async fn record_internal_first_decision(
         "month": payload.month,
         "requested_fte_centi": payload.requested_fte_centi,
         "matched_slack_centi": check.total_matching_slack_centi,
+        "slack_threshold_bp": threshold_bp,
         "decision": payload.decision,
         "reason": cleaned_reason,
         "decided_at": crate::dates::rfc3339_seconds(now),
@@ -661,7 +777,8 @@ pub(super) async fn list_internal_first_decisions(
 
     let rows = sqlx::query(
         "SELECT pid, organization_ref, request_kind, request_ref, pool_pid, role_profile_pid,
-                month, requested_fte_centi, matched_slack_centi, decision, reason, decided_at
+                month, requested_fte_centi, matched_slack_centi, decision, reason, decided_at,
+                slack_threshold_bp
            FROM internal_first_decisions
           WHERE organization_ref = $1
           ORDER BY decided_at DESC, id DESC
@@ -687,7 +804,8 @@ pub(super) async fn list_internal_first_decisions(
             "role_profile_pid": role_profile_pid.map(|u| u.to_string()),
             "month": month.get(),
             "requested_fte_centi": row.try_get::<i64, _>("requested_fte_centi")?,
-            "matched_slack_centi": row.try_get::<i64, _>("matched_slack_centi")?,
+            "matched_slack_centi": row.try_get::<Option<i64>, _>("matched_slack_centi")?,
+            "slack_threshold_bp": row.try_get::<Option<i32>, _>("slack_threshold_bp")?,
             "decision": row.try_get::<String, _>("decision")?,
             "reason": row.try_get::<Option<String>, _>("reason")?,
             "decided_at": crate::dates::rfc3339_seconds(decided_at.get()),

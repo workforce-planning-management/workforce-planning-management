@@ -88,7 +88,9 @@ pub fn validate_input(observations: &[Observation], min_group: usize) -> Result<
         problems.push("at least one observation is required".to_string());
     }
     if observations.len() > MAX_OBSERVATIONS {
-        problems.push(format!("at most {MAX_OBSERVATIONS} observations are allowed"));
+        problems.push(format!(
+            "at most {MAX_OBSERVATIONS} observations are allowed"
+        ));
     }
     if min_group == 0_usize {
         problems.push("min_group must be at least 1".to_string());
@@ -166,7 +168,9 @@ pub fn evaluate_adverse_impact(
     for declared in declared_groups {
         let trimmed = declared.trim();
         if !trimmed.is_empty() && trimmed.chars().count() <= MAX_GROUP_LABEL_CHARS {
-            counts.entry(trimmed.to_string()).or_insert((0_usize, 0_usize));
+            counts
+                .entry(trimmed.to_string())
+                .or_insert((0_usize, 0_usize));
         }
     }
 

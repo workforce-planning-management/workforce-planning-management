@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A failed cancellation is shown on the request and announced; a late 401 from an ended session is ignored; year
+  buttons are read as years (WPM-T910).
+
 - A delayed refresh can no longer replace the latest time-off view or show an old error after a year change,
   submission, or cancellation (WPM-T850).
 

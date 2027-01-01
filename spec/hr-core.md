@@ -10,7 +10,8 @@ salary (minor units — **sensitive**, masked by default). Terminating
 an employee stamps date + reason, cancels future shift assignments,
 closes open benefit enrollments and releases the posts they hold (all
 audited, WPM-R323 below). Somebody who withdraws their
-notice goes from `offboarding` back to `active`, and so back into payroll;
+notice goes from `offboarding` back to `active`, and so back into payroll, and their leaver records are cancelled with it (WPM-T877),
+so that a withdrawn notice never dates a later ending;
 while an accepted resignation stands, it is recorded as rescinded first
 (WPM-T820).
 
@@ -20,9 +21,13 @@ Proposed 2026-12-22 from the [audit](../docs/audits/2026-12-22.md); the owner de
 Moving a worker to `terminated` or `retired` takes an optional **last day** (`last_day` on `POST /api/workers/{pid}/status`).
 
 - **Which day.** The one stated, else the last day on the newest leaver record that was not cancelled. With neither, the worker is out of work from
-  today, as before. `terminated_on` holds the **first day out of work**, the day after the last, which is what every figure reads it as.
+  today, as before, except somebody ended from `onboarding`, who never started: they are out from the hire date, so were employed, and are
+  paid, for no day. `terminated_on` holds the **first day out of work**, the day after the last, which is what every figure reads it as.
+- **A notice withdrawn ends its record.** Going from `offboarding` back to `active` cancels the worker's leaver records, in the same
+  transaction and audited, so an old one never dates a later ending.
 - **What is refused (`422`).** A last day before the hire date, and one still to come: until then the person is employed and paid, so the record stays in
-  `offboarding`, or somebody states an earlier day. A last day with any other status is refused too.
+  `offboarding`, or somebody states an earlier day. A day nobody stated (from a leaver record, or the hire date) with time recorded after it: state
+  `last_day`. A last day with any other status is refused too.
 - **What is settled, in the same transaction.** Shift assignments that start after the last day are cancelled; one that starts on it stays, whenever it ends. Open benefit enrolments
   end on the last day, and one that had not begun is removed. Posts held are released: a `filled` post goes back to `approved`, since a filled post has a
   holder, and an approved, open or frozen one keeps its state; its vacancy counts from that day ([positions.md](positions.md)). Each is audited on its own record with the reason
@@ -33,7 +38,9 @@ Moving a worker to `terminated` or `retired` takes an optional **last day** (`la
 ([joiners-and-leavers.md](joiners-and-leavers.md)). Shifts can be handed over there until the ending cancels them, so hand them over first. *No screen ends employment yet*; it is
 done through the API.
 
-*Acceptance:* `tests/requests/ending.rs`: each shift, enrolment and post above, before and after; the refusals change nothing; and the five ways the last day is found.
+*Acceptance:* `tests/requests/ending.rs`: each shift, enrolment and post above, before and after; the refusals change nothing; the five ways the last day
+is found; a withdrawn notice leaves no record to date a later ending; time worked after a recorded day is not ended over; and somebody who never started
+is out from the hire date.
 
 ## Org chart
 

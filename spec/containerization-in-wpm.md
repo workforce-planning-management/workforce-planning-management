@@ -112,7 +112,9 @@
   refusals, secret mounts, DNS on the container network, CA certificates, IANA
   time-zone handling inside `FROM scratch`, persistent database storage across a
   restart, UI-to-API saves (`scripts/demo-smoke.py`), and graceful `SIGTERM`
-  shutdown.
+  shutdown: every container ends with status 0 (a `stop` that had to kill it
+  fails). A production refusal counts only when it gives its own reason; the
+  keyless API check runs with everything else in order.
 - **Scanning and coverage gate:** `scripts/scan-image.sh` exports OCI archives
   and scans OS packages and application dependencies (including `cargo-auditable`
   crates embedded in the static API binary) with digest-pinned Trivy and
@@ -123,13 +125,21 @@
   fixable `HIGH` or `CRITICAL` finding or any KEV entry, prints remaining
   unfixed `HIGH` and `CRITICAL` findings for review, and accepts exceptions in
   `deploy/scan-exceptions.json` only when each records `id`, `package`, `image`,
-  `reason`, `owner`, `mitigation`, and an unexpired ISO `expires_on` date.
+  `reason`, `owner`, `mitigation`, and an unexpired ISO `expires_on` date no
+  more than 100 calendar days ahead, for a named image. A KEV catalog that
+  cannot be downloaded, is missing or is empty stops the gate; only an explicit
+  offline scan goes on, says `kev not checked`, and no release is made from it.
 - **SBOM, provenance, independent signing, and offline verification:**
   `scripts/container-release.sh` produces portable `.oci.tar` archives,
   CycloneDX 1.5 SBOMs, and SLSA v1.0 / in-toto Statement v1 provenance for both
   API and UI images, then signs the release manifest, provenance, and image
   digests with an independently controlled Ed25519 key via OpenSSH
   (`ssh-keygen -Y sign`, namespace `wpm-container-release`).
+  The UI's bill of materials lists every package in the image's own
+  `node_modules`, not only the direct dependencies. A release refuses a
+  checkout with uncommitted changes (`--allow-dirty` marks the revision
+  `-dirty`) and an image whose version or revision label is not the one being
+  signed; verification checks the labels again, from the archive.
   Both bills of materials must include versioned system packages (WPM-T725).
   Stop before writing a release manifest if either inventory is missing,
   empty, or malformed, or the API inventory lacks `ca-certificates` or `tzdata`.
@@ -139,7 +149,9 @@
   provenance subjects completely offline before loading or deploying.
 - **Replaceable registry and archive retention:**
   `scripts/container-publish.sh` publishes verified images to any OCI registry
-  named by `WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY`. A self-hosted
+  named by `WORKFORCE_PLANNING_MANAGEMENT_CONTAINER_REGISTRY`. It copies the signed archives themselves with
+  `skopeo`, keeping their digests, pushes by revision first and adds the version tags last, and refuses to move a
+  version tag that serves other images; the release workflow refuses a tag that already has a release (WPM-D311). A self-hosted
   `zot` registry configuration lives in `deploy/zot/`. Portable `.oci.tar`
   archives and verification bundles are attached to each release.
 - **Automated digest updates and recurring rescans:** `.github/dependabot.yml`
@@ -205,6 +217,12 @@
   requiring owner/reason/mitigation/expiry on every exception ensures a zero
   result cannot mask missing visibility. *Rejected:* accepting unverified zero
   counts or indefinite exceptions.
+
+- **WPM-D311 — What is published is what was signed, and a released version is never moved.**
+  Loading an archive into an engine and pushing it again may compress a layer differently, which publishes an image the
+  signature does not name; so the archive is copied with `skopeo copy --preserve-digests` and the digest written is
+  compared with the signed manifest's. A version tag that already serves other images stops the publication; one that
+  serves the signed images is an interrupted run being finished. A correction is a new version. The owner may change this.
 
 ## Tasks
 

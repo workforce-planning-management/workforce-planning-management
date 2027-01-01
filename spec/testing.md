@@ -18,6 +18,11 @@ one exact id without maintaining another copy of the definitions. The local
 and CI documentation checks run `python3 scripts/test-trace.py`, which checks
 for stale tables. The separate report of missing test citations stays advisory.
 
+In that report a requirement is built when a task marked done built it. Naming an id is not enough: a spec round builds
+nothing; an id in a done task's trace header (`*(...)*`) is built; elsewhere in a done task an id is built unless it is in what
+the task says it left out ("Not done:", "Left:" and the like) or a task not yet started has it in its header. A test should
+cite only a requirement it checks.
+
 ## Local smoke runner and pre-push hook (WPM-T763)
 
 - `sh scripts/ci-local.sh --changed` (or `make test-changed`) classifies changed files with `scripts/ci-changes.sh --local-projects` and runs `--smoke` on only the affected projects (`matcher`, `service`, `ui`, `site`, `swift`, `kotlin`, `docs`), fail-fast by default.
@@ -161,8 +166,8 @@ cycle or a missing write fails the job even with `LOAD_BAR_MS=0`.
 99.62%, the whole service **98.01%** (86,631 of 88,386 lines, CI run 50628029573), and the interface **14.28%** from unit tests alone (1,936 of
 13,549 lines, run locally; its browser tests were not counted). **The service, 2026-12-24 (WPM-T802):** **98.64%** (85,889 of 87,075 lines, run
 locally); CI fails below **98%**, and below **99%** for the domain crate and the matcher. **The interface, built 2026-12-24 (WPM-T803):** `pnpm run coverage` joins its unit and
-browser tests, line by line. On 2026-12-29 the combined suites reached **96.50%** (13,935 of 14,441 lines, run locally).
-CI's `ui-coverage` job now fails below **96.35%**. The mobile apps' figures are
+browser tests, line by line. On 2026-12-30 the combined suites reached **97.76%** (15,566 of 15,922 lines, run locally; WPM-T803).
+CI's `ui-coverage` job fails below the floor in the interface's `scripts/coverage.mjs`, **97.70%** on 2026-12-31. The mobile apps' figures are
 reported in their workflow's summary, with no floor (WPM-T794). The floors are to rise to 99% in steps (WPM-T802, WPM-T803). See the [audit](../docs/audits/2026-12-22.md).
 
 An empty report cannot establish coverage (WPM-T831). Require measurable unit lines and executed browser
@@ -298,8 +303,13 @@ against committed fixtures in `tests/fixtures/golden/`:
 - `webhook_payloads.json` (outbound webhook bodies: `worker_hired`, `worker_terminated`, `worker_activated`, proving `WPM-D106` / `WPM-D145` field allowlisting)
 - `scim_users.json` (outbound SCIM 2.0 User payloads and RFC 7644 lookup filter: employment facts only, `WPM-D102`)
 - `open_badge_credential.json` (Open Badges 3.0 / VC Data Model 2.0 JSON-LD, naming no person, `WPM-D109`)
-- `payroll_export.csv` (RFC 4180 CSV export with formula-injection neutralization, `WPM-R135`)
+- `financial_cost_export.csv` (the cost export for financial planning, made by `financial_planning::render_cost_export_csv`: a withheld
+  group is blank and never zero, `WPM-R264`)
+- `separation_export.csv` (the separation records export, made by `separation::to_csv`: a missing field is named, `WPM-R222`)
 - `statutory_worked_examples.json` (worked GBP stub payslips, minimum-wage hourly/monthly/none-by-law cases, and statutory overtime bands)
+
+The two CSV files pin RFC 4180 quoting and formula-injection neutralization. The service has no payroll export file. The pay gap
+report's CSV renderer is private to its controller and has no golden.
 
 **Rule:** a golden file changes **only** with a deliberate specification change or design decision, never merely to silence a failing test. Refresh intentionally with `WORKFORCE_PLANNING_MANAGEMENT_UPDATE_GOLDEN=1 cargo test --locked --test main checks::golden_outputs` and review every diff line.
 

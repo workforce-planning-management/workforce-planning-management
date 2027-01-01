@@ -3,7 +3,14 @@
 
 A requirement is one defined in `spec/` (a `## WPM-R<n>` heading, or a `- **WPM-R<n>` item). No requirement carries a
 "built" mark of its own, so a requirement counts as **built** when a task marked done (`- [x]`) in `spec/tasks.md` cites
-it, anywhere in that entry. A requirement counts as **cited by a test** when its id appears in:
+it, and naming an id is not building it, so:
+
+- a spec round (an entry titled "... spec round" or "Specify ...") builds nothing;
+- an id in a done entry's trace header, `*(...)*` or `(...)` after the title, is built;
+- elsewhere in a done entry an id is built unless it is in what the entry left out ("Not done:", "Not built:", "Left:" and the
+  like, up to the next bold heading), or a task not started (`- [ ]`) has it in its header.
+
+A requirement counts as **cited by a test** when its id appears in:
 
 - a test file: the service's `tests/`, the matcher's `tests/` and `benches/`, the UI's and the site's `tests/`;
 - the Swift package's Tests, Android core and app test source sets, and scripts/test-*.py and scripts/test-*.sh;
@@ -38,7 +45,14 @@ DEFINED = re.compile(r"^(?:##+ |- \*\*)WPM-([RD])(\d+)\b", re.M)
 REQ = re.compile(r"\bWPM-R(\d+)\b")
 # A range such as "WPM-R101–R104" or "WPM-R1-R3" cites every id in it.
 RANGE = re.compile(r"\bWPM-R(\d+)\s*[–-]\s*(?:WPM-)?R(\d+)\b")
-ENTRY = re.compile(r"^- \[( |x)\] ")
+ENTRY = re.compile(r"^- \[( |x|~)\] ")
+# A task entry's trace header: italic and bracketed anywhere in it, or plain brackets straight after its bold title.
+HEADER = re.compile(r"\*\((?:traces to )?(.*?)\)\*", re.S)
+PLAIN_HEADER = re.compile(r"\*\*[^*]+\*\*\s*\(([^()]*WPM-[^()]*)\)", re.S)
+SPEC_ROUND = re.compile(r"\*\*[^*]*\b[Ss]pec(?:ification)? round\b|\*\*Specify ")
+LEFT_OUT = re.compile(
+    r"\b(?:Not done|Not built|Not included|Still open|Left)\b[^.\n]{0,40}?:.*?(?=\*\*[A-Z]|\n\s*\n|\Z)", re.S
+)
 TEST_SUFFIXES = {".rs", ".ts", ".js", ".mjs", ".svelte", ".py", ".swift", ".kt"}
 SKIP_DIRS = {"node_modules", "target", ".svelte-kit", "build", "fixtures"}
 
@@ -99,18 +113,40 @@ def indexes(write: bool) -> int:
     return 0
 
 
-def built() -> set[int]:
-    """The ids cited by a done task entry: the `- [x]` line and its indented continuation."""
-    found: set[int] = set()
-    done = False
+def entries():
+    """Each task entry of `spec/tasks.md`: its mark, and the `- [ ]` line with its indented continuation."""
+    mark, lines = None, []
     for line in (ROOT / "spec" / "tasks.md").read_text().splitlines():
-        if m := ENTRY.match(line):
-            done = m.group(1) == "x"
-        elif not line.startswith((" ", "\t")):
-            done = False
-        if done:
-            found.update(ids_in(line))
-    return found
+        m = ENTRY.match(line)
+        if m or (line.strip() and not line.startswith((" ", "\t"))):
+            if mark is not None:
+                yield mark, "\n".join(lines)
+            mark, lines = (m.group(1), [line]) if m else (None, [])
+        elif mark is not None:
+            lines.append(line)
+    if mark is not None:
+        yield mark, "\n".join(lines)
+
+
+def header_ids(text: str) -> set[int]:
+    header = HEADER.search(text) or PLAIN_HEADER.search(text)
+    return ids_in(header.group(1)) if header else set()
+
+
+def built() -> set[int]:
+    """The ids a done task built (see the module's description for what does not count)."""
+    headed: set[int] = set()
+    mentioned: set[int] = set()
+    not_started: set[int] = set()
+    for mark, text in entries():
+        if SPEC_ROUND.search(text[:300]):
+            continue
+        if mark == "x":
+            headed |= header_ids(text)
+            mentioned |= ids_in(LEFT_OUT.sub(" ", text))
+        elif mark == " ":
+            not_started |= header_ids(text)
+    return headed | (mentioned - not_started)
 
 
 def files(base: Path):

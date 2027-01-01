@@ -20,6 +20,9 @@
 
   type StatusFilter = "" | WebhookDeliveryStatus;
 
+  /** The most the service gives in one answer; the log has no further page. */
+  const LOG_LIMIT = 500;
+
   const STATUS_OPTIONS: readonly StatusFilter[] = [
     "",
     "given_up",
@@ -45,6 +48,8 @@
   let replayError = $state<string | null>(null);
   let replayResult = $state<WebhookReplayResult | null>(null);
   let deliveryLoadSeq = 0;
+  // Whose log `deliveries` holds, so one subscription's rows are never shown, or chosen, under another's name.
+  let deliveriesOf: string | null = null;
 
   const selectedSubscription = $derived(
     subscriptions.find((s) => s.pid === selectedSubscriptionPid) ?? null,
@@ -77,10 +82,10 @@
     deliveriesLoading = true;
     deliveriesError = null;
     try {
-      const rows = await listWebhookDeliveries(
-        pid,
-        status ? { status } : {},
-      );
+      const rows = await listWebhookDeliveries(pid, {
+        ...(status ? { status } : {}),
+        limit: LOG_LIMIT,
+      });
       if (seq !== deliveryLoadSeq) return;
       deliveries = rows;
       const valid = new Set(
@@ -99,6 +104,11 @@
   $effect(() => {
     const pid = selectedSubscriptionPid;
     const filter = statusFilter;
+    if (pid !== deliveriesOf) {
+      deliveriesOf = pid;
+      deliveries = null;
+      selectedDeliveryPids = [];
+    }
     if (!pid) {
       deliveries = null;
       return;
@@ -257,7 +267,9 @@
           </button>
           <button
             type="button"
-            disabled={selectedDeliveryPids.length === 0 || replaying}
+            disabled={selectedDeliveryPids.length === 0 ||
+              replaying ||
+              !selectedSubscription.active}
             data-testid="replay-selected"
             onclick={() => void replaySelected()}
           >
@@ -267,6 +279,12 @@
           </button>
         </div>
       </div>
+
+      {#if !selectedSubscription.active}
+        <p class="muted" data-testid="replay-paused">
+          {t("webhooks.pausedReplay")}
+        </p>
+      {/if}
 
       {#if replayError}
         <ErrorNote testid="replay-error" message={replayError} />
@@ -297,6 +315,11 @@
       {:else if deliveries !== null && deliveries.length === 0}
         <p class="muted" data-testid="no-deliveries">{t("webhooks.noDeliveries")}</p>
       {:else if deliveries !== null}
+        {#if deliveries.length >= LOG_LIMIT}
+          <p class="muted" data-testid="deliveries-cut">
+            {tf("webhooks.newestOnly", { count: formatNumber(LOG_LIMIT) })}
+          </p>
+        {/if}
         <div class="table-wrap">
           <table data-testid="deliveries-table">
             <thead>

@@ -152,7 +152,7 @@ test("shows planned basis, distinguishes unknown from recorded zero, and records
   // Record a new aggregate actual.
   await page.getByTestId("actual-pool").selectOption(POOL_PID);
   await page.getByTestId("actual-source-ref").fill("programme:core-platform");
-  await page.getByTestId("actual-month").fill("2026-12-01");
+  await page.getByTestId("actual-month").fill("2026-12");
   await page.getByTestId("actual-fte").fill("1.8");
   await page.getByTestId("save-actual").click();
 
@@ -221,7 +221,7 @@ test("handles validation error, complete series, empty series, and read error", 
   // Invalid negative FTE shows validation error without calling API.
   await page.getByTestId("actual-pool").selectOption(POOL_PID);
   await page.getByTestId("actual-source-ref").fill("programme:core-platform");
-  await page.getByTestId("actual-month").fill("2026-12-01");
+  await page.getByTestId("actual-month").fill("2026-12");
   await page.getByTestId("actual-fte").fill("-2");
   await page.getByTestId("save-actual").click();
   await expect(page.getByTestId("actual-validation-error")).toBeVisible();

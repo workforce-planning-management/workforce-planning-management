@@ -99,10 +99,13 @@
       };
 
       const [metrics, est, cap, gaps, plans] = await Promise.all([
-        settle(workforceMetrics({ from: today, to: today }), fail),
+        settle(
+          workforceMetrics({ from: today, to: today, organization: chosen }),
+          fail,
+        ),
         settle(positionEstablishment(chosen), fail),
         settle(capacityView(chosen), fail),
-        settle(successionGaps(), fail),
+        settle(successionGaps({ organization: chosen }), fail),
         settle(listWorkforcePlans({ organization: chosen }), fail),
       ]);
 
@@ -221,6 +224,13 @@
               belowFloor: formatInteger(poolsSummary.belowFloor),
             })}
           </p>
+          {#if poolsSummary.floorUnknown > 0}
+            <p class="muted small" data-testid="capacity-floor-unknown">
+              {tf("planningOverview.floorUnknownPools", {
+                count: formatInteger(poolsSummary.floorUnknown),
+              })}
+            </p>
+          {/if}
           {#if poolsSummary.unknown > 0}
             <p class="muted small" data-testid="capacity-unknown">
               {tf("planningOverview.unknownPools", {

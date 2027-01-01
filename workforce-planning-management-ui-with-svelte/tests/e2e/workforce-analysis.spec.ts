@@ -9,6 +9,7 @@ const TABLE_RESPONSE = {
   dimensions: ["organizational_unit", "engagement_basis"],
   cost_basis: "salary",
   salary_visible: true,
+  currency: "NOK",
   min_group: 10,
   cells: [
     {
@@ -71,6 +72,10 @@ test("runs combined-dimension analysis, shows table and bar chart, and keeps sup
   await expect(page.getByTestId("analysis-chart")).toBeVisible();
   await expect(page.getByTestId("analysis-row-0")).toContainText("Finance");
   await expect(page.getByTestId("analysis-row-0")).toContainText("11");
+  // In the currency the answer names (minor units of NOK), never an assumed one.
+  await expect(page.getByTestId("analysis-row-0")).toContainText("NOK");
+  await expect(page.getByTestId("analysis-row-0")).toContainText("440,000.00");
+  await expect(page.getByTestId("analysis-results")).not.toContainText("£");
   await expect(page.getByTestId("analysis-row-1")).toHaveAttribute(
     "data-suppressed",
     "true",
@@ -172,4 +177,47 @@ test("handles validation, withheld cost for non-salary readers, empty results, a
   );
   await page.getByTestId("run-analysis").click();
   await expect(page.getByTestId("analysis-error")).toBeVisible();
+});
+
+test("says no cost can be shown across mixed currencies, and drops the table when the organization changes", async ({
+  page,
+}) => {
+  await base(page);
+  const OTHER = "organization:99999999-9999-4999-8999-999999999999";
+  await page.route("**/api/proxy/me/organizations/scope", (route) =>
+    route.fulfill({ json: [ORG, OTHER] }),
+  );
+  await page.route("**/api/proxy/analysis/workforce", (route) =>
+    route.fulfill({
+      json: {
+        ...TABLE_RESPONSE,
+        currency: null,
+        cells: [
+          {
+            ...TABLE_RESPONSE.cells[0],
+            measures: {
+              ...TABLE_RESPONSE.cells[0]!.measures,
+              cost_minor: { status: "unknown" },
+            },
+          },
+        ],
+        grand_total: {
+          ...TABLE_RESPONSE.grand_total,
+          cost_minor: { status: "unknown" },
+        },
+      },
+    }),
+  );
+
+  await page.goto("/analysis");
+  await page.getByTestId("measure-cost").check();
+  await page.getByTestId("run-analysis").click();
+  await expect(page.getByTestId("analysis-no-currency")).toContainText(
+    "unknown or mixed",
+  );
+  await expect(page.getByTestId("analysis-row-0")).toContainText("Unknown");
+  await expect(page.getByTestId("analysis-results")).not.toContainText("£");
+
+  await page.getByTestId("org-select").selectOption(OTHER);
+  await expect(page.getByTestId("analysis-results")).toHaveCount(0);
 });

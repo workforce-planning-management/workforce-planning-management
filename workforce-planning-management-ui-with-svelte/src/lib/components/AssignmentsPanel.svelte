@@ -1,6 +1,6 @@
 <!--
   A worker's assignments and recorded grades (WPM-R255, WPM-D208, WPM-T558).
-  Visible to the worker and HR; renders nothing when the service refuses with 403/401.
+  Visible to the worker and HR; renders nothing when the service refuses with 403/401. Any other failed read is said.
   HR can set or clear the grade on a current assignment via POST /api/assignments/{pid}/change.
 -->
 <script lang="ts">
@@ -15,6 +15,7 @@
   import { DASH, formatCentiFte } from "#lib/locale-format.js";
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
+  import { todayIso } from "#lib/reader-calendar.js";
 
   let {
     workerPid,
@@ -58,19 +59,39 @@
     (cause) => {
       if (
         cause instanceof ApiError &&
-        (cause.status === 403 || cause.status === 401 || cause.status === 404)
+        (cause.status === 403 || cause.status === 401)
       ) {
         allowed = false;
       } else {
+        data = null;
         error = errorText(cause);
       }
     },
   );
 
+  $effect.pre(() => {
+    void workerPid;
+    data = null;
+    error = null;
+    actionError = null;
+    allowed = true;
+  });
+
   $effect(() => {
     void workerPid;
     void load();
   });
+
+  // The service ends the old assignment the day before a change takes effect, so one that started today (or has not yet
+  // started) cannot be changed until the day after it starts (`end_for_change`).
+  const startedToday = $derived(
+    currentAssignments.some(
+      (a) =>
+        a.pid === selectedPid &&
+        a.starts_on !== undefined &&
+        a.starts_on >= todayIso(),
+    ),
+  );
 
   function formatAssignmentGrade(a: AssignmentSummary): string {
     if (!a.grade_scale) return DASH;
@@ -115,6 +136,7 @@
     <p class="muted">{t("assignments.lead")}</p>
     {#if error}
       <ErrorNote testid="assignments-error" message={error} />
+      <button type="button" onclick={() => void load()}>{t("common.retry")}</button>
     {:else if data !== null}
       <p data-testid="assignments-fte-total">
         {tf("assignments.totalFte", { fte: formatCentiFte(data.fte_total) })}
@@ -156,6 +178,11 @@
 
       {#if canWrite && currentAssignments.length > 0}
         <h3>{t("assignments.gradeHeading")}</h3>
+        {#if startedToday}
+          <p class="muted" data-testid="assignment-grade-from-tomorrow">
+            {t("assignments.gradeFromTomorrow")}
+          </p>
+        {/if}
         {#if actionError}
           <ErrorNote testid="assignment-grade-error" message={actionError} />
         {/if}

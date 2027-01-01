@@ -122,14 +122,23 @@ test.describe("Dashboard (home page)", () => {
             },
           }),
       );
-      await page.route("**/api/proxy/succession-plans/gaps", (route) =>
-        route.fulfill({ json: { gaps: [{}, {}, {}] } }),
-      );
+      // One organization: the figures are asked for by its name (WPM-D301).
+      const gapsAsked: string[] = [];
+      await page.route("**/api/proxy/succession-plans/gaps**", (route) => {
+        gapsAsked.push(
+          new URL(route.request().url()).searchParams.get("organization") ?? "",
+        );
+        return route.fulfill({ json: { gaps: [{}, {}, {}] } });
+      });
       await page.route("**/api/proxy/requisitions?status=open**", (route) =>
         route.fulfill({ json: [{}, {}, {}, {}, {}, {}] }),
       );
       await page.goto("/ceo");
       await expect(page.getByTestId("kpi-headcount")).toContainText("12,345");
+      await expect
+        .poll(() => gapsAsked)
+        .toContain("organization:00000000-0000-4000-8000-0000000000aa");
+      await expect(page.getByTestId("ceo-scope")).toHaveCount(0);
       await expect(page.getByTestId("trend-chart")).toBeVisible();
       await expect(page.getByTestId("ceo-insights")).toContainText("Attention");
       // WPM-R49 keeps the service's observation for a code the catalogue lacks.

@@ -67,9 +67,11 @@ pub fn check_move(
     optional_stages: bool,
 ) -> Result<(), Vec<String>> {
     let mut out = Vec::new();
+    // A requisition already in an optional stage still moves by the longer pipeline after the stages are turned off.
+    let extended = optional_stages || matches!(input.from, "proposed" | "funded" | "evaluating");
     if let Err(err) = lifecycle::check(
         "requisition",
-        lifecycle::requisition_transitions(optional_stages),
+        lifecycle::requisition_transitions(extended),
         input.from,
         input.to,
     ) {
@@ -174,6 +176,19 @@ pub struct RequisitionTiming {
 pub fn stage_durations(moves: &[Move], today: Date) -> RequisitionTiming {
     let mut by_stage: BTreeMap<String, StageDuration> = BTreeMap::new();
 
+    // A history that begins with a move out of a stage does not say when that stage began (WPM-D234).
+    if let Some(from) = moves.first().and_then(|m| m.from_state.as_deref())
+        && !matches!(from, "filled" | "cancelled")
+    {
+        by_stage.insert(
+            from.to_string(),
+            StageDuration {
+                calendar_days: None,
+                start_unknown: true,
+            },
+        );
+    }
+
     for (idx, mv) in moves.iter().enumerate() {
         if matches!(mv.to_state.as_str(), "filled" | "cancelled") {
             continue;
@@ -259,6 +274,9 @@ pub struct PipelineMeasures {
     /// Funded, unfilled, and waiting requisitions grouped by current stage
     /// (`funded`, `open`, `interviewing`, `evaluating`, `offer`, `accepted`).
     pub funded_unfilled_by_stage: BTreeMap<String, StageWaiting>,
+    /// Unfilled requisitions past the funding stage for which no funding is on record (opened without passing `funded`, or from
+    /// before the history): whether they are funded is not known, so they are counted apart.
+    pub funding_unknown_by_stage: BTreeMap<String, StageWaiting>,
     /// Proposed requisitions waiting for a decision.
     pub proposed_waiting: ProposedWaiting,
     /// Backward returns grouped by source stage and reason.
@@ -290,10 +308,26 @@ fn add_i64(slot: &mut i64, delta: i64) {
     }
 }
 
+/// Whether funding is on record and still stands: in `funded` now, or moved there and not since returned to before it.
+fn is_funded(req: &PipelineRequisition) -> bool {
+    req.status == "funded"
+        || req
+            .moves
+            .iter()
+            .rev()
+            .find_map(|m| match m.to_state.as_str() {
+                "funded" => Some(true),
+                "draft" | "proposed" => Some(false),
+                _ => None,
+            })
+            .unwrap_or(false)
+}
+
 /// Summarize WPM-R292 pipeline measures across a set of requisitions.
 #[must_use]
 pub fn summarize_pipeline(requisitions: &[PipelineRequisition], today: Date) -> PipelineMeasures {
     let mut funded_unfilled_by_stage: BTreeMap<String, StageWaiting> = BTreeMap::new();
+    let mut funding_unknown_by_stage: BTreeMap<String, StageWaiting> = BTreeMap::new();
     let mut proposed_waiting = ProposedWaiting::default();
     let mut returns_by_stage: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     let mut cancelled = 0_usize;
@@ -343,9 +377,12 @@ pub fn summarize_pipeline(requisitions: &[PipelineRequisition], today: Date) -> 
                 None => bump_usize(&mut proposed_waiting.start_unknown),
             }
         } else if FUNDED_UNFILLED_STAGES.contains(&req.status.as_str()) {
-            let bucket = funded_unfilled_by_stage
-                .entry(req.status.clone())
-                .or_default();
+            let by_stage = if is_funded(req) {
+                &mut funded_unfilled_by_stage
+            } else {
+                &mut funding_unknown_by_stage
+            };
+            let bucket = by_stage.entry(req.status.clone()).or_default();
             bump_usize(&mut bucket.requisitions);
             add_i64(&mut bucket.headcount, i64::from(req.headcount));
             match current_days {
@@ -358,6 +395,7 @@ pub fn summarize_pipeline(requisitions: &[PipelineRequisition], today: Date) -> 
     PipelineMeasures {
         unit: "calendar_days",
         funded_unfilled_by_stage,
+        funding_unknown_by_stage,
         proposed_waiting,
         returns_by_stage,
         cancelled,
@@ -619,8 +657,73 @@ mod tests {
         ];
         let m = summarize_pipeline(&reqs, d(2026, 12, 1));
         assert_eq!(m.proposed_waiting.start_unknown, 1);
-        assert_eq!(m.funded_unfilled_by_stage["open"].start_unknown, 1);
+        // Backfilled rows say nothing about funding.
+        assert_eq!(m.funding_unknown_by_stage["open"].start_unknown, 1);
+        assert!(m.funded_unfilled_by_stage.is_empty());
         assert_eq!(m.cancelled, 1);
         assert_eq!(m.cancelled_from_funded, 0);
+    }
+
+    #[test]
+    fn a_requisition_in_an_optional_stage_can_move_on_after_the_stages_are_turned_off() {
+        // WPM-R292, WPM-T879.
+        let mut funded = base_check("proposed", "funded");
+        funded.funding_confirmed_by = Some("Finance");
+        assert_eq!(check_move(&funded, d(2026, 12, 1), false), Ok(()));
+        for (from, to) in [
+            ("funded", "open"),
+            ("evaluating", "offer"),
+            ("evaluating", "cancelled"),
+            ("proposed", "draft"),
+        ] {
+            assert_eq!(
+                check_move(&base_check(from, to), d(2026, 12, 1), false),
+                Ok(()),
+                "{from} to {to}"
+            );
+        }
+        assert!(check_move(&base_check("draft", "proposed"), d(2026, 12, 1), false).is_err());
+        assert!(
+            check_move(
+                &base_check("interviewing", "evaluating"),
+                d(2026, 12, 1),
+                false
+            )
+            .is_err()
+        );
+    }
+
+    fn moved(from: Option<&str>, to: &str) -> Move {
+        Move {
+            from_state: from.map(str::to_string),
+            to_state: to.to_string(),
+            moved_on: d(2026, 11, 1),
+            start_known: true,
+            reason: None,
+            decide_by: None,
+        }
+    }
+
+    #[test]
+    fn a_history_that_starts_part_way_has_no_total() {
+        // WPM-D234, WPM-T879: the time before the first recorded move is not nothing.
+        let timing = stage_durations(&[moved(Some("draft"), "open")], d(2026, 12, 1));
+        assert_eq!(timing.total_calendar_days, None);
+        assert!(timing.by_stage["draft"].start_unknown);
+        assert_eq!(timing.by_stage["open"].calendar_days, Some(30));
+    }
+
+    #[test]
+    fn a_requisition_with_no_record_of_funding_is_not_counted_as_funded() {
+        // WPM-R292, WPM-T878.
+        let measures = summarize_pipeline(
+            &[PipelineRequisition {
+                status: "open".to_string(),
+                headcount: 1,
+                moves: vec![moved(None, "draft"), moved(Some("draft"), "open")],
+            }],
+            d(2026, 12, 1),
+        );
+        assert!(measures.funded_unfilled_by_stage.is_empty(), "{measures:?}");
     }
 }

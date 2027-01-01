@@ -417,7 +417,10 @@ pub async fn idempotency_mw(
     req: Request,
     next: Next,
 ) -> Response {
-    if !rules::is_mutating(req.method().as_str()) || !req.uri().path().starts_with("/api/") {
+    if !rules::is_mutating(req.method().as_str())
+        || !req.uri().path().starts_with("/api/")
+        || rules::response_is_not_kept(req.method().as_str(), req.uri().path())
+    {
         return next.run(req).await;
     }
     let Some(raw) = req.headers().get(HEADER) else {

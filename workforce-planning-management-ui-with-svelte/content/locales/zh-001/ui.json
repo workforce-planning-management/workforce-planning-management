@@ -596,7 +596,8 @@
     "vsStart": "较期初",
     "escalations": "未结升级事项",
     "noEscalations": "无未结事项",
-    "oldestOpen": "最久：{days} 个日历日"
+    "oldestOpen": "最久：{days} 个日历日",
+    "allOrganizations": "数据涵盖您可查看的全部组织"
   },
   "skillgaps": {
     "title": "我的技能差距",
@@ -1464,7 +1465,8 @@
       "request_a_new_link": "申请新链接",
       "missing": "此登录链接缺少令牌。",
       "unavailable": "我们无法连接到登录服务。请稍后重试。",
-      "invalid": "此登录链接无效或已过期。"
+      "invalid": "此登录链接无效或已过期。",
+      "confirm": "此链接并非在本浏览器中申请的。仅当您本人申请过时才继续。"
     },
     "verifySso": {
       "page_title": "登录链接 — Workforce Planning Management",
@@ -1472,7 +1474,8 @@
       "request_a_new_link": "申请新链接",
       "missing": "此登录链接缺少验证码。",
       "unavailable": "我们无法连接到登录服务。请稍后重试。",
-      "invalid": "此登录链接无效或已过期。"
+      "invalid": "此登录链接无效或已过期。",
+      "confirm": "此链接并非在本浏览器中申请的。仅当您本人申请过时才继续。"
     },
     "wellbeing": {
       "description": "说明",
@@ -1587,7 +1590,22 @@
       "holder_pay_col": "在岗薪级",
       "difference_col": "差异类型",
       "grade_diff_band_differs": "职级不同",
-      "grade_diff_pay_point_differs": "薪点不同"
+      "grade_diff_pay_point_differs": "薪点不同",
+      "cover": {
+        "title": "临时代任：{title}",
+        "note": "该职位的代理任职、借调和临时代任。代任并不填补空缺。安排永不删除。",
+        "none": "该职位没有临时代任记录。",
+        "kind": "代任类型",
+        "plannedEnd": "计划最后一天",
+        "endedOn": "无人代任的首日",
+        "endPlan": "结束安排",
+        "planReturn": "原任职者返岗",
+        "notEnded": "未记录结束",
+        "end": "记录结束",
+        "correct": "更正结束",
+        "badDate": "请选择{from}至{to}之间的日期。",
+        "endConfirm": "记录此代任已结束"
+      }
     },
     "orgshape": {
       "page_title": "组织现状与规划 — WPM",
@@ -2232,6 +2250,53 @@
       "state": {
         "draft": "草稿",
         "published": "已发布"
+      },
+      "saved": "此草稿中已保存的参数",
+      "noLevers": "尚未保存任何参数。",
+      "keptNote": "保存只会更改面向所有人的招聘冻结和默认招聘周期。其他参数全部保留。",
+      "notApplied": "未应用：{levers}",
+      "picked": "已选择进行对比",
+      "removePick": "移除 {plan} 第{n}版",
+      "pickLimit": "最多可对比四个版本。请先移除一个再选择其他版本。",
+      "publishConfirm": "将此草稿发布为不可更改的版本",
+      "lever": {
+        "budgetChange": "自{month}起预算变动 {change}",
+        "budgetFreeze": "自{month}起预算冻结",
+        "hiringFreeze": "招聘冻结（{scope}）：{from}至{until}",
+        "hiringFreezeOpen": "招聘冻结（{scope}）：自{from}起，无结束时间",
+        "shortage": "短缺“{label}”：自{month}起减少 {fte} FTE",
+        "lag": "招聘周期（{scope}），月数：{months}",
+        "lagUnknown": "招聘周期（{scope}）：未记录",
+        "priority": "优先顺序中的目标：{count}",
+        "scopeAll": "所有人",
+        "scopeDefault": "所有其他角色",
+        "scopePool": "一个技能池",
+        "scopeUnit": "部门 {name}",
+        "scopeRole": "角色 {name}",
+        "shortageScoped": "短缺“{label}”（{scope}）：{from}至{until}减少 {fte} FTE",
+        "shortageScopedOpen": "短缺“{label}”（{scope}）：自{from}起减少 {fte} FTE，无结束时间"
+      },
+      "colDiff": "与首个版本相比",
+      "diffBase": "首个所选版本：其他版本与它比较。",
+      "diffHeadcount": "目标人数：{change}",
+      "diffUnmet": "未满足当量：{change}",
+      "diffAdded": "仅此版本：{levers}",
+      "diffRemoved": "仅首个版本：{levers}",
+      "diffOrder": "目标的优先顺序不同。",
+      "diffSame": "条件相同。",
+      "unknownLines": "无法计算的需求行：{count}",
+      "notAppliedWhy": "{lever}（未应用：{why}）",
+      "lagMissing": "需要招聘的某行未设置招聘周期，因此这些招聘都无法按时到位。",
+      "why": {
+        "noBudget": "计划没有预算",
+        "noUnitCost": "没有需求行带单位成本",
+        "startsLate": "它在招聘获批月份之后开始",
+        "noLines": "计划没有需求行",
+        "matchesNone": "不匹配任何需求行",
+        "noPool": "需求行未指定技能池",
+        "matchesNoneThen": "在其月份内不匹配任何需求行",
+        "notTaken": "没有需求行采用它",
+        "noObjective": "没有需求行服务于所列目标"
       }
     }
   },
@@ -2284,7 +2349,8 @@
         "unknown": "未知",
         "over": "超出计划",
         "under": "低于计划",
-        "on_plan": "符合计划"
+        "on_plan": "符合计划",
+        "withheld": "不予显示"
       },
       "source": {
         "pool_owner": "技能池负责人",
@@ -2293,7 +2359,11 @@
       "recordTitle": "记录技能池实际值",
       "sourceRef": "需求来源 URN",
       "actualFte": "实际 FTE",
-      "saveActual": "保存技能池实际值"
+      "saveActual": "保存技能池实际值",
+      "from": "起始月份",
+      "to": "结束月份",
+      "badPeriod": "请选择不晚于最后月份的首个月份，总计最多 {max} 个月。",
+      "withheldNote": "不予显示的计划涉及人数过少，显示会暴露个人身份。它并不是零。"
     },
     "belowFloor": "低于底线",
     "belowFloorMonths": "低于底线：{count}",
@@ -2329,7 +2399,11 @@
       "fromPool": "调出富余池",
       "toPool": "调入超载池",
       "qualifiedCount": "符合条件人数",
-      "movableFte": "可调配当量"
+      "movableFte": "可调配当量",
+      "unknownMonths": "结果未知的技能池月份：{count}。是否有富余产能尚不清楚。",
+      "shortfallUnknown": "未知：某合作方尚未答复",
+      "thresholdLabel": "富余阈值（占人才池供给的 %）",
+      "thresholdSave": "保存阈值"
     },
     "internalFirst": {
       "title": "内部优先检查",
@@ -2352,8 +2426,12 @@
       "historyTitle": "已记录的内部优先决定",
       "noHistory": "尚未记录任何决定。",
       "matchedCol": "匹配富余当量",
-      "decidedAt": "决定时间"
-    }
+      "decidedAt": "决定时间",
+      "matchedUnknown": "匹配的内部富余：未知",
+      "unknownNotice": "是否有匹配的富余尚不清楚：某个可能相关的人才池本月没有记录需求或供给。",
+      "countedOnce": "属于多个人才池的人只计一次，因此总数可能小于各池之和。"
+    },
+    "floorUnknown": "下限未知"
   },
   "res": {
     "title": "韧性",
@@ -3834,7 +3912,9 @@
       "delivered": "已投递",
       "rejected": "已拒绝（不再重试）",
       "given_up": "已放弃"
-    }
+    },
+    "newestOnly": "仅显示最新的 {count} 条投递记录。",
+    "pausedReplay": "此订阅已暂停，无法向其重放。"
   },
   "assignments": {
     "title": "任职与职级",
@@ -3849,7 +3929,8 @@
     "current": "生效中",
     "ended": "已结束",
     "gradeHeading": "修改或清除任职职级",
-    "chooseAssignment": "当前任职"
+    "chooseAssignment": "当前任职",
+    "gradeFromTomorrow": "此任职今天开始或尚未开始。其职级可在开始次日起更改或清除。"
   },
   "analysis": {
     "lead": "最多组合三个维度分析人数、FTE、空缺及可选成本。对小样本单元格和互补单元格进行脱敏隐藏，防止通过合计反推隐藏数据。",
@@ -3891,7 +3972,8 @@
     "withheld": "已隐藏",
     "unknown": "未知",
     "grandTotal": "总计",
-    "chartHeading": "柱状图 — {measure}"
+    "chartHeading": "柱状图 — {measure}",
+    "costNoCurrency": "不显示成本：币种未知或混合。"
   },
   "planningOverview": {
     "lead": "读取时根据当前记录实时汇总的只读总览。每张卡片均标明统计日期并链接至对应明细视图。",
@@ -3911,6 +3993,7 @@
     "openPositions": "查看岗位",
     "openCapacity": "查看产能",
     "openResilience": "查看韧性",
-    "openPlanning": "查看规划"
+    "openPlanning": "查看规划",
+    "floorUnknownPools": "下限无法核查的技能池：{count}"
   }
 }

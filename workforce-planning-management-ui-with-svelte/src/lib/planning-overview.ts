@@ -40,16 +40,19 @@ export interface PoolWindowCounts {
   over: number;
   slack: number;
   belowFloor: number;
+  /** Pools with a service floor that could not be checked in some month: not counted as met. */
+  floorUnknown: number;
   unknown: number;
 }
 
-/** Count distinct pools whose next-3-month cells reach `over`, `slack`, `below_floor`, or `unknown`. */
+/** Count distinct pools whose next-3-month cells reach `over`, `slack`, `below_floor`, or `unknown`, or have a floor not checked. */
 export function summarizeNextThreeMonths(
   pools: CapacityView["pools"],
 ): PoolWindowCounts {
   let over = 0;
   let slack = 0;
   let belowFloor = 0;
+  let floorUnknown = 0;
   let unknown = 0;
   for (const pool of pools) {
     const window = pool.cells.slice(0, 3);
@@ -63,12 +66,14 @@ export function summarizeNextThreeMonths(
       belowFloor += 1;
     }
     if (statuses.has("unknown")) unknown += 1;
+    if (window.some((m) => m.floor_unknown === true)) floorUnknown += 1;
   }
   return {
     totalPools: pools.length,
     over,
     slack,
     belowFloor,
+    floorUnknown,
     unknown,
   };
 }

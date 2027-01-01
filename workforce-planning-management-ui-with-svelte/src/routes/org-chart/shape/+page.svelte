@@ -9,7 +9,7 @@
   import { guardedLoad } from "#lib/loader.svelte.js";
   import { errorText } from "#lib/write.js";
   import ErrorNote from "#lib/components/ErrorNote.svelte";
-  import { listWorkforcePlans, organizationDiff, type OrganizationDiff, type ShapeRole } from "#lib/api/wpm.js";
+  import { listWorkforcePlans, organizationDiff, type OrganizationDiff, type ShapeRole, type ShapeSide } from "#lib/api/wpm.js";
   import { t, tf, l } from "#lib/i18n.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn, DataGridRow } from "@lilydesignsystem/svelte-data-grid";
@@ -49,7 +49,12 @@
   });
 
   const span = (mean: number | null) => (mean === null ? "—" : formatDecimal(Number(`${mean}e-2`), 2));
-  const changeWord = (c: ShapeRole["change"]) => t(`pages.orgshape.change_${c}` as never);
+  // A side with no headcount or span has them withheld: they would give a small role count back.
+  const people = (side: ShapeSide) => (side.headcount === null ? t("pages.orgshape.withheld") : formatNumber(side.headcount));
+  const spanCell = (side: ShapeSide, pick: (s: NonNullable<ShapeSide["span"]>) => string | number) =>
+    side.span === null ? t("pages.orgshape.withheld") : pick(side.span);
+  const changeWord = (c: ShapeRole["change"]) =>
+    c === "withheld" ? t("pages.orgshape.withheld") : t(`pages.orgshape.change_${c}` as never);
   const roleColumns = $derived<DataGridColumn[]>([
     { id: "title", header: t("pages.orgshape.role"), sortable: true, rowHeader: true },
     {
@@ -112,10 +117,10 @@
       </thead>
       <tbody>
         <tr><th scope="row">{t("pages.orgshape.layers")}</th><td>{shown.diff.current.layers}</td><td>{shown.diff.target.layers}</td></tr>
-        <tr><th scope="row">{t("pages.orgshape.headcount")}</th><td>{formatNumber(shown.diff.current.headcount)}</td><td>{formatNumber(shown.diff.target.headcount)}</td></tr>
-        <tr><th scope="row">{t("pages.orgshape.manager_seats")}</th><td>{shown.diff.current.span.managers}</td><td>{shown.diff.target.span.managers}</td></tr>
-        <tr><th scope="row">{t("pages.orgshape.mean_span")}</th><td>{span(shown.diff.current.span.mean_hundredths)}</td><td>{span(shown.diff.target.span.mean_hundredths)}</td></tr>
-        <tr><th scope="row">{t("pages.orgshape.widest_span")}</th><td>{shown.diff.current.span.max}</td><td>{shown.diff.target.span.max}</td></tr>
+        <tr><th scope="row">{t("pages.orgshape.headcount")}</th><td>{people(shown.diff.current)}</td><td>{people(shown.diff.target)}</td></tr>
+        <tr><th scope="row">{t("pages.orgshape.manager_seats")}</th><td>{spanCell(shown.diff.current, (s) => s.managers)}</td><td>{spanCell(shown.diff.target, (s) => s.managers)}</td></tr>
+        <tr><th scope="row">{t("pages.orgshape.mean_span")}</th><td>{spanCell(shown.diff.current, (s) => span(s.mean_hundredths))}</td><td>{spanCell(shown.diff.target, (s) => span(s.mean_hundredths))}</td></tr>
+        <tr><th scope="row">{t("pages.orgshape.widest_span")}</th><td>{spanCell(shown.diff.current, (s) => s.max)}</td><td>{spanCell(shown.diff.target, (s) => s.max)}</td></tr>
       </tbody>
     </table>
     <h2>{t("pages.orgshape.roles")}</h2>

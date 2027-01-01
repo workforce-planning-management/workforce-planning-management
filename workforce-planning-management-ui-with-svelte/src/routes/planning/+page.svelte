@@ -61,6 +61,7 @@
 
   let plans = $state<Plans>([]);
   let selected = $state("");
+  let comparePicks = $state<Array<{ pid: string; planName: string; version: number }>>([]);
   let plan = $state<Plan | null>(null);
   let forecast = $state<Forecast | null>(null);
   let alignment = $state<Alignment | null>(null);
@@ -537,16 +538,20 @@
       <button type="submit" disabled={busy}>{t("pages.planning.add")}</button>
     </form>
   {/if}
-  <ScenarioVersionsPanel
-    planPid={plan.pid}
-    planName={plan.name}
-    planStatus={plan.status}
-    onCopied={(newPid) => {
-      selected = newPid;
-      void loadAll();
-    }}
-    onAdopted={() => {
-      void loadAll();
-    }}
-  />
+  <!-- Keyed by plan: a lever typed for one plan is never offered to the next (WPM-T881). -->
+  {#key plan.pid}
+    <ScenarioVersionsPanel
+      planPid={plan.pid}
+      planName={plan.name}
+      planStatus={plan.status}
+      bind:picked={comparePicks}
+      onCopied={(newPid) => {
+        selectPlan(newPid);
+        void loadAll();
+      }}
+      onAdopted={() => {
+        void loadAll();
+      }}
+    />
+  {/key}
 {/if}
