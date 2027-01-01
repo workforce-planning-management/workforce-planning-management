@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Security
+
+- A worker's or review's id in an address is read as the handler reads it, however it is written; a segment that is no
+  id is 404.
+- The workforce-intelligence views, the succession gaps, an application's sittings and payroll reads follow the caller's
+  organizations; metrics, insights and gaps take `organization`.
+- A write about a person of another organization is answered 404, and the shift list no longer names their assignments.
+- The membership list is limited to organizations the reader administers, and a read allowed by a membership role shows
+  that role's organizations only.
+- An unmasked read of an application's assessment results is audited.
+- **Breaking:** the mentorship overview is for privileged callers and their organizations.
+- Assessment analytics covers the caller's organizations and withholds a scale's distribution under five people; the
+  wellbeing uptake view is scoped and withholds small groups.
+- Workforce analysis, planned-versus-actual and concern-route counts withhold more, so that no withheld figure follows
+  from the shown ones; public concern-route access returns only active routes.
+- **Breaking:** the compliance summary, the equality summary and the organization diff no longer give a withheld count
+  back. The diff's current `headcount` and `span` may be null, and `change` may be `withheld`.
+- A deleted worker record can still be erased and exported, and the retention sweep erases a worker before removing the
+  row.
+- Erasure removes messages that name the person and their own applicant record; hiring records the person reference.
+- The retention sweep clears what was written about swept applicants, and sweeps applicants with no consent date.
+- Nobody may set their own pay or change their own employment status.
+- Answers no longer carry internal row ids or deletion marks; the API documentation page loads pinned,
+  integrity-checked assets.
+- A change after a refused or given-up SCIM push, including deactivating a leaver, is sent.
+- **Before upgrading, take a backup.** Migration 169 links earlier messages and applicant records and removes those of
+  people already erased, so some old message text is shortened or deleted.
+
 ### Changed
 
 - Requisitions with no record of funding are reported as funding unknown; a history that starts part way has no

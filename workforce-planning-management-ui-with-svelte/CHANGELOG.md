@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Signing out now ends the session at the authentication service; before, only the browser's cookie was cleared.
+- The session's CSRF value is kept in an httpOnly cookie and sent with the token exchange. The privacy notice names it.
+- The planning overview no longer shows figures from outside the chosen organization.
+- A sign-in link opened in another browser asks for confirmation before it signs in.
+- The organization shape screen shows "withheld" for a headcount, span or change the service withholds.
+
 ### Changed
 
 - The CEO dashboard asks for one organization by name, or says that it covers all the reader can see (WPM-T933).

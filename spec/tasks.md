@@ -9761,3 +9761,24 @@ and Keycloak suites, and no native speaker has reviewed the new interface string
       in the browser client; images published by revision with version tags last; released migrations compared with the newest
       tag; indexes (migration 170); retention, restore, advisory, calendar, documentation, matcher and mobile fixes. Not run: a
       GitHub workflow, a real release, or a physical device.
+
+- [x] (2026-12-31) WPM-T867 **Analysis withholding is decided on the whole answer.** *(WPM-D286)*
+- [x] (2026-12-31) WPM-T873 **A refused SCIM body alone is held back;** 401 and 403 stop the run; releases are audited. *(WPM-D288)*
+- [x] (2026-12-31) WPM-T874 **An unanswered SCIM lookup and a vanished user are retried.**
+- [x] (2026-12-31) WPM-T887 **Reads follow the record and the organization.** *(WPM-R114, WPM-R302)*
+- [x] (2026-12-31) WPM-T888 **The interface keeps the session's CSRF value.** Not run against a live authentication service.
+- [x] (2026-12-31) WPM-T889 **Android drops answers to an ended session.** *(WPM-R281)*
+- [x] (2027-01-01) WPM-T900 **Assessment reads and analytics** are audited and scoped; the mentorship overview is
+      privileged. *(WPM-D292, WPM-D293)*
+- [x] (2027-01-01) WPM-T901 **Withheld counts are not given back.** *(WPM-D298)*
+- [x] (2027-01-01) WPM-T902 **A deleted worker can be erased, and the sweep erases first.** *(WPM-D294)*
+- [x] (2027-01-01) WPM-T903 **Messages that name a person go with their erasure.** *(WPM-D295)* Migration 169.
+- [x] (2027-01-01) WPM-T904 **Applicant records are erased, and swept applicants leave no words behind.** *(WPM-D296, WPM-D297)*
+- [x] (2027-01-01) WPM-T905 **A token is kept only for the address it was asked from;** the iOS privacy cover is above
+      sheets. The cover was not seen on a device.
+- [x] (2026-12-31) WPM-T911 **Access hardening:** organization scope on writes about a person, role scope and uptake
+      floor, sign-in returns bound to the browser, no setting of one's own pay or status. *(WPM-D312 to WPM-D315)*
+- [x] (2026-12-31) WPM-T912 **Container delivery hardening.**
+- [~] (2027-01-01) WPM-T935 **Release service and domain 0.5.0 with matcher 0.3.4.** Crates and site published. Left:
+      the container images, which need the release signing key (WPM-T836), and moving the domain crate to matcher 0.3.4
+      once it is past the minimum publish age.

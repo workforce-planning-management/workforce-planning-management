@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- A token that arrives after the server address changed is dropped; a change of address, or a token with no saved
+  address, deletes it.
+- An answer that arrives after its session ended is dropped.
+
 ### Changed
 
 - Pinned the Android build to Lily `8173b0d0b0` (WPM-T846).

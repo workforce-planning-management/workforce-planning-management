@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Security
+
+- The withholding, access and erasure rules behind the service 0.5.0 security fixes.
+
 ### Fixed
 
 - Pay scale resolution is per organization, and a retired correction stays superseding (WPM-T865).

@@ -63,8 +63,7 @@ started requiring a newer toolchain than the policy allows.
 
 ## Current value
 
-As of 2026-12-29, stable Rust is **1.101.0** (the workspace pin in `rust-toolchain.toml`
-remains `1.100.1`), so the MSRV is **1.99**. The service workspace (including the domain
+As of 2026-12-29, stable Rust is **1.101.0** (pinned in `rust-toolchain.toml`), so the MSRV is **1.99**. The service workspace (including the domain
 crate and the vendored `entity-ref`), the load-test crate, and the matcher crate all declare
 `rust-version = "1.99"`, and CI's `msrv` job checks them on it. If stable has moved on since,
 this document is stale in its example only — the rule above is what binds, and `Cargo.toml`

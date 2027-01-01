@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Security
+
+- A token that arrives after the server address changed is dropped.
+- The privacy cover also covers sheets and dialogs.
+
 - A failed cancellation is shown on the request and announced; a late 401 from an ended session is ignored; year
   buttons are read as years (WPM-T910).
 

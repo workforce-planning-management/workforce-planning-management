@@ -3,7 +3,7 @@
   "slug": "workforce-planning-management",
   "summary": "Open-source, spec-driven all-in-one HR platform demo (hiring to retirement) in Rust (Axum, axa) and SvelteKit, in 25 locales. Demo software; synthetic data only.",
   "status": {
-    "tasks_delivered": "WPM-T1–T934 (done, open and part done counted in spec/implementation-status.md)",
+    "tasks_delivered": "WPM-T1–T935 (done, open and part done counted in spec/implementation-status.md)",
     "highest_requirement": "WPM-R337",
     "highest_decision": "WPM-D315",
     "deferred": [],
@@ -15,7 +15,7 @@
     "ui": "SvelteKit 3, Svelte 5 runes, TypeScript",
     "tests": {
       "service_unit_declared": 1750,
-      "service_request_declared": 436,
+      "service_request_declared": 437,
       "ui_unit_declared": 561,
       "ui_e2e_declared": 551,
       "note": "declared by scripts/status.py (a count of test functions in the files), not what passes; CI reports that"

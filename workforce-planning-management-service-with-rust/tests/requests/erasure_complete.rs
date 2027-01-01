@@ -440,3 +440,124 @@ async fn erasing_a_worker_erases_their_applicant_record() {
     })
     .await;
 }
+
+/// The links migration on seeded rows: what it links, what it edits, what it deletes, and what it leaves exactly as it was.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (`DATABASE_URL`); run with `cargo test -- --ignored`"]
+#[allow(clippy::too_many_lines)] // one set of seeded rows, read back whole
+async fn the_links_migration_changes_only_what_it_names() {
+    crate::requests::request_open(|_request, ctx| async move {
+        let new = Uuid::new_v4;
+        let (requester, taker, live, gone, other) = (new(), new(), new(), new(), new());
+        let (swap, movement, appraisal, vacancy) = (new(), new(), new(), new());
+        let org = an_org();
+        for (pid, person, deleted) in [
+            (requester, new(), "NULL"),
+            (taker, new(), "NULL"),
+            (live, new(), "NULL"),
+            (gone, new(), "now()"),
+            (other, new(), "NULL"),
+        ] {
+            run(&ctx, &format!(
+                "INSERT INTO workers (pid, person_ref, organization_ref, worker_number, display_name, status, employment_type, department, job_title, fte_percent, hired_on, deleted_at)
+                 VALUES ('{pid}', 'person:{person}', '{org}', '{pid}', 'W', 'active', 'permanent', 'eng', 'Engineer', 100, '2020-01-01', {deleted})"
+            )).await;
+        }
+        run(&ctx, &format!(
+            "INSERT INTO rota_swap_requests (pid, rota_pid, requester_pid, taker_pid, starts_on, ends_on) VALUES ('{swap}', gen_random_uuid(), '{requester}', '{taker}', '2026-01-05', '2026-01-11');
+             INSERT INTO movements (pid, worker_pid, kind, effective_on, status) VALUES ('{movement}', '{requester}', 'leaver', '2026-01-05', 'open');
+             INSERT INTO appraisals (pid, worker_pid, competencies, status) VALUES ('{appraisal}', '{live}', '[]', 'collecting');
+             INSERT INTO erasure_ledger (worker_pid) VALUES ('{gone}')"
+        )).await;
+        // (what the row is, recipient, kind, body, data)
+        let seed = [
+            ("swap asked", taker, "swap_requested", "a", format!("{{\"swap_request_pid\":\"{swap}\"}}")),
+            ("swap answered", requester, "swap_decided", "b", format!("{{\"swap_request_pid\":\"{swap}\"}}")),
+            ("handover of work", other, "handover_received", "Ann has handed over to you: Rota.", format!("{{\"movement_pid\":\"{movement}\",\"kind\":\"rota_membership\"}}")),
+            ("handover of a person", other, "handover_received", "Ann has handed over to you: Bob.", format!("{{\"movement_pid\":\"{movement}\",\"kind\":\"direct_report\"}}")),
+            ("360 request", other, "appraisal_request", "c", format!("{{\"appraisal_pid\":\"{appraisal}\"}}")),
+            ("already linked", other, "appraisal_request", "d", format!("{{\"appraisal_pid\":\"{}\",\"worker_pid\":\"{live}\"}}", new())),
+            ("unlinkable", other, "swap_decided", "e", "{}".to_string()),
+            ("about someone erased", other, "resignation_logged", "f", format!("{{\"worker_pid\":\"{gone}\"}}")),
+            ("also about someone erased", other, "handover_received", "g", format!("{{\"worker_pid\":\"{live}\",\"also_worker_pid\":\"{gone}\"}}")),
+            ("another kind, no subject", other, "rota_added", "Ann has handed over to you: Bob.", "{\"rota_pid\":\"x\"}".to_string()),
+        ];
+        for (what, to, kind, body, data) in &seed {
+            run(&ctx, &format!(
+                "INSERT INTO notifications (pid, worker_pid, kind, body, data) VALUES (gen_random_uuid(), '{to}', '{kind}', '{body}', '{data}'::jsonb || '{{\"seed\":\"{what}\"}}'::jsonb)"
+            )).await;
+        }
+        // Applicant records: hired and still here, hired and erased, and never hired.
+        let mut candidates = Vec::new();
+        for hired in [Some(live), Some(gone), None] {
+            let (candidate, application) = (new(), new());
+            candidates.push(candidate);
+            run(&ctx, &format!(
+                "INSERT INTO candidates (pid, display_name, email, source) VALUES ('{candidate}', 'Applicant', '{candidate}@example.com', 'referral');
+                 INSERT INTO applications (pid, requisition_pid, candidate_pid, stage, notes) VALUES ('{application}', '{vacancy}', '{candidate}', 'hired', 'kept words')"
+            )).await;
+            if let Some(worker) = hired {
+                run(&ctx, &format!(
+                    "INSERT INTO audit_logs (entity, entity_pid, action, snapshot) VALUES ('worker', '{worker}', 'worker_hired', jsonb_build_object('application_pid', '{application}'))"
+                )).await;
+            }
+        }
+
+        // Twice: a second run changes nothing more.
+        for pass in [1, 2] {
+            run(&ctx, LINKS_SQL).await;
+            let left: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+                "SELECT data->>'seed', body, data->>'worker_pid', data->>'also_worker_pid'
+                   FROM notifications WHERE worker_pid = ANY($1) AND data ? 'seed' ORDER BY 1",
+            )
+            .bind(vec![requester, taker, other])
+            .fetch_all(db::pool(&ctx))
+            .await
+            .unwrap();
+            let row = |what: &str, body: &str, about: Option<Uuid>| {
+                (what.to_string(), body.to_string(), about.map(|p| p.to_string()), None)
+            };
+            assert_eq!(
+                left,
+                vec![
+                    row("360 request", "c", Some(live)),
+                    row("already linked", "d", Some(live)),
+                    row("another kind, no subject", "Ann has handed over to you: Bob.", None),
+                    row("handover of a person", "Ann has handed over to you: see the handover record.", Some(requester)),
+                    row("handover of work", "Ann has handed over to you: Rota.", Some(requester)),
+                    row("swap answered", "b", Some(taker)),
+                    row("swap asked", "a", Some(requester)),
+                ],
+                "pass {pass}"
+            );
+            let records: Vec<(String, bool, bool)> = sqlx::query_as(
+                "SELECT c.display_name, c.person_ref IS NOT DISTINCT FROM w.person_ref AND c.person_ref IS NOT NULL, c.deleted_at IS NOT NULL
+                   FROM candidates c
+                   LEFT JOIN applications a ON a.candidate_pid = c.pid
+                   LEFT JOIN audit_logs h ON h.action = 'worker_hired' AND h.snapshot->>'application_pid' = a.pid::text
+                   LEFT JOIN workers w ON w.pid = h.entity_pid
+                  WHERE c.pid = ANY($1) ORDER BY array_position($1, c.pid)",
+            )
+            .bind(&candidates)
+            .fetch_all(db::pool(&ctx))
+            .await
+            .unwrap();
+            assert_eq!(
+                records,
+                vec![
+                    ("Applicant".to_string(), true, false),
+                    ("[erased]".to_string(), false, true),
+                    ("Applicant".to_string(), false, false),
+                ],
+                "pass {pass}"
+            );
+            assert_eq!(
+                text(&ctx, format!("SELECT count(*)::text FROM applications WHERE requisition_pid = '{vacancy}' AND notes = 'kept words'")).await.as_deref(),
+                Some("3"),
+                "notes are left to the retention sweep"
+            );
+        }
+    })
+    .await;
+}

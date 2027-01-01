@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.4 (2027-01-01)
+
 - Different dates of birth cap a match at review, however near (WPM-T910).
 
 - An Italian number written nationally keeps its leading zero and matches its international form (WPM-T910).

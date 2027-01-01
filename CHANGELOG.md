@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## Service 0.5.0, domain rules 0.5.0 and matcher 0.3.4 - 2027-01-01
+
+### Security
+
+- Access, retention, erasure, sign-in and disclosure fixes in the service, the browser client and both mobile apps;
+  see each subproject's changelog. The crates are published; no container image carries these fixes yet, and the
+  `v0.4.0` images do not. Build from `main` to have them.
+
 ### Fixed
 
 - The weekly scan asks for the released image under its real tag, and checks all Rust features and the npm packages.
