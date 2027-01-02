@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mutation tests run with cargo-nextest, which kills a test that a mutant makes hang (WPM-T526). It runs no doctests.
+
 ## 0.3.4 (2027-01-01)
 
 - Different dates of birth cap a match at review, however near (WPM-T910).
